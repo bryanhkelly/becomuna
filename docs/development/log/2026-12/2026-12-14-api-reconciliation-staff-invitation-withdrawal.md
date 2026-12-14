@@ -1,0 +1,36 @@
+# API reconciliation: staff invitation withdrawal
+
+## Revision and scope
+
+Becomuna baseline: `0ac1404a7b1de60deb4dc12a448c9312f25a93a0` (rebased from `64dc8e15f59270612a73d25a01f0c50006fbe2a1`). Brentwood reviewed main: `46da0ea6b35946df117ebccad84c956bef4896b3`, including the invitation-withdrawal addendum in `docs/development/log/2026-12/2026-12-13-reference-staff-invitations.md` and REFERENCE-ACCEPTANCE execution brief section 8.
+
+Migration `0072-staff-invitation-withdrawal` was allocated in [WS-00 issue #119 comment 7695271704](https://github.com/bryanhkelly/becomuna/issues/119#issuecomment-7695271704). The curriculum-marketplace owner retains `0071`; this slice does not take, renumber or placeholder that allocation.
+
+## Meaningful changes
+
+WS-API-RECONCILIATION extends the existing Organization module with `withdrawStaffInvitation`. `createStaffInvitation` now returns the native invitation identity it already creates, making the exact invitation addressable. The new restricted command revokes the matching pending native invitation and role assignment atomically, preserves the first withdrawal timestamp on exact replay, and rejects accepted invitations or activated assignments. It permits completion when a prior role-only revocation left the native invitation redeemable.
+
+The WS01-09 generated-SDK journey covers two independent invitations, distinct invitation identities, cross-tenant, same-organization non-manager and mismatched-record denial without mutation, matching persisted revocation timestamps, second-record isolation, completion after a prior role-only revocation, exact replay, rejected redemption, corrected re-invitation with a new identity and role, accepted-invitation rejection and retained history. SQL is used only for independent persisted readback.
+
+Forward artifact `0072-staff-invitation-withdrawal.sql` SHA-256 is `5f029a673c54ada1aca1532f3c50c727e81e2f9c3423676b0a6f60cd79735257`. Compiled schema SHA-256 is `7e61d87f8c276265b8e203e491f92392a903357ff06deaaa000585debb8b3fad`. Canonical model SHA-256 remains `c6bad3166e9169be46c7e2162a2ef6e6ad3afab6114614a6492d4c50d5205e56`. No logical-model or frozen-migration change was made. OpenAPI and SDK artifacts were regenerated through their canonical generators; no competing API, domain model, SDK, simulation adapter, reference workflow or production UI was added.
+
+## Verification
+
+- `python packages/database/schema/compile_schema.py --write`, `npm run build:api`, `npm run contracts:generate` and `npm run sdk:generate` completed successfully on the authored implementation. `npm run db:verify`, `npm run contracts:check` and `npm run sdk:check` subsequently passed on the rebased final source. OpenAPI contains 438 operations, including `withdrawStaffInvitation`.
+- Full API/SDK/web typechecking and `npm run lint` passed. Targeted Prettier checks and `git diff --check` passed; CSV was inspected directly because the repository Prettier installation has no CSV parser.
+- `npm run architecture:check` and `npm run foundation:check` passed, with only the existing documented web architecture debt reported. `npm run docs:check` passed 222 Markdown files with zero errors or warnings; all 9 documentation tests passed.
+- `npm run brentwood:check`, `npm run brentwood:test` and `npm run brentwood:audit` passed with zero violations. SDK unit tests passed 30/30.
+- API unit tests passed 198/199. The sole failure is the existing `FFmpeg produces a bounded digest-pinned image derivative` test because FFmpeg is unavailable on this machine. It was not bypassed and is unrelated to invitation withdrawal. The focused foundation suite passed 10/10 after correcting the new manifest row to pin the forward-artifact digest.
+- `npm run status:repo` and `npm run docs:inventory` both fail with `Invalid migration sequence: 0072-staff-invitation-withdrawal` because allocated predecessor `0071` is absent. This is a recorded dependency, not a passing inventory result.
+- The exact implementation revision and committed-head Brentwood drift reconciliation will be recorded in the following evidence commit.
+
+## Remaining work
+
+- This machine has no local PostgreSQL, Docker or `psql`. WS01-09 has not executed against a database. Its persisted behavior, migration application and migration equivalence require canonical disposable PostgreSQL CI; no local runtime or smoke-test success is claimed.
+- Migration `0071` is allocated to curriculum marketplace but is not present on this baseline. Migration-sequence-dependent checks are expected to remain blocked until that predecessor integrates or WS-00 explicitly resequences allocations. No placeholder, sequence-check weakening or competing branch stacking is permitted.
+- Both canonical `verify` and `browser-regression` jobs must pass on the same final proposed head, followed by independent review and explicit integration confirmation. No merge, primary migration, deployment, environment acceptance, performance work or package-pin change is claimed.
+
+## References
+
+- [API reconciliation assignment](../../../development/intake/api-reconciliation/README.md) and [execution brief](../../../development/intake/api-reconciliation/EXECUTION-BRIEF.md).
+- [WS-01 scenario register](../../../api/workstreams/ws-01/scenario-register.md) and [capability matrix](../../../api/workstreams/ws-01/capability-matrix.csv).

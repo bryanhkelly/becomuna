@@ -82,6 +82,7 @@ const spaceRecord = recordSchemaOf({
   capacity: { type: 'integer', nullable: true },
 });
 const invitationRecord = recordSchemaOf({
+  invitationId: uuidSchema,
   assignmentId: uuidSchema,
   personId: uuidSchema,
   accountId: uuidSchema,
@@ -93,6 +94,12 @@ const invitationRecord = recordSchemaOf({
   state: text,
   invitationCode: { type: 'string', minLength: 24, maxLength: 128 },
   invitationExpiresAt: { type: 'string', format: 'date-time' },
+});
+const invitationWithdrawalRecord = recordSchemaOf({
+  invitationId: uuidSchema,
+  assignmentId: uuidSchema,
+  state: { type: 'string', enum: ['withdrawn'] },
+  withdrawnAt: { type: 'string', format: 'date-time' },
 });
 const identityBindingRecord = recordSchemaOf({
   id: uuidSchema,
@@ -701,6 +708,49 @@ export function registerOrganizationRoutes(
             body,
           ),
         );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/invitations/:invitationId/withdrawal',
+    {
+      schema: {
+        operationId: 'withdrawStaffInvitation',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'invitationId'],
+          properties: {
+            organizationId: uuidSchema,
+            invitationId: uuidSchema,
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['assignmentId'],
+          properties: { assignmentId: uuidSchema },
+        },
+        response: {
+          200: invitationWithdrawalRecord,
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        invitationId: string;
+      };
+      return service.withdrawInvitation(
+        credential(request),
+        params.organizationId,
+        selectedOrganization(request),
+        params.invitationId,
+        request.body as { assignmentId: string },
+      );
     },
   );
 

@@ -2524,6 +2524,195 @@ void test(
         assert.equal(rateLimited, true);
       });
 
+      await test('WS01-09 staff invitation withdrawal is scoped, atomic, and replay-safe', async () => {
+        await signIn('staff-a', IDS.harbor);
+        const invitationId = (group: string, offset: number) =>
+          `f4000000-0000-4000-8000-00000000${group}0${offset}`;
+        const createInvitation = (
+          group: string,
+          email: string,
+          roleCode: 'registrar' | 'teacher' = 'registrar',
+        ) =>
+          client.POST('/api/v1/organizations/{organizationId}/invitations', {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: invitationId(group, 1),
+              personId: invitationId(group, 2),
+              accountId: invitationId(group, 3),
+              grantId: invitationId(group, 4),
+              contactId: invitationId(group, 5),
+              givenName: 'Invitation',
+              familyName: `Case ${group}`,
+              email,
+              roleCode,
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          });
+        const withdrawInvitation = (group: string, id: string) =>
+          client.POST(
+            '/api/v1/organizations/{organizationId}/invitations/{invitationId}/withdrawal',
+            {
+              params: { path: { organizationId: IDS.org, invitationId: id } },
+              body: { assignmentId: invitationId(group, 1) },
+            },
+          );
+
+        const first = await createInvitation(
+          '01',
+          'withdraw.registrar@example.test',
+        );
+        const independent = await createInvitation(
+          '02',
+          'independent.registrar@example.test',
+        );
+        assert.equal(first.response.status, 201);
+        assert.equal(independent.response.status, 201);
+        const firstId = text(first.data, 'invitationId');
+        const independentId = text(independent.data, 'invitationId');
+        assert.notEqual(firstId, independentId);
+        const firstCode = text(first.data, 'invitationCode');
+
+        await signIn('teacher-b');
+        const crossTenant = await withdrawInvitation('01', firstId);
+        assert.equal(crossTenant.response.status, 404);
+        await signIn('teacher-a', IDS.harbor);
+        const sameOrganizationNonManager = await withdrawInvitation(
+          '01',
+          firstId,
+        );
+        assert.equal(sameOrganizationNonManager.response.status, 404);
+        await signIn('staff-a', IDS.harbor);
+        const mismatched = await withdrawInvitation('02', firstId);
+        assert.equal(mismatched.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_access_invitations i
+             JOIN role_assignments r ON r.person_id = i.person_id
+             WHERE i.id IN ('${firstId}', '${independentId}')
+               AND (i.revoked_at IS NOT NULL OR r.revoked_at IS NOT NULL)`,
+          ).trim(),
+          '0',
+        );
+
+        const withdrawn = await withdrawInvitation('01', firstId);
+        assert.equal(withdrawn.response.status, 200);
+        assert.equal(withdrawn.data?.state, 'withdrawn');
+        assert.equal(
+          text(withdrawn.data, 'assignmentId'),
+          invitationId('01', 1),
+        );
+        const withdrawnAt = text(withdrawn.data, 'withdrawnAt');
+        const persistedWithdrawal = psql(
+          DATABASE,
+          `SELECT i.revoked_at::text || '|' || r.revoked_at::text
+             FROM native_access_invitations i
+             JOIN role_assignments r ON r.id = '${invitationId('01', 1)}'
+            WHERE i.id = '${firstId}' AND i.revoked_at = r.revoked_at`,
+        ).trim();
+        assert.notEqual(persistedWithdrawal, '|');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT (i.revoked_at IS NULL AND r.revoked_at IS NULL)::text
+               FROM native_access_invitations i, role_assignments r
+              WHERE i.id = '${independentId}' AND r.id = '${invitationId('02', 1)}'`,
+          ).trim(),
+          't',
+        );
+
+        const roleOnlyRevocation = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          {
+            params: { path: { assignmentId: invitationId('02', 1) } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        assert.equal(roleOnlyRevocation.response.status, 200);
+        const completedWithdrawal = await withdrawInvitation(
+          '02',
+          independentId,
+        );
+        assert.equal(completedWithdrawal.response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT (i.revoked_at IS NOT NULL AND r.revoked_at IS NOT NULL
+                     AND r.revoked_at <= i.revoked_at)::text
+               FROM native_access_invitations i, role_assignments r
+              WHERE i.id = '${independentId}' AND r.id = '${invitationId('02', 1)}'`,
+          ).trim(),
+          't',
+        );
+
+        const replay = await withdrawInvitation('01', firstId);
+        assert.equal(replay.response.status, 200);
+        assert.equal(replay.data?.withdrawnAt, withdrawnAt);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT i.revoked_at::text || '|' || r.revoked_at::text
+               FROM native_access_invitations i
+               JOIN role_assignments r ON r.id = '${invitationId('01', 1)}'
+              WHERE i.id = '${firstId}'`,
+          ).trim(),
+          persistedWithdrawal,
+        );
+        const redeemedAfterWithdrawal = await client.POST(
+          '/api/v1/auth/registrations',
+          {
+            body: {
+              email: 'withdraw.registrar@example.test',
+              invitationCode: firstCode,
+              accessCode: 'Withdrawn-Registrar-2026!',
+            },
+          },
+        );
+        assert.equal(redeemedAfterWithdrawal.response.status, 401);
+
+        const corrected = await createInvitation(
+          '03',
+          'withdraw.registrar@example.test',
+          'teacher',
+        );
+        assert.equal(corrected.response.status, 201);
+        const correctedId = text(corrected.data, 'invitationId');
+        assert.notEqual(correctedId, firstId);
+        const acceptedCorrection = await client.POST(
+          '/api/v1/auth/registrations',
+          {
+            body: {
+              email: 'withdraw.registrar@example.test',
+              invitationCode: text(corrected.data, 'invitationCode'),
+              accessCode: 'Corrected-Teacher-2026!',
+            },
+          },
+        );
+        assert.equal(acceptedCorrection.response.status, 201);
+        await signIn('staff-a', IDS.harbor);
+        const withdrawAccepted = await withdrawInvitation('03', correctedId);
+        assert.equal(withdrawAccepted.response.status, 422);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT (i.accepted_at IS NOT NULL AND i.revoked_at IS NULL
+                     AND r.revoked_at IS NULL)::text
+               FROM native_access_invitations i, role_assignments r
+              WHERE i.id = '${correctedId}' AND r.id = '${invitationId('03', 1)}'`,
+          ).trim(),
+          't',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_access_invitations
+              WHERE id IN ('${firstId}', '${correctedId}', '${independentId}')`,
+          ).trim(),
+          '3',
+        );
+      });
+
       await test('Permanent ecosystem SDK acceptance', async () => {
         const seed = fileURLToPath(
           new URL(

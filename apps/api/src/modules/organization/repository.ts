@@ -341,6 +341,33 @@ export function issueNativeInvitation(
   );
 }
 
+export function withdrawNativeInvitation(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    invitationId: string;
+    assignmentId: string;
+  },
+) {
+  return sql.query<{
+    invitation_id: string;
+    assignment_id: string;
+    state: 'withdrawn';
+    withdrawn_at: Date;
+  }>(
+    `SELECT invitation_id, assignment_id, state, withdrawn_at
+       FROM becomuna_auth.withdraw_native_access_invitation($1, $2, $3, $4, $5)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.invitationId,
+      input.assignmentId,
+    ],
+  );
+}
+
 export function bindIdentity(
   sql: Sql,
   input: {

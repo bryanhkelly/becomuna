@@ -528,6 +528,7 @@ export function createOrganizationService(
           });
           const invitation = one(issued.rows);
           return {
+            invitationId: invitation.invitation_id,
             assignmentId: row.assignment_id,
             personId: row.person_id,
             accountId: row.account_id,
@@ -539,6 +540,38 @@ export function createOrganizationService(
             state: row.state,
             invitationCode,
             invitationExpiresAt: instant(invitation.expires_at),
+          };
+        },
+      );
+    },
+
+    async withdrawInvitation(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      invitationId: string,
+      body: { assignmentId: string },
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const withdrawn = await repository.withdrawNativeInvitation(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            invitationId,
+            assignmentId: body.assignmentId,
+          });
+          const row = one(withdrawn.rows);
+          return {
+            invitationId: row.invitation_id,
+            assignmentId: row.assignment_id,
+            state: row.state,
+            withdrawnAt: instant(row.withdrawn_at),
           };
         },
       );
