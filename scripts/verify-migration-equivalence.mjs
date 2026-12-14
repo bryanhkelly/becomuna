@@ -501,7 +501,9 @@ if (
   !productionBaseline.includes('generation_execution_attempts_one_open') ||
   !productionBaseline.includes('generation_run_dependencies_immutable') ||
   !productionBaseline.includes('generation_execution_attempts_guard') ||
-  !productionBaseline.includes('provider_connections_generation_policy_format') ||
+  !productionBaseline.includes(
+    'provider_connections_generation_policy_format',
+  ) ||
   !productionBaseline.includes('production_candidate_decided_once') ||
   !productionBaseline.includes('launch_decision_reconsidered_once') ||
   productionBaseline !== productionCatalog(upgraded) ||
