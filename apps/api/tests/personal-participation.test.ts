@@ -108,3 +108,18 @@ void test('personal calendar migration wraps and records the forward artifact', 
   assert.ok(forward < ledger, 'ledger follows the forward artifact');
   assert.ok(ledger < transactionEnd, 'ledger is committed with the migration');
 });
+
+void test('personal calendar upsert avoids output-variable ambiguity', () => {
+  const forward = readFileSync(
+    new URL(
+      '../../../packages/database/schema/forward/0073-personal-calendar-operations.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+
+  assert.match(
+    forward,
+    /VALUES\(calendar_id,p_operation,'Personal calendar',p_timezone,actor_id\)\s+ON CONFLICT DO NOTHING;/,
+  );
+});

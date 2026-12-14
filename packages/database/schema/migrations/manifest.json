@@ -703,7 +703,7 @@
       "version": "0073-personal-calendar-operations",
       "sql": "0073-personal-calendar-operations.sql",
       "modelSha256": "e6a240c8ec30624e8581924e1ed0238bc0eb685a6f61e1c9620e0395e9d91280",
-      "schemaSha256": "ea7caea8b6831db3f9fcfcf225bdb05975f57c6ea3b4bc595f33de9899ab53fd",
+      "schemaSha256": "0eb13e4dd198a992fdd805c27ff572fad45ce5a11d5ce4346dc948c69fa177ee",
       "artifact": "../forward/0073-personal-calendar-operations.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0073-personal-calendar-operations and recorded its artifact checksum",

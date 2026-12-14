@@ -48264,7 +48264,7 @@ BEGIN
   calendar_id:=md5('personal-calendar:'||p_operation::text||':'||actor_id::text)::uuid;
   INSERT INTO public.calendars(id,operation_id,name,timezone,owner_person_id)
   VALUES(calendar_id,p_operation,'Personal calendar',p_timezone,actor_id)
-  ON CONFLICT(operation_id,owner_person_id) WHERE owner_person_id IS NOT NULL DO NOTHING;
+  ON CONFLICT DO NOTHING;
   SELECT c.id INTO calendar_id FROM public.calendars c
     WHERE c.operation_id=p_operation AND c.owner_person_id=actor_id;
   IF calendar_id IS NULL THEN

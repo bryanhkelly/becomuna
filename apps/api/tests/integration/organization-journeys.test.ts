@@ -3086,7 +3086,7 @@ void test(
               query: {
                 startsAt: new Date(Date.now() - 60000).toISOString(),
                 endsAt: new Date(Date.now() + 7 * 86400000).toISOString(),
-                limit: 100,
+                limit: 99,
               },
             },
           });
