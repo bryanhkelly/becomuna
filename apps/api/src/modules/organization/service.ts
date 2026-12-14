@@ -520,6 +520,7 @@ export function createOrganizationService(
             sessionId: principal.sessionId,
             digest: principal.digest,
             invitationId,
+            assignmentId: row.assignment_id,
             organizationId,
             personId: row.person_id,
             email: row.email,

@@ -313,6 +313,7 @@ export function issueNativeInvitation(
     sessionId: string;
     digest: string;
     invitationId: string;
+    assignmentId: string;
     organizationId: string;
     personId: string;
     email: string;
@@ -328,10 +329,11 @@ export function issueNativeInvitation(
     expires_at: Date;
   }>(
     `SELECT invitation_id, account_id, person_id, email, expires_at
-     FROM becomuna_auth.issue_native_access_invitation($1, $2, $3, $4, $5, $6, $7, $8)`,
+     FROM becomuna_auth.issue_native_access_invitation($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       ...sessionArgs(input.sessionId, input.digest),
       input.invitationId,
+      input.assignmentId,
       input.organizationId,
       input.personId,
       input.email,

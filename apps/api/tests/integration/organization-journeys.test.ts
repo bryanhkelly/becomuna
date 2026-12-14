@@ -2549,12 +2549,16 @@ void test(
               scopeId: IDS.operation,
             },
           });
-        const withdrawInvitation = (group: string, id: string) =>
+        const withdrawInvitation = (
+          group: string,
+          id: string,
+          assignmentId = invitationId(group, 1),
+        ) =>
           client.POST(
             '/api/v1/organizations/{organizationId}/invitations/{invitationId}/withdrawal',
             {
               params: { path: { organizationId: IDS.org, invitationId: id } },
-              body: { assignmentId: invitationId(group, 1) },
+              body: { assignmentId },
             },
           );
 
@@ -2571,6 +2575,15 @@ void test(
         const firstId = text(first.data, 'invitationId');
         const independentId = text(independent.data, 'invitationId');
         assert.notEqual(firstId, independentId);
+        assert.notEqual(firstId, invitationId('01', 1));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT role_assignment_id FROM native_access_invitations
+              WHERE id = '${firstId}'`,
+          ).trim(),
+          invitationId('01', 1),
+        );
         const firstCode = text(first.data, 'invitationCode');
 
         await signIn('teacher-b');
@@ -2596,6 +2609,33 @@ void test(
           '0',
         );
 
+        const samePersonAssignmentId = invitationId('04', 1);
+        psql(
+          DATABASE,
+          `INSERT INTO role_assignments
+             (id, person_id, role_id, scope_id, valid_from)
+           SELECT '${samePersonAssignmentId}', person_id, role_id, scope_id,
+                  'infinity'::timestamptz
+             FROM role_assignments WHERE id = '${invitationId('01', 1)}'`,
+        );
+        const samePersonMismatch = await withdrawInvitation(
+          '01',
+          firstId,
+          samePersonAssignmentId,
+        );
+        assert.equal(samePersonMismatch.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_access_invitations i
+             JOIN role_assignments r ON r.id IN (
+               '${invitationId('01', 1)}', '${samePersonAssignmentId}')
+             WHERE i.id = '${firstId}' AND i.revoked_at IS NULL
+               AND r.revoked_at IS NULL`,
+          ).trim(),
+          '2',
+        );
+
         const withdrawn = await withdrawInvitation('01', firstId);
         assert.equal(withdrawn.response.status, 200);
         assert.equal(withdrawn.data?.state, 'withdrawn');
@@ -2612,6 +2652,14 @@ void test(
             WHERE i.id = '${firstId}' AND i.revoked_at = r.revoked_at`,
         ).trim();
         assert.notEqual(persistedWithdrawal, '|');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT revoked_at IS NULL FROM role_assignments
+              WHERE id = '${samePersonAssignmentId}'`,
+          ).trim(),
+          't',
+        );
         assert.equal(
           psql(
             DATABASE,
