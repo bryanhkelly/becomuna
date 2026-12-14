@@ -166,7 +166,8 @@ if (
   !first.includes('applied 0068-launch-foundation') ||
   !first.includes('applied 0069-site-operational-lifecycle') ||
   !first.includes('applied 0070-operational-scorecard') ||
-  !first.includes('applied 0071-curriculum-marketplace')
+  !first.includes('applied 0071-curriculum-marketplace') ||
+  !first.includes('applied 0072-staff-invitation-withdrawal')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -234,7 +235,8 @@ if (
   !second.includes('skipped 0068-launch-foundation') ||
   !second.includes('skipped 0069-site-operational-lifecycle') ||
   !second.includes('skipped 0070-operational-scorecard') ||
-  !second.includes('skipped 0071-curriculum-marketplace')
+  !second.includes('skipped 0071-curriculum-marketplace') ||
+  !second.includes('skipped 0072-staff-invitation-withdrawal')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -336,7 +338,8 @@ if (
   !upgrade.includes('applied 0068-launch-foundation') ||
   !upgrade.includes('applied 0069-site-operational-lifecycle') ||
   !upgrade.includes('applied 0070-operational-scorecard') ||
-  !upgrade.includes('applied 0071-curriculum-marketplace')
+  !upgrade.includes('applied 0071-curriculum-marketplace') ||
+  !upgrade.includes('applied 0072-staff-invitation-withdrawal')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
