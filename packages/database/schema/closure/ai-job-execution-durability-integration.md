@@ -1,0 +1,59 @@
+# AI execution durability — unallocated model/compiler handoff
+
+Source baseline: `92510cf53062642462af34a8abbec8f9740ffd3b` (main with registered 0071). Assignment: WS-AI-EXECUTION-FOUNDATION, draft PR #142. WS-00 owns migration allocation; 0072 and 0073 remain reserved for other work. **No migration number is allocated by this handoff.**
+
+The detailed behavioral authority is `docs/development/log/2026-12/2026-12-14-ai-execution-durability-plan.md`. This directory now contains an executable logical-model delta and fresh-compiler rehearsal only. It does not contain or activate the restricted commands, runtime worker, provider connection or native import path.
+
+## Candidate artifacts
+
+- `ai-job-execution-durability-model-delta.json`: complete desired definitions for four new tables and three extended tables, with existing model prefixes preserved.
+- `stage_ai_execution_durability.py`: builds/reconciles the delta and compiles it in a new staging directory outside the repository. It never writes the canonical logical model, generated schema, forward migration or manifest.
+- `test_ai_execution_durability_delta.py`: six static tests for scope, prefix preservation, tenant identities, forbidden check subqueries, composite-FK targets, fencing and native artifact idempotency.
+
+New tables:
+
+1. `generation_runs`
+2. `generation_execution_attempts`
+3. `generation_run_dependencies`
+4. `generation_provider_models`
+
+Extended tables:
+
+- `generation_executions`: nine columns for run/reroute identity and immutable route evidence.
+- `provider_connections`: four nullable generation capacity/policy columns, a tenant-composite unique key, and `gloo`/`openai` allowed as inactive configuration possibilities.
+- `production_candidates`: nullable `attempt_id` plus exact attempt/execution/organization lineage and partial artifact idempotency.
+
+The final model makes `generation_executions.run_id` required. The historical forward migration must add it nullable, backfill one explicit `legacy_fixture` run per existing execution, and only then enforce the final constraints. It must not infer typed job definitions, attempts, provider evidence, artifact assets, settlement or publication.
+
+## Fresh-compiler rehearsal
+
+From the repository root:
+
+```bash
+python packages/database/schema/closure/stage_ai_execution_durability.py --write-delta
+python packages/database/schema/closure/test_ai_execution_durability_delta.py
+python packages/database/schema/closure/stage_ai_execution_durability.py /path/to/new/staging-directory
+```
+
+Observed on the source baseline:
+
+- Static tests: **6 passed, 0 failed**.
+- Canonical compiler: wrote a 50,903-line staged schema and `--check` matched the staged logical model.
+- Staged model SHA-256: `82c1979fc837fd9e214622cfd5486266ba878693bb5bf05218747b7f4c50a804`.
+- Staged generated-schema SHA-256: `56e2186f271cfba2639ee8f137f029066757cc4d5fb66bfaae2bb26dc3aed408`.
+- Canonical model, schema, forward migrations and manifest were not modified by the rehearsal.
+
+The compiler exposed an initial candidate defect: PostgreSQL does not permit subqueries in CHECK constraints. The candidate now uses structural array-shape/containment checks only. Duplicate-free array entries and per-entry model/profile/region formats must be validated by the trusted provider-configuration command and its regression tests; no such command is claimed implemented here.
+
+No `psql` client or disposable database target is available in this environment. **Fresh schema SQL execution, historical upgrade, catalog comparison and restricted-role acceptance remain unexecuted.** Compiler success is not database acceptance.
+
+## Integration after WS-00 allocation
+
+1. Refresh main and reconcile every existing-table prefix and the registered predecessor. Do not promote hashes from this rehearsal if the base advances.
+2. Add the desired model definitions to the canonical logical model and compile `schema.sql` using `compile_schema.py`; never hand-edit generated output.
+3. Author the allocated forward artifact with guarded fresh/upgrade structure, transactional legacy backfill, all restricted commands, RLS and least-privilege ACLs. Use the standard predecessor/checksum wrapper.
+4. Preserve frozen 0066, 0067 and 0071. Guard legacy claim/receipt/settlement functions so they cannot bypass typed run fencing.
+5. Update schema verification’s private-evidence/trigger expectations and add the restricted scenario plus CR/BG/SC tests from the durability plan.
+6. Verify fresh install and historical upgrade on approved disposable PostgreSQL 18, compare columns/constraints/indexes/functions/ACLs, and run both canonical CI jobs on the same proposed head.
+
+Provider configuration remains owner-controlled. Adding `gloo` or `openai` to a check constraint does not create a connection, register credentials, reserve budget, activate a worker or authorize external egress. Primary migration, live calls, deployment and merge require their separate approvals.
