@@ -4,7 +4,7 @@
 
 WS-AI-EXECUTION-FOUNDATION, draft PR #142, local implementation base `579a0018d3de9337bbc8117493f261fb98e27286`. Main was reconciled at `b167bea19c2138c1504378536ce08bcf4125d51d`, with registered migration predecessor 0073. WS-00 allocated `0074-ai-job-execution-durability` in issue #119 comment `7711672828`.
 
-This entry records the implementation candidate before its final commit. The exact proposed commit and same-revision CI run identifiers must be attached to PR #142 before integration; no earlier green revision is substituted for the final head.
+Implementation revision: `b4681667f695f4a7fda1dba50087779e06000ccd`. This evidence entry is updated by a documentation-only follow-up; the exact final proposed head and same-revision CI run identifiers must be attached to PR #142 before integration. No earlier green revision is substituted for the final head.
 
 The owner authorized necessary tables/columns and later said “migrate, merge and continue” and “do it.” That authorization is conditional on correct implementation and complete acceptance. No primary migration, merge, deployment, worker activation, secret transfer, paid/live provider call or external egress has occurred while acceptance is incomplete.
 
@@ -25,7 +25,7 @@ The high-level TypeScript store does **not** claim to expose every restricted li
 - Only disposable `becomuna_test_*` databases and random restricted test roles were created; test cleanup dropped them.
 - Synthetic lesson/source fixtures and injected in-process provider transports only. No live Gloo/OpenAI call or spend occurred.
 
-## Exact evidence
+## Verification
 
 ### Schema, upgrade and catalog equivalence
 
@@ -150,6 +150,10 @@ Result: **215 tests, 214 passed, 1 failed**. The only failure is the existing `s
 | Native product readback                | Restricted candidate/artifact lineage is tested; actual native lesson/product acceptance remains open.                                         |
 | Primary/deployment/activation          | Not performed and not implied by disposable evidence.                                                                                          |
 | Independent review                     | None claimed.                                                                                                                                  |
+
+## Remaining work
+
+Both canonical CI jobs must pass on the exact final proposed head. After that gate, evaluate the owner's conditional primary-migration and merge authorization separately, verify primary readback, and update the integration record. Live-provider calls, actual native product readback, deployment and worker activation remain open and require their own authorization and evidence.
 
 ## References
 

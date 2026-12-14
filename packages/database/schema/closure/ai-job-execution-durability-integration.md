@@ -1,6 +1,6 @@
 # AI execution durability — 0074 implementation and verification
 
-Source branch: `work/ws-ai-execution-foundation`, draft PR #142. The implementation is based on local revision `579a0018d3de9337bbc8117493f261fb98e27286`, reconciled with main `b167bea19c2138c1504378536ce08bcf4125d51d` and registered predecessor 0073. WS-00 allocated migration **0074** with slug `ai-job-execution-durability` in issue #119 comment `7711672828`.
+Source branch: `work/ws-ai-execution-foundation`, draft PR #142. Implementation revision: `b4681667f695f4a7fda1dba50087779e06000ccd`, based on local revision `579a0018d3de9337bbc8117493f261fb98e27286` and reconciled with main `b167bea19c2138c1504378536ce08bcf4125d51d` through registered predecessor 0073. WS-00 allocated migration **0074** with slug `ai-job-execution-durability` in issue #119 comment `7711672828`.
 
 The behavioral authority is `docs/development/log/2026-12/2026-12-14-ai-execution-durability-plan.md`. This record supersedes the earlier unallocated compiler-handoff status. It describes disposable implementation evidence only; it is not primary, deployment, live-provider or independent acceptance.
 
