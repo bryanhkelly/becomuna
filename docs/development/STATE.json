@@ -175,6 +175,16 @@
       "spec": "work/CURRICULUM-MARKETPLACE.md",
       "note": "0071 generated and both CI jobs green at PR #139 head 5935ff32 (49280739900). Main and primary still through 0070; independent integration/primary acceptance pending. No payout/provider activation or parallel UI work.",
       "evidence": "log/2026-12/2026-12-14-documentation-reconciliation.md"
+    },
+    {
+      "id": "WS-AI-EXECUTION-FOUNDATION",
+      "status": "queued",
+      "title": "Build canonical job-aware provider-independent AI execution foundation",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/AI-EXECUTION-FOUNDATION.md",
+      "intake": "intake/ai-execution-foundation/README.md",
+      "note": "Proposed intake; coordinator confirms owner and shared AI execution boundaries before dispatch. Preserve existing Knowledge-to-Product delivery."
     }
   ],
   "deferred": [
