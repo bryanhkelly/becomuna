@@ -51,3 +51,7 @@ The executed combined test on becomuna_test_curriculum_134_v2 uses a cumulative 
 ## Delivery and compensation separation
 
 The explicitly designated curriculum license offering cannot also be deployed as a tuition-bearing offering. The existing deployOffering command locks the offering version and rejects commercial mandates; commercial product eligibility excludes already deployed versions. Institutions publish local delivery offerings with their own pricing and use the acquired version through the existing class adoption contract. The combined regression uses independent local offering publication, explicit local free pricing, registration and actual enrollment commands. Deployment/class setup remains lower-level scaffolding pending composed, multi-transaction operating-authorization acceptance. No new delivery entity.
+
+## Learning evidence and commercial access
+
+The existing authenticated Learning event command requires a currently accessible adoption for new activity evidence, reusing the same private adoption predicate as instructional reads. An exact accepted event replay is still a historical receipt; completion derived from accepted evidence is preserved. Client event timestamps cannot authorize new activity after refund or license revocation. The combined restricted regression exercises actual study start, event, completion, readback, full refund, replay and denied new event. The existing activity projection allows the canonical API's 101-row lookahead. No new Learning API or independent authorization model.

@@ -214,8 +214,55 @@ AS $function$
      AND ca2.person_id=becomuna_auth.actor()
      AND ca2.valid_from<=now() AND (ca2.valid_to IS NULL OR ca2.valid_to>now()))
  )
- ORDER BY a.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),100)
+ ORDER BY a.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101)
 $function$;
+
+-- Reuse the existing authenticated Learning event command and its replay,
+-- session and enrollment semantics. Completion remains derived from recorded
+-- evidence; loss of a license must not erase valid historical learning.
+CREATE OR REPLACE FUNCTION becomuna_auth.record_learner_activity(
+ p_session uuid,p_digest text,p_study uuid,p_event uuid,p_activity uuid,
+ p_key text,p_kind text,p_occurred timestamptz,p_payload jsonb
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+DECLARE st learner_study_sessions%ROWTYPE;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO st FROM learner_study_sessions WHERE id=p_study FOR UPDATE;
+ IF st.id IS NULL OR st.auth_session_id IS DISTINCT FROM p_session THEN
+  RAISE EXCEPTION 'study session not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ PERFORM becomuna_auth.require_active_study_enrollment(p_session,p_digest,st.class_enrollment_id);
+ IF EXISTS(SELECT 1 FROM learner_activity_events WHERE id=p_event
+   AND study_session_id=p_study AND activity_id=p_activity AND client_event_key=p_key
+   AND event_kind=p_kind AND occurred_at=p_occurred AND payload=p_payload)
+ THEN RETURN p_event; END IF;
+ IF st.state<>'active' OR p_occurred IS NULL OR p_occurred<st.last_activity_at
+   OR p_occurred>clock_timestamp() OR p_key IS NULL OR btrim(p_key)=''
+   OR p_kind IS NULL OR btrim(p_kind)='' OR p_payload IS NULL
+ THEN RAISE EXCEPTION 'invalid study activity' USING ERRCODE='check_violation'; END IF;
+ IF EXISTS(SELECT 1 FROM learner_activity_events WHERE id=p_event
+   OR (study_session_id=p_study AND client_event_key=p_key))
+ THEN RAISE EXCEPTION 'activity idempotency conflict' USING ERRCODE='unique_violation'; END IF;
+ -- A new event is a current exercise of the adopted instructional rights.
+ -- Exact replays above remain historical receipts; client timestamps cannot
+ -- authorize new writes after commercial access is lost.
+ IF NOT EXISTS (
+   SELECT 1 FROM class_enrollments ce
+   JOIN deployments d ON d.id=ce.deployment_id
+   JOIN class_curriculum_adoptions cca ON cca.class_id=ce.class_id
+     AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+   JOIN course_adoptions ca ON ca.id=cca.adoption_id AND ca.operation_id=d.operation_id
+   JOIN course_units u ON u.course_version_id=ca.course_version_id
+   JOIN lessons l ON l.unit_id=u.id
+   JOIN activities a ON a.lesson_id=l.id
+   WHERE ce.id=st.class_enrollment_id AND a.id=p_activity
+     AND becomuna_auth.curriculum_adoption_accessible(ca.id,d.operation_id)
+ ) THEN RAISE EXCEPTION 'curriculum activity not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ INSERT INTO learner_activity_events(
+   id,class_enrollment_id,study_session_id,activity_id,client_event_key,event_kind,occurred_at,payload
+ ) VALUES(p_event,st.class_enrollment_id,p_study,p_activity,p_key,p_kind,p_occurred,p_payload);
+ RETURN p_event;
+END $;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.read_learner_curriculum_file(p_session uuid, p_digest text, p_class uuid, p_activity uuid, p_asset uuid)
  RETURNS TABLE(asset_id uuid, content_type text, byte_size integer, organization_id uuid, class_organization_id uuid, operation_id uuid, sha256 text)
