@@ -2,55 +2,75 @@
   "schemaVersion": 1,
   "initiative": "consolidation",
   "integrationBranch": "main",
-  "coordination": "Integration owner serializes shared state changes, merges and migration allocation. Main is the integration target; use scoped development branches or worktrees and required CI before merge. An explicit owner assignment authorizes bounded work; queued records are not exclusive locks. Refresh current remote refs and ownership before claiming work. Continue independent authorized work when shared integration or migration allocation is blocked.",
+  "coordination": "Main is the sole durable integration target. Integration owner serializes shared state changes and migration allocation. Work from current main in coherent, verifiable slices; use scoped verification refs only when required for pre-merge CI, never as parallel integration baselines or long-lived work. Both canonical jobs must pass on the proposed integration revision; preserve protections and coordinate any shared changes. Queued means no confirmed active dispatch, not absence of implementation. Record existing evidence before dispatch; continue independent authorized work through documented blockers.",
   "work": [
     {
       "id": "WS-ATTENDANCE",
       "status": "queued",
       "title": "Recover and complete session attendance",
       "dependsOn": [],
-      "pullRequests": [83, 86],
-      "spec": "work/ATTENDANCE.md"
+      "pullRequests": [],
+      "spec": "work/ATTENDANCE.md",
+      "note": "PR #83 merged; #86 closed without merge but recovered in consolidation (0064 and stable correction revision). Remaining facilitated-run and advance-notice/site/personal browser mutation evidence; owner confirmation required.",
+      "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
     },
     {
       "id": "WS-URLS",
       "status": "queued",
       "title": "Reconcile friendly URLs and managed Go Links",
       "dependsOn": [],
-      "pullRequests": [55, 56],
-      "spec": "work/URLS.md"
+      "pullRequests": [],
+      "spec": "work/URLS.md",
+      "note": "Closed PRs #55/#56 recovered as 0062/0063; REF-09/10 API and SDK evidence exists. Verify public/preview separation, reserved paths and remaining web consumers; no duplicate URL engine.",
+      "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
     },
     {
       "id": "WS-REGISTRATION",
       "status": "queued",
       "title": "Recover registration consent and readback",
       "dependsOn": [],
-      "pullRequests": [72],
-      "spec": "work/REGISTRATION.md"
+      "pullRequests": [],
+      "spec": "work/REGISTRATION.md",
+      "note": "Closed PR #72 recovered as 0061 with consent/readback; remaining guardian and browser mutation acceptance. Confirm current ownership before dispatch.",
+      "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
     },
     {
       "id": "WS-ACCEPTANCE",
       "status": "queued",
       "title": "Complete consolidation verification and integration",
-      "dependsOn": ["WS-ATTENDANCE", "WS-URLS", "WS-REGISTRATION"],
-      "pullRequests": [104],
-      "spec": "work/ACCEPTANCE.md"
+      "dependsOn": [
+        "WS-ATTENDANCE",
+        "WS-URLS",
+        "WS-REGISTRATION"
+      ],
+      "pullRequests": [],
+      "spec": "work/ACCEPTANCE.md",
+      "note": "PR #104 merged December 6. Baseline integration is not blanket closure of remaining dependencies. Both CI jobs passed at 609178d3 (49276237784); reconcile exact remaining scenarios and acceptance.",
+      "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
     },
     {
       "id": "WS-LAUNCH-FOUNDATION",
-      "status": "queued",
+      "status": "in_progress",
       "title": "Build reusable Launch Studio workspace, intake, provenance and decision foundation",
       "dependsOn": [],
       "pullRequests": [],
-      "spec": "work/LAUNCH-FOUNDATION.md"
+      "spec": "work/LAUNCH-FOUNDATION.md",
+      "owner": "WS-LAUNCH-FOUNDATION implementing owner (issue #118)",
+      "intake": "intake/launch-foundation/README.md",
+      "note": "Owner-dispatched; 0068 and 19 Launch operations implemented on main and primary migration applied. Independent full assignment acceptance remains.",
+      "evidence": "log/2026-12/2026-12-10-launch-foundation-0068.md"
     },
     {
       "id": "WS-LAUNCH-INTELLIGENCE",
       "status": "queued",
       "title": "Build provider-independent Launch Studio intelligence and proposed edits",
-      "dependsOn": ["WS-LAUNCH-FOUNDATION"],
+      "dependsOn": [
+        "WS-LAUNCH-FOUNDATION"
+      ],
       "pullRequests": [],
-      "spec": "work/LAUNCH-INTELLIGENCE.md"
+      "spec": "work/LAUNCH-INTELLIGENCE.md",
+      "intake": "intake/launch-intelligence/README.md",
+      "note": "Revision 3 brief requires accepted Foundation envelope and shared provider execution. No dedicated current execution/acceptance evidence confirmed in this audit; verify owner and overlap before dispatch."
     },
     {
       "id": "WS-LAUNCH-STUDIO",
@@ -61,47 +81,122 @@
         "WS-WEBSITE-RENDERER",
         "WS-TEMPLATE-INSTALL"
       ],
-      "pullRequests": [113, 114],
+      "pullRequests": [
+        114
+      ],
       "spec": "work/LAUNCH-STUDIO.md",
-      "blocker": "Website-dependent implementation remains paused at draft PR #114 pending accepted renderer, approved portfolio and installed template artifact, foundation acceptance, and explicit owner dispatch for website scope. Intelligence integration is separately gated; independent Foundation and Intelligence assignments may proceed."
+      "blocker": "Website-dependent implementation remains paused at draft PR #114 pending accepted renderer, approved portfolio and installed template artifact, foundation acceptance, and explicit owner dispatch for website scope. Intelligence integration is separately gated; independent Foundation and Intelligence assignments may proceed.",
+      "intake": "intake/launch-studio/README.md",
+      "note": "PR #113 was intake introduction, not implementation evidence. Draft #114 remains paused; existing website gate unchanged."
     },
     {
       "id": "WS-WEBSITE-RENDERER",
       "status": "queued",
       "title": "Establish canonical public website rendering contract and renderer",
       "dependsOn": [],
-      "pullRequests": [113],
-      "spec": "work/WEBSITE-RENDERER.md"
+      "pullRequests": [],
+      "spec": "work/WEBSITE-RENDERER.md",
+      "intake": "intake/website-renderer/README.md",
+      "note": "PR #113 introduced intake, not renderer acceptance. Confirm current renderer implementation/ownership and exact acceptance evidence before dependent installation."
     },
     {
       "id": "WS-TEMPLATE-INSTALL",
       "status": "queued",
       "title": "Install and activate approved declarative website templates",
-      "dependsOn": ["WS-WEBSITE-RENDERER"],
-      "pullRequests": [113],
-      "spec": "work/TEMPLATE-INSTALL.md"
+      "dependsOn": [
+        "WS-WEBSITE-RENDERER"
+      ],
+      "pullRequests": [],
+      "spec": "work/TEMPLATE-INSTALL.md",
+      "intake": "intake/template-install/README.md",
+      "note": "PR #113 was intake only. Requires accepted renderer and approved portfolio/artifact; verify these before activation."
     },
     {
       "id": "WS-KNOWLEDGE-TO-PRODUCT",
-      "status": "queued",
+      "status": "in_progress",
       "title": "Build source-to-learning production overlay and native lesson vertical slice",
       "dependsOn": [],
-      "pullRequests": [113],
-      "spec": "work/KNOWLEDGE-TO-PRODUCT.md"
+      "pullRequests": [],
+      "spec": "work/KNOWLEDGE-TO-PRODUCT.md",
+      "owner": "WS-KNOWLEDGE-TO-PRODUCT implementing owner (issue #118)",
+      "intake": "intake/knowledge-to-product/README.md",
+      "note": "0066 execution accounting and 0067 production persistence on main and primary. Source extraction and adapter work recorded; native lesson lifecycle and provider acceptance remain. Gloo/Seed recovery and job routing extend existing shared AI architecture, not a separate service.",
+      "evidence": "log/2026-12/2026-12-10-knowledge-production-0067.md"
     },
     {
       "id": "WS-API-RECONCILIATION",
-      "status": "queued",
+      "status": "in_progress",
       "title": "Reconcile Brentwood reference journeys with canonical API and SDK",
       "dependsOn": [],
-      "pullRequests": [113],
-      "spec": "work/API-RECONCILIATION.md"
+      "pullRequests": [
+        138
+      ],
+      "spec": "work/API-RECONCILIATION.md",
+      "owner": "WS-API-RECONCILIATION implementing owner (issue #119)",
+      "intake": "intake/api-reconciliation/README.md",
+      "note": "Site lifecycle WS01-08 and operational scorecard integrated; 0069/0070 primary applied. Draft #138 (0072) awaits 0071 and authoritative model/compiled schema/SDK reconciliation. Preserve independent acceptance.",
+      "evidence": "log/2026-12/2026-12-13-api-reconciliation-canonical-acceptance.md"
+    },
+    {
+      "id": "WS-AUTHORIZATION-VERIFICATION",
+      "status": "queued",
+      "title": "Verify effective authorization across canonical APIs and persisted records",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/AUTHORIZATION-VERIFICATION.md",
+      "intake": "intake/authorization-verification/README.md",
+      "note": "Proposed intake registered for visibility; not dispatched. Coordinator confirms scope, owner and non-overlap before execution."
+    },
+    {
+      "id": "WS-BUSINESS-INVARIANTS",
+      "status": "queued",
+      "title": "Verify database and business invariants",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/BUSINESS-INVARIANTS.md",
+      "intake": "intake/business-invariants/README.md",
+      "note": "Proposed intake registered for visibility; not dispatched. Coordinator confirms scope, owner and non-overlap before execution."
+    },
+    {
+      "id": "WS-PRODUCTION-VERTICAL-SLICE",
+      "status": "queued",
+      "title": "Prove first authenticated production-path vertical slice",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/PRODUCTION-VERTICAL-SLICE.md",
+      "intake": "intake/production-vertical-slice/README.md",
+      "note": "Proposed intake registered for visibility; not dispatched. Coordinator confirms scope, owner and non-overlap before execution."
+    },
+    {
+      "id": "WS-SHARED-ACCEPTANCE",
+      "status": "queued",
+      "title": "Reconcile cross-repository acceptance evidence",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/SHARED-ACCEPTANCE.md",
+      "intake": "intake/shared-acceptance/README.md",
+      "note": "Proposed intake registered for visibility; not dispatched. Coordinator confirms scope, owner and non-overlap before execution."
+    },
+    {
+      "id": "WS-CURRICULUM-MARKETPLACE",
+      "status": "in_progress",
+      "owner": "marketplace integration owner (issue #134)",
+      "title": "Register, verify and integrate canonical curriculum marketplace",
+      "dependsOn": [],
+      "pullRequests": [
+        139
+      ],
+      "spec": "work/CURRICULUM-MARKETPLACE.md",
+      "note": "0071 generated and both CI jobs green at PR #139 head 5935ff32 (49280739900). Main and primary still through 0070; independent integration/primary acceptance pending. No payout/provider activation or parallel UI work.",
+      "evidence": "log/2026-12/2026-12-14-documentation-reconciliation.md"
     }
   ],
   "deferred": [
     {
       "id": "WS-TOOLCHAIN",
-      "pullRequests": [99],
+      "pullRequests": [
+        99
+      ],
       "reason": "Major compiler and lint upgrades belong to separate compatibility work."
     }
   ]

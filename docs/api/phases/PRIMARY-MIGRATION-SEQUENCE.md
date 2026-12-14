@@ -1,6 +1,16 @@
 # Prepared primary migration sequence
 
-**Historical environment ledger evidence.** These records are not the current primary database version or migration allocation. The numbered manifest governs source order; query the intended target ledger read-only before planning migration. See the [consolidation checkpoint](../../engineering/CONSOLIDATION-CHECKPOINT.md) for the reviewed source baseline.
+**Environment ledger evidence.** The current checkpoint below is followed by historical application records; historical sequence numbers are not current allocations. The numbered manifest governs source order; query the intended target ledger read-only before planning migration. See the [consolidation checkpoint](../../engineering/CONSOLIDATION-CHECKPOINT.md) for the reviewed source baseline.
+
+## Current verified checkpoint — December 14, 2026
+
+At main `609178d3d9531f463d339bb3cc1560df0548b08d`, the primary `becomuna_v1` on Neon branch `br-quiet-surf-bedh51zp` records all 70 registered manifest versions through `0070-operational-scorecard`. Independent read-only reconciliation on December 14 returned 70/70 matching version, model and artifact hashes, zero missing/extra entries and zero discrepancies. The canonical main verify and browser-regression jobs passed ([run 49276237784](https://github.com/bryanhkelly/becomuna/actions/runs/49276237784)). This is migration/ledger evidence, not live HTTP or production release acceptance.
+
+Owner-authorized primary application advanced 0065 to 0070 on December 14 at 11:32:45 UTC. The five frozen artifacts (0066 generation execution accounting, 0067 knowledge production, 0068 Launch foundation, 0069 site operational lifecycle and 0070 operational scorecard) were SHA-256 checked and executed atomically with wrapper predecessor/duplicate guards, ledger inserts and advisory lock 847300. Local Node/psql transport was unavailable; Neon transaction transport preserved the canonical SQL and guards. New snapshot and isolated branch requests were rejected by quota; existing backups and branches were not deleted. Restore backup capacity before further rollout when possible.
+
+0071 curriculum marketplace is registered only in [PR #139](https://github.com/bryanhkelly/becomuna/pull/139), head `5935ff322716d7892cd2103dfe16e03516177c87`; both [CI jobs](https://github.com/bryanhkelly/becomuna/actions/runs/49280739900) passed. Actual compiler, migration equivalence, installed-grant lifecycle and authenticated SDK journey evidence exists. Model SHA `52a94d2509d8d4940bacd6c4310669b2e3447efb3d477783b1a514d60a972f06`, artifact SHA `29a1ecb4b4edf02b6a68ea66e602c64e1a3ef9d1eeda6bb7609ed2ee51ad0282`. Not merged or applied to primary at this checkpoint. 0072 staff invitation withdrawal remains draft [PR #138](https://github.com/bryanhkelly/becomuna/pull/138), requiring 0071 predecessor, model/FK/index and generated contract reconciliation, and fresh same-head CI. Do not renumber or skip allocations. See [coordination issue #119](https://github.com/bryanhkelly/becomuna/issues/119).
+
+## Historical sequence through 0019
 
 Primary `becomuna_v1` (`br-quiet-surf-bedh51zp`) is ledger-verified through `0019-funding-index-alignment`. Owner-authorized application of `0010`–`0019` completed on December 4, 2026 at 04:25 AM Pacific. This file preserves the frozen forward sequence and its execution evidence.
 

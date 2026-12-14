@@ -12,6 +12,6 @@ Prove public/preview separation, scoped administration, collision and reserved-p
 
 ## Integration status
 
-#55 and #56 are reconciled as migrations 0062 and 0063 with API and SDK acceptance (REF-09, REF-10); see the [2026-12-06 log](../log/2026-12/2026-12-06-consolidation-reconciliation.md). Remaining: reserved-path denial for route slugs, public/preview separation, and web consumers. The Go Link page still uses only the website resolver, and there is no administration screen.
+The recovered migrations are on main and are ledger-verified on primary through 0070 as of December 14; this does not close remaining browser and operational acceptance. #55 and #56 are reconciled as migrations 0062 and 0063 with API and SDK acceptance (REF-09, REF-10); see the [2026-12-06 log](../log/2026-12/2026-12-06-consolidation-reconciliation.md). Remaining: reserved-path denial for route slugs, public/preview separation, and web consumers. The Go Link page still uses only the website resolver, and there is no administration screen.
 
 Record actual acceptance and remaining limitations in the development log. Do not claim completion from source presence.

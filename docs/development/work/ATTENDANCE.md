@@ -12,6 +12,6 @@ For facilitated delivery use the exact authorized run, independent explanation, 
 
 ## Integration status
 
-#86 is reconciled on the integration branch, with correction head, stable retry identity, history and migration 0064 participant scope; see the [2026-12-06 log](../log/2026-12/2026-12-06-consolidation-reconciliation.md). Remaining: browser acceptance of a facilitated run (exact run, explanation, persisted verification receipt) and browser mutation acceptance of advance-notice, site and personal workflows.
+#86 was recovered during consolidation and is present on main, with correction head, stable retry identity, history and migration 0064 participant scope; see the [2026-12-06 log](../log/2026-12/2026-12-06-consolidation-reconciliation.md). Remaining: browser acceptance of a facilitated run (exact run, explanation, persisted verification receipt) and browser mutation acceptance of advance-notice, site and personal workflows.
 
 Record actual acceptance and remaining limitations in the development log. Do not claim completion from source presence.
