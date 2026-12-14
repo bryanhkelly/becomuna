@@ -2,9 +2,9 @@
 
 ## Revision and scope
 
-Initial implementation revision: `bb69bbbdaa620039c740a861066cb9759898ebee`; the migration wrapper was corrected at `74ef1ebb1b89f7ff9199fd07825ec4a5dc949a13`, and local database execution defects were corrected at `0ec09c84f498e5bdf4525bbb140dba7ba9b1234c`. Evidence and capability/scenario records are committed separately. The implementation is rebased on Becomuna main `89ad139aa6838851008db037e7d91dbaacf631ae`.
+Initial implementation revision: `bb69bbbdaa620039c740a861066cb9759898ebee`; the migration wrapper was corrected at `74ef1ebb1b89f7ff9199fd07825ec4a5dc949a13`, and local database execution defects were corrected at `0ec09c84f498e5bdf4525bbb140dba7ba9b1234c`. Integration revision `78b4d336a4dd258bba09ef05854d5e0f5631c2b6` merges main `dcd2a8b8a37b0a2e4ef6adad25007dcc061d877e`, including merged PRs #139 and #138. Evidence and capability/scenario records are committed separately.
 
-Brentwood reviewed main: `5bbe5b01918947560b1eaf2b1855316b5b1a402a`. Its reconciliation tooling reports Becomuna pinned contract `42c74ca162d8` and current implementation `bb69bbbdaa62`. Migration `0073-personal-calendar-operations` was allocated to this independent slice in [WS-00 issue #119 comment 7699365201](https://github.com/bryanhkelly/becomuna/issues/119#issuecomment-7699365201). Allocations 0071 and 0072 remain absent from this baseline and were not replaced with placeholders.
+Brentwood reviewed main: `5bbe5b01918947560b1eaf2b1855316b5b1a402a`. Its reconciliation tooling reports Becomuna pinned contract `42c74ca162d8` and current implementation `bb69bbbdaa62`. Migration `0073-personal-calendar-operations` was allocated to this independent slice in [WS-00 issue #119 comment 7699365201](https://github.com/bryanhkelly/becomuna/issues/119#issuecomment-7699365201). The manifest now orders frozen 0071 and 0072 before 0073. The 0073 wrapper requires the exact 0072 model/artifact ledger, and migration-equivalence assertions include all three versions. No allocation was renumbered, omitted or replaced with a placeholder.
 
 ## Meaningful changes
 
@@ -24,6 +24,8 @@ Artifact SHA-256 values at the initial implementation revision were:
 - Corrected migration wrapper at `74ef1ebb1b89f7ff9199fd07825ec4a5dc949a13`: `85d98b79b8de2745a9eeb2fc59471d1e52393a87f8dfdc073ec7a44051eff5d6`. This wrapper includes the forward artifact rather than duplicating it.
 
 At SQL execution correction `0ec09c84f498e5bdf4525bbb140dba7ba9b1234c`, the logical model and migration wrapper remain unchanged. The forward artifact is `0eb13e4dd198a992fdd805c27ff572fad45ce5a11d5ce4346dc948c69fa177ee`, the manifest pins that value, and the compiled schema is `23807764c1a3b2bb37152151b0dfcc0c7d38e5149a0941e1c5e7064b708737e0`.
+
+At integration revision `78b4d336a4dd258bba09ef05854d5e0f5631c2b6`, the combined logical model is `bd6ee99c6558f3ee4b0dbc0506efb3a596355353205a753ceb77a8d67c35eb4d`; the unchanged forward 0073 artifact remains `0eb13e4dd198a992fdd805c27ff572fad45ce5a11d5ce4346dc948c69fa177ee`; the corrected 0073 wrapper is `448405069e36db8455d1b6564991fc0a7b05c78c11830bca1a69e63205744762`; and the regenerated compiled schema is `1382c9635ebe57fe758c91e19ea3d655a30783833ea37ce6f1eac7a0dd623b95`. OpenAPI and SDK outputs were regenerated through their canonical generators. The tested target-free `ON CONFLICT DO NOTHING` remains intact.
 
 ## Canonical failure diagnosis and correction
 
@@ -58,16 +60,23 @@ At implementation revision `bb69bbbdaa620039c740a861066cb9759898ebee`:
 - At correction `74ef1ebb1b89f7ff9199fd07825ec4a5dc949a13`, focused personal tests passed 4/4, including the migration-wrapper regression. Schema compilation/`db:verify`, foundation, API build, full typecheck, lint, OpenAPI/SDK checks, formatting and `git diff --check` passed. Exact-head Brentwood drift remained 22 simulated commands with 15 mapped/4 partial/3 gaps and 15/440 operations bound; all bindings still match.
 - At SQL correction `0ec09c84f498e5bdf4525bbb140dba7ba9b1234c`, focused personal tests passed 5/5. Schema compilation/`db:verify`, API build, full typecheck, lint, architecture/foundation, OpenAPI/SDK checks, formatting and `git diff --check` passed. Full API tests passed 201/202; the sole failure remains the known FFmpeg-unavailable media test and was not bypassed.
 
+At integrated revision `78b4d336a4dd258bba09ef05854d5e0f5631c2b6`:
+
+- Repository status/inventory pass with 73 migrations, latest 0073, next candidate 0074 and 461 OpenAPI operations. Schema compilation, OpenAPI and SDK checks, API/SDK builds and typechecks, full ESLint/Prettier, architecture and foundation checks pass. Existing architecture debt remains documented.
+- Documentation passes 233 Markdown files with zero errors or warnings and 9/9 tests. Focused personal-participation tests pass 5/5, including the exact 0072 predecessor/digest assertions and target-free conflict upsert. Operation-access tests pass 3/3, foundation acceptance registry validation passes, and SDK tests pass 30/30.
+- Canonical `db:apply` passes on disposable PostgreSQL 18.7 with 438 tables, 3,501 columns, 88 partial unique indexes, 133 triggers and 38 RLS-enabled tables. Migration equivalence passes for fresh, historical-upgrade and compiled catalogs, including 0071 → 0072 → 0073 and second-run skipping.
+- The complete combined organization integration file passes 14/14, including WS01-09 and WS01-10. Independent SQL readback confirms two events on one owner calendar, five participants, two creation audits and three response audits; the rejected cross-tenant event remains absent and RSVP timestamps/states persist independently.
+
 ## Remaining work
 
-- Disposable local migration application, database integration, WS01-10 execution and persisted SQL readback now pass as recorded above. Local smoke acceptance was not separately run. These results do not replace canonical execution or environment acceptance.
-- Canonical `verify` and `browser-regression` must pass on the same final proposed head. If `verify` stops at `Verify agent documentation and coordination state` for missing predecessors, subsequent database integration and WS01-10 are skipped; a passing browser-regression job alone is not WS01-10 acceptance.
-- The branch remains draft pending canonical execution, independent review and separate explicit merge approval. No merge, primary migration, deployment or environment acceptance is authorized or claimed.
-- Performance work, package-pin changes, reference workflow changes and production UI integration remain outside this slice. PR #138 and its independent staff-invitation acceptance remain preserved.
+- Integrated disposable migration application, combined database integration, WS01-10 execution and persisted SQL readback pass as recorded above. Local smoke acceptance was not separately run. These results do not replace canonical execution or environment acceptance.
+- Canonical `verify` and `browser-regression` must pass on the same final proposed head. A passing browser-regression job alone is not WS01-10 acceptance.
+- The branch remains draft pending canonical execution, review disclosure and separate explicit merge approval. No primary migration, deployment or environment acceptance is authorized or claimed.
+- Performance work, package-pin changes and production UI integration remain outside this slice. PR #138 and its independent staff-invitation acceptance are merged and preserved.
 
 ## References
 
 - [WS01 capability matrix](../../../api/workstreams/ws-01/capability-matrix.csv) and [scenario register](../../../api/workstreams/ws-01/scenario-register.md).
 - [API reconciliation assignment](../../../development/intake/api-reconciliation/README.md) and [execution brief](../../../development/intake/api-reconciliation/EXECUTION-BRIEF.md).
 - [WS-00 issue #119](https://github.com/bryanhkelly/becomuna/issues/119) and [migration allocation comment 7699365201](https://github.com/bryanhkelly/becomuna/issues/119#issuecomment-7699365201).
-- [Personal-calendar draft PR #143](https://github.com/bryanhkelly/becomuna/pull/143) and [preserved staff-invitation draft PR #138](https://github.com/bryanhkelly/becomuna/pull/138).
+- [Personal-calendar draft PR #143](https://github.com/bryanhkelly/becomuna/pull/143) and [merged staff-invitation PR #138](https://github.com/bryanhkelly/becomuna/pull/138).
