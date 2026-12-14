@@ -2217,7 +2217,11 @@ void test(
           idempotencyKey: 'ws06-marketplace-offering',
         },
       });
-      assert.equal(wholesale.response.status, 200, JSON.stringify(wholesale.error));
+      assert.equal(
+        wholesale.response.status,
+        200,
+        JSON.stringify(wholesale.error),
+      );
       const wholesaleVersion = text(wholesale.data, 'offeringVersionId');
       const pricePath = {
         organizationId: IDS.organization,
@@ -2320,7 +2324,11 @@ void test(
           body: purchaseBody,
         },
       );
-      assert.equal(purchase.response.status, 200, JSON.stringify(purchase.error));
+      assert.equal(
+        purchase.response.status,
+        200,
+        JSON.stringify(purchase.error),
+      );
       const orderId = text(purchase.data, 'orderId');
       const lineId = text(purchase.data, 'lineId');
       const purchaseReplay = await client.POST(
@@ -2354,7 +2362,11 @@ void test(
           body: fulfillmentBody,
         },
       );
-      assert.equal(fulfilled.response.status, 200, JSON.stringify(fulfilled.error));
+      assert.equal(
+        fulfilled.response.status,
+        200,
+        JSON.stringify(fulfilled.error),
+      );
       const licenseId = text(fulfilled.data, 'licenseId');
       await signIn('outsider');
       const acquired = await client.GET(
