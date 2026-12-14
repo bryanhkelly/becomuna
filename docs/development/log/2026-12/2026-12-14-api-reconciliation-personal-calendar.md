@@ -44,7 +44,7 @@ At implementation revision `bb69bbbdaa620039c740a861066cb9759898ebee`:
 
 ## References
 
-- [WS01 capability matrix](../../../../api/workstreams/ws-01/capability-matrix.csv) and [scenario register](../../../../api/workstreams/ws-01/scenario-register.md).
+- [WS01 capability matrix](../../../api/workstreams/ws-01/capability-matrix.csv) and [scenario register](../../../api/workstreams/ws-01/scenario-register.md).
 - [API reconciliation assignment](../../../development/intake/api-reconciliation/README.md) and [execution brief](../../../development/intake/api-reconciliation/EXECUTION-BRIEF.md).
 - [WS-00 issue #119](https://github.com/bryanhkelly/becomuna/issues/119) and [migration allocation comment 7699365201](https://github.com/bryanhkelly/becomuna/issues/119#issuecomment-7699365201).
-- [Preserved staff-invitation draft PR #138](https://github.com/bryanhkelly/becomuna/pull/138).
+- [Personal-calendar draft PR #143](https://github.com/bryanhkelly/becomuna/pull/143) and [preserved staff-invitation draft PR #138](https://github.com/bryanhkelly/becomuna/pull/138).
