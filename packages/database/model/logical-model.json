@@ -368,6 +368,16 @@
           "type": "uuid",
           "nullable": false,
           "references": "persons.id"
+        },
+        {
+          "name": "role_assignment_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "unique": [
@@ -379,10 +389,11 @@
       "index_candidates": [
         "email",
         "account_id",
-        "expires_at"
+        "expires_at",
+        "role_assignment_id"
       ],
-      "verbs": "Issue through authorized administrator; accept once; expire or revoke",
-      "history": "Invitation acceptance and expiration are retained as account-access evidence",
+      "verbs": "Issue through authorized administrator; accept once; expire, withdraw or revoke",
+      "history": "Invitation acceptance, withdrawal and expiration are retained as account-access evidence",
       "security": "Token digest only; issued and accepted through narrow authentication commands",
       "structured_constraints": [
         {
@@ -394,6 +405,24 @@
           "name": "native_access_invitations_outcome",
           "kind": "check",
           "expression": "accepted_at IS NULL OR revoked_at IS NULL"
+        },
+        {
+          "name": "native_access_invitations_role_assignment_person_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "role_assignment_id",
+            "person_id"
+          ],
+          "target_table": "role_assignments",
+          "target_columns": [
+            "id",
+            "person_id"
+          ]
+        },
+        {
+          "name": "native_access_invitations_withdrawal",
+          "kind": "check",
+          "expression": "withdrawn_at IS NULL OR withdrawn_at = revoked_at"
         }
       ]
     },
@@ -4153,6 +4182,34 @@
             "expired",
             "terminated"
           ]
+        },
+        {
+          "name": "curriculum_proposed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_accepted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_accepted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_listing_withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_listing_withdrawn_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
         }
       ],
       "constraints": [
@@ -4176,6 +4233,16 @@
           "name": "distribution_agreements_positive_validity",
           "kind": "check",
           "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "curriculum_agreement_acceptance_complete",
+          "kind": "check",
+          "expression": "(curriculum_accepted_by IS NULL) = (curriculum_accepted_at IS NULL)\n    AND (curriculum_accepted_by IS NULL OR curriculum_proposed_by IS NOT NULL)\n    AND (curriculum_proposed_by IS NULL OR\n      ((state='draft' AND curriculum_accepted_by IS NULL)\n       OR (state='active' AND curriculum_accepted_by IS NOT NULL)\n       OR state IN ('expired','terminated')))\n    AND (curriculum_accepted_at IS NULL OR curriculum_accepted_at>=created_at)"
+        },
+        {
+          "name": "curriculum_listing_withdrawal_complete",
+          "kind": "check",
+          "expression": "(curriculum_listing_withdrawn_at IS NULL) = (curriculum_listing_withdrawn_by IS NULL)\n    AND (curriculum_listing_withdrawn_at IS NULL OR\n      (curriculum_proposed_by IS NOT NULL AND curriculum_accepted_at IS NOT NULL\n       AND curriculum_listing_withdrawn_at>=curriculum_accepted_at))"
         }
       ]
     },
@@ -15803,6 +15870,18 @@
           "type": "uuid",
           "nullable": true,
           "references": "deployments.id"
+        },
+        {
+          "name": "curriculum_course_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "curriculum_distribution_agreement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "distribution_agreements.id"
         }
       ],
       "unique": [
@@ -15844,6 +15923,16 @@
           "name": "purchase_order_lines_state_allowed",
           "kind": "check",
           "expression": "state IN ('open','fulfilled','cancelled','refunded')"
+        },
+        {
+          "name": "purchase_line_curriculum_pin_complete",
+          "kind": "check",
+          "expression": "num_nonnulls(curriculum_course_version_id,curriculum_distribution_agreement_id) IN (0,2)"
+        },
+        {
+          "name": "purchase_line_curriculum_pin_scope",
+          "kind": "check",
+          "expression": "curriculum_course_version_id IS NULL OR (\n      requested_deployment_id IS NULL AND quantity=1\n      AND beneficiary_organization_id IS NOT NULL AND beneficiary_person_id IS NULL\n    )"
         }
       ]
     },
@@ -16674,6 +16763,28 @@
           "name": "valid_to",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "curriculum_proposed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_decision",
+          "type": "text",
+          "nullable": true
         }
       ],
       "unique": [
@@ -16702,6 +16813,11 @@
           "name": "revenue_share_agreements_positive_revision",
           "kind": "check",
           "expression": "revision >= 1"
+        },
+        {
+          "name": "curriculum_revenue_share_decision_complete",
+          "kind": "check",
+          "expression": "(curriculum_proposed_by IS NULL AND curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL AND (terms->>'kind') IS DISTINCT FROM 'curriculum_revenue_share_v1') OR (curriculum_proposed_by IS NOT NULL AND (terms->>'kind') IS NOT DISTINCT FROM 'curriculum_revenue_share_v1' AND ((curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL) OR (curriculum_decided_by IS NOT NULL AND curriculum_decided_at IS NOT NULL AND curriculum_decided_at >= created_at AND curriculum_decision IS NOT NULL AND curriculum_decision IN ('accepted','rejected','withdrawn'))))"
         }
       ]
     },

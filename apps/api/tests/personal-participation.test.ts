@@ -95,7 +95,15 @@ void test('personal calendar migration wraps and records the forward artifact', 
   );
   const transactionEnd = migration.indexOf('COMMIT;');
 
-  assert.match(migration, /WHERE version='0070-operational-scorecard'/);
+  assert.match(migration, /WHERE version='0072-staff-invitation-withdrawal'/);
+  assert.match(
+    migration,
+    /model_sha256='5a6e50419e8c00db1fce013fef052664a999413f4912e1a7a7f7a5fd7076f82f'/,
+  );
+  assert.match(
+    migration,
+    /schema_sha256='aaf85400b229c741928891d693fc387ae4adcd8a487cc89eee0c63e73c477adf'/,
+  );
   assert.match(
     migration,
     /0073-personal-calendar-operations is already recorded; refusing to execute it again/,
