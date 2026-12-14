@@ -90,8 +90,10 @@ export function personalEvents(sql: Sql, limit: number, after: string | null) {
 
 export interface PersonalCalendarRow extends QueryResultRow {
   event_id: string;
+  source_id: string | null;
+  calendar_id: string;
   title: string;
-  source_kind: 'learning' | 'event';
+  source_kind: 'learning' | 'event' | 'personal';
   event_state: string;
   organization_id: string;
   organization_name: string;
@@ -99,6 +101,10 @@ export interface PersonalCalendarRow extends QueryResultRow {
   starts_at: Date;
   ends_at: Date;
   timezone: string;
+  organizer_person_id: string | null;
+  participant_id: string | null;
+  response_state: 'invited' | 'accepted' | 'declined' | 'tentative' | null;
+  responded_at: Date | null;
 }
 
 export function personalCalendar(
@@ -109,10 +115,94 @@ export function personalCalendar(
   after: string | null,
 ) {
   return sql.query<PersonalCalendarRow>(
-    `SELECT event_id, title, source_kind, event_state,
+    `SELECT event_id, source_id, calendar_id, title, source_kind, event_state,
             organization_id, organization_name, operation_id,
-            starts_at, ends_at, timezone
+            starts_at, ends_at, timezone, organizer_person_id,
+            participant_id, response_state, responded_at
      FROM becomuna_auth.my_calendar_range($1, $2, $3, $4)`,
     [start, end, limit, after],
+  );
+}
+
+export interface PersonalCalendarParticipant {
+  id: string;
+  personId: string;
+  personName: string;
+  role: 'organizer' | 'invitee';
+  responseState: 'invited' | 'accepted' | 'declined' | 'tentative';
+  respondedAt: string | null;
+}
+
+export interface PersonalCalendarEventRow extends QueryResultRow {
+  event_id: string;
+  calendar_id: string;
+  title: string;
+  event_state: string;
+  organization_id: string;
+  organization_name: string;
+  operation_id: string;
+  starts_at: Date;
+  ends_at: Date;
+  timezone: string;
+  organizer_person_id: string;
+  participants: PersonalCalendarParticipant[];
+}
+
+const personalEventColumns = `event_id, calendar_id, title, event_state,
+  organization_id, organization_name, operation_id, starts_at, ends_at,
+  timezone, organizer_person_id, participants`;
+
+export function personalCalendarEvent(sql: Sql, eventId: string) {
+  return sql.query<PersonalCalendarEventRow>(
+    `SELECT ${personalEventColumns}
+     FROM becomuna_auth.my_calendar_event($1)`,
+    [eventId],
+  );
+}
+
+export function createPersonalCalendarEvent(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    operationId: string;
+    eventId: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    timezone: string;
+    inviteePersonIds: string[];
+  },
+) {
+  return sql.query<PersonalCalendarEventRow>(
+    `SELECT ${personalEventColumns}
+     FROM becomuna_auth.create_my_calendar_event($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.eventId,
+      input.title,
+      input.startsAt,
+      input.endsAt,
+      input.timezone,
+      input.inviteePersonIds,
+    ],
+  );
+}
+
+export function respondPersonalCalendarInvitation(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    response: 'accepted' | 'declined' | 'tentative';
+  },
+) {
+  return sql.query<PersonalCalendarEventRow>(
+    `SELECT ${personalEventColumns}
+     FROM becomuna_auth.respond_my_calendar_invitation($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.eventId, input.response],
   );
 }

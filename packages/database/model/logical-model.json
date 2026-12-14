@@ -368,6 +368,16 @@
           "type": "uuid",
           "nullable": false,
           "references": "persons.id"
+        },
+        {
+          "name": "role_assignment_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "unique": [
@@ -379,10 +389,11 @@
       "index_candidates": [
         "email",
         "account_id",
-        "expires_at"
+        "expires_at",
+        "role_assignment_id"
       ],
-      "verbs": "Issue through authorized administrator; accept once; expire or revoke",
-      "history": "Invitation acceptance and expiration are retained as account-access evidence",
+      "verbs": "Issue through authorized administrator; accept once; expire, withdraw or revoke",
+      "history": "Invitation acceptance, withdrawal and expiration are retained as account-access evidence",
       "security": "Token digest only; issued and accepted through narrow authentication commands",
       "structured_constraints": [
         {
@@ -394,6 +405,24 @@
           "name": "native_access_invitations_outcome",
           "kind": "check",
           "expression": "accepted_at IS NULL OR revoked_at IS NULL"
+        },
+        {
+          "name": "native_access_invitations_role_assignment_person_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "role_assignment_id",
+            "person_id"
+          ],
+          "target_table": "role_assignments",
+          "target_columns": [
+            "id",
+            "person_id"
+          ]
+        },
+        {
+          "name": "native_access_invitations_withdrawal",
+          "kind": "check",
+          "expression": "withdrawn_at IS NULL OR withdrawn_at = revoked_at"
         }
       ]
     },
@@ -10477,7 +10506,7 @@
     },
     "calendars": {
       "domain": "04 SIS and operations",
-      "meaning": "Shared scheduling context",
+      "meaning": "Shared or explicitly person-owned scheduling context",
       "columns": [
         {
           "name": "id",
@@ -10506,15 +10535,35 @@
           "name": "timezone",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "owner_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "At most one personal calendar per operation and owner."
+      ],
       "index_candidates": [
-        "operation_id"
+        "operation_id",
+        "owner_person_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "calendars_personal_operation_owner_key",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "owner_person_id"
+          ],
+          "predicate": "owner_person_id IS NOT NULL"
+        }
+      ]
     },
     "calendar_events": {
       "domain": "04 SIS and operations",
@@ -10668,16 +10717,46 @@
           "name": "role",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "response_state",
+          "type": "text",
+          "nullable": true,
+          "allowed_values": [
+            "invited",
+            "accepted",
+            "declined",
+            "tentative"
+          ]
+        },
+        {
+          "name": "responded_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "An invited participant has no response timestamp; a definitive or tentative response has one."
+      ],
       "index_candidates": [
         "event_id",
         "person_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "calendar_participants_response_allowed",
+          "kind": "check",
+          "expression": "response_state IS NULL OR response_state IN ('invited','accepted','declined','tentative')"
+        },
+        {
+          "name": "calendar_participants_response_timestamp",
+          "kind": "check",
+          "expression": "(response_state IS NULL OR response_state = 'invited') = (responded_at IS NULL)"
+        }
+      ]
     },
     "availability_windows": {
       "domain": "04 SIS and operations",

@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 52a94d2509d8d4940bacd6c4310669b2e3447efb3d477783b1a514d60a972f06
+-- SHA256: bd6ee99c6558f3ee4b0dbc0506efb3a596355353205a753ceb77a8d67c35eb4d
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -1070,17 +1070,6 @@ CREATE TABLE "academic_terms" (
 );
 COMMENT ON TABLE "academic_terms" IS 'Subperiod of academic year';
 
-CREATE TABLE "calendars" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "operation_id" uuid NOT NULL,
-  "name" text NOT NULL,
-  "timezone" text NOT NULL,
-  CONSTRAINT "calendars_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "calendars_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id")
-);
-COMMENT ON TABLE "calendars" IS 'Shared scheduling context';
-
 CREATE TABLE "grading_periods" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -1302,6 +1291,19 @@ CREATE TABLE "availability_windows" (
   CONSTRAINT "availability_windows_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "availability_windows" IS 'Staff availability';
+
+CREATE TABLE "calendars" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "operation_id" uuid NOT NULL,
+  "name" text NOT NULL,
+  "timezone" text NOT NULL,
+  "owner_person_id" uuid,
+  CONSTRAINT "calendars_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "calendars_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "calendars_owner_person_id_fkey" FOREIGN KEY ("owner_person_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "calendars" IS 'Shared or explicitly person-owned scheduling context';
 
 CREATE TABLE "communication_preferences" (
   "id" uuid NOT NULL,
@@ -1846,29 +1848,6 @@ CREATE TABLE "learner_competency_decisions" (
   CONSTRAINT "learner_competency_decisions_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "learner_competency_decisions" ("id")
 );
 COMMENT ON TABLE "learner_competency_decisions" IS 'Cross-Class competency recognition for the learner';
-
-CREATE TABLE "native_access_invitations" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "account_id" uuid NOT NULL,
-  "person_id" uuid NOT NULL,
-  "organization_id" uuid NOT NULL,
-  "email" text NOT NULL,
-  "token_digest" text NOT NULL,
-  "expires_at" timestamptz NOT NULL,
-  "accepted_at" timestamptz,
-  "revoked_at" timestamptz,
-  "created_by_person_id" uuid NOT NULL,
-  CONSTRAINT "native_access_invitations_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "native_access_invitations_token_digest_key" UNIQUE ("token_digest"),
-  CONSTRAINT "native_access_invitations_email" CHECK (email = lower(btrim(email)) AND email <> ''),
-  CONSTRAINT "native_access_invitations_outcome" CHECK (accepted_at IS NULL OR revoked_at IS NULL),
-  CONSTRAINT "native_access_invitations_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("id"),
-  CONSTRAINT "native_access_invitations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "native_access_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
-  CONSTRAINT "native_access_invitations_created_by_person_id_fkey" FOREIGN KEY ("created_by_person_id") REFERENCES "persons" ("id")
-);
-COMMENT ON TABLE "native_access_invitations" IS 'Expiring application-managed access invitation';
 
 CREATE TABLE "notifications" (
   "id" uuid NOT NULL,
@@ -3999,7 +3978,11 @@ CREATE TABLE "calendar_participants" (
   "event_id" uuid NOT NULL,
   "person_id" uuid NOT NULL,
   "role" text NOT NULL,
+  "response_state" text,
+  "responded_at" timestamptz,
   CONSTRAINT "calendar_participants_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "calendar_participants_response_allowed" CHECK (response_state IS NULL OR response_state IN ('invited','accepted','declined','tentative')),
+  CONSTRAINT "calendar_participants_response_timestamp" CHECK ((response_state IS NULL OR response_state = 'invited') = (responded_at IS NULL)),
   CONSTRAINT "calendar_participants_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "calendar_events" ("id"),
   CONSTRAINT "calendar_participants_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
 );
@@ -5806,6 +5789,33 @@ CREATE TABLE "individual_data_disclosures" (
   CONSTRAINT "individual_data_disclosures_basis_evidence_id_fkey" FOREIGN KEY ("basis_evidence_id") REFERENCES "document_versions" ("id")
 );
 COMMENT ON TABLE "individual_data_disclosures" IS 'Restricted evidence of an authorized individual-record disclosure to an explicit recipient';
+
+CREATE TABLE "native_access_invitations" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "account_id" uuid NOT NULL,
+  "person_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "email" text NOT NULL,
+  "token_digest" text NOT NULL,
+  "expires_at" timestamptz NOT NULL,
+  "accepted_at" timestamptz,
+  "revoked_at" timestamptz,
+  "created_by_person_id" uuid NOT NULL,
+  "role_assignment_id" uuid,
+  "withdrawn_at" timestamptz,
+  CONSTRAINT "native_access_invitations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "native_access_invitations_token_digest_key" UNIQUE ("token_digest"),
+  CONSTRAINT "native_access_invitations_email" CHECK (email = lower(btrim(email)) AND email <> ''),
+  CONSTRAINT "native_access_invitations_outcome" CHECK (accepted_at IS NULL OR revoked_at IS NULL),
+  CONSTRAINT "native_access_invitations_role_assignment_person_fkey" FOREIGN KEY ("role_assignment_id", "person_id") REFERENCES "role_assignments" ("id", "person_id"),
+  CONSTRAINT "native_access_invitations_withdrawal" CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at),
+  CONSTRAINT "native_access_invitations_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("id"),
+  CONSTRAINT "native_access_invitations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "native_access_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "native_access_invitations_created_by_person_id_fkey" FOREIGN KEY ("created_by_person_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "native_access_invitations" IS 'Expiring application-managed access invitation';
 
 CREATE TABLE "session_participants" (
   "id" uuid NOT NULL,
@@ -8283,6 +8293,7 @@ CREATE TABLE "work_task_dependencies" (
 COMMENT ON TABLE "work_task_dependencies" IS 'Work dependency';
 
 CREATE UNIQUE INDEX "account_person_grants_one_self" ON "account_person_grants" ("account_id") WHERE (grant_kind = 'self' AND revoked_at IS NULL);
+CREATE UNIQUE INDEX "calendars_personal_operation_owner_key" ON "calendars" ("operation_id", "owner_person_id") WHERE (owner_person_id IS NOT NULL);
 CREATE UNIQUE INDEX "funding_budget_versions_one_approved" ON "funding_budget_versions" ("award_id") WHERE (state = 'approved');
 CREATE UNIQUE INDEX "graduation_decisions_one_root" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "graduation_decisions_one_current" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (is_current);
@@ -8464,7 +8475,6 @@ CREATE INDEX "ix_networks_owner_id" ON "networks" ("owner_id");
 CREATE INDEX "ix_operations_operator_id" ON "operations" ("operator_id");
 CREATE INDEX "ix_academic_years_operation_id" ON "academic_years" ("operation_id");
 CREATE INDEX "ix_academic_terms_year_id" ON "academic_terms" ("year_id");
-CREATE INDEX "ix_calendars_operation_id" ON "calendars" ("operation_id");
 CREATE INDEX "ix_grading_periods_term_id" ON "grading_periods" ("term_id");
 CREATE INDEX "ix_graduation_requirements_operation_id" ON "graduation_requirements" ("operation_id");
 CREATE INDEX "ix_operation_authorities_operation_id" ON "operation_authorities" ("operation_id");
@@ -8488,6 +8498,8 @@ CREATE INDEX "ix_asset_rights_grants_asset_id" ON "asset_rights_grants" ("asset_
 CREATE INDEX "ix_asset_rights_grants_grantee_id" ON "asset_rights_grants" ("grantee_id");
 CREATE INDEX "ix_asset_rights_grants_evidence_id" ON "asset_rights_grants" ("evidence_id");
 CREATE INDEX "ix_availability_windows_person_id" ON "availability_windows" ("person_id");
+CREATE INDEX "ix_calendars_operation_id" ON "calendars" ("operation_id");
+CREATE INDEX "ix_calendars_owner_person_id" ON "calendars" ("owner_person_id");
 CREATE INDEX "ix_communication_preferences_person_id" ON "communication_preferences" ("person_id");
 CREATE INDEX "ix_conference_series_operation_id" ON "conference_series" ("operation_id");
 CREATE INDEX "ix_conference_series_organizer_id" ON "conference_series" ("organizer_id");
@@ -8558,9 +8570,6 @@ CREATE INDEX "ix_learner_competency_decisions_competency_version_id" ON "learner
 CREATE INDEX "ix_learner_competency_decisions_issuer_id" ON "learner_competency_decisions" ("issuer_id");
 CREATE INDEX "ix_learner_competency_decisions_actor_id" ON "learner_competency_decisions" ("actor_id");
 CREATE INDEX "ix_learner_competency_decisions_supersedes_id" ON "learner_competency_decisions" ("supersedes_id");
-CREATE INDEX "ix_native_access_invitations_email" ON "native_access_invitations" ("email");
-CREATE INDEX "ix_native_access_invitations_account_id" ON "native_access_invitations" ("account_id");
-CREATE INDEX "ix_native_access_invitations_expires_at" ON "native_access_invitations" ("expires_at");
 CREATE INDEX "ix_notifications_person_id" ON "notifications" ("person_id");
 CREATE INDEX "ix_notification_deliveries_notification_id" ON "notification_deliveries" ("notification_id");
 CREATE INDEX "ix_payments_invoice_id" ON "payments" ("invoice_id");
@@ -9061,6 +9070,10 @@ CREATE INDEX "ix_individual_access_grants_grantee_id" ON "individual_access_gran
 CREATE INDEX "ix_individual_access_grants_scope_id" ON "individual_access_grants" ("scope_id");
 CREATE INDEX "ix_individual_data_disclosures_subject_id" ON "individual_data_disclosures" ("subject_id");
 CREATE INDEX "ix_individual_data_disclosures_disclosed_at" ON "individual_data_disclosures" ("disclosed_at");
+CREATE INDEX "ix_native_access_invitations_email" ON "native_access_invitations" ("email");
+CREATE INDEX "ix_native_access_invitations_account_id" ON "native_access_invitations" ("account_id");
+CREATE INDEX "ix_native_access_invitations_expires_at" ON "native_access_invitations" ("expires_at");
+CREATE INDEX "ix_native_access_invitations_role_assignment_id" ON "native_access_invitations" ("role_assignment_id");
 CREATE INDEX "ix_session_participants_session_id" ON "session_participants" ("session_id");
 CREATE INDEX "ix_session_participants_class_enrollment_id" ON "session_participants" ("class_enrollment_id");
 CREATE INDEX "ix_session_activity_responses_release_id" ON "session_activity_responses" ("release_id");
@@ -50658,5 +50671,600 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.list_curriculum_marketplace(uuid,text,uu
   becomuna_auth.retire_offering_price(uuid,text,uuid,uuid,uuid,timestamptz),
   becomuna_auth.list_offering_prices(uuid,text,uuid,uuid,integer,uuid)
   TO becomuna_app;
+
+-- forward/0072-staff-invitation-withdrawal.sql
+-- Bind native invitations to their exact role assignments and withdraw both atomically.
+-- Legacy rows remain unbound: their original assignment cannot be established safely.
+ALTER TABLE public.native_access_invitations
+  ADD COLUMN IF NOT EXISTS role_assignment_id uuid,
+  ADD COLUMN IF NOT EXISTS withdrawn_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.native_access_invitations'::regclass
+      AND conname = 'native_access_invitations_role_assignment_person_fkey'
+  ) THEN
+    ALTER TABLE public.native_access_invitations
+      ADD CONSTRAINT native_access_invitations_role_assignment_person_fkey
+      FOREIGN KEY (role_assignment_id, person_id)
+      REFERENCES public.role_assignments(id, person_id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.native_access_invitations'::regclass
+      AND conname = 'native_access_invitations_withdrawal'
+  ) THEN
+    ALTER TABLE public.native_access_invitations
+      ADD CONSTRAINT native_access_invitations_withdrawal
+      CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at);
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS ix_native_access_invitations_role_assignment_id
+  ON public.native_access_invitations(role_assignment_id);
+
+COMMENT ON COLUMN public.native_access_invitations.role_assignment_id IS
+  'Exact role assignment issued with the invitation; NULL only for unverifiable legacy invitations';
+COMMENT ON COLUMN public.native_access_invitations.withdrawn_at IS
+  'Explicit manager withdrawal time; revoked_at alone also records superseded invitations';
+
+DROP FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, text, text, timestamptz);
+
+CREATE FUNCTION becomuna_auth.issue_native_access_invitation(
+  p_session uuid,
+  p_digest text,
+  p_invitation uuid,
+  p_assignment uuid,
+  p_organization uuid,
+  p_person uuid,
+  p_email text,
+  p_token_digest text,
+  p_expires_at timestamptz
+) RETURNS TABLE (
+  invitation_id uuid,
+  account_id uuid,
+  person_id uuid,
+  email text,
+  expires_at timestamptz
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  target_account accounts%ROWTYPE;
+  existing native_access_invitations%ROWTYPE;
+  normalized text;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  normalized := lower(btrim(p_email));
+  IF p_invitation IS NULL OR p_assignment IS NULL OR p_organization IS NULL OR p_person IS NULL
+     OR normalized = '' OR length(normalized) > 320
+     OR p_token_digest IS NULL OR length(p_token_digest) <> 64
+     OR p_expires_at <= clock_timestamp() OR p_expires_at > clock_timestamp() + interval '30 days' THEN
+    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='check_violation';
+  END IF;
+  SELECT a.* INTO target_account
+    FROM accounts a
+    JOIN account_person_grants g ON g.account_id = a.id
+   WHERE g.person_id = p_person AND g.grant_kind = 'self' AND g.revoked_at IS NULL
+   ORDER BY g.valid_from DESC
+   LIMIT 1
+   FOR UPDATE OF a;
+  IF target_account.id IS NULL THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.id = p_assignment
+      AND ra.person_id = p_person
+      AND ra.revoked_at IS NULL
+      AND (ra.valid_from <= now() OR ra.valid_from = 'infinity'::timestamptz)
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM person_contacts c
+    WHERE c.person_id = p_person AND c.kind = 'email' AND lower(btrim(c.value)) = normalized
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM native_access_invitations WHERE id = p_invitation FOR UPDATE;
+  IF FOUND THEN
+    IF existing.account_id IS DISTINCT FROM target_account.id
+       OR existing.role_assignment_id IS DISTINCT FROM p_assignment
+       OR existing.organization_id IS DISTINCT FROM p_organization
+       OR existing.person_id IS DISTINCT FROM p_person
+       OR existing.email IS DISTINCT FROM normalized
+       OR existing.token_digest IS DISTINCT FROM p_token_digest
+       OR existing.expires_at IS DISTINCT FROM p_expires_at
+       OR existing.accepted_at IS NOT NULL OR existing.revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'invitation conflict' USING ERRCODE='unique_violation';
+    END IF;
+    invitation_id := existing.id;
+    account_id := existing.account_id;
+    person_id := existing.person_id;
+    email := existing.email;
+    expires_at := existing.expires_at;
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM native_access_credentials WHERE native_access_credentials.account_id = target_account.id) THEN
+    RAISE EXCEPTION 'account already has native access' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE native_access_invitations SET revoked_at = clock_timestamp()
+   WHERE native_access_invitations.account_id = target_account.id
+     AND accepted_at IS NULL AND revoked_at IS NULL;
+  INSERT INTO native_access_invitations(
+    id, account_id, person_id, organization_id, role_assignment_id, email,
+    token_digest, expires_at, created_by_person_id
+  ) VALUES (
+    p_invitation, target_account.id, p_person, p_organization, p_assignment,
+    normalized, p_token_digest, p_expires_at, actor_id
+  );
+  invitation_id := p_invitation;
+  account_id := target_account.id;
+  person_id := p_person;
+  email := normalized;
+  expires_at := p_expires_at;
+  RETURN NEXT;
+END $$;
+
+-- Withdraw a pending native access invitation and its exact role assignment atomically.
+-- Reuse the existing records and manager scope; no new invitation or grant model.
+CREATE OR REPLACE FUNCTION becomuna_auth.withdraw_native_access_invitation(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_invitation uuid,
+  p_assignment uuid
+) RETURNS TABLE (
+  invitation_id uuid,
+  assignment_id uuid,
+  state text,
+  withdrawn_at timestamptz
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  invitation_row native_access_invitations%ROWTYPE;
+  assignment_row role_assignments%ROWTYPE;
+  effective_withdrawal timestamptz;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_organization IS NULL OR p_invitation IS NULL OR p_assignment IS NULL THEN
+    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+
+  SELECT * INTO assignment_row
+    FROM role_assignments
+   WHERE id = p_assignment
+   FOR UPDATE;
+  IF NOT FOUND
+     OR becomuna_auth.organization_of_ref(assignment_row.scope_id) IS DISTINCT FROM p_organization
+     OR NOT becomuna_auth.actor_covers(assignment_row.scope_id, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  SELECT * INTO invitation_row
+    FROM native_access_invitations
+   WHERE id = p_invitation
+   FOR UPDATE;
+  IF NOT FOUND
+     OR invitation_row.organization_id IS DISTINCT FROM p_organization
+     OR invitation_row.person_id IS DISTINCT FROM assignment_row.person_id
+     OR invitation_row.role_assignment_id IS DISTINCT FROM p_assignment THEN
+    RAISE EXCEPTION 'invitation access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  -- Acceptance is terminal. A role-only revocation may be completed here so it
+  -- cannot leave a pending native invitation redeemable.
+  IF invitation_row.accepted_at IS NOT NULL
+     OR assignment_row.valid_from IS DISTINCT FROM 'infinity'::timestamptz THEN
+    RAISE EXCEPTION 'invitation is not pending' USING ERRCODE = 'check_violation';
+  END IF;
+  IF (invitation_row.revoked_at IS NOT NULL AND invitation_row.withdrawn_at IS NULL)
+     OR (invitation_row.withdrawn_at IS NOT NULL AND assignment_row.revoked_at IS NULL) THEN
+    RAISE EXCEPTION 'invitation withdrawal is inconsistent' USING ERRCODE = 'check_violation';
+  END IF;
+
+  effective_withdrawal := COALESCE(invitation_row.withdrawn_at, clock_timestamp());
+  IF invitation_row.withdrawn_at IS NULL THEN
+    UPDATE native_access_invitations
+       SET revoked_at = effective_withdrawal,
+           withdrawn_at = effective_withdrawal
+     WHERE id = invitation_row.id;
+  END IF;
+  IF assignment_row.revoked_at IS NULL THEN
+    UPDATE role_assignments
+       SET revoked_at = effective_withdrawal
+     WHERE id = assignment_row.id;
+  END IF;
+
+  invitation_id := invitation_row.id;
+  assignment_id := assignment_row.id;
+  state := 'withdrawn';
+  withdrawn_at := effective_withdrawal;
+  RETURN NEXT;
+END;
+$$;
+
+-- Scoped reload projection for pending, accepted, withdrawn, superseded and expired history.
+-- Unbound legacy rows are excluded because their exact readable scope cannot be established.
+CREATE OR REPLACE FUNCTION becomuna_auth.list_staff_invitations(
+  p_organization uuid,
+  p_limit integer,
+  p_after uuid
+) RETURNS TABLE (
+  invitation_id uuid,
+  assignment_id uuid,
+  person_id uuid,
+  given_name text,
+  family_name text,
+  email text,
+  role_code text,
+  scope_kind text,
+  scope_id uuid,
+  state text,
+  created_at timestamptz,
+  expires_at timestamptz,
+  accepted_at timestamptz,
+  withdrawn_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  RETURN QUERY
+  SELECT i.id, ra.id, person.id, person.given_name, person.family_name, i.email,
+         role_row.code, scope.kind,
+         COALESCE(scope.organization_id, scope.operation_id, scope.site_id, scope.network_id, scope.class_id),
+         CASE
+           WHEN i.accepted_at IS NOT NULL THEN 'accepted'
+           WHEN i.withdrawn_at IS NOT NULL THEN 'withdrawn'
+           WHEN i.revoked_at IS NOT NULL THEN 'superseded'
+           WHEN ra.valid_from IS DISTINCT FROM 'infinity'::timestamptz THEN 'accepted'
+           WHEN i.expires_at <= clock_timestamp() THEN 'expired'
+           ELSE 'invited'
+         END,
+         i.created_at, i.expires_at, i.accepted_at, i.withdrawn_at
+    FROM native_access_invitations i
+    JOIN role_assignments ra
+      ON ra.id = i.role_assignment_id AND ra.person_id = i.person_id
+    JOIN persons person ON person.id = i.person_id
+    JOIN roles role_row ON role_row.id = ra.role_id
+    JOIN entity_refs scope ON scope.id = ra.scope_id
+   WHERE i.organization_id = p_organization
+     AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+     AND becomuna_auth.actor_reads_scope(ra.scope_id)
+     AND (p_after IS NULL OR i.id > p_after)
+   ORDER BY i.id
+   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, uuid, text, text, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.withdraw_native_access_invitation(uuid, text, uuid, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.list_staff_invitations(uuid, integer, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, uuid, text, text, timestamptz) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.withdraw_native_access_invitation(uuid, text, uuid, uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_staff_invitations(uuid, integer, uuid) TO becomuna_app;
+
+-- forward/0073-personal-calendar-operations.sql
+-- Person-owned calendars and invitations reuse the canonical scheduling records.
+-- Existing institutional calendars and non-RSVP participants retain null ownership/response fields.
+ALTER TABLE public.calendars ADD COLUMN IF NOT EXISTS owner_person_id uuid REFERENCES public.persons(id);
+CREATE UNIQUE INDEX IF NOT EXISTS calendars_personal_operation_owner_key
+  ON public.calendars(operation_id,owner_person_id) WHERE owner_person_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_calendars_owner_person_id ON public.calendars(owner_person_id);
+
+ALTER TABLE public.calendar_participants ADD COLUMN IF NOT EXISTS response_state text;
+ALTER TABLE public.calendar_participants ADD COLUMN IF NOT EXISTS responded_at timestamptz;
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.calendar_participants'::regclass AND conname='calendar_participants_response_allowed') THEN
+    ALTER TABLE public.calendar_participants ADD CONSTRAINT calendar_participants_response_allowed
+      CHECK(response_state IS NULL OR response_state IN ('invited','accepted','declined','tentative'));
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.calendar_participants'::regclass AND conname='calendar_participants_response_timestamp') THEN
+    ALTER TABLE public.calendar_participants ADD CONSTRAINT calendar_participants_response_timestamp
+      CHECK((response_state IS NULL OR response_state='invited')=(responded_at IS NULL));
+  END IF;
+END $$;
+
+-- Existing operation profiles, active operation roles and current Class
+-- participation establish a shared personal-scheduling context without
+-- requiring a duplicate learner record.
+CREATE FUNCTION becomuna_auth.personal_calendar_operation_person(p_operation uuid,p_person uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM public.persons WHERE id=p_person AND status='active') AND (
+    EXISTS(SELECT 1 FROM public.person_operation_profiles profile
+      WHERE profile.operation_id=p_operation AND profile.person_id=p_person) OR
+    EXISTS(SELECT 1 FROM public.role_assignments assignment
+      JOIN public.entity_refs scope ON scope.id=assignment.scope_id
+      WHERE assignment.person_id=p_person AND scope.operation_id=p_operation
+        AND assignment.revoked_at IS NULL AND assignment.valid_from<=now()
+        AND (assignment.valid_to IS NULL OR assignment.valid_to>now())) OR
+    EXISTS(SELECT 1 FROM public.class_enrollments enrollment
+      WHERE enrollment.operation_id=p_operation AND enrollment.person_id=p_person
+        AND enrollment.state IN ('active','pending') AND enrollment.starts_at<=now()
+        AND (enrollment.ends_at IS NULL OR enrollment.ends_at>now()))
+  )
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.personal_calendar_operation_person(uuid,uuid) FROM PUBLIC,becomuna_app;
+
+-- A personal event is visible only to its participants. Organizers see every
+-- participant; invitees see the organizer and themselves, never other invitees.
+CREATE FUNCTION becomuna_auth.my_calendar_event(p_event uuid)
+RETURNS TABLE(
+  event_id uuid,calendar_id uuid,title text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,
+  starts_at timestamptz,ends_at timestamptz,timezone text,
+  organizer_person_id uuid,participants jsonb
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT e.id,c.id,e.title,e.state,o.id,o.name,op.id,e.starts_at,e.ends_at,c.timezone,
+         c.owner_person_id,
+         (SELECT jsonb_agg(jsonb_build_object(
+            'id',cp.id,'personId',cp.person_id,'personName',coalesce(
+              profile.display_name,btrim(person.given_name || ' ' || person.family_name)
+            ),
+            'role',cp.role,'responseState',cp.response_state,'respondedAt',cp.responded_at
+          ) ORDER BY cp.role DESC,coalesce(
+            profile.display_name,btrim(person.given_name || ' ' || person.family_name)
+          ),cp.id)
+          FROM public.calendar_participants cp
+          JOIN public.persons person ON person.id=cp.person_id
+          LEFT JOIN public.person_operation_profiles profile
+            ON profile.person_id=cp.person_id AND profile.operation_id=op.id
+          WHERE cp.event_id=e.id
+            AND (c.owner_person_id=becomuna_auth.actor()
+              OR cp.person_id=becomuna_auth.actor()
+              OR cp.person_id=c.owner_person_id))
+  FROM public.calendar_events e
+  JOIN public.calendars c ON c.id=e.calendar_id
+  JOIN public.operations op ON op.id=c.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE e.id=p_event AND c.owner_person_id IS NOT NULL
+    AND EXISTS(SELECT 1 FROM public.calendar_participants own
+      WHERE own.event_id=e.id AND own.person_id=becomuna_auth.actor())
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_calendar_event(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_calendar_event(uuid) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.create_my_calendar_event(
+  p_session uuid,p_digest text,p_operation uuid,p_event uuid,
+  p_title text,p_starts timestamptz,p_ends timestamptz,p_timezone text,
+  p_invitees uuid[]
+) RETURNS TABLE(
+  event_id uuid,calendar_id uuid,title text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,
+  starts_at timestamptz,ends_at timestamptz,timezone text,
+  organizer_person_id uuid,participants jsonb
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  calendar_id uuid;
+  existing_event public.calendar_events%ROWTYPE;
+  expected_invitees uuid[];
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF p_event IS NULL OR p_title IS NULL OR btrim(p_title)='' OR length(p_title)>200
+    OR p_starts IS NULL OR p_ends IS NULL OR p_ends<=p_starts
+    OR p_ends-p_starts>interval '366 days'
+    OR p_timezone IS NULL OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=p_timezone)
+    OR cardinality(coalesce(p_invitees,'{}'::uuid[]))>25 OR actor_id=ANY(coalesce(p_invitees,'{}'::uuid[]))
+    OR (SELECT count(DISTINCT invitee) FROM unnest(coalesce(p_invitees,'{}'::uuid[])) invitee)<>cardinality(coalesce(p_invitees,'{}'::uuid[])) THEN
+    RAISE EXCEPTION 'invalid personal calendar event' USING ERRCODE='23514';
+  END IF;
+  PERFORM 1 FROM public.operations WHERE id=p_operation AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'operation not found' USING ERRCODE='02000'; END IF;
+  IF NOT becomuna_auth.personal_calendar_operation_person(p_operation,actor_id) THEN
+    RAISE EXCEPTION 'personal calendar organizer not found' USING ERRCODE='42501';
+  END IF;
+  IF EXISTS(
+    SELECT 1
+    FROM unnest(coalesce(p_invitees,'{}'::uuid[])) requested(person_id)
+    WHERE NOT becomuna_auth.personal_calendar_operation_person(
+      p_operation,requested.person_id
+    )
+  ) THEN
+    RAISE EXCEPTION 'personal calendar invitee not found' USING ERRCODE='02000';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(173,hashtext(p_event::text));
+  SELECT e.* INTO existing_event FROM public.calendar_events e WHERE e.id=p_event FOR UPDATE;
+  SELECT array_agg(invitee ORDER BY invitee) INTO expected_invitees
+    FROM unnest(coalesce(p_invitees,'{}'::uuid[])) invitee;
+  expected_invitees:=coalesce(expected_invitees,'{}'::uuid[]);
+
+  IF existing_event.id IS NOT NULL THEN
+    SELECT c.id INTO calendar_id FROM public.calendars c
+      WHERE c.id=existing_event.calendar_id AND c.owner_person_id=actor_id AND c.operation_id=p_operation;
+    IF calendar_id IS NULL OR existing_event.title<>btrim(p_title)
+      OR existing_event.starts_at<>p_starts OR existing_event.ends_at<>p_ends
+      OR existing_event.state<>'scheduled' OR existing_event.kind<>'other'
+      OR (SELECT c.timezone FROM public.calendars c WHERE c.id=calendar_id)<>p_timezone
+      OR NOT EXISTS(SELECT 1 FROM public.calendar_participants cp
+        WHERE cp.event_id=p_event AND cp.person_id=actor_id AND cp.role='organizer'
+          AND cp.response_state='accepted')
+      OR (SELECT count(*) FROM public.calendar_participants cp WHERE cp.event_id=p_event)
+        <>cardinality(coalesce(p_invitees,'{}'::uuid[]))+1
+      OR coalesce((SELECT array_agg(cp.person_id ORDER BY cp.person_id)
+        FROM public.calendar_participants cp WHERE cp.event_id=p_event AND cp.role='invitee'),'{}'::uuid[])
+        <>expected_invitees THEN
+      RAISE EXCEPTION 'personal calendar event idempotency conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN QUERY SELECT * FROM becomuna_auth.my_calendar_event(p_event);
+    RETURN;
+  END IF;
+
+  calendar_id:=md5('personal-calendar:'||p_operation::text||':'||actor_id::text)::uuid;
+  INSERT INTO public.calendars(id,operation_id,name,timezone,owner_person_id)
+  VALUES(calendar_id,p_operation,'Personal calendar',p_timezone,actor_id)
+  ON CONFLICT DO NOTHING;
+  SELECT c.id INTO calendar_id FROM public.calendars c
+    WHERE c.operation_id=p_operation AND c.owner_person_id=actor_id;
+  IF calendar_id IS NULL THEN
+    RAISE EXCEPTION 'personal calendar conflict' USING ERRCODE='23505';
+  END IF;
+  IF (SELECT c.timezone FROM public.calendars c WHERE c.id=calendar_id)<>p_timezone THEN
+    RAISE EXCEPTION 'personal calendar timezone is fixed' USING ERRCODE='23514';
+  END IF;
+
+  INSERT INTO public.calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+  VALUES(p_event,calendar_id,btrim(p_title),'other',p_starts,p_ends,'scheduled');
+  INSERT INTO public.calendar_participants(id,event_id,person_id,role,response_state,responded_at)
+  VALUES(md5('personal-calendar-participant:'||p_event::text||':'||actor_id::text)::uuid,
+    p_event,actor_id,'organizer','accepted',clock_timestamp());
+  INSERT INTO public.calendar_participants(id,event_id,person_id,role,response_state)
+  SELECT md5('personal-calendar-participant:'||p_event::text||':'||invitee::text)::uuid,
+    p_event,invitee,'invitee','invited'
+  FROM unnest(coalesce(p_invitees,'{}'::uuid[])) invitee;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(md5('personal-calendar-created:'||p_event::text)::uuid,actor_id,p_session,
+    'personal_calendar.event_created','calendar_event',p_event,clock_timestamp(),
+    jsonb_build_object('operationId',p_operation,'inviteePersonIds',expected_invitees));
+  RETURN QUERY SELECT * FROM becomuna_auth.my_calendar_event(p_event);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.create_my_calendar_event(uuid,text,uuid,uuid,text,timestamptz,timestamptz,text,uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_my_calendar_event(uuid,text,uuid,uuid,text,timestamptz,timestamptz,text,uuid[]) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.respond_my_calendar_invitation(
+  p_session uuid,p_digest text,p_event uuid,p_response text
+) RETURNS TABLE(
+  event_id uuid,calendar_id uuid,title text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,
+  starts_at timestamptz,ends_at timestamptz,timezone text,
+  organizer_person_id uuid,participants jsonb
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  event_record public.calendar_events%ROWTYPE;
+  participant_record public.calendar_participants%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_response IS NULL OR p_response NOT IN ('accepted','declined','tentative') THEN
+    RAISE EXCEPTION 'invalid calendar response' USING ERRCODE='23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(173,hashtext(p_event::text));
+  SELECT e.* INTO event_record FROM public.calendar_events e
+    JOIN public.calendars c ON c.id=e.calendar_id
+    WHERE e.id=p_event AND c.owner_person_id IS NOT NULL FOR UPDATE;
+  IF event_record.id IS NULL THEN RAISE EXCEPTION 'personal calendar event not found' USING ERRCODE='02000'; END IF;
+  SELECT cp.* INTO participant_record FROM public.calendar_participants cp
+    WHERE cp.event_id=p_event AND cp.person_id=actor_id AND cp.role='invitee' FOR UPDATE;
+  IF participant_record.id IS NULL THEN RAISE EXCEPTION 'calendar invitation not found' USING ERRCODE='42501'; END IF;
+  IF event_record.state<>'scheduled' OR event_record.ends_at<=clock_timestamp() THEN
+    RAISE EXCEPTION 'calendar invitation is closed' USING ERRCODE='23514';
+  END IF;
+  IF participant_record.response_state IS DISTINCT FROM p_response THEN
+    UPDATE public.calendar_participants
+      SET response_state=p_response,responded_at=clock_timestamp() WHERE id=participant_record.id;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),actor_id,p_session,'personal_calendar.invitation_responded',
+      'calendar_event',p_event,clock_timestamp(),jsonb_build_object('response',p_response));
+  END IF;
+  RETURN QUERY SELECT * FROM becomuna_auth.my_calendar_event(p_event);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.respond_my_calendar_invitation(uuid,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.respond_my_calendar_invitation(uuid,text,uuid,text) TO becomuna_app;
+
+-- Preserve existing learning/tutoring/community projections while adding stable
+-- source identity and the current viewer's personal invitation state.
+DROP FUNCTION becomuna_auth.my_calendar_range(timestamptz,timestamptz,integer,uuid);
+CREATE FUNCTION becomuna_auth.my_calendar_range(
+  p_start timestamptz,p_end timestamptz,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL::uuid
+) RETURNS TABLE(
+  event_id uuid,source_id uuid,calendar_id uuid,title text,source_kind text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,starts_at timestamptz,
+  ends_at timestamptz,timezone text,organizer_person_id uuid,participant_id uuid,
+  response_state text,responded_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT e.id,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN e.id
+           WHEN e.kind='community_event' THEN (SELECT i.id FROM public.interest_events i WHERE i.event_id=e.id)
+           WHEN e.kind='tutoring' THEN (SELECT sg.id FROM public.study_group_sessions sg WHERE sg.event_id=e.id)
+           ELSE (SELECT s.id FROM public.class_sessions s WHERE s.event_id=e.id) END,
+         c.id,e.title,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN 'personal'
+           WHEN e.kind='community_event' THEN 'event' ELSE 'learning' END,
+         e.state,o.id,o.name,op.id,e.starts_at,e.ends_at,c.timezone,c.owner_person_id,
+         (SELECT cp.id FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.response_state FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.responded_at FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1)
+  FROM public.calendar_events e
+  JOIN public.calendars c ON c.id=e.calendar_id
+  JOIN public.operations op ON op.id=c.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+    AND (p_after IS NULL OR e.id>p_after)
+    AND (
+      (c.owner_person_id IS NULL AND e.kind<>'community_event' AND EXISTS(
+        SELECT 1 FROM public.class_sessions s
+        JOIN public.class_enrollments ce ON ce.class_id=s.class_id
+        WHERE s.event_id=e.id AND ce.person_id=becomuna_auth.actor()
+          AND ce.operation_id=op.id AND ce.starts_at<=e.starts_at
+          AND (ce.ends_at IS NULL OR e.starts_at<ce.ends_at)
+          AND ((ce.state IN ('active','pending') AND ce.starts_at<=now()
+              AND (ce.ends_at IS NULL OR ce.ends_at>now()))
+            OR (ce.state IN ('completed','withdrawn','transferred')
+              AND ce.ends_at IS NOT NULL AND e.ends_at<=now())))) OR
+      (c.owner_person_id IS NULL AND e.kind='tutoring' AND op.status='active' AND EXISTS(
+        SELECT 1 FROM public.study_group_sessions sg_session
+        JOIN public.study_groups sg ON sg.id=sg_session.group_id
+        JOIN public.classes cls ON cls.id=sg.class_id
+        JOIN public.deployments dep ON dep.id=cls.deployment_id
+        WHERE sg_session.event_id=e.id AND dep.operation_id=op.id
+          AND sg.state='active'
+          AND (
+            EXISTS(
+              SELECT 1 FROM public.study_group_members m
+              JOIN public.class_enrollments ce ON ce.id=m.class_enrollment_id
+              JOIN public.enrollments en ON en.id=ce.enrollment_id
+              WHERE m.group_id=sg.id AND m.class_id=cls.id AND m.state='active'
+                AND ce.class_id=cls.id AND ce.operation_id=op.id
+                AND ce.person_id=becomuna_auth.actor() AND ce.state='active'
+                AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+                AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+                AND en.state='active' AND en.starts_at<=now() AND (en.ends_at IS NULL OR en.ends_at>now())
+                AND becomuna_auth.study_group_participation_allowed(sg.id,ce.id)
+            ) OR (
+              becomuna_auth.has_role_permission(op.id,dep.id,cls.id,'manage_delivery')
+              AND EXISTS(
+                SELECT 1 FROM public.class_staff_assignments a
+                WHERE a.class_id=cls.id AND a.person_id=becomuna_auth.actor()
+                  AND a.role IN ('teacher','instructor','facilitator')
+                  AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())
+              )
+            )
+          ))) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.interest_events i
+        JOIN public.interest_event_registrations r ON r.event_id=i.id
+        JOIN public.prospects p ON p.id=r.prospect_id
+        WHERE i.event_id=e.id AND p.person_id=becomuna_auth.actor()
+          AND p.owner_id=o.id AND r.state IN ('registered','attended','no_show'))) OR
+      (c.owner_person_id IS NOT NULL AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor()))
+    )
+  ORDER BY e.id
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_calendar_range(timestamptz,timestamptz,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_calendar_range(timestamptz,timestamptz,integer,uuid) TO becomuna_app;
 
 COMMIT;

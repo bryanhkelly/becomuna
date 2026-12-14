@@ -8,6 +8,7 @@ import {
 } from '../../foundation/http.js';
 import {
   highlightProjection,
+  personalCalendarEventProjection,
   personalCalendarProjection,
   personalEventProjection,
   personalParticipationProjection,
@@ -65,6 +66,140 @@ export function registerWorkspaceRoutes(
         request.query as { limit?: number; cursor?: string },
       );
     },
+  );
+  app.get(
+    '/api/v1/me/calendar/events/:eventId',
+    {
+      schema: {
+        operationId: 'getMyCalendarEvent',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['eventId'],
+          properties: { eventId: uuidSchema },
+        },
+        response: {
+          200: personalCalendarEventProjection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.personalCalendarEvent(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+      );
+    },
+  );
+  app.put(
+    '/api/v1/me/calendar/events/:eventId',
+    {
+      schema: {
+        operationId: 'createMyCalendarEvent',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['eventId'],
+          properties: { eventId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'title',
+            'startsAt',
+            'endsAt',
+            'timezone',
+            'inviteePersonIds',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+            timezone: { type: 'string', minLength: 1, maxLength: 100 },
+            inviteePersonIds: {
+              type: 'array',
+              items: uuidSchema,
+              maxItems: 25,
+              uniqueItems: true,
+            },
+          },
+        },
+        response: {
+          200: personalCalendarEventProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.createPersonalCalendarEvent(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+        request.body as {
+          operationId: string;
+          title: string;
+          startsAt: string;
+          endsAt: string;
+          timezone: string;
+          inviteePersonIds: string[];
+        },
+      ),
+  );
+  app.put(
+    '/api/v1/me/calendar/events/:eventId/response',
+    {
+      schema: {
+        operationId: 'respondMyCalendarInvitation',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['eventId'],
+          properties: { eventId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['response'],
+          properties: {
+            response: {
+              type: 'string',
+              enum: ['accepted', 'declined', 'tentative'],
+            },
+          },
+        },
+        response: {
+          200: personalCalendarEventProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.respondPersonalCalendarInvitation(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+        (request.body as { response: 'accepted' | 'declined' | 'tentative' })
+          .response,
+      ),
   );
   app.get(
     '/api/v1/me/calendar',

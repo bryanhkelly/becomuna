@@ -708,6 +708,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0071-curriculum-marketplace and recorded its artifact checksum",
       "skippedMessage": "skipped 0071-curriculum-marketplace; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0072-staff-invitation-withdrawal",
+      "sql": "0072-staff-invitation-withdrawal.sql",
+      "modelSha256": "5a6e50419e8c00db1fce013fef052664a999413f4912e1a7a7f7a5fd7076f82f",
+      "schemaSha256": "aaf85400b229c741928891d693fc387ae4adcd8a487cc89eee0c63e73c477adf",
+      "artifact": "../forward/0072-staff-invitation-withdrawal.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0072-staff-invitation-withdrawal and recorded its artifact checksum",
+      "skippedMessage": "skipped 0072-staff-invitation-withdrawal; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0073-personal-calendar-operations",
+      "sql": "0073-personal-calendar-operations.sql",
+      "modelSha256": "bd6ee99c6558f3ee4b0dbc0506efb3a596355353205a753ceb77a8d67c35eb4d",
+      "schemaSha256": "0eb13e4dd198a992fdd805c27ff572fad45ce5a11d5ce4346dc948c69fa177ee",
+      "artifact": "../forward/0073-personal-calendar-operations.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0073-personal-calendar-operations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0073-personal-calendar-operations; recorded checksum matches the forward artifact"
     }
   ]
 }
