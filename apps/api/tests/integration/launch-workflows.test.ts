@@ -2182,6 +2182,221 @@ void test(
         )?.code,
         'not_found',
       );
+      // Commercial state is created only through the authenticated API. The
+      // existing disposable identities receive explicit organization finance
+      // roles here; no purchase, listing, price, or license is pre-seeded.
+      const distributor = 'f1000000-0000-4000-8000-000000000003';
+      const distributorHeaders = { 'X-Becomuna-Organization': distributor };
+      const buyerHeaders = { 'X-Becomuna-Organization': IDS.otherOrganization };
+      psql(
+        DATABASE,
+        `INSERT INTO entity_refs(id,organization_id,kind)
+           VALUES(gen_random_uuid(),'${distributor}','organization');
+         INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+           SELECT gen_random_uuid(),v.person_id,r.id,e.id,now()
+           FROM (VALUES
+             ('${IDS.staff}'::uuid,'${IDS.organization}'::uuid,'finance'),
+             ('${IDS.outsider}'::uuid,'${IDS.otherOrganization}'::uuid,'finance'),
+             ('f1000000-0000-4000-8000-000000000025'::uuid,'${distributor}'::uuid,'finance'),
+             ('f1000000-0000-4000-8000-000000000025'::uuid,'${distributor}'::uuid,'organization_administrator')
+           ) v(person_id,organization_id,role_code)
+           JOIN roles r ON r.code=v.role_code
+           JOIN entity_refs e ON e.organization_id=v.organization_id AND e.kind='organization';`,
+      );
+      await signIn('staff-a');
+      const wholesale = await client.POST('/api/v1/offerings/publications', {
+        headers: harborHeaders,
+        body: {
+          operationId: IDS.operation,
+          programTitle: 'Institutional curriculum licensing',
+          offeringTitle: 'Community practice license',
+          description: 'Published curriculum for institutional distribution.',
+          revision: 1,
+          creditEligible: false,
+          courseVersionIds: [localCourseVersionId],
+          idempotencyKey: 'ws06-marketplace-offering',
+        },
+      });
+      assert.equal(
+        wholesale.response.status,
+        200,
+        JSON.stringify(wholesale.error),
+      );
+      const wholesaleVersion = text(wholesale.data, 'offeringVersionId');
+      const pricePath = {
+        organizationId: IDS.organization,
+        offeringVersionId: wholesaleVersion,
+      };
+      const price = await client.POST(
+        '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
+        {
+          params: { path: pricePath },
+          headers: harborHeaders,
+          body: {
+            amount: '0.00',
+            currency: 'USD',
+            validFrom: null,
+            idempotencyKey: 'ws06-marketplace-price',
+          },
+        },
+      );
+      assert.equal(price.response.status, 200, JSON.stringify(price.error));
+      const priceId = text(price.data, 'priceId');
+      const priceRead = await client.GET(
+        '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
+        { params: { path: pricePath }, headers: harborHeaders },
+      );
+      assert.equal(priceRead.response.status, 200);
+      assert.equal(priceRead.data?.items[0]?.priceId, priceId);
+      const listing = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-listings',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            distributorId: distributor,
+            courseVersionId: localCourseVersionId,
+            offeringVersionId: wholesaleVersion,
+            priceId,
+            mandateValidTo: null,
+            licenseValidTo: null,
+            revenueShareAgreementId: null,
+            idempotencyKey: 'ws06-marketplace-listing',
+          },
+        },
+      );
+      assert.equal(listing.response.status, 200, JSON.stringify(listing.error));
+      const agreementId = text(listing.data, 'agreementId');
+      assert.equal(listing.data?.state, 'draft');
+      const buyerPath = { organizationId: IDS.otherOrganization };
+      await signIn('outsider');
+      const undisclosed = await client.GET(
+        '/api/v1/organizations/{organizationId}/curriculum-marketplace',
+        { params: { path: buyerPath }, headers: buyerHeaders },
+      );
+      assert.equal(undisclosed.response.status, 200);
+      assert.equal(
+        undisclosed.data?.items.some((item) => item.listingId === agreementId),
+        false,
+      );
+      const unauthorizedPrice = await client.GET(
+        '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
+        { params: { path: pricePath }, headers: buyerHeaders },
+      );
+      assert.equal(unauthorizedPrice.response.status, 404);
+      await signIn('finance-a');
+      const acceptedListing = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-listings/{agreementId}/acceptance',
+        {
+          params: { path: { organizationId: distributor, agreementId } },
+          headers: distributorHeaders,
+        },
+      );
+      assert.equal(
+        acceptedListing.response.status,
+        200,
+        JSON.stringify(acceptedListing.error),
+      );
+      await signIn('outsider');
+      const marketplace = await client.GET(
+        '/api/v1/organizations/{organizationId}/curriculum-marketplace',
+        { params: { path: buyerPath }, headers: buyerHeaders },
+      );
+      assert.equal(marketplace.response.status, 200);
+      assert.ok(
+        marketplace.data?.items.some(
+          (item) =>
+            item.listingId === agreementId &&
+            item.courseVersionId === localCourseVersionId &&
+            item.priceId === priceId,
+        ),
+      );
+      const purchaseBody = {
+        agreementId,
+        priceId,
+        idempotencyKey: 'ws06-marketplace-purchase',
+      };
+      const purchase = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases',
+        {
+          params: { path: buyerPath },
+          headers: buyerHeaders,
+          body: purchaseBody,
+        },
+      );
+      assert.equal(
+        purchase.response.status,
+        200,
+        JSON.stringify(purchase.error),
+      );
+      const orderId = text(purchase.data, 'orderId');
+      const lineId = text(purchase.data, 'lineId');
+      const purchaseReplay = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases',
+        {
+          params: { path: buyerPath },
+          headers: buyerHeaders,
+          body: purchaseBody,
+        },
+      );
+      assert.deepEqual(purchaseReplay.data, purchase.data);
+      const fulfillmentBody = {
+        lineId,
+        idempotencyKey: 'ws06-marketplace-fulfill',
+      };
+      const buyerFulfillment = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
+        {
+          params: { path: { ...buyerPath, orderId } },
+          headers: buyerHeaders,
+          body: fulfillmentBody,
+        },
+      );
+      assert.equal(buyerFulfillment.response.status, 404);
+      await signIn('finance-a');
+      const fulfilled = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
+        {
+          params: { path: { organizationId: distributor, orderId } },
+          headers: distributorHeaders,
+          body: fulfillmentBody,
+        },
+      );
+      assert.equal(
+        fulfilled.response.status,
+        200,
+        JSON.stringify(fulfilled.error),
+      );
+      const licenseId = text(fulfilled.data, 'licenseId');
+      await signIn('outsider');
+      const acquired = await client.GET(
+        '/api/v1/organizations/{organizationId}/acquired-curriculum',
+        { params: { path: buyerPath }, headers: buyerHeaders },
+      );
+      assert.equal(acquired.response.status, 200);
+      assert.ok(
+        acquired.data?.items.some(
+          (item) =>
+            item.licenseId === licenseId &&
+            item.courseVersionId === localCourseVersionId &&
+            item.licenseEffective,
+        ),
+      );
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM purchase_fulfillments pf
+           JOIN purchase_order_lines pl ON pl.id=pf.line_id
+           JOIN purchase_orders po ON po.id=pl.order_id
+           JOIN content_licenses cl ON cl.id=pf.content_license_id
+           WHERE po.id='${orderId}' AND po.buyer_organization_id='${IDS.otherOrganization}'
+             AND po.seller_organization_id='${distributor}' AND po.state='completed'
+             AND pl.id='${lineId}' AND pl.curriculum_course_version_id='${localCourseVersionId}'
+             AND cl.id='${licenseId}' AND cl.licensee_id='${IDS.otherOrganization}'
+             AND cl.status='active'`,
+        ),
+        '1',
+      );
+
       // Only provision a disposable worker login on local test clusters.
       if (
         !suppliedRuntimeUrl &&

@@ -7,11 +7,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
-    WHERE version='0070-operational-scorecard'
-      AND model_sha256='c6bad3166e9169be46c7e2162a2ef6e6ad3afab6114614a6492d4c50d5205e56'
-      AND schema_sha256='7a5c41dc85aa55fa747604b7377969f3dcc86aea3f5111feac56744afa638bce'
+    WHERE version='0071-curriculum-marketplace'
+      AND model_sha256='52a94d2509d8d4940bacd6c4310669b2e3447efb3d477783b1a514d60a972f06'
+      AND schema_sha256='29a1ecb4b4edf02b6a68ea66e602c64e1a3ef9d1eeda6bb7609ed2ee51ad0282'
   ) THEN
-    RAISE EXCEPTION '0072-staff-invitation-withdrawal requires the frozen 0070-operational-scorecard ledger row';
+    RAISE EXCEPTION '0072-staff-invitation-withdrawal requires the frozen 0071-curriculum-marketplace ledger row';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.becomuna_migration_history WHERE version='0072-staff-invitation-withdrawal'

@@ -700,9 +700,19 @@
       "skippedMessage": "skipped 0070-operational-scorecard; recorded checksum matches the forward artifact"
     },
     {
+      "version": "0071-curriculum-marketplace",
+      "sql": "0071-curriculum-marketplace.sql",
+      "modelSha256": "52a94d2509d8d4940bacd6c4310669b2e3447efb3d477783b1a514d60a972f06",
+      "schemaSha256": "29a1ecb4b4edf02b6a68ea66e602c64e1a3ef9d1eeda6bb7609ed2ee51ad0282",
+      "artifact": "../forward/0071-curriculum-marketplace.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0071-curriculum-marketplace and recorded its artifact checksum",
+      "skippedMessage": "skipped 0071-curriculum-marketplace; recorded checksum matches the forward artifact"
+    },
+    {
       "version": "0072-staff-invitation-withdrawal",
       "sql": "0072-staff-invitation-withdrawal.sql",
-      "modelSha256": "c6bad3166e9169be46c7e2162a2ef6e6ad3afab6114614a6492d4c50d5205e56",
+      "modelSha256": "52a94d2509d8d4940bacd6c4310669b2e3447efb3d477783b1a514d60a972f06",
       "schemaSha256": "0cd8ebe89cbd0e6f2bab63813dbbb8bb83573380832b68f27b983dda1ab4dd44",
       "artifact": "../forward/0072-staff-invitation-withdrawal.sql",
       "recordChecksums": true,

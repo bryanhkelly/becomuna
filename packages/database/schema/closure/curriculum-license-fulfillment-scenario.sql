@@ -52,6 +52,9 @@ DECLARE
   partial_request uuid:=gen_random_uuid(); final_request uuid:=gen_random_uuid();
   catalog_permission uuid; catalog_role uuid:=gen_random_uuid();
   license_end timestamptz:=now()+interval '10 days'; result record;
+  paid_study uuid:=gen_random_uuid(); paid_client uuid:=gen_random_uuid();
+  paid_event uuid:=gen_random_uuid(); paid_completion uuid:=gen_random_uuid();
+  paid_event_at timestamptz;
   activation_rehearsal boolean:=coalesce(current_setting('becomuna.curriculum_activation_rehearsal',true),'')='on';
 BEGIN
   IF current_database() NOT LIKE 'becomuna_test_%' THEN
@@ -980,6 +983,14 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
   PERFORM becomuna_auth.adopt_curriculum(paid_buyer_sess,repeat('e',64),paid_class,cv,paid_adoption,paid_link);
   IF (SELECT count(*) FROM becomuna_auth.my_class_curriculum(paid_class))<>1 THEN RAISE EXCEPTION 'paid curriculum not readable'; END IF;
+  PERFORM becomuna_auth.start_learner_study(paid_buyer_sess,repeat('e',64),paid_placement,paid_study,paid_client);
+  paid_event_at:=clock_timestamp();
+  PERFORM becomuna_auth.record_learner_activity(paid_buyer_sess,repeat('e',64),paid_study,paid_event,activity_id_new,'licensed-completion','completed',paid_event_at,'{}');
+  IF becomuna_auth.complete_learner_activity(paid_buyer_sess,repeat('e',64),paid_study,activity_id_new,paid_completion) IS DISTINCT FROM paid_completion THEN
+    RAISE EXCEPTION 'licensed completion receipt mismatch'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)
+      WHERE activity_id=activity_id_new AND completed_at=paid_event_at) THEN
+    RAISE EXCEPTION 'licensed completion not projected'; END IF;
   IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(paid_buyer_sess,repeat('e',64),paid_class,activity_id_new,asset_new) f
     WHERE f.organization_id=supplier AND f.class_organization_id=paid_buyer AND f.sha256=asset_digest)
     THEN RAISE EXCEPTION 'licensed cross-organization file not authorized'; END IF;
@@ -1161,7 +1172,20 @@ BEGIN
   PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,final_refund,final_allocation,final_request);
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
   IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) OR EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(paid_buyer_sess,repeat('e',64),paid_class,activity_id_new,asset_new)) THEN RAISE EXCEPTION 'refunded curriculum remained readable'; END IF;
+  -- Replay the previously accepted evidence, but do not accept new events
+  -- even when the client supplies a timestamp from before the refund.
+  IF becomuna_auth.record_learner_activity(paid_buyer_sess,repeat('e',64),paid_study,paid_event,activity_id_new,'licensed-completion','completed',paid_event_at,'{}') IS DISTINCT FROM paid_event
+    OR becomuna_auth.complete_learner_activity(paid_buyer_sess,repeat('e',64),paid_study,activity_id_new,paid_completion) IS DISTINCT FROM paid_completion THEN
+    RAISE EXCEPTION 'historical completion replay lost'; END IF;
+  BEGIN
+    PERFORM becomuna_auth.record_learner_activity(paid_buyer_sess,repeat('e',64),paid_study,gen_random_uuid(),activity_id_new,'after-refund','completed',paid_event_at,'{}');
+    RAISE EXCEPTION 'refunded curriculum accepted new learning evidence';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   RESET ROLE;
+  IF (SELECT count(*) FROM learner_activity_events WHERE study_session_id=paid_study)<>1
+    OR NOT EXISTS(SELECT 1 FROM activity_completions WHERE id=paid_completion
+      AND class_enrollment_id=paid_placement AND activity_id=activity_id_new AND completed_at=paid_event_at) THEN
+    RAISE EXCEPTION 'refunded curriculum altered historical learning evidence'; END IF;
   SET LOCAL ROLE becomuna_app;
   IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_acquired_curriculum(paid_buyer_sess,repeat('e',64),paid_buyer,50,NULL) WHERE license_id=paid_license AND NOT license_effective AND fulfillment_state='refunded')
     THEN RAISE EXCEPTION 'refunded license history missing or active'; END IF;

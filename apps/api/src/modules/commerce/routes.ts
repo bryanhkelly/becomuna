@@ -10,6 +10,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createCommerceService } from './service.js';
+import { registerCurriculumCommerceRoutes } from './curriculum-routes.js';
 
 const nullableInstant = {
   type: 'string',
@@ -168,6 +169,7 @@ export function registerCommerceRoutes(
   database: Database,
 ): void {
   const service = createCommerceService(database);
+  registerCurriculumCommerceRoutes(app, database);
 
   app.post(
     '/api/v1/purchases',

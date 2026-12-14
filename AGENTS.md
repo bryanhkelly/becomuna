@@ -5,7 +5,7 @@ This file is the sole repository-wide standing instruction source. The [document
 ## Discover the assignment
 
 1. Read [development state](docs/development/STATE.json), the assigned work specification and only the relevant [product domains](docs/product/README.md) and engineering standards.
-2. Inspect current main, the designated integration target (which may be main), relevant open/draft PRs, existing implementations, actual contracts, tests and current acceptance. Main is the release baseline, not the sole location of existing work. Recover and reconcile before creating replacements.
+2. Inspect current main, the designated integration target (which may be main), relevant open/draft PRs, existing implementations, actual contracts, tests and current acceptance. Main is the sole durable integration and release baseline; recover existing work from historical or scoped verification refs without recreating long-lived integration branches. Recover and reconcile before creating replacements.
 3. Confirm ownership with the integration coordinator or the product owner's explicit assignment. Queued state is not an exclusive lock. Do not overwrite another agent's work. Continue independent authorized work through documented blockers; an unresolved migration allocation or merge approval blocks only the dependent action. If the designated integration ref is absent, report it, use current main for independent local development, and leave shared integration to the coordinator.
 4. Use `npm run status:repo` and `npm run docs:inventory` for source facts; verify exact CI and target ledgers independently. Historical counts, green builds and source presence do not prove current functional or deployed acceptance.
 
@@ -33,7 +33,7 @@ Follow [web composition](docs/engineering/WEB-APPLICATION-COMPOSITION.md): share
 
 Follow [build/release guidance](docs/setup/BUILD-RELEASE-DEPLOYMENT.md). Build SDK declarations before linting/typechecking consumers; regenerate contracts and SDK when canonical routes change. Isolate independent fixtures; do not reorder tests to hide interference, weaken assertions, bypass checks or fabricate evidence. Verify persisted results, authorization, lifecycle, retries and corrections. Browser acceptance uses the production build, canonical APIs, existing migrations and synthetic personas in a disposable database; route rendering is not command success.
 
-The integration owner coordinates shared changes and merges. Both canonical CI jobs, `verify` and `browser-regression`, must pass on the same proposed integration revision before merging to main. Confirm main, environment migration and deployment separately. Do not force-push or bypass repository protections. Record blockers and continue independent work.
+The integration owner coordinates shared changes and merges. Keep main as the sole durable baseline; use short-lived scoped verification refs only when necessary for mandatory pre-merge CI. Update the active work record, relevant permanent contracts and dated evidence with each meaningful slice; distinguish implementation, verification and independent acceptance. Both canonical CI jobs, `verify` and `browser-regression`, must pass on the same proposed integration revision before merging to main. Confirm main, environment migration and deployment separately. Do not force-push or bypass repository protections. Record blockers and continue independent work.
 
 ## Definition of done
 

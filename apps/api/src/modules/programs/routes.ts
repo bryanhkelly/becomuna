@@ -228,6 +228,13 @@ export function registerProgramsRoutes(
             description: text,
             revision: { type: 'integer', minimum: 1, maximum: 1000 },
             creditEligible: { type: 'boolean' },
+            courseVersionIds: {
+              type: 'array',
+              items: uuidSchema,
+              minItems: 1,
+              maxItems: 100,
+              uniqueItems: true,
+            },
             idempotencyKey: key,
           },
         },
@@ -252,6 +259,7 @@ export function registerProgramsRoutes(
           description: string;
           revision: number;
           creditEligible: boolean;
+          courseVersionIds?: string[];
           idempotencyKey: string;
         },
       ),
