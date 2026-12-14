@@ -1113,6 +1113,16 @@ void test(
       );
       assert.equal(localRegistration.response.status, 200);
       await signIn('outsider');
+      const beforeEnrollmentCurriculum = await client.GET(
+        '/api/v1/classes/{classId}/curriculum',
+        { params: { path: { classId: localClassId } } },
+      );
+      assert.equal(beforeEnrollmentCurriculum.response.status, 404);
+      const beforeEnrollmentActivities = await client.GET(
+        '/api/v1/classes/{classId}/curriculum/activities',
+        { params: { path: { classId: localClassId } } },
+      );
+      assert.equal(beforeEnrollmentActivities.response.status, 404);
       const localEnrollment = await client.POST('/api/v1/class-enrollments', {
         body: {
           personId: IDS.outsider,
@@ -1132,6 +1142,41 @@ void test(
         { params: { path: { classId: localClassId } } },
       );
       assert.equal(localLearning.response.status, 200);
+      assert.deepEqual(localLearning.data, {
+        classId: localClassId,
+        courseVersionId: localCourseVersionId,
+        courseTitle: 'Community practice curriculum',
+        adoptionId: text(localAdoption.data, 'adoptionId'),
+        classAdoptionId: text(localAdoption.data, 'classAdoptionId'),
+        pinned: true,
+        withdrawn: false,
+      });
+      const localActivities = await client.GET(
+        '/api/v1/classes/{classId}/curriculum/activities',
+        { params: { path: { classId: localClassId } } },
+      );
+      assert.equal(localActivities.response.status, 200);
+      assert.equal(localActivities.data?.nextCursor, null);
+      const activities = localActivities.data?.items ?? [];
+      assert.equal(activities.length, 1);
+      assert.deepEqual(
+        activities.map((activity) => ({
+          title: activity.title,
+          kind: activity.kind,
+          lessonTitle: activity.lessonTitle,
+          unitTitle: activity.unitTitle,
+          completedAt: activity.completedAt,
+        })),
+        [
+          {
+            title: 'Reflection',
+            kind: 'practice',
+            lessonTitle: 'Independent practice',
+            unitTitle: 'Practice',
+            completedAt: null,
+          },
+        ],
+      );
       assert.equal(
         scalar(
           `SELECT
