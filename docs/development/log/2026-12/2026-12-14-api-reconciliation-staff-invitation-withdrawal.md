@@ -2,7 +2,7 @@
 
 ## Revision and scope
 
-Implementation revision: `feb75e412d8a31c2cfc27f8acb8ec8cfe6671feb`; this evidence note is updated in the following documentation commit.
+Implementation revision: `771f1de7768bf8de124ff9f8517c3d8f0666d052`; this evidence note is updated in the following documentation commit.
 
 Becomuna baseline: `0ac1404a7b1de60deb4dc12a448c9312f25a93a0` (rebased from `64dc8e15f59270612a73d25a01f0c50006fbe2a1`). Brentwood reviewed main: `46da0ea6b35946df117ebccad84c956bef4896b3`, including the invitation-withdrawal addendum in `docs/development/log/2026-12/2026-12-13-reference-staff-invitations.md` and REFERENCE-ACCEPTANCE execution brief section 8.
 
@@ -21,12 +21,12 @@ Forward artifact `0072-staff-invitation-withdrawal.sql` SHA-256 is `8e2bbe79abe8
 ## Verification
 
 - `python packages/database/schema/compile_schema.py --write`, `npm run build:api`, `npm run contracts:generate` and `npm run sdk:generate` completed successfully on the authored implementation. `npm run db:verify`, `npm run contracts:check` and `npm run sdk:check` subsequently passed on the rebased final source. OpenAPI contains 438 operations, including `withdrawStaffInvitation`.
-- Full API/SDK/web typechecking and `npm run lint` passed. Targeted Prettier checks and `git diff --check` passed; CSV was inspected directly because the repository Prettier installation has no CSV parser.
-- `npm run architecture:check` and `npm run foundation:check` passed, with only the existing documented web architecture debt reported. `npm run docs:check` passed 222 Markdown files with zero errors or warnings; all 9 documentation tests passed.
+- Full API/SDK/web typechecking and `npm run lint` passed on the exact-association correction. Targeted Prettier checks and `git diff --check` passed; CSV was inspected directly because the repository Prettier installation has no CSV parser.
+- `npm run architecture:check` and `npm run foundation:check` passed, with only the existing documented web architecture debt reported. `npm run docs:check` passed 223 Markdown files with zero errors or warnings; all 9 documentation tests passed. The focused operation-access suite passed 3/3.
 - `npm run brentwood:check`, `npm run brentwood:test` and `npm run brentwood:audit` passed with zero violations. SDK unit tests passed 30/30.
 - API unit tests passed 198/199. The sole failure is the existing `FFmpeg produces a bounded digest-pinned image derivative` test because FFmpeg is unavailable on this machine. It was not bypassed and is unrelated to invitation withdrawal. The focused foundation suite passed 10/10 after correcting the new manifest row to pin the forward-artifact digest.
 - `npm run status:repo` and `npm run docs:inventory` both fail with `Invalid migration sequence: 0072-staff-invitation-withdrawal` because allocated predecessor `0071` is absent. This is a recorded dependency, not a passing inventory result.
-- At implementation revision `feb75e412d8a31c2cfc27f8acb8ec8cfe6671feb`, Brentwood `apps/reference/sdk-reconciliation.ts --current HEAD` passed: 22 simulated commands, 15 mapped, 4 partial and 3 recorded gaps; 15 of 438 Becomuna operations are bound and 423 await binding/disposition. Organization now has 38 registered operations. All existing bindings match the pinned and current Becomuna contracts. This is drift evidence, not a reference-adapter expansion or production-readiness claim.
+- At implementation revision `771f1de7768bf8de124ff9f8517c3d8f0666d052`, Brentwood `apps/reference/sdk-reconciliation.ts --current HEAD` passed: 22 simulated commands, 15 mapped, 4 partial and 3 recorded gaps; 15 of 438 Becomuna operations are bound and 423 await binding/disposition. Organization now has 38 registered operations. All existing bindings match the pinned and current Becomuna contracts. This is drift evidence, not a reference-adapter expansion or production-readiness claim.
 
 ## Remaining work
 
