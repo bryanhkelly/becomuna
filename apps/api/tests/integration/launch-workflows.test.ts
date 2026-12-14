@@ -2397,7 +2397,6 @@ void test(
         '1',
       );
 
-
       // Paid commerce uses a separate authored version and commercial terms.
       // Only the external provider facts below enter through the disposable
       // harness; orders, invoices, allocations, licenses and earnings are SDK
@@ -2424,7 +2423,11 @@ void test(
           idempotencyKey: 'ws06-paid-curriculum',
         },
       });
-      assert.equal(paidDraft.response.status, 200, JSON.stringify(paidDraft.error));
+      assert.equal(
+        paidDraft.response.status,
+        200,
+        JSON.stringify(paidDraft.error),
+      );
       const paidVersion = text(paidDraft.data, 'courseVersionId');
       const paidReview = await client.POST('/api/v1/curriculum/reviews', {
         headers: harborHeaders,
@@ -2435,7 +2438,11 @@ void test(
           idempotencyKey: 'ws06-paid-curriculum-review',
         },
       });
-      assert.equal(paidReview.response.status, 200, JSON.stringify(paidReview.error));
+      assert.equal(
+        paidReview.response.status,
+        200,
+        JSON.stringify(paidReview.error),
+      );
       const paidPublication = await client.POST(
         '/api/v1/curriculum/publications',
         {
@@ -2447,7 +2454,11 @@ void test(
           },
         },
       );
-      assert.equal(paidPublication.response.status, 200, JSON.stringify(paidPublication.error));
+      assert.equal(
+        paidPublication.response.status,
+        200,
+        JSON.stringify(paidPublication.error),
+      );
       const paidOffering = await client.POST('/api/v1/offerings/publications', {
         headers: harborHeaders,
         body: {
@@ -2461,7 +2472,11 @@ void test(
           idempotencyKey: 'ws06-paid-offering',
         },
       });
-      assert.equal(paidOffering.response.status, 200, JSON.stringify(paidOffering.error));
+      assert.equal(
+        paidOffering.response.status,
+        200,
+        JSON.stringify(paidOffering.error),
+      );
       const paidOfferingVersion = text(paidOffering.data, 'offeringVersionId');
       const paidPrice = await client.POST(
         '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
@@ -2481,7 +2496,11 @@ void test(
           },
         },
       );
-      assert.equal(paidPrice.response.status, 200, JSON.stringify(paidPrice.error));
+      assert.equal(
+        paidPrice.response.status,
+        200,
+        JSON.stringify(paidPrice.error),
+      );
       const paidPriceId = text(paidPrice.data, 'priceId');
       const relationshipId = randomUUID();
       const affiliation = await client.POST('/api/v1/affiliations', {
@@ -2494,7 +2513,10 @@ void test(
           targetId: distributor,
         },
       });
-      assert.ok([200, 201].includes(affiliation.response.status), JSON.stringify(affiliation.error));
+      assert.ok(
+        [200, 201].includes(affiliation.response.status),
+        JSON.stringify(affiliation.error),
+      );
       await signIn('finance-a');
       const affiliationAccepted = await client.POST(
         '/api/v1/affiliations/{relationshipId}/acceptance',
@@ -2503,7 +2525,11 @@ void test(
           headers: distributorHeaders,
         },
       );
-      assert.equal(affiliationAccepted.response.status, 200, JSON.stringify(affiliationAccepted.error));
+      assert.equal(
+        affiliationAccepted.response.status,
+        200,
+        JSON.stringify(affiliationAccepted.error),
+      );
       await signIn('staff-a');
       const terms = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-revenue-shares',
@@ -2524,12 +2550,18 @@ void test(
       const termsAccepted = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-revenue-shares/{agreementId}/decision',
         {
-          params: { path: { organizationId: distributor, agreementId: shareId } },
+          params: {
+            path: { organizationId: distributor, agreementId: shareId },
+          },
           headers: distributorHeaders,
           body: { decision: 'accepted' },
         },
       );
-      assert.equal(termsAccepted.response.status, 200, JSON.stringify(termsAccepted.error));
+      assert.equal(
+        termsAccepted.response.status,
+        200,
+        JSON.stringify(termsAccepted.error),
+      );
       assert.equal(termsAccepted.data?.decision, 'accepted');
       await signIn('staff-a');
       const paidListing = await client.POST(
@@ -2549,7 +2581,11 @@ void test(
           },
         },
       );
-      assert.equal(paidListing.response.status, 200, JSON.stringify(paidListing.error));
+      assert.equal(
+        paidListing.response.status,
+        200,
+        JSON.stringify(paidListing.error),
+      );
       const paidAgreementId = text(paidListing.data, 'agreementId');
       await signIn('finance-a');
       const paidListingAccepted = await client.POST(
@@ -2561,7 +2597,11 @@ void test(
           headers: distributorHeaders,
         },
       );
-      assert.equal(paidListingAccepted.response.status, 200, JSON.stringify(paidListingAccepted.error));
+      assert.equal(
+        paidListingAccepted.response.status,
+        200,
+        JSON.stringify(paidListingAccepted.error),
+      );
       await signIn('outsider');
       const paidPurchaseBody = {
         agreementId: paidAgreementId,
@@ -2576,7 +2616,11 @@ void test(
           body: paidPurchaseBody,
         },
       );
-      assert.equal(paidPurchase.response.status, 200, JSON.stringify(paidPurchase.error));
+      assert.equal(
+        paidPurchase.response.status,
+        200,
+        JSON.stringify(paidPurchase.error),
+      );
       assert.equal(Number(paidPurchase.data?.unitAmount), 100);
       assert.equal(paidPurchase.data?.courseVersionId, paidVersion);
       const paidOrderId = text(paidPurchase.data, 'orderId');
@@ -2591,24 +2635,37 @@ void test(
         },
       );
       assert.deepEqual(paidReplay.data, paidPurchase.data);
-      const deniedInvoice = await client.POST('/api/v1/purchases/{orderId}/invoice', {
-        params: { path: paidOrderPath },
-        headers: buyerHeaders,
-      });
+      const deniedInvoice = await client.POST(
+        '/api/v1/purchases/{orderId}/invoice',
+        {
+          params: { path: paidOrderPath },
+          headers: buyerHeaders,
+        },
+      );
       assert.ok([403, 404].includes(deniedInvoice.response.status));
       await signIn('finance-a');
-      const paidInvoice = await client.POST('/api/v1/purchases/{orderId}/invoice', {
-        params: { path: paidOrderPath },
-        headers: distributorHeaders,
-      });
-      assert.equal(paidInvoice.response.status, 200, JSON.stringify(paidInvoice.error));
+      const paidInvoice = await client.POST(
+        '/api/v1/purchases/{orderId}/invoice',
+        {
+          params: { path: paidOrderPath },
+          headers: distributorHeaders,
+        },
+      );
+      assert.equal(
+        paidInvoice.response.status,
+        200,
+        JSON.stringify(paidInvoice.error),
+      );
       const paidInvoiceId = text(paidInvoice.data, 'invoiceId');
       const paidInvoiceLineId = text(paidInvoice.data, 'invoiceLineId');
       assert.equal(Number(paidInvoice.data?.total), 100);
-      const paidInvoiceReplay = await client.POST('/api/v1/purchases/{orderId}/invoice', {
-        params: { path: paidOrderPath },
-        headers: distributorHeaders,
-      });
+      const paidInvoiceReplay = await client.POST(
+        '/api/v1/purchases/{orderId}/invoice',
+        {
+          params: { path: paidOrderPath },
+          headers: distributorHeaders,
+        },
+      );
       assert.deepEqual(paidInvoiceReplay.data, paidInvoice.data);
       const paidFulfillment = () =>
         client.POST(
@@ -2623,7 +2680,10 @@ void test(
           },
         );
       const unpaid = await paidFulfillment();
-      assert.ok([409, 422].includes(unpaid.response.status), JSON.stringify(unpaid.error));
+      assert.ok(
+        [409, 422].includes(unpaid.response.status),
+        JSON.stringify(unpaid.error),
+      );
       const paymentId = randomUUID();
       psql(
         DATABASE,
@@ -2641,20 +2701,31 @@ void test(
           body: allocationBody,
         });
       const unverified = await allocate();
-      assert.ok([409, 422].includes(unverified.response.status), JSON.stringify(unverified.error));
+      assert.ok(
+        [409, 422].includes(unverified.response.status),
+        JSON.stringify(unverified.error),
+      );
       psql(
         DATABASE,
         `INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,verified_at,event_kind,payload_digest,state)
            VALUES(gen_random_uuid(),'synthetic','ws06-fixture','${paymentId}','${paymentId}',now(),'payment.settled',repeat('a',64),'applied');`,
       );
       const allocation = await allocate();
-      assert.equal(allocation.response.status, 200, JSON.stringify(allocation.error));
+      assert.equal(
+        allocation.response.status,
+        200,
+        JSON.stringify(allocation.error),
+      );
       assert.equal(allocation.data?.invoiceLineId, paidInvoiceLineId);
       assert.equal(Number(allocation.data?.allocated), 100);
       assert.equal(Number(allocation.data?.outstanding), 0);
       assert.deepEqual((await allocate()).data, allocation.data);
       const paidFulfilled = await paidFulfillment();
-      assert.equal(paidFulfilled.response.status, 200, JSON.stringify(paidFulfilled.error));
+      assert.equal(
+        paidFulfilled.response.status,
+        200,
+        JSON.stringify(paidFulfilled.error),
+      );
       const paidLicenseId = text(paidFulfilled.data, 'licenseId');
       assert.equal(paidFulfilled.data?.courseVersionId, paidVersion);
       assert.deepEqual((await paidFulfillment()).data, paidFulfilled.data);
@@ -2664,9 +2735,14 @@ void test(
         { params: { path: buyerPath }, headers: buyerHeaders },
       );
       assert.equal(paidLibrary.response.status, 200);
-      assert.ok(paidLibrary.data?.items.some((item) =>
-        item.licenseId === paidLicenseId && item.courseVersionId === paidVersion && item.licenseEffective
-      ));
+      assert.ok(
+        paidLibrary.data?.items.some(
+          (item) =>
+            item.licenseId === paidLicenseId &&
+            item.courseVersionId === paidVersion &&
+            item.licenseEffective,
+        ),
+      );
       await signIn('finance-a');
       const accrual = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-supplier-payables/accrual',
@@ -2690,11 +2766,25 @@ void test(
           {
             params: { path: { organizationId: distributor, payableId } },
             headers: distributorHeaders,
-            body: { orderId: paidOrderId, paymentId, action, expectedAmount, idempotencyKey },
+            body: {
+              orderId: paidOrderId,
+              paymentId,
+              action,
+              expectedAmount,
+              idempotencyKey,
+            },
           },
         );
-      const approvedPayable = await reviewPayable('approve', '70.00', 'ws06-paid-approve');
-      assert.equal(approvedPayable.response.status, 200, JSON.stringify(approvedPayable.error));
+      const approvedPayable = await reviewPayable(
+        'approve',
+        '70.00',
+        'ws06-paid-approve',
+      );
+      assert.equal(
+        approvedPayable.response.status,
+        200,
+        JSON.stringify(approvedPayable.error),
+      );
       assert.equal(approvedPayable.data?.state, 'approved');
       const refund = async (amount: number, key: string) => {
         const refundId = randomUUID();
@@ -2706,34 +2796,60 @@ void test(
              VALUES(gen_random_uuid(),'synthetic','ws06-fixture','${refundId}','${refundId}',now(),'refund.settled',repeat('b',64),'applied');`,
         );
         const body = { refundId, idempotencyKey: key };
-        const result = await client.POST('/api/v1/purchases/{orderId}/refund-allocations', {
-          params: { path: paidOrderPath },
-          headers: distributorHeaders,
-          body,
-        });
+        const result = await client.POST(
+          '/api/v1/purchases/{orderId}/refund-allocations',
+          {
+            params: { path: paidOrderPath },
+            headers: distributorHeaders,
+            body,
+          },
+        );
         assert.equal(result.response.status, 200, JSON.stringify(result.error));
         assert.equal(Number(result.data?.amount), amount);
-        const replay = await client.POST('/api/v1/purchases/{orderId}/refund-allocations', {
-          params: { path: paidOrderPath },
-          headers: distributorHeaders,
-          body,
-        });
+        const replay = await client.POST(
+          '/api/v1/purchases/{orderId}/refund-allocations',
+          {
+            params: { path: paidOrderPath },
+            headers: distributorHeaders,
+            body,
+          },
+        );
         assert.deepEqual(replay.data, result.data);
         return result.data;
       };
       const partialRefund = await refund(40, 'ws06-paid-partial-refund');
       assert.equal(Number(partialRefund?.allocated), 60);
-      const revised = await reviewPayable('reconcile', '42.00', 'ws06-paid-reconcile');
+      const revised = await reviewPayable(
+        'reconcile',
+        '42.00',
+        'ws06-paid-reconcile',
+      );
       assert.equal(revised.response.status, 200, JSON.stringify(revised.error));
       assert.equal(Number(revised.data?.amount), 42);
       assert.equal(revised.data?.state, 'pending');
-      const reapproved = await reviewPayable('approve', '42.00', 'ws06-paid-reapprove');
-      assert.equal(reapproved.response.status, 200, JSON.stringify(reapproved.error));
+      const reapproved = await reviewPayable(
+        'approve',
+        '42.00',
+        'ws06-paid-reapprove',
+      );
+      assert.equal(
+        reapproved.response.status,
+        200,
+        JSON.stringify(reapproved.error),
+      );
       assert.equal(reapproved.data?.state, 'approved');
       const finalRefund = await refund(60, 'ws06-paid-final-refund');
       assert.equal(Number(finalRefund?.allocated), 0);
-      const cancelled = await reviewPayable('reconcile', '0.00', 'ws06-paid-cancel-payable');
-      assert.equal(cancelled.response.status, 200, JSON.stringify(cancelled.error));
+      const cancelled = await reviewPayable(
+        'reconcile',
+        '0.00',
+        'ws06-paid-cancel-payable',
+      );
+      assert.equal(
+        cancelled.response.status,
+        200,
+        JSON.stringify(cancelled.error),
+      );
       assert.equal(cancelled.data?.state, 'cancelled');
       assert.equal(Number(cancelled.data?.amount), 0);
       await signIn('outsider');
@@ -2742,9 +2858,11 @@ void test(
         { params: { path: buyerPath }, headers: buyerHeaders },
       );
       assert.equal(refundedLibrary.response.status, 200);
-      assert.ok(refundedLibrary.data?.items.some((item) =>
-        item.licenseId === paidLicenseId && !item.licenseEffective
-      ));
+      assert.ok(
+        refundedLibrary.data?.items.some(
+          (item) => item.licenseId === paidLicenseId && !item.licenseEffective,
+        ),
+      );
       assert.equal(
         scalar(
           `SELECT count(*) FROM purchase_orders po
@@ -2760,7 +2878,9 @@ void test(
         '1',
       );
       assert.equal(
-        scalar(`SELECT count(*) FROM payment_line_allocations WHERE payment_id='${paymentId}'`),
+        scalar(
+          `SELECT count(*) FROM payment_line_allocations WHERE payment_id='${paymentId}'`,
+        ),
         '3',
       );
 
