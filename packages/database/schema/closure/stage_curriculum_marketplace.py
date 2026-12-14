@@ -241,7 +241,7 @@ WHERE NOT tgisinternal
 ORDER BY 1;
 """
 
-    def query(database: str, sql: str) -> str:
+    def query(database: str, sql: str, scenario: Path | None = None) -> str:
         from urllib.parse import urlsplit, urlunsplit
         if database not in databases:
             raise SystemExit("unexpected equivalence database")
@@ -252,6 +252,8 @@ ORDER BY 1;
             command = prefix + ["-d", target, "-c", sql]
         else:
             command = ["sudo", "-u", "postgres"] + prefix + ["-d", database, "-c", sql]
+        if scenario is not None:
+            command.extend(["-f", str(scenario)])
         return subprocess.run(command, env=env, check=True, text=True,
                               capture_output=True).stdout.strip()
 
@@ -313,6 +315,14 @@ WHERE has_table_privilege('becomuna_app','public.'||t.name,'INSERT,UPDATE,DELETE
 """)
         if raw_writes != "0":
             raise SystemExit("staged curriculum runtime received direct table writes")
+    # Execute the same lifecycle against installed migration grants, not
+    # temporary grants supplied by the candidate scenario itself.
+    scenario = destination / "packages/database/schema/closure/curriculum-license-fulfillment-scenario.sql"
+    for database in databases:
+        query(database, "SET becomuna.curriculum_activation_rehearsal = 'on';", scenario)
+        if query(database, acl_sql) != "0":
+            raise SystemExit("staged curriculum scenario changed installed ACL")
+    print("Staged curriculum lifecycle passed using installed grants on all three catalogs.")
     print("Staged curriculum exact command grants and private helper denials match.")
     print("Staged curriculum fresh, upgrade and compiled structural catalogs match.")
     print("Staged curriculum migration ledger checksums match.")

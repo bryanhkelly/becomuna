@@ -4,7 +4,9 @@
 -- the records. Synthetic external provider evidence is used only at the SQL boundary.
 -- Initial identity/authority and later deployment/class setup remain regression scaffolding.
 -- Candidate commands remain owner-only outside this transaction. Exact proposed
--- API EXECUTE grants are temporary and all fixtures and grants roll back.
+-- API EXECUTE grants are temporary by default. In activation rehearsal mode
+-- the installed migration ACL is required and no test grants are issued.
+-- All scenario data and any temporary grants roll back.
 -- All API command and projection calls use becomuna_app; owner setup/readback only.
 BEGIN;
 DO $scenario$
@@ -50,32 +52,42 @@ DECLARE
   partial_request uuid:=gen_random_uuid(); final_request uuid:=gen_random_uuid();
   catalog_permission uuid; catalog_role uuid:=gen_random_uuid();
   license_end timestamptz:=now()+interval '10 days'; result record;
+  activation_rehearsal boolean:=coalesce(current_setting('becomuna.curriculum_activation_rehearsal',true),'')='on';
 BEGIN
   IF current_database() NOT LIKE 'becomuna_test_%' THEN
     RAISE EXCEPTION 'curriculum fulfillment scenario requires disposable database';
   END IF;
-  IF has_function_privilege('becomuna_app',
-      'becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')
-    OR (to_regrole('becomuna_api_runtime') IS NOT NULL AND
-      has_function_privilege(to_regrole('becomuna_api_runtime'),
-      'becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')) THEN
-    RAISE EXCEPTION 'unaccepted command is exposed to runtime';
+  IF activation_rehearsal THEN
+    IF NOT has_function_privilege('becomuna_app',
+        'becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE') THEN
+      RAISE EXCEPTION 'installed curriculum command grant missing';
+    END IF;
+  ELSE
+    IF has_function_privilege('becomuna_app',
+        'becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')
+      OR (to_regrole('becomuna_api_runtime') IS NOT NULL AND
+        has_function_privilege(to_regrole('becomuna_api_runtime'),
+        'becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')) THEN
+      RAISE EXCEPTION 'unaccepted command is exposed to runtime';
+    END IF;
   END IF;
   -- Exact proposed API ACL, not a blanket schema or table grant.
-  GRANT EXECUTE ON FUNCTION becomuna_auth.list_curriculum_marketplace(uuid,text,uuid,text,integer,uuid),
-    becomuna_auth.list_acquired_curriculum(uuid,text,uuid,integer,uuid),
-    becomuna_auth.list_managed_curriculum_listings(uuid,text,uuid,integer,uuid),
-    becomuna_auth.grant_curriculum_distribution_right(uuid,text,uuid,uuid,uuid,uuid,timestamptz),
-    becomuna_auth.revoke_curriculum_distribution_right(uuid,text,uuid,uuid),
-    becomuna_auth.propose_curriculum_distribution(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,timestamptz,timestamptz,uuid),
-    becomuna_auth.accept_curriculum_distribution(uuid,text,uuid),
-    becomuna_auth.withdraw_curriculum_listing(uuid,text,uuid,uuid),
-    becomuna_auth.submit_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid),
-    becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid),
-    becomuna_auth.accrue_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid),
-    becomuna_auth.list_curriculum_supplier_payables(uuid,text,uuid,integer,uuid),
-    becomuna_auth.review_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid,uuid,text,numeric,uuid)
-    TO becomuna_app;
+  IF NOT activation_rehearsal THEN
+    GRANT EXECUTE ON FUNCTION becomuna_auth.list_curriculum_marketplace(uuid,text,uuid,text,integer,uuid),
+      becomuna_auth.list_acquired_curriculum(uuid,text,uuid,integer,uuid),
+      becomuna_auth.list_managed_curriculum_listings(uuid,text,uuid,integer,uuid),
+      becomuna_auth.grant_curriculum_distribution_right(uuid,text,uuid,uuid,uuid,uuid,timestamptz),
+      becomuna_auth.revoke_curriculum_distribution_right(uuid,text,uuid,uuid),
+      becomuna_auth.propose_curriculum_distribution(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,timestamptz,timestamptz,uuid),
+      becomuna_auth.accept_curriculum_distribution(uuid,text,uuid),
+      becomuna_auth.withdraw_curriculum_listing(uuid,text,uuid,uuid),
+      becomuna_auth.submit_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid),
+      becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid),
+      becomuna_auth.accrue_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid),
+      becomuna_auth.list_curriculum_supplier_payables(uuid,text,uuid,integer,uuid),
+      becomuna_auth.review_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid,uuid,text,numeric,uuid)
+      TO becomuna_app;
+  END IF;
   IF has_function_privilege('becomuna_app','becomuna_auth.curriculum_offer_eligible(uuid,uuid,uuid)','EXECUTE')
     OR has_function_privilege('becomuna_app','becomuna_auth.curriculum_delegated_asset_right(uuid,uuid,uuid,text)','EXECUTE')
     OR has_function_privilege('becomuna_app','becomuna_auth.require_curriculum_record_workspace(uuid)','EXECUTE')
@@ -125,9 +137,11 @@ BEGIN
   END LOOP;
 
   -- Native affiliation and bilateral compensation lifecycle, no inserted commercial records.
-  GRANT EXECUTE ON FUNCTION becomuna_auth.propose_curriculum_revenue_share(uuid,text,uuid,uuid,uuid,integer,timestamptz),
-    becomuna_auth.decide_curriculum_revenue_share(uuid,text,uuid,uuid,text),
-    becomuna_auth.list_curriculum_revenue_shares(uuid,text,uuid,integer,uuid) TO becomuna_app;
+  IF NOT activation_rehearsal THEN
+    GRANT EXECUTE ON FUNCTION becomuna_auth.propose_curriculum_revenue_share(uuid,text,uuid,uuid,uuid,integer,timestamptz),
+      becomuna_auth.decide_curriculum_revenue_share(uuid,text,uuid,uuid,text),
+      becomuna_auth.list_curriculum_revenue_shares(uuid,text,uuid,integer,uuid) TO becomuna_app;
+  END IF;
   SET LOCAL ROLE becomuna_app;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
@@ -211,10 +225,12 @@ BEGIN
     (gen_random_uuid(),paid_buyer_actor,catalog_role,paid_buyer_ref,now()-interval '1 hour'),
     (gen_random_uuid(),seller_actor,catalog_role,dst,now()-interval '1 hour'),
     (gen_random_uuid(),supplier_actor,catalog_role,src,now()-interval '1 hour');
-  GRANT EXECUTE ON FUNCTION
-    becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]),
-    becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz)
-    TO becomuna_app;
+  IF NOT activation_rehearsal THEN
+    GRANT EXECUTE ON FUNCTION
+      becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]),
+      becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz)
+      TO becomuna_app;
+  END IF;
   SET LOCAL ROLE becomuna_app;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
@@ -1170,10 +1186,14 @@ BEGIN
     price_scheduled uuid:=gen_random_uuid(); price_end timestamptz:=now()+interval '2 days';
     price_start timestamptz:=now()+interval '1 day';
   BEGIN
-    GRANT EXECUTE ON FUNCTION becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]) TO becomuna_app;
-    GRANT EXECUTE ON FUNCTION becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz),
-      becomuna_auth.retire_offering_price(uuid,text,uuid,uuid,uuid,timestamptz),
-      becomuna_auth.list_offering_prices(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
+    IF NOT activation_rehearsal THEN
+      GRANT EXECUTE ON FUNCTION becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]) TO becomuna_app;
+    END IF;
+    IF NOT activation_rehearsal THEN
+      GRANT EXECUTE ON FUNCTION becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz),
+        becomuna_auth.retire_offering_price(uuid,text,uuid,uuid,uuid,timestamptz),
+        becomuna_auth.list_offering_prices(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
+    END IF;
     IF has_function_privilege('becomuna_app','becomuna_auth.require_offering_price_owner(uuid,text,uuid,uuid)','EXECUTE') THEN
       RAISE EXCEPTION 'private price authority exposed';
     END IF;
