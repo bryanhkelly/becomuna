@@ -1,14 +1,13 @@
 -- Operational enrollment and attendance scorecard; all fixture writes roll back.
 -- Uses canonical core facts: two enrollments for one learner and one current late decision.
 DO $test$
-DECLARE org uuid:='00000000-0000-4000-8000-000000000001'; scope uuid; foreign_org uuid:='10000000-0000-4000-8000-000000000014';
+DECLARE org constant uuid:='00000000-0000-4000-8000-000000000001'; scope constant uuid:='00000000-0000-4000-8000-0000000000a4'; foreign_org constant uuid:='10000000-0000-4000-8000-000000000014';
  actors uuid[]:=ARRAY['00000000-0000-4000-8000-00000000000b'::uuid,'00000000-0000-4000-8000-00000000000c'::uuid,'00000000-0000-4000-8000-00000000000d'::uuid];
  metric_codes constant text[]:=ARRAY['unique_enrolled_learners','class_enrollment_records','attested_attendance','attendance_present_or_late_rate'];
  expected_codes constant text[]:=ARRAY['attendance_present_or_late_rate','attested_attendance','class_enrollment_records','completion_decisions','funding_reconciled_receipts','sessions_ended','sites_created_still_active','unique_enrolled_learners','verified_minutes'];
  sessions uuid[]:='{}'; digests text[]:='{}'; observations uuid[]:='{}'; requests uuid[]:='{}'; acct uuid; grant_id uuid; sess uuid; tok text; role_id uuid; ra uuid; i int; m uuid; o uuid; req uuid; n int:=0; a uuid:=gen_random_uuid(); d uuid:=gen_random_uuid(); ev uuid:=gen_random_uuid(); proposal uuid;
 BEGIN
  BEGIN
- SELECT id INTO STRICT scope FROM public.entity_refs WHERE kind='organization' AND organization_id=org;
  FOR i IN 1..3 LOOP
  acct:=gen_random_uuid(); grant_id:=gen_random_uuid(); sess:=gen_random_uuid(); tok:=repeat(i::text,64); role_id:=gen_random_uuid(); ra:=gen_random_uuid();
  INSERT INTO public.accounts(id,status) VALUES(acct,'active');
