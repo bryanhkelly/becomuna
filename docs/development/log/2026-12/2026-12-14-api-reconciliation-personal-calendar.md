@@ -20,7 +20,14 @@ Artifact SHA-256 values at the implementation revision are:
 
 - Logical model: `e6a240c8ec30624e8581924e1ed0238bc0eb685a6f61e1c9620e0395e9d91280`.
 - Compiled schema: `bb4e0c74346218ba598266a9c748a1c6c3841cf37e8decd92cbde0a58c39936c`.
-- Forward and migration `0073-personal-calendar-operations.sql`: `ea7caea8b6831db3f9fcfcf225bdb05975f57c6ea3b4bc595f33de9899ab53fd`. The two SQL files are byte-identical. The manifest's migration `schemaSha256` pins these migration-artifact bytes, as required by the canonical foundation check.
+- Forward `0073-personal-calendar-operations.sql`: `ea7caea8b6831db3f9fcfcf225bdb05975f57c6ea3b4bc595f33de9899ab53fd`. The manifest's migration `schemaSha256` pins these forward-artifact bytes, as required by the canonical foundation check.
+- Corrected migration wrapper at `74ef1ebb1b89f7ff9199fd07825ec4a5dc949a13`: `85d98b79b8de2745a9eeb2fc59471d1e52393a87f8dfdc073ec7a44051eff5d6`. This wrapper includes the forward artifact rather than duplicating it.
+
+## Canonical failure diagnosis and correction
+
+Canonical run [49312619868](https://github.com/bryanhkelly/becomuna/actions/runs/49312619868) targeted coordination head `614003b201de71291559c19d8bcb220251f37ee8`. The `verify` job `151733988820` stopped at `Verify agent documentation and coordination state`, so all subsequent database and WS01-10 steps were skipped. The `browser-regression` job `151733988094` reached migration execution but failed with `0073-personal-calendar-operations ledger does not match the executed artifact`; authenticated browser regression was skipped.
+
+The canonical job log showed that the migration copy executed the forward statements without a transaction or ledger insert. The migration copy had incorrectly duplicated the forward artifact instead of using the established migration wrapper. Correction `74ef1ebb1b89f7ff9199fd07825ec4a5dc949a13` restores the transaction, frozen 0070 predecessor check, replay refusal, forward-artifact inclusion and ledger insertion. A focused static regression test now guards their ordering. The forward artifact, logical model, compiled schema, API contracts and SDK remain unchanged. This diagnosis and correction do not claim successful database execution; canonical rerun evidence is required.
 
 ## Verification
 
@@ -34,6 +41,7 @@ At implementation revision `bb69bbbdaa620039c740a861066cb9759898ebee`:
 - `npm run status:repo` and `npm run docs:inventory` each stopped with `Invalid migration sequence: 0073-personal-calendar-operations` because allocated predecessors 0071 and 0072 are absent. No placeholder migration, checker change or sequence bypass was introduced.
 - Brentwood `apps/reference/sdk-reconciliation.ts --current HEAD` passed against the exact implementation commit: 22 simulated commands, 15 mapped, 4 partial and 3 recorded gaps; 15 of 440 Becomuna operations are bound and 425 await binding/disposition. All existing bindings match the pinned and current Becomuna contracts. This is a drift result, not functional or production acceptance.
 - `npm ci` restored 361 locked packages without changing package manifests or the lockfile. Node/npm are 24.21.0/11.12.1 versus the repository-required 24.22.1/11.19.1; npm reported two low-severity audit findings. Package pins were not changed and no audit fix was run.
+- At correction `74ef1ebb1b89f7ff9199fd07825ec4a5dc949a13`, focused personal tests passed 4/4, including the migration-wrapper regression. Schema compilation/`db:verify`, foundation, API build, full typecheck, lint, OpenAPI/SDK checks, formatting and `git diff --check` passed. Exact-head Brentwood drift remained 22 simulated commands with 15 mapped/4 partial/3 gaps and 15/440 operations bound; all bindings still match.
 
 ## Remaining work
 
