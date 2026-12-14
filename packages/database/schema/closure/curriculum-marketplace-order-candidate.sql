@@ -65,17 +65,34 @@ CREATE FUNCTION becomuna_auth.curriculum_wholesale_product(
   )
 $$;
 
+-- Explicit revenue-share revision; one existing supplier/distributor relationship.
+CREATE FUNCTION becomuna_auth.curriculum_revenue_share_rate(p_agreement uuid,p_supplier uuid,p_distributor uuid)
+RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT CASE WHEN jsonb_typeof(r.terms->'supplierShareBps')='number'
+    AND (r.terms->>'supplierShareBps') ~ '^[0-9]{1,5}$'
+    THEN CASE WHEN (r.terms->>'supplierShareBps')::integer BETWEEN 0 AND 10000
+              THEN (r.terms->>'supplierShareBps')::integer END END
+ FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id
+ JOIN entity_refs src ON src.id=rel.source_id AND src.kind='organization'
+ JOIN entity_refs dst ON dst.id=rel.target_id AND dst.kind='organization'
+ WHERE r.id=p_agreement AND src.organization_id=p_supplier AND dst.organization_id=p_distributor
+   AND rel.state='accepted' AND rel.valid_from<=now() AND (rel.valid_to IS NULL OR rel.valid_to>now())
+   AND r.valid_from<=now() AND (r.valid_to IS NULL OR r.valid_to>now())
+   AND r.terms @> jsonb_build_object('kind','curriculum_revenue_share_v1','basis','net_allocated_payment')
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_revenue_share_rate(uuid,uuid,uuid) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+
 CREATE FUNCTION becomuna_auth.propose_curriculum_distribution(
   p_session uuid,p_digest text,p_supplier uuid,p_distributor uuid,
   p_course_version uuid,p_offering_version uuid,p_price uuid,
-  p_agreement uuid,p_mandate_end timestamptz,p_license_end timestamptz
+  p_agreement uuid,p_mandate_end timestamptz,p_license_end timestamptz,p_revenue_agreement uuid
 ) RETURNS TABLE(agreement_id uuid,state text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
   actor_id uuid;
   da distribution_agreements%ROWTYPE;
-  pr prices%ROWTYPE; terms_new jsonb;
+  pr prices%ROWTYPE; terms_new jsonb; share_bps integer;
 BEGIN
   actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
   PERFORM becomuna_auth.require_manager(p_supplier);
@@ -90,7 +107,7 @@ BEGIN
       OR da.distributor_id IS DISTINCT FROM p_distributor OR da.valid_to IS DISTINCT FROM p_mandate_end
       OR da.curriculum_proposed_by IS DISTINCT FROM actor_id OR NOT da.terms @> jsonb_build_object(
         'supplierId',p_supplier,'courseVersionId',p_course_version,'priceId',p_price,
-        'licenseValidTo',p_license_end) THEN
+        'licenseValidTo',p_license_end,'revenueShareAgreementId',p_revenue_agreement) THEN
       RAISE EXCEPTION 'mandate payload conflict' USING ERRCODE='unique_violation';
     END IF;
     RETURN QUERY SELECT da.id,da.state;
@@ -108,11 +125,19 @@ BEGIN
   IF NOT becomuna_auth.curriculum_wholesale_product(p_course_version,p_offering_version,p_price,p_supplier) THEN
     RAISE EXCEPTION 'supplier product unavailable' USING ERRCODE='check_violation';
   END IF;
+  IF p_revenue_agreement IS NOT NULL THEN
+    PERFORM r.id FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id WHERE r.id=p_revenue_agreement FOR SHARE OF r,rel;
+    share_bps:=becomuna_auth.curriculum_revenue_share_rate(p_revenue_agreement,p_supplier,p_distributor);
+  END IF;
+  IF (pr.amount>0 AND share_bps IS NULL) OR (p_revenue_agreement IS NOT NULL AND share_bps IS NULL) THEN
+    RAISE EXCEPTION 'explicit supplier revenue-share terms required' USING ERRCODE='check_violation';
+  END IF;
   terms_new:=jsonb_build_object('kind','curriculum_distribution_v1',
     'offeringVersionId',p_offering_version,'courseVersionId',p_course_version,
     'supplierId',p_supplier,'distributorId',p_distributor,'usage','organization_instruction',
     'audience','all_active_organizations','licenseValidTo',p_license_end,
-    'priceId',pr.id,'unitAmount',pr.amount,'currency',pr.currency);
+    'priceId',pr.id,'unitAmount',pr.amount,'currency',pr.currency,
+    'revenueShareAgreementId',p_revenue_agreement,'supplierShareBps',share_bps);
   INSERT INTO distribution_agreements(id,offering_version_id,distributor_id,valid_from,valid_to,terms,state,curriculum_proposed_by)
     VALUES(p_agreement,p_offering_version,p_distributor,now(),p_mandate_end,terms_new,'draft',actor_id);
   RETURN QUERY SELECT p_agreement,'draft'::text;
@@ -124,7 +149,7 @@ CREATE FUNCTION becomuna_auth.accept_curriculum_distribution(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
-  actor_id uuid; da distribution_agreements%ROWTYPE; supplier uuid; pr prices%ROWTYPE;
+  actor_id uuid; da distribution_agreements%ROWTYPE; supplier uuid; pr prices%ROWTYPE; share_agreement uuid; share_bps integer;
 BEGIN
   actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
   SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement;
@@ -144,6 +169,14 @@ BEGIN
   END IF;
   supplier:=(da.terms->>'supplierId')::uuid;
   SELECT * INTO pr FROM prices WHERE id=(da.terms->>'priceId')::uuid FOR SHARE;
+  share_agreement:=(da.terms->>'revenueShareAgreementId')::uuid;
+  IF share_agreement IS NOT NULL THEN
+    PERFORM r.id FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id WHERE r.id=share_agreement FOR SHARE OF r,rel;
+    share_bps:=becomuna_auth.curriculum_revenue_share_rate(share_agreement,supplier,da.distributor_id);
+  END IF;
+  IF (pr.amount>0 AND share_bps IS NULL) OR (share_agreement IS NOT NULL AND (share_bps IS NULL OR share_bps IS DISTINCT FROM (da.terms->>'supplierShareBps')::integer)) THEN
+    RAISE EXCEPTION 'supplier revenue-share terms changed or missing' USING ERRCODE='check_violation';
+  END IF;
   IF da.state<>'draft' OR da.valid_from>now() OR (da.valid_to IS NOT NULL AND da.valid_to<=now())
     OR NOT EXISTS (SELECT 1 FROM organizations WHERE id=da.distributor_id AND status='active')
     OR NOT da.terms @> jsonb_build_object('supplierId',supplier,'distributorId',da.distributor_id,

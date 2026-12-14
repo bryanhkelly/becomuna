@@ -28,6 +28,7 @@ DECLARE
   supplier_sess uuid:=gen_random_uuid(); buyer_sess uuid:=gen_random_uuid(); paid_buyer_sess uuid:=gen_random_uuid();
   actor_row record; manager_permission uuid; manager_role uuid:=gen_random_uuid();
   paid_da uuid:=gen_random_uuid();
+  rev_type uuid:=gen_random_uuid(); rev_rel uuid:=gen_random_uuid(); rev_agreement uuid:=gen_random_uuid(); payable uuid:=gen_random_uuid();
   order_request uuid:=gen_random_uuid(); paid_order_request uuid:=gen_random_uuid();
   mandate_end timestamptz:=now()+interval '30 days';
   buyer_op uuid:=gen_random_uuid(); paid_op uuid:=gen_random_uuid(); seller_op uuid:=gen_random_uuid(); supplier_op uuid:=gen_random_uuid();
@@ -57,6 +58,11 @@ BEGIN
     (supplier_actor,'Supplier','Fixture','active'),(seller_actor,'Finance','Fixture','active'),
     (buyer_actor,'Buyer','Fixture','active'),(paid_buyer_actor,'Paid buyer','Fixture','active');
   INSERT INTO entity_refs(id,organization_id,kind) VALUES(src,supplier,'organization'),(dst,distributor,'organization'),(buyer_ref,buyer,'organization'),(paid_buyer_ref,paid_buyer,'organization');
+  INSERT INTO relationship_types(id,code,source_kind,target_kind,requires_acyclic) VALUES(rev_type,'fixture_supplier_'||rev_type::text,'organization','organization',false);
+  INSERT INTO relationships(id,type_id,source_id,target_id,proposed_by,accepted_by,state,valid_from)
+    VALUES(rev_rel,rev_type,src,dst,supplier_actor,seller_actor,'accepted',now()-interval '1 day');
+  INSERT INTO revenue_share_agreements(id,relationship_id,revision,terms,valid_from)
+    VALUES(rev_agreement,rev_rel,1,'{"kind":"curriculum_revenue_share_v1","basis":"net_allocated_payment","supplierShareBps":7000}',now()-interval '1 day');
   INSERT INTO roles(id,code,name) VALUES(role_id_new,'curriculum_fixture_'||role_id_new::text,'Fixture finance');
   INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'write_finance') ON CONFLICT(code) DO NOTHING;
   SELECT id INTO permission_id_new FROM permissions WHERE code='write_finance';
@@ -112,18 +118,22 @@ BEGIN
 
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   BEGIN
-    PERFORM becomuna_auth.propose_curriculum_distribution(sess,token,supplier,distributor,cv,ov,price_free,da,mandate_end,license_end);
+    PERFORM becomuna_auth.propose_curriculum_distribution(sess,token,supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
     RAISE EXCEPTION 'distributor impersonated supplier';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
-  SELECT * INTO result FROM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end);
+  SELECT * INTO result FROM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
   IF result.state IS DISTINCT FROM 'draft' THEN RAISE EXCEPTION 'proposal receipt mismatch'; END IF;
-  PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end);
+  PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
   BEGIN
-    PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,da,mandate_end,license_end);
+    PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,da,mandate_end,license_end,NULL);
     RAISE EXCEPTION 'changed proposal accepted';
   EXCEPTION WHEN unique_violation THEN NULL; END;
-  PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,paid_da,mandate_end,license_end);
+  BEGIN
+    PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,paid_da,mandate_end,license_end,NULL);
+    RAISE EXCEPTION 'paid offer without explicit compensation accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,paid_da,mandate_end,license_end,rev_agreement);
   BEGIN
     PERFORM becomuna_auth.accept_curriculum_distribution(supplier_sess,repeat('c',64),da);
     RAISE EXCEPTION 'supplier accepted on behalf of distributor';
@@ -361,10 +371,23 @@ BEGIN
     RAISE EXCEPTION 'revoked adoption replay accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
   RESET ROLE;
+  -- Actual accrual is owner-only until activation; seller session authority still required.
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.accrue_curriculum_supplier_payable(paid_buyer_sess,repeat('e',64),paid_order,payment,payable);
+    RAISE EXCEPTION 'buyer accrued supplier payable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  SELECT * INTO result FROM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);
+  IF result.amount IS DISTINCT FROM 70::numeric OR result.state IS DISTINCT FROM 'pending' THEN RAISE EXCEPTION 'initial earnings mismatch'; END IF;
+  PERFORM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);
+  BEGIN
+    PERFORM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,gen_random_uuid());
+    RAISE EXCEPTION 'duplicate payable accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
   -- Synthetic provider evidence; real shared refund command.
   INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at) VALUES
-    (partial_refund,payment,partial_refund::text,40,'settled',now()),
-    (final_refund,payment,final_refund::text,60,'settled',now());
+    (partial_refund,payment,partial_refund::text,40,'settled',now());
   SET LOCAL ROLE becomuna_app;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   BEGIN
@@ -373,8 +396,7 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL; END;
   RESET ROLE;
   INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,refund_id,verified_at,event_kind,payload_digest,state) VALUES
-    (gen_random_uuid(),'synthetic','fixture',partial_refund::text,partial_refund,now(),'refund.settled',repeat('a',64),'applied'),
-    (gen_random_uuid(),'synthetic','fixture',final_refund::text,final_refund,now(),'refund.settled',repeat('b',64),'applied');
+    (gen_random_uuid(),'synthetic','fixture',partial_refund::text,partial_refund,now(),'refund.settled',repeat('a',64),'applied');
   SET LOCAL ROLE becomuna_app;
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
   BEGIN
@@ -396,12 +418,32 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
   IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN RAISE EXCEPTION 'partial refund unexpectedly revoked access'; END IF;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  RESET ROLE;
+  -- An approved payable is historical evidence, not silently overwritten.
+  BEGIN
+    UPDATE partner_payables SET state='approved' WHERE id=payable;
+    BEGIN
+      PERFORM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);
+      RAISE EXCEPTION 'approved payable silently adjusted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RAISE EXCEPTION USING ERRCODE='PZ003',MESSAGE='rollback test-only approval';
+  EXCEPTION WHEN SQLSTATE 'PZ003' THEN NULL; END;
+  SELECT * INTO result FROM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);
+  IF result.amount IS DISTINCT FROM 42::numeric OR result.state IS DISTINCT FROM 'pending' THEN RAISE EXCEPTION 'partial refund earnings mismatch'; END IF;
+  INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at) VALUES(final_refund,payment,final_refund::text,60,'settled',now());
+  INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,refund_id,verified_at,event_kind,payload_digest,state) VALUES
+    (gen_random_uuid(),'synthetic','fixture',final_refund::text,final_refund,now(),'refund.settled',repeat('b',64),'applied');
+  SET LOCAL ROLE becomuna_app;
   SELECT * INTO result FROM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,final_refund,final_allocation,final_request);
   IF result.amount IS DISTINCT FROM 60::numeric OR result.allocated IS DISTINCT FROM 0::numeric THEN RAISE EXCEPTION 'full reversal balance mismatch'; END IF;
   PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,final_refund,final_allocation,final_request);
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
   IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN RAISE EXCEPTION 'refunded curriculum remained readable'; END IF;
   RESET ROLE;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  SELECT * INTO result FROM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);
+  IF result.amount IS DISTINCT FROM 0::numeric OR result.state IS DISTINCT FROM 'cancelled'
+    OR (SELECT count(*) FROM partner_payables WHERE payment_id=payment)<>1 THEN RAISE EXCEPTION 'full refund earnings mismatch'; END IF;
   IF NOT EXISTS(SELECT 1 FROM purchase_fulfillments pf JOIN content_licenses cl ON cl.id=pf.content_license_id JOIN purchase_order_lines pl ON pl.id=pf.line_id WHERE pf.id=paid_fulfillment AND pf.state='refunded' AND cl.status='revoked' AND pl.state='refunded')
     OR (SELECT count(*) FROM payment_line_allocations WHERE refund_id IN (partial_refund,final_refund))<>2 THEN
     RAISE EXCEPTION 'full reversal lineage mismatch';
