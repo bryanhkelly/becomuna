@@ -22,13 +22,11 @@ void test('candidate curriculum routes reject mismatched workspace before databa
   const app = Fastify();
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ApiError) return sendError(reply, request, error);
-    return reply
-      .status(500)
-      .send({
-        code: 'internal_error',
-        message: 'Unexpected failure',
-        correlationId: request.id,
-      });
+    return reply.status(500).send({
+      code: 'internal_error',
+      message: 'Unexpected failure',
+      correlationId: request.id,
+    });
   });
   registerCurriculumCommerceRoutes(app, database);
   try {
