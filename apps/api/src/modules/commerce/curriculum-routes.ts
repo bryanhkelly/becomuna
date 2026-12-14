@@ -128,7 +128,11 @@ function organizationCredential(request: FastifyRequest, organizationId: string)
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
   if (selection.operationId || selection.siteId) {
-    throw new ApiError(403, 'context_required', 'Choose an organization-wide workspace for this action.');
+    throw new ApiError(
+      403,
+      'context_required',
+      'Choose an organization-wide workspace for this action.',
+    );
   }
   return bearerCredential(request.headers.authorization);
 }
@@ -154,7 +158,13 @@ export function registerCurriculumCommerceRoutes(app: FastifyInstance, database:
         params: recordSchemaOf({
           organizationId: uuidSchema,
         }),
-        querystring: { ...pageQuerySchema, properties: { ...pageQuerySchema.properties, search: { type: 'string', maxLength: 200 } } },
+        querystring: {
+          ...pageQuerySchema,
+          properties: {
+            ...pageQuerySchema.properties,
+            search: { type: 'string', maxLength: 200 },
+          },
+        },
         response: { 200: collectionSchemaOf(marketplaceSchema), ...errors },
       },
     },

@@ -151,11 +151,17 @@ export function createCurriculumCommerceService(database: Database) {
     readOnly: boolean,
     work: (sql: Sql, principal: Principal) => Promise<T>,
   ): Promise<T> {
-    return withPrincipal(database, credential, readOnly, async (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireOrganizationLevelSelection(principal, organizationId);
-      return work(sql, principal);
-    }, organizationId);
+    return withPrincipal(
+      database,
+      credential,
+      readOnly,
+      async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOrganizationLevelSelection(principal, organizationId);
+        return work(sql, principal);
+      },
+      organizationId,
+    );
   }
 
   return {
@@ -181,11 +187,7 @@ export function createCurriculumCommerceService(database: Database) {
         };
       });
     },
-    listAcquiredCurriculum(
-      credential: string,
-      organizationId: string,
-      query: PageQuery,
-    ) {
+    listAcquiredCurriculum(credential: string, organizationId: string, query: PageQuery) {
       return inOrganization(credential, organizationId, true, async (sql, principal) => {
         const { limit, after } = pageInput(query);
         const result = await repository.listAcquiredCurriculum(sql, [
@@ -202,11 +204,7 @@ export function createCurriculumCommerceService(database: Database) {
         };
       });
     },
-    listManagedCurriculumListings(
-      credential: string,
-      organizationId: string,
-      query: PageQuery,
-    ) {
+    listManagedCurriculumListings(credential: string, organizationId: string, query: PageQuery) {
       return inOrganization(credential, organizationId, true, async (sql, principal) => {
         const { limit, after } = pageInput(query);
         const result = await repository.listManagedCurriculumListings(sql, [
@@ -234,7 +232,8 @@ export function createCurriculumCommerceService(database: Database) {
           principal.actorPersonId,
           body.idempotencyKey,
         ]);
-        const id = (kind: string) => deterministicId(['curriculum', requestId, kind]);
+        const id = (kind: string) =>
+          deterministicId(['curriculum', requestId, kind]);
         const result = await repository.grantCurriculumDistributionRight(sql, [
           principal.sessionId,
           principal.digest,
@@ -273,7 +272,8 @@ export function createCurriculumCommerceService(database: Database) {
           principal.actorPersonId,
           body.idempotencyKey,
         ]);
-        const id = (kind: string) => deterministicId(['curriculum', requestId, kind]);
+        const id = (kind: string) =>
+          deterministicId(['curriculum', requestId, kind]);
         const result = await repository.proposeCurriculumDistribution(sql, [
           principal.sessionId,
           principal.digest,
@@ -330,7 +330,8 @@ export function createCurriculumCommerceService(database: Database) {
           principal.actorPersonId,
           body.idempotencyKey,
         ]);
-        const id = (kind: string) => deterministicId(['curriculum', requestId, kind]);
+        const id = (kind: string) =>
+          deterministicId(['curriculum', requestId, kind]);
         const result = await repository.submitCurriculumPurchase(sql, [
           principal.sessionId,
           principal.digest,
@@ -356,7 +357,8 @@ export function createCurriculumCommerceService(database: Database) {
           principal.actorPersonId,
           body.idempotencyKey,
         ]);
-        const id = (kind: string) => deterministicId(['curriculum', requestId, kind]);
+        const id = (kind: string) =>
+          deterministicId(['curriculum', requestId, kind]);
         const result = await repository.fulfillCurriculumPurchase(sql, [
           principal.sessionId,
           principal.digest,

@@ -27,6 +27,8 @@ Extend the owning commerce module, use existing withPrincipal/requireCommandAttr
 
 ## Acceptance gate
 
+The existing `db:scenarios` runner now assembles the ordered candidate on the compiled baseline and on the full numbered migration chain, before fixture seeding. Candidate DDL, the precondition and combined scenarios, and any temporary role setup are rolled back together. This is executable pre-allocation integration verification; it does not replace migration equivalence or authorize application grants. The exact-main logical model was reconciled at `398262f`: both existing table definitions match the delta prefixes, with seven nullable columns and four checks remaining to be allocated.
+
 Run compiled fresh and forward migrations through the approved runner on a new disposable target with required generation worker roles; run migration equivalence and all existing personal/guardian/institutional commerce regressions. Execute curriculum-purchase-preconditions-scenario.sql at its precondition stage (before mandatory curriculum pins), and the combined curriculum-license-fulfillment-scenario.sql after all candidate functions. New runtime grants only for approved registered API operations, with restricted-role tests; private predicates remain private. Verify actual HTTP signed download and private object bytes. Both exact-revision verify and browser-regression must pass before release integration. No primary apply without separate owner authorization.
 
 The executed combined test on becomuna_test_curriculum_134_v2 uses a cumulative disposable candidate installation, not a freshly migrated exact-main database. This handoff is not a migration allocation or runtime acceptance.
