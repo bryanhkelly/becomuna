@@ -14,8 +14,8 @@ void test('candidate curriculum routes reject mismatched workspace before databa
     run() {
       throw new Error('Unexpected database access');
     },
-    async readiness() {
-      return { ok: true };
+    readiness() {
+      return Promise.resolve({ ok: true });
     },
     async close() {},
   };
