@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-Implemented WS-AI-EXECUTION-FOUNDATION as internal executable API contracts at revision `87b75d470ff40d641701ac394d0078077e0d29fe`, based on main `4ebbd0e565ca0e00dc9bf5fe8b06403167dba343`. Recovered the owner-dispatched intake from PR #140 and opened draft implementation PR #142. This is a staged implementation candidate, not accepted completion of the assignment.
+Implemented WS-AI-EXECUTION-FOUNDATION as internal executable API contracts at revision `87b75d470ff40d641701ac394d0078077e0d29fe`, initially based on main `4ebbd0e565ca0e00dc9bf5fe8b06403167dba343`. Recovered the owner-dispatched intake from PR #140, opened draft implementation PR #142, and reconciled the branch with coordinator registration on main `89ad139aa6838851008db037e7d91dbaacf631ae` without duplicating the active work record. This is a staged implementation candidate, not accepted completion of the assignment.
 
 The composition root registers `knowledge.enrichment/v1` and `instruction.design/v1` using the existing Content Intelligence and Instruction task preparation and validation functions. Consumers submit typed work and trusted execution context, not provider/model/connection/credential/endpoint/tool overrides. Immutable job definitions bind runtime schemas, structured-output requirements, execution lane, permission, correction bound and domain validators.
 
@@ -52,7 +52,7 @@ Local execution used Node `24.21.0` and npm `11.12.1`; the repository requests N
 - `npm run typecheck`: passed for API, SDK and web.
 - `npm run architecture:check`: passed; it reported the existing 22 web architecture debt entries without introducing an import/drift violation.
 - `npm run db:verify`: passed; compiled schema matched logical model digest `c6bad3166e91`.
-- `npm run docs:check`: passed with 232 Markdown files, 0 errors and 0 warnings.
+- `npm run docs:check`: passed on the reconciled branch with 233 Markdown files, 0 errors and 0 warnings.
 - `npm run docs:test`: **9/9 passed**.
 - Changed-file Prettier check and `git diff --check`: passed. Repository-wide `npm run format` failed on the existing checkout with 730 files reported for formatting/line-ending differences; unrelated files were not rewritten.
 - Restricted command `npx tsx --test --test-concurrency=1 --test-force-exit apps/api/tests/integration/knowledge-generation-dispatch.test.ts`: compiled but **skipped** because no local disposable PostgreSQL target was configured. It is not counted as passed.

@@ -102,20 +102,6 @@
       "note": "PR #113 was intake only. Requires accepted renderer and approved portfolio/artifact; verify these before activation."
     },
     {
-      "id": "WS-AI-EXECUTION-FOUNDATION",
-      "status": "in_progress",
-      "title": "Build job-aware provider-independent AI execution",
-      "dependsOn": [],
-      "pullRequests": [
-        142
-      ],
-      "spec": "work/AI-EXECUTION-FOUNDATION.md",
-      "owner": "owner-dispatched WS-AI-EXECUTION-FOUNDATION implementing owner",
-      "intake": "intake/ai-execution-foundation/README.md",
-      "note": "Typed jobs, Gloo/OpenAI routing and canonical dispatch bridge implemented at 87b75d47 in draft #142; 17 focused synthetic tests passed. Durable queue/crash/budget DB evidence, live providers, native readback and same-revision CI remain open; not accepted.",
-      "evidence": "log/2026-12/2026-12-14-ai-execution-foundation.md"
-    },
-    {
       "id": "WS-KNOWLEDGE-TO-PRODUCT",
       "status": "in_progress",
       "title": "Build source-to-learning production overlay and native lesson vertical slice",
@@ -192,13 +178,15 @@
     },
     {
       "id": "WS-AI-EXECUTION-FOUNDATION",
-      "status": "queued",
+      "status": "in_progress",
       "title": "Build canonical job-aware provider-independent AI execution foundation",
       "dependsOn": [],
-      "pullRequests": [],
+      "pullRequests": [142],
       "spec": "work/AI-EXECUTION-FOUNDATION.md",
+      "owner": "owner-dispatched WS-AI-EXECUTION-FOUNDATION implementing owner",
       "intake": "intake/ai-execution-foundation/README.md",
-      "note": "Proposed intake; coordinator confirms owner and shared AI execution boundaries before dispatch. Preserve existing Knowledge-to-Product delivery."
+      "note": "Typed jobs, Gloo/OpenAI routing and canonical dispatch bridge implemented at 87b75d47 in draft #142; 17 focused synthetic tests passed. Durable queue/crash/budget DB evidence, live providers, native readback and same-revision CI remain open; not accepted.",
+      "evidence": "log/2026-12/2026-12-14-ai-execution-foundation.md"
     }
   ],
   "deferred": [
