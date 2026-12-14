@@ -17,6 +17,12 @@ Source baseline: `6304d31c69df2bdc8c5ac4ee6970fe632e316046`. Issue #134 / AR-13.
 
 Reconcile the seven nullable columns and four named checks in curriculum-marketplace-model-delta.json with the latest authoritative logical model. Keep all preexisting migration artifacts immutable. Translate the candidate ALTER TABLE operations into the coordinated forward migration and compile the baseline schema from the logical model rather than duplicating structural DDL. Candidate files contain owner-only ACLs, not final application permissions. The replay HTTP regression patch must be reconciled with existing test source and activated with the corresponding schema change.
 
+## Disposable canonical migration rehearsal
+
+Run `python packages/database/schema/closure/stage_curriculum_marketplace.py /tmp/becomuna-curriculum-rehearsal` with a new destination. The staging utility copies the canonical model, immutable migration chain and existing runner; appends only the seven reconciled fields and four checks; builds a guarded fresh/upgrade forward artifact; emits the predecessor-bound migration wrapper and checksums; and runs the canonical compiler. It does not modify the working repository or allocate a migration number. Its suffix is rehearsal-only.
+
+Use the existing `scripts/verify-migration-equivalence.mjs` from the staged copy against approved disposable PostgreSQL to prove the generated catalog. Candidate operations remain private pending coordinated registration and restricted-role acceptance. Do not promote generated artifacts or apply to primary without allocation, review and acceptance.
+
 ## API integration contract
 
 Extend the owning commerce module, use existing withPrincipal/requireCommandAttribution and workspace-selection policies, generate OpenAPI/SDK from actual registered routes. No second commerce registry. Read contract candidates:

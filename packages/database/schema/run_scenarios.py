@@ -62,6 +62,7 @@ def main() -> None:
         f"CREATE DATABASE {database};\n",
         maintenance,
     )
+    verify_curriculum_migration_staging()
     psql_file(SQL_PATH, database)
     run_curriculum_candidate_acceptance(database)
     for scenario in SCENARIOS:
@@ -98,6 +99,19 @@ def main() -> None:
         + " files=" + ",".join(str(p.relative_to(ROOT)) for p in SCENARIOS)
         + " production_ready=false"
     )
+
+
+def verify_curriculum_migration_staging() -> None:
+    """Build the rehearsal migration and verify compiler output in a new copy."""
+    import subprocess
+    import tempfile
+
+    script = ROOT / "schema" / "closure" / "stage_curriculum_marketplace.py"
+    with tempfile.TemporaryDirectory(prefix="becomuna-curriculum-stage-") as directory:
+        subprocess.run(
+            [sys.executable, str(script), str(Path(directory) / "repository")],
+            check=True,
+        )
 
 
 def run_curriculum_candidate_acceptance(database: str) -> None:

@@ -201,11 +201,7 @@ export function proposeCurriculumDistribution(
 
 export function acceptCurriculumDistribution(
   sql: Sql,
-  values: readonly [
-    sessionId: string,
-    digest: string,
-    agreementId: string,
-  ],
+  values: readonly [sessionId: string, digest: string, agreementId: string],
 ) {
   return sql.query<AgreementRow>(
     `SELECT agreement_id, state
