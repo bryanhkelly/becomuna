@@ -45,6 +45,13 @@ ALTER TABLE purchase_order_lines
     )
   );
 
+ALTER TABLE revenue_share_agreements
+  ADD COLUMN curriculum_proposed_by uuid REFERENCES persons(id),
+  ADD COLUMN curriculum_decided_by uuid REFERENCES persons(id),
+  ADD COLUMN curriculum_decided_at timestamptz,
+  ADD COLUMN curriculum_decision text,
+  ADD CONSTRAINT curriculum_revenue_share_decision_complete CHECK ((curriculum_proposed_by IS NULL AND curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL AND (terms->>'kind') IS DISTINCT FROM 'curriculum_revenue_share_v1') OR (curriculum_proposed_by IS NOT NULL AND (terms->>'kind') IS NOT DISTINCT FROM 'curriculum_revenue_share_v1' AND ((curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL) OR (curriculum_decided_by IS NOT NULL AND curriculum_decided_at IS NOT NULL AND curriculum_decided_at >= created_at AND curriculum_decision IS NOT NULL AND curriculum_decision IN ('accepted','rejected','withdrawn')))));
+
 CREATE FUNCTION becomuna_auth.guard_curriculum_purchase_pin() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN

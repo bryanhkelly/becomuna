@@ -81,8 +81,9 @@ RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,
  JOIN entity_refs src ON src.id=rel.source_id AND src.kind='organization'
  JOIN entity_refs dst ON dst.id=rel.target_id AND dst.kind='organization'
  WHERE r.id=p_agreement AND src.organization_id=p_supplier AND dst.organization_id=p_distributor
-   AND rel.state='accepted' AND rel.valid_from<=now() AND (rel.valid_to IS NULL OR rel.valid_to>now())
-   AND r.valid_from<=now() AND (r.valid_to IS NULL OR r.valid_to>now())
+   AND rel.state='accepted' AND rel.valid_from<=clock_timestamp() AND (rel.valid_to IS NULL OR rel.valid_to>clock_timestamp())
+   AND r.curriculum_proposed_by IS NOT NULL AND r.curriculum_decision='accepted' AND r.curriculum_decided_at<=clock_timestamp()
+   AND r.valid_from<=clock_timestamp() AND (r.valid_to IS NULL OR r.valid_to>clock_timestamp())
    AND r.terms @> jsonb_build_object('kind','curriculum_revenue_share_v1','basis','net_allocated_payment')
 $$;
 REVOKE ALL ON FUNCTION becomuna_auth.curriculum_revenue_share_rate(uuid,uuid,uuid) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
