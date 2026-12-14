@@ -668,6 +668,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0067-knowledge-production and recorded its artifact checksum",
       "skippedMessage": "skipped 0067-knowledge-production; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0069-site-operational-lifecycle",
+      "sql": "0069-site-operational-lifecycle.sql",
+      "modelSha256": "3440962b8bcae491e481db1bd9bec6f99af54694a6342780427e40c4141bdbf5",
+      "schemaSha256": "526f1472a82ad0333efd4783c061771382d86a952c308effcd4517baa1b5dcfa",
+      "artifact": "../forward/0069-site-operational-lifecycle.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0069-site-operational-lifecycle and recorded its artifact checksum",
+      "skippedMessage": "skipped 0069-site-operational-lifecycle; recorded checksum matches the forward artifact"
     }
   ]
 }
