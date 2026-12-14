@@ -38,6 +38,8 @@ void test('candidate curriculum routes reject mismatched workspace before databa
       '/curriculum-marketplace',
       '/acquired-curriculum',
       '/curriculum-listings',
+      '/curriculum-revenue-shares',
+      '/offering-versions/' + otherId + '/prices',
     ]) {
       const response = await app.inject({
         method: 'GET',
@@ -72,6 +74,37 @@ void test('candidate curriculum routes reject mismatched workspace before databa
       },
     });
     assert.equal(mismatch.statusCode, 400);
+    for (const [suffix, payload] of [
+      [
+        '/offering-versions/' + otherId + '/prices',
+        {
+          amount: '25.00',
+          currency: 'USD',
+          validFrom: null,
+          idempotencyKey: 'request-key',
+        },
+      ],
+      [
+        '/curriculum-revenue-shares',
+        {
+          relationshipId: otherId,
+          supplierShareBps: 7000,
+          validTo: null,
+          idempotencyKey: 'request-key',
+        },
+      ],
+    ] as const) {
+      const response = await app.inject({
+        method: 'POST',
+        url: path + suffix,
+        headers: {
+          'idempotency-key': 'other-key',
+          authorization: 'Bearer synthetic',
+        },
+        payload,
+      });
+      assert.equal(response.statusCode, 400);
+    }
   } finally {
     await app.close();
   }

@@ -2,7 +2,7 @@
 
 The candidate registration module is `apps/api/src/modules/commerce/curriculum-routes.ts`.
 It is deliberately not called from the composition root yet. The existing Commerce
-module remains the owner. The implementation adds ten candidate operations:
+module remains the owner. The implementation adds sixteen candidate operations:
 - listCurriculumMarketplace
 - listAcquiredCurriculum
 - listManagedCurriculumListings
@@ -13,6 +13,12 @@ module remains the owner. The implementation adds ten candidate operations:
 - withdrawCurriculumListing
 - submitCurriculumPurchase
 - fulfillCurriculumPurchase
+- publishOfferingPrice
+- retireOfferingPrice
+- listOfferingPrices
+- proposeCurriculumRevenueShare
+- decideCurriculumRevenueShare
+- listCurriculumRevenueShares
 
 Organization ID is explicit in the path and must match any explicit selection.
 Operation or site selection cannot broaden to organization-wide commands. SQL
@@ -32,3 +38,5 @@ OpenAPI and SDK with the repository commands, and execute real restricted HTTP
 journeys. Do not register endpoints with missing migration or missing grants.
 Supplier payout, earning approval and restricted audience remain separate
 policy-dependent work. No new client transport or manually edited generated SDK.
+
+Native pricing and bilateral commercial routes use the same candidate Commerce module, common organization transaction, exact SQL signatures, decimal-string money, and canonical page cursor. The three marketplace collections permit the 101-row internal lookahead for a 100-item page. No new composition root, test-only API or manually authored SDK. Programs publication repository and service now accept optional ordered courseVersionIds through the existing method. The legacy 12-argument SQL signature is used for absent values; the 13-argument signature is used when supplied. The existing HTTP request schema remains unchanged until coordinated activation; add the optional nonempty unique UUID array to that schema, then regenerate contracts. Do not advertise it before the SQL signature and precise grant exist.
