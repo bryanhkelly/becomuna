@@ -136,6 +136,7 @@ def run_curriculum_candidate_acceptance(database: str) -> None:
         "curriculum-distribution-rights-candidate.sql",
         "curriculum-marketplace-read-candidate.sql",
         "curriculum-offering-publication-candidate.sql",
+        "curriculum-offering-pricing-candidate.sql",
     ]
 
     def scenario_body(name: str) -> str:

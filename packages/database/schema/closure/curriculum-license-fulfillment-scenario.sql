@@ -980,8 +980,20 @@ BEGIN
     nc2 uuid:=gen_random_uuid(); nv2 uuid:=gen_random_uuid();
     np uuid:=gen_random_uuid(); npv uuid:=gen_random_uuid();
     nof uuid:=gen_random_uuid(); nov uuid:=gen_random_uuid(); content jsonb;
+    price_zero uuid:=gen_random_uuid(); price_paid_native uuid:=gen_random_uuid();
+    price_scheduled uuid:=gen_random_uuid(); price_end timestamptz:=now()+interval '2 days';
+    price_start timestamptz:=now()+interval '1 day';
   BEGIN
     GRANT EXECUTE ON FUNCTION becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]) TO becomuna_app;
+    GRANT EXECUTE ON FUNCTION becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz),
+      becomuna_auth.retire_offering_price(uuid,text,uuid,uuid,uuid,timestamptz),
+      becomuna_auth.list_offering_prices(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
+    IF has_function_privilege('becomuna_app','becomuna_auth.require_offering_price_owner(uuid,text,uuid,uuid)','EXECUTE') THEN
+      RAISE EXCEPTION 'private price authority exposed';
+    END IF;
+    -- Initial persona authority only; business prices originate in commands.
+    INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+      VALUES(gen_random_uuid(),supplier_actor,role_id_new,src,now()-interval '1 hour');
     SET LOCAL ROLE becomuna_app;
     PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
     PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
@@ -1009,8 +1021,61 @@ BEGIN
       PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,np,npv,nof,nov,'Native program','Native offering','Description',1,false,ARRAY[nv,nv]);
       RAISE EXCEPTION 'duplicate pins accepted';
     EXCEPTION WHEN check_violation THEN NULL; END;
+    -- Native price publication on the offering just published by the business command.
+    SELECT * INTO result FROM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,price_zero,0,'USD',NULL);
+    IF result.price_id IS DISTINCT FROM price_zero OR result.amount<>0 OR result.valid_to IS NOT NULL THEN
+      RAISE EXCEPTION 'free price receipt mismatch'; END IF;
+    PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,price_paid_native,100,'USD',NULL);
+    PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,price_paid_native,100,'USD',NULL);
+    PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,price_scheduled,120,'USD',price_start);
+    BEGIN
+      PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,price_paid_native,101,'USD',NULL);
+      RAISE EXCEPTION 'price overwritten on replay';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,gen_random_uuid(),1.001,'USD',NULL);
+      RAISE EXCEPTION 'excess currency precision accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,gen_random_uuid(),1,'ZZZ',NULL);
+      RAISE EXCEPTION 'unknown currency accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,gen_random_uuid(),-1,'USD',NULL);
+      RAISE EXCEPTION 'negative price accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SELECT * INTO result FROM becomuna_auth.retire_offering_price(supplier_sess,repeat('c',64),supplier,nov,price_paid_native,price_end);
+    IF result.amount<>100 OR result.valid_to IS DISTINCT FROM price_end THEN RAISE EXCEPTION 'price retirement receipt mismatch'; END IF;
+    PERFORM becomuna_auth.retire_offering_price(supplier_sess,repeat('c',64),supplier,nov,price_paid_native,price_end);
+    BEGIN
+      PERFORM becomuna_auth.retire_offering_price(supplier_sess,repeat('c',64),supplier,nov,price_paid_native,price_end+interval '1 day');
+      RAISE EXCEPTION 'price retirement rewritten';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    IF (SELECT count(*) FROM becomuna_auth.list_offering_prices(supplier_sess,repeat('c',64),supplier,nov,100,NULL))<>3 THEN
+      RAISE EXCEPTION 'price inventory incomplete'; END IF;
+    SELECT * INTO result FROM becomuna_auth.list_offering_prices(supplier_sess,repeat('c',64),supplier,nov,1,NULL);
+    IF (SELECT count(*) FROM becomuna_auth.list_offering_prices(supplier_sess,repeat('c',64),supplier,nov,100,result.price_id))<>2 THEN
+      RAISE EXCEPTION 'price pagination mismatch'; END IF;
+    PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+    BEGIN
+      PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,nov,gen_random_uuid(),1,'USD',NULL);
+      RAISE EXCEPTION 'narrow workspace published price';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('becomuna.workspace_organization_wide','true',true);
     PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
     PERFORM set_config('becomuna.workspace_organization_id',buyer::text,true);
+    BEGIN
+      PERFORM becomuna_auth.list_offering_prices(buyer_sess,repeat('d',64),buyer,nov,100,NULL);
+      RAISE EXCEPTION 'foreign price inventory exposed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.publish_offering_price(buyer_sess,repeat('d',64),buyer,nov,gen_random_uuid(),1,'USD',NULL);
+      RAISE EXCEPTION 'foreign price published';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.retire_offering_price(buyer_sess,repeat('d',64),buyer,nov,price_paid_native,price_end);
+      RAISE EXCEPTION 'foreign price retired';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
     BEGIN
       PERFORM becomuna_auth.publish_offering(buyer_sess,repeat('d',64),buyer_op,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Native program','Native offering','Description',1,false,ARRAY[nv]);
       RAISE EXCEPTION 'foreign curriculum packaged';
@@ -1020,6 +1085,10 @@ BEGIN
       OR (SELECT count(*) FROM offering_courses WHERE offering_version_id=nov AND required)<>2 THEN
       RAISE EXCEPTION 'native offering persistence mismatch';
     END IF;
+    IF (SELECT count(*) FROM prices WHERE offering_version_id=nov)<>3
+      OR NOT EXISTS(SELECT 1 FROM prices WHERE id=price_paid_native AND amount=100 AND valid_to=price_end)
+      OR NOT EXISTS(SELECT 1 FROM prices WHERE id=price_scheduled AND amount=120 AND valid_from=price_start) THEN
+      RAISE EXCEPTION 'native price persistence mismatch'; END IF;
   END;
 END
 $scenario$;

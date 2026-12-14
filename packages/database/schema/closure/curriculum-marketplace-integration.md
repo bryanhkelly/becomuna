@@ -15,6 +15,7 @@ Source baseline: `6304d31c69df2bdc8c5ac4ee6970fe632e316046`. Issue #134 / AR-13.
 9. curriculum-distribution-rights-candidate.sql
 10. curriculum-marketplace-read-candidate.sql
 11. curriculum-offering-publication-candidate.sql
+12. curriculum-offering-pricing-candidate.sql
 
 Reconcile the seven nullable columns and four named checks in curriculum-marketplace-model-delta.json with the latest authoritative logical model. Keep all preexisting migration artifacts immutable. Translate the candidate ALTER TABLE operations into the coordinated forward migration and compile the baseline schema from the logical model rather than duplicating structural DDL. Candidate files contain owner-only ACLs, not final application permissions. The replay HTTP regression patch must be reconciled with existing test source and activated with the corresponding schema change.
 
@@ -34,7 +35,7 @@ Extend the owning commerce module, use existing withPrincipal/requireCommandAttr
 
 ## Native operational prerequisites
 
-Offering publication now has an additive database signature accepting ordered published curriculum version IDs; it reuses the existing publication command in the same transaction and preserves the legacy signature. The restricted SQL regression uses actual author, review, publish and offering publication commands, not inserted course or offering records. Integrate the optional ordered curriculum selection into the existing Programs `publishOffering` route and generated SDK only with the coordinated migration and precise grant. The new signature does not expose a post-publication association writer. Price publication and bilateral commercial terms authoring remain required native capabilities. The rejected HTTP fixture commit 53a603d is not an acceptance artifact and must not be integrated. Product acceptance must use actual composed application and normal command paths.
+Offering publication now has an additive database signature accepting ordered published curriculum version IDs; it reuses the existing publication command in the same transaction and preserves the legacy signature. The restricted SQL regression uses actual author, review, publish and offering publication commands, not inserted course or offering records. Integrate the optional ordered curriculum selection into the existing Programs `publishOffering` route and generated SDK only with the coordinated migration and precise grant. The new signature does not expose a post-publication association writer. Price publication, scheduled activation, one-way expiry and paginated owner inventory now have native Commerce database commands; organization-wide finance permission and exact publisher ownership are required. Multiple explicitly selected price records are allowed; amounts/currencies/starts cannot be changed by these commands. Existing checkout pins the accepted price and evaluates its current interval. Retirement is one-way; future prices cannot be cancelled before their start under the existing interval constraint. Bilateral commercial terms authoring remains required. The rejected HTTP fixture commit 53a603d is not an acceptance artifact and must not be integrated. Product acceptance must use actual composed application and normal command paths.
 
 ## Acceptance gate
 
