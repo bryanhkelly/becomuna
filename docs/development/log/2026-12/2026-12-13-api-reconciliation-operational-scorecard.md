@@ -26,10 +26,16 @@ At implementation revision `bb033315342393706d4eae3fc9b2f5c78188d6ad`:
 - API unit tests passed 198/199. The sole failure is the existing `FFmpeg produces a bounded digest-pinned image derivative` test because FFmpeg is unavailable on this machine. It was not bypassed and is unrelated to reporting.
 - Baseline main run [49215596436](https://github.com/bryanhkelly/becomuna/actions/runs/49215596436) passed both `verify` and `browser-regression` on `c0e9ddeb`, including disposable fresh/upgrade reporting and migration-equivalence acceptance. This is baseline evidence only, not acceptance of the reporting branch.
 
-## Remaining verification and limitations
+## Remaining work
 
 - This machine has no local PostgreSQL or Docker runtime. The new WS09F scenario, fresh/populated-upgrade reporting acceptance, migration equivalence and the updated communications integration journey require canonical disposable PostgreSQL CI. They are not claimed as locally executed.
 - Both canonical jobs must pass on the final proposed head, followed by independent review and explicit integration confirmation. No merge, primary migration, deployment or environment acceptance is claimed here.
 - The scorecard exposes reviewed captured evidence; it does not automatically aggregate live operational rows or certify source completeness beyond the existing attestation contract.
 - No noncredit-credential total is claimed. The canonical catalog has academic credit awards but no noncredit-credential metric, so completion or academic credit must not be relabeled to fill that gap.
 - Performance work, package-pin changes, reference workflow edits and production UI integration remain outside this slice.
+
+## References
+
+- [WS09F operational scorecard acceptance scenario](../../../../packages/database/schema/reporting/ws09f-operational-scorecard-scenario.sql).
+- [API reconciliation assignment](../../../development/intake/api-reconciliation/README.md) and [execution brief](../../../development/intake/api-reconciliation/EXECUTION-BRIEF.md).
+- [PR #136](https://github.com/bryanhkelly/becomuna/pull/136) and [initial proposed-head run](https://github.com/bryanhkelly/becomuna/actions/runs/49221561895).
