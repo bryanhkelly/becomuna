@@ -1126,10 +1126,7 @@ void test(
         200,
         JSON.stringify(localEnrollment.error),
       );
-      const localEnrollmentId = text(
-        localEnrollment.data,
-        'classEnrollmentId',
-      );
+      const localEnrollmentId = text(localEnrollment.data, 'classEnrollmentId');
       const localLearning = await client.GET(
         '/api/v1/classes/{classId}/curriculum',
         { params: { path: { classId: localClassId } } },
