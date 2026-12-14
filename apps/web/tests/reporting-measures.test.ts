@@ -79,6 +79,13 @@ void test('calendar counts require complete distinct source records', () => {
   });
   assert.equal(calendarPeriodCounts(items, false), null);
   assert.equal(calendarPeriodCounts([...items, ...items], true), null);
+  assert.equal(
+    calendarPeriodCounts(
+      [...items, { id: 'c', source: 'personal' as const }],
+      true,
+    ),
+    null,
+  );
   assert.deepEqual(calendarPeriodCounts([], true), {
     total: 0,
     learning: 0,

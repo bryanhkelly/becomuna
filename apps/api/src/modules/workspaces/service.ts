@@ -5,7 +5,10 @@ import {
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireVisibleResult as one,
+} from '../../foundation/errors.js';
 import {
   decodeCursor,
   instant,
@@ -47,6 +50,43 @@ export function validatePersonalCalendarRange(start: string, end: string) {
       'Choose a calendar range of up to 93 days.',
     );
   }
+}
+
+export function validatePersonalCalendarEvent(start: string, end: string) {
+  const from = Date.parse(start);
+  const until = Date.parse(end);
+  if (
+    !Number.isFinite(from) ||
+    !Number.isFinite(until) ||
+    until <= from ||
+    until - from > 366 * 24 * 60 * 60 * 1000
+  ) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Choose a positive event interval of up to 366 days.',
+    );
+  }
+}
+
+function mapPersonalCalendarEvent(row: repository.PersonalCalendarEventRow) {
+  return {
+    id: row.event_id,
+    calendarId: row.calendar_id,
+    title: row.title,
+    state: row.event_state,
+    organizationId: row.organization_id,
+    organizationName: row.organization_name,
+    operationId: row.operation_id,
+    startsAt: row.starts_at.toISOString(),
+    endsAt: row.ends_at.toISOString(),
+    timezone: row.timezone,
+    organizerPersonId: row.organizer_person_id,
+    participants: row.participants.map((participant) => ({
+      ...participant,
+      respondedAt: instant(participant.respondedAt),
+    })),
+  };
 }
 
 export function createWorkspaceService(database: Database) {
@@ -155,6 +195,8 @@ export function createWorkspaceService(database: Database) {
           return {
             items: page.items.map((row) => ({
               id: row.event_id,
+              sourceId: row.source_id,
+              calendarId: row.calendar_id,
               title: row.title,
               source: row.source_kind,
               state: row.event_state,
@@ -164,9 +206,76 @@ export function createWorkspaceService(database: Database) {
               startsAt: row.starts_at.toISOString(),
               endsAt: row.ends_at.toISOString(),
               timezone: row.timezone,
+              organizerPersonId: row.organizer_person_id,
+              participantId: row.participant_id,
+              responseState: row.response_state,
+              respondedAt: instant(row.responded_at),
             })),
             nextCursor: page.nextCursor,
           };
+        },
+      );
+    },
+    personalCalendarEvent(credential: string, eventId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.personalCalendarEvent(sql, eventId);
+          return mapPersonalCalendarEvent(one(rows.rows));
+        },
+      );
+    },
+    createPersonalCalendarEvent(
+      credential: string,
+      eventId: string,
+      body: {
+        operationId: string;
+        title: string;
+        startsAt: string;
+        endsAt: string;
+        timezone: string;
+        inviteePersonIds: string[];
+      },
+    ) {
+      validatePersonalCalendarEvent(body.startsAt, body.endsAt);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          requireOperationWorkspace(principal, body.operationId);
+          const rows = await repository.createPersonalCalendarEvent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            ...body,
+          });
+          return mapPersonalCalendarEvent(one(rows.rows));
+        },
+      );
+    },
+    respondPersonalCalendarInvitation(
+      credential: string,
+      eventId: string,
+      response: 'accepted' | 'declined' | 'tentative',
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.respondPersonalCalendarInvitation(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            response,
+          });
+          return mapPersonalCalendarEvent(one(rows.rows));
         },
       );
     },

@@ -7,6 +7,7 @@ import {
 
 const text = { type: 'string' } as const;
 const nullableText = { ...text, nullable: true } as const;
+const nullableUuid = { ...uuidSchema, nullable: true } as const;
 const nullableInstant = {
   type: 'string',
   format: 'date-time',
@@ -120,8 +121,10 @@ export const personalEventProjection = collectionSchemaOf(
 export const personalCalendarProjection = collectionSchemaOf(
   recordSchemaOf({
     id: uuidSchema,
+    sourceId: nullableUuid,
+    calendarId: uuidSchema,
     title: text,
-    source: { type: 'string', enum: ['learning', 'event'] },
+    source: { type: 'string', enum: ['learning', 'event', 'personal'] },
     state: text,
     organizationId: uuidSchema,
     organizationName: text,
@@ -129,5 +132,41 @@ export const personalCalendarProjection = collectionSchemaOf(
     startsAt: { type: 'string', format: 'date-time' },
     endsAt: { type: 'string', format: 'date-time' },
     timezone: text,
+    organizerPersonId: nullableUuid,
+    participantId: nullableUuid,
+    responseState: {
+      type: 'string',
+      enum: ['invited', 'accepted', 'declined', 'tentative'],
+      nullable: true,
+    },
+    respondedAt: nullableInstant,
   }),
 );
+
+export const personalCalendarEventProjection = recordSchemaOf({
+  id: uuidSchema,
+  calendarId: uuidSchema,
+  title: text,
+  state: text,
+  organizationId: uuidSchema,
+  organizationName: text,
+  operationId: uuidSchema,
+  startsAt: { type: 'string', format: 'date-time' },
+  endsAt: { type: 'string', format: 'date-time' },
+  timezone: text,
+  organizerPersonId: uuidSchema,
+  participants: {
+    type: 'array',
+    items: recordSchemaOf({
+      id: uuidSchema,
+      personId: uuidSchema,
+      personName: text,
+      role: { type: 'string', enum: ['organizer', 'invitee'] },
+      responseState: {
+        type: 'string',
+        enum: ['invited', 'accepted', 'declined', 'tentative'],
+      },
+      respondedAt: nullableInstant,
+    }),
+  },
+});

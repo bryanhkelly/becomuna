@@ -698,6 +698,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0070-operational-scorecard and recorded its artifact checksum",
       "skippedMessage": "skipped 0070-operational-scorecard; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0073-personal-calendar-operations",
+      "sql": "0073-personal-calendar-operations.sql",
+      "modelSha256": "e6a240c8ec30624e8581924e1ed0238bc0eb685a6f61e1c9620e0395e9d91280",
+      "schemaSha256": "ea7caea8b6831db3f9fcfcf225bdb05975f57c6ea3b4bc595f33de9899ab53fd",
+      "artifact": "../forward/0073-personal-calendar-operations.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0073-personal-calendar-operations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0073-personal-calendar-operations; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -233,7 +233,11 @@ export function PersonalPeriodReport() {
             id: 'source',
             title: 'Type',
             render: (row) =>
-              row.source === 'learning' ? 'Class session' : 'Community event',
+              row.source === 'learning'
+                ? 'Class session'
+                : row.source === 'event'
+                  ? 'Community event'
+                  : 'Personal event',
           },
           { id: 'state', title: 'State', render: (row) => row.state },
           {

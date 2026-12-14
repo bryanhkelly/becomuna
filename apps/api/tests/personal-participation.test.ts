@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   requirePersonalParticipation,
+  validatePersonalCalendarEvent,
   validatePersonalCalendarRange,
 } from '../src/modules/workspaces/service.js';
 
@@ -52,4 +53,26 @@ void test('personal calendar requires a positive bounded date range', () => {
     ),
   );
   assert.throws(() => validatePersonalCalendarRange('invalid', 'invalid'));
+});
+
+void test('personal calendar events require a positive bounded interval', () => {
+  assert.doesNotThrow(() =>
+    validatePersonalCalendarEvent(
+      '2027-02-01T18:00:00Z',
+      '2027-02-01T19:00:00Z',
+    ),
+  );
+  assert.throws(() =>
+    validatePersonalCalendarEvent(
+      '2027-02-01T19:00:00Z',
+      '2027-02-01T18:00:00Z',
+    ),
+  );
+  assert.throws(() =>
+    validatePersonalCalendarEvent(
+      '2027-01-01T00:00:00Z',
+      '2028-01-03T00:00:00Z',
+    ),
+  );
+  assert.throws(() => validatePersonalCalendarEvent('invalid', 'invalid'));
 });
