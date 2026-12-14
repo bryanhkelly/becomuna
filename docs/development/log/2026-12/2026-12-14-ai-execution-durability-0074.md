@@ -47,7 +47,7 @@ Result: **7 tests passed**.
 npm run db:verify
 ```
 
-Result: `schema matches logical-model.json (4ecc9f338d33)`.
+Result: `schema matches logical-model.json (be07957d34773d)`.
 
 ```bash
 PATH="$PWD/../ai-execution-durability-pg18/bin:$PATH" \
@@ -66,7 +66,7 @@ node scripts/verify-migration-equivalence.mjs
 
 Result: **passed** for fresh installation, historical upgrade and compiled catalog equivalence.
 
-The generated schema has 53,312 lines. Model SHA-256: `4ecc9f338d337d8aa5a5256c4e27482fc12f20c5af7a8952760dcd400f27a264`. Forward SHA-256: `84cf3b076958e6c9125326cd0042f606a62506f5821cb4eb142b40ce5a9dbbd1`.
+The generated schema has 53,312 lines. Model SHA-256: `be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a`. Forward SHA-256: `84cf3b076958e6c9125326cd0042f606a62506f5821cb4eb142b40ce5a9dbbd1`.
 
 The combined fresh scenario loaded `schema.sql`, `core.sql`, `knowledge_generation_dispatch.sql`, `knowledge_production.sql` and `ai_job_execution_durability.sql` with `ON_ERROR_STOP=1`. Result: knowledge-production isolation, lineage, rights and immutability passed, followed by the complete restricted durability scenario.
 
@@ -136,6 +136,12 @@ npm test --workspace @becomuna/api
 ```
 
 Result: **215 tests, 214 passed, 1 failed**. The only failure is the existing `shared-product-components.test.ts` / `FFmpeg produces a bounded digest-pinned image derivative`, with `Media processing failed`. `ffmpeg` is not installed in this local environment; canonical CI installs it explicitly. Neither that test nor `media-processing.ts` was modified. This local environmental failure is not hidden or counted as a pass; same-revision canonical CI remains required.
+
+### CI revision correction
+
+CI run `49401297307` on `0a6f51e9e8a03f46d2f1a2632218e40c49e9e8bf` produced a successful `browser-regression` job but a failed `verify` job. Verification stopped in the documentation-inventory step, before database/API acceptance, because the 0074 manifest pinned a CRLF working-copy model hash while the committed canonical JSON used LF. The exact error was `The latest migration does not pin the current logical model.`
+
+The model was normalized to the repository's `.gitattributes` LF contract without semantic JSON changes, the schema was regenerated through the canonical compiler, and the 0074 manifest/evidence hash was corrected to `be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a`. The forward artifact and its SHA-256 remain unchanged. All affected checks must pass again on a new proposed head; run `49401297307` is not final acceptance.
 
 ## Acceptance disposition
 

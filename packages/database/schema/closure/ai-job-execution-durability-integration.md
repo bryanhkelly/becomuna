@@ -49,7 +49,7 @@ python -m unittest packages/database/schema/closure/test_ai_execution_durability
 # Ran 7 tests; OK
 
 npm run db:verify
-# schema matches logical-model.json (4ecc9f338d33)
+# schema matches logical-model.json (be07957d34773d)
 
 PATH="$PWD/../ai-execution-durability-pg18/bin:$PATH" \
 PGHOST=127.0.0.1 PGPORT=59564 PGUSER=postgres \
@@ -63,7 +63,7 @@ node scripts/verify-migration-equivalence.mjs
 # passed
 ```
 
-The compiled schema has 53,312 lines. Model SHA-256 is `4ecc9f338d337d8aa5a5256c4e27482fc12f20c5af7a8952760dcd400f27a264`; forward SHA-256 is `84cf3b076958e6c9125326cd0042f606a62506f5821cb4eb142b40ce5a9dbbd1`. Canonical catalog verification observed 442 tables, 3,608 columns, 90 partial unique indexes, 135 triggers and 38 RLS-enabled tables. `production_ready=false` is a verification disposition, not a failed catalog comparison.
+The compiled schema has 53,312 lines. Model SHA-256 is `be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a`; forward SHA-256 is `84cf3b076958e6c9125326cd0042f606a62506f5821cb4eb142b40ce5a9dbbd1`. Canonical catalog verification observed 442 tables, 3,608 columns, 90 partial unique indexes, 135 triggers and 38 RLS-enabled tables. `production_ready=false` is a verification disposition, not a failed catalog comparison.
 
 The fresh combined scenario applied `schema.sql`, `core.sql`, `knowledge_generation_dispatch.sql`, `knowledge_production.sql` and `ai_job_execution_durability.sql` with `ON_ERROR_STOP=1`. Knowledge production isolation/lineage/rights/immutability and the full durability scenario passed.
 
