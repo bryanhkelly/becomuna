@@ -130,6 +130,20 @@ BEGIN
     PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,now()-interval '1 day');
     RAISE EXCEPTION 'expired grant accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
+    RAISE EXCEPTION 'grant crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
+    RAISE EXCEPTION 'grant escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   SELECT * INTO result FROM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
   IF result.grant_id IS DISTINCT FROM dist_grant OR result.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'distribution grant receipt mismatch'; END IF;
   PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
@@ -157,6 +171,20 @@ BEGIN
     RAISE EXCEPTION 'distributor impersonated supplier';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
+    RAISE EXCEPTION 'proposal crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
+    RAISE EXCEPTION 'proposal escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   SELECT * INTO result FROM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
   IF result.state IS DISTINCT FROM 'draft' THEN RAISE EXCEPTION 'proposal receipt mismatch'; END IF;
   PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
@@ -224,6 +252,20 @@ BEGIN
     EXCEPTION WHEN check_violation THEN NULL; END;
     RAISE EXCEPTION USING ERRCODE='PZ014',MESSAGE='rollback test-only distribution revocation';
   EXCEPTION WHEN SQLSTATE 'PZ014' THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
+    RAISE EXCEPTION 'purchase crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',buyer::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
+    RAISE EXCEPTION 'purchase escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   SELECT * INTO result FROM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
   IF result.state IS DISTINCT FROM 'submitted' OR result.course_version_id IS DISTINCT FROM cv THEN
     RAISE EXCEPTION 'order receipt mismatch'; END IF;
@@ -240,6 +282,34 @@ BEGIN
 
   -- Actual protected marketplace projections, no raw table reads or fake UI.
   PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.list_curriculum_marketplace(buyer_sess,repeat('d',64),buyer,NULL,50,NULL);
+    RAISE EXCEPTION 'marketplace discovery crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',buyer::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.list_curriculum_marketplace(buyer_sess,repeat('d',64),buyer,NULL,50,NULL);
+    RAISE EXCEPTION 'marketplace discovery escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.list_acquired_curriculum(buyer_sess,repeat('d',64),buyer,50,NULL);
+    RAISE EXCEPTION 'acquired library crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',buyer::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.list_acquired_curriculum(buyer_sess,repeat('d',64),buyer,50,NULL);
+    RAISE EXCEPTION 'acquired library escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   IF (SELECT count(*) FROM becomuna_auth.list_curriculum_marketplace(buyer_sess,repeat('d',64),buyer,NULL,50,NULL))<>2
     OR (SELECT count(*) FROM becomuna_auth.list_curriculum_marketplace(buyer_sess,repeat('d',64),buyer,'not found',50,NULL))<>0
     OR (SELECT count(*) FROM becomuna_auth.list_curriculum_marketplace(buyer_sess,repeat('d',64),buyer,'synthetic supplier',50,NULL))<>2
@@ -254,6 +324,34 @@ BEGIN
   IF EXISTS(SELECT 1 FROM becomuna_auth.list_acquired_curriculum(buyer_sess,repeat('d',64),buyer,50,NULL))
     THEN RAISE EXCEPTION 'unfulfilled order appeared in library'; END IF;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.list_managed_curriculum_listings(supplier_sess,repeat('c',64),supplier,50,NULL);
+    RAISE EXCEPTION 'publisher listing read crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.list_managed_curriculum_listings(supplier_sess,repeat('c',64),supplier,50,NULL);
+    RAISE EXCEPTION 'publisher listing read escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.revoke_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,dist_grant);
+    RAISE EXCEPTION 'distribution revocation crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.revoke_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,dist_grant);
+    RAISE EXCEPTION 'distribution revocation escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   IF (SELECT count(*) FROM becomuna_auth.list_managed_curriculum_listings(supplier_sess,repeat('c',64),supplier,50,NULL))<>2
     OR EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_marketplace(supplier_sess,repeat('c',64),supplier,NULL,50,NULL))
     THEN RAISE EXCEPTION 'supplier listing scope mismatch'; END IF;
@@ -265,6 +363,20 @@ BEGIN
     RAISE EXCEPTION 'unrelated buyer withdrew listing';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.withdraw_curriculum_listing(supplier_sess,repeat('c',64),supplier,da);
+    RAISE EXCEPTION 'withdrawal crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.withdraw_curriculum_listing(supplier_sess,repeat('c',64),supplier,da);
+    RAISE EXCEPTION 'withdrawal escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   SELECT * INTO result FROM becomuna_auth.withdraw_curriculum_listing(supplier_sess,repeat('c',64),supplier,da);
   IF result.listing_state IS DISTINCT FROM 'withdrawn' OR result.withdrawn_at IS NULL THEN
     RAISE EXCEPTION 'supplier withdrawal receipt mismatch'; END IF;

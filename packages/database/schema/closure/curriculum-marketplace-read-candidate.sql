@@ -5,6 +5,7 @@ CREATE FUNCTION becomuna_auth.require_curriculum_library_actor(p_session uuid,p_
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
 BEGIN
  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
  IF NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_organization AND o.status='active')
  OR NOT (becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization')
  OR becomuna_auth.actor_has_organization_permission(p_organization,'write_catalog')

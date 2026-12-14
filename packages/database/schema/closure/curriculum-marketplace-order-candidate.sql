@@ -100,6 +100,7 @@ DECLARE
   pr prices%ROWTYPE; terms_new jsonb; share_bps integer;
 BEGIN
   actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_curriculum_record_workspace(p_supplier);
   PERFORM becomuna_auth.require_manager(p_supplier);
   IF p_supplier IS NULL OR p_distributor IS NULL OR p_supplier=p_distributor
     OR p_agreement IS NULL THEN
@@ -208,6 +209,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
 DECLARE actor_id uuid; da distribution_agreements%ROWTYPE;
 BEGIN
  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
  PERFORM becomuna_auth.require_manager(p_organization);
  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
  IF NOT FOUND OR da.curriculum_proposed_by IS NULL OR p_organization IS NULL
@@ -273,6 +275,7 @@ DECLARE
   actor_id uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
   da distribution_agreements%ROWTYPE; pr prices%ROWTYPE; cv uuid;
 BEGIN
+  PERFORM becomuna_auth.require_curriculum_record_workspace(p_buyer);
   actor_id:=becomuna_auth.require_finance_actor(p_session,p_digest,p_buyer);
   -- This whole-organization purchase requires organization-level finance authority.
   IF NOT becomuna_auth.actor_has_organization_permission(p_buyer,'write_finance') THEN
