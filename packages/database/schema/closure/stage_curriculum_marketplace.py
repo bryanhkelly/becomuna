@@ -194,7 +194,8 @@ def verify_staged(destination: Path, version: str) -> None:
     if os.environ.get("BECOMUNA_DISPOSABLE") != "1":
         raise SystemExit("staged migration verification requires BECOMUNA_DISPOSABLE=1")
     destination = destination.resolve()
-    if destination.is_relative_to(REPOSITORY):
+    canonical = version == "0071-curriculum-marketplace"
+    if destination.is_relative_to(REPOSITORY) and not (canonical and destination == REPOSITORY):
         raise SystemExit("staged verification must be outside the repository")
     # CI provides libpq credentials. The existing equivalence runner otherwise
     # uses its standard local postgres administrative connection.
@@ -269,9 +270,10 @@ ORDER BY 1;
     manifest = json.loads(
         (destination / "packages/database/schema/migrations/manifest.json").read_text()
     )
-    migration = manifest["migrations"][-1]
-    if migration["version"] != version or not version.endswith("-curriculum-marketplace-rehearsal"):
-        raise SystemExit("unexpected rehearsal manifest")
+    matches = [entry for entry in manifest["migrations"] if entry["version"] == version]
+    if len(matches) != 1 or not (canonical or version.endswith("-curriculum-marketplace-rehearsal")):
+        raise SystemExit("unexpected curriculum manifest")
+    migration = matches[0]
     for database in databases[:2]:
         recorded = query(database,
             "SELECT version || '|' || model_sha256 || '|' || schema_sha256 "
