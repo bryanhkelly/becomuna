@@ -359,7 +359,21 @@ void test(
         headers: harbor,
       });
       assert.equal(scorecard.response.status, 200);
-      assert.equal(scorecard.data?.items.length, 6);
+      assert.equal(scorecard.data?.items.length, 9);
+      assert.deepEqual(
+        scorecard.data?.items.map((item) => item.metricCode),
+        [
+          'attendance_present_or_late_rate',
+          'attested_attendance',
+          'class_enrollment_records',
+          'completion_decisions',
+          'funding_reconciled_receipts',
+          'sessions_ended',
+          'sites_created_still_active',
+          'unique_enrolled_learners',
+          'verified_minutes',
+        ],
+      );
       assert.ok(
         scorecard.data?.items.every(
           (item) => item.state === 'not_captured' && item.value === null,
