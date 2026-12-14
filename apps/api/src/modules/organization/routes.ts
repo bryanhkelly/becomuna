@@ -114,6 +114,25 @@ const nullableInstant = {
   format: 'date-time',
   nullable: true,
 } as const;
+const staffInvitationRecord = recordSchemaOf({
+  invitationId: uuidSchema,
+  assignmentId: uuidSchema,
+  personId: uuidSchema,
+  givenName: text,
+  familyName: text,
+  email: text,
+  roleCode: text,
+  scopeKind: text,
+  scopeId: uuidSchema,
+  state: {
+    type: 'string',
+    enum: ['invited', 'accepted', 'withdrawn', 'superseded', 'expired'],
+  },
+  createdAt: { type: 'string', format: 'date-time' },
+  expiresAt: { type: 'string', format: 'date-time' },
+  acceptedAt: nullableInstant,
+  withdrawnAt: nullableInstant,
+});
 const roleAcceptance = recordSchemaOf({
   assignmentId: uuidSchema,
   state: text,
@@ -634,6 +653,30 @@ export function registerOrganizationRoutes(
           ),
         );
     },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/invitations',
+    {
+      schema: {
+        operationId: 'listStaffInvitations',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(staffInvitationRecord),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.listInvitations(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as { limit?: number; cursor?: string },
+      ),
   );
 
   app.post(

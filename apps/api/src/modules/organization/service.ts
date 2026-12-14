@@ -546,6 +546,54 @@ export function createOrganizationService(
       );
     },
 
+    listInvitations(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: { limit?: number; cursor?: string },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageQuery(query);
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.listStaffInvitations(
+            sql,
+            organizationId,
+            paging.limit,
+            paging.after,
+          );
+          const page = pageOf(
+            rows.rows,
+            paging.pageLimit,
+            (row) => row.invitation_id,
+          );
+          return {
+            items: page.items.map((row) => ({
+              invitationId: row.invitation_id,
+              assignmentId: row.assignment_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              email: row.email,
+              roleCode: row.role_code,
+              scopeKind: row.scope_kind,
+              scopeId: row.scope_id,
+              state: row.state,
+              createdAt: instant(row.created_at),
+              expiresAt: instant(row.expires_at),
+              acceptedAt: instant(row.accepted_at),
+              withdrawnAt: instant(row.withdrawn_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     async withdrawInvitation(
       credential: string,
       organizationId: string,

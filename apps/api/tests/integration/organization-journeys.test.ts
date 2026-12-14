@@ -2562,6 +2562,32 @@ void test(
             },
           );
 
+        const invitationHistory = (cursor?: string) =>
+          client.GET('/api/v1/organizations/{organizationId}/invitations', {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { limit: 99, ...(cursor ? { cursor } : {}) },
+            },
+          });
+        const readInvitation = async (id: string) => {
+          let cursor: string | undefined;
+          for (let page = 0; page < 100; page += 1) {
+            const history = await invitationHistory(cursor);
+            assert.equal(history.response.status, 200);
+            const row = history.data?.items.find(
+              (item) => text(item, 'invitationId') === id,
+            );
+            if (row) {
+              assert.equal('invitationCode' in row, false);
+              assert.equal('tokenDigest' in row, false);
+              return row;
+            }
+            cursor = history.data?.nextCursor ?? undefined;
+            if (!cursor) break;
+          }
+          assert.fail(`Invitation ${id} was not visible in scoped history.`);
+        };
+
         const first = await createInvitation(
           '01',
           'withdraw.registrar@example.test',
@@ -2587,15 +2613,25 @@ void test(
         const firstCode = text(first.data, 'invitationCode');
 
         await signIn('teacher-b');
+        const crossTenantHistory = await invitationHistory();
+        assert.equal(crossTenantHistory.response.status, 404);
         const crossTenant = await withdrawInvitation('01', firstId);
         assert.equal(crossTenant.response.status, 404);
         await signIn('teacher-a', IDS.harbor);
+        const sameOrganizationNonManagerHistory = await invitationHistory();
+        assert.equal(sameOrganizationNonManagerHistory.response.status, 404);
         const sameOrganizationNonManager = await withdrawInvitation(
           '01',
           firstId,
         );
         assert.equal(sameOrganizationNonManager.response.status, 404);
         await signIn('staff-a', IDS.harbor);
+        const invitedHistory = await readInvitation(firstId);
+        assert.equal(invitedHistory.state, 'invited');
+        assert.equal(
+          text(invitedHistory, 'assignmentId'),
+          invitationId('01', 1),
+        );
         const mismatched = await withdrawInvitation('02', firstId);
         assert.equal(mismatched.response.status, 404);
         assert.equal(
@@ -2608,6 +2644,29 @@ void test(
           ).trim(),
           '0',
         );
+
+        const originalReissue = await createInvitation(
+          '05',
+          'reissue.registrar@example.test',
+        );
+        const reissued = await createInvitation(
+          '05',
+          'reissue.registrar@example.test',
+        );
+        assert.equal(originalReissue.response.status, 201);
+        assert.equal(reissued.response.status, 201);
+        const originalReissueId = text(originalReissue.data, 'invitationId');
+        const reissuedId = text(reissued.data, 'invitationId');
+        assert.notEqual(originalReissueId, reissuedId);
+        assert.equal(
+          text(reissued.data, 'assignmentId'),
+          invitationId('05', 1),
+        );
+        assert.equal(
+          (await readInvitation(originalReissueId)).state,
+          'superseded',
+        );
+        assert.equal((await readInvitation(reissuedId)).state, 'invited');
 
         const samePersonAssignmentId = invitationId('04', 1);
         psql(
@@ -2649,9 +2708,10 @@ void test(
           `SELECT i.revoked_at::text || '|' || r.revoked_at::text
              FROM native_access_invitations i
              JOIN role_assignments r ON r.id = '${invitationId('01', 1)}'
-            WHERE i.id = '${firstId}' AND i.revoked_at = r.revoked_at`,
+            WHERE i.id = '${firstId}' AND i.revoked_at = r.revoked_at
+              AND i.withdrawn_at = i.revoked_at`,
         ).trim();
-        assert.notEqual(persistedWithdrawal, '|');
+        assert.match(persistedWithdrawal, /^.+\|.+$/);
         assert.equal(
           psql(
             DATABASE,
@@ -2670,6 +2730,12 @@ void test(
           't',
         );
 
+        await signIn('staff-a', IDS.harbor);
+        const withdrawnHistory = await readInvitation(firstId);
+        assert.equal(withdrawnHistory.state, 'withdrawn');
+        assert.equal(withdrawnHistory.withdrawnAt, withdrawnAt);
+        assert.equal((await readInvitation(independentId)).state, 'invited');
+
         const roleOnlyRevocation = await client.POST(
           '/api/v1/role-assignments/{assignmentId}/revocation',
           {
@@ -2687,6 +2753,7 @@ void test(
           psql(
             DATABASE,
             `SELECT (i.revoked_at IS NOT NULL AND r.revoked_at IS NOT NULL
+                     AND i.withdrawn_at = i.revoked_at
                      AND r.revoked_at <= i.revoked_at)::text
                FROM native_access_invitations i, role_assignments r
               WHERE i.id = '${independentId}' AND r.id = '${invitationId('02', 1)}'`,
@@ -2745,12 +2812,15 @@ void test(
           psql(
             DATABASE,
             `SELECT (i.accepted_at IS NOT NULL AND i.revoked_at IS NULL
-                     AND r.revoked_at IS NULL)::text
+                     AND i.withdrawn_at IS NULL AND r.revoked_at IS NULL)::text
                FROM native_access_invitations i, role_assignments r
               WHERE i.id = '${correctedId}' AND r.id = '${invitationId('03', 1)}'`,
           ).trim(),
           't',
         );
+        assert.equal((await readInvitation(correctedId)).state, 'accepted');
+        assert.equal((await readInvitation(firstId)).state, 'withdrawn');
+        assert.equal((await readInvitation(independentId)).state, 'withdrawn');
         assert.equal(
           psql(
             DATABASE,

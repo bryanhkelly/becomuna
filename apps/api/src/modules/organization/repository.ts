@@ -64,6 +64,23 @@ export interface InvitationRow extends QueryResultRow {
   state: string;
 }
 
+export interface StaffInvitationRow extends QueryResultRow {
+  invitation_id: string;
+  assignment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  email: string;
+  role_code: string;
+  scope_kind: string;
+  scope_id: string;
+  state: 'invited' | 'accepted' | 'withdrawn' | 'superseded' | 'expired';
+  created_at: Date;
+  expires_at: Date;
+  accepted_at: Date | null;
+  withdrawn_at: Date | null;
+}
+
 export interface AssignmentRow extends QueryResultRow {
   assignment_id: string;
   person_id: string;
@@ -367,6 +384,21 @@ export function withdrawNativeInvitation(
       input.invitationId,
       input.assignmentId,
     ],
+  );
+}
+
+export function listStaffInvitations(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<StaffInvitationRow>(
+    `SELECT invitation_id, assignment_id, person_id, given_name, family_name,
+            email, role_code, scope_kind, scope_id, state, created_at,
+            expires_at, accepted_at, withdrawn_at
+       FROM becomuna_auth.list_staff_invitations($1, $2, $3)`,
+    [organizationId, limit, after],
   );
 }
 

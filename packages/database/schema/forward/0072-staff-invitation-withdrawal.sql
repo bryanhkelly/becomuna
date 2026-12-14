@@ -2,15 +2,20 @@
 -- Legacy rows remain unbound: their original assignment cannot be established safely.
 ALTER TABLE public.native_access_invitations
   ADD COLUMN role_assignment_id uuid,
+  ADD COLUMN withdrawn_at timestamptz,
   ADD CONSTRAINT native_access_invitations_role_assignment_person_fkey
     FOREIGN KEY (role_assignment_id, person_id)
-    REFERENCES public.role_assignments(id, person_id);
+    REFERENCES public.role_assignments(id, person_id),
+  ADD CONSTRAINT native_access_invitations_withdrawal
+    CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at);
 
 CREATE INDEX ix_native_access_invitations_role_assignment_id
   ON public.native_access_invitations(role_assignment_id);
 
 COMMENT ON COLUMN public.native_access_invitations.role_assignment_id IS
   'Exact role assignment issued with the invitation; NULL only for unverifiable legacy invitations';
+COMMENT ON COLUMN public.native_access_invitations.withdrawn_at IS
+  'Explicit manager withdrawal time; revoked_at alone also records superseded invitations';
 
 DROP FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, text, text, timestamptz);
 
@@ -168,15 +173,16 @@ BEGIN
      OR assignment_row.valid_from IS DISTINCT FROM 'infinity'::timestamptz THEN
     RAISE EXCEPTION 'invitation is not pending' USING ERRCODE = 'check_violation';
   END IF;
-  IF invitation_row.revoked_at IS NOT NULL
-     AND assignment_row.revoked_at IS NULL THEN
+  IF (invitation_row.revoked_at IS NOT NULL AND invitation_row.withdrawn_at IS NULL)
+     OR (invitation_row.withdrawn_at IS NOT NULL AND assignment_row.revoked_at IS NULL) THEN
     RAISE EXCEPTION 'invitation withdrawal is inconsistent' USING ERRCODE = 'check_violation';
   END IF;
 
-  effective_withdrawal := COALESCE(invitation_row.revoked_at, clock_timestamp());
-  IF invitation_row.revoked_at IS NULL THEN
+  effective_withdrawal := COALESCE(invitation_row.withdrawn_at, clock_timestamp());
+  IF invitation_row.withdrawn_at IS NULL THEN
     UPDATE native_access_invitations
-       SET revoked_at = effective_withdrawal
+       SET revoked_at = effective_withdrawal,
+           withdrawn_at = effective_withdrawal
      WHERE id = invitation_row.id;
   END IF;
   IF assignment_row.revoked_at IS NULL THEN
@@ -193,7 +199,62 @@ BEGIN
 END;
 $$;
 
+-- Scoped reload projection for pending, accepted, withdrawn, superseded and expired history.
+-- Unbound legacy rows are excluded because their exact readable scope cannot be established.
+CREATE OR REPLACE FUNCTION becomuna_auth.list_staff_invitations(
+  p_organization uuid,
+  p_limit integer,
+  p_after uuid
+) RETURNS TABLE (
+  invitation_id uuid,
+  assignment_id uuid,
+  person_id uuid,
+  given_name text,
+  family_name text,
+  email text,
+  role_code text,
+  scope_kind text,
+  scope_id uuid,
+  state text,
+  created_at timestamptz,
+  expires_at timestamptz,
+  accepted_at timestamptz,
+  withdrawn_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  RETURN QUERY
+  SELECT i.id, ra.id, person.id, person.given_name, person.family_name, i.email,
+         role_row.code, scope.kind,
+         COALESCE(scope.organization_id, scope.operation_id, scope.site_id, scope.network_id, scope.class_id),
+         CASE
+           WHEN i.accepted_at IS NOT NULL THEN 'accepted'
+           WHEN i.withdrawn_at IS NOT NULL THEN 'withdrawn'
+           WHEN i.revoked_at IS NOT NULL THEN 'superseded'
+           WHEN i.expires_at <= clock_timestamp() THEN 'expired'
+           ELSE 'invited'
+         END,
+         i.created_at, i.expires_at, i.accepted_at, i.withdrawn_at
+    FROM native_access_invitations i
+    JOIN role_assignments ra
+      ON ra.id = i.role_assignment_id AND ra.person_id = i.person_id
+    JOIN persons person ON person.id = i.person_id
+    JOIN roles role_row ON role_row.id = ra.role_id
+    JOIN entity_refs scope ON scope.id = ra.scope_id
+   WHERE i.organization_id = p_organization
+     AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+     AND becomuna_auth.actor_reads_scope(ra.scope_id)
+     AND (p_after IS NULL OR i.id > p_after)
+   ORDER BY i.id
+   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
+END;
+$$;
+
 REVOKE ALL ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, uuid, text, text, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.withdraw_native_access_invitation(uuid, text, uuid, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.list_staff_invitations(uuid, integer, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, uuid, text, text, timestamptz) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.withdraw_native_access_invitation(uuid, text, uuid, uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_staff_invitations(uuid, integer, uuid) TO becomuna_app;
