@@ -219,9 +219,8 @@ function organizationCredential(
 }
 
 /**
- * Candidate route registration within the existing Commerce module.
- * The composition root must not call this until the coordinated migration,
- * scoped grants, operation registry, OpenAPI and SDK are integrated together.
+ * Curriculum marketplace routes within the existing Commerce module.
+ * Migration 0071 installs the scoped database commands and runtime grants.
  */
 export function registerCurriculumCommerceRoutes(
   app: FastifyInstance,

@@ -62,9 +62,9 @@ def main() -> None:
         f"CREATE DATABASE {database};\n",
         maintenance,
     )
-    verify_curriculum_migration_staging()
+    verify_curriculum_migration()
     psql_file(SQL_PATH, database)
-    run_curriculum_candidate_acceptance(database)
+    run_curriculum_acceptance(database)
     for scenario in SCENARIOS:
         psql_file(scenario, database)
     run_concurrency(database)
@@ -101,94 +101,21 @@ def main() -> None:
     )
 
 
-def verify_curriculum_migration_staging() -> None:
-    """Verify staged compilation, migrations and catalogs with the canonical runner."""
-    import subprocess
-    import tempfile
+def verify_curriculum_migration() -> None:
+    """Verify the registered migration and installed grants on canonical disposable catalogs."""
+    from closure.stage_curriculum_marketplace import verify_staged
 
-    script = ROOT / "schema" / "closure" / "stage_curriculum_marketplace.py"
-    with tempfile.TemporaryDirectory(prefix="becomuna-curriculum-stage-") as directory:
-        subprocess.run(
-            [sys.executable, str(script), str(Path(directory) / "repository"), "--verify"],
-            check=True,
-        )
+    verify_staged(ROOT.parents[1], "0071-curriculum-marketplace")
 
 
-def run_curriculum_candidate_acceptance(database: str) -> None:
-    """Prove ordered candidate assembly against a canonical disposable baseline.
-
-    Roll back the candidate DDL, ACLs and synthetic rows together. This is not a
-    registered migration, an application grant, or production acceptance.
-    """
+def run_curriculum_acceptance(database: str) -> None:
+    """Exercise installed commands, without overlaying candidate DDL or temporary grants."""
     assert_disposable(database)
     if not database.startswith("becomuna_test_"):
-        raise SystemExit("curriculum candidate acceptance requires becomuna_test_*")
-    closure = ROOT / "schema" / "closure"
-    ordered = [
-        "curriculum-license-replay-candidate.sql",
-        "curriculum-purchase-preconditions-candidate.sql",
-        "curriculum-license-fulfillment-candidate.sql",
-        "curriculum-marketplace-order-candidate.sql",
-        "curriculum-commerce-candidate.sql",
-        "curriculum-licensed-adoption-candidate.sql",
-        "curriculum-refund-candidate.sql",
-        "curriculum-supplier-earnings-candidate.sql",
-        "curriculum-distribution-rights-candidate.sql",
-        "curriculum-marketplace-read-candidate.sql",
-        "curriculum-offering-publication-candidate.sql",
-        "curriculum-offering-pricing-candidate.sql",
-        "curriculum-commercial-terms-candidate.sql",
-        "curriculum-payable-review-candidate.sql",
-        "curriculum-local-delivery-candidate.sql",
-    ]
-
-    def scenario_body(name: str) -> str:
-        source = (closure / name).read_text()
-        start = source.index("BEGIN;")
-        end = source.rindex("ROLLBACK;")
-        if source[end:].strip() != "ROLLBACK;":
-            raise SystemExit(f"unexpected scenario transaction boundary: {name}")
-        return source[start + len("BEGIN;"):end]
-
-    # The compiled schema and migration runner need not create a login role.
-    # Model the existing name with a transaction-local NOLOGIN role if absent.
-    # No membership, privilege, password or persistent role change is introduced.
-    role = """
-DO $role$
-BEGIN
-    IF to_regrole('becomuna_api_runtime') IS NULL THEN
-        CREATE ROLE becomuna_api_runtime NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
-    END IF;
-END $role$;
-"""
-    before = run(
-        "SELECT to_regprocedure('becomuna_auth.submit_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid)') IS NULL;",
-        database,
-    ).strip()
-    if before != "t":
-        raise SystemExit("curriculum candidate already installed; do not overlay it")
-    fragments = ["BEGIN;", role]
-    for index, name in enumerate(ordered):
-        fragments.append((closure / name).read_text())
-        if index == 1:
-            fragments.extend([
-                "SAVEPOINT preconditions;",
-                scenario_body("curriculum-purchase-preconditions-scenario.sql"),
-                "ROLLBACK TO SAVEPOINT preconditions;",
-                "RELEASE SAVEPOINT preconditions;",
-            ])
-    fragments.extend([
-        scenario_body("curriculum-license-fulfillment-scenario.sql"),
-        "ROLLBACK;",
-    ])
-    run("\n".join(fragments), database)
-    after = run(
-        "SELECT to_regprocedure('becomuna_auth.submit_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid)') IS NULL;",
-        database,
-    ).strip()
-    if after != before:
-        raise SystemExit("curriculum candidate escaped rollback")
-    print(f"{database}: curriculum candidate assembly and scenarios passed (rolled back)")
+        raise SystemExit("curriculum acceptance requires becomuna_test_*")
+    scenario = ROOT / "schema" / "closure" / "curriculum-license-fulfillment-scenario.sql"
+    run("SET becomuna.curriculum_activation_rehearsal = 'on';\n" + scenario.read_text(), database)
+    print(f"{database}: registered curriculum lifecycle passed (rolled back)")
 
 
 def run_migrated_media_acceptance(maintenance: str) -> None:
@@ -221,7 +148,7 @@ def run_migrated_media_acceptance(maintenance: str) -> None:
         check=True,
         capture_output=True,
     )
-    run_curriculum_candidate_acceptance(database)
+    run_curriculum_acceptance(database)
     psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
     psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
     psql_file(ROOT / "schema" / "closure" / "classroom-rehearsal-media-scenario.sql", database)

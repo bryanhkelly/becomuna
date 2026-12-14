@@ -1,6 +1,8 @@
--- Disposable fixture-only regression for curriculum-purchase-preconditions-candidate.sql.
--- Load the candidate on an isolated migrated database before running this scenario.
--- Owner-level predicate tests only; not a substitute for restricted-role/API acceptance.
+-- Disposable owner-only regression for installed curriculum mandate/payment predicates.
+-- Unpinned legacy order fixtures deliberately isolate structural predicate behavior;
+-- no curriculum entitlement is issued and no helper grants are added.
+-- Run on the registered 0071 catalogs (or an isolated preallocation rehearsal).
+-- Not a substitute for the restricted-role/API lifecycle; all fixture rows roll back.
 BEGIN;
 DO $scenario$
 DECLARE
