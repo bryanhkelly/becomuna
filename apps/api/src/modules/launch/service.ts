@@ -26,7 +26,7 @@ import type {
 } from './contracts.js';
 import * as repository from './repository.js';
 
-function requireScope(principal: Principal, scope: LaunchScope) {
+export function requireLaunchScope(principal: Principal, scope: LaunchScope) {
   requireCommandAttribution(principal);
   requireResourceInWorkspace(principal, {
     organization_id: scope.organizationId,
@@ -88,7 +88,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const id = deterministicId([
             'ws06-launch',
             principal.actorPersonId,
@@ -119,7 +119,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const id = deterministicId([
             'ws06-task',
             principal.actorPersonId,
@@ -153,7 +153,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const id = deterministicId([
             'ws06-task-dependency',
             principal.actorPersonId,
@@ -192,7 +192,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const result = await repository.completeTask(
             sql,
             {
@@ -219,7 +219,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const result = await repository.assignTask(
             sql,
             {
@@ -302,7 +302,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const id = deterministicId([
             'ws06-requirement-evaluation',
             principal.actorPersonId,
@@ -338,7 +338,7 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = onePublic(
             (await repository.launchReadiness(sql, scope, launchId)).rows,
           );
@@ -364,7 +364,7 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const limit = limitOf(query.limit);
           const after = query.cursor ? decodeCursor(query.cursor) : null;
           const result = await repository.listRequirementEvaluations(
@@ -400,7 +400,7 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const limit = limitOf(query.limit);
           const after = query.cursor ? decodeCursor(query.cursor) : null;
           const result = await repository.listTasks(
@@ -425,7 +425,7 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const limit = limitOf(query.limit);
           const after = query.cursor ? decodeCursor(query.cursor) : null;
           const result = await repository.listTaskHistory(
@@ -456,7 +456,7 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = onePublic(
             (await repository.launchOverview(sql, scope, launchId)).rows,
           );
@@ -486,7 +486,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.publishBrand(
@@ -540,7 +540,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const websiteId = deterministicId([
             'ws06-website',
             principal.actorPersonId,
@@ -577,7 +577,7 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const limit = limitOf(query.limit);
           const after = query.cursor ? decodeCursor(query.cursor) : null;
           const rows = await repository.listReleasedProfessionalProfiles(
@@ -621,7 +621,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.createWebsiteRevision(
@@ -658,7 +658,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const token = deterministicId([
             'ws06-preview-token',
             principal.digest,
@@ -707,7 +707,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.revokeWebsitePreview(
@@ -742,7 +742,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const parts = [
             principal.actorPersonId,
             websiteId,
@@ -818,7 +818,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.approveWebsiteRevision(
@@ -860,7 +860,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.publishWebsite(
@@ -895,7 +895,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.withdrawWebsite(
@@ -924,7 +924,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.requestWebsiteDomain(
@@ -965,7 +965,7 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const limit = limitOf(query.limit);
           const result = await repository.listWebsitePublications(
             sql,
@@ -1166,7 +1166,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.createGoLink(
@@ -1207,7 +1207,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.revokeGoLink(
@@ -1253,7 +1253,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.publishQualification(
@@ -1304,7 +1304,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.createQualificationApplication(
@@ -1338,7 +1338,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.submitQualificationApplication(
@@ -1375,7 +1375,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.requestQualificationEvidence(
@@ -1420,7 +1420,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.submitQualificationEvidence(
@@ -1465,7 +1465,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.decideQualification(
@@ -1511,7 +1511,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.grantOperatingAuthorization(
@@ -1554,7 +1554,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const parts = [
             principal.actorPersonId,
             scope.siteId,
@@ -1599,7 +1599,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireScope(principal, scope);
+          requireLaunchScope(principal, scope);
           const row = one(
             (
               await repository.createInterestEvent(

@@ -42,6 +42,6 @@ At implementation revision `ee43d46e7ff641b5b08d712f930297cd320ee8cb`:
 
 ## References
 
-- [Generalized operational foundations crosswalk](../../../development/intake/api-reconciliation/stage-0-institutional-crosswalk.md).
+- [API reconciliation assignment](../../../development/intake/api-reconciliation/README.md) and [execution brief](../../../development/intake/api-reconciliation/EXECUTION-BRIEF.md); the superseded institutional crosswalk was removed during `0068`/`0069` integration.
 - [WS-01 scenario register](../../../api/workstreams/ws-01/scenario-register.md) and [capability matrix](../../../api/workstreams/ws-01/capability-matrix.csv).
 - [Implementation commit](https://github.com/bryanhkelly/becomuna/commit/ee43d46e7ff641b5b08d712f930297cd320ee8cb), [PR #122](https://github.com/bryanhkelly/becomuna/pull/122) and migration dependency [PR #132](https://github.com/bryanhkelly/becomuna/pull/132).
