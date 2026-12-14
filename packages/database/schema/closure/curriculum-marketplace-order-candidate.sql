@@ -15,7 +15,12 @@ BEGIN
     END IF;
     RETURN OLD;
   END IF;
-  IF NEW.curriculum_proposed_by IS DISTINCT FROM OLD.curriculum_proposed_by
+  IF (ROW(NEW.curriculum_listing_withdrawn_at,NEW.curriculum_listing_withdrawn_by)
+      IS DISTINCT FROM ROW(OLD.curriculum_listing_withdrawn_at,OLD.curriculum_listing_withdrawn_by)
+      AND NOT (OLD.curriculum_listing_withdrawn_at IS NULL AND OLD.state='active'
+        AND OLD.curriculum_accepted_at IS NOT NULL AND NEW.curriculum_listing_withdrawn_at IS NOT NULL
+        AND NEW.curriculum_listing_withdrawn_by IS NOT NULL))
+    OR NEW.curriculum_proposed_by IS DISTINCT FROM OLD.curriculum_proposed_by
     OR (OLD.curriculum_proposed_by IS NOT NULL AND
       ROW(NEW.id,NEW.created_at,NEW.offering_version_id,NEW.distributor_id,NEW.valid_from,NEW.valid_to,NEW.terms)
       IS DISTINCT FROM
@@ -191,6 +196,32 @@ BEGIN
   RETURN QUERY SELECT da.id,'active'::text;
 END $$;
 
+-- Commercial delisting is not termination of the underlying rights agreement.
+-- Submitted orders remain eligible for normal invoice/fulfillment checks;
+-- existing licenses and their asset rights are unaffected by this transition.
+CREATE FUNCTION becomuna_auth.withdraw_curriculum_listing(
+ p_session uuid,p_digest text,p_organization uuid,p_agreement uuid
+) RETURNS TABLE(agreement_id uuid,listing_state text,withdrawn_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE actor_id uuid; da distribution_agreements%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_manager(p_organization);
+ SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
+ IF NOT FOUND OR da.curriculum_proposed_by IS NULL OR p_organization IS NULL
+   OR NOT (da.distributor_id=p_organization OR (da.terms->>'supplierId')::uuid=p_organization) THEN
+   RAISE EXCEPTION 'listing not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF da.curriculum_listing_withdrawn_at IS NOT NULL THEN
+   RETURN QUERY SELECT da.id,'withdrawn'::text,da.curriculum_listing_withdrawn_at; RETURN; END IF;
+ IF da.state<>'active' OR da.curriculum_accepted_at IS NULL THEN
+   RAISE EXCEPTION 'listing not withdrawable' USING ERRCODE='check_violation'; END IF;
+ UPDATE distribution_agreements SET curriculum_listing_withdrawn_at=clock_timestamp(),
+   curriculum_listing_withdrawn_by=actor_id WHERE id=da.id RETURNING * INTO da;
+ RETURN QUERY SELECT da.id,'withdrawn'::text,da.curriculum_listing_withdrawn_at;
+END $fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.withdraw_curriculum_listing(uuid,text,uuid,uuid) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+
 CREATE FUNCTION becomuna_auth.submit_curriculum_purchase(
   p_session uuid,p_digest text,p_buyer uuid,p_agreement uuid,
   p_price uuid,p_order uuid,p_line uuid,p_request uuid
@@ -237,7 +268,7 @@ BEGIN
   SELECT * INTO pr FROM prices WHERE id=p_price FOR SHARE;
   SELECT m.supplier_id INTO supplier FROM becomuna_auth.curriculum_distribution_mandate(
     da.id,da.offering_version_id,cv,da.distributor_id) m;
-  IF supplier IS NULL OR p_buyer=da.distributor_id OR p_buyer=supplier
+  IF supplier IS NULL OR da.curriculum_listing_withdrawn_at IS NOT NULL OR p_buyer=da.distributor_id OR p_buyer=supplier
     OR NOT EXISTS (SELECT 1 FROM organizations WHERE id=p_buyer AND status='active')
     OR da.curriculum_accepted_by IS NULL OR da.curriculum_accepted_at IS NULL
     OR da.curriculum_accepted_at>now()

@@ -22,6 +22,16 @@ ALTER TABLE distribution_agreements
     AND (curriculum_accepted_at IS NULL OR curriculum_accepted_at>=created_at)
   );
 
+ALTER TABLE distribution_agreements
+  ADD COLUMN curriculum_listing_withdrawn_at timestamptz,
+  ADD COLUMN curriculum_listing_withdrawn_by uuid REFERENCES persons(id),
+  ADD CONSTRAINT curriculum_listing_withdrawal_complete CHECK (
+    (curriculum_listing_withdrawn_at IS NULL) = (curriculum_listing_withdrawn_by IS NULL)
+    AND (curriculum_listing_withdrawn_at IS NULL OR
+      (curriculum_proposed_by IS NOT NULL AND curriculum_accepted_at IS NOT NULL
+       AND curriculum_listing_withdrawn_at>=curriculum_accepted_at))
+  );
+
 ALTER TABLE purchase_order_lines
   ADD COLUMN curriculum_course_version_id uuid REFERENCES course_versions(id),
   ADD COLUMN curriculum_distribution_agreement_id uuid REFERENCES distribution_agreements(id),

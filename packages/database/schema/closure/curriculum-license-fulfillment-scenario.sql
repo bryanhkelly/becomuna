@@ -214,6 +214,42 @@ BEGIN
     OR (SELECT count(*) FROM purchase_orders WHERE id IN (free_order,paid_order))<>2 THEN
     RAISE EXCEPTION 'order scope or duplicate mismatch'; END IF;
 
+  -- Delist only after the two orders have been submitted. Neither existing
+  -- orders nor later licensed adoption may depend on listing visibility.
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.withdraw_curriculum_listing(buyer_sess,repeat('d',64),buyer,da);
+    RAISE EXCEPTION 'unrelated buyer withdrew listing';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  SELECT * INTO result FROM becomuna_auth.withdraw_curriculum_listing(supplier_sess,repeat('c',64),supplier,da);
+  IF result.listing_state IS DISTINCT FROM 'withdrawn' OR result.withdrawn_at IS NULL THEN
+    RAISE EXCEPTION 'supplier withdrawal receipt mismatch'; END IF;
+  PERFORM becomuna_auth.withdraw_curriculum_listing(supplier_sess,repeat('c',64),supplier,da);
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  PERFORM becomuna_auth.withdraw_curriculum_listing(sess,token,distributor,paid_da);
+  PERFORM becomuna_auth.accept_curriculum_distribution(sess,token,da);
+  IF (SELECT count(*) FROM distribution_agreements WHERE id IN (da,paid_da)
+    AND state='active' AND curriculum_listing_withdrawn_at IS NOT NULL)<>2
+    OR NOT EXISTS(SELECT 1 FROM distribution_agreements WHERE id=da AND curriculum_listing_withdrawn_by=supplier_actor)
+    OR NOT EXISTS(SELECT 1 FROM distribution_agreements WHERE id=paid_da AND curriculum_listing_withdrawn_by=seller_actor) THEN
+    RAISE EXCEPTION 'withdrawal did not preserve agreement and audit lineage'; END IF;
+  BEGIN
+    UPDATE distribution_agreements SET curriculum_listing_withdrawn_at=NULL,curriculum_listing_withdrawn_by=NULL WHERE id=da;
+    RAISE EXCEPTION 'withdrawn listing reopened in place';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
+  BEGIN
+    PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+    RAISE EXCEPTION 'withdrawn free listing accepted new purchase';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.submit_curriculum_purchase(paid_buyer_sess,repeat('e',64),paid_buyer,paid_da,price_paid,gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+    RAISE EXCEPTION 'withdrawn paid listing accepted new purchase';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
   -- Buyer cannot issue the seller's invoice, even with finance authority.
   SET LOCAL ROLE becomuna_app;
   BEGIN
