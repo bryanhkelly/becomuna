@@ -2741,15 +2741,16 @@ void test(
         assert.equal(
           psql(
             DATABASE,
-            `SELECT revoked_at IS NULL FROM role_assignments
-              WHERE id = '${samePersonAssignmentId}'`,
+            `SELECT CASE WHEN revoked_at IS NULL THEN 't' ELSE 'f' END
+              FROM role_assignments WHERE id = '${samePersonAssignmentId}'`,
           ).trim(),
           't',
         );
         assert.equal(
           psql(
             DATABASE,
-            `SELECT (i.revoked_at IS NULL AND r.revoked_at IS NULL)::text
+            `SELECT CASE WHEN i.revoked_at IS NULL AND r.revoked_at IS NULL
+                     THEN 't' ELSE 'f' END
                FROM native_access_invitations i, role_assignments r
               WHERE i.id = '${independentId}' AND r.id = '${invitationId('02', 1)}'`,
           ).trim(),
@@ -2778,9 +2779,10 @@ void test(
         assert.equal(
           psql(
             DATABASE,
-            `SELECT (i.revoked_at IS NOT NULL AND r.revoked_at IS NOT NULL
+            `SELECT CASE WHEN i.revoked_at IS NOT NULL AND r.revoked_at IS NOT NULL
                      AND i.withdrawn_at = i.revoked_at
-                     AND r.revoked_at <= i.revoked_at)::text
+                     AND r.revoked_at <= i.revoked_at
+                     THEN 't' ELSE 'f' END
                FROM native_access_invitations i, role_assignments r
               WHERE i.id = '${independentId}' AND r.id = '${invitationId('02', 1)}'`,
           ).trim(),
@@ -2837,8 +2839,9 @@ void test(
         assert.equal(
           psql(
             DATABASE,
-            `SELECT (i.accepted_at IS NOT NULL AND i.revoked_at IS NULL
-                     AND i.withdrawn_at IS NULL AND r.revoked_at IS NULL)::text
+            `SELECT CASE WHEN i.accepted_at IS NOT NULL AND i.revoked_at IS NULL
+                     AND i.withdrawn_at IS NULL AND r.revoked_at IS NULL
+                     THEN 't' ELSE 'f' END
                FROM native_access_invitations i, role_assignments r
               WHERE i.id = '${correctedId}' AND r.id = '${invitationId('03', 1)}'`,
           ).trim(),
