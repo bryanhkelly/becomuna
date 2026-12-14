@@ -118,8 +118,29 @@ BEGIN
     VALUES(asset_new,supplier,'assets/'||supplier::text||'/'||asset_new::text,'application/pdf',asset_digest,'granted');
   UPDATE file_upload_intents SET activated_asset_id=asset_new,scan_provider='synthetic',scan_reference='fixture',activated_at=now() WHERE id=asset_new;
   INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from) VALUES
-    (owner_grant,asset_new,supplier,'instruction',now()-interval '1 day'),
-    (dist_grant,asset_new,distributor,'distribution',now()-interval '1 day');
+    (owner_grant,asset_new,supplier,'instruction',now()-interval '1 day');
+  -- Explicit publisher authorization, not synthetic distribution grants.
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.grant_curriculum_distribution_right(sess,token,supplier,distributor,asset_new,dist_grant,mandate_end);
+    RAISE EXCEPTION 'distributor granted supplier rights';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,now()-interval '1 day');
+    RAISE EXCEPTION 'expired grant accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  SELECT * INTO result FROM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
+  IF result.grant_id IS DISTINCT FROM dist_grant OR result.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'distribution grant receipt mismatch'; END IF;
+  PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
+  BEGIN
+    PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,license_end);
+    RAISE EXCEPTION 'changed grant replay accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,gen_random_uuid(),mandate_end);
+    RAISE EXCEPTION 'overlapping grant accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
   INSERT INTO content_manifests(id,course_version_id,digest,approved_by,published_at)
     VALUES(manifest_new,cv,asset_digest,supplier_actor,now()-interval '1 day');
   INSERT INTO content_manifest_items(id,manifest_id,asset_id,rights_grant_id,digest,usage_kind)
@@ -245,7 +266,9 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   BEGIN
-    UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=supplier_actor WHERE id=dist_grant;
+    PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+    PERFORM becomuna_auth.revoke_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,dist_grant);
+    PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
     BEGIN
       PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
       RAISE EXCEPTION 'license fulfilled without asset distribution grant';
@@ -382,7 +405,19 @@ BEGIN
     THEN RAISE EXCEPTION 'licensed cross-organization file not authorized'; END IF;
   RESET ROLE;
   BEGIN
-    UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=supplier_actor WHERE id=dist_grant;
+    PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+    BEGIN
+      PERFORM becomuna_auth.revoke_curriculum_distribution_right(sess,token,distributor,dist_grant);
+      RAISE EXCEPTION 'grantee revoked supplier authorization';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+    PERFORM becomuna_auth.revoke_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,dist_grant);
+    SELECT * INTO result FROM becomuna_auth.revoke_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,dist_grant);
+    IF result.revoked_at IS NULL OR NOT EXISTS(SELECT 1 FROM asset_rights_grants WHERE id=dist_grant AND revoked_by=supplier_actor) THEN
+      RAISE EXCEPTION 'revocation receipt mismatch'; END IF;
+    SELECT * INTO result FROM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
+    IF result.revoked_at IS NULL THEN RAISE EXCEPTION 'revoked grant replay reactivated rights'; END IF;
+    PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
     SET LOCAL ROLE becomuna_app;
     IF EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(paid_buyer_sess,repeat('e',64),paid_class,activity_id_new,asset_new))
       THEN RAISE EXCEPTION 'revoked distribution grant still exposes file'; END IF;
