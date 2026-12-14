@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { Client } from 'pg';
 import { createDatabase } from '../../src/foundation/database.js';
-import { sha256 } from '../../src/foundation/semantic-identity.js';
 import {
   dispatchGeneration,
   type GenerationDispatchStore,
@@ -140,7 +139,7 @@ void test(
         'CR-00 connection loss rolls back uncommitted admission',
         async () => {
           const key = 'crash-admission-abort';
-          const digest = sha256(key);
+          const digest = guide.digest;
           const admission = new Client({ connectionString: target.toString() });
           await admission.connect();
           try {
@@ -179,16 +178,14 @@ void test(
         'CR-01 restarted worker claims a committed reservation once',
         async () => {
           const key = 'crash-before-claim';
-          const digest = sha256(key);
+          const digest = guide.digest;
           assert.equal(reserve(key, digest), 't');
           let calls = 0;
           let store = await restartWorker(0);
-          const claim = await store.claim(key, digest);
-          assert.ok(claim);
-          assert.equal(claim.revision, 1);
-          calls += 1;
-          const receipt = receiptFor(key, digest);
-          await store.recordReceipt(claim, receipt);
+          const receipt = await dispatchGeneration(store, key, digest, () => {
+            calls += 1;
+            return Promise.resolve(receiptFor(key, digest));
+          });
           assert.equal(calls, 1);
           assert.equal(execution(key), `submitted:2:${receipt.artifactDigest}`);
           store = await restartWorker(0);
@@ -208,7 +205,7 @@ void test(
         'CR-02 post-claim loss cannot redispatch before reconciliation',
         async () => {
           const key = 'crash-after-claim';
-          const digest = sha256(key);
+          const digest = guide.digest;
           assert.equal(reserve(key, digest), 't');
           let store = await restartWorker(0);
           const claim = await store.claim(key, digest);
@@ -234,7 +231,7 @@ void test(
         'CR-03 possible provider submission remains uncertain after restart',
         async () => {
           const key = 'crash-after-possible-submit';
-          const digest = sha256(key);
+          const digest = guide.digest;
           assert.equal(reserve(key, digest), 't');
           let store = await restartWorker(0);
           let calls = 0;
@@ -268,16 +265,14 @@ void test(
         'CR-04 receipt survives consumer loss before native import',
         async () => {
           const key = 'crash-after-receipt-before-import';
-          const digest = sha256(key);
+          const digest = guide.digest;
           assert.equal(reserve(key, digest), 't');
           let store = await restartWorker(0);
           let calls = 0;
-          const claim = await store.claim(key, digest);
-          assert.ok(claim);
-          assert.equal(claim.revision, 1);
-          calls += 1;
-          const receipt = receiptFor(key, digest);
-          await store.recordReceipt(claim, receipt);
+          const receipt = await dispatchGeneration(store, key, digest, () => {
+            calls += 1;
+            return Promise.resolve(receiptFor(key, digest));
+          });
           // Consumer loss occurs after the durable receipt, before any native import.
           store = await restartWorker(0);
           await assert.rejects(
