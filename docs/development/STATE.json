@@ -185,8 +185,8 @@
       "spec": "work/AI-EXECUTION-FOUNDATION.md",
       "owner": "owner-dispatched WS-AI-EXECUTION-FOUNDATION implementing owner",
       "intake": "intake/ai-execution-foundation/README.md",
-      "note": "Typed jobs, Gloo/OpenAI routing and canonical dispatch bridge implemented at 87b75d47 in draft #142; 17 focused synthetic tests passed. Canonical CI passed at 9a1d1087; durable queue/crash/budget DB evidence, live providers and native readback remain open; not accepted.",
-      "evidence": "log/2026-12/2026-12-14-ai-execution-foundation.md"
+      "note": "Typed jobs, Gloo/OpenAI routing and canonical dispatch bridge implemented at 87b75d47 in draft #142; canonical CI green at 68b39a1c. WS-00 allocation request and crash/budget matrix recorded; no migration ID allocated. Durable execution, live providers and native readback remain open; not accepted.",
+      "evidence": "log/2026-12/2026-12-14-ai-execution-ws-00-request.md"
     }
   ],
   "deferred": [

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import test from 'node:test';
 import { createDatabase } from '../../src/foundation/database.js';
 import {
@@ -32,9 +33,10 @@ if (process.env['CI'] === 'true' && (!disposable || !local)) {
 }
 
 const root = new URL('../../../../', import.meta.url);
+const execFileAsync = promisify(execFile);
 
 void test(
-  'generation dispatch commits before rendering and fences concurrent execution',
+  'generation dispatch fences concurrent execution and atomically contends for budget',
   {
     skip: !disposable || !local ? 'local disposable database required' : false,
   },
@@ -54,6 +56,14 @@ void test(
         ['-X', '-v', 'ON_ERROR_STOP=1', '-d', url.toString(), ...args],
         { encoding: 'utf8' },
       ).trim();
+    const psqlAsync = async (url: URL, args: string[]) => {
+      const { stdout } = await execFileAsync(
+        'psql',
+        ['-X', '-v', 'ON_ERROR_STOP=1', '-d', url.toString(), ...args],
+        { encoding: 'utf8' },
+      );
+      return stdout.trim();
+    };
     const query = (sql: string) => psql(target, ['-Atq', '-c', sql]);
     const file = (path: string, variables: string[] = []) =>
       psql(target, [...variables, '-f', fileURLToPath(new URL(path, root))]);
@@ -97,6 +107,47 @@ void test(
         `);
       assert.equal(reserve('generation-guide', guide.digest, 80), 't');
       assert.equal(reserve('generation-over-budget', guide.digest, 21), 'f');
+      const contentionBudget = randomUUID();
+      query(`
+        INSERT INTO public.generation_budgets(id,organization_id,limit_micros)
+        VALUES('${contentionBudget}','00000000-0000-4000-8000-000000000001',100)
+      `);
+      const reserveContention = (key: string, digest: string) =>
+        psqlAsync(target, [
+          '-Atq',
+          '-c',
+          `SELECT becomuna_auth.reserve_generation_fixture(
+            '${randomUUID()}','${key}',
+            '00000000-0000-4000-8000-000000000001','${contentionBudget}',
+            '00000000-0000-4000-8000-00000000000c',
+            'dc000000-0000-4000-8000-000000000002',
+            '${lesson.extraction.sourceDigest}',
+            'dc000000-0000-4000-8000-000000000003',
+            'dc000000-0000-4000-8000-000000000004',
+            '${digest}','v1',now()+interval '1 hour',60
+          )`,
+        ]);
+      const contentionResults = await Promise.all([
+        reserveContention('generation-contention-a', guide.digest),
+        reserveContention('generation-contention-b', lesson.knowledge.digest),
+      ]);
+      assert.deepEqual(contentionResults.sort(), ['f', 't']);
+      assert.equal(
+        query(
+          "SELECT reserved_micros FROM public.generation_budgets WHERE id='" +
+            contentionBudget +
+            "'",
+        ),
+        '60',
+      );
+      assert.equal(
+        query(
+          "SELECT count(*) FROM public.generation_executions WHERE budget_id='" +
+            contentionBudget +
+            "'",
+        ),
+        '1',
+      );
       psql(maintenance, [
         '-c',
         `CREATE ROLE ${runtime} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE`,
@@ -174,11 +225,21 @@ void test(
         ),
         '80',
       );
+      const settlementResults = await Promise.all(
+        [0, 1].map(() =>
+          psqlAsync(target, [
+            '-Atq',
+            '-c',
+            "SELECT becomuna_auth.settle_generation_fixture('generation-guide',2,10)",
+          ]),
+        ),
+      );
+      assert.deepEqual(settlementResults.sort(), ['f', 't']);
       assert.equal(
         query(
-          "SELECT becomuna_auth.settle_generation_fixture('generation-guide',2,10)",
+          "SELECT committed_micros || ':' || reserved_micros FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001'",
         ),
-        't',
+        '10:0',
       );
       assert.equal(reserve('generation-uncertain', guide.digest, 30), 't');
       const store = stores[0];
