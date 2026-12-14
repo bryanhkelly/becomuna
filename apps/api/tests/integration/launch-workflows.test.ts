@@ -968,6 +968,185 @@ void test(
       const authorizationId = text(authorization.data, 'id');
       assert.equal(text(authorization.data, 'state'), 'approved');
 
+      // Native institution delivery across real HTTP transaction boundaries:
+      // base qualification -> institutional authorization -> local offering ->
+      // deployment -> class -> curriculum adoption -> noncredit enrollment.
+      // No direct inserts of authorization, offering, class, or enrollment.
+      const localAuthorization = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/operating-authorizations',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            jurisdictionId: null,
+            kind: 'institutional',
+            deploymentId: null,
+            qualificationDecisionId: approvedDecisionId,
+            validTo: null,
+            idempotencyKey: 'ws06-local-delivery-authorization',
+          },
+        },
+      );
+      assert.equal(localAuthorization.response.status, 200);
+      const localAuthorizationId = text(localAuthorization.data, 'id');
+      const localOffering = await client.POST(
+        '/api/v1/offerings/publications',
+        {
+          headers: harborHeaders,
+          body: {
+            operationId: IDS.operation,
+            programTitle: 'Local learning delivery',
+            offeringTitle: 'Community practice',
+            description: 'Institution-managed noncredit delivery.',
+            revision: 1,
+            creditEligible: false,
+            idempotencyKey: 'ws06-local-delivery-offering',
+          },
+        },
+      );
+      assert.equal(localOffering.response.status, 200);
+      const localOfferingVersionId = text(
+        localOffering.data,
+        'offeringVersionId',
+      );
+      const localDeployment = await client.POST('/api/v1/deployments', {
+        headers: harborHeaders,
+        body: {
+          operationId: IDS.operation,
+          offeringVersionId: localOfferingVersionId,
+          authorizationId: localAuthorizationId,
+          name: 'Community practice delivery',
+          startsAt: new Date(Date.now() - 60_000).toISOString(),
+          endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+          idempotencyKey: 'ws06-local-delivery-deployment',
+        },
+      });
+      assert.equal(
+        localDeployment.response.status,
+        200,
+        JSON.stringify(localDeployment.error),
+      );
+      const localDeploymentId = text(localDeployment.data, 'deploymentId');
+      const localClass = await client.POST('/api/v1/classes', {
+        headers: harborHeaders,
+        body: {
+          deploymentId: localDeploymentId,
+          title: 'Community practice class',
+          deliveryMode: 'self_paced',
+          capacity: 10,
+          startsAt: null,
+          endsAt: null,
+          sessionCount: 0,
+          idempotencyKey: 'ws06-local-delivery-class',
+        },
+      });
+      assert.equal(localClass.response.status, 200);
+      const localClassId = text(localClass.data, 'classId');
+      const localDraft = await client.POST('/api/v1/curriculum/drafts', {
+        headers: harborHeaders,
+        body: {
+          operationId: IDS.operation,
+          title: 'Community practice curriculum',
+          code: 'WS06-LOCAL-PRACTICE',
+          revision: 1,
+          units: [
+            {
+              title: 'Practice',
+              lessons: [
+                {
+                  title: 'Independent practice',
+                  activities: [{ title: 'Reflection', kind: 'practice' }],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'ws06-local-delivery-curriculum',
+        },
+      });
+      assert.equal(localDraft.response.status, 200);
+      const localCourseVersionId = text(localDraft.data, 'courseVersionId');
+      const localReview = await client.POST('/api/v1/curriculum/reviews', {
+        headers: harborHeaders,
+        body: {
+          operationId: IDS.operation,
+          courseVersionId: localCourseVersionId,
+          decision: 'approved',
+          idempotencyKey: 'ws06-local-delivery-review',
+        },
+      });
+      assert.equal(localReview.response.status, 200);
+      const localPublication = await client.POST(
+        '/api/v1/curriculum/publications',
+        {
+          headers: harborHeaders,
+          body: {
+            operationId: IDS.operation,
+            courseVersionId: localCourseVersionId,
+            idempotencyKey: 'ws06-local-delivery-publish',
+          },
+        },
+      );
+      assert.equal(localPublication.response.status, 200);
+      const localAdoption = await client.POST(
+        '/api/v1/classes/{classId}/curriculum-adoptions',
+        {
+          params: { path: { classId: localClassId } },
+          headers: harborHeaders,
+          body: {
+            courseVersionId: localCourseVersionId,
+            idempotencyKey: 'ws06-local-delivery-adopt',
+          },
+        },
+      );
+      assert.equal(localAdoption.response.status, 200);
+      const localRegistration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId: localClassId } },
+          headers: harborHeaders,
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'ws06-local-delivery-registration',
+          },
+        },
+      );
+      assert.equal(localRegistration.response.status, 200);
+      await signIn('outsider');
+      const localEnrollment = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: IDS.outsider,
+          classId: localClassId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws06-local-delivery-enrollment',
+        },
+      });
+      assert.equal(
+        localEnrollment.response.status,
+        200,
+        JSON.stringify(localEnrollment.error),
+      );
+      const localEnrollmentId = text(
+        localEnrollment.data,
+        'classEnrollmentId',
+      );
+      const localLearning = await client.GET(
+        '/api/v1/classes/{classId}/curriculum',
+        { params: { path: { classId: localClassId } } },
+      );
+      assert.equal(localLearning.response.status, 200);
+      assert.equal(
+        scalar(
+          `SELECT
+             (SELECT count(*) FROM operating_authorizations WHERE id='${localAuthorizationId}' AND deployment_id='${localDeploymentId}' AND qualification_decision_id='${approvedDecisionId}' AND state='approved') || '|' ||
+             (SELECT count(*) FROM deployments WHERE id='${localDeploymentId}' AND offering_version_id='${localOfferingVersionId}') || '|' ||
+             (SELECT count(*) FROM class_curriculum_adoptions cca JOIN course_adoptions ca ON ca.id=cca.adoption_id WHERE cca.class_id='${localClassId}' AND ca.course_version_id='${localCourseVersionId}') || '|' ||
+             (SELECT count(*) FROM class_enrollments WHERE id='${localEnrollmentId}' AND class_id='${localClassId}' AND state='active' AND credit_mode='noncredit')`,
+        ),
+        '1|1|1|1',
+      );
+      await signIn('staff-a');
+
       // PLAT-03 activated media is pinned at version creation, not afterward.
       providerBytes = mediaBytes;
       providerType = 'image/png';

@@ -62,6 +62,7 @@ CREATE FUNCTION becomuna_auth.curriculum_wholesale_product(
       AND o.status='available' AND p.status='active'
       AND pr.valid_from<=now() AND (pr.valid_to IS NULL OR pr.valid_to>now())
       AND (SELECT count(*) FROM offering_courses x WHERE x.offering_version_id=ov.id)=1
+      AND NOT EXISTS(SELECT 1 FROM deployments d WHERE d.offering_version_id=ov.id)
       AND EXISTS (SELECT 1 FROM content_manifests m WHERE m.course_version_id=cv.id AND m.published_at<=now())
       AND (SELECT r.decision FROM publication_review_decisions r WHERE r.course_version_id=cv.id
         ORDER BY r.decided_at DESC,r.id DESC LIMIT 1)='approved'

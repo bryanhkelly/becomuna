@@ -33,7 +33,9 @@ BEGIN
    OR share_agreement IS NULL OR bps IS NULL OR bps NOT BETWEEN 0 AND 10000
    OR supplier IS NULL OR NOT EXISTS(SELECT 1 FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id
      JOIN entity_refs src ON src.id=rel.source_id JOIN entity_refs dst ON dst.id=rel.target_id
-     WHERE r.id=share_agreement AND src.organization_id=supplier AND dst.organization_id=po.seller_organization_id) THEN
+     WHERE r.id=share_agreement AND src.organization_id=supplier AND dst.organization_id=po.seller_organization_id
+       AND r.curriculum_decision='accepted'
+       AND r.terms->'supplierShareBps'=da.terms->'supplierShareBps') THEN
    RAISE EXCEPTION 'accepted supplier compensation required' USING ERRCODE='check_violation'; END IF;
  SELECT * INTO pay FROM payments WHERE id=p_payment;
  SELECT il.id INTO il_id FROM invoices inv JOIN invoice_lines il ON il.invoice_id=inv.id

@@ -34,6 +34,8 @@ ORDER = (
     "curriculum-offering-publication-candidate.sql",
     "curriculum-offering-pricing-candidate.sql",
     "curriculum-commercial-terms-candidate.sql",
+    "curriculum-payable-review-candidate.sql",
+    "curriculum-local-delivery-candidate.sql",
 )
 
 
@@ -149,6 +151,9 @@ def stage(destination: Path) -> str:
             end = content.index("CREATE FUNCTION becomuna_auth.guard_curriculum_purchase_pin")
             content = content[:start] + content[end:]
         fragments.extend([f"-- {name}", optional_runtime_acl(content)])
+    # Rehearse the exact application ACL on the isolated migration chain.
+    # Canonical source remains private until shared registration is approved.
+    fragments.append((CLOSURE / "curriculum-marketplace-runtime-grants.sql").read_text())
     forward.write_text("\n\n".join(fragments) + "\n")
     wrapper = schema / "migrations" / f"{version}.sql"
     wrapper.write_text(
@@ -272,6 +277,43 @@ ORDER BY 1;
         expected = "|".join((version, migration["modelSha256"], migration["schemaSha256"]))
         if recorded != expected:
             raise SystemExit("rehearsal migration ledger mismatch")
+    grant_source = (CLOSURE / "curriculum-marketplace-runtime-grants.sql").read_text()
+    signatures = re.findall(r"becomuna_auth\.[a-z_]+\([^()]*\)", grant_source)
+    if len(signatures) != 20 or len(set(signatures)) != 20:
+        raise SystemExit("unexpected curriculum runtime grant set")
+    private = (
+        "becomuna_auth.curriculum_supplier_earnings(uuid,text,uuid,uuid)",
+        "becomuna_auth.curriculum_revenue_share_rate(uuid,uuid,uuid)",
+        "becomuna_auth.require_offering_price_owner(uuid,text,uuid,uuid)",
+        "becomuna_auth.curriculum_offer_eligible(uuid,uuid,uuid)",
+        "becomuna_auth.require_curriculum_record_workspace(uuid)",
+        "becomuna_auth.curriculum_marketplace_license_valid(uuid,uuid,uuid)",
+        "becomuna_auth.curriculum_licensed_asset_right(uuid,uuid,uuid,uuid,text)",
+    )
+    acl_values = ",\n".join(
+        f"('{signature}', {'true' if signature in signatures else 'false'})"
+        for signature in [*signatures, *private]
+    )
+    acl_sql = f"""
+SELECT count(*)
+FROM (VALUES {acl_values}) AS expected(signature, allowed)
+LEFT JOIN pg_proc p ON p.oid=to_regprocedure(expected.signature)
+WHERE p.oid IS NULL
+  OR has_function_privilege('becomuna_app',p.oid,'EXECUTE') IS DISTINCT FROM expected.allowed
+  OR EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+    WHERE a.grantee=0 AND a.privilege_type='EXECUTE');
+"""
+    for database in databases:
+        if query(database, acl_sql) != "0":
+            raise SystemExit("staged curriculum function ACL mismatch")
+        raw_writes = query(database, """
+SELECT count(*) FROM unnest(ARRAY['distribution_agreements','purchase_order_lines',
+ 'revenue_share_agreements','partner_payables','prices']) AS t(name)
+WHERE has_table_privilege('becomuna_app','public.'||t.name,'INSERT,UPDATE,DELETE');
+""")
+        if raw_writes != "0":
+            raise SystemExit("staged curriculum runtime received direct table writes")
+    print("Staged curriculum exact command grants and private helper denials match.")
     print("Staged curriculum fresh, upgrade and compiled structural catalogs match.")
     print("Staged curriculum migration ledger checksums match.")
 

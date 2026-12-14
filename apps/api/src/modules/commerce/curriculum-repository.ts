@@ -399,3 +399,85 @@ export function listCurriculumRevenueShares(
     values,
   );
 }
+
+export interface SupplierPayableRow extends QueryResultRow {
+  payable_id: string;
+  order_id: string;
+  payment_id: string;
+  agreement_id: string;
+  supplier_id: string;
+  distributor_id: string;
+  course_version_id: string;
+  title: string;
+  currency: string;
+  amount: string;
+  state: string;
+  net_collected: string;
+  expected_amount: string;
+  reconciliation_required: boolean;
+}
+
+export interface PayableAccrualRow extends QueryResultRow {
+  payable_id: string;
+  amount: string;
+  state: string;
+}
+
+export interface PayableReviewRow extends PayableAccrualRow {
+  review_id: string;
+}
+
+export function listCurriculumSupplierPayables(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    limit: number,
+    after: string | null,
+  ],
+) {
+  return sql.query<SupplierPayableRow>(
+    `SELECT payable_id, order_id, payment_id, agreement_id, supplier_id, distributor_id, course_version_id, title, currency, amount::text, state, net_collected::text, expected_amount::text, reconciliation_required
+     FROM becomuna_auth.list_curriculum_supplier_payables($1, $2, $3, $4, $5)`,
+    values,
+  );
+}
+
+export function accrueCurriculumSupplierPayable(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    orderId: string,
+    paymentId: string,
+    payableId: string,
+  ],
+) {
+  return sql.query<PayableAccrualRow>(
+    `SELECT payable_id, amount::text, state
+     FROM becomuna_auth.accrue_curriculum_supplier_payable($1, $2, $3, $4, $5)`,
+    values,
+  );
+}
+
+export function reviewCurriculumSupplierPayable(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    orderId: string,
+    paymentId: string,
+    payableId: string,
+    action: string,
+    expectedAmount: string,
+    requestId: string,
+  ],
+) {
+  return sql.query<PayableReviewRow>(
+    `SELECT payable_id, amount::text, state, review_id
+     FROM becomuna_auth.review_curriculum_supplier_payable($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    values,
+  );
+}

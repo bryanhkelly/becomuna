@@ -39,6 +39,7 @@ void test('candidate curriculum routes reject mismatched workspace before databa
       '/acquired-curriculum',
       '/curriculum-listings',
       '/curriculum-revenue-shares',
+      '/curriculum-supplier-payables',
       '/offering-versions/' + otherId + '/prices',
     ]) {
       const response = await app.inject({

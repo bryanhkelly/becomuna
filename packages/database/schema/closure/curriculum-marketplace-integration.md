@@ -17,6 +17,8 @@ Source baseline: `6304d31c69df2bdc8c5ac4ee6970fe632e316046`. Issue #134 / AR-13.
 11. curriculum-offering-publication-candidate.sql
 12. curriculum-offering-pricing-candidate.sql
 13. curriculum-commercial-terms-candidate.sql
+14. curriculum-payable-review-candidate.sql
+15. curriculum-local-delivery-candidate.sql
 
 Reconcile the eleven nullable columns and five named checks in curriculum-marketplace-model-delta.json with the latest authoritative logical model. Keep all preexisting migration artifacts immutable. Translate the candidate ALTER TABLE operations into the coordinated forward migration and compile the baseline schema from the logical model rather than duplicating structural DDL. Candidate files contain owner-only ACLs, not final application permissions. The replay HTTP regression patch must be reconciled with existing test source and activated with the corresponding schema change.
 
@@ -45,3 +47,7 @@ The existing `db:scenarios` runner now assembles the ordered candidate on the co
 Run compiled fresh and forward migrations through the approved runner on a new disposable target with required generation worker roles; run migration equivalence and all existing personal/guardian/institutional commerce regressions. Execute curriculum-purchase-preconditions-scenario.sql at its precondition stage (before mandatory curriculum pins), and the combined curriculum-license-fulfillment-scenario.sql after all candidate functions. New runtime grants only for approved registered API operations, with restricted-role tests; private predicates remain private. Verify actual HTTP signed download and private object bytes. Both exact-revision verify and browser-regression must pass before release integration. No primary apply without separate owner authorization.
 
 The executed combined test on becomuna_test_curriculum_134_v2 uses a cumulative disposable candidate installation, not a freshly migrated exact-main database. This handoff is not a migration allocation or runtime acceptance.
+
+## Delivery and compensation separation
+
+The explicitly designated curriculum license offering cannot also be deployed as a tuition-bearing offering. The existing deployOffering command locks the offering version and rejects commercial mandates; commercial product eligibility excludes already deployed versions. Institutions publish local delivery offerings with their own pricing and use the acquired version through the existing class adoption contract. The combined regression uses independent local offering publication, explicit local free pricing, registration and actual enrollment commands. Deployment/class setup remains lower-level scaffolding pending composed, multi-transaction operating-authorization acceptance. No new delivery entity.

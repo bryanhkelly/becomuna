@@ -22,6 +22,8 @@ import {
   type RetireOfferingPriceBody,
   type ProposeCurriculumRevenueShareBody,
   type DecideCurriculumRevenueShareBody,
+  type AccrueCurriculumSupplierPayableBody,
+  type ReviewCurriculumSupplierPayableBody,
 } from './curriculum-service.js';
 
 const textSchema = { type: 'string' } as const;
@@ -162,6 +164,37 @@ const commercialShareSchema = recordSchemaOf({
   supplierId: uuidSchema,
   distributorId: uuidSchema,
   effective: booleanSchema,
+});
+
+const payableProperties = {
+  payableId: uuidSchema,
+  amount: decimalText,
+  state: textSchema,
+};
+
+const payableAccrualSchema = recordSchemaOf({
+  ...payableProperties,
+  payableId: nullableUuid,
+});
+
+const payableReviewSchema = recordSchemaOf({
+  ...payableProperties,
+  reviewId: uuidSchema,
+});
+
+const supplierPayableSchema = recordSchemaOf({
+  ...payableProperties,
+  orderId: uuidSchema,
+  paymentId: uuidSchema,
+  agreementId: uuidSchema,
+  supplierId: uuidSchema,
+  distributorId: uuidSchema,
+  courseVersionId: uuidSchema,
+  title: textSchema,
+  currency: textSchema,
+  netCollected: decimalText,
+  expectedAmount: decimalText,
+  reconciliationRequired: booleanSchema,
 });
 
 function organizationCredential(
@@ -708,6 +741,104 @@ export function registerCurriculumCommerceRoutes(
         organizationCredential(request, organizationId),
         organizationId.toLowerCase(),
         request.query,
+      );
+    },
+  );
+  app.get<{
+    Params: { organizationId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-supplier-payables',
+    {
+      schema: {
+        operationId: 'listCurriculumSupplierPayables',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+        }),
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchemaOf(supplierPayableSchema), ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId } = request.params;
+      return service.listCurriculumSupplierPayables(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        request.query,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string };
+    Body: AccrueCurriculumSupplierPayableBody;
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-supplier-payables/accrual',
+    {
+      schema: {
+        operationId: 'accrueCurriculumSupplierPayable',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          orderId: uuidSchema,
+          paymentId: uuidSchema,
+        }),
+        response: { 200: payableAccrualSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId } = request.params;
+      return service.accrueCurriculumSupplierPayable(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string; payableId: string };
+    Body: ReviewCurriculumSupplierPayableBody;
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-supplier-payables/:payableId/review',
+    {
+      schema: {
+        operationId: 'reviewCurriculumSupplierPayable',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          payableId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          orderId: uuidSchema,
+          paymentId: uuidSchema,
+          action: { type: 'string', enum: ['approve', 'reconcile'] },
+          expectedAmount: {
+            type: 'string',
+            pattern: '^[0-9]{1,12}(\\.[0-9]{1,6})?$',
+          },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: payableReviewSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, payableId } = request.params;
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      return service.reviewCurriculumSupplierPayable(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        payableId,
+        request.body,
       );
     },
   );

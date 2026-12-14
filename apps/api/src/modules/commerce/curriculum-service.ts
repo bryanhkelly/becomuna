@@ -204,6 +204,44 @@ function projectCommercialShare(row: repository.CommercialShareRow) {
   };
 }
 
+export interface AccrueCurriculumSupplierPayableBody {
+  orderId: string;
+  paymentId: string;
+}
+
+export interface ReviewCurriculumSupplierPayableBody {
+  orderId: string;
+  paymentId: string;
+  action: 'approve' | 'reconcile';
+  expectedAmount: string;
+  idempotencyKey: string;
+}
+
+function projectPayable(row: repository.PayableAccrualRow) {
+  return {
+    payableId: row.payable_id,
+    amount: numericText(row.amount),
+    state: row.state,
+  };
+}
+
+function projectSupplierPayable(row: repository.SupplierPayableRow) {
+  return {
+    ...projectPayable(row),
+    orderId: row.order_id,
+    paymentId: row.payment_id,
+    agreementId: row.agreement_id,
+    supplierId: row.supplier_id,
+    distributorId: row.distributor_id,
+    courseVersionId: row.course_version_id,
+    title: row.title,
+    currency: row.currency,
+    netCollected: numericText(row.net_collected),
+    expectedAmount: numericText(row.expected_amount),
+    reconciliationRequired: row.reconciliation_required,
+  };
+}
+
 export function createCurriculumCommerceService(database: Database) {
   function inOrganization<T>(
     credential: string,
@@ -645,6 +683,93 @@ export function createCurriculumCommerceService(database: Database) {
             items: page.items.map(projectCommercialShare),
             nextCursor: page.nextCursor,
           };
+        },
+      );
+    },
+    listCurriculumSupplierPayables(
+      credential: string,
+      organizationId: string,
+      query: PageQuery,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const { limit, after } = pageInput(query);
+          const result = await repository.listCurriculumSupplierPayables(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            limit + 1,
+            after,
+          ]);
+          const page = pageOf(result.rows, limit, (row) => row.payable_id);
+          return {
+            items: page.items.map(projectSupplierPayable),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    accrueCurriculumSupplierPayable(
+      credential: string,
+      organizationId: string,
+      body: AccrueCurriculumSupplierPayableBody,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const payableId = deterministicId([
+            'curriculumSupplierPayable',
+            body.orderId.toLowerCase(),
+            body.paymentId.toLowerCase(),
+          ]);
+          const result = await repository.accrueCurriculumSupplierPayable(sql, [
+            principal.sessionId,
+            principal.digest,
+            body.orderId,
+            body.paymentId,
+            payableId,
+          ]);
+          const accrued = result.rows[0];
+          return accrued
+            ? projectPayable(accrued)
+            : { payableId: null, amount: '0', state: 'no_earnings' };
+        },
+      );
+    },
+    reviewCurriculumSupplierPayable(
+      credential: string,
+      organizationId: string,
+      payableId: string,
+      body: ReviewCurriculumSupplierPayableBody,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const requestId = deterministicId([
+            'reviewCurriculumSupplierPayable',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.reviewCurriculumSupplierPayable(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            body.orderId,
+            body.paymentId,
+            payableId,
+            body.action,
+            body.expectedAmount,
+            requestId,
+          ]);
+          const reviewed = requireMutationResult(result.rows);
+          return { ...projectPayable(reviewed), reviewId: reviewed.review_id };
         },
       );
     },
