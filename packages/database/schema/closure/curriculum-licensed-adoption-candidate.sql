@@ -49,6 +49,15 @@ REVOKE ALL ON FUNCTION becomuna_auth.curriculum_marketplace_license_required(uui
  becomuna_auth.curriculum_marketplace_license_valid(uuid,uuid,uuid),
  becomuna_auth.curriculum_adoption_accessible(uuid,uuid) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
 
+CREATE OR REPLACE FUNCTION becomuna_auth.curriculum_licensed_asset_right(p_license uuid,p_version uuid,p_operator uuid,p_asset uuid,p_usage text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+ SELECT becomuna_auth.curriculum_marketplace_license_valid(p_license,p_version,p_operator)
+ AND EXISTS (SELECT 1 FROM content_licenses cl
+   WHERE cl.id=p_license AND becomuna_auth.curriculum_delegated_asset_right(
+      (cl.terms->>'distributionAgreementId')::uuid,p_version,p_asset,p_usage))
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_licensed_asset_right(uuid,uuid,uuid,uuid,text) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+
 CREATE OR REPLACE FUNCTION becomuna_auth.adopt_curriculum(p_session uuid, p_digest text, p_class uuid, p_course_version uuid, p_adoption uuid, p_class_adoption uuid)
  RETURNS TABLE(adoption_id uuid, class_adoption_id uuid, course_version_id uuid, class_id uuid)
  LANGUAGE plpgsql
@@ -96,6 +105,26 @@ BEGIN
   IF version_row.state IS DISTINCT FROM 'published' THEN
     RAISE EXCEPTION 'mismatched curriculum' USING ERRCODE = 'check_violation';
   END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('becomuna/course-adoption/' || dep.operation_id::text || '/' || p_course_version::text,0));
+  SELECT id,license_id INTO actual_adoption,selected_license FROM course_adoptions
+    WHERE operation_id=dep.operation_id AND course_version_id=p_course_version
+      AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now());
+  needs_license := becomuna_auth.curriculum_marketplace_license_required(p_course_version,operator);
+  IF actual_adoption IS NOT NULL THEN
+    IF NOT becomuna_auth.curriculum_adoption_accessible(actual_adoption,dep.operation_id) THEN
+      RAISE EXCEPTION 'existing curriculum adoption is not accessible' USING ERRCODE='check_violation';
+    END IF;
+  ELSE
+    IF needs_license THEN
+      SELECT cl.id INTO selected_license FROM content_licenses cl
+      WHERE cl.course_version_id=p_course_version AND cl.licensee_id=operator
+        AND becomuna_auth.curriculum_marketplace_license_valid(cl.id,p_course_version,operator)
+      ORDER BY cl.valid_to DESC NULLS FIRST,cl.valid_from,cl.id LIMIT 1 FOR SHARE OF cl;
+      IF selected_license IS NULL OR NOT becomuna_auth.curriculum_marketplace_license_valid(selected_license,p_course_version,operator) THEN
+        RAISE EXCEPTION 'fulfilled curriculum license required' USING ERRCODE='check_violation';
+      END IF;
+    END IF;
+  END IF;
   IF (SELECT decision FROM publication_review_decisions WHERE course_version_id=version_row.id
        ORDER BY decided_at DESC,id DESC LIMIT 1) IS DISTINCT FROM 'approved'
      OR manifest IS NULL OR EXISTS (
@@ -105,12 +134,13 @@ BEGIN
        WHERE i.manifest_id=manifest AND (
          g.id IS NULL OR g.asset_id IS DISTINCT FROM i.asset_id OR g.purpose IS DISTINCT FROM i.usage_kind
          OR g.revoked_at IS NOT NULL OR g.valid_from>now() OR (g.valid_to IS NOT NULL AND g.valid_to<=now())
-         OR i.digest IS DISTINCT FROM a.digest OR NOT EXISTS (
+         OR i.digest IS DISTINCT FROM a.digest OR (NOT becomuna_auth.curriculum_licensed_asset_right(selected_license,p_course_version,operator,i.asset_id,i.usage_kind)
+           AND NOT EXISTS (
            SELECT 1 FROM asset_rights_grants applicable
            WHERE applicable.asset_id=i.asset_id AND applicable.grantee_id=operator
              AND applicable.purpose=i.usage_kind AND applicable.revoked_at IS NULL
              AND applicable.valid_from<=now() AND (applicable.valid_to IS NULL OR applicable.valid_to>now())
-         )
+         ))
        )
      ) OR EXISTS (
        SELECT 1 FROM course_units u JOIN lessons l ON l.unit_id=u.id
@@ -137,25 +167,7 @@ BEGIN
   IF current_version IS NOT NULL AND current_version <> version_row.id THEN
     RAISE EXCEPTION 'mismatched curriculum' USING ERRCODE = 'check_violation';
   END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended('becomuna/course-adoption/' || dep.operation_id::text || '/' || p_course_version::text,0));
-  SELECT id INTO actual_adoption FROM course_adoptions
-    WHERE operation_id=dep.operation_id AND course_version_id=p_course_version
-      AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now());
-  needs_license := becomuna_auth.curriculum_marketplace_license_required(p_course_version,operator);
-  IF actual_adoption IS NOT NULL THEN
-    IF NOT becomuna_auth.curriculum_adoption_accessible(actual_adoption,dep.operation_id) THEN
-      RAISE EXCEPTION 'existing curriculum adoption is not accessible' USING ERRCODE='check_violation';
-    END IF;
-  ELSE
-    IF needs_license THEN
-      SELECT cl.id INTO selected_license FROM content_licenses cl
-      WHERE cl.course_version_id=p_course_version AND cl.licensee_id=operator
-        AND becomuna_auth.curriculum_marketplace_license_valid(cl.id,p_course_version,operator)
-      ORDER BY cl.valid_to DESC NULLS FIRST,cl.valid_from,cl.id LIMIT 1 FOR SHARE OF cl;
-      IF selected_license IS NULL OR NOT becomuna_auth.curriculum_marketplace_license_valid(selected_license,p_course_version,operator) THEN
-        RAISE EXCEPTION 'fulfilled curriculum license required' USING ERRCODE='check_violation';
-      END IF;
-    END IF;
+  IF actual_adoption IS NULL THEN
     INSERT INTO course_adoptions(id,operation_id,course_version_id,license_id,approved_by,valid_from)
     VALUES(p_adoption,dep.operation_id,p_course_version,selected_license,actor_id,now());
     actual_adoption := p_adoption;
@@ -252,13 +264,14 @@ BEGIN
     AND (SELECT review.decision FROM publication_review_decisions review
       WHERE review.course_version_id=cv.id
       ORDER BY review.decided_at DESC,review.id DESC LIMIT 1)='approved'
-    AND EXISTS (
+    AND (becomuna_auth.curriculum_licensed_asset_right(ca.license_id,cv.id,op.operator_id,asset.id,item.usage_kind)
+      OR EXISTS (
       SELECT 1 FROM asset_rights_grants applicable
       WHERE applicable.asset_id=asset.id AND applicable.grantee_id=op.operator_id
         AND applicable.purpose=item.usage_kind AND applicable.revoked_at IS NULL
         AND applicable.valid_from<=now()
         AND (applicable.valid_to IS NULL OR applicable.valid_to>now())
-    )
+    ))
     AND (ca.license_id IS NULL OR EXISTS (
       SELECT 1 FROM content_licenses license
       WHERE license.id=ca.license_id AND license.course_version_id=cv.id
@@ -324,13 +337,14 @@ BEGIN
     AND (SELECT review.decision FROM publication_review_decisions review
       WHERE review.course_version_id=cv.id
       ORDER BY review.decided_at DESC,review.id DESC LIMIT 1)='approved'
-    AND EXISTS (
+    AND (becomuna_auth.curriculum_licensed_asset_right(ca.license_id,cv.id,op.operator_id,asset.id,item.usage_kind)
+      OR EXISTS (
       SELECT 1 FROM asset_rights_grants applicable
       WHERE applicable.asset_id=asset.id AND applicable.grantee_id=op.operator_id
         AND applicable.purpose=item.usage_kind AND applicable.revoked_at IS NULL
         AND applicable.valid_from<=now()
         AND (applicable.valid_to IS NULL OR applicable.valid_to>now())
-    )
+    ))
     AND (ca.license_id IS NULL OR EXISTS (
       SELECT 1 FROM content_licenses license
       WHERE license.id=ca.license_id AND license.course_version_id=cv.id

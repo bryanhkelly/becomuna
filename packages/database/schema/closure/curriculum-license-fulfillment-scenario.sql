@@ -36,6 +36,8 @@ DECLARE
   buyer_class uuid:=gen_random_uuid(); second_class uuid:=gen_random_uuid(); paid_class uuid:=gen_random_uuid(); seller_class uuid:=gen_random_uuid(); supplier_class uuid:=gen_random_uuid();
   buyer_adoption uuid:=gen_random_uuid(); buyer_link uuid:=gen_random_uuid(); second_link uuid:=gen_random_uuid(); paid_adoption uuid:=gen_random_uuid(); paid_link uuid:=gen_random_uuid();
   untrusted_license uuid:=gen_random_uuid();
+  asset_new uuid:=gen_random_uuid(); manifest_new uuid:=gen_random_uuid(); owner_grant uuid:=gen_random_uuid(); dist_grant uuid:=gen_random_uuid();
+  buyer_enrollment uuid:=gen_random_uuid(); paid_enrollment uuid:=gen_random_uuid(); asset_digest text:=repeat('f',64);
   partial_refund uuid:=gen_random_uuid(); final_refund uuid:=gen_random_uuid();
   partial_allocation uuid:=gen_random_uuid(); final_allocation uuid:=gen_random_uuid();
   partial_request uuid:=gen_random_uuid(); final_request uuid:=gen_random_uuid();
@@ -109,8 +111,20 @@ BEGIN
   INSERT INTO activities(id,lesson_id,title,kind,position,configuration) VALUES(activity_id_new,lesson_id_new,'Reading','reading',1,'{}');
   INSERT INTO publication_review_decisions(id,course_version_id,reviewer_id,decision,claim_key,decided_at)
     VALUES(gen_random_uuid(),cv,supplier_actor,'approved','fixture-curriculum',now()-interval '1 day');
+  INSERT INTO operations(id,operator_id,name,kind,status) VALUES(supplier_op,supplier,'Owned learning','community_learning','active');
+  INSERT INTO file_upload_intents(id,organization_id,operation_id,actor_id,content_type,byte_size,sha256,state,expires_at,verified_at)
+    VALUES(asset_new,supplier,supplier_op,supplier_actor,'application/pdf',1024,asset_digest,'verified',now()+interval '1 day',now());
+  INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+    VALUES(asset_new,supplier,'assets/'||supplier::text||'/'||asset_new::text,'application/pdf',asset_digest,'granted');
+  UPDATE file_upload_intents SET activated_asset_id=asset_new,scan_provider='synthetic',scan_reference='fixture',activated_at=now() WHERE id=asset_new;
+  INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from) VALUES
+    (owner_grant,asset_new,supplier,'instruction',now()-interval '1 day'),
+    (dist_grant,asset_new,distributor,'distribution',now()-interval '1 day');
   INSERT INTO content_manifests(id,course_version_id,digest,approved_by,published_at)
-    VALUES(gen_random_uuid(),cv,'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',supplier_actor,now()-interval '1 day');
+    VALUES(manifest_new,cv,asset_digest,supplier_actor,now()-interval '1 day');
+  INSERT INTO content_manifest_items(id,manifest_id,asset_id,rights_grant_id,digest,usage_kind)
+    VALUES(gen_random_uuid(),manifest_new,asset_new,owner_grant,asset_digest,'instruction');
+  INSERT INTO activity_assets(id,activity_id,asset_id,position) VALUES(gen_random_uuid(),activity_id_new,asset_new,1);
   INSERT INTO offering_courses(id,offering_version_id,course_version_id,required,position)
     VALUES(gen_random_uuid(),ov,cv,true,1);
   INSERT INTO prices(id,offering_version_id,amount,currency,valid_from) VALUES
@@ -230,6 +244,14 @@ BEGIN
     RAISE EXCEPTION 'foreign session fulfilled';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  BEGIN
+    UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=supplier_actor WHERE id=dist_grant;
+    BEGIN
+      PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
+      RAISE EXCEPTION 'license fulfilled without asset distribution grant';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RAISE EXCEPTION USING ERRCODE='PZ011',MESSAGE='rollback synthetic revocation';
+  EXCEPTION WHEN SQLSTATE 'PZ011' THEN NULL; END;
   SELECT * INTO result FROM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
   IF result.license_id IS DISTINCT FROM license OR result.state IS DISTINCT FROM 'active' THEN
     RAISE EXCEPTION 'free fulfillment receipt mismatch';
@@ -303,8 +325,7 @@ BEGIN
   INSERT INTO operations(id,operator_id,name,kind,status) VALUES
     (buyer_op,buyer,'Buyer learning','community_learning','active'),
     (paid_op,paid_buyer,'Paid learning','community_learning','active'),
-    (seller_op,distributor,'Unlicensed learning','community_learning','active'),
-    (supplier_op,supplier,'Owned learning','community_learning','active');
+    (seller_op,distributor,'Unlicensed learning','community_learning','active');
   INSERT INTO deployments(id,operation_id,offering_version_id,name,state) VALUES
     (buyer_dep,buyer_op,ov,'Free deployment','active'),(paid_dep,paid_op,ov,'Paid deployment','active'),
     (seller_dep,seller_op,ov,'Unlicensed deployment','active'),(supplier_dep,supplier_op,ov,'Owned deployment','active');
@@ -312,6 +333,12 @@ BEGIN
     (buyer_class,buyer_dep,'First class','active','onsite'),(second_class,buyer_dep,'Second class','active','onsite'),
     (paid_class,paid_dep,'Paid class','active','onsite'),(seller_class,seller_dep,'Unlicensed class','active','onsite'),
     (supplier_class,supplier_dep,'Owned class','active','onsite');
+  INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES
+    (buyer_enrollment,buyer_actor,buyer_dep,'active',now()-interval '1 hour'),
+    (paid_enrollment,paid_buyer_actor,paid_dep,'active',now()-interval '1 hour');
+  INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id) VALUES
+    (gen_random_uuid(),buyer_class,buyer_enrollment,buyer_actor,'active','noncredit',now()-interval '1 hour',buyer_dep,buyer_op),
+    (gen_random_uuid(),paid_class,paid_enrollment,paid_buyer_actor,'active','noncredit',now()-interval '1 hour',paid_dep,paid_op);
   INSERT INTO entity_refs(id,operation_id,kind) SELECT gen_random_uuid(),id,'operation' FROM operations WHERE id IN (buyer_op,paid_op,seller_op,supplier_op) ON CONFLICT DO NOTHING;
   INSERT INTO roles(id,code,name) VALUES(catalog_role,'fixture_catalog_'||catalog_role::text,'Fixture catalog');
   INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'write_catalog') ON CONFLICT(code) DO NOTHING;
@@ -350,9 +377,26 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
   PERFORM becomuna_auth.adopt_curriculum(paid_buyer_sess,repeat('e',64),paid_class,cv,paid_adoption,paid_link);
   IF (SELECT count(*) FROM becomuna_auth.my_class_curriculum(paid_class))<>1 THEN RAISE EXCEPTION 'paid curriculum not readable'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(paid_buyer_sess,repeat('e',64),paid_class,activity_id_new,asset_new) f
+    WHERE f.organization_id=supplier AND f.class_organization_id=paid_buyer AND f.sha256=asset_digest)
+    THEN RAISE EXCEPTION 'licensed cross-organization file not authorized'; END IF;
+  RESET ROLE;
+  BEGIN
+    UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=supplier_actor WHERE id=dist_grant;
+    SET LOCAL ROLE becomuna_app;
+    IF EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(paid_buyer_sess,repeat('e',64),paid_class,activity_id_new,asset_new))
+      THEN RAISE EXCEPTION 'revoked distribution grant still exposes file'; END IF;
+    RESET ROLE;
+    RAISE EXCEPTION USING ERRCODE='PZ012',MESSAGE='rollback synthetic revocation';
+  EXCEPTION WHEN SQLSTATE 'PZ012' THEN NULL; END;
+  SET LOCAL ROLE becomuna_app;
   PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
   IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN
     RAISE EXCEPTION 'other institution licensed class readable'; END IF;
+  IF EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(buyer_sess,repeat('d',64),paid_class,activity_id_new,asset_new))
+    THEN RAISE EXCEPTION 'foreign tenant file readable'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(buyer_sess,repeat('d',64),buyer_class,activity_id_new,asset_new))
+    THEN RAISE EXCEPTION 'free licensed file not authorized'; END IF;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
   PERFORM becomuna_auth.adopt_curriculum(supplier_sess,repeat('c',64),supplier_class,cv,gen_random_uuid(),gen_random_uuid());
   RESET ROLE;
@@ -438,7 +482,7 @@ BEGIN
   IF result.amount IS DISTINCT FROM 60::numeric OR result.allocated IS DISTINCT FROM 0::numeric THEN RAISE EXCEPTION 'full reversal balance mismatch'; END IF;
   PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,final_refund,final_allocation,final_request);
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
-  IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN RAISE EXCEPTION 'refunded curriculum remained readable'; END IF;
+  IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) OR EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(paid_buyer_sess,repeat('e',64),paid_class,activity_id_new,asset_new)) THEN RAISE EXCEPTION 'refunded curriculum remained readable'; END IF;
   RESET ROLE;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   SELECT * INTO result FROM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);

@@ -62,6 +62,26 @@ CREATE TRIGGER purchase_line_curriculum_pin
 -- supplierId, distributorId, usage=organization_instruction, licenseValidTo
 -- (absolute timestamp or explicit null). The accepted agreement itself is the
 -- immutable commercial terms version. No redistribution/modification rights.
+-- Explicit supplier-owned asset distribution grant plus accepted course mandate.
+-- No implicit third-party sublicensing; no generated buyer asset grants.
+CREATE OR REPLACE FUNCTION becomuna_auth.curriculum_delegated_asset_right(p_agreement uuid,p_version uuid,p_asset uuid,p_usage text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+ SELECT p_usage='instruction' AND EXISTS (
+   SELECT 1 FROM distribution_agreements da
+   JOIN course_versions cv ON cv.id=p_version
+   JOIN courses c ON c.id=cv.course_id
+   JOIN assets a ON a.id=p_asset AND a.owner_id=c.publisher_id
+   JOIN asset_rights_grants g ON g.asset_id=a.id AND g.grantee_id=da.distributor_id
+   WHERE da.id=p_agreement AND da.curriculum_accepted_at IS NOT NULL
+     AND da.curriculum_proposed_by IS NOT NULL AND da.curriculum_accepted_by IS NOT NULL
+     AND da.terms @> jsonb_build_object('kind','curriculum_distribution_v1','usage','organization_instruction',
+       'courseVersionId',cv.id,'supplierId',c.publisher_id,'distributorId',da.distributor_id)
+     AND g.purpose='distribution' AND g.revoked_at IS NULL AND g.valid_from<=now()
+     AND (g.valid_to IS NULL OR g.valid_to>now())
+ )
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_delegated_asset_right(uuid,uuid,uuid,text) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+
 CREATE FUNCTION becomuna_auth.fulfill_curriculum_purchase(
   p_session uuid,p_digest text,p_order uuid,p_line uuid,p_license uuid,
   p_fulfillment uuid,p_request uuid
@@ -154,10 +174,11 @@ BEGIN
         OR g.asset_id IS DISTINCT FROM i.asset_id OR g.purpose IS DISTINCT FROM i.usage_kind
         OR g.revoked_at IS NOT NULL OR g.valid_from>now()
         OR (g.valid_to IS NOT NULL AND g.valid_to<=now())
-        OR NOT EXISTS (SELECT 1 FROM asset_rights_grants bg
+        OR (NOT becomuna_auth.curriculum_delegated_asset_right(da.id,pl.curriculum_course_version_id,i.asset_id,i.usage_kind)
+          AND NOT EXISTS (SELECT 1 FROM asset_rights_grants bg
           WHERE bg.asset_id=i.asset_id AND bg.grantee_id=po.buyer_organization_id
             AND bg.purpose=i.usage_kind AND bg.revoked_at IS NULL AND bg.valid_from<=now()
-            AND (bg.valid_to IS NULL OR bg.valid_to>now()))
+            AND (bg.valid_to IS NULL OR bg.valid_to>now())))
       )
     ) OR EXISTS (
       SELECT 1 FROM course_units u JOIN lessons l ON l.unit_id=u.id
