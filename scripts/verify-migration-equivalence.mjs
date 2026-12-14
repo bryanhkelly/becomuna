@@ -163,7 +163,8 @@ if (
   !first.includes('applied 0065-platform-role-catalog') ||
   !first.includes('applied 0066-generation-execution-accounting') ||
   !first.includes('applied 0067-knowledge-production') ||
-  !first.includes('applied 0068-launch-foundation')
+  !first.includes('applied 0068-launch-foundation') ||
+  !first.includes('applied 0069-site-operational-lifecycle')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -228,7 +229,8 @@ if (
   !second.includes('skipped 0065-platform-role-catalog') ||
   !second.includes('skipped 0066-generation-execution-accounting') ||
   !second.includes('skipped 0067-knowledge-production') ||
-  !second.includes('skipped 0068-launch-foundation')
+  !second.includes('skipped 0068-launch-foundation') ||
+  !second.includes('skipped 0069-site-operational-lifecycle')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -327,7 +329,8 @@ if (
   !upgrade.includes('applied 0065-platform-role-catalog') ||
   !upgrade.includes('applied 0066-generation-execution-accounting') ||
   !upgrade.includes('applied 0067-knowledge-production') ||
-  !upgrade.includes('applied 0068-launch-foundation')
+  !upgrade.includes('applied 0068-launch-foundation') ||
+  !upgrade.includes('applied 0069-site-operational-lifecycle')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

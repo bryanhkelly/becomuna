@@ -244,6 +244,83 @@ export function createOrganizationService(
       );
     },
 
+    getSite(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = one(
+            (await repository.getSite(sql, organizationId, siteId)).rows,
+          );
+          return {
+            id: row.id,
+            organizationId: row.organization_id,
+            operationId: row.operation_id,
+            name: row.name,
+            kind: row.kind,
+            timezone: row.timezone,
+            status: row.status,
+            entityRefId: row.entity_ref_id,
+            revision: row.revision,
+          };
+        },
+      );
+    },
+
+    transitionSite(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      header: string | undefined,
+      body: {
+        id: string;
+        expectedRevision: number;
+        action: 'close' | 'reopen';
+      },
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = one(
+            (
+              await repository.transitionSite(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                siteId,
+                eventId: body.id,
+                expectedRevision: body.expectedRevision,
+                action: body.action,
+              })
+            ).rows,
+          );
+          return {
+            id: row.id,
+            organizationId: row.organization_id,
+            operationId: row.operation_id,
+            name: row.name,
+            kind: row.kind,
+            timezone: row.timezone,
+            status: row.status,
+            entityRefId: row.entity_ref_id,
+            revision: row.revision,
+          };
+        },
+      );
+    },
+
     claimFriendlySiteIdentity(
       credential: string,
       organizationId: string,

@@ -109,6 +109,24 @@ const IDS = {
   classTeacherGrant: 'f2000000-0000-4000-8000-000000000065',
   classTeacherContact: 'f2000000-0000-4000-8000-000000000066',
   harborClass: 'f1000000-0000-4000-8000-000000000030',
+  lifecycleOrganization: 'f2000000-0000-4000-8000-000000000080',
+  lifecycleOperation: 'f2000000-0000-4000-8000-000000000081',
+  lifecycleSite: 'f2000000-0000-4000-8000-000000000082',
+  independentSite: 'f2000000-0000-4000-8000-000000000083',
+  closeEvent: 'f2000000-0000-4000-8000-000000000084',
+  reopenEvent: 'f2000000-0000-4000-8000-000000000085',
+  invalidCloseEvent: 'f2000000-0000-4000-8000-000000000086',
+  invalidReopenEvent: 'f2000000-0000-4000-8000-000000000087',
+  staleCloseEvent: 'f2000000-0000-4000-8000-000000000088',
+  deniedCloseEvent: 'f2000000-0000-4000-8000-000000000089',
+  occupiedCloseEvent: 'f2000000-0000-4000-8000-00000000008a',
+  scopedReaderAssignment: 'f2000000-0000-4000-8000-00000000008b',
+  scopedReader: 'f2000000-0000-4000-8000-00000000008c',
+  scopedReaderAccount: 'f2000000-0000-4000-8000-00000000008d',
+  scopedReaderGrant: 'f2000000-0000-4000-8000-00000000008e',
+  scopedReaderContact: 'f2000000-0000-4000-8000-00000000008f',
+  scopedReaderIdentity: 'f2000000-0000-4000-8000-000000000090',
+  scopedDeniedCloseEvent: 'f2000000-0000-4000-8000-000000000092',
 } as const;
 
 function assertDisposable(name: string): void {
@@ -312,10 +330,11 @@ void test(
       throw new Error('API did not bind a TCP port.');
     }
     const credentials = credentialStore();
-    const client = createBecomunaClient({
+    const clientOptions = {
       baseUrl: `http://127.0.0.1:${bound.port}`,
       accessToken: credentials.accessToken,
-    });
+    };
+    const client = createBecomunaClient(clientOptions);
     const sign = (subject: string) =>
       new SignJWT({ sub: subject })
         .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
@@ -1304,7 +1323,7 @@ void test(
           (named.data?.items ?? []).map((row) => text(row, 'personId')),
           [northTeacher],
         );
-        const discovery = await discoverWorkspace(client, {
+        const discovery = await discoverWorkspace(clientOptions, {
           organizationId: IDS.org,
           query: 'Tess',
           kinds: ['person'],
@@ -1316,7 +1335,7 @@ void test(
         assert.deepEqual(discovery.sources, [
           { kind: 'person', state: 'complete' },
         ]);
-        const foreignDiscovery = await discoverWorkspace(client, {
+        const foreignDiscovery = await discoverWorkspace(clientOptions, {
           organizationId: IDS.org,
           query: 'Eden',
           kinds: ['person'],
@@ -1741,6 +1760,301 @@ void test(
           ).trim(),
           'active',
         );
+      });
+
+      await test('WS01-08 generalized site readback and lifecycle remain scoped and replay-safe', async () => {
+        await signIn('staff-a');
+        const organization = await client.POST('/api/v1/organizations', {
+          body: {
+            id: IDS.lifecycleOrganization,
+            name: 'Independent Learning Cooperative',
+            legalName: 'Independent Learning Cooperative',
+          },
+          headers: { 'Idempotency-Key': IDS.lifecycleOrganization },
+        });
+        assert.equal(organization.response.status, 201);
+        const operation = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations',
+          {
+            params: { path: { organizationId: IDS.lifecycleOrganization } },
+            body: {
+              id: IDS.lifecycleOperation,
+              name: 'Neighborhood Learning',
+              kind: 'community_learning',
+            },
+          },
+        );
+        assert.equal(operation.response.status, 201);
+        for (const [id, name] of [
+          [IDS.lifecycleSite, 'West Neighborhood Studio'],
+          [IDS.independentSite, 'East Neighborhood Studio'],
+        ] as const) {
+          const site = await client.POST(
+            '/api/v1/organizations/{organizationId}/sites',
+            {
+              params: { path: { organizationId: IDS.lifecycleOrganization } },
+              body: {
+                id,
+                operationId: IDS.lifecycleOperation,
+                name,
+                kind: 'physical',
+                timezone: 'America/Denver',
+              },
+            },
+          );
+          assert.equal(site.response.status, 201, JSON.stringify(site.error));
+        }
+
+        await signIn('staff-a', IDS.lifecycleOrganization);
+        const transition = (
+          siteId: string,
+          id: string,
+          expectedRevision: number,
+          action: 'close' | 'reopen',
+          organizationId: string = IDS.lifecycleOrganization,
+        ) =>
+          client.POST(
+            '/api/v1/organizations/{organizationId}/sites/{siteId}/transitions',
+            {
+              params: { path: { organizationId, siteId } },
+              headers: {
+                'Idempotency-Key': id,
+                'X-Becomuna-Organization': organizationId,
+              },
+              body: { id, expectedRevision, action },
+            },
+          );
+        const readSite = (siteId: string) =>
+          client.GET('/api/v1/organizations/{organizationId}/sites/{siteId}', {
+            params: {
+              path: { organizationId: IDS.lifecycleOrganization, siteId },
+            },
+            headers: {
+              'X-Becomuna-Organization': IDS.lifecycleOrganization,
+            },
+          });
+
+        const west = await readSite(IDS.lifecycleSite);
+        const east = await readSite(IDS.independentSite);
+        assert.equal(west.response.status, 200, JSON.stringify(west.error));
+        assert.equal(east.response.status, 200, JSON.stringify(east.error));
+        assert.equal(text(west.data, 'name'), 'West Neighborhood Studio');
+        assert.equal(text(east.data, 'name'), 'East Neighborhood Studio');
+        assert.equal(text(west.data, 'operationId'), IDS.lifecycleOperation);
+        assert.equal(text(west.data, 'revision'), '1');
+        assert.equal(text(east.data, 'revision'), '1');
+
+        const foreignSite = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          {
+            params: {
+              path: {
+                organizationId: IDS.lifecycleOrganization,
+                siteId: IDS.site,
+              },
+            },
+            headers: {
+              'X-Becomuna-Organization': IDS.lifecycleOrganization,
+            },
+          },
+        );
+        assert.equal(foreignSite.response.status, 404);
+
+        const scopedInvitation = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.lifecycleOrganization } },
+            body: {
+              assignmentId: IDS.scopedReaderAssignment,
+              personId: IDS.scopedReader,
+              accountId: IDS.scopedReaderAccount,
+              grantId: IDS.scopedReaderGrant,
+              contactId: IDS.scopedReaderContact,
+              givenName: 'Riley',
+              familyName: 'Reader',
+              email: 'riley.reader@example.test',
+              roleCode: 'site_leader',
+              scopeKind: 'site',
+              scopeId: IDS.independentSite,
+            },
+          },
+        );
+        assert.equal(
+          scopedInvitation.response.status,
+          201,
+          JSON.stringify(scopedInvitation.error),
+        );
+        const scopedIdentity = await provisionIdentity({
+          organizationId: IDS.lifecycleOrganization,
+          personId: IDS.scopedReader,
+          identityId: IDS.scopedReaderIdentity,
+          subject: 'scoped-reader',
+        });
+        assert.equal(scopedIdentity.response.status, 201);
+        await signIn('scoped-reader', IDS.lifecycleOrganization);
+        const scopedAcceptance = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          {
+            params: { path: { assignmentId: IDS.scopedReaderAssignment } },
+          },
+        );
+        assert.equal(scopedAcceptance.response.status, 200);
+        const assignedSite = await readSite(IDS.independentSite);
+        assert.equal(assignedSite.response.status, 200);
+        const wrongScope = await readSite(IDS.lifecycleSite);
+        assert.equal(wrongScope.response.status, 404);
+        const wrongScopeTransition = await transition(
+          IDS.lifecycleSite,
+          IDS.scopedDeniedCloseEvent,
+          1,
+          'close',
+        );
+        assert.equal(wrongScopeTransition.response.status, 404);
+
+        await signIn('site-leader', IDS.org);
+        const hidden = await readSite(IDS.lifecycleSite);
+        assert.equal(hidden.response.status, 404);
+        const denied = await transition(
+          IDS.lifecycleSite,
+          IDS.deniedCloseEvent,
+          1,
+          'close',
+        );
+        assert.equal(denied.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT status FROM sites WHERE id = '${IDS.lifecycleSite}'`,
+          ).trim(),
+          'active',
+        );
+
+        await signIn('staff-a', IDS.lifecycleOrganization);
+        const closeInput = [IDS.closeEvent, 1, 'close'] as const;
+        const closed = await transition(IDS.lifecycleSite, ...closeInput);
+        assert.equal(closed.response.status, 200, JSON.stringify(closed.error));
+        assert.equal(text(closed.data, 'status'), 'closed');
+        assert.equal(text(closed.data, 'revision'), '2');
+        const closeReplay = await transition(IDS.lifecycleSite, ...closeInput);
+        assert.equal(closeReplay.response.status, 200);
+        assert.deepEqual(closeReplay.data, closed.data);
+        const replayConflict = await transition(
+          IDS.lifecycleSite,
+          IDS.closeEvent,
+          2,
+          'reopen',
+        );
+        assert.equal(replayConflict.response.status, 409);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT status FROM sites WHERE id = '${IDS.lifecycleSite}'`,
+          ).trim(),
+          'closed',
+        );
+
+        const invalidClose = await transition(
+          IDS.lifecycleSite,
+          IDS.invalidCloseEvent,
+          2,
+          'close',
+        );
+        assert.equal(invalidClose.response.status, 422);
+        assert.equal(
+          becomunaError(invalidClose.error)?.code,
+          'invalid_precondition',
+        );
+
+        const reopenInput = [IDS.reopenEvent, 2, 'reopen'] as const;
+        const reopened = await transition(IDS.lifecycleSite, ...reopenInput);
+        assert.equal(
+          reopened.response.status,
+          200,
+          JSON.stringify(reopened.error),
+        );
+        assert.equal(text(reopened.data, 'status'), 'active');
+        assert.equal(text(reopened.data, 'revision'), '3');
+        const reopenReplay = await transition(
+          IDS.lifecycleSite,
+          ...reopenInput,
+        );
+        assert.equal(reopenReplay.response.status, 200);
+        assert.deepEqual(reopenReplay.data, reopened.data);
+
+        const invalidReopen = await transition(
+          IDS.lifecycleSite,
+          IDS.invalidReopenEvent,
+          3,
+          'reopen',
+        );
+        assert.equal(invalidReopen.response.status, 422);
+        const staleClose = await transition(
+          IDS.lifecycleSite,
+          IDS.staleCloseEvent,
+          2,
+          'close',
+        );
+        assert.equal(staleClose.response.status, 409);
+        assert.equal(
+          becomunaError(staleClose.error)?.code,
+          'conflict_revision',
+        );
+
+        await signIn('staff-a', IDS.org);
+        const occupiedClose = await transition(
+          IDS.site,
+          IDS.occupiedCloseEvent,
+          1,
+          'close',
+          IDS.org,
+        );
+        assert.equal(occupiedClose.response.status, 422);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT status FROM sites WHERE id = '${IDS.site}'`,
+          ).trim(),
+          'active',
+        );
+
+        const persisted = psql(
+          DATABASE,
+          `SELECT s.id || '|' || s.status || '|' || max(l.revision)
+           FROM sites s JOIN institution_lifecycle_events l ON l.site_id=s.id
+           WHERE s.id IN ('${IDS.lifecycleSite}', '${IDS.independentSite}')
+           GROUP BY s.id, s.status ORDER BY s.id`,
+        )
+          .trim()
+          .split('\n');
+        assert.deepEqual(persisted, [
+          `${IDS.lifecycleSite}|active|3`,
+          `${IDS.independentSite}|active|1`,
+        ]);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM domain_events
+             WHERE aggregate_type='site' AND aggregate_id='${IDS.lifecycleSite}'
+               AND event_kind IN ('site.close','site.reopen')`,
+          ).trim(),
+          '2',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM domain_events WHERE id IN (
+               '${IDS.invalidCloseEvent}', '${IDS.invalidReopenEvent}',
+               '${IDS.staleCloseEvent}', '${IDS.deniedCloseEvent}',
+               '${IDS.scopedDeniedCloseEvent}', '${IDS.occupiedCloseEvent}'
+             )`,
+          ).trim(),
+          '0',
+        );
+        await signIn('staff-a', IDS.lifecycleOrganization);
+        const independent = await readSite(IDS.independentSite);
+        assert.equal(independent.response.status, 200);
+        assert.equal(text(independent.data, 'status'), 'active');
+        assert.equal(text(independent.data, 'revision'), '1');
       });
 
       await test('WS01-07 pending identity provisioning rejects active-account binding', async () => {

@@ -29,6 +29,10 @@ export interface SiteRow extends QueryResultRow {
   entity_ref_id: string;
 }
 
+export interface SiteOperationalRow extends SiteRow {
+  revision: number;
+}
+
 export interface ListedSiteRow extends QueryResultRow {
   id: string;
   organization_id: string;
@@ -450,6 +454,42 @@ export function listOperations(
     `SELECT id, organization_id, name, kind, status, entity_ref_id
      FROM becomuna_auth.list_operations($1, $2, $3)`,
     [organizationId, limit, after],
+  );
+}
+
+export function getSite(sql: Sql, organizationId: string, siteId: string) {
+  return sql.query<SiteOperationalRow>(
+    `SELECT id, organization_id, operation_id, name, kind, timezone, status,
+            entity_ref_id, revision
+     FROM becomuna_auth.get_site($1, $2)`,
+    [organizationId, siteId],
+  );
+}
+
+export function transitionSite(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    siteId: string;
+    eventId: string;
+    expectedRevision: number;
+    action: 'close' | 'reopen';
+  },
+) {
+  return sql.query<SiteOperationalRow>(
+    `SELECT id, organization_id, operation_id, name, kind, timezone, status,
+            entity_ref_id, revision
+     FROM becomuna_auth.transition_site($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.siteId,
+      input.eventId,
+      input.expectedRevision,
+      input.action,
+    ],
   );
 }
 

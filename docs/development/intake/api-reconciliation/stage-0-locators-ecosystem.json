@@ -1,0 +1,414 @@
+{
+  "status": "Transient Stage 0 lexical locators, not acceptance",
+  "baselines": {
+    "brentwood": "8903b771d15bbb5659163be6e902616bc9aaa98d",
+    "becomuna": "a133052343d1aa98ce0ce8b66469cb55fd83eabf"
+  },
+  "summary": {
+    "files": 6,
+    "functions": 91
+  },
+  "limitations": "Selected state modules, exported function declarations only; no semantic or authorization disposition implied.",
+  "sources": [
+    {
+      "path": "apps/reference/educator-state.ts",
+      "blob": "06c29ba67387ffd0dda73bd9e6a7763224fa6bbc",
+      "functions": [
+        {
+          "line": 21,
+          "name": "money"
+        },
+        {
+          "line": 25,
+          "name": "agreementLabel"
+        },
+        {
+          "line": 29,
+          "name": "agreementTerms"
+        },
+        {
+          "line": 51,
+          "name": "activeAgreement"
+        },
+        {
+          "line": 55,
+          "name": "pinnedAgreement"
+        },
+        {
+          "line": 61,
+          "name": "permitsTuition"
+        },
+        {
+          "line": 67,
+          "name": "offerAgreement"
+        },
+        {
+          "line": 83,
+          "name": "acceptAgreement"
+        },
+        {
+          "line": 92,
+          "name": "allocation"
+        },
+        {
+          "line": 102,
+          "name": "forecast"
+        },
+        {
+          "line": 109,
+          "name": "canSimulatePayment"
+        },
+        {
+          "line": 118,
+          "name": "simulatePayment"
+        },
+        {
+          "line": 129,
+          "name": "canSettle"
+        },
+        {
+          "line": 136,
+          "name": "settlePayment"
+        },
+        {
+          "line": 168,
+          "name": "practiceSiteName"
+        },
+        {
+          "line": 172,
+          "name": "initialPractice"
+        },
+        {
+          "line": 180,
+          "name": "validOffering"
+        },
+        {
+          "line": 196,
+          "name": "restorePractice"
+        },
+        {
+          "line": 315,
+          "name": "inviteFaculty"
+        },
+        {
+          "line": 321,
+          "name": "acceptFaculty"
+        },
+        {
+          "line": 327,
+          "name": "submitOffering"
+        },
+        {
+          "line": 379,
+          "name": "approveOffering"
+        },
+        {
+          "line": 383,
+          "name": "publishOffering"
+        },
+        {
+          "line": 387,
+          "name": "registerPracticeLearner"
+        },
+        {
+          "line": 396,
+          "name": "practiceCurriculumVersion"
+        },
+        {
+          "line": 408,
+          "name": "completePracticeActivity"
+        },
+        {
+          "line": 432,
+          "name": "savePracticeAttendance"
+        },
+        {
+          "line": 443,
+          "name": "practiceMeetings"
+        },
+        {
+          "line": 460,
+          "name": "tuitionLabel"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/licensing-state.ts",
+      "blob": "55aa156b29fc317c6e1dbc130c1fb952a4307f20",
+      "functions": [
+        {
+          "line": 40,
+          "name": "initialLicensing"
+        },
+        {
+          "line": 44,
+          "name": "licensingCourses"
+        },
+        {
+          "line": 59,
+          "name": "listCurriculum"
+        },
+        {
+          "line": 90,
+          "name": "withdrawListing"
+        },
+        {
+          "line": 127,
+          "name": "licenseOrderFor"
+        },
+        {
+          "line": 131,
+          "name": "submitLicenseOrder"
+        },
+        {
+          "line": 160,
+          "name": "allocateLicensePayment"
+        },
+        {
+          "line": 186,
+          "name": "fulfillLicenseOrder"
+        },
+        {
+          "line": 217,
+          "name": "settleLicense"
+        },
+        {
+          "line": 223,
+          "name": "licenseForListing"
+        },
+        {
+          "line": 234,
+          "name": "pinLicensedCurriculum"
+        },
+        {
+          "line": 240,
+          "name": "licensedMaterials"
+        },
+        {
+          "line": 251,
+          "name": "licensingTotals"
+        },
+        {
+          "line": 260,
+          "name": "restoreLicensing"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/opportunity-state.ts",
+      "blob": "77f0be1b0e6ab115b217b150dfdaf4cf45dacae7",
+      "functions": [
+        {
+          "line": 72,
+          "name": "initialOpportunities"
+        },
+        {
+          "line": 115,
+          "name": "createOpportunity"
+        },
+        {
+          "line": 141,
+          "name": "publishOpportunity"
+        },
+        {
+          "line": 150,
+          "name": "distributeOpportunity"
+        },
+        {
+          "line": 161,
+          "name": "closeOpportunity"
+        },
+        {
+          "line": 170,
+          "name": "findCandidate"
+        },
+        {
+          "line": 174,
+          "name": "startCandidate"
+        },
+        {
+          "line": 205,
+          "name": "submitCandidate"
+        },
+        {
+          "line": 219,
+          "name": "endorseCandidate"
+        },
+        {
+          "line": 231,
+          "name": "advanceCandidate"
+        },
+        {
+          "line": 245,
+          "name": "deployCandidate"
+        },
+        {
+          "line": 269,
+          "name": "awardFunding"
+        },
+        {
+          "line": 303,
+          "name": "fundingBalance"
+        },
+        {
+          "line": 311,
+          "name": "submitFundingClaim"
+        },
+        {
+          "line": 338,
+          "name": "reconcileFundingClaim"
+        },
+        {
+          "line": 364,
+          "name": "restoreOpportunities"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/professional-state.ts",
+      "blob": "468a5293b3eba41b1b4fc0bdf5809c7efdfd1d57",
+      "functions": [
+        {
+          "line": 34,
+          "name": "initialProfessional"
+        },
+        {
+          "line": 85,
+          "name": "publishService"
+        },
+        {
+          "line": 103,
+          "name": "withdrawService"
+        },
+        {
+          "line": 110,
+          "name": "beginEngagement"
+        },
+        {
+          "line": 137,
+          "name": "availableSlots"
+        },
+        {
+          "line": 149,
+          "name": "changeSlot"
+        },
+        {
+          "line": 180,
+          "name": "advanceProfessional"
+        },
+        {
+          "line": 204,
+          "name": "professionalTotals"
+        },
+        {
+          "line": 218,
+          "name": "restoreProfessional"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/room-supervision.ts",
+      "blob": "4c5fccfd7b9cb1d6830eb9becfec81011b87720c",
+      "functions": [
+        {
+          "line": 102,
+          "name": "roomLearners"
+        },
+        {
+          "line": 107,
+          "name": "roomName"
+        },
+        {
+          "line": 113,
+          "name": "nextRoom"
+        },
+        {
+          "line": 120,
+          "name": "associatedRoom"
+        },
+        {
+          "line": 128,
+          "name": "canOperateRoom"
+        },
+        {
+          "line": 131,
+          "name": "openRoom"
+        },
+        {
+          "line": 146,
+          "name": "activeRoomFor"
+        },
+        {
+          "line": 152,
+          "name": "pendingHandoff"
+        },
+        {
+          "line": 155,
+          "name": "requestHandoff"
+        },
+        {
+          "line": 162,
+          "name": "acceptHandoff"
+        },
+        {
+          "line": 167,
+          "name": "requestAssistance"
+        },
+        {
+          "line": 190,
+          "name": "advanceAssistance"
+        },
+        {
+          "line": 203,
+          "name": "approvedPickup"
+        },
+        {
+          "line": 214,
+          "name": "releaseLearner"
+        },
+        {
+          "line": 231,
+          "name": "transferLearner"
+        },
+        {
+          "line": 267,
+          "name": "classRoomDistribution"
+        },
+        {
+          "line": 279,
+          "name": "recordPresence"
+        },
+        {
+          "line": 305,
+          "name": "canCloseRoom"
+        },
+        {
+          "line": 312,
+          "name": "closeRoom"
+        },
+        {
+          "line": 328,
+          "name": "roomLearningPlan"
+        },
+        {
+          "line": 457,
+          "name": "restoreRoomSupervision"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/reporting-state.ts",
+      "blob": "bc0239b8bfbd86b386f4bde2f98b7ed6188c6e75",
+      "functions": [
+        {
+          "line": 17,
+          "name": "currentIntelligence"
+        },
+        {
+          "line": 216,
+          "name": "academicInstitutionMeasures"
+        }
+      ]
+    }
+  ]
+}

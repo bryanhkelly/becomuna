@@ -62,6 +62,17 @@ const siteDetail = recordSchemaOf({
   status: text,
   entityRefId: uuidSchema,
 });
+const siteOperationalDetail = recordSchemaOf({
+  id: uuidSchema,
+  organizationId: uuidSchema,
+  operationId: uuidSchema,
+  name: text,
+  kind: text,
+  timezone: text,
+  status: text,
+  entityRefId: uuidSchema,
+  revision: { type: 'integer', minimum: 1 },
+});
 const spaceRecord = recordSchemaOf({
   id: uuidSchema,
   siteId: uuidSchema,
@@ -273,6 +284,13 @@ const organizationParams = {
   additionalProperties: false,
   required: ['organizationId'],
   properties: { organizationId: uuidSchema },
+} as const;
+
+const siteParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId', 'siteId'],
+  properties: { organizationId: uuidSchema, siteId: uuidSchema },
 } as const;
 
 function credential(request: FastifyRequest): string {
@@ -503,6 +521,64 @@ export function registerOrganizationRoutes(
         selectedOrganization(request),
         request.query as { limit?: number; cursor?: string },
       ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/sites/:siteId',
+    {
+      schema: {
+        operationId: 'getSite',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        response: { 200: siteOperationalDetail, ...readErrors },
+      },
+    },
+    async (request) =>
+      service.getSite(
+        credential(request),
+        organizationId(request),
+        (request.params as { siteId: string }).siteId,
+        selectedOrganization(request),
+      ),
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/sites/:siteId/transitions',
+    {
+      schema: {
+        operationId: 'transitionSite',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'expectedRevision', 'action'],
+          properties: {
+            id: uuidSchema,
+            expectedRevision: { type: 'integer', minimum: 1 },
+            action: { type: 'string', enum: ['close', 'reopen'] },
+          },
+        },
+        response: { 200: siteOperationalDetail, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const body = request.body as {
+        id: string;
+        expectedRevision: number;
+        action: 'close' | 'reopen';
+      };
+      assertIdempotencyKey(request, body.id);
+      return service.transitionSite(
+        credential(request),
+        organizationId(request),
+        (request.params as { siteId: string }).siteId,
+        selectedOrganization(request),
+        body,
+      );
+    },
   );
 
   app.post(
