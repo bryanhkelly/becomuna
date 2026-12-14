@@ -1,6 +1,6 @@
 # AI execution durability — unallocated model/compiler handoff
 
-Source baseline: `92510cf53062642462af34a8abbec8f9740ffd3b` (main with registered 0071). Assignment: WS-AI-EXECUTION-FOUNDATION, draft PR #142. WS-00 owns migration allocation; 0072 and 0073 remain reserved for other work. **No migration number is allocated by this handoff.**
+Source baseline: `dcd2a8b8a37b0a2e4ef6adad25007dcc061d877e` (main with registered 0071 and 0072). Assignment: WS-AI-EXECUTION-FOUNDATION, draft PR #142. WS-00 owns migration allocation; 0073 remains reserved for other work. **No migration number is allocated by this handoff.**
 
 The detailed behavioral authority is `docs/development/log/2026-12/2026-12-14-ai-execution-durability-plan.md`. This directory now contains an executable logical-model delta and fresh-compiler rehearsal only. It does not contain or activate the restricted commands, runtime worker, provider connection or native import path.
 
@@ -39,11 +39,11 @@ python packages/database/schema/closure/stage_ai_execution_durability.py /path/t
 Observed on the source baseline:
 
 - Static tests: **6 passed, 0 failed**.
-- Canonical compiler: wrote a 50,903-line staged schema and `--check` matched the staged logical model.
+- Canonical compiler: wrote a 51,190-line staged schema and `--check` matched the staged logical model.
 - Fresh execution: the complete staged schema applied with `ON_ERROR_STOP=1` on an isolated, workspace-owned PostgreSQL 18.7 cluster; 449 user tables were present and the server was stopped afterward.
 - Fresh model-to-catalog verification: **7 affected tables, 149 columns, 101 named constraints and 2 partial unique indexes** matched the delta. Direct SELECT/INSERT/UPDATE/DELETE privileges on all four new tables were absent for `becomuna_app` and `becomuna_generation_worker`.
-- Staged model SHA-256: `82c1979fc837fd9e214622cfd5486266ba878693bb5bf05218747b7f4c50a804`.
-- Staged generated-schema SHA-256: `56e2186f271cfba2639ee8f137f029066757cc4d5fb66bfaae2bb26dc3aed408`.
+- Staged model SHA-256: `0b8e07ee119155cea101e43a855caa9803b9babf707c25f17dff2b181f25466e`.
+- Staged generated-schema SHA-256: `c9fb31eeaaf6531cd40ef9505a3f04f6450d57021f5c87221c54cb01031193e8`.
 - Canonical model, schema, forward migrations and manifest were not modified by the rehearsal.
 
 The compiler exposed an initial candidate defect: PostgreSQL does not permit subqueries in CHECK constraints. The candidate now uses structural array-shape/containment checks only. Duplicate-free array entries and per-entry model/profile/region formats must be validated by the trusted provider-configuration command and its regression tests; no such command is claimed implemented here.
