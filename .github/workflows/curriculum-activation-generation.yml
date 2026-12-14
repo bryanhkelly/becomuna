@@ -1,11 +1,11 @@
-name: Generate curriculum activation artifacts
+name: Format curriculum activation acceptance
 on:
   push:
     branches: [work/curriculum-activation-20261214]
 permissions:
   contents: write
 jobs:
-  generate:
+  format:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -13,58 +13,21 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: .python-version
-      - name: Generate registered migration from rehearsed canonical source
-        run: |
-          python packages/database/schema/closure/stage_curriculum_marketplace.py /tmp/becomuna-curriculum-activation
-          python - <<'PY'
-          import hashlib, json, shutil
-          from pathlib import Path
-          database = Path("packages/database")
-          staged = Path("/tmp/becomuna-curriculum-activation/packages/database")
-          version = "0071-curriculum-marketplace"
-          rehearsal = version + "-rehearsal"
-          schema = database / "schema"
-          manifest_path = schema / "migrations/manifest.json"
-          manifest = json.loads(manifest_path.read_text())
-          previous = manifest["migrations"][-1]
-          assert previous["version"] == "0070-operational-scorecard"
-          shutil.copyfile(staged / "model/logical-model.json", database / "model/logical-model.json")
-          forward = schema / "forward" / (version + ".sql")
-          source = (staged / "schema/forward" / (rehearsal + ".sql")).read_text()
-          forward.write_text(source.replace("-- Disposable rehearsal, not a registered canonical migration.", "-- Canonical curriculum marketplace: distribution, pricing, purchase, licensing and institutional delivery.", 1))
-          template = (schema / "migrations/0070-operational-scorecard.sql").read_text()
-          predecessor = manifest["migrations"][-2]
-          wrapper = template.replace(previous["version"], version).replace(predecessor["version"], previous["version"])
-          wrapper = wrapper.replace(predecessor["schemaSha256"], previous["schemaSha256"])
-          assert previous["modelSha256"] == predecessor["modelSha256"]
-          (schema / "migrations" / (version + ".sql")).write_text(wrapper)
-          digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
-          manifest["migrations"].append(dict(version=version, sql=version+".sql", modelSha256=digest(database/"model/logical-model.json"), schemaSha256=digest(forward), artifact="../forward/"+version+".sql", recordChecksums=True, appliedMessage="applied "+version+" and recorded its artifact checksum", skippedMessage="skipped "+version+"; recorded checksum matches the forward artifact"))
-          manifest_path.write_text(json.dumps(manifest, indent=2)+"\n")
-          PY
-          python packages/database/schema/compile_schema.py --write
-          npm run db:verify
-      - name: Generate OpenAPI and SDK using canonical tooling
-        run: |
-          npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          npx --no-install prettier --write apps/api/tests/integration/launch-workflows.test.ts apps/api/src/modules/commerce/curriculum-routes.ts apps/api/src/modules/commerce/curriculum-repository.ts packages/database/schema/closure/curriculum-marketplace-api-activation.md
           npm run build:api
-          npm run contracts:generate
-          npm run sdk:generate
           npm run contracts:check
           npm run sdk:check
-          npm run foundation:check
           npm run build -w @becomuna/sdk
           npm run typecheck
-          npx --no-install prettier --write apps/api/src/modules/commerce/routes.ts apps/api/src/modules/programs/routes.ts scripts/verify-migration-equivalence.mjs
-      - name: Commit exact generated artifacts to the isolated generation branch
-        run: |
+          npm run foundation:check
+      - run: |
           test "$GITHUB_REF" = refs/heads/work/curriculum-activation-20261214
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add packages/database/model/logical-model.json packages/database/schema/schema.sql packages/database/schema/forward/0071-curriculum-marketplace.sql packages/database/schema/migrations/0071-curriculum-marketplace.sql packages/database/schema/migrations/manifest.json packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts apps/api/src/modules/commerce/routes.ts apps/api/src/modules/programs/routes.ts scripts/verify-migration-equivalence.mjs
-          git diff --cached --stat
-          git commit -m "build: generate canonical curriculum migration and SDK"
-          git push origin HEAD:refs/heads/work/curriculum-activation-20261214
+          git add apps/api/tests/integration/launch-workflows.test.ts apps/api/src/modules/commerce/curriculum-routes.ts apps/api/src/modules/commerce/curriculum-repository.ts packages/database/schema/closure/curriculum-marketplace-api-activation.md
+          if ! git diff --cached --quiet; then
+            git commit -m "style: format authenticated curriculum marketplace acceptance"
+            git push origin HEAD:refs/heads/work/curriculum-activation-20261214
+          fi
