@@ -264,3 +264,138 @@ export function fulfillCurriculumPurchase(
     values,
   );
 }
+
+export interface PriceRow extends QueryResultRow {
+  price_id: string;
+  offering_version_id: string;
+  amount: string;
+  currency: string;
+  valid_from: Date;
+  valid_to: Date | null;
+}
+
+export interface CommercialDecisionRow extends QueryResultRow {
+  agreement_id: string;
+  relationship_id: string;
+  revision: number;
+  supplier_share_bps: number;
+  decision: string;
+  valid_from: Date;
+  valid_to: Date | null;
+  decided_at: Date | null;
+}
+
+export interface CommercialShareRow extends CommercialDecisionRow {
+  supplier_id: string;
+  distributor_id: string;
+  effective: boolean;
+}
+
+export function publishOfferingPrice(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    offeringVersionId: string,
+    priceId: string,
+    amount: string,
+    currency: string,
+    validFrom: string | null,
+  ],
+) {
+  return sql.query<PriceRow>(
+    `SELECT price_id, offering_version_id, amount::text, currency, valid_from, valid_to
+     FROM becomuna_auth.publish_offering_price($1, $2, $3, $4, $5, $6, $7, $8)`,
+    values,
+  );
+}
+
+export function retireOfferingPrice(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    offeringVersionId: string,
+    priceId: string,
+    validTo: string | null,
+  ],
+) {
+  return sql.query<PriceRow>(
+    `SELECT price_id, offering_version_id, amount::text, currency, valid_from, valid_to
+     FROM becomuna_auth.retire_offering_price($1, $2, $3, $4, $5, $6)`,
+    values,
+  );
+}
+
+export function listOfferingPrices(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    offeringVersionId: string,
+    limit: number,
+    after: string | null,
+  ],
+) {
+  return sql.query<PriceRow>(
+    `SELECT price_id, offering_version_id, amount::text, currency, valid_from, valid_to
+     FROM becomuna_auth.list_offering_prices($1, $2, $3, $4, $5, $6)`,
+    values,
+  );
+}
+
+export function proposeCurriculumRevenueShare(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    relationshipId: string,
+    agreementId: string,
+    supplierShareBps: number,
+    validTo: string | null,
+  ],
+) {
+  return sql.query<CommercialDecisionRow>(
+    `SELECT agreement_id, relationship_id, revision, supplier_share_bps, decision, valid_from, valid_to, decided_at
+     FROM becomuna_auth.propose_curriculum_revenue_share($1, $2, $3, $4, $5, $6, $7)`,
+    values,
+  );
+}
+
+export function decideCurriculumRevenueShare(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    agreementId: string,
+    decision: string,
+  ],
+) {
+  return sql.query<CommercialDecisionRow>(
+    `SELECT agreement_id, relationship_id, revision, supplier_share_bps, decision, valid_from, valid_to, decided_at
+     FROM becomuna_auth.decide_curriculum_revenue_share($1, $2, $3, $4, $5)`,
+    values,
+  );
+}
+
+export function listCurriculumRevenueShares(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    limit: number,
+    after: string | null,
+  ],
+) {
+  return sql.query<CommercialShareRow>(
+    `SELECT agreement_id, relationship_id, revision, supplier_id, distributor_id, supplier_share_bps, decision, valid_from, valid_to, decided_at, effective
+     FROM becomuna_auth.list_curriculum_revenue_shares($1, $2, $3, $4, $5)`,
+    values,
+  );
+}

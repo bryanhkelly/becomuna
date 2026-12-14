@@ -18,6 +18,10 @@ import {
   type ProposeCurriculumDistributionBody,
   type SubmitCurriculumPurchaseBody,
   type FulfillCurriculumPurchaseBody,
+  type PublishOfferingPriceBody,
+  type RetireOfferingPriceBody,
+  type ProposeCurriculumRevenueShareBody,
+  type DecideCurriculumRevenueShareBody,
 } from './curriculum-service.js';
 
 const textSchema = { type: 'string' } as const;
@@ -127,6 +131,37 @@ const fulfillmentSchema = recordSchemaOf({
   fulfillmentId: uuidSchema,
   courseVersionId: uuidSchema,
   state: textSchema,
+});
+
+const priceSchema = recordSchemaOf({
+  priceId: uuidSchema,
+  offeringVersionId: uuidSchema,
+  amount: decimalText,
+  currency: textSchema,
+  validFrom: nullableInstant,
+  validTo: nullableInstant,
+});
+
+const shareDecisionProperties = {
+  agreementId: uuidSchema,
+  relationshipId: uuidSchema,
+  revision: integerSchema,
+  supplierShareBps: integerSchema,
+  decision: {
+    type: 'string',
+    enum: ['proposed', 'accepted', 'rejected', 'withdrawn'],
+  },
+  validFrom: nullableInstant,
+  validTo: nullableInstant,
+  decidedAt: nullableInstant,
+};
+
+const commercialDecisionSchema = recordSchemaOf(shareDecisionProperties);
+const commercialShareSchema = recordSchemaOf({
+  ...shareDecisionProperties,
+  supplierId: uuidSchema,
+  distributorId: uuidSchema,
+  effective: booleanSchema,
 });
 
 function organizationCredential(
@@ -467,6 +502,212 @@ export function registerCurriculumCommerceRoutes(
         organizationId.toLowerCase(),
         orderId,
         request.body,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string; offeringVersionId: string };
+    Body: PublishOfferingPriceBody;
+  }>(
+    '/api/v1/organizations/:organizationId/offering-versions/:offeringVersionId/prices',
+    {
+      schema: {
+        operationId: 'publishOfferingPrice',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          offeringVersionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          amount: {
+            type: 'string',
+            pattern: '^[0-9]{1,12}(\\.[0-9]{1,6})?$',
+          },
+          currency: { type: 'string', pattern: '^[A-Z]{3}$' },
+          validFrom: nullableInstant,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: priceSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, offeringVersionId } = request.params;
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      return service.publishOfferingPrice(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        offeringVersionId,
+        request.body,
+      );
+    },
+  );
+
+  app.post<{
+    Params: {
+      organizationId: string;
+      offeringVersionId: string;
+      priceId: string;
+    };
+    Body: RetireOfferingPriceBody;
+  }>(
+    '/api/v1/organizations/:organizationId/offering-versions/:offeringVersionId/prices/:priceId/retirement',
+    {
+      schema: {
+        operationId: 'retireOfferingPrice',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          offeringVersionId: uuidSchema,
+          priceId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          validTo: nullableInstant,
+        }),
+        response: { 200: priceSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, offeringVersionId, priceId } = request.params;
+      assertIdempotencyKey(request, priceId);
+      return service.retireOfferingPrice(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        offeringVersionId,
+        priceId,
+        request.body,
+      );
+    },
+  );
+
+  app.get<{
+    Params: { organizationId: string; offeringVersionId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/offering-versions/:offeringVersionId/prices',
+    {
+      schema: {
+        operationId: 'listOfferingPrices',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          offeringVersionId: uuidSchema,
+        }),
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchemaOf(priceSchema), ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, offeringVersionId } = request.params;
+      return service.listOfferingPrices(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        offeringVersionId,
+        request.query,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string };
+    Body: ProposeCurriculumRevenueShareBody;
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-revenue-shares',
+    {
+      schema: {
+        operationId: 'proposeCurriculumRevenueShare',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          relationshipId: uuidSchema,
+          supplierShareBps: { type: 'integer', minimum: 0, maximum: 10000 },
+          validTo: nullableInstant,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: commercialDecisionSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId } = request.params;
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      return service.proposeCurriculumRevenueShare(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string; agreementId: string };
+    Body: DecideCurriculumRevenueShareBody;
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-revenue-shares/:agreementId/decision',
+    {
+      schema: {
+        operationId: 'decideCurriculumRevenueShare',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          agreementId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          decision: {
+            type: 'string',
+            enum: ['accepted', 'rejected', 'withdrawn'],
+          },
+        }),
+        response: { 200: commercialDecisionSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, agreementId } = request.params;
+      assertIdempotencyKey(request, agreementId);
+      return service.decideCurriculumRevenueShare(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        agreementId,
+        request.body,
+      );
+    },
+  );
+
+  app.get<{
+    Params: { organizationId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-revenue-shares',
+    {
+      schema: {
+        operationId: 'listCurriculumRevenueShares',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+        }),
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchemaOf(commercialShareSchema), ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId } = request.params;
+      return service.listCurriculumRevenueShares(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        request.query,
       );
     },
   );

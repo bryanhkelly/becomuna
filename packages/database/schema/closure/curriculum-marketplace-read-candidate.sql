@@ -36,7 +36,7 @@ BEGIN
  AND (COALESCE(btrim(p_search),'')='' OR strpos(lower(cv.title),lower(btrim(p_search)))>0
  OR strpos(lower(s.name),lower(btrim(p_search)))>0)
  AND becomuna_auth.curriculum_offer_eligible(p_buyer,da.id,pr.id)
- ORDER BY da.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),100);
+ ORDER BY da.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
 END $fn$;
 
 CREATE FUNCTION becomuna_auth.list_acquired_curriculum(p_session uuid,p_digest text,p_organization uuid,p_limit integer,p_after uuid)
@@ -58,7 +58,7 @@ BEGIN
  AND pl.beneficiary_organization_id=p_organization AND pl.curriculum_course_version_id=cv.id
  AND cl.terms @> jsonb_build_object('kind','curriculum_distribution_v1','orderLineId',pl.id,'distributionAgreementId',pl.curriculum_distribution_agreement_id)
  AND (p_after IS NULL OR cl.id>p_after)
- ORDER BY cl.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),100);
+ ORDER BY cl.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
 END $fn$;
 
 CREATE FUNCTION becomuna_auth.list_managed_curriculum_listings(p_session uuid,p_digest text,p_organization uuid,p_limit integer,p_after uuid)
@@ -83,7 +83,7 @@ BEGIN
  JOIN courses c ON c.id=cv.course_id JOIN prices pr ON pr.id::text=da.terms->>'priceId'
  WHERE da.curriculum_proposed_by IS NOT NULL AND (c.publisher_id=p_organization OR da.distributor_id=p_organization)
  AND (p_after IS NULL OR da.id>p_after)
- ORDER BY da.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),100);
+ ORDER BY da.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
 END $fn$;
 REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_library_actor(uuid,text,uuid),
  becomuna_auth.list_curriculum_marketplace(uuid,text,uuid,text,integer,uuid),

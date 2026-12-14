@@ -321,6 +321,7 @@ export function createProgramsService(database: Database) {
         description: string;
         revision: number;
         creditEligible: boolean;
+        courseVersionIds?: readonly string[];
         idempotencyKey: string;
       },
     ) {
@@ -340,6 +341,9 @@ export function createProgramsService(database: Database) {
             description: body.description,
             revision: body.revision,
             creditEligible: body.creditEligible,
+            ...(body.courseVersionIds !== undefined
+              ? { courseVersionIds: body.courseVersionIds }
+              : {}),
           }),
         );
         return {

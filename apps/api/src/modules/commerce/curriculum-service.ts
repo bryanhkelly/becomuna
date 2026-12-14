@@ -149,6 +149,61 @@ function projectFulfillment(row: repository.FulfillmentRow) {
   };
 }
 
+export interface PublishOfferingPriceBody {
+  amount: string;
+  currency: string;
+  validFrom: string | null;
+  idempotencyKey: string;
+}
+
+export interface RetireOfferingPriceBody {
+  validTo: string | null;
+}
+
+export interface ProposeCurriculumRevenueShareBody {
+  relationshipId: string;
+  supplierShareBps: number;
+  validTo: string | null;
+  idempotencyKey: string;
+}
+
+export interface DecideCurriculumRevenueShareBody {
+  decision: 'accepted' | 'rejected' | 'withdrawn';
+}
+
+function projectPrice(row: repository.PriceRow) {
+  return {
+    priceId: row.price_id,
+    offeringVersionId: row.offering_version_id,
+    amount: numericText(row.amount),
+    currency: row.currency,
+    validFrom: instant(row.valid_from),
+    validTo: instant(row.valid_to),
+  };
+}
+
+function projectCommercialDecision(row: repository.CommercialDecisionRow) {
+  return {
+    agreementId: row.agreement_id,
+    relationshipId: row.relationship_id,
+    revision: row.revision,
+    supplierShareBps: row.supplier_share_bps,
+    decision: row.decision,
+    validFrom: instant(row.valid_from),
+    validTo: instant(row.valid_to),
+    decidedAt: instant(row.decided_at),
+  };
+}
+
+function projectCommercialShare(row: repository.CommercialShareRow) {
+  return {
+    ...projectCommercialDecision(row),
+    supplierId: row.supplier_id,
+    distributorId: row.distributor_id,
+    effective: row.effective,
+  };
+}
+
 export function createCurriculumCommerceService(database: Database) {
   function inOrganization<T>(
     credential: string,
@@ -432,6 +487,164 @@ export function createCurriculumCommerceService(database: Database) {
             id('request'),
           ]);
           return projectFulfillment(requireMutationResult(result.rows));
+        },
+      );
+    },
+    publishOfferingPrice(
+      credential: string,
+      organizationId: string,
+      offeringVersionId: string,
+      body: PublishOfferingPriceBody,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const priceId = deterministicId([
+            'publishOfferingPrice',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.publishOfferingPrice(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            offeringVersionId,
+            priceId,
+            body.amount,
+            body.currency,
+            body.validFrom,
+          ]);
+          return projectPrice(requireMutationResult(result.rows));
+        },
+      );
+    },
+    retireOfferingPrice(
+      credential: string,
+      organizationId: string,
+      offeringVersionId: string,
+      priceId: string,
+      body: RetireOfferingPriceBody,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const result = await repository.retireOfferingPrice(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            offeringVersionId,
+            priceId,
+            body.validTo,
+          ]);
+          return projectPrice(requireMutationResult(result.rows));
+        },
+      );
+    },
+    listOfferingPrices(
+      credential: string,
+      organizationId: string,
+      offeringVersionId: string,
+      query: PageQuery,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const { limit, after } = pageInput(query);
+          const result = await repository.listOfferingPrices(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            offeringVersionId,
+            limit + 1,
+            after,
+          ]);
+          const page = pageOf(result.rows, limit, (row) => row.price_id);
+          return {
+            items: page.items.map(projectPrice),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    proposeCurriculumRevenueShare(
+      credential: string,
+      organizationId: string,
+      body: ProposeCurriculumRevenueShareBody,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const agreementId = deterministicId([
+            'proposeCurriculumRevenueShare',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.proposeCurriculumRevenueShare(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            body.relationshipId,
+            agreementId,
+            body.supplierShareBps,
+            body.validTo,
+          ]);
+          return projectCommercialDecision(requireMutationResult(result.rows));
+        },
+      );
+    },
+    decideCurriculumRevenueShare(
+      credential: string,
+      organizationId: string,
+      agreementId: string,
+      body: DecideCurriculumRevenueShareBody,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const result = await repository.decideCurriculumRevenueShare(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            agreementId,
+            body.decision,
+          ]);
+          return projectCommercialDecision(requireMutationResult(result.rows));
+        },
+      );
+    },
+    listCurriculumRevenueShares(
+      credential: string,
+      organizationId: string,
+      query: PageQuery,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const { limit, after } = pageInput(query);
+          const result = await repository.listCurriculumRevenueShares(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            limit + 1,
+            after,
+          ]);
+          const page = pageOf(result.rows, limit, (row) => row.agreement_id);
+          return {
+            items: page.items.map(projectCommercialShare),
+            nextCursor: page.nextCursor,
+          };
         },
       );
     },

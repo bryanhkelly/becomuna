@@ -1094,6 +1094,21 @@ BEGIN
     IF result.offering_version_id IS DISTINCT FROM nov OR result.version_state<>'published' THEN RAISE EXCEPTION 'publication receipt mismatch'; END IF;
     PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,np,npv,nof,nov,'Native program','Native offering','Description',1,false,ARRAY[nv,nv2]);
     BEGIN
+      PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,np,npv,nof,nov,'Native program','Native offering','Description',1,false);
+      RAISE EXCEPTION 'legacy retry omitted pinned curriculum';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    DECLARE
+      lp uuid:=gen_random_uuid(); lpv uuid:=gen_random_uuid();
+      lo uuid:=gen_random_uuid(); lov uuid:=gen_random_uuid();
+    BEGIN
+      PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,lp,lpv,lo,lov,'Legacy program','Legacy offering','Description',1,false);
+      PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,lp,lpv,lo,lov,'Legacy program','Legacy offering','Description',1,false);
+      BEGIN
+        PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,lp,lpv,lo,lov,'Legacy program','Legacy offering','Description',1,false,ARRAY[nv]);
+        RAISE EXCEPTION 'legacy published offering retrofitted';
+      EXCEPTION WHEN unique_violation THEN NULL; END;
+    END;
+    BEGIN
       PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,np,npv,nof,nov,'Native program','Native offering','Description',1,false,ARRAY[nv2,nv]);
       RAISE EXCEPTION 'changed ordered pins accepted';
     EXCEPTION WHEN unique_violation THEN NULL; END;
