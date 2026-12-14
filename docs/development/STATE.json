@@ -122,8 +122,8 @@
       "spec": "work/API-RECONCILIATION.md",
       "owner": "WS-API-RECONCILIATION implementing owner (issue #119)",
       "intake": "intake/api-reconciliation/README.md",
-      "note": "Site lifecycle WS01-08 and operational scorecard integrated; 0069/0070 primary applied. Draft #138 (0072) awaits 0071 and authoritative model/compiled schema/SDK reconciliation. Preserve independent acceptance.",
-      "evidence": "log/2026-12/2026-12-13-api-reconciliation-canonical-acceptance.md"
+      "note": "Site lifecycle WS01-08 and operational scorecard integrated; 0069/0070 primary applied. Draft #138 (0072) remains preserved and awaits 0071. Personal calendar 0073 is implemented at bb69bbb with 15/440 reference bindings and no contract drift; WS01-10 has not executed against PostgreSQL and canonical same-head acceptance remains pending.",
+      "evidence": "log/2026-12/2026-12-14-api-reconciliation-personal-calendar.md"
     },
     {
       "id": "WS-AUTHORIZATION-VERIFICATION",
