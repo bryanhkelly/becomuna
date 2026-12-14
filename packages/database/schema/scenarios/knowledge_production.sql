@@ -61,8 +61,10 @@ INSERT INTO provider_connections(id,owner_id,provider,account_key,credential_ref
   VALUES('f6700000-0000-4000-8000-000000000060','f6700000-0000-4000-8000-000000000001','native','knowledge-fixture','fixture-only','active','["generation:synthetic"]','f6700000-0000-4000-8000-000000000003',now()-interval '1 hour');
 INSERT INTO generation_budgets(id,organization_id,limit_micros)
   VALUES('f6700000-0000-4000-8000-000000000061','f6700000-0000-4000-8000-000000000001',100);
-INSERT INTO generation_executions(id,operation_key,organization_id,budget_id,actor_id,source_asset_id,source_digest,rights_grant_id,connection_id,request_digest,configuration_revision,expires_at,reserved_micros,state,artifact_digest,actual_micros)
-  VALUES('f6700000-0000-4000-8000-000000000062','knowledge-fixture','f6700000-0000-4000-8000-000000000001','f6700000-0000-4000-8000-000000000061','f6700000-0000-4000-8000-000000000003','f6700000-0000-4000-8000-000000000040',repeat('1',64),'f6700000-0000-4000-8000-000000000050','f6700000-0000-4000-8000-000000000060',repeat('a',64),'v1',now()+interval '1 hour',10,'settled',repeat('4',64),10);
+INSERT INTO generation_runs(id,organization_id,actor_id,contract_kind,execution_mode,lane,work_state,output_digest)
+  VALUES('f6700000-0000-4000-8000-000000000062','f6700000-0000-4000-8000-000000000001','f6700000-0000-4000-8000-000000000003','legacy_fixture','synchronous','restricted','validating',repeat('4',64));
+INSERT INTO generation_executions(id,operation_key,organization_id,budget_id,actor_id,source_asset_id,source_digest,rights_grant_id,connection_id,request_digest,configuration_revision,expires_at,reserved_micros,state,artifact_digest,actual_micros,run_id)
+  VALUES('f6700000-0000-4000-8000-000000000062','knowledge-fixture','f6700000-0000-4000-8000-000000000001','f6700000-0000-4000-8000-000000000061','f6700000-0000-4000-8000-000000000003','f6700000-0000-4000-8000-000000000040',repeat('1',64),'f6700000-0000-4000-8000-000000000050','f6700000-0000-4000-8000-000000000060',repeat('a',64),'v1',now()+interval '1 hour',10,'settled',repeat('4',64),10,'f6700000-0000-4000-8000-000000000062');
 
 -- Test helper: the statement must fail with exactly the expected SQLSTATE.
 CREATE FUNCTION pg_temp.refuses(p_sql text,p_state text,p_label text) RETURNS void LANGUAGE plpgsql AS $$

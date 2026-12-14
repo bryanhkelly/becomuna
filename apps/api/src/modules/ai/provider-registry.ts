@@ -36,12 +36,15 @@ export interface AiProviderCapability {
 
 export interface AiProviderRegistration {
   providerId: string;
+  providerModelId?: string;
   connectionId: string;
   accountId: string;
   model: string;
   acceptedActualModels: readonly string[];
   adapterVersion: string;
   configurationRevision: string;
+  priceRevision?: string;
+  generationPolicyRevision?: string;
   endpoint: string;
   destination: string;
   regions: readonly string[];

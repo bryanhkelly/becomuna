@@ -34523,6 +34523,26 @@
           "name": "revoked_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "generation_policy_revision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "generation_concurrency_limit",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "generation_interactive_reserved",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "generation_backlog_limit",
+          "type": "integer",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -34536,6 +34556,10 @@
           "id",
           "owner_id",
           "provider"
+        ],
+        [
+          "id",
+          "owner_id"
         ]
       ],
       "index_candidates": [
@@ -34548,7 +34572,7 @@
         {
           "name": "provider_connections_provider_check",
           "kind": "check",
-          "expression": "provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native')"
+          "expression": "provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native','gloo','openai')"
         },
         {
           "name": "provider_connections_account_check",
@@ -34579,6 +34603,16 @@
           "name": "provider_connections_revoked_order",
           "kind": "check",
           "expression": "revoked_at IS NULL OR revoked_at >= authorized_at"
+        },
+        {
+          "name": "provider_connections_generation_policy_format",
+          "kind": "check",
+          "expression": "generation_policy_revision IS NULL OR generation_policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "provider_connections_generation_limits",
+          "kind": "check",
+          "expression": "num_nonnulls(generation_policy_revision,generation_concurrency_limit,generation_interactive_reserved,generation_backlog_limit) IN (0,4) AND (generation_concurrency_limit IS NULL OR (generation_concurrency_limit BETWEEN 1 AND 10000 AND generation_interactive_reserved BETWEEN 0 AND generation_concurrency_limit AND generation_backlog_limit BETWEEN 1 AND 1000000))"
         }
       ]
     },
@@ -36620,17 +36654,80 @@
           "name": "actual_micros",
           "type": "bigint",
           "nullable": true
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "route_sequence",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "reroute_of_execution_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "generation_executions.id"
+        },
+        {
+          "name": "reroute_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "provider_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "requested_model",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "adapter_version",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "route_policy_revision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "route_evidence",
+          "type": "jsonb",
+          "nullable": true
         }
       ],
       "unique": [
         [
           "operation_key"
+        ],
+        [
+          "id",
+          "organization_id"
+        ],
+        [
+          "id",
+          "run_id",
+          "organization_id"
+        ],
+        [
+          "run_id",
+          "route_sequence"
         ]
       ],
       "constraints": [],
       "index_candidates": [
         "organization_id",
-        "budget_id"
+        "budget_id",
+        "run_id",
+        "reroute_of_execution_id"
       ],
       "verbs": "Restricted commands only: owner-scoped reservation and settlement, worker claim and receipt.",
       "history": "Append-only accounting; revisions advance monotonically and every transition emits a domain event.",
@@ -36706,6 +36803,69 @@
           "target_table": "generation_budgets",
           "target_columns": [
             "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "generation_executions_route_sequence",
+          "kind": "check",
+          "expression": "route_sequence >= 0 AND route_sequence <= 100"
+        },
+        {
+          "name": "generation_executions_reroute_complete",
+          "kind": "check",
+          "expression": "(route_sequence=0 AND reroute_of_execution_id IS NULL AND reroute_reason IS NULL) OR (route_sequence>0 AND reroute_of_execution_id IS NOT NULL AND reroute_of_execution_id<>id AND reroute_reason ~ '^[a-z][a-z0-9_.-]{0,79}$')"
+        },
+        {
+          "name": "generation_executions_provider_format",
+          "kind": "check",
+          "expression": "provider_id IS NULL OR provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$'"
+        },
+        {
+          "name": "generation_executions_requested_model_format",
+          "kind": "check",
+          "expression": "requested_model IS NULL OR length(requested_model) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "generation_executions_adapter_revision_format",
+          "kind": "check",
+          "expression": "adapter_version IS NULL OR adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$'"
+        },
+        {
+          "name": "generation_executions_route_policy_format",
+          "kind": "check",
+          "expression": "route_policy_revision IS NULL OR route_policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_executions_route_evidence_object",
+          "kind": "check",
+          "expression": "route_evidence IS NULL OR jsonb_typeof(route_evidence)='object'"
+        },
+        {
+          "name": "generation_executions_run_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "generation_executions_reroute_same_run",
+          "kind": "foreign_key",
+          "columns": [
+            "reroute_of_execution_id",
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_executions",
+          "target_columns": [
+            "id",
+            "run_id",
             "organization_id"
           ]
         }
@@ -37272,13 +37432,20 @@
           "type": "uuid",
           "nullable": false,
           "references": "persons.id"
+        },
+        {
+          "name": "attempt_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "generation_execution_attempts.id"
         }
       ],
       "unique": [],
       "index_candidates": [
         "requirement_revision_id",
         "organization_id",
-        "repair_of_id"
+        "repair_of_id",
+        "attempt_id"
       ],
       "constraints": [],
       "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
@@ -37335,6 +37502,35 @@
           "target_table": "production_requirement_revisions",
           "target_columns": [
             "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "production_candidates_attempt_execution",
+          "kind": "check",
+          "expression": "attempt_id IS NULL OR execution_id IS NOT NULL"
+        },
+        {
+          "name": "production_candidates_attempt_artifact_unique",
+          "kind": "partial_unique",
+          "columns": [
+            "attempt_id",
+            "artifact_asset_id"
+          ],
+          "predicate": "attempt_id IS NOT NULL"
+        },
+        {
+          "name": "production_candidates_attempt_execution_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "attempt_id",
+            "execution_id",
+            "organization_id"
+          ],
+          "target_table": "generation_execution_attempts",
+          "target_columns": [
+            "id",
+            "execution_id",
             "organization_id"
           ]
         }
@@ -38065,6 +38261,1047 @@
           "target_columns": [
             "id",
             "workstream_id"
+          ]
+        }
+      ]
+    },
+    "generation_execution_attempts": {
+      "domain": "01 Foundation",
+      "meaning": "Durable generation lease, dispatch and normalized provider evidence history",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_executions.id"
+        },
+        {
+          "name": "attempt_number",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "lease_generation",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "worker_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "lease_expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "claimed",
+            "submitted",
+            "reconciling",
+            "receipted",
+            "accepted",
+            "failed",
+            "cancelled",
+            "superseded"
+          ]
+        },
+        {
+          "name": "failure_code",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "provider_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "requested_model",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "adapter_version",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "configuration_revision",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "actual_model",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "price_revision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "receipted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "usage_status",
+          "type": "text",
+          "nullable": false,
+          "default": "'unknown'::text",
+          "allowed_values": [
+            "unknown",
+            "estimated",
+            "actual"
+          ]
+        },
+        {
+          "name": "input_tokens",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "output_tokens",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "total_tokens",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "artifact_digest",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "run_id",
+          "attempt_number"
+        ],
+        [
+          "run_id",
+          "lease_generation"
+        ],
+        [
+          "id",
+          "organization_id"
+        ],
+        [
+          "id",
+          "execution_id",
+          "organization_id"
+        ],
+        [
+          "id",
+          "run_id",
+          "organization_id"
+        ],
+        [
+          "execution_id",
+          "provider_reference"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "execution_id",
+        "lease_expires_at"
+      ],
+      "verbs": "Restricted organization-scoped generation commands only.",
+      "history": "Durable revisions, attempts and safe domain-event lineage; no sensitive prompt or response telemetry.",
+      "security": "RLS enabled; deny direct PUBLIC, application and worker table access; fixed-search-path restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "generation_execution_attempts_numbers",
+          "kind": "check",
+          "expression": "attempt_number BETWEEN 1 AND 100 AND lease_generation BETWEEN 1 AND 9007199254740991"
+        },
+        {
+          "name": "generation_execution_attempts_worker_format",
+          "kind": "check",
+          "expression": "worker_id ~ '^[A-Za-z0-9_.:-]{1,128}$'"
+        },
+        {
+          "name": "generation_execution_attempts_lease_order",
+          "kind": "check",
+          "expression": "lease_expires_at > started_at AND (ended_at IS NULL OR ended_at >= started_at)"
+        },
+        {
+          "name": "generation_execution_attempts_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('claimed','submitted','reconciling','receipted','accepted','failed','cancelled','superseded')"
+        },
+        {
+          "name": "generation_execution_attempts_failure_format",
+          "kind": "check",
+          "expression": "failure_code IS NULL OR failure_code ~ '^[a-z][a-z0-9_.-]{0,79}$'"
+        },
+        {
+          "name": "generation_execution_attempts_route_format",
+          "kind": "check",
+          "expression": "provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$' AND length(requested_model) BETWEEN 1 AND 200 AND adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_execution_attempts_provider_reference_format",
+          "kind": "check",
+          "expression": "provider_reference IS NULL OR length(provider_reference) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "generation_execution_attempts_actual_model_format",
+          "kind": "check",
+          "expression": "actual_model IS NULL OR length(actual_model) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "generation_execution_attempts_price_revision_format",
+          "kind": "check",
+          "expression": "price_revision IS NULL OR price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_execution_attempts_submission_complete",
+          "kind": "check",
+          "expression": "submitted_at IS NULL OR state IN ('submitted','reconciling','receipted','accepted','failed','cancelled','superseded')"
+        },
+        {
+          "name": "generation_execution_attempts_receipt_complete",
+          "kind": "check",
+          "expression": "(receipted_at IS NULL) = (artifact_digest IS NULL) AND (receipted_at IS NULL OR state IN ('receipted','accepted','failed','cancelled','superseded'))"
+        },
+        {
+          "name": "generation_execution_attempts_accepted_receipt",
+          "kind": "check",
+          "expression": "state <> 'accepted' OR receipted_at IS NOT NULL"
+        },
+        {
+          "name": "generation_execution_attempts_usage_status_allowed",
+          "kind": "check",
+          "expression": "usage_status IN ('unknown','estimated','actual')"
+        },
+        {
+          "name": "generation_execution_attempts_usage_complete",
+          "kind": "check",
+          "expression": "(usage_status='unknown' AND num_nonnulls(input_tokens,output_tokens,total_tokens)=0) OR (usage_status IN ('estimated','actual') AND input_tokens BETWEEN 0 AND 9007199254740991 AND output_tokens BETWEEN 0 AND 9007199254740991 AND total_tokens BETWEEN 0 AND 9007199254740991 AND total_tokens=input_tokens+output_tokens)"
+        },
+        {
+          "name": "generation_execution_attempts_artifact_format",
+          "kind": "check",
+          "expression": "artifact_digest IS NULL OR artifact_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_execution_attempts_one_open",
+          "kind": "partial_unique",
+          "columns": [
+            "run_id"
+          ],
+          "predicate": "ended_at IS NULL"
+        },
+        {
+          "name": "generation_execution_attempts_run_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "generation_execution_attempts_execution_run",
+          "kind": "foreign_key",
+          "columns": [
+            "execution_id",
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_executions",
+          "target_columns": [
+            "id",
+            "run_id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "generation_provider_models": {
+      "domain": "01 Foundation",
+      "meaning": "Canonical organization connection model routing, capability and capacity configuration",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "provider_connections.id"
+        },
+        {
+          "name": "requested_model",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "accepted_actual_models",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "adapter_version",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "configuration_revision",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "capability",
+          "type": "text",
+          "nullable": false,
+          "default": "'text.generate'::text",
+          "allowed_values": [
+            "text.generate"
+          ]
+        },
+        {
+          "name": "output_profiles",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "execution_modes",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "destination",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "regions",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "platform_approved",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "health_state",
+          "type": "text",
+          "nullable": false,
+          "default": "'unknown'::text",
+          "allowed_values": [
+            "unknown",
+            "healthy",
+            "unavailable"
+          ]
+        },
+        {
+          "name": "health_checked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "maximum_output_tokens",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "maximum_context_characters",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "model_concurrency_limit",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "preference",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "price_revision",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "connection_id",
+          "requested_model"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "connection_id"
+      ],
+      "verbs": "Trusted owner configuration only; runtime registry is a projection and activation alone does not authorize egress.",
+      "history": "Durable revisions, attempts and safe domain-event lineage; no sensitive prompt or response telemetry.",
+      "security": "RLS enabled; deny direct PUBLIC, application and worker table access; fixed-search-path restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "generation_provider_models_model_length",
+          "kind": "check",
+          "expression": "length(btrim(requested_model)) BETWEEN 1 AND 200 AND requested_model=ANY(accepted_actual_models)"
+        },
+        {
+          "name": "generation_provider_models_actual_models_shape",
+          "kind": "check",
+          "expression": "cardinality(accepted_actual_models) BETWEEN 1 AND 20 AND requested_model=ANY(accepted_actual_models)"
+        },
+        {
+          "name": "generation_provider_models_revision_format",
+          "kind": "check",
+          "expression": "adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$' AND price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_provider_models_capability_allowed",
+          "kind": "check",
+          "expression": "capability='text.generate'"
+        },
+        {
+          "name": "generation_provider_models_output_profiles",
+          "kind": "check",
+          "expression": "cardinality(output_profiles) BETWEEN 1 AND 20 AND output_profiles <@ ARRAY['knowledge/v1','instruction-spec/v1']::text[]"
+        },
+        {
+          "name": "generation_provider_models_execution_modes",
+          "kind": "check",
+          "expression": "cardinality(execution_modes) BETWEEN 1 AND 3 AND execution_modes <@ ARRAY['synchronous','asynchronous','streaming']::text[]"
+        },
+        {
+          "name": "generation_provider_models_destination",
+          "kind": "check",
+          "expression": "destination ~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'"
+        },
+        {
+          "name": "generation_provider_models_regions",
+          "kind": "check",
+          "expression": "cardinality(regions) BETWEEN 1 AND 50"
+        },
+        {
+          "name": "generation_provider_models_health_allowed",
+          "kind": "check",
+          "expression": "health_state IN ('unknown','healthy','unavailable') AND (health_state='healthy') = (health_checked_at IS NOT NULL)"
+        },
+        {
+          "name": "generation_provider_models_active_eligible",
+          "kind": "check",
+          "expression": "NOT active OR (platform_approved AND health_state='healthy' AND health_checked_at IS NOT NULL)"
+        },
+        {
+          "name": "generation_provider_models_limits",
+          "kind": "check",
+          "expression": "maximum_output_tokens BETWEEN 1 AND 1000000 AND maximum_context_characters BETWEEN 1 AND 100000000 AND model_concurrency_limit BETWEEN 1 AND 10000 AND preference BETWEEN -1000000 AND 1000000"
+        },
+        {
+          "name": "generation_provider_models_connection_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "connection_id",
+            "organization_id"
+          ],
+          "target_table": "provider_connections",
+          "target_columns": [
+            "id",
+            "owner_id"
+          ]
+        }
+      ]
+    },
+    "generation_run_dependencies": {
+      "domain": "01 Foundation",
+      "meaning": "Immutable organization-scoped generation dependency pinned to accepted output digest",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "depends_on_run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "required_output_digest",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "run_id",
+          "depends_on_run_id"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "depends_on_run_id"
+      ],
+      "verbs": "Restricted organization-scoped generation commands only.",
+      "history": "Immutable edges supplied in full at admission; no later graph mutation or cross-tenant relationship.",
+      "security": "RLS enabled; deny direct PUBLIC, application and worker table access; fixed-search-path restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "generation_run_dependencies_not_self",
+          "kind": "check",
+          "expression": "run_id <> depends_on_run_id"
+        },
+        {
+          "name": "generation_run_dependencies_digest_format",
+          "kind": "check",
+          "expression": "required_output_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_run_dependencies_run_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "generation_run_dependencies_target_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "depends_on_run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "generation_runs": {
+      "domain": "01 Foundation",
+      "meaning": "Durable logical typed generation work, scheduling, lease and accepted output identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "parent_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "contract_kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "typed",
+            "legacy_fixture"
+          ]
+        },
+        {
+          "name": "job_type",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "job_version",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "input_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "contract_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "authorization_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "policy_revision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "output_profile",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "maximum_output_tokens",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "minimum_context_characters",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "organization_concurrency_limit",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "organization_backlog_limit",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "execution_mode",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "synchronous",
+            "asynchronous",
+            "streaming"
+          ]
+        },
+        {
+          "name": "lane",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "interactive",
+            "immediate",
+            "standard",
+            "background",
+            "batch",
+            "media",
+            "restricted",
+            "evaluation"
+          ]
+        },
+        {
+          "name": "priority",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "ready_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "deadline_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "maximum_attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "work_state",
+          "type": "text",
+          "nullable": false,
+          "default": "'queued'::text",
+          "allowed_values": [
+            "queued",
+            "leased",
+            "submitted",
+            "reconciling",
+            "validating",
+            "accepted",
+            "failed",
+            "blocked",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "lease_owner",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "lease_generation",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "lease_expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "cancellation_requested_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "cancellation_requested_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "cancellation_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "output_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "artifact_asset_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assets.id"
+        },
+        {
+          "name": "artifact_attached_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "disposition_code",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "work_state",
+        "lease_expires_at",
+        "parent_run_id"
+      ],
+      "verbs": "Restricted organization-scoped generation commands only.",
+      "history": "Durable revisions, attempts and safe domain-event lineage; no sensitive prompt or response telemetry.",
+      "security": "RLS enabled; deny direct PUBLIC, application and worker table access; fixed-search-path restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "generation_runs_contract_kind_allowed",
+          "kind": "check",
+          "expression": "contract_kind IN ('typed','legacy_fixture')"
+        },
+        {
+          "name": "generation_runs_typed_contract_complete",
+          "kind": "check",
+          "expression": "(contract_kind='typed' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=11) OR (contract_kind='legacy_fixture' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=0)"
+        },
+        {
+          "name": "generation_runs_job_type_format",
+          "kind": "check",
+          "expression": "job_type IS NULL OR job_type ~ '^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)+$'"
+        },
+        {
+          "name": "generation_runs_job_version_format",
+          "kind": "check",
+          "expression": "job_version IS NULL OR job_version ~ '^v[1-9][0-9]*$'"
+        },
+        {
+          "name": "generation_runs_input_digest_format",
+          "kind": "check",
+          "expression": "input_digest IS NULL OR input_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_runs_contract_digest_format",
+          "kind": "check",
+          "expression": "contract_digest IS NULL OR contract_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_runs_authorization_digest_format",
+          "kind": "check",
+          "expression": "authorization_digest IS NULL OR authorization_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_runs_policy_revision_format",
+          "kind": "check",
+          "expression": "policy_revision IS NULL OR policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_runs_output_profile_allowed",
+          "kind": "check",
+          "expression": "output_profile IS NULL OR output_profile IN ('knowledge/v1','instruction-spec/v1')"
+        },
+        {
+          "name": "generation_runs_typed_limits",
+          "kind": "check",
+          "expression": "(maximum_output_tokens IS NULL OR maximum_output_tokens BETWEEN 1 AND 1000000) AND (minimum_context_characters IS NULL OR minimum_context_characters BETWEEN 1 AND 100000000) AND (organization_concurrency_limit IS NULL OR organization_concurrency_limit BETWEEN 1 AND 10000) AND (organization_backlog_limit IS NULL OR organization_backlog_limit BETWEEN 1 AND 1000000)"
+        },
+        {
+          "name": "generation_runs_execution_mode_allowed",
+          "kind": "check",
+          "expression": "execution_mode IN ('synchronous','asynchronous','streaming')"
+        },
+        {
+          "name": "generation_runs_lane_allowed",
+          "kind": "check",
+          "expression": "lane IN ('interactive','immediate','standard','background','batch','media','restricted','evaluation')"
+        },
+        {
+          "name": "generation_runs_priority_check",
+          "kind": "check",
+          "expression": "priority BETWEEN -1000 AND 1000"
+        },
+        {
+          "name": "generation_runs_deadline_order",
+          "kind": "check",
+          "expression": "deadline_at IS NULL OR deadline_at > ready_at"
+        },
+        {
+          "name": "generation_runs_attempt_bound",
+          "kind": "check",
+          "expression": "maximum_attempts BETWEEN 1 AND 100"
+        },
+        {
+          "name": "generation_runs_work_state_allowed",
+          "kind": "check",
+          "expression": "work_state IN ('queued','leased','submitted','reconciling','validating','accepted','failed','blocked','cancelled')"
+        },
+        {
+          "name": "generation_runs_revision_check",
+          "kind": "check",
+          "expression": "revision >= 0"
+        },
+        {
+          "name": "generation_runs_lease_generation_check",
+          "kind": "check",
+          "expression": "lease_generation >= 0 AND lease_generation <= 9007199254740991"
+        },
+        {
+          "name": "generation_runs_lease_complete",
+          "kind": "check",
+          "expression": "(lease_owner IS NULL) = (lease_expires_at IS NULL) AND (lease_owner IS NULL OR lease_owner ~ '^[A-Za-z0-9_.:-]{1,128}$')"
+        },
+        {
+          "name": "generation_runs_cancellation_request",
+          "kind": "check",
+          "expression": "num_nonnulls(cancellation_requested_at,cancellation_requested_by,cancellation_reason) IN (0,3) AND (cancellation_reason IS NULL OR cancellation_reason ~ '^[a-z][a-z0-9_.-]{0,79}$')"
+        },
+        {
+          "name": "generation_runs_cancelled_complete",
+          "kind": "check",
+          "expression": "(work_state='cancelled') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL OR contract_kind='legacy_fixture' OR cancellation_requested_at IS NOT NULL)"
+        },
+        {
+          "name": "generation_runs_output_digest_format",
+          "kind": "check",
+          "expression": "output_digest IS NULL OR output_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_runs_terminal_no_lease",
+          "kind": "check",
+          "expression": "work_state NOT IN ('accepted','failed','cancelled') OR lease_owner IS NULL"
+        },
+        {
+          "name": "generation_runs_acceptance_complete",
+          "kind": "check",
+          "expression": "(work_state='accepted') = (accepted_at IS NOT NULL) AND (work_state<>'accepted' OR output_digest IS NOT NULL)"
+        },
+        {
+          "name": "generation_runs_artifact_complete",
+          "kind": "check",
+          "expression": "(artifact_asset_id IS NULL) = (artifact_attached_at IS NULL) AND (artifact_asset_id IS NULL OR output_digest IS NOT NULL)"
+        },
+        {
+          "name": "generation_runs_finished_state",
+          "kind": "check",
+          "expression": "(finished_at IS NULL AND work_state NOT IN ('accepted','failed','cancelled')) OR (finished_at IS NOT NULL AND work_state IN ('accepted','failed','cancelled'))"
+        },
+        {
+          "name": "generation_runs_disposition_format",
+          "kind": "check",
+          "expression": "disposition_code IS NULL OR disposition_code ~ '^[a-z][a-z0-9_.-]{0,79}$'"
+        },
+        {
+          "name": "generation_runs_parent_not_self",
+          "kind": "check",
+          "expression": "parent_run_id IS NULL OR parent_run_id <> id"
+        },
+        {
+          "name": "generation_runs_parent_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "parent_run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
           ]
         }
       ]

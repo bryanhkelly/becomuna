@@ -185,8 +185,8 @@
       "spec": "work/AI-EXECUTION-FOUNDATION.md",
       "owner": "owner-dispatched WS-AI-EXECUTION-FOUNDATION implementing owner",
       "intake": "intake/ai-execution-foundation/README.md",
-      "note": "Typed jobs, Gloo/OpenAI routing and canonical dispatch bridge implemented in draft #142; canonical CI green at 278acb28. Pre-migration crash fixtures added at 143b5e71 with restricted CI pending. WS-00 allocation, durable migration, live providers and native readback remain open; not accepted.",
-      "evidence": "log/2026-12/2026-12-14-ai-execution-crash-windows.md"
+      "note": "0074 durable runs/attempts/dependencies/provider projection and typed restricted dispatch are implemented. Fresh/historical/catalog equivalence plus real worker race/restart tests pass on disposable PostgreSQL 18. Final same-revision CI, live providers and native readback remain open; primary/deployment are not complete.",
+      "evidence": "log/2026-12/2026-12-14-ai-execution-durability-0074.md"
     }
   ],
   "deferred": [

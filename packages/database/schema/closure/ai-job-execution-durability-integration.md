@@ -1,15 +1,17 @@
-# AI execution durability — unallocated model/compiler handoff
+# AI execution durability — 0074 implementation and verification
 
-Source baseline: `dcd2a8b8a37b0a2e4ef6adad25007dcc061d877e` (main with registered 0071 and 0072). Assignment: WS-AI-EXECUTION-FOUNDATION, draft PR #142. WS-00 owns migration allocation; 0073 remains reserved for other work. **No migration number is allocated by this handoff.**
+Source branch: `work/ws-ai-execution-foundation`, draft PR #142. The implementation is based on local revision `579a0018d3de9337bbc8117493f261fb98e27286`, reconciled with main `b167bea19c2138c1504378536ce08bcf4125d51d` and registered predecessor 0073. WS-00 allocated migration **0074** with slug `ai-job-execution-durability` in issue #119 comment `7711672828`.
 
-The detailed behavioral authority is `docs/development/log/2026-12/2026-12-14-ai-execution-durability-plan.md`. This directory now contains an executable logical-model delta and fresh-compiler rehearsal only. It does not contain or activate the restricted commands, runtime worker, provider connection or native import path.
+The behavioral authority is `docs/development/log/2026-12/2026-12-14-ai-execution-durability-plan.md`. This record supersedes the earlier unallocated compiler-handoff status. It describes disposable implementation evidence only; it is not primary, deployment, live-provider or independent acceptance.
 
-## Candidate artifacts
+## Canonical artifacts
 
-- `ai-job-execution-durability-model-delta.json`: complete desired definitions for four new tables and three extended tables, with existing model prefixes preserved.
-- `stage_ai_execution_durability.py`: builds/reconciles the delta and compiles it in a new staging directory outside the repository. It never writes the canonical logical model, generated schema, forward migration or manifest.
-- `test_ai_execution_durability_delta.py`: six static tests for scope, prefix preservation, tenant identities, forbidden check subqueries, composite-FK targets, fencing and native artifact idempotency.
-- `verify_ai_execution_durability_fresh.py`: psql-backed comparison of all affected columns, named constraints and partial unique indexes, plus direct table-privilege assertions for application and worker roles.
+- `packages/database/model/logical-model.json` and generated `schema.sql` contain the final model and restricted commands.
+- `forward/0074-ai-job-execution-durability.sql` and `migrations/0074-ai-job-execution-durability.sql` contain the forward artifact and standard predecessor/checksum wrapper.
+- `scenarios/ai_job_execution_durability.sql` executes the restricted lifecycle, denial, crash, dependency, capacity, artifact and settlement matrix.
+- `closure/ai-job-execution-durability-model-delta.json`, `stage_ai_execution_durability.py` and `test_ai_execution_durability_delta.py` retain the bounded model/compiler checks.
+- `apps/api/src/modules/ai/durable-generation-dispatch.ts` and `durable-generation-dispatch-repository.ts` connect the typed gateway to the restricted application/worker commands.
+- `apps/api/tests/integration/ai-execution-durable-runtime.test.ts` uses real application and worker connections for competing-worker and restart evidence.
 
 New tables:
 
@@ -20,43 +22,69 @@ New tables:
 
 Extended tables:
 
-- `generation_executions`: nine columns for run/reroute identity and immutable route evidence.
-- `provider_connections`: four nullable generation capacity/policy columns, a tenant-composite unique key, and `gloo`/`openai` allowed as inactive configuration possibilities.
-- `production_candidates`: nullable `attempt_id` plus exact attempt/execution/organization lineage and partial artifact idempotency.
+- `generation_executions`: required run identity, reroute linkage and immutable provider/model/route evidence. The historical artifact adds run identity nullable, creates one explicit `legacy_fixture` run per existing execution, backfills and only then enforces the final constraints.
+- `provider_connections`: generation policy/capacity columns and inactive `gloo`/`openai` configuration possibilities. No credential or connection is created by the migration.
+- `production_candidates`: nullable exact attempt lineage and partial artifact idempotency. Historical authored/legacy candidates remain unchanged.
 
-The final model makes `generation_executions.run_id` required. The historical forward migration must add it nullable, backfill one explicit `legacy_fixture` run per existing execution, and only then enforce the final constraints. It must not infer typed job definitions, attempts, provider evidence, artifact assets, settlement or publication.
+## Restricted commands and runtime boundary
 
-## Fresh-compiler rehearsal
+All new tables deny direct PUBLIC, application and worker table access. `SECURITY DEFINER` commands use fixed search paths, explicit organization/fence/revision checks and safe domain events. Legacy 0066 claim/receipt/settlement functions are guarded to their synthetic fixture path and cannot bypass typed run fencing.
 
-From the repository root:
+The TypeScript durable store integrates admission, exact-operation claim, begin, renewal, receipt, uncertainty and acceptance. Claim scopes the existing four-argument `claim_generation_run` command to one admitted operation; its three-argument queue polling signature remains available. The provider registry uses `read_generation_provider_models`, which returns canonical policy/model data and a credential-presence boolean but no credential reference.
+
+Reroute, cancellation, settlement, artifact attachment and expiry/reconciliation are implemented and tested as restricted database commands. They are not all exposed as high-level TypeScript durable-store methods, and no deployed worker or recovery daemon is claimed.
+
+## Current verification
+
+All database checks used only workspace-owned disposable databases on isolated PostgreSQL 18.7 at `127.0.0.1:59564`.
+
+From the repository root unless noted:
 
 ```bash
-python packages/database/schema/closure/stage_ai_execution_durability.py --write-delta
-python packages/database/schema/closure/test_ai_execution_durability_delta.py
-python packages/database/schema/closure/stage_ai_execution_durability.py /path/to/new/staging-directory
+python ../verify_ai_execution_upgrade.py
+# historical_0074_upgrade=passed
+# duplicate_0074_application=refused
+
+python -m unittest packages/database/schema/closure/test_ai_execution_durability_delta.py
+# Ran 7 tests; OK
+
+npm run db:verify
+# schema matches logical-model.json (4ecc9f338d33)
+
+PATH="$PWD/../ai-execution-durability-pg18/bin:$PATH" \
+PGHOST=127.0.0.1 PGPORT=59564 PGUSER=postgres \
+BECOMUNA_DISPOSABLE=1 BECOMUNA_DATABASE=becomuna_test_ai_verify \
+python packages/database/schema/verify_schema.py
+# Fresh installation, historical upgrade, and compiled catalog match.
+
+PATH="$PWD/../ai-execution-durability-pg18/bin:$PATH" \
+BECOMUNA_ADMIN_URL="postgresql://postgres@127.0.0.1:59564/postgres" \
+node scripts/verify-migration-equivalence.mjs
+# passed
 ```
 
-Observed on the source baseline:
+The compiled schema has 53,312 lines. Model SHA-256 is `4ecc9f338d337d8aa5a5256c4e27482fc12f20c5af7a8952760dcd400f27a264`; forward SHA-256 is `84cf3b076958e6c9125326cd0042f606a62506f5821cb4eb142b40ce5a9dbbd1`. Canonical catalog verification observed 442 tables, 3,608 columns, 90 partial unique indexes, 135 triggers and 38 RLS-enabled tables. `production_ready=false` is a verification disposition, not a failed catalog comparison.
 
-- Static tests: **6 passed, 0 failed**.
-- Canonical compiler: wrote a 51,190-line staged schema and `--check` matched the staged logical model.
-- Fresh execution: the complete staged schema applied with `ON_ERROR_STOP=1` on an isolated, workspace-owned PostgreSQL 18.7 cluster; 449 user tables were present and the server was stopped afterward.
-- Fresh model-to-catalog verification: **7 affected tables, 149 columns, 101 named constraints and 2 partial unique indexes** matched the delta. Direct SELECT/INSERT/UPDATE/DELETE privileges on all four new tables were absent for `becomuna_app` and `becomuna_generation_worker`.
-- Staged model SHA-256: `0b8e07ee119155cea101e43a855caa9803b9babf707c25f17dff2b181f25466e`.
-- Staged generated-schema SHA-256: `c9fb31eeaaf6531cd40ef9505a3f04f6450d57021f5c87221c54cb01031193e8`.
-- Canonical model, schema, forward migrations and manifest were not modified by the rehearsal.
+The fresh combined scenario applied `schema.sql`, `core.sql`, `knowledge_generation_dispatch.sql`, `knowledge_production.sql` and `ai_job_execution_durability.sql` with `ON_ERROR_STOP=1`. Knowledge production isolation/lineage/rights/immutability and the full durability scenario passed.
 
-The compiler exposed an initial candidate defect: PostgreSQL does not permit subqueries in CHECK constraints. The candidate now uses structural array-shape/containment checks only. Duplicate-free array entries and per-entry model/profile/region formats must be validated by the trusted provider-configuration command and its regression tests; no such command is claimed implemented here.
+API verification:
 
-Fresh compiled-schema execution and the bounded model-to-fresh-catalog comparison are now complete. **Historical upgrade, fresh-versus-upgraded full catalog/RLS/function/ACL equivalence and restricted-role command acceptance remain unexecuted.** The fresh catalog check does not claim that the future migration supplies the required RLS, restricted commands or operational behavior.
+```bash
+npm run typecheck --workspace @becomuna/api
+# passed
 
-## Integration after WS-00 allocation
+PATH="$PWD/../ai-execution-durability-pg18/bin:$PATH" \
+BECOMUNA_ADMIN_URL="postgresql://postgres@127.0.0.1:59564/postgres" \
+BECOMUNA_DISPOSABLE=1 \
+npx tsx --test --test-concurrency=1 --test-force-exit \
+  apps/api/tests/integration/knowledge-generation-dispatch.test.ts \
+  apps/api/tests/integration/ai-execution-crash-windows.test.ts \
+  apps/api/tests/integration/ai-execution-durable-runtime.test.ts
+# 8 tests; 8 passed; 0 failed
+```
 
-1. Refresh main and reconcile every existing-table prefix and the registered predecessor. Do not promote hashes from this rehearsal if the base advances.
-2. Add the desired model definitions to the canonical logical model and compile `schema.sql` using `compile_schema.py`; never hand-edit generated output.
-3. Author the allocated forward artifact with guarded fresh/upgrade structure, transactional legacy backfill, all restricted commands, RLS and least-privilege ACLs. Use the standard predecessor/checksum wrapper.
-4. Preserve frozen 0066, 0067 and 0071. Guard legacy claim/receipt/settlement functions so they cannot bypass typed run fencing.
-5. Update schema verification’s private-evidence/trigger expectations and add the restricted scenario plus CR/BG/SC tests from the durability plan.
-6. Verify fresh install and historical upgrade on approved disposable PostgreSQL 18, compare columns/constraints/indexes/functions/ACLs, and run both canonical CI jobs on the same proposed head.
+The typed runtime test proves that the canonical provider projection does not expose its credential reference; two real workers produce one provider invocation and one accepted attempt; an unrelated admitted run remains queued with zero attempts; provider/model/price/usage evidence is read back exactly; uncertainty survives worker restart and denies blind retry; and a persisted receipt survives another restart without a second claim before fenced acceptance. The final synthetic owner-budget readback is `reserved_micros=40`, `committed_micros=0`.
 
-Provider configuration remains owner-controlled. Adding `gloo` or `openai` to a check constraint does not create a connection, register credentials, reserve budget, activate a worker or authorize external egress. Primary migration, live calls, deployment and merge require their separate approvals.
+## Acceptance limits
+
+No paid/live provider request, copyrighted/private source transmission, secret transfer, primary `becomuna_v1` application, deployment, worker activation or external egress occurred. There is no independent reviewer acceptance in this record. Live provider substitution, native lesson readback, deployed activation and same-revision canonical CI remain explicit gates. Primary migration or merge is permissible only under the owner's conditional authorization after all mandatory local and same-revision CI gates pass.

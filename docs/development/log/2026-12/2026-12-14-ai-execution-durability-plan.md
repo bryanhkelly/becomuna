@@ -4,11 +4,11 @@
 
 ### Status and authorization
 
-The owner approved the required durability work and explicitly authorized necessary tables and columns: “ok. but if we need tables or columns do it. do this the right way.” This authorizes the canonical design and, after WS-00 allocation, its scoped implementation. It does not allocate a migration identifier or authorize primary application, deployment, worker activation, live paid provider calls, secret transfer, merge or PR closure.
+The owner approved the required durability work and explicitly authorized necessary tables and columns: “ok. but if we need tables or columns do it. do this the right way.” This authorized the canonical design and scoped implementation after WS-00 allocation. A later owner instruction conditionally authorized migration, merge and continuation only after complete acceptance; primary application, deployment, worker activation, live paid provider calls and secret transfer remain distinct recorded actions.
 
-This plan refreshes the allocation request at branch head `a10f6446d46036c22ebbc9b738bad7fa18bc6200`. Main is `89ad139aa6838851008db037e7d91dbaacf631ae`, whose manifest ends at 0070. Coordination issue #119 now reserves 0071 for curriculum marketplace, 0072 for API reconciliation and 0073 for personal calendar operations. **No migration identifier is allocated here.** The proposed slug remains `ai-job-execution-durability`; WS-00 must assign the actual identifier from then-current main and the reserved ledger.
+This plan was originally prepared at branch head `a10f6446d46036c22ebbc9b738bad7fa18bc6200`, when main was `89ad139aa6838851008db037e7d91dbaacf631ae` and no identifier had been allocated. WS-00 subsequently allocated **0074-ai-job-execution-durability** in issue #119 comment `7711672828`. The implementation is reconciled through registered predecessor 0073 at main `b167bea19c2138c1504378536ce08bcf4125d51d`; local implementation base is `579a0018d3de9337bbc8117493f261fb98e27286`.
 
-Frozen 0066 and 0067 remain unchanged. No generated artifact may be hand-edited. Primary `becomuna_v1`, production roles, provider activation and external egress remain separate gates.
+Frozen 0066, 0067 and 0071–0073 remain unchanged. No generated artifact was hand-edited. Primary `becomuna_v1`, production roles, provider activation and external egress remain separately recorded gates. Current implementation and disposable verification are recorded in the [0074 integration record](../../../../packages/database/schema/closure/ai-job-execution-durability-integration.md).
 
 ## Design decision
 
@@ -236,21 +236,23 @@ On approved disposable PostgreSQL 18 targets:
 
 No successful disposable result is evidence of primary application, live provider quality/availability, deployed worker activation or native production release.
 
-### Preallocation model rehearsal
+### Historical preallocation model rehearsal
 
-The [unallocated model/compiler handoff](../../../../packages/database/schema/closure/ai-job-execution-durability-integration.md) now contains the complete desired definitions for four new tables and three extended tables. At reconciled main `dcd2a8b8a37b0a2e4ef6adad25007dcc061d877e` (registered 0071 and 0072), six static delta tests passed and the canonical compiler generated and checked a 51,190-line staged schema. The staged model/schema SHA-256 values are `0b8e07ee119155cea101e43a855caa9803b9babf707c25f17dff2b181f25466e` and `c9fb31eeaaf6531cd40ef9505a3f04f6450d57021f5c87221c54cb01031193e8`. The complete staged schema also applied with `ON_ERROR_STOP=1` on an isolated PostgreSQL 18.7 cluster. A psql-backed verifier matched all seven affected table definitions (149 columns), 101 named constraints and two partial unique indexes, and found no direct application/worker SELECT/INSERT/UPDATE/DELETE privileges on the four new tables. Historical upgrade, fresh-versus-upgraded full catalog/RLS/function/ACL equivalence and restricted-role command acceptance remain unexecuted; no migration allocation or primary application is claimed.
+The [0074 implementation and verification record](../../../../packages/database/schema/closure/ai-job-execution-durability-integration.md) supersedes the allocation status while retaining this rehearsal history. At reconciled main `dcd2a8b8a37b0a2e4ef6adad25007dcc061d877e` (registered 0071 and 0072), six static delta tests passed and the canonical compiler generated and checked a 51,190-line staged schema. The staged model/schema SHA-256 values were `0b8e07ee119155cea101e43a855caa9803b9babf707c25f17dff2b181f25466e` and `c9fb31eeaaf6531cd40ef9505a3f04f6450d57021f5c87221c54cb01031193e8`. The complete staged schema applied with `ON_ERROR_STOP=1` on isolated PostgreSQL 18.7, and the bounded verifier matched seven affected table definitions, 149 columns, 101 named constraints and two partial unique indexes with no direct application/worker privileges on the four new tables. Those were preallocation results only.
+
+After allocation, the final canonical implementation passed seven static tests, fresh install, historical upgrade, duplicate-application refusal, full catalog/RLS/function/ACL equivalence, the restricted scenario and real typed worker race/restart tests. The final model hash is `4ecc9f338d337d8aa5a5256c4e27482fc12f20c5af7a8952760dcd400f27a264`; do not promote the historical staged hashes.
 
 ## Remaining work
 
-### Implementation sequence and open gate
+### Current implementation and remaining acceptance
 
-1. WS-00 allocates one identifier and reviews the run/execution/attempt and provider-model boundaries above.
-2. Reconcile current main and implement the canonical model/compiler artifacts without modifying frozen 0066/0067.
-3. Extend the existing dispatch repository/gateway and provider-registry projection; preserve both registered job definitions and unchanged consumer semantics.
-4. Add restricted lifecycle, crash, capacity, dependency, provenance and native-import tests; execute fresh/upgrade/catalog verification.
-5. Update `docs/engineering/AI-EXECUTION.md`, the affected capability/scenario authorities and the development log with exact evidence and remaining live/native blockers.
+1. **Complete:** WS-00 allocated 0074; the model, guarded forward migration/wrapper, generated schema, manifest, provider projection and restricted commands are implemented without modifying frozen predecessors.
+2. **Complete:** The existing typed gateway and provider registry retain both consumer contracts. The durable TypeScript path covers admission, exact-operation claim/begin/renew, receipt, uncertainty and machine acceptance; the legacy path remains compatible.
+3. **Complete on disposable PostgreSQL 18.7:** restricted lifecycle/crash/capacity/dependency/provenance/native-lineage SQL scenarios, historical upgrade, fresh/compiled/upgraded catalog equivalence, and competing real-worker/restart integration tests.
+4. **Still required for integration:** final full local checks, exact proposed revision, and both `verify` and `browser-regression` jobs on that same revision. Any failure must be recorded rather than hidden by test selection.
+5. **Still separate activation/product gates:** live Gloo/OpenAI credentials/budget/destination/egress and paid calls, actual native lesson readback, primary application, deployment and worker activation. Reroute, cancellation, settlement, attachment and recovery remain SQL commands unless and until high-level TypeScript APIs are explicitly added and tested.
 
-The immediate next shared action is WS-00 allocation. Live Gloo/OpenAI credentials/budget/egress, primary migration, deployment, worker activation and merge still require their separate explicit approvals.
+The immediate integration action is to finish same-revision acceptance. Only then may the owner's conditional “migrate, merge and continue” authorization be evaluated. Disposable synthetic success is not live-provider, production, deployment or independent-review evidence.
 
 ## References
 

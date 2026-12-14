@@ -4,6 +4,11 @@ import {
   type GenerationDispatchStore,
 } from './generation-dispatch.js';
 import {
+  dispatchDurableGeneration,
+  prepareDurableGenerationAdmission,
+  type DurableGenerationDispatchStore,
+} from './durable-generation-dispatch.js';
+import {
   AiJobError,
   assertVerifiedAuthority,
   parseAiJobSubmission,
@@ -29,6 +34,7 @@ export interface AiJobExecutionEnvironment {
   providers: AiProviderRegistry;
   policy: Readonly<AiRoutingPolicy>;
   dispatchStore: GenerationDispatchStore;
+  durableStore?: DurableGenerationDispatchStore;
   now?: () => number;
 }
 
@@ -40,6 +46,7 @@ export interface AiJobAdmission {
   route: AiRouteDecision;
   prepared: AiPreparedJob;
   operationKey: string;
+  durable?: { runId: string; executionId: string };
 }
 
 export interface AiJobRouteEvidence {
@@ -61,6 +68,12 @@ export interface AiJobResult<Output = unknown> {
   operationKey: string;
   requestDigest: string;
   artifactDigest: string;
+  durable?: {
+    runId: string;
+    executionId: string;
+    attemptId: string;
+    leaseGeneration: number;
+  };
   route: AiJobRouteEvidence;
   provenance: {
     provider: string;
@@ -141,16 +154,22 @@ export async function prepareAiJobAdmission(
   ) {
     throw new AiJobError('job_preparation_denied');
   }
-  return {
+  const operationKey =
+    internal.operationKey ??
+    operationIdentity(submission, authority, prepared.requestDigest);
+  const admitted = {
     submission,
     authority,
     definition,
     route,
     prepared,
-    operationKey:
-      internal.operationKey ??
-      operationIdentity(submission, authority, prepared.requestDigest),
+    operationKey,
   };
+  if (!environment.durableStore) return admitted;
+  const durable = await environment.durableStore.admit(
+    prepareDurableGenerationAdmission(admitted),
+  );
+  return { ...admitted, durable };
 }
 
 /** Executes an existing durable reservation. The pinned route is rechecked first. */
@@ -179,58 +198,137 @@ export async function executeAdmittedAiJob<Output = unknown>(
   let completion: AiCompletion | undefined;
   let durationMs = 0;
   let reservedMicros = 0;
-  const receipt = await dispatchGeneration(
-    environment.dispatchStore,
-    operationKey,
-    prepared.requestDigest,
-    async (claim) => {
-      reservedMicros = claim.reservedMicros;
-      if (claim.configurationRevision !== provider.configurationRevision)
-        throw new AiJobError('route_configuration_mismatch');
-      completion = await provider.adapter.execute({
-        job: {
-          type: definition.type,
-          version: definition.version,
-          ownerDomain: definition.ownerDomain,
-        },
-        execution: {
-          mode: definition.requirements.executionMode,
-          operationKey,
-          requestDigest: prepared.requestDigest,
-          attempt,
-        },
-        requirements: definition.requirements,
-        route: {
-          providerId: provider.providerId,
-          connectionId: provider.connectionId,
-          accountId: provider.accountId,
-          requestedModel: provider.model,
-          configurationRevision: provider.configurationRevision,
-        },
-        request: prepared.request,
-      });
-      if (completion.provider !== provider.providerId)
-        throw new AiJobError('provider_identity_mismatch');
-      if (!provider.acceptedActualModels.includes(completion.model))
-        throw new AiJobError('model_mismatch');
-      try {
-        output = await prepared.validate(completion.text);
-      } catch {
-        throw new AiJobError('output_validation_failed');
-      }
-      durationMs = (environment.now ?? Date.now)() - started;
-      return {
+  const invokeProvider = async (
+    claim: { reservedMicros: number; configurationRevision: string },
+    providerAttempt: number,
+  ) => {
+    reservedMicros = claim.reservedMicros;
+    if (claim.configurationRevision !== provider.configurationRevision)
+      throw new AiJobError('route_configuration_mismatch');
+    completion = await provider.adapter.execute({
+      job: {
+        type: definition.type,
+        version: definition.version,
+        ownerDomain: definition.ownerDomain,
+      },
+      execution: {
+        mode: definition.requirements.executionMode,
         operationKey,
         requestDigest: prepared.requestDigest,
+        attempt: providerAttempt,
+      },
+      requirements: definition.requirements,
+      route: {
+        providerId: provider.providerId,
+        connectionId: provider.connectionId,
+        accountId: provider.accountId,
+        requestedModel: provider.model,
         configurationRevision: provider.configurationRevision,
-        artifactDigest: semanticDigest(
-          'ai-job-output/v1',
-          [prepared.requestDigest],
-          { text: completion.text },
-        ),
-      };
-    },
-  );
+      },
+      request: prepared.request,
+    });
+    if (completion.provider !== provider.providerId)
+      throw new AiJobError('provider_identity_mismatch');
+    if (!provider.acceptedActualModels.includes(completion.model))
+      throw new AiJobError('model_mismatch');
+    try {
+      output = await prepared.validate(completion.text);
+    } catch {
+      throw new AiJobError('output_validation_failed');
+    }
+    durationMs = (environment.now ?? Date.now)() - started;
+    return {
+      operationKey,
+      requestDigest: prepared.requestDigest,
+      configurationRevision: provider.configurationRevision,
+      artifactDigest: semanticDigest(
+        'ai-job-output/v1',
+        [prepared.requestDigest],
+        { text: completion.text },
+      ),
+    };
+  };
+  let artifactDigest: string;
+  let durableEvidence:
+    | {
+        runId: string;
+        executionId: string;
+        attemptId: string;
+        leaseGeneration: number;
+      }
+    | undefined;
+  if (environment.durableStore) {
+    if (internal.attempt !== undefined || !admission.durable)
+      throw new AiJobError('invalid_submission');
+    const priceRevision = provider.priceRevision;
+    if (!priceRevision) throw new AiJobError('route_configuration_mismatch');
+    const executed = await dispatchDurableGeneration(
+      environment.durableStore,
+      operationKey,
+      prepared.requestDigest,
+      async (claim) => {
+        if (
+          claim.runId !== admission.durable?.runId ||
+          claim.executionId !== admission.durable.executionId ||
+          claim.providerId !== provider.providerId ||
+          claim.connectionId !== provider.connectionId ||
+          claim.accountId !== provider.accountId ||
+          claim.requestedModel !== provider.model ||
+          claim.adapterVersion !== provider.adapterVersion ||
+          claim.destination !== provider.destination ||
+          claim.jobType !== definition.type ||
+          claim.jobVersion !== definition.version ||
+          claim.contractDigest !== definition.definitionDigest ||
+          claim.outputProfile !== definition.requirements.outputProfile ||
+          claim.executionMode !== definition.requirements.executionMode
+        ) {
+          throw new AiJobError('route_configuration_mismatch');
+        }
+        const base = await invokeProvider(claim, claim.attemptNumber - 1);
+        const current = completion;
+        if (!current) throw new AiJobError('output_validation_failed');
+        return {
+          ...base,
+          validationDigest: semanticDigest(
+            'ai-job-validation/v1',
+            [definition.definitionDigest, base.artifactDigest],
+            {
+              jobType: definition.type,
+              jobVersion: definition.version,
+              requestDigest: prepared.requestDigest,
+              outputProfile: definition.requirements.outputProfile,
+            },
+          ),
+          providerReference: current.reference,
+          actualModel: current.model,
+          priceRevision,
+          usage: current.usage
+            ? {
+                status: 'actual',
+                inputTokens: current.usage.inputTokens,
+                outputTokens: current.usage.outputTokens,
+                totalTokens: current.usage.totalTokens,
+              }
+            : { status: 'unknown' },
+        };
+      },
+    );
+    artifactDigest = executed.receipt.artifactDigest;
+    durableEvidence = {
+      runId: executed.claim.runId,
+      executionId: executed.claim.executionId,
+      attemptId: executed.claim.attemptId,
+      leaseGeneration: executed.claim.leaseGeneration,
+    };
+  } else {
+    const receipt = await dispatchGeneration(
+      environment.dispatchStore,
+      operationKey,
+      prepared.requestDigest,
+      (claim) => invokeProvider(claim, attempt),
+    );
+    artifactDigest = receipt.artifactDigest;
+  }
   if (!completion) throw new AiJobError('output_validation_failed');
   const evidence = {
     provider: completion.provider,
@@ -249,7 +347,8 @@ export async function executeAdmittedAiJob<Output = unknown>(
     output: output as Output,
     operationKey,
     requestDigest: prepared.requestDigest,
-    artifactDigest: receipt.artifactDigest,
+    artifactDigest,
+    ...(durableEvidence ? { durable: durableEvidence } : {}),
     route: {
       selected: {
         providerId: provider.providerId,

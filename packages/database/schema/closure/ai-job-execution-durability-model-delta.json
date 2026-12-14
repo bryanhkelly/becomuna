@@ -1,6 +1,7 @@
 {
-  "base": "dcd2a8b8a37b0a2e4ef6adad25007dcc061d877e",
-  "status": "unallocated_model_delta",
+  "base": "a601db1db4abcac6b10bc0ae12dd48676468c5ff",
+  "status": "allocated_model_delta",
+  "migration": "0074-ai-job-execution-durability",
   "tables": {
     "generation_execution_attempts": {
       "domain": "01 Foundation",
@@ -230,7 +231,7 @@
         {
           "name": "generation_execution_attempts_route_format",
           "kind": "check",
-          "expression": "provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$' AND length(requested_model) BETWEEN 1 AND 200 AND adapter_version ~ '^[A-Za-z0-9_.-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+          "expression": "provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$' AND length(requested_model) BETWEEN 1 AND 200 AND adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
         },
         {
           "name": "generation_execution_attempts_provider_reference_format",
@@ -604,7 +605,7 @@
         {
           "name": "generation_executions_adapter_revision_format",
           "kind": "check",
-          "expression": "adapter_version IS NULL OR adapter_version ~ '^[A-Za-z0-9_.-]{1,80}$'"
+          "expression": "adapter_version IS NULL OR adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$'"
         },
         {
           "name": "generation_executions_route_policy_format",
@@ -810,7 +811,7 @@
         {
           "name": "generation_provider_models_revision_format",
           "kind": "check",
-          "expression": "adapter_version ~ '^[A-Za-z0-9_.-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$' AND price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+          "expression": "adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$' AND price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
         },
         {
           "name": "generation_provider_models_capability_allowed",
@@ -1038,6 +1039,31 @@
           "nullable": true
         },
         {
+          "name": "output_profile",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "maximum_output_tokens",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "minimum_context_characters",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "organization_concurrency_limit",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "organization_backlog_limit",
+          "type": "integer",
+          "nullable": true
+        },
+        {
           "name": "execution_mode",
           "type": "text",
           "nullable": false,
@@ -1202,7 +1228,7 @@
         {
           "name": "generation_runs_typed_contract_complete",
           "kind": "check",
-          "expression": "(contract_kind='typed' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision)=6) OR (contract_kind='legacy_fixture' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision)=0)"
+          "expression": "(contract_kind='typed' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=11) OR (contract_kind='legacy_fixture' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=0)"
         },
         {
           "name": "generation_runs_job_type_format",
@@ -1233,6 +1259,16 @@
           "name": "generation_runs_policy_revision_format",
           "kind": "check",
           "expression": "policy_revision IS NULL OR policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_runs_output_profile_allowed",
+          "kind": "check",
+          "expression": "output_profile IS NULL OR output_profile IN ('knowledge/v1','instruction-spec/v1')"
+        },
+        {
+          "name": "generation_runs_typed_limits",
+          "kind": "check",
+          "expression": "(maximum_output_tokens IS NULL OR maximum_output_tokens BETWEEN 1 AND 1000000) AND (minimum_context_characters IS NULL OR minimum_context_characters BETWEEN 1 AND 100000000) AND (organization_concurrency_limit IS NULL OR organization_concurrency_limit BETWEEN 1 AND 10000) AND (organization_backlog_limit IS NULL OR organization_backlog_limit BETWEEN 1 AND 1000000)"
         },
         {
           "name": "generation_runs_execution_mode_allowed",
@@ -1287,7 +1323,7 @@
         {
           "name": "generation_runs_cancelled_complete",
           "kind": "check",
-          "expression": "(work_state='cancelled') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL OR cancellation_requested_at IS NOT NULL)"
+          "expression": "(work_state='cancelled') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL OR contract_kind='legacy_fixture' OR cancellation_requested_at IS NOT NULL)"
         },
         {
           "name": "generation_runs_output_digest_format",
@@ -1295,9 +1331,14 @@
           "expression": "output_digest IS NULL OR output_digest ~ '^[a-f0-9]{64}$'"
         },
         {
+          "name": "generation_runs_terminal_no_lease",
+          "kind": "check",
+          "expression": "work_state NOT IN ('accepted','failed','cancelled') OR lease_owner IS NULL"
+        },
+        {
           "name": "generation_runs_acceptance_complete",
           "kind": "check",
-          "expression": "(work_state='accepted') = (accepted_at IS NOT NULL) AND num_nonnulls(output_digest,accepted_at) IN (0,2)"
+          "expression": "(work_state='accepted') = (accepted_at IS NOT NULL) AND (work_state<>'accepted' OR output_digest IS NOT NULL)"
         },
         {
           "name": "generation_runs_artifact_complete",

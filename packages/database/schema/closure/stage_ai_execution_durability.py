@@ -25,6 +25,7 @@ DELTA_PATH = CLOSURE / "ai-job-execution-durability-model-delta.json"
 DIGEST = "^[a-f0-9]{64}$"
 SAFE_CODE = "^[a-z][a-z0-9_.-]{0,79}$"
 REVISION = "^[A-Za-z0-9_.-]{1,80}$"
+ADAPTER_REVISION = "^[A-Za-z0-9_./-]{1,80}$"
 
 
 def column(name: str, kind: str, nullable: bool = False, **extra):
@@ -78,6 +79,11 @@ def generation_runs():
         "contract_digest",
         "authorization_digest",
         "policy_revision",
+        "output_profile",
+        "maximum_output_tokens",
+        "minimum_context_characters",
+        "organization_concurrency_limit",
+        "organization_backlog_limit",
     ]
     table = new_table(
         "generation_runs",
@@ -95,6 +101,11 @@ def generation_runs():
             column("contract_digest", "text", True),
             column("authorization_digest", "text", True),
             column("policy_revision", "text", True),
+            column("output_profile", "text", True),
+            column("maximum_output_tokens", "integer", True),
+            column("minimum_context_characters", "integer", True),
+            column("organization_concurrency_limit", "integer", True),
+            column("organization_backlog_limit", "integer", True),
             column(
                 "execution_mode",
                 "text",
@@ -162,7 +173,7 @@ def generation_runs():
         check("generation_runs_contract_kind_allowed", "contract_kind IN ('typed','legacy_fixture')"),
         check(
             "generation_runs_typed_contract_complete",
-            f"(contract_kind='typed' AND num_nonnulls({typed})=6) OR "
+            f"(contract_kind='typed' AND num_nonnulls({typed})={len(typed_fields)}) OR "
             f"(contract_kind='legacy_fixture' AND num_nonnulls({typed})=0)",
         ),
         check("generation_runs_job_type_format", "job_type IS NULL OR job_type ~ '^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)+$'"),
@@ -171,6 +182,8 @@ def generation_runs():
         check("generation_runs_contract_digest_format", f"contract_digest IS NULL OR contract_digest ~ '{DIGEST}'"),
         check("generation_runs_authorization_digest_format", f"authorization_digest IS NULL OR authorization_digest ~ '{DIGEST}'"),
         check("generation_runs_policy_revision_format", f"policy_revision IS NULL OR policy_revision ~ '{REVISION}'"),
+        check("generation_runs_output_profile_allowed", "output_profile IS NULL OR output_profile IN ('knowledge/v1','instruction-spec/v1')"),
+        check("generation_runs_typed_limits", "(maximum_output_tokens IS NULL OR maximum_output_tokens BETWEEN 1 AND 1000000) AND (minimum_context_characters IS NULL OR minimum_context_characters BETWEEN 1 AND 100000000) AND (organization_concurrency_limit IS NULL OR organization_concurrency_limit BETWEEN 1 AND 10000) AND (organization_backlog_limit IS NULL OR organization_backlog_limit BETWEEN 1 AND 1000000)"),
         check("generation_runs_execution_mode_allowed", "execution_mode IN ('synchronous','asynchronous','streaming')"),
         check("generation_runs_lane_allowed", "lane IN ('interactive','immediate','standard','background','batch','media','restricted','evaluation')"),
         check("generation_runs_priority_check", "priority BETWEEN -1000 AND 1000"),
@@ -181,9 +194,10 @@ def generation_runs():
         check("generation_runs_lease_generation_check", "lease_generation >= 0 AND lease_generation <= 9007199254740991"),
         check("generation_runs_lease_complete", "(lease_owner IS NULL) = (lease_expires_at IS NULL) AND (lease_owner IS NULL OR lease_owner ~ '^[A-Za-z0-9_.:-]{1,128}$')"),
         check("generation_runs_cancellation_request", "num_nonnulls(cancellation_requested_at,cancellation_requested_by,cancellation_reason) IN (0,3) AND (cancellation_reason IS NULL OR cancellation_reason ~ '" + SAFE_CODE + "')"),
-        check("generation_runs_cancelled_complete", "(work_state='cancelled') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL OR cancellation_requested_at IS NOT NULL)"),
+        check("generation_runs_cancelled_complete", "(work_state='cancelled') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL OR contract_kind='legacy_fixture' OR cancellation_requested_at IS NOT NULL)"),
         check("generation_runs_output_digest_format", f"output_digest IS NULL OR output_digest ~ '{DIGEST}'"),
-        check("generation_runs_acceptance_complete", "(work_state='accepted') = (accepted_at IS NOT NULL) AND num_nonnulls(output_digest,accepted_at) IN (0,2)"),
+        check("generation_runs_terminal_no_lease", "work_state NOT IN ('accepted','failed','cancelled') OR lease_owner IS NULL"),
+        check("generation_runs_acceptance_complete", "(work_state='accepted') = (accepted_at IS NOT NULL) AND (work_state<>'accepted' OR output_digest IS NOT NULL)"),
         check("generation_runs_artifact_complete", "(artifact_asset_id IS NULL) = (artifact_attached_at IS NULL) AND (artifact_asset_id IS NULL OR output_digest IS NOT NULL)"),
         check("generation_runs_finished_state", "(finished_at IS NULL AND work_state NOT IN ('accepted','failed','cancelled')) OR (finished_at IS NOT NULL AND work_state IN ('accepted','failed','cancelled'))"),
         check("generation_runs_disposition_format", f"disposition_code IS NULL OR disposition_code ~ '{SAFE_CODE}'"),
@@ -260,7 +274,7 @@ def generation_execution_attempts():
         check("generation_execution_attempts_lease_order", "lease_expires_at > started_at AND (ended_at IS NULL OR ended_at >= started_at)"),
         check("generation_execution_attempts_state_allowed", "state IN ('claimed','submitted','reconciling','receipted','accepted','failed','cancelled','superseded')"),
         check("generation_execution_attempts_failure_format", f"failure_code IS NULL OR failure_code ~ '{SAFE_CODE}'"),
-        check("generation_execution_attempts_route_format", f"provider_id ~ '^[a-z][a-z0-9_.-]{{0,79}}$' AND length(requested_model) BETWEEN 1 AND 200 AND adapter_version ~ '{REVISION}' AND configuration_revision ~ '{REVISION}'"),
+        check("generation_execution_attempts_route_format", f"provider_id ~ '^[a-z][a-z0-9_.-]{{0,79}}$' AND length(requested_model) BETWEEN 1 AND 200 AND adapter_version ~ '{ADAPTER_REVISION}' AND configuration_revision ~ '{REVISION}'"),
         check("generation_execution_attempts_provider_reference_format", "provider_reference IS NULL OR length(provider_reference) BETWEEN 1 AND 500"),
         check("generation_execution_attempts_actual_model_format", "actual_model IS NULL OR length(actual_model) BETWEEN 1 AND 200"),
         check("generation_execution_attempts_price_revision_format", f"price_revision IS NULL OR price_revision ~ '{REVISION}'"),
@@ -360,7 +374,7 @@ def generation_provider_models():
     table["structured_constraints"] = [
         check("generation_provider_models_model_length", "length(btrim(requested_model)) BETWEEN 1 AND 200 AND requested_model=ANY(accepted_actual_models)"),
         check("generation_provider_models_actual_models_shape", "cardinality(accepted_actual_models) BETWEEN 1 AND 20 AND requested_model=ANY(accepted_actual_models)"),
-        check("generation_provider_models_revision_format", f"adapter_version ~ '{REVISION}' AND configuration_revision ~ '{REVISION}' AND price_revision ~ '{REVISION}'"),
+        check("generation_provider_models_revision_format", f"adapter_version ~ '{ADAPTER_REVISION}' AND configuration_revision ~ '{REVISION}' AND price_revision ~ '{REVISION}'"),
         check("generation_provider_models_capability_allowed", "capability='text.generate'"),
         check("generation_provider_models_output_profiles", "cardinality(output_profiles) BETWEEN 1 AND 20 AND output_profiles <@ ARRAY['knowledge/v1','instruction-spec/v1']::text[]"),
         check("generation_provider_models_execution_modes", "cardinality(execution_modes) BETWEEN 1 AND 3 AND execution_modes <@ ARRAY['synchronous','asynchronous','streaming']::text[]"),
@@ -446,7 +460,7 @@ def build_delta(model: dict, base: str):
             check("generation_executions_reroute_complete", "(route_sequence=0 AND reroute_of_execution_id IS NULL AND reroute_reason IS NULL) OR (route_sequence>0 AND reroute_of_execution_id IS NOT NULL AND reroute_of_execution_id<>id AND reroute_reason ~ '" + SAFE_CODE + "')"),
             check("generation_executions_provider_format", "provider_id IS NULL OR provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$'"),
             check("generation_executions_requested_model_format", "requested_model IS NULL OR length(requested_model) BETWEEN 1 AND 200"),
-            check("generation_executions_adapter_revision_format", f"adapter_version IS NULL OR adapter_version ~ '{REVISION}'"),
+            check("generation_executions_adapter_revision_format", f"adapter_version IS NULL OR adapter_version ~ '{ADAPTER_REVISION}'"),
             check("generation_executions_route_policy_format", f"route_policy_revision IS NULL OR route_policy_revision ~ '{REVISION}'"),
             check("generation_executions_route_evidence_object", "route_evidence IS NULL OR jsonb_typeof(route_evidence)='object'"),
             foreign_key(
@@ -487,7 +501,8 @@ def build_delta(model: dict, base: str):
     )
     return {
         "base": base,
-        "status": "unallocated_model_delta",
+        "status": "allocated_model_delta",
+        "migration": "0074-ai-job-execution-durability",
         "tables": {name: desired[name] for name in sorted(desired)},
     }
 
@@ -532,15 +547,16 @@ def stage(destination: Path, delta: dict):
     subprocess.run([sys.executable, str(schema / "compile_schema.py"), "--write"], check=True)
     subprocess.run([sys.executable, str(schema / "compile_schema.py"), "--check"], check=True)
     report = {
-        "status": "fresh_compile_only_unallocated",
+        "status": "fresh_compile_only_allocated",
         "base": delta["base"],
+        "migration": delta["migration"],
         "tables": sorted(delta["tables"]),
         "newTables": sorted(name for name in delta["tables"] if name not in json.loads((REPOSITORY / "packages/database/model/logical-model.json").read_text(encoding="utf-8"))["tables"]),
         "generatedSchema": str(schema / "schema.sql"),
         "modelSha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
         "schemaSha256": hashlib.sha256((schema / "schema.sql").read_bytes()).hexdigest(),
         "canonicalModelModified": False,
-        "migrationAllocated": False,
+        "migrationAllocated": True,
     }
     (destination / "rehearsal-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
@@ -556,8 +572,15 @@ def main():
     base = subprocess.check_output(
         ["git", "rev-parse", "origin/main"], cwd=REPOSITORY, text=True
     ).strip()
-    delta = build_delta(model, base)
-    reconcile_prefixes(model, delta)
+    baseline = json.loads(
+        subprocess.check_output(
+            ["git", "show", "origin/main:packages/database/model/logical-model.json"],
+            cwd=REPOSITORY,
+            text=True,
+        )
+    )
+    delta = build_delta(baseline, base)
+    reconcile_prefixes(baseline, delta)
     if args.write_delta:
         DELTA_PATH.write_text(json.dumps(delta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"Wrote unallocated delta {DELTA_PATH}")

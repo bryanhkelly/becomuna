@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Database } from './foundation/database.js';
 import { semanticDigest } from './foundation/semantic-identity.js';
 import {
   assertExtractionIdentity,
@@ -10,6 +11,7 @@ import {
   knowledgeSchema,
   rightsSchema,
 } from './modules/content-intelligence/knowledge.js';
+import { readGenerationProviderProjection } from './modules/ai/durable-generation-dispatch-repository.js';
 import {
   prepareKnowledgeTask,
   validateKnowledgeTaskOutput,
@@ -256,6 +258,67 @@ export function createCanonicalTextProviderRegistry(
         ],
         preference: input.preference,
         adapter: createAiProviderAdapter(input.provider),
+      };
+    }),
+  );
+}
+
+export async function createDurableCanonicalTextProviderRegistry(
+  database: Database,
+  principal: {
+    actorId: string;
+    sessionId: string;
+    tokenDigest: string;
+    organizationId: string;
+  },
+  providers: readonly AiProvider[],
+): Promise<AiProviderRegistry> {
+  const projection = await readGenerationProviderProjection(
+    database,
+    principal,
+  );
+  return createAiProviderRegistry(
+    projection.map((row): AiProviderRegistration => {
+      const provider = providers.find(
+        (candidate) => candidate.name === row.provider_id,
+      );
+      const expectedAdapter = row.provider_id + '-responses/v1';
+      if (!provider || row.adapter_version !== expectedAdapter) {
+        throw new Error('Canonical provider adapter projection mismatch');
+      }
+      return {
+        providerId: row.provider_id,
+        providerModelId: row.provider_model_id,
+        connectionId: row.connection_id,
+        accountId: row.account_key,
+        model: row.requested_model,
+        acceptedActualModels: row.accepted_actual_models,
+        adapterVersion: row.adapter_version,
+        configurationRevision: row.configuration_revision,
+        priceRevision: row.price_revision,
+        generationPolicyRevision: row.policy_revision,
+        endpoint:
+          row.provider_id === 'gloo'
+            ? 'https://platform.ai.gloo.com/ai/v2/guarded/responses'
+            : 'https://api.openai.com/v1/responses',
+        destination: row.destination,
+        regions: row.regions,
+        organizationIds: [principal.organizationId],
+        platformApproved: row.platform_approved,
+        active: row.active,
+        healthy: row.healthy,
+        credentialsConfigured: row.credentials_configured,
+        capabilities: [
+          {
+            capability: 'text.generate',
+            outputProfiles: row.output_profiles,
+            executionModes: row.execution_modes,
+            maximumOutputTokens: row.maximum_output_tokens,
+            maximumContextCharacters: row.maximum_context_characters,
+          },
+        ],
+        preference: row.preference,
+        adapter: createAiProviderAdapter(provider),
       };
     }),
   );

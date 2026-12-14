@@ -23,6 +23,25 @@ export const aiExecutionModeSchema = z.enum([
 export type AiExecutionLane = z.infer<typeof aiExecutionLaneSchema>;
 export type AiExecutionMode = z.infer<typeof aiExecutionModeSchema>;
 
+export interface AiJobDurableAuthority {
+  sessionId: string;
+  tokenDigest: string;
+  budgetId: string;
+  sourceAssetId: string;
+  sourceDigest: string;
+  rightsGrantId: string;
+  reservedMicros: number;
+  organizationConcurrencyLimit: number;
+  organizationBacklogLimit: number;
+  parentRunId?: string;
+  priority?: number;
+  deadlineAt?: string;
+  dependencies?: readonly {
+    runId: string;
+    requiredOutputDigest: string;
+  }[];
+}
+
 /** Internal trusted context. HTTP callers cannot supply this object directly. */
 export interface VerifiedAiJobAuthority {
   actorId: string;
@@ -36,6 +55,8 @@ export interface VerifiedAiJobAuthority {
   grantRevision: string;
   expiresAt: number;
   now: number;
+  /** Trusted persistence references; never forwarded to an adapter. */
+  durable?: AiJobDurableAuthority;
   /** Opaque domain-owned rights context; never sent to an adapter. */
   domain: unknown;
 }

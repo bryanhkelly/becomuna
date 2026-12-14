@@ -96,6 +96,8 @@ const catalog = (name) =>
     `SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')=' || md5(p.prosrc)
        || '|' || has_function_privilege('becomuna_app',p.oid,'EXECUTE')
        || '|' || has_function_privilege('public',p.oid,'EXECUTE')
+       || '|' || has_function_privilege('becomuna_generation_worker',p.oid,'EXECUTE')
+       || '|' || coalesce(array_to_string(p.proconfig,','),'')
      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE n.nspname = 'becomuna_auth'
      ORDER BY 1`,
@@ -168,7 +170,8 @@ if (
   !first.includes('applied 0070-operational-scorecard') ||
   !first.includes('applied 0071-curriculum-marketplace') ||
   !first.includes('applied 0072-staff-invitation-withdrawal') ||
-  !first.includes('applied 0073-personal-calendar-operations')
+  !first.includes('applied 0073-personal-calendar-operations') ||
+  !first.includes('applied 0074-ai-job-execution-durability')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -238,7 +241,8 @@ if (
   !second.includes('skipped 0070-operational-scorecard') ||
   !second.includes('skipped 0071-curriculum-marketplace') ||
   !second.includes('skipped 0072-staff-invitation-withdrawal') ||
-  !second.includes('skipped 0073-personal-calendar-operations')
+  !second.includes('skipped 0073-personal-calendar-operations') ||
+  !second.includes('skipped 0074-ai-job-execution-durability')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -341,7 +345,9 @@ if (
   !upgrade.includes('applied 0069-site-operational-lifecycle') ||
   !upgrade.includes('applied 0070-operational-scorecard') ||
   !upgrade.includes('applied 0071-curriculum-marketplace') ||
-  !upgrade.includes('applied 0072-staff-invitation-withdrawal')
+  !upgrade.includes('applied 0072-staff-invitation-withdrawal') ||
+  !upgrade.includes('applied 0073-personal-calendar-operations') ||
+  !upgrade.includes('applied 0074-ai-job-execution-durability')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
@@ -435,6 +441,11 @@ if (
 const productionTables = [
   'generation_budgets',
   'generation_executions',
+  'generation_runs',
+  'generation_execution_attempts',
+  'generation_run_dependencies',
+  'generation_provider_models',
+  'provider_connections',
   'knowledge_packages',
   'knowledge_package_revisions',
   'knowledge_package_revision_sources',
@@ -487,6 +498,10 @@ if (
   productionTables.some(
     (name) => !productionBaseline.includes(`privacy|${name}|true|false|false`),
   ) ||
+  !productionBaseline.includes('generation_execution_attempts_one_open') ||
+  !productionBaseline.includes('generation_run_dependencies_immutable') ||
+  !productionBaseline.includes('generation_execution_attempts_guard') ||
+  !productionBaseline.includes('provider_connections_generation_policy_format') ||
   !productionBaseline.includes('production_candidate_decided_once') ||
   !productionBaseline.includes('launch_decision_reconsidered_once') ||
   productionBaseline !== productionCatalog(upgraded) ||
