@@ -161,6 +161,7 @@ BEGIN
   IF NOT FOUND OR da.curriculum_proposed_by IS NULL THEN
     RAISE EXCEPTION 'mandate not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(da.distributor_id);
   PERFORM becomuna_auth.require_manager(da.distributor_id);
   PERFORM cv.id FROM course_versions cv WHERE cv.id=(da.terms->>'courseVersionId')::uuid FOR SHARE;
   PERFORM ov.id FROM offering_versions ov WHERE ov.id=da.offering_version_id FOR SHARE;

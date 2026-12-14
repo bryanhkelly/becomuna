@@ -1,3 +1,16 @@
+-- Organization-specific commands inferred from a record must also respect
+-- the selected workspace. Direct owner-only candidate tests may omit selection.
+CREATE FUNCTION becomuna_auth.require_curriculum_record_workspace(p_organization uuid)
+RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+DECLARE selected text:=nullif(current_setting('becomuna.workspace_organization_id',true),'');
+BEGIN
+ IF selected IS NOT NULL AND (selected IS DISTINCT FROM p_organization::text
+   OR current_setting('becomuna.workspace_organization_wide',true) IS DISTINCT FROM 'true') THEN
+  RAISE EXCEPTION 'record outside organization workspace' USING ERRCODE='insufficient_privilege';
+ END IF;
+END $fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_record_workspace(uuid) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+
 -- Unallocated candidate for issue #134 / AR-13, based on main 9f6c4668.
 -- Internal preconditions for a one-course, one-organization B2B digital purchase.
 -- No public grant, API registration, issuance or payment mutation. These helpers

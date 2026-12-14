@@ -109,6 +109,7 @@ BEGIN
   IF NOT FOUND OR po.buyer_organization_id IS NULL OR po.buyer_person_id IS NOT NULL THEN
     RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(po.seller_organization_id);
   a:=becomuna_auth.require_finance_actor(p_session,p_digest,po.seller_organization_id);
   IF NOT becomuna_auth.actor_has_organization_permission(po.seller_organization_id,'write_finance') THEN
     RAISE EXCEPTION 'fulfillment not authorized' USING ERRCODE='insufficient_privilege';

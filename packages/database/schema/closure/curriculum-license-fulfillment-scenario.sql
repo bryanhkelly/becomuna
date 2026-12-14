@@ -182,6 +182,14 @@ BEGIN
     RAISE EXCEPTION 'unaccepted mandate purchasable';
   EXCEPTION WHEN check_violation THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  -- A dual-role session must not act on a record in a different selected workspace.
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.accept_curriculum_distribution(sess,token,da);
+    RAISE EXCEPTION 'acceptance crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   SELECT * INTO result FROM becomuna_auth.accept_curriculum_distribution(sess,token,da);
   IF result.state IS DISTINCT FROM 'active' THEN RAISE EXCEPTION 'acceptance receipt mismatch'; END IF;
   PERFORM becomuna_auth.accept_curriculum_distribution(sess,token,da);
@@ -352,7 +360,15 @@ BEGIN
     EXCEPTION WHEN check_violation THEN NULL; END;
     RAISE EXCEPTION USING ERRCODE='PZ011',MESSAGE='rollback synthetic revocation';
   EXCEPTION WHEN SQLSTATE 'PZ011' THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
+    RAISE EXCEPTION 'operation-only workspace fulfilled institutional purchase';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
   SELECT * INTO result FROM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   IF result.license_id IS DISTINCT FROM license OR result.state IS DISTINCT FROM 'active' THEN
     RAISE EXCEPTION 'free fulfillment receipt mismatch';
   END IF;

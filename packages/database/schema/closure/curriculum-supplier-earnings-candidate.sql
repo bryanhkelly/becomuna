@@ -14,6 +14,7 @@ BEGIN
  SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
  IF NOT FOUND OR po.buyer_organization_id IS NULL THEN
    RAISE EXCEPTION 'earnings not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_curriculum_record_workspace(po.seller_organization_id);
  PERFORM becomuna_auth.require_finance_actor(p_session,p_digest,po.seller_organization_id);
  IF NOT becomuna_auth.actor_has_organization_permission(po.seller_organization_id,'write_finance') THEN
    RAISE EXCEPTION 'earnings not authorized' USING ERRCODE='insufficient_privilege'; END IF;
