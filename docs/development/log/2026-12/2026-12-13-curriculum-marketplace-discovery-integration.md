@@ -14,5 +14,5 @@ Exact-main migration/compiler/CI and actual object download pending; restricted/
 
 ## References
 
-- [Issue #134](https://github.com/bryanhkelly/becomuna/issues/134) for commit and integration coordination.
-- [Canonical integration handoff](../../../../packages/database/schema/closure/curriculum-marketplace-integration.md).
+- [Issue #134](https://github.com/bryanhkelly/becomuna/issues/134).
+- [Discovery implementation](https://github.com/bryanhkelly/becomuna/commit/c14ea34fb0ccbe85e87479f7645699f2169efa3d).

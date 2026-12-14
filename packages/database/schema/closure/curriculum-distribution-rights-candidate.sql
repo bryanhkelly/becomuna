@@ -11,6 +11,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
 DECLARE a assets%ROWTYPE; g asset_rights_grants%ROWTYPE;
 BEGIN
  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_supplier);
  PERFORM becomuna_auth.require_manager(p_supplier);
  IF p_supplier IS NULL OR p_distributor IS NULL OR p_supplier=p_distributor OR p_grant IS NULL
     OR NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_supplier AND o.status='active') THEN
@@ -52,6 +53,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
 DECLARE actor_id uuid; g asset_rights_grants%ROWTYPE;
 BEGIN
  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_supplier);
  PERFORM becomuna_auth.require_manager(p_supplier);
  -- Match the asset owner, not the grantee or any purchasing institution.
  PERFORM a.id FROM assets a JOIN asset_rights_grants r ON r.asset_id=a.id
