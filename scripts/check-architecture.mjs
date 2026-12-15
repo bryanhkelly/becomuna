@@ -142,6 +142,23 @@ function architectureViolations(filePath, text) {
       problems.push(`${filePath} imports Brentwood ${specifier}`);
     }
   }
+  const moduleService =
+    /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?service\.ts$/.test(filePath);
+  if (moduleService && !foundation) {
+    if (/function\s+pageInput\s*\(/.test(text)) {
+      problems.push(
+        `${filePath} defines local pageInput; use foundation pageInput from http.js`,
+      );
+    }
+    if (
+      /limitOf\s*\(\s*query\.limit\s*\)/.test(text) ||
+      /decodeCursor\s*\(\s*query\.cursor\s*\)/.test(text)
+    ) {
+      problems.push(
+        `${filePath} duplicates foundation pagination; use pageInput from http.js`,
+      );
+    }
+  }
   return problems;
 }
 

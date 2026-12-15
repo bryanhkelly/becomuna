@@ -4,6 +4,7 @@ import {
   requireOrganizationCommand,
   requireResourceInWorkspace,
   requireWorkspaceSelection,
+  withOrganizationCommand,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -1197,12 +1198,12 @@ export function createLaunchService(
       organizationId: string,
       query: { limit?: number; cursor?: string; search?: string },
     ) {
-      return withPrincipal(
+      return withOrganizationCommand(
         database,
         credential,
+        organizationId,
         true,
-        async (sql, principal) => {
-          const command = requireOrganizationCommand(principal, organizationId);
+        async (sql, command) => {
           const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listManagedGoLinks(
             sql,

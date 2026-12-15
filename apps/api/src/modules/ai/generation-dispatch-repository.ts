@@ -1,5 +1,8 @@
 import type { Database } from '../../foundation/database.js';
-import { requireWorkerTrue } from '../../foundation/errors.js';
+import {
+  requireWorkerEqual,
+  requireWorkerTrue,
+} from '../../foundation/errors.js';
 import type {
   GenerationDispatchStore,
   GenerationReceipt,
@@ -30,17 +33,18 @@ export function createGenerationDispatchRepository(
         const row = result.rows[0];
         if (!row) return null;
         const reservedMicros = Number(row.reserved_micros);
-        if (
-          row.operation_key !== operationKey ||
-          row.request_digest !== requestDigest ||
-          !row.configuration_revision ||
-          !Number.isSafeInteger(reservedMicros) ||
-          reservedMicros < 0 ||
-          !Number.isSafeInteger(row.revision) ||
-          row.revision < 1
-        ) {
-          throw new Error('Invalid generation claim');
-        }
+        const invalidClaim = 'Invalid generation claim';
+        requireWorkerEqual(row.operation_key, operationKey, invalidClaim);
+        requireWorkerEqual(row.request_digest, requestDigest, invalidClaim);
+        requireWorkerTrue(Boolean(row.configuration_revision), invalidClaim);
+        requireWorkerTrue(
+          Number.isSafeInteger(reservedMicros) && reservedMicros >= 0,
+          invalidClaim,
+        );
+        requireWorkerTrue(
+          Number.isSafeInteger(row.revision) && row.revision >= 1,
+          invalidClaim,
+        );
         return {
           operationKey,
           requestDigest,

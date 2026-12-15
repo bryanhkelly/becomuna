@@ -270,6 +270,26 @@ export function requireWorkerTrue(
   }
 }
 
+export function requireWorkerEqual(
+  actual: string | undefined,
+  expected: string,
+  message: string,
+): void {
+  if (actual !== expected) {
+    throw new Error(message);
+  }
+}
+
+/** Optional worker read when absence is a normal outcome. */
+export function optionalWorkerRow<T>(rows: readonly T[]): T | undefined {
+  return rows[0];
+}
+
+/** Boolean worker receipts that return success/failure instead of throwing. */
+export function workerRecorded(value: boolean | null | undefined): boolean {
+  return value === true;
+}
+
 /** Require an optional value resolved from a collection or lookup. */
 export function requireFound<T>(value: T | undefined, failure?: ApiError): T {
   if (value === undefined) {
