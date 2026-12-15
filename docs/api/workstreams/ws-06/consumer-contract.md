@@ -160,7 +160,7 @@ Migration `0068-launch-foundation` adds private, site-scoped working material on
 | --------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
 | openLaunchWorkspace, getLaunchWorkspace                               | `/workspace`                                | Create or resume eight workstreams; separate readiness answers        |
 | appendLaunchInput, listLaunchInputs, getLaunchInput                   | `/inputs`                                   | Append-only text, web address or exact document version               |
-| redactLaunchInput                                                     | `/inputs/{inputId}/redaction`               | Remove text once; keep digest, actor, time and reason                 |
+| redactLaunchInput                                                     | `/inputs/{inputId}/redaction`               | Remove source text once; keep digest, actor, time and reason                 |
 | getLaunchWorkstream                                                   | `/workstreams/{workstream}`                 | Current brief, decided paths, generation readiness, field definitions |
 | transitionLaunchWorkstream                                            | `/workstreams/{workstream}/transitions`     | Finite state changes with review gates                                |
 | reviseLaunchBrief, listLaunchBriefRevisions, getLaunchBriefRevision   | `/workstreams/{workstream}/brief-revisions` | Targeted typed changes; immutable history                             |
@@ -170,11 +170,12 @@ Migration `0068-launch-foundation` adds private, site-scoped working material on
 
 Rules consumers can rely on:
 
+- **Redaction limitation.** Migration 0068 removes raw content and source URI but retains the free-text input label. A forward database correction is tracked in [issue #149](https://github.com/bryanhkelly/becomuna/issues/149); do not treat this as complete removal of identifying input metadata.
 - **Separate records.** Original input, private brief, proposal, approved decision and linked output are stored separately. A brief is never the authority for an institutional fact.
-- **Typed fields.** `apps/api/src/modules/launch/workspace-contracts.ts` defines `launch-brief/v1` for each workstream. Clients read the same definitions from `getLaunchWorkstream`. Unsupported paths and values return `400` with the failing paths.
+- **Typed fields.** `apps/api/src/modules/launch/workspace-contracts.ts` defines `launch-brief/v1` for each workstream. Clients read the same definitions from `getLaunchWorkstream`. Unsupported paths and values return `400` with field errors. Decision approval accepts only paths defined for the selected workstream. Input observation timestamps must identify dates in years 0001–9999 UTC.
 - **Known, unknown and conflicted.** A known value states its basis: `source`, `inferred`, `recommended` or `user_confirmed`. A `source` basis needs evidence from retained input of the same launch. Evidence offsets count Unicode characters, not UTF-16 units.
 - **Concurrency.** `expectedRevision` is the workstream revision. A stale value returns `409 conflict_revision`. An idempotency key with the same payload replays; with a different payload it returns `409 conflict`.
 - **Protected decisions.** A change to an approved path returns `409 decision_protected` with the affected paths. Unrelated paths remain editable.
-- **Review gates.** `ready_for_review` needs every required field known. `approved` also needs every required field decided, otherwise `422 brief_incomplete`. The opening review needs the six operational workstreams approved. The transition to site operations also needs the opening review and a current operating authorization.
+- **Review gates.** `ready_for_review` needs every required field present and every recorded field known, including optional fields that have been entered. `approved` also needs every required field decided, otherwise `422 brief_incomplete`. The opening review needs the six operational workstreams approved. The transition to site operations also needs the opening review and a current operating authorization.
 - **Three readiness answers.** `generate` reports complete and decided briefs. `published` and `operate` report facts from the website, authorization and enrollment domains. Approving a brief publishes nothing, releases no curriculum and activates no site.
 - **Proposal origin.** The public operation records origin `person`. Only server-side intelligence may record `assistant`, which must name its generator and can never claim `user_confirmed`. Both follow the same human decision.
