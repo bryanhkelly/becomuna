@@ -577,16 +577,13 @@ export async function loadDependentGrades(
   const path = { learnerId: input.learnerId, classId: input.classId };
   const grades = await iterateCollection(async (cursor) => {
     const result = await read(() =>
-      client.GET(
-        '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
-        {
-          params: {
-            header,
-            path,
-            query: { limit: 50, ...(cursor ? { cursor } : {}) },
-          },
+      client.GET('/api/v1/learners/{learnerId}/classes/{classId}/gradebook', {
+        params: {
+          header,
+          path,
+          query: { limit: 50, ...(cursor ? { cursor } : {}) },
         },
-      ),
+      }),
     );
     if (!result.data) throw new Error('Dependent grades unavailable');
     return result.data;

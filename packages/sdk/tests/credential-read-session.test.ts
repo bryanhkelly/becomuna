@@ -84,7 +84,9 @@ for (const [name, load] of Object.entries(loaders)) {
         accessToken: () => undefined,
         fetch: () => {
           requests += 1;
-          return Promise.resolve(Response.json({ items: [], nextCursor: null }));
+          return Promise.resolve(
+            Response.json({ items: [], nextCursor: null }),
+          );
         },
       }),
       /unavailable/i,
