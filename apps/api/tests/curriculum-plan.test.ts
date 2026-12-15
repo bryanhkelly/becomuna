@@ -11,7 +11,9 @@ function fixture() {
   const delivery = {
     key: 'onsite-plan',
     mode: 'onsite',
-    sessions: [{ key: 's1', title: 'Session', minutes: 90, lessonKeys: ['l1'] }],
+    sessions: [
+      { key: 's1', title: 'Session', minutes: 90, lessonKeys: ['l1'] },
+    ],
     requiredAssetKeys: ['slides'],
     optionalAssetKeys: ['video'],
   };
@@ -99,7 +101,10 @@ void test('previews scaffold, replay and revision without authority or writes', 
   assert.deepEqual(first.changes.courses.added, ['c1', 'c2']);
   assert.equal(first.authorityVerified, false);
   assert.equal(first.publicationAuthorized, false);
-  assert.equal(previewCurriculumImport(original, original).disposition, 'replay');
+  assert.equal(
+    previewCurriculumImport(original, original).disposition,
+    'replay',
+  );
   const revised = { ...original, revision: 2, title: 'Revised' };
   revised.lessons[0]!.title = 'Revised lesson';
   const update = previewCurriculumImport(revised, fixture());
@@ -107,7 +112,8 @@ void test('previews scaffold, replay and revision without authority or writes', 
   assert.deepEqual(update.changes.lessons.changed, ['l1']);
   assert.deepEqual(update.changes.assets.changed, []);
   assert.throws(
-    () => previewCurriculumImport({ ...fixture(), title: 'Conflict' }, fixture()),
+    () =>
+      previewCurriculumImport({ ...fixture(), title: 'Conflict' }, fixture()),
     /Conflicting plan revision/,
   );
   assert.throws(
@@ -258,7 +264,8 @@ void test('compiles scoped draft identities and separates activities from assets
   );
   for (const ref of first.externalRefs) {
     assert.equal(
-      [ref.courseVersionId, ref.lessonId, ref.activityId].filter(Boolean).length,
+      [ref.courseVersionId, ref.lessonId, ref.activityId].filter(Boolean)
+        .length,
       1,
     );
   }
