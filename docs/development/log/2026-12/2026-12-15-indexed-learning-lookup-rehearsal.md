@@ -1,51 +1,40 @@
-# December 15, 2026 — Indexed learning lookup rehearsal
+# December 15, 2026 — Indexed learning lookups
 
 ## Meaningful changes
 
-Prepared the unallocated lookup projections from issue #158 as a disposable
-closure candidate. Added a guarded rollback-only rehearsal using the existing
-cross-domain, authorized-command and grade-release fixtures. It compares both
-complete row projections against the previous ordered restricted-role
-pagination, including assignment recipient identity, submission revision
-and evaluation head. It checks unknown identifiers and denies learner access
-to teacher-only rows and an unrelated actor access to both projections.
-Added 101 synthetic recipients before the target, a future publication
-fixture, and revoked class staff visibility checks. All changes roll back.
+Integration baseline: `522a87833838748b7f95a29d72c79660d346eb7d` (accepted PR #160).
+Owner-directed continuation of issue #158. Proposed reservation
+`0075-indexed-learning-lookups` communicated in issue #119, subject to
+shared coordination. Add two exact-ID restricted learning projections, using
+existing assignment, recipient, submission and staff indexes. Replace nested
+pagination in assignment submission, grading and grade readback with one
+restricted query each. Preserve response shapes, command attribution,
+workspace checks and idempotency. No new public API or logical-model changes.
 
-The standalone Python runner uses an explicitly loopback PostgreSQL 18
-connection, an opt-in disposable flag and a unique test database. It reuses
-the registered scenario order through grade release, checks that candidate
-functions roll back, and drops only its own test database. Added explicit
-application execution and PUBLIC denial checks to the rehearsal.
+Generated the function-only forward artifact, predecessor-guarded wrapper,
+manifest entry and compiled schema using the compiler's existing sorted
+forward-fragment composition. Frozen prior migrations are unchanged. The
+canonical compiler check and fresh/upgrade equivalence must pass.
 
 ## Verification
 
-Source baseline: `5479986ba722258c380a9cc8c13fae8becaa4255`.
-Integration baseline: `522a87833838748b7f95a29d72c79660d346eb7d` (accepted PR #160). Neither the candidate nor its rehearsal has
-been executed. Run the standalone runner with an approved local PostgreSQL
-18 instance:
-
-```bash
-BECOMUNA_DISPOSABLE=1 PGHOST=127.0.0.1 \
-  python packages/database/schema/closure/rehearse_indexed_learning_lookups.py
-```
-
-The files do not change the canonical schema, migration ledger or API
-behavior. The proposed verification candidate invokes the rollback-only
-rehearsal immediately after the existing grade-release scenario; no existing
-scenario is skipped or reordered.
+The installed-function scenario retains full-row parity with the original
+pagination, large recipient collection, future publication, revoked staff,
+unknown record, unrelated actor and execution ACL checks. API unit tests
+assert exact query count, class binding and denied/absent semantics.
+All new checks are pending CI; no primary installation of this proposal.
 
 ## Remaining work
 
-WS-00 must allocate the forward migration and verify the effective catalog.
-Run the rehearsal against disposable PostgreSQL 18, then expand the fixture
-coverage for historical duplicates, tenant scope and class cardinality above
-100. Confirm the new recipient volume, future publication and revocation
-fixtures against installed constraints. Collect index plan evidence. Integrate the
-repository/service changes only with the accepted database projection.
-No primary database changes.
+Confirm the proposed migration allocation against other WS-00 requests.
+Require exact-head canonical verify and browser-regression success, including
+installed scenario and migration equivalence, before merge. After acceptance,
+apply the immutable artifact with the existing migration ledger and target
+guardrails and verify primary readback. Independent acceptance and performance
+plan evidence remain separate.
 
 ## References
 
-- [Migration coordination and SQL candidate](https://github.com/bryanhkelly/becomuna/issues/158)
+- [Migration coordination](https://github.com/bryanhkelly/becomuna/issues/119)
+- [Lookup requirements](https://github.com/bryanhkelly/becomuna/issues/158)
 - [Initial consolidation](2026-12-15-architecture-consolidation-slice.md)

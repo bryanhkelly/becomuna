@@ -69,7 +69,7 @@ def main() -> None:
     for scenario in SCENARIOS:
         psql_file(scenario, database)
         if scenario.name == "grade_release.sql":
-            # Unallocated lookup candidate; its DDL and fixtures roll back.
+            # Installed lookup projections; synthetic fixtures roll back.
             assert_disposable(database)
             if not database.startswith("becomuna_test_"):
                 raise SystemExit("lookup rehearsal requires becomuna_test_*")

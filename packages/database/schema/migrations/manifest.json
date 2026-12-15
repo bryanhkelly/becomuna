@@ -738,6 +738,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0074-ai-job-execution-durability and recorded its artifact checksum",
       "skippedMessage": "skipped 0074-ai-job-execution-durability; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0075-indexed-learning-lookups",
+      "sql": "0075-indexed-learning-lookups.sql",
+      "modelSha256": "be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a",
+      "schemaSha256": "5b3f5c4003e369df6304a5686127c93ee782f8684412b47f52f24fba034a1c47",
+      "artifact": "../forward/0075-indexed-learning-lookups.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0075-indexed-learning-lookups and recorded its artifact checksum",
+      "skippedMessage": "skipped 0075-indexed-learning-lookups; recorded checksum matches the forward artifact"
     }
   ]
 }

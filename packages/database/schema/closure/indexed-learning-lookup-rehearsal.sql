@@ -1,4 +1,4 @@
--- Unallocated candidate rehearsal. Never execute on a primary database.
+-- Installed indexed lookup acceptance. Never execute on a primary database.
 -- Requires canonical disposable scenario fixtures through grade_release.sql.
 -- Run with psql -v ON_ERROR_STOP=1 -f indexed-learning-lookup-rehearsal.sql.
 \set ON_ERROR_STOP on
@@ -15,13 +15,12 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'required authorized_commands and grade_release fixtures missing';
   END IF;
-  IF to_regprocedure('becomuna_auth.my_assignment_recipient_by_id(uuid)') IS NOT NULL
-    OR to_regprocedure('becomuna_auth.teacher_submission_by_id(uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'candidate projections already installed; use a clean disposable baseline';
+  IF to_regprocedure('becomuna_auth.my_assignment_recipient_by_id(uuid)') IS NULL
+    OR to_regprocedure('becomuna_auth.teacher_submission_by_id(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'registered lookup projections are missing';
   END IF;
 END
 $guard$;
-\ir indexed-learning-lookup-candidate.sql
 
 -- The two functions must use the restricted application execution grant,
 -- not an implicit PUBLIC grant. The SQL body retains existing actor checks.
@@ -233,5 +232,5 @@ BEGIN
 END
 $revoked$;
 RESET ROLE;
--- Fixture modifications and candidate DDL are rolled back.
+-- Fixture modifications roll back; installed migration functions remain.
 ROLLBACK;

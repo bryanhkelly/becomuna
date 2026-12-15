@@ -1,4 +1,4 @@
--- UNALLOCATED REVIEW CANDIDATE. Not applied, not a migration.
+-- Indexed restricted learning lookups; preserve installed actor visibility and ordering.
 CREATE OR REPLACE FUNCTION becomuna_auth.my_assignment_recipient_by_id(
   p_assignment uuid
 ) RETURNS TABLE (

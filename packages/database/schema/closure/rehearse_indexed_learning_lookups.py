@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the unallocated indexed learning rehearsal on disposable local PG18.
+"""Run installed indexed learning acceptance on disposable local PG18.
 
 Requires BECOMUNA_DISPOSABLE=1 and explicit PGHOST=localhost, 127.0.0.1,
 or ::1. Uses a new uniquely named database and drops only that database.
@@ -52,9 +52,9 @@ def main() -> None:
             "'teacher_submission_by_id');",
             database,
         ).strip()
-        if installed != "0":
-            raise SystemExit("candidate DDL did not roll back")
-        print("Restricted lookup parity and rollback verified.")
+        if installed != "2":
+            raise SystemExit("installed lookup projections are missing")
+        print("Restricted installed lookup parity verified.")
     finally:
         run(f"DROP DATABASE {database};", "postgres")
 
