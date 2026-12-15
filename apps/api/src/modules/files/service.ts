@@ -3,11 +3,10 @@ import {
   classInWorkspace,
   type Principal,
   type RequestSelection,
-  requireCommandAttribution,
   requireOperationWorkspace,
   requireTeacherWorkspace,
   requireWorkspaceSelection,
-  withPrincipal,
+  withAttributedPrincipal,
   requireResourceInWorkspace,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
@@ -104,8 +103,7 @@ export function createFileUploadService(
   }
 
   function inspect(credential: string, operationId: string, uploadId: string) {
-    return withPrincipal(database, credential, true, async (sql, principal) => {
-      requireCommandAttribution(principal);
+    return withAttributedPrincipal(database, credential, true, async (sql, principal) => {
       const result = await sql.query<IntentRow>(
         'SELECT * FROM becomuna_auth.read_file_upload($1,$2,$3,$4)',
         [principal.sessionId, principal.digest, operationId, uploadId],
@@ -137,13 +135,12 @@ export function createFileUploadService(
         'Invalid upload declarations.',
       );
     }
-    const rows = await withPrincipal(
+    const rows = await withAttributedPrincipal(
       database,
       credential,
       false,
       async (sql, principal) => {
-        requireCommandAttribution(principal);
-        if (
+          if (
           files.some((file) => !file.recipientId && !file.assignmentRevisionId)
         ) {
           requireOperationWorkspace(principal, operation);
@@ -232,8 +229,7 @@ export function createFileUploadService(
     occurrenceId: string,
     assetId?: string,
   ) {
-    return withPrincipal(database, credential, true, async (sql, principal) => {
-      requireCommandAttribution(principal);
+    return withAttributedPrincipal(database, credential, true, async (sql, principal) => {
       requireWorkspaceSelection(principal);
       const scope = requireVisibleResult(
         (
@@ -312,12 +308,11 @@ export function createFileUploadService(
       }
       // Reauthorize after the external read. The database checks expiry and
       // serializes concurrent completion, never relying on stale session state.
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<IntentRow>(
             'SELECT * FROM becomuna_auth.verify_file_upload($1,$2,$3,$4)',
@@ -330,12 +325,11 @@ export function createFileUploadService(
 
     async cancel(credential: string, operationId: string, uploadId: string) {
       const row = await inspect(credential, operationId, uploadId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<IntentRow>(
             'SELECT * FROM becomuna_auth.cancel_file_upload($1,$2,$3,$4)',
@@ -371,12 +365,11 @@ export function createFileUploadService(
           'File quarantine clearance is unavailable.',
         );
       });
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<{ asset_id: string }>(
             'SELECT * FROM becomuna_auth.activate_file_upload($1,$2,$3,$4,$5,$6,$7)',
@@ -413,12 +406,11 @@ export function createFileUploadService(
       revisionId: string,
       assetId: string,
     ) {
-      const row = await withPrincipal(
+      const row = await withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           const result = await sql.query<IntentRow>(
             `SELECT * FROM becomuna_auth.read_teacher_submission_file(
@@ -455,12 +447,11 @@ export function createFileUploadService(
         uploadIds: string[];
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           const result = await sql.query<{
             asset_id: string;
@@ -495,12 +486,11 @@ export function createFileUploadService(
       assignmentId: string,
       assetId?: string,
     ) {
-      const rows = await withPrincipal(
+      const rows = await withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await sql.query<{
             asset_id: string;
             position: number;
@@ -586,12 +576,11 @@ export function createFileUploadService(
       runId: string,
       assetId: string,
     ) {
-      const row = await withPrincipal(
+      const row = await withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireWorkspaceSelection(principal);
           const scope = requireVisibleResult(
             (
@@ -640,12 +629,11 @@ export function createFileUploadService(
       assetId: string,
       selection: RequestSelection,
     ) {
-      const row = await withPrincipal(
+      const row = await withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await sql.query<{
             asset_id: string;
             content_type: string;
@@ -710,12 +698,11 @@ export function createFileUploadService(
       },
     ) {
       const operation = operationId.toLowerCase();
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperationWorkspace(principal, operation);
           if (
             !/^[A-Za-z0-9._:-]{8,128}$/.test(input.idempotencyKey) ||

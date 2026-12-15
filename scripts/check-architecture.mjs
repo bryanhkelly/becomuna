@@ -158,6 +158,15 @@ function architectureViolations(filePath, text) {
         `${filePath} duplicates foundation pagination; use pageInput from http.js`,
       );
     }
+    if (
+      /withPrincipal\([^)]+\)[\s\S]{0,400}?requireCommandAttribution\(principal\)/.test(
+        text,
+      )
+    ) {
+      problems.push(
+        `${filePath} should use withAttributedPrincipal instead of withPrincipal + requireCommandAttribution`,
+      );
+    }
   }
   return problems;
 }

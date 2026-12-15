@@ -1,10 +1,8 @@
 import type { Database } from '../../foundation/database.js';
 import { ApiError, requireMutationReceipt, requireMutationRowReceipt, requireVisibleResult } from '../../foundation/errors.js';
 import {
-  requireCommandAttribution,
   requireWorkspaceSelection,
   withAttributedPrincipal,
-  withPrincipal,
 } from '../../foundation/context.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -18,7 +16,7 @@ export function createCommunicationsService(database: Database) {
   return {
     list(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withAttributedPrincipal(database, credential, true, async (sql) => {
         const result = await repository.listNotifications(
           sql,
           fetchLimit,
@@ -38,12 +36,11 @@ export function createCommunicationsService(database: Database) {
       });
     },
     markRead(credential: string, notificationId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.markRead(sql, notificationId);
           requireMutationReceipt(result.rows[0]?.id, notificationId, {
             failure: new ApiError(
@@ -63,7 +60,7 @@ export function createCommunicationsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -97,7 +94,7 @@ export function createCommunicationsService(database: Database) {
       organizationId: string,
       campaignId: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,

@@ -1,5 +1,6 @@
 import type { Database } from '../../foundation/database.js';
 import {
+  optionalWorkerRow,
   requireWorkerMatch,
   requireWorkerRow,
   requireWorkerTrue,
@@ -221,7 +222,7 @@ export function createDurableGenerationDispatchRepository(options: {
           'SELECT * FROM becomuna_auth.claim_generation_run($1,1,$2,$3)',
           [options.workerId, leaseSeconds, operationKey],
         );
-        const row = claimed.rows[0];
+        const row = optionalWorkerRow(claimed.rows);
         if (!row) return null;
         const begun = await sql.query<{ revision: number }>(
           'SELECT becomuna_auth.begin_generation_attempt($1,$2,$3,$4,$5) AS revision',
