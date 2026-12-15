@@ -96,6 +96,12 @@ PRIVATE_EVIDENCE = {
     # Forward 0066 generation accounting: restricted commands only.
     "generation_budgets",
     "generation_executions",
+    # Forward 0074 typed AI execution durability: restricted commands only.
+    "generation_runs",
+    "generation_execution_attempts",
+    "generation_run_dependencies",
+    "generation_provider_models",
+    "provider_connections",
     # Forward 0067 knowledge production: restricted commands only.
     "knowledge_packages",
     "knowledge_package_revisions",
@@ -111,6 +117,9 @@ PRIVATE_EVIDENCE = {
     "launch_output_links",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0074 durable generation lineage guards.
+    ("generation_run_dependencies", "generation_run_dependencies_immutable"),
+    ("generation_execution_attempts", "generation_execution_attempts_guard"),
     # Forward 0068 launch workspace evidence.
     ("launch_inputs", "launch_input_append_only"),
     ("launch_proposals", "launch_proposal_decided_once"),
@@ -263,7 +272,7 @@ def assert_disposable(database: str) -> None:
 def signature(text: str) -> tuple[str, ...]:
     text = text.lower().replace('"', "").replace("public.", "")
     text = re.sub(r"::[a-z0-9_]+", "", text)
-    text = re.sub(r"create unique index \S+ on", "on", text)
+    text = re.sub(r"create(?: unique)? index \S+ on", "on", text)
     text = re.sub(r"using (btree|gist)", "", text)
     quotes: list[str] = []
 
@@ -411,6 +420,13 @@ JOIN pg_namespace n ON n.oid = ic.relnamespace
 WHERE n.nspname = 'public' AND i.indisunique AND i.indpred IS NOT NULL
 ORDER BY 1;
 
+SELECT 'partial_index|' || pg_get_indexdef(indexrelid)
+FROM pg_index i
+JOIN pg_class ic ON ic.oid = i.indexrelid
+JOIN pg_namespace n ON n.oid = ic.relnamespace
+WHERE n.nspname = 'public' AND NOT i.indisunique AND i.indpred IS NOT NULL
+ORDER BY 1;
+
 SELECT 'plain_index|' || pg_get_indexdef(i.indexrelid)
 FROM pg_index i
 JOIN pg_class ic ON ic.oid = i.indexrelid
@@ -461,6 +477,7 @@ WHERE extname = 'btree_gist';
     columns: dict[str, list[tuple]] = {}
     constraints: dict[str, list[tuple[str, str]]] = {}
     partials = []
+    scheduling_indexes = []
     plain_indexes = []
     triggers = set()
     policies = []
@@ -480,6 +497,8 @@ WHERE extname = 'btree_gist';
             constraints.setdefault(table, []).append((contype, definition))
         elif kind == "index":
             partials.append(rest)
+        elif kind == "partial_index":
+            scheduling_indexes.append(rest)
         elif kind == "plain_index":
             plain_indexes.append(rest)
         elif kind == "trigger":
@@ -610,6 +629,17 @@ WHERE extname = 'btree_gist';
     if Counter(got_partials) != Counter(expected_partials):
         raise SystemExit(f"partial unique mismatch: missing={Counter(expected_partials)-Counter(got_partials)} extra={Counter(got_partials)-Counter(expected_partials)}")
 
+    expected_scheduling = {
+        signature("on assessment_access_grants administration_id class_enrollment_id tstzrange(valid_from, valid_to, '[)') where revoked_at is null"),
+        signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'campaign_delivery'"),
+        signature("on instructional_track_policies course_adoption_id tstzrange(valid_from, valid_to, '[)') where state = 'published'"),
+        signature("on generation_runs lane priority desc deadline_at created_at id where work_state = 'queued'"),
+        signature("on generation_runs lease_expires_at id where lease_owner is not null"),
+    }
+    got_scheduling = {signature(definition) for definition in scheduling_indexes}
+    if got_scheduling != expected_scheduling:
+        raise SystemExit(f"generation scheduling index mismatch: {scheduling_indexes}")
+
     expected_plain = []
     for name, table in expected_tables.items():
         pk = next(column["name"] for column in table["columns"] if column.get("pk"))
@@ -628,6 +658,8 @@ WHERE extname = 'btree_gist';
     expected_plain.append(signature("on credential_artifact_uploads issuance_id"))
     # Forward 0063 owns the composite managed Go Link owner listing index.
     expected_plain.append(signature("on website_go_links owner_id id"))
+    # Forward 0074 owns the organization execution-state readback index.
+    expected_plain.append(signature("on generation_executions organization_id state"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",

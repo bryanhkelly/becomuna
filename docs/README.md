@@ -12,6 +12,7 @@ Start here to find the right authority. Earlier directives and evidence remain a
 - [Document intelligence](engineering/DOCUMENT-INTELLIGENCE.md): engine-independent extraction contract, coverage dispositions, engines and recovered Hadalian dispositions.
 - [Open-source toolkit engines](engineering/OPEN-SOURCE-TOOLKIT.md): replaceable upstream engines behind Becomuna-owned contracts and adopted versions.
 - [Knowledge production persistence](engineering/KNOWLEDGE-PRODUCTION-PERSISTENCE.md): owner-approved logical-model reconciliation for issue #118.
+- [AI execution contracts](engineering/AI-EXECUTION.md): typed job admission, centralized routing, provider adapters, durable dispatch seams and execution provenance.
 
 ## Agent entry points
 
