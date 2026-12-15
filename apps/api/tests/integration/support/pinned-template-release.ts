@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateTemplateRelease } from '../../../../../packages/website-renderer/release.mjs';
 
@@ -47,7 +46,8 @@ export function pinnedTemplateReleaseInstallBody() {
     manifestSha256: approval.manifestSha256,
     sourceRevision: approval.sourceRevision,
     packs: plan.packs.map((pack) => {
-      const packRecord = pack.contract.pack as { name?: string } | undefined;
+      const contract = pack.contract as { pack?: { name?: string } };
+      const packRecord = contract.pack;
       const displayName =
         packRecord &&
         typeof packRecord === 'object' &&

@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { SignJWT } from 'jose';
 import {
   createBecomunaClient,
   credentialStore,
 } from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
 import {
   pinnedTemplateReleaseInstallBody,
   pinnedTemplateReleaseDirectory,

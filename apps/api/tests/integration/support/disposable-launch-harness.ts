@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { exportJWK, generateKeyPair, type KeyLike } from 'jose';
+import { exportJWK, generateKeyPair } from 'jose';
+import type { FastifyInstance } from 'fastify';
 import { createApp } from '../../../src/app.js';
 import { loadConfig } from '../../../src/config.js';
 
@@ -124,7 +125,14 @@ export async function startDisposableOidcApi(
   database: string,
   runtimeUrl: string,
   kid = 'launch-test',
-) {
+): Promise<{
+  app: FastifyInstance;
+  jwks: Server;
+  baseUrl: string;
+  privateKey: Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
+  issuer: string;
+  audience: string;
+}> {
   const { publicKey, privateKey } = await generateKeyPair('RS256', {
     extractable: true,
   });
@@ -160,9 +168,9 @@ export async function startDisposableOidcApi(
   const port = (app.server.address() as AddressInfo).port;
   return {
     app,
-    jwks: jwks as Server,
+    jwks,
     baseUrl: `http://127.0.0.1:${port}`,
-    privateKey: privateKey as KeyLike,
+    privateKey,
     issuer: ISSUER,
     audience: AUDIENCE,
   };
