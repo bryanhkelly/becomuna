@@ -195,6 +195,7 @@ export const programResponses = {
     idempotencyKey: string,
   }),
   listAdmissionApplications: page(record(admissionFields)),
+  getAdmissionApplication: record(admissionFields),
   listRegistrarAdmissionQueue: page(
     record({
       ...admissionFields,
@@ -204,11 +205,34 @@ export const programResponses = {
       decisionReason: nullable(string),
     }),
   ),
+  saveApplicationDraft: record({
+    applicationId: uuidSchema,
+    deploymentId: uuidSchema,
+    personId: uuidSchema,
+    state: string,
+  }),
   submitApplication: record({
     applicationId: uuidSchema,
     deploymentId: uuidSchema,
     personId: uuidSchema,
     state: string,
+  }),
+  withdrawApplication: record({
+    applicationId: uuidSchema,
+    deploymentId: uuidSchema,
+    personId: uuidSchema,
+    state: string,
+  }),
+  markApplicationUnderReview: record({
+    applicationId: uuidSchema,
+    deploymentId: uuidSchema,
+    personId: uuidSchema,
+    state: string,
+  }),
+  respondAdmissionOffer: record({
+    offerId: uuidSchema,
+    offerState: string,
+    applicationId: uuidSchema,
   }),
   decideApplication: record({
     applicationId: uuidSchema,

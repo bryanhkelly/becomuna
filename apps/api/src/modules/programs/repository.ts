@@ -241,6 +241,15 @@ export function admissionApplications(
   );
 }
 
+export function admissionApplicationDetail(sql: Sql, applicationId: string) {
+  return sql.query<AdmissionApplicationRow>(
+    `SELECT application_id, deployment_id, person_id, application_state,
+            submitted_at, decision, decided_at, offer_id, offer_state, offer_expires_at
+     FROM becomuna_auth.admission_application_detail($1)`,
+    [applicationId],
+  );
+}
+
 export function registrarAdmissionQueue(
   sql: Sql,
   operationId: string,
@@ -393,6 +402,27 @@ export function setRegistration(
   );
 }
 
+export function saveApplicationDraft(
+  sql: Sql,
+  input: Command & {
+    deploymentId: string;
+    applicationId: string;
+    personId: string;
+  },
+) {
+  return sql.query(
+    `SELECT application_id, deployment_id, person_id, state
+     FROM becomuna_auth.save_application_draft($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.deploymentId,
+      input.applicationId,
+      input.personId,
+    ],
+  );
+}
+
 export function submitApplication(
   sql: Sql,
   input: Command & {
@@ -411,6 +441,39 @@ export function submitApplication(
       input.applicationId,
       input.personId,
     ],
+  );
+}
+
+export function withdrawApplication(
+  sql: Sql,
+  input: Command & { applicationId: string },
+) {
+  return sql.query(
+    `SELECT application_id, deployment_id, person_id, state
+     FROM becomuna_auth.withdraw_application($1,$2,$3)`,
+    [input.sessionId, input.digest, input.applicationId],
+  );
+}
+
+export function markApplicationUnderReview(
+  sql: Sql,
+  input: Command & { applicationId: string },
+) {
+  return sql.query(
+    `SELECT application_id, deployment_id, person_id, state
+     FROM becomuna_auth.mark_application_under_review($1,$2,$3)`,
+    [input.sessionId, input.digest, input.applicationId],
+  );
+}
+
+export function respondAdmissionOffer(
+  sql: Sql,
+  input: Command & { offerId: string; response: string },
+) {
+  return sql.query(
+    `SELECT offer_id, offer_state, application_id
+     FROM becomuna_auth.respond_admission_offer($1,$2,$3,$4)`,
+    [input.sessionId, input.digest, input.offerId, input.response],
   );
 }
 

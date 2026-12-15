@@ -69,7 +69,12 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
     useEnrollmentApplicants();
   const [selectedPerson, setSelectedPerson] = useState('');
   const mutation = useSdkMutation<ApplicationReceipt>();
-  const { pending } = mutation;
+  const offerMutation = useSdkMutation<{
+    offerId: string;
+    offerState: string;
+    applicationId: string;
+  }>();
+  const pending = mutation.pending || offerMutation.pending;
   const keys = useRef(new Map<string, string>());
   const personId = selectedPerson || session?.actor.personId || '';
   const allowed = canSelect(personId);
@@ -92,24 +97,85 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
   );
 
   const applications = readback.data?.items ?? [];
-  const latest = applications[0];
+  const active = applications.find((item) => item.state !== 'withdrawn');
+  const canSubmit = !active || active.state === 'draft';
+
+  async function idempotencyKeyForApplicant() {
+    const key = keys.current.get(personId) || requestId();
+    keys.current.set(personId, key);
+    return key;
+  }
+
+  async function saveDraft() {
+    if (!isPersonalContext(session) || !canSelect(personId) || pending) return;
+    if (active && active.state !== 'draft') return;
+    await mutation.execute(
+      async () =>
+        unwrap(
+          await client.POST('/api/v1/application-drafts', {
+            headers,
+            body: {
+              deploymentId,
+              personId,
+              idempotencyKey: await idempotencyKeyForApplicant(),
+            },
+          }),
+        ),
+      { onAccepted: () => void readback.refetch() },
+    );
+  }
 
   async function submit() {
     if (
       !isPersonalContext(session) ||
       !canSelect(personId) ||
-      latest ||
+      !canSubmit ||
       pending
     )
       return;
-    const key = keys.current.get(personId) || requestId();
-    keys.current.set(personId, key);
     await mutation.execute(
       async () =>
         unwrap(
           await client.POST('/api/v1/applications', {
             headers,
-            body: { deploymentId, personId, idempotencyKey: key },
+            body: {
+              deploymentId,
+              personId,
+              idempotencyKey: await idempotencyKeyForApplicant(),
+            },
+          }),
+        ),
+      { onAccepted: () => void readback.refetch() },
+    );
+  }
+
+  async function withdraw() {
+    if (!active?.applicationId || pending) return;
+    await mutation.execute(
+      async () =>
+        unwrap(
+          await client.POST(
+            '/api/v1/applications/{applicationId}/withdrawal',
+            {
+              headers,
+              params: { path: { applicationId: active.applicationId } },
+            },
+          ),
+        ),
+      { onAccepted: () => void readback.refetch() },
+    );
+  }
+
+  async function respondToOffer(response: 'accept' | 'decline') {
+    const offerId = active?.offerId;
+    if (!offerId || active.offerState !== 'pending' || pending) return;
+    await offerMutation.execute(
+      async () =>
+        unwrap(
+          await client.POST('/api/v1/admission-offers/{offerId}/responses', {
+            headers,
+            params: { path: { offerId } },
+            body: { response },
           }),
         ),
       { onAccepted: () => void readback.refetch() },
@@ -167,25 +233,25 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
           }
           onRetry={() => void readback.refetch()}
         >
-          {latest ? (
+          {active ? (
             <>
               <RecordFacts
                 columns={1}
                 items={[
                   {
                     label: 'Application reference',
-                    value: latest.applicationId,
+                    value: active.applicationId,
                   },
-                  { label: 'Status', value: latest.state },
+                  { label: 'Status', value: active.state },
                   {
                     label: 'Submitted',
-                    value: latest.submittedAt ?? 'Not yet submitted',
+                    value: active.submittedAt ?? 'Not yet submitted',
                   },
-                  ...(latest.decision
+                  ...(active.decision
                     ? [
-                        { label: 'Decision', value: latest.decision },
-                        ...(latest.offerState
-                          ? [{ label: 'Offer', value: latest.offerState }]
+                        { label: 'Decision', value: active.decision },
+                        ...(active.offerState
+                          ? [{ label: 'Offer', value: active.offerState }]
                           : []),
                       ]
                     : []),
@@ -195,21 +261,75 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
                 This status is loaded from the server and updates when you
                 reload the page or after registrar review.
               </p>
+              <div className="form-actions">
+                {active.state === 'draft' ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={!allowed || pending}
+                    loading={pending}
+                    onClick={() => void submit()}
+                  >
+                    Submit application
+                  </Button>
+                ) : null}
+                {active.offerId && active.offerState === 'pending' ? (
+                  <>
+                    <Button
+                      type="button"
+                      disabled={pending}
+                      loading={pending}
+                      onClick={() => void respondToOffer('accept')}
+                    >
+                      Accept offer
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={pending}
+                      onClick={() => void respondToOffer('decline')}
+                    >
+                      Decline offer
+                    </Button>
+                  </>
+                ) : null}
+                {['draft', 'submitted', 'under_review'].includes(active.state) ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={pending}
+                    onClick={() => void withdraw()}
+                  >
+                    Withdraw application
+                  </Button>
+                ) : null}
+              </div>
             </>
           ) : (
-            <Button
-              type="button"
-              disabled={!allowed || pending || readback.loading}
-              loading={pending}
-              onClick={() => void submit()}
-            >
-              Submit application
-            </Button>
+            <div className="form-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!allowed || pending || readback.loading}
+                loading={pending}
+                onClick={() => void saveDraft()}
+              >
+                Save draft
+              </Button>
+              <Button
+                type="button"
+                disabled={!allowed || pending || readback.loading}
+                loading={pending}
+                onClick={() => void submit()}
+              >
+                Submit application
+              </Button>
+            </div>
           )}
         </QueryState>
         <MutationNotice
-          error={mutation.error}
-          refreshError={mutation.refreshError}
+          error={mutation.error ?? offerMutation.error}
+          refreshError={mutation.refreshError ?? offerMutation.refreshError}
         />
       </div>
     </Panel>
