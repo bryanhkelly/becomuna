@@ -114,7 +114,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
             Launch brief workspace
           </Link>
         ) : (
-          <Notice tone="warning">
+          <Notice tone="attention">
             Open Website &amp; Brand from Launch Studio so drafts compile from
             the persisted brief, not duplicate form fields.
           </Notice>
@@ -419,7 +419,7 @@ function WebsiteRevision({
           onCreated={setRevisionId}
         />
       ) : versionedTemplates.length ? (
-        <Notice tone="warning">
+        <Notice tone="attention">
           Link this page from Launch Studio to compile a versioned draft from
           the persisted brief.
         </Notice>
