@@ -57,6 +57,8 @@ const planSchema = z.strictObject({
         key,
         title,
         moduleKeys: keys.min(1),
+        lessonKeys: keys.min(1).optional(),
+        assetKeys: keys.optional(),
         deliveryPlans: z
           .array(
             z.strictObject({
@@ -133,12 +135,24 @@ export function validateCurriculumPlan(input: unknown): CurriculumPlan {
   }
   for (const course of plan.courses) {
     checkReferences(course.moduleKeys, modules, course.key);
-    const courseLessons = new Set(
+    const moduleLessons = new Set(
       course.moduleKeys.flatMap((id) => modules.get(id)!.lessonKeys),
     );
-    const courseAssets = new Set(
-      [...courseLessons].flatMap((id) => lessons.get(id)!.assetKeys),
-    );
+    if (course.lessonKeys) {
+      checkReferences(course.lessonKeys, moduleLessons, course.key);
+      const selected = new Set(course.lessonKeys);
+      for (const moduleKey of course.moduleKeys) {
+        if (!modules.get(moduleKey)!.lessonKeys.some((id) => selected.has(id))) {
+          throw new Error(`Module has no selected lesson: ${moduleKey}`);
+        }
+      }
+    }
+    const courseLessons = new Set(course.lessonKeys ?? moduleLessons);
+    checkReferences(course.assetKeys ?? [], assets, course.key);
+    const courseAssets = new Set([
+      ...[...courseLessons].flatMap((id) => lessons.get(id)!.assetKeys),
+      ...(course.assetKeys ?? []),
+    ]);
     indexKeys(course.deliveryPlans, course.key);
     for (const delivery of course.deliveryPlans) {
       indexKeys(delivery.sessions, delivery.key);
