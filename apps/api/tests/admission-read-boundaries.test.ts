@@ -33,7 +33,11 @@ void test('PAP-04/09/10 admission read boundaries reject invalid requests before
   const app = Fastify();
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ApiError) return sendError(reply, request, error);
-    return reply.status(error.statusCode ?? 500).send();
+    return reply.status(500).send({
+      code: 'internal_error',
+      message: 'Unexpected failure',
+      correlationId: request.id,
+    });
   });
   registerProgramsRoutes(app, database);
   try {
