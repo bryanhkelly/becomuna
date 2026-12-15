@@ -190,7 +190,7 @@
       "status": "in_progress",
       "title": "Programs, admissions and pathways (joint Becomuna and Brentwood)",
       "dependsOn": [],
-      "pullRequests": [],
+      "pullRequests": [167],
       "spec": "work/PROGRAMS-ADMISSIONS-PATHWAYS.md",
       "owner": "WS-PROGRAMS-ADMISSIONS-PATHWAYS implementing owner (cursor dispatch)",
       "intake": "intake/programs-admissions-pathways/README.md",
