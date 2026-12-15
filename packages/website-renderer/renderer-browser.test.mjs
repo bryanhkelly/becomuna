@@ -31,11 +31,9 @@ test('exported public pages render and navigate across packs, sites and widths',
         response.writeHead(404).end();
         return;
       }
-      const name = [
-        active.fixture.website.id,
-        active.pack.id,
-        route.id,
-      ].join('-') + '.html';
+      const name =
+        [active.fixture.website.id, active.pack.id, route.id].join('-') +
+        '.html';
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       response.end(readFileSync(join(output, name)));
     });
@@ -66,22 +64,50 @@ test('exported public pages render and navigate across packs, sites and widths',
             assert.equal(response.status(), 200);
             assert.equal(await page.locator('main').count(), 1);
             assert.equal(await page.locator('main h1').count(), 1);
-            assert.equal(await page.locator('main h1').textContent(), definition.title);
-            assert.equal(await page.title(), definition.title + ' | ' + fixture.website.name);
-            assert.equal(await page.locator('nav a[aria-current="page"]').count(), 1);
+            assert.equal(
+              await page.locator('main h1').textContent(),
+              definition.title,
+            );
+            assert.equal(
+              await page.title(),
+              definition.title + ' | ' + fixture.website.name,
+            );
+            assert.equal(
+              await page.locator('nav a[aria-current="page"]').count(),
+              1,
+            );
             const dimensions = await page.evaluate(() => ({
               width: globalThis.document.documentElement.clientWidth,
               scrollWidth: globalThis.document.documentElement.scrollWidth,
-              primary: globalThis.getComputedStyle(globalThis.document.documentElement).getPropertyValue('--accent').trim(),
+              primary: globalThis
+                .getComputedStyle(globalThis.document.documentElement)
+                .getPropertyValue('--accent')
+                .trim(),
             }));
             assert.ok(dimensions.scrollWidth <= dimensions.width + 1);
-            assert.equal(dimensions.primary.toLowerCase(), fixture.brand.primary.toLowerCase());
+            assert.equal(
+              dimensions.primary.toLowerCase(),
+              fixture.brand.primary.toLowerCase(),
+            );
             await page.keyboard.press('Tab');
-            assert.equal(await page.evaluate(() => globalThis.document.activeElement?.textContent), 'Skip to content');
-            const destination = fixture.website.pages.find((item) => item.id !== definition.id);
-            await page.locator('nav').getByRole('link', { name: destination.title, exact: true }).click();
+            assert.equal(
+              await page.evaluate(
+                () => globalThis.document.activeElement?.textContent,
+              ),
+              'Skip to content',
+            );
+            const destination = fixture.website.pages.find(
+              (item) => item.id !== definition.id,
+            );
+            await page
+              .locator('nav')
+              .getByRole('link', { name: destination.title, exact: true })
+              .click();
             assert.equal(new URL(page.url()).pathname, destination.slug);
-            assert.equal(await page.locator('main h1').textContent(), destination.title);
+            assert.equal(
+              await page.locator('main h1').textContent(),
+              destination.title,
+            );
             inspected++;
           }
         }

@@ -3,13 +3,7 @@
   "$id": "https://becomuna.com/contracts/public-website/0.1.0",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "version",
-    "pack",
-    "website",
-    "brand",
-    "content"
-  ],
+  "required": ["version", "pack", "website", "brand", "content"],
   "properties": {
     "version": {
       "const": "0.1.0"
@@ -34,22 +28,13 @@
           "const": "0.1.0"
         },
         "masthead": {
-          "enum": [
-            "centered",
-            "inline"
-          ]
+          "enum": ["centered", "inline"]
         },
         "hero": {
-          "enum": [
-            "editorial",
-            "compact"
-          ]
+          "enum": ["editorial", "compact"]
         },
         "collection": {
-          "enum": [
-            "grid",
-            "list"
-          ]
+          "enum": ["grid", "list"]
         },
         "patterns": {
           "type": "array",
@@ -75,13 +60,7 @@
     "website": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "name",
-        "home",
-        "pages",
-        "navigation"
-      ],
+      "required": ["id", "name", "home", "pages", "navigation"],
       "properties": {
         "id": {
           "type": "string",
@@ -154,17 +133,10 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": [
-                    "kind",
-                    "ref"
-                  ],
+                  "required": ["kind", "ref"],
                   "properties": {
                     "kind": {
-                      "enum": [
-                        "hero",
-                        "text",
-                        "collection"
-                      ]
+                      "enum": ["hero", "text", "collection"]
                     },
                     "ref": {
                       "type": "string",
@@ -194,12 +166,7 @@
     "brand": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "primary",
-        "surface",
-        "ink",
-        "font"
-      ],
+      "required": ["primary", "surface", "ink", "font"],
       "properties": {
         "primary": {
           "type": "string",
@@ -214,10 +181,7 @@
           "pattern": "^#[0-9a-fA-F]{6}$"
         },
         "font": {
-          "enum": [
-            "serif",
-            "sans"
-          ]
+          "enum": ["serif", "sans"]
         }
       }
     },
@@ -226,12 +190,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "id",
-          "title",
-          "body",
-          "items"
-        ],
+        "required": ["id", "title", "body", "items"],
         "properties": {
           "id": {
             "type": "string",
@@ -252,11 +211,7 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "title",
-                "body",
-                "page"
-              ],
+              "required": ["title", "body", "page"],
               "properties": {
                 "title": {
                   "type": "string",

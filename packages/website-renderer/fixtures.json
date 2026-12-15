@@ -93,10 +93,7 @@
             ]
           }
         ],
-        "navigation": [
-          "home",
-          "offerings"
-        ]
+        "navigation": ["home", "offerings"]
       },
       "brand": {
         "primary": "#5B286D",
@@ -188,10 +185,7 @@
             ]
           }
         ],
-        "navigation": [
-          "home",
-          "offerings"
-        ]
+        "navigation": ["home", "offerings"]
       },
       "brand": {
         "primary": "#075E62",
