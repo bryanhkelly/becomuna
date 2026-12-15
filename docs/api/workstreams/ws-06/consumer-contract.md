@@ -160,7 +160,7 @@ Migration `0068-launch-foundation` adds private, site-scoped working material on
 | --------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
 | openLaunchWorkspace, getLaunchWorkspace                               | `/workspace`                                | Create or resume eight workstreams; separate readiness answers        |
 | appendLaunchInput, listLaunchInputs, getLaunchInput                   | `/inputs`                                   | Append-only text, web address or exact document version               |
-| redactLaunchInput                                                     | `/inputs/{inputId}/redaction`               | Remove source text once; keep digest, actor, time and reason                 |
+| redactLaunchInput                                                     | `/inputs/{inputId}/redaction`               | Remove source text once; keep digest, actor, time and reason          |
 | getLaunchWorkstream                                                   | `/workstreams/{workstream}`                 | Current brief, decided paths, generation readiness, field definitions |
 | transitionLaunchWorkstream                                            | `/workstreams/{workstream}/transitions`     | Finite state changes with review gates                                |
 | reviseLaunchBrief, listLaunchBriefRevisions, getLaunchBriefRevision   | `/workstreams/{workstream}/brief-revisions` | Targeted typed changes; immutable history                             |
