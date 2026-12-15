@@ -223,6 +223,69 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    classEnrollmentLifecycle(
+      credential: string,
+      classEnrollmentId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.classEnrollmentLifecycle(
+          sql,
+          classEnrollmentId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.event_id);
+        return {
+          items: page.items.map((item) => ({
+            eventId: item.event_id,
+            revision: item.revision,
+            eventKind: item.event_kind,
+            state: item.state,
+            creditMode: item.credit_mode,
+            startsAt: item.starts_at.toISOString(),
+            endsAt: item.ends_at?.toISOString() ?? null,
+            recordedAt: item.recorded_at.toISOString(),
+            actorContextId: item.actor_context_id,
+            previousClassEnrollmentId: item.previous_class_enrollment_id,
+            consentId: item.consent_id,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    programEnrollmentLifecycle(
+      credential: string,
+      enrollmentId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.programEnrollmentLifecycle(
+          sql,
+          enrollmentId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.event_id);
+        return {
+          items: page.items.map((item) => ({
+            eventId: item.event_id,
+            revision: item.revision,
+            eventKind: item.event_kind,
+            state: item.state,
+            startsAt: item.starts_at.toISOString(),
+            endsAt: item.ends_at?.toISOString() ?? null,
+            recordedAt: item.recorded_at.toISOString(),
+            actorContextId: item.actor_context_id,
+            previousEnrollmentId: item.previous_enrollment_id,
+            admissionOfferId: item.admission_offer_id,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
     admissionApplication(credential: string, applicationId: string) {
       return withPrincipal(
         database,
