@@ -178,13 +178,15 @@
     },
     {
       "id": "WS-AI-EXECUTION-FOUNDATION",
-      "status": "queued",
+      "status": "in_progress",
       "title": "Build canonical job-aware provider-independent AI execution foundation",
       "dependsOn": [],
-      "pullRequests": [],
+      "pullRequests": [142],
       "spec": "work/AI-EXECUTION-FOUNDATION.md",
+      "owner": "owner-dispatched WS-AI-EXECUTION-FOUNDATION implementing owner",
       "intake": "intake/ai-execution-foundation/README.md",
-      "note": "Proposed intake; coordinator confirms owner and shared AI execution boundaries before dispatch. Preserve existing Knowledge-to-Product delivery."
+      "note": "0074 durable runs/attempts/dependencies/provider projection and typed restricted dispatch are implemented, reviewed and integrated to main with both canonical jobs green on the integration head. Primary 0074 application, live providers, native readback, remaining lifecycle commands and the PR #145 amendment remain open; deployment and worker activation are not performed.",
+      "evidence": "log/2026-12/2026-12-15-ai-execution-foundation-handoff.md"
     }
   ],
   "deferred": [

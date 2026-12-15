@@ -10,6 +10,12 @@ export interface AiCompletion {
   model: string;
   reference: string;
   text: string;
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    status: 'actual';
+  };
 }
 
 export interface AiProvider {
@@ -22,8 +28,10 @@ export class AiProviderError extends Error {
     readonly code:
       | 'invalid_request'
       | 'unavailable'
+      | 'denied'
       | 'rate_limited'
       | 'incomplete'
+      | 'refused'
       | 'invalid_response',
   ) {
     super('AI provider: ' + code);
