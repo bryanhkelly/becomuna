@@ -946,6 +946,105 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    listAdmissionOfferConditions(
+      credential: string,
+      offerId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.admissionOfferConditions(
+          sql,
+          offerId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.condition_id);
+        return {
+          items: page.items.map((item) => ({
+            conditionId: item.condition_id,
+            offerId: item.offer_id,
+            description: item.description,
+            dueAt: item.due_at?.toISOString() ?? null,
+            state: item.state,
+            createdBy: item.created_by,
+            createdAt: item.created_at.toISOString(),
+            satisfiedAt: item.satisfied_at?.toISOString() ?? null,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    recordAdmissionOfferCondition(
+      credential: string,
+      offerId: string,
+      body: { description: string; dueAt?: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const conditionId = idFor(
+          'admission-offer-condition',
+          body.idempotencyKey,
+          offerId,
+        );
+        const recorded = row(
+          await repository.recordAdmissionOfferCondition(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            offerId,
+            conditionId,
+            description: body.description,
+            dueAt: body.dueAt ?? null,
+          }),
+        );
+        return {
+          offerId: recorded['offer_id'],
+          conditionId: recorded['condition_id'],
+          state: recorded['state'],
+        };
+      });
+    },
+    transitionAdmissionOfferCondition(
+      credential: string,
+      conditionId: string,
+      body: { expectedState: string; nextState: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const updated = row(
+          await repository.transitionAdmissionOfferCondition(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            conditionId,
+            expectedState: body.expectedState,
+            nextState: body.nextState,
+          }),
+        );
+        return {
+          conditionId: updated['condition_id'],
+          state: updated['state'],
+        };
+      });
+    },
+    extendAdmissionOfferExpiry(
+      credential: string,
+      offerId: string,
+      body: { expiresAt: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const extended = row(
+          await repository.extendAdmissionOfferExpiry(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            offerId,
+            expiresAt: body.expiresAt,
+          }),
+        );
+        return {
+          offerId: extended['offer_id'],
+          offerState: extended['offer_state'],
+          expiresAt: (extended['expires_at'] as Date).toISOString(),
+        };
+      });
+    },
     respondAdmissionOffer(
       credential: string,
       offerId: string,

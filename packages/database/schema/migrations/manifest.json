@@ -818,6 +818,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0082-classroom-learner-poll-aggregates and recorded its artifact checksum",
       "skippedMessage": "skipped 0082-classroom-learner-poll-aggregates; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0083-admission-offer-conditions",
+      "sql": "0083-admission-offer-conditions.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "683720ea2e0b5aab3c04dbb29b551b463fe61ae1ed1ebda32f8801de583020c9",
+      "artifact": "../forward/0083-admission-offer-conditions.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0083-admission-offer-conditions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0083-admission-offer-conditions; recorded checksum matches the forward artifact"
     }
   ]
 }

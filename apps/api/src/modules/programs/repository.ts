@@ -535,6 +535,86 @@ export function recordAdmissionApplicationReviewNote(
   );
 }
 
+export interface AdmissionOfferConditionRow extends QueryResultRow {
+  condition_id: string;
+  offer_id: string;
+  description: string;
+  due_at: Date | null;
+  state: string;
+  created_by: string;
+  created_at: Date;
+  satisfied_at: Date | null;
+}
+
+export function admissionOfferConditions(
+  sql: Sql,
+  offerId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AdmissionOfferConditionRow>(
+    `SELECT condition_id, offer_id, description, due_at, state,
+            created_by, created_at, satisfied_at
+     FROM becomuna_auth.admission_offer_conditions_readback($1,$2,$3)`,
+    [offerId, limit, after],
+  );
+}
+
+export function recordAdmissionOfferCondition(
+  sql: Sql,
+  input: Command & {
+    offerId: string;
+    conditionId: string;
+    description: string;
+    dueAt: string | null;
+  },
+) {
+  return sql.query(
+    `SELECT offer_id, condition_id, state
+     FROM becomuna_auth.record_admission_offer_condition($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.offerId,
+      input.conditionId,
+      input.description,
+      input.dueAt,
+    ],
+  );
+}
+
+export function transitionAdmissionOfferCondition(
+  sql: Sql,
+  input: Command & {
+    conditionId: string;
+    expectedState: string;
+    nextState: string;
+  },
+) {
+  return sql.query(
+    `SELECT condition_id, state
+     FROM becomuna_auth.transition_admission_offer_condition($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.conditionId,
+      input.expectedState,
+      input.nextState,
+    ],
+  );
+}
+
+export function extendAdmissionOfferExpiry(
+  sql: Sql,
+  input: Command & { offerId: string; expiresAt: string },
+) {
+  return sql.query(
+    `SELECT offer_id, offer_state, expires_at
+     FROM becomuna_auth.extend_admission_offer_expiry($1,$2,$3,$4)`,
+    [input.sessionId, input.digest, input.offerId, input.expiresAt],
+  );
+}
+
 export function respondAdmissionOffer(
   sql: Sql,
   input: Command & { offerId: string; response: string },

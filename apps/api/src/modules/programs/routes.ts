@@ -1235,6 +1235,183 @@ export function registerProgramsRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/admission-offers/:offerId/conditions',
+    {
+      schema: {
+        operationId: 'listAdmissionOfferConditions',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['offerId'],
+          properties: { offerId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listAdmissionOfferConditions,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { offerId: string };
+      return service.listAdmissionOfferConditions(
+        credential(request.headers.authorization),
+        params.offerId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/admission-offers/:offerId/conditions',
+    {
+      schema: {
+        operationId: 'recordAdmissionOfferCondition',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['offerId'],
+          properties: { offerId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['description', 'idempotencyKey'],
+          properties: {
+            description: text,
+            dueAt: text,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: programResponses.recordAdmissionOfferCondition,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to record admission offer conditions.',
+        );
+      }
+      const params = request.params as { offerId: string };
+      return service.recordAdmissionOfferCondition(
+        credential(request.headers.authorization),
+        params.offerId,
+        request.body as {
+          description: string;
+          dueAt?: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/admission-offer-conditions/:conditionId/transitions',
+    {
+      schema: {
+        operationId: 'transitionAdmissionOfferCondition',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['conditionId'],
+          properties: { conditionId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedState', 'nextState'],
+          properties: {
+            expectedState: {
+              type: 'string',
+              enum: ['open', 'satisfied', 'waived', 'expired', 'cancelled'],
+            },
+            nextState: {
+              type: 'string',
+              enum: ['open', 'satisfied', 'waived', 'expired', 'cancelled'],
+            },
+          },
+        },
+        response: {
+          200: programResponses.transitionAdmissionOfferCondition,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { conditionId: string };
+      return service.transitionAdmissionOfferCondition(
+        credential(request.headers.authorization),
+        params.conditionId,
+        request.body as { expectedState: string; nextState: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/admission-offers/:offerId/expiry-extensions',
+    {
+      schema: {
+        operationId: 'extendAdmissionOfferExpiry',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['offerId'],
+          properties: { offerId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expiresAt'],
+          properties: { expiresAt: text },
+        },
+        response: {
+          200: programResponses.extendAdmissionOfferExpiry,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to extend admission offer expiry.',
+        );
+      }
+      const params = request.params as { offerId: string };
+      return service.extendAdmissionOfferExpiry(
+        credential(request.headers.authorization),
+        params.offerId,
+        request.body as { expiresAt: string },
+      );
+    },
+  );
+
   app.post(
     '/api/v1/admission-offers/:offerId/responses',
     {

@@ -343,6 +343,35 @@ export const programResponses = {
     applicationId: uuidSchema,
     noteId: uuidSchema,
   }),
+  listAdmissionOfferConditions: page(
+    record({
+      conditionId: uuidSchema,
+      offerId: uuidSchema,
+      description: string,
+      dueAt: nullable(string),
+      state: {
+        type: 'string',
+        enum: ['open', 'satisfied', 'waived', 'expired', 'cancelled'],
+      },
+      createdBy: uuidSchema,
+      createdAt: string,
+      satisfiedAt: nullable(string),
+    }),
+  ),
+  recordAdmissionOfferCondition: record({
+    offerId: uuidSchema,
+    conditionId: uuidSchema,
+    state: string,
+  }),
+  transitionAdmissionOfferCondition: record({
+    conditionId: uuidSchema,
+    state: string,
+  }),
+  extendAdmissionOfferExpiry: record({
+    offerId: uuidSchema,
+    offerState: string,
+    expiresAt: string,
+  }),
   respondAdmissionOffer: record({
     offerId: uuidSchema,
     offerState: string,
