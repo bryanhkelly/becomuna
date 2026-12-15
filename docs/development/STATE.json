@@ -71,12 +71,12 @@
       "status": "in_progress",
       "title": "End-to-end Launch Studio recovery, integration and completion",
       "dependsOn": ["WS-LAUNCH-FOUNDATION"],
-      "pullRequests": [114, 163, 164, 165, 166],
+      "pullRequests": [114, 163, 164, 165, 166, 174],
       "spec": "work/LAUNCH-STUDIO.md",
       "owner": "WS-LAUNCH-STUDIO integration owner (Cursor dispatch 2026-12-15)",
       "intake": "intake/launch-studio/README.md",
-      "note": "Revision 5 owner dispatch active on main. M2 platform-gated template install (0076 corrected pre-primary-apply; #166 superseded by completion branch). M3 manual website vertical slice in flight. Primary ledger through 0075 until owner-authorized apply of 0076–0078.",
-      "evidence": "log/2026-12/2026-12-15-launch-studio-revision5-dispatch.md"
+      "note": "Revision 5 owner dispatch active on main. M2+M3 on #174 (#166 superseded): platform install and Scenario A disposable API slice. Primary ledger through 0075 until owner-authorized apply of 0076–0078.",
+      "evidence": "log/2026-12/2026-12-15-launch-studio-m3-scenario-a.md"
     },
     {
       "id": "WS-WEBSITE-RENDERER",

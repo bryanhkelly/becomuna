@@ -19,8 +19,14 @@
 - Contract inventory disposition for `installWebsiteTemplateRelease`
 - `npm run contracts:generate` and `npm run sdk:generate` (on integration branch)
 
-## Limitations
+## Remaining work
 
-- Primary `becomuna_v1` not advanced past **0075**; 0076–0078 remain repository-verified only until owner-authorized apply.
-- M3 Scenario A disposable journey (`launch-studio-scenario-a` integration) in progress on the same branch.
-- PR #166 to be closed after merge of this branch.
+- Merge [#174](https://github.com/bryanhkelly/becomuna/pull/174); close superseded [#166](https://github.com/bryanhkelly/becomuna/pull/166).
+- M3 browser and multi-institution Scenario A gates per [MILESTONES.md](../../intake/launch-studio/MILESTONES.md); see `2026-12-15-launch-studio-m3-scenario-a.md`.
+- Primary `becomuna_v1` not advanced past **0075** until owner-authorized apply of 0076–0078.
+
+## References
+
+- [PR #174](https://github.com/bryanhkelly/becomuna/pull/174) M2 platform install
+- [PR #166](https://github.com/bryanhkelly/becomuna/pull/166) superseded org-scoped install
+- Forward migration `0076-website-template-release-install.sql`
