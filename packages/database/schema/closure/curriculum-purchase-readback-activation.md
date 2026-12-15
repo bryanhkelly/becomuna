@@ -1,6 +1,6 @@
 # Curriculum purchase recovery activation and supplier settlement handoff
 
-This is the bounded continuation of [WS-CURRICULUM-MARKETPLACE](../../../docs/development/work/CURRICULUM-MARKETPLACE.md) and [issue #134](https://github.com/bryanhkelly/becomuna/issues/134). The temporary verification ref targets main; neither this document nor the rehearsal allocates a canonical migration.
+This is the bounded continuation of [WS-CURRICULUM-MARKETPLACE](../../../../docs/development/work/CURRICULUM-MARKETPLACE.md) and [issue #134](https://github.com/bryanhkelly/becomuna/issues/134). The temporary verification ref targets main; neither this document nor the rehearsal allocates a canonical migration.
 
 ## Purchase recovery promotion
 
