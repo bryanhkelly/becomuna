@@ -43,7 +43,9 @@ export function projectRenderedWebsite(
     });
     // URLs come only from the configured trusted SiteMediaSigner. Do not
     // accept an origin from the stored definition or any HTTP input.
-    const mediaOrigins = [...new Set(media.map((item) => new URL(item.url).origin))];
+    const mediaOrigins = [
+      ...new Set(media.map((item) => new URL(item.url).origin)),
+    ];
     const renderedWebsite = renderWebsiteSnapshot(
       {
         templateContract: snapshot.template_contract,

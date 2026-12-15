@@ -5,7 +5,9 @@ import { createHash } from 'node:crypto';
 import { projectRenderedWebsite } from '../src/modules/launch/website-rendering.js';
 
 function bytes(name: string) {
-  return readFileSync(new URL('../../../packages/website-renderer/' + name, import.meta.url));
+  return readFileSync(
+    new URL('../../../packages/website-renderer/' + name, import.meta.url),
+  );
 }
 function digest(value: Buffer | string) {
   return createHash('sha256').update(value).digest('hex');
@@ -14,8 +16,16 @@ function digest(value: Buffer | string) {
 function canonical(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
-  const entries = Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  return '{' + entries.map(([key, item]) => JSON.stringify(key) + ':' + canonical(item)).join(',') + '}';
+  const entries = Object.entries(value).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  return (
+    '{' +
+    entries
+      .map(([key, item]) => JSON.stringify(key) + ':' + canonical(item))
+      .join(',') +
+    '}'
+  );
 }
 interface Fixture {
   website: Record<string, unknown>;
@@ -61,12 +71,37 @@ void test('actual Launch readback projection uses the installed renderer and rej
   const publication = projectRenderedWebsite(row, []);
   assert.deepEqual(preview, publication);
   assert.ok(preview);
-  const rendered = preview['renderedWebsite'] as { html: string; definitionDigest: string };
+  const rendered = preview['renderedWebsite'] as {
+    html: string;
+    definitionDigest: string;
+  };
   assert.match(rendered.html, /about:srcdoc#site-page-offerings/);
   assert.match(rendered.html, /Content-Security-Policy/);
   assert.match(rendered.definitionDigest, /^[a-f0-9]{64}$/);
-  assert.notDeepEqual(projectRenderedWebsite(snapshot(fixture, data.packs[1]!), []), preview);
-  assert.equal(projectRenderedWebsite({ ...row, template_contract: { purpose: 'adult-learning' } }, []), null);
-  assert.throws(() => projectRenderedWebsite({ ...row, content: { ...row.content, renderedWebsite: 'untrusted' } }, []));
-  assert.throws(() => projectRenderedWebsite({ ...row, template_contract: { ...row.template_contract, pack: data.packs[1]! } }, []));
+  assert.notDeepEqual(
+    projectRenderedWebsite(snapshot(fixture, data.packs[1]!), []),
+    preview,
+  );
+  assert.equal(
+    projectRenderedWebsite(
+      { ...row, template_contract: { purpose: 'adult-learning' } },
+      [],
+    ),
+    null,
+  );
+  assert.throws(() =>
+    projectRenderedWebsite(
+      { ...row, content: { ...row.content, renderedWebsite: 'untrusted' } },
+      [],
+    ),
+  );
+  assert.throws(() =>
+    projectRenderedWebsite(
+      {
+        ...row,
+        template_contract: { ...row.template_contract, pack: data.packs[1]! },
+      },
+      [],
+    ),
+  );
 });

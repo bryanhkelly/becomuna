@@ -128,28 +128,57 @@ test('exported public pages render and navigate across packs, sites and widths',
 test('sandboxed generated website supports real same-document navigation', async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 900 },
+    });
     const requests = [];
     page.on('request', (request) => requests.push(request.url()));
     for (const fixture of fixtures) {
       for (const pack of packs) {
-        await page.setContent('<iframe title="Institution website" sandbox=""></iframe>');
+        await page.setContent(
+          '<iframe title="Institution website" sandbox=""></iframe>',
+        );
         const frame = page.locator('iframe');
-        await frame.evaluate((element, html) => {
-          element.srcdoc = html;
-        }, renderEmbeddedSite({ ...fixture, pack }));
+        await frame.evaluate(
+          (element, html) => {
+            element.srcdoc = html;
+          },
+          renderEmbeddedSite({ ...fixture, pack }),
+        );
         const content = page.frameLocator('iframe');
-        const home = fixture.website.pages.find((item) => item.id === fixture.website.home);
-        const other = fixture.website.pages.find((item) => item.id !== fixture.website.home);
-        await content.getByRole('heading', { name: home.title, level: 1, exact: true }).waitFor();
-        await content.locator('nav').getByRole('link', { name: other.title, exact: true }).click();
-        await content.getByRole('heading', { name: other.title, level: 1, exact: true }).waitFor();
-        assert.equal(await content.getByRole('heading', { level: 1 }).count(), 1);
-        await content.locator('nav').getByRole('link', { name: home.title, exact: true }).click();
-        await content.getByRole('heading', { name: home.title, level: 1, exact: true }).waitFor();
+        const home = fixture.website.pages.find(
+          (item) => item.id === fixture.website.home,
+        );
+        const other = fixture.website.pages.find(
+          (item) => item.id !== fixture.website.home,
+        );
+        await content
+          .getByRole('heading', { name: home.title, level: 1, exact: true })
+          .waitFor();
+        await content
+          .locator('nav')
+          .getByRole('link', { name: other.title, exact: true })
+          .click();
+        await content
+          .getByRole('heading', { name: other.title, level: 1, exact: true })
+          .waitFor();
+        assert.equal(
+          await content.getByRole('heading', { level: 1 }).count(),
+          1,
+        );
+        await content
+          .locator('nav')
+          .getByRole('link', { name: home.title, exact: true })
+          .click();
+        await content
+          .getByRole('heading', { name: home.title, level: 1, exact: true })
+          .waitFor();
       }
     }
-    assert.deepEqual(requests.filter((url) => /^https?:/.test(url)), []);
+    assert.deepEqual(
+      requests.filter((url) => /^https?:/.test(url)),
+      [],
+    );
   } finally {
     await browser.close();
   }

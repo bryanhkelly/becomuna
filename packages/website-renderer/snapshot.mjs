@@ -19,16 +19,26 @@ export function isInstalledRendererContract(contract) {
 
 /** A template registry row must pin the exact approved artifact, not author-supplied style. */
 export function validateInstalledContract(contract) {
-  exactRecord(contract, ['kind', 'renderer', 'release', 'pack', 'packSha256'], 'installed template contract');
-  exactRecord(contract.release, ['id', 'version', 'sourceRevision', 'manifestSha256', 'fileSha256'], 'release provenance');
-  if (!isInstalledRendererContract(contract) ||
-      canonicalJson(contract.renderer) !== canonicalJson(rendererIdentity()) ||
-      !isIdentifier(contract.release.id) ||
-      !isVersion(contract.release.version) ||
-      !isSourceRevision(contract.release.sourceRevision) ||
-      !isDigest(contract.release.manifestSha256) ||
-      !isDigest(contract.release.fileSha256) ||
-      contract.packSha256 !== sha256(canonicalJson(contract.pack))) {
+  exactRecord(
+    contract,
+    ['kind', 'renderer', 'release', 'pack', 'packSha256'],
+    'installed template contract',
+  );
+  exactRecord(
+    contract.release,
+    ['id', 'version', 'sourceRevision', 'manifestSha256', 'fileSha256'],
+    'release provenance',
+  );
+  if (
+    !isInstalledRendererContract(contract) ||
+    canonicalJson(contract.renderer) !== canonicalJson(rendererIdentity()) ||
+    !isIdentifier(contract.release.id) ||
+    !isVersion(contract.release.version) ||
+    !isSourceRevision(contract.release.sourceRevision) ||
+    !isDigest(contract.release.manifestSha256) ||
+    !isDigest(contract.release.fileSha256) ||
+    contract.packSha256 !== sha256(canonicalJson(contract.pack))
+  ) {
     throw new Error('Installed template identity mismatch');
   }
 }
@@ -38,7 +48,11 @@ export function validateInstalledContract(contract) {
  * cannot replace its installed design pack, brand, or renderer version.
  * The caller has already authorized the snapshot and the media bindings.
  */
-export function bindWebsiteSnapshot({ templateContract, brandTokens, content }) {
+export function bindWebsiteSnapshot({
+  templateContract,
+  brandTokens,
+  content,
+}) {
   if (!isInstalledRendererContract(templateContract)) return null;
   validateInstalledContract(templateContract);
   exactRecord(content, ['website', 'content'], 'public website content');
@@ -50,16 +64,19 @@ export function bindWebsiteSnapshot({ templateContract, brandTokens, content }) 
     content: content.content,
   };
   const canonical = canonicalJson(definition);
-  if (canonical.length > 512000) throw new Error('Website definition exceeds bounds');
+  if (canonical.length > 512000)
+    throw new Error('Website definition exceeds bounds');
   const coverage = validate(definition);
   if (coverage.unusedContent.length) throw new Error('Unplaced content');
   return {
     definition,
-    definitionDigest: sha256(canonicalJson({
-      renderer: templateContract.renderer,
-      release: templateContract.release,
-      definition,
-    })),
+    definitionDigest: sha256(
+      canonicalJson({
+        renderer: templateContract.renderer,
+        release: templateContract.release,
+        definition,
+      }),
+    ),
   };
 }
 

@@ -21,5 +21,8 @@ export interface WebsiteMediaBinding {
 export function isInstalledRendererContract(contract: unknown): boolean;
 export function renderWebsiteSnapshot(
   snapshot: WebsiteSnapshot,
-  options?: { mediaOrigins?: readonly string[]; media?: readonly WebsiteMediaBinding[] },
+  options?: {
+    mediaOrigins?: readonly string[];
+    media?: readonly WebsiteMediaBinding[];
+  },
 ): RenderedWebsite | null;

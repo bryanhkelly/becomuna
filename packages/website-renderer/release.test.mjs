@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -8,7 +14,9 @@ import { rendererIdentity, sha256 } from './identity.mjs';
 import { bindWebsiteSnapshot, renderWebsiteSnapshot } from './snapshot.mjs';
 import { validateTemplateRelease } from './release.mjs';
 
-const { packs, fixtures } = JSON.parse(readFileSync(new URL('./fixtures.json', import.meta.url), 'utf8'));
+const { packs, fixtures } = JSON.parse(
+  readFileSync(new URL('./fixtures.json', import.meta.url), 'utf8'),
+);
 const revision = 'a'.repeat(40);
 function prepareRelease(directory, changes = {}) {
   const entries = packs.map((pack) => {
@@ -48,7 +56,10 @@ test('dry run returns pinned data-only contracts and reproducible actual website
           content: { website: fixture.website, content: fixture.content },
         };
         const preview = renderWebsiteSnapshot(snapshot);
-        assert.deepEqual(renderWebsiteSnapshot(JSON.parse(JSON.stringify(snapshot))), preview);
+        assert.deepEqual(
+          renderWebsiteSnapshot(JSON.parse(JSON.stringify(snapshot))),
+          preview,
+        );
         assert.ok(preview.html.includes('#site-page-offerings'));
         assert.ok(preview.html.includes('Content-Security-Policy'));
         assert.ok(preview.html.includes(fixture.brand.primary));
@@ -57,14 +68,31 @@ test('dry run returns pinned data-only contracts and reproducible actual website
       }
     }
     assert.equal(new Set(outputs).size, 4);
-    const legacy = { templateContract: { purpose: 'adult-learning' }, brandTokens: {}, content: {} };
+    const legacy = {
+      templateContract: { purpose: 'adult-learning' },
+      brandTokens: {},
+      content: {},
+    };
     assert.equal(bindWebsiteSnapshot(legacy), null);
-    const snapshot = { templateContract: result.packs[0].contract, brandTokens: fixtures[0].brand, content: { website: fixtures[0].website, content: fixtures[0].content } };
+    const snapshot = {
+      templateContract: result.packs[0].contract,
+      brandTokens: fixtures[0].brand,
+      content: { website: fixtures[0].website, content: fixtures[0].content },
+    };
     for (const bad of [
       { ...snapshot, content: { ...snapshot.content, pack: packs[1] } },
       { ...snapshot, content: { ...snapshot.content, privateWip: 'private' } },
-      { ...snapshot, templateContract: { ...snapshot.templateContract, pack: packs[1] } },
-      { ...snapshot, templateContract: { ...snapshot.templateContract, renderer: { ...rendererIdentity(), rendererSha256: 'f'.repeat(64) } } },
+      {
+        ...snapshot,
+        templateContract: { ...snapshot.templateContract, pack: packs[1] },
+      },
+      {
+        ...snapshot,
+        templateContract: {
+          ...snapshot.templateContract,
+          renderer: { ...rendererIdentity(), rendererSha256: 'f'.repeat(64) },
+        },
+      },
     ]) {
       assert.throws(() => renderWebsiteSnapshot(bad));
     }
@@ -77,8 +105,18 @@ test('release dry run rejects unapproved, incompatible, modified, unexpected and
   const directory = mkdtempSync(join(tmpdir(), 'becomuna-release-'));
   try {
     let approval = prepareRelease(directory);
-    assert.throws(() => validateTemplateRelease(directory, { ...approval, manifestSha256: 'b'.repeat(64) }));
-    assert.throws(() => validateTemplateRelease(directory, { ...approval, sourceRevision: 'b'.repeat(40) }));
+    assert.throws(() =>
+      validateTemplateRelease(directory, {
+        ...approval,
+        manifestSha256: 'b'.repeat(64),
+      }),
+    );
+    assert.throws(() =>
+      validateTemplateRelease(directory, {
+        ...approval,
+        sourceRevision: 'b'.repeat(40),
+      }),
+    );
     writeFileSync(join(directory, packs[0].id + '.json'), '{}');
     assert.throws(() => validateTemplateRelease(directory, approval));
     approval = prepareRelease(directory);
@@ -90,9 +128,20 @@ test('release dry run rejects unapproved, incompatible, modified, unexpected and
     symlinkSync(join(directory, packs[1].id + '.json'), file);
     assert.throws(() => validateTemplateRelease(directory, approval));
     rmSync(file);
-    approval = prepareRelease(directory, { renderer: { ...rendererIdentity(), version: '9.0.0' } });
+    approval = prepareRelease(directory, {
+      renderer: { ...rendererIdentity(), version: '9.0.0' },
+    });
     assert.throws(() => validateTemplateRelease(directory, approval));
-    approval = prepareRelease(directory, { packs: [{ id: 'escape', version: '0.1.0', file: '../escape.json', sha256: 'a'.repeat(64) }] });
+    approval = prepareRelease(directory, {
+      packs: [
+        {
+          id: 'escape',
+          version: '0.1.0',
+          file: '../escape.json',
+          sha256: 'a'.repeat(64),
+        },
+      ],
+    });
     assert.throws(() => validateTemplateRelease(directory, approval));
   } finally {
     rmSync(directory, { recursive: true, force: true });

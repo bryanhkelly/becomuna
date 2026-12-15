@@ -27,17 +27,25 @@ function httpsImage(url: string): boolean {
   }
 }
 
-export function WebsiteContent({ content, media, templateContract }: WebsiteContentProps) {
+export function WebsiteContent({
+  content,
+  media,
+  templateContract,
+}: WebsiteContentProps) {
   if (templateContract?.['kind'] === 'becomuna-website-pack/v1') {
     const rendered = content['renderedWebsite'];
     if (!rendered || typeof rendered !== 'object' || Array.isArray(rendered)) {
       return <Notice tone="danger">Website preview unavailable.</Notice>;
     }
     const result = rendered as Record<string, unknown>;
-    if (typeof result['html'] !== 'string' || result['html'].length > 1500000 ||
-        typeof result['title'] !== 'string' || !result['title'].trim() ||
-        typeof result['definitionDigest'] !== 'string' ||
-        !/^[a-f0-9]{64}$/.test(result['definitionDigest'])) {
+    if (
+      typeof result['html'] !== 'string' ||
+      result['html'].length > 1500000 ||
+      typeof result['title'] !== 'string' ||
+      !result['title'].trim() ||
+      typeof result['definitionDigest'] !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(result['definitionDigest'])
+    ) {
       return <Notice tone="danger">Website preview unavailable.</Notice>;
     }
     // This is the public partner document, not authenticated app styling.

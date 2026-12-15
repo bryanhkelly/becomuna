@@ -1007,7 +1007,9 @@ export function createLaunchService(
         websiteId: row.website_id,
         revisionId: row.revision_id,
         revision: row.revision,
-        content: projectRenderedWebsite(row, media) ?? publicWebsiteContent(row.content),
+        content:
+          projectRenderedWebsite(row, media) ??
+          publicWebsiteContent(row.content),
         templateContract: row.template_contract,
         brandTokens: row.brand_tokens,
         expiresAt: row.expires_at.toISOString(),
@@ -1024,7 +1026,9 @@ export function createLaunchService(
         publicationId: row.publication_id,
         revisionId: row.revision_id,
         revision: row.revision,
-        content: projectRenderedWebsite(row, media) ?? publicWebsiteContent(row.content),
+        content:
+          projectRenderedWebsite(row, media) ??
+          publicWebsiteContent(row.content),
         templateContract: row.template_contract,
         brandTokens: row.brand_tokens,
         publishedAt: row.published_at.toISOString(),

@@ -237,52 +237,53 @@ function renderDocument(definition, pageId, options, embedded) {
     '>' +
     escape(label) +
     '</a>';
-  const renderSections = (entry) => entry.sections
-    .map((section) => {
-      const record = records.get(section.ref);
-      const heading =
-        '<h2>' +
-        escape(record.title) +
-        '</h2><p>' +
-        escape(record.body) +
-        '</p>' +
-        (record.media ?? [])
-          .map(
-            (reference) =>
-              '<figure><img src="' +
-              escape(media.get(mediaKey(reference))) +
-              '" alt="' +
-              escape(reference.alt) +
-              '" referrerpolicy="no-referrer" loading="lazy" decoding="async"></figure>',
-          )
-          .join('');
-      if (section.kind !== 'collection')
+  const renderSections = (entry) =>
+    entry.sections
+      .map((section) => {
+        const record = records.get(section.ref);
+        const heading =
+          '<h2>' +
+          escape(record.title) +
+          '</h2><p>' +
+          escape(record.body) +
+          '</p>' +
+          (record.media ?? [])
+            .map(
+              (reference) =>
+                '<figure><img src="' +
+                escape(media.get(mediaKey(reference))) +
+                '" alt="' +
+                escape(reference.alt) +
+                '" referrerpolicy="no-referrer" loading="lazy" decoding="async"></figure>',
+            )
+            .join('');
+        if (section.kind !== 'collection')
+          return (
+            '<section class="' + section.kind + '">' + heading + '</section>'
+          );
         return (
-          '<section class="' + section.kind + '">' + heading + '</section>'
+          '<section>' +
+          heading +
+          (record.items.length
+            ? '<ul class="collection">' +
+              record.items
+                .map(
+                  (item) =>
+                    '<li><h3>' +
+                    (item.page === null
+                      ? escape(item.title)
+                      : link(item.page, item.title)) +
+                    '</h3><p>' +
+                    escape(item.body) +
+                    '</p></li>',
+                )
+                .join('') +
+              '</ul>'
+            : '<p>No items available.</p>') +
+          '</section>'
         );
-      return (
-        '<section>' +
-        heading +
-        (record.items.length
-          ? '<ul class="collection">' +
-            record.items
-              .map(
-                (item) =>
-                  '<li><h3>' +
-                  (item.page === null
-                    ? escape(item.title)
-                    : link(item.page, item.title)) +
-                  '</h3><p>' +
-                  escape(item.body) +
-                  '</p></li>',
-              )
-              .join('') +
-            '</ul>'
-          : '<p>No items available.</p>') +
-        '</section>'
-      );
-    })
-    .join('');
+      })
+      .join('');
   const css =
     ':root{color:' +
     brand.ink +
@@ -307,20 +308,31 @@ function renderDocument(definition, pageId, options, embedded) {
     ? 'main>article{display:none}main>article:target{display:block}main:not(:has(article:target))>article[data-home]{display:block}'
     : '';
   const body = embedded
-    ? website.pages.map((entry) =>
-        '<article id="site-page-' + escape(entry.id) + '"' +
-        (entry.id === website.home ? ' data-home' : '') +
-        '><h1>' + escape(entry.title) + '</h1>' +
-        renderSections(entry) + '</article>',
-      ).join('')
+    ? website.pages
+        .map(
+          (entry) =>
+            '<article id="site-page-' +
+            escape(entry.id) +
+            '"' +
+            (entry.id === website.home ? ' data-home' : '') +
+            '><h1>' +
+            escape(entry.title) +
+            '</h1>' +
+            renderSections(entry) +
+            '</article>',
+        )
+        .join('')
     : '<h1>' + escape(page.title) + '</h1>' + renderSections(page);
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    (embedded ? '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; img-src https:; base-uri &apos;none&apos;; form-action &apos;none&apos;">' : '') +
+    (embedded
+      ? '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; img-src https:; base-uri &apos;none&apos;; form-action &apos;none&apos;">'
+      : '') +
     '<title>' +
     escape(page.title + ' | ' + website.name) +
     '</title><style>' +
-    css + embeddedCss +
+    css +
+    embeddedCss +
     '</style></head><body><a class="skip" href="' +
     (embedded ? 'about:srcdoc#main' : '#main') +
     '">Skip to content</a><header><strong>' +
