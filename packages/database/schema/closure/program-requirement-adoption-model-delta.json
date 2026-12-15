@@ -1,0 +1,245 @@
+{
+  "base": "b38b2e851c887f394a533a33742c02770245332f",
+  "status": "unallocated_model_delta",
+  "tables": {
+    "program_requirement_nodes": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Version-pinned adoption of a canonical requirement definition or bounded choice group",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "program_versions.id"
+        },
+        {
+          "name": "node_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "node_kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "requirement",
+            "group"
+          ]
+        },
+        {
+          "name": "stage",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "before_application",
+            "submission",
+            "decision",
+            "start",
+            "participation",
+            "completion"
+          ]
+        },
+        {
+          "name": "participation",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "required",
+            "optional",
+            "choice"
+          ]
+        },
+        {
+          "name": "requirement_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "requirement_versions.id"
+        },
+        {
+          "name": "group_mode",
+          "type": "text",
+          "nullable": true,
+          "allowed_values": [
+            "all",
+            "any",
+            "choose_n"
+          ]
+        },
+        {
+          "name": "minimum_count",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "program_version_id"
+        ],
+        [
+          "program_version_id",
+          "node_key"
+        ],
+        [
+          "program_version_id",
+          "stage",
+          "requirement_version_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "program_version_id",
+        "requirement_version_id"
+      ],
+      "verbs": "Restricted program draft authoring and published readback only",
+      "history": "Parent program version is the publication and immutable revision authority.",
+      "security": "RLS enabled; deny direct PUBLIC, application and runtime table access. Authorized owning-domain commands only.",
+      "structured_constraints": [
+        {
+          "name": "program_requirement_nodes_key",
+          "kind": "check",
+          "expression": "node_key ~ '^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$'"
+        },
+        {
+          "name": "program_requirement_nodes_kind",
+          "kind": "check",
+          "expression": "node_kind IN ('requirement', 'group')"
+        },
+        {
+          "name": "program_requirement_nodes_stage",
+          "kind": "check",
+          "expression": "stage IN ('before_application', 'submission', 'decision', 'start', 'participation', 'completion')"
+        },
+        {
+          "name": "program_requirement_nodes_participation",
+          "kind": "check",
+          "expression": "participation IN ('required', 'optional', 'choice')"
+        },
+        {
+          "name": "program_requirement_nodes_shape",
+          "kind": "check",
+          "expression": "(node_kind = 'requirement' AND requirement_version_id IS NOT NULL AND group_mode IS NULL AND minimum_count IS NULL) OR (node_kind = 'group' AND requirement_version_id IS NULL AND participation = 'required' AND group_mode IS NOT NULL AND ((group_mode IN ('all','any') AND minimum_count IS NULL) OR (group_mode = 'choose_n' AND minimum_count IS NOT NULL AND minimum_count BETWEEN 1 AND 500)))"
+        }
+      ]
+    },
+    "program_requirement_edges": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Version-scoped prerequisite or flat choice membership between program requirement nodes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "program_versions.id"
+        },
+        {
+          "name": "source_node_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "target_node_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "relation",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "depends_on",
+            "member"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "program_version_id",
+          "source_node_id",
+          "target_node_id",
+          "relation"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "program_version_id",
+        "source_node_id",
+        "target_node_id"
+      ],
+      "verbs": "Restricted program draft authoring and published readback only",
+      "history": "Parent program version is the publication and immutable revision authority.",
+      "security": "RLS enabled; deny direct PUBLIC, application and runtime table access. Authorized owning-domain commands only.",
+      "structured_constraints": [
+        {
+          "name": "program_requirement_edges_relation",
+          "kind": "check",
+          "expression": "relation IN ('depends_on', 'member')"
+        },
+        {
+          "name": "program_requirement_edges_distinct",
+          "kind": "check",
+          "expression": "source_node_id <> target_node_id"
+        },
+        {
+          "name": "program_requirement_edges_source_pin",
+          "kind": "foreign_key",
+          "columns": [
+            "source_node_id",
+            "program_version_id"
+          ],
+          "target_table": "program_requirement_nodes",
+          "target_columns": [
+            "id",
+            "program_version_id"
+          ]
+        },
+        {
+          "name": "program_requirement_edges_target_pin",
+          "kind": "foreign_key",
+          "columns": [
+            "target_node_id",
+            "program_version_id"
+          ],
+          "target_table": "program_requirement_nodes",
+          "target_columns": [
+            "id",
+            "program_version_id"
+          ]
+        },
+        {
+          "name": "program_requirement_edges_one_membership",
+          "kind": "partial_unique",
+          "columns": [
+            "program_version_id",
+            "target_node_id"
+          ],
+          "predicate": "relation = 'member'"
+        }
+      ]
+    }
+  }
+}
