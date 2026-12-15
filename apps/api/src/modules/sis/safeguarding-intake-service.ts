@@ -15,6 +15,12 @@ import {
 import { pageOf, pageInput } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 
+const stateReceiptFailure = new ApiError(
+  500,
+  'internal_error',
+  'An unexpected error occurred.',
+);
+
 export interface ObservationInput {
   operationId: string;
   personId: string;
@@ -315,7 +321,7 @@ export function createSafeguardingIntakeService(database: Database) {
             ],
           );
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState);
+          requireMatchingField(row.state, body.nextState, stateReceiptFailure);
           return { caseId, eventId, state: body.nextState };
         },
       );

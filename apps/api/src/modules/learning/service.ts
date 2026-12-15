@@ -2152,15 +2152,10 @@ export function createLearningService(database: Database) {
               prompt: body.prompt,
               maxPoints: body.maxPoints,
               scoringKey: body.scoringKey,
-            })
-          ).rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            versionId,
+            (item) => item.version_id,
+          );
           return {
             itemId: row.item_id,
             versionId: row.version_id,
@@ -2177,8 +2172,8 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const row = (
-            await repository.publishAssessmentItem(sql, {
+          requireMutationRowReceipt(
+            (await repository.publishAssessmentItem(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               versionId,
@@ -2239,15 +2234,10 @@ export function createLearningService(database: Database) {
               title: body.title,
               configuration: body.configuration,
               items,
-            })
-          ).rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            versionId,
+            (item) => item.version_id,
+          );
           return {
             assessmentId: row.assessment_id,
             versionId: row.version_id,
@@ -2264,8 +2254,8 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const row = (
-            await repository.publishAssessmentForm(sql, {
+          requireMutationRowReceipt(
+            (await repository.publishAssessmentForm(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               versionId,

@@ -18,6 +18,12 @@ function commandId(actorId: string, kind: string, key: string): string {
   return deterministicId(['ws05-sis', kind, actorId, key]);
 }
 
+const stateReceiptFailure = new ApiError(
+  500,
+  'internal_error',
+  'An unexpected error occurred.',
+);
+
 export interface SubmitReferralInput {
   operationId: string;
   personId: string;
@@ -149,7 +155,7 @@ export function createStudentSupportLifecycleService(database: Database) {
             supportPlanId: body.supportPlanId ?? null,
           });
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState);
+          requireMatchingField(row.state, body.nextState, stateReceiptFailure);
           return { referralId, eventId, state: row.state };
         },
       );
@@ -251,7 +257,7 @@ export function createStudentSupportLifecycleService(database: Database) {
             nextState: body.nextState,
           });
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState);
+          requireMatchingField(row.state, body.nextState, stateReceiptFailure);
           return { actionId, eventId, state: row.state };
         },
       );
@@ -283,7 +289,7 @@ export function createStudentSupportLifecycleService(database: Database) {
             nextState: body.nextState,
           });
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState);
+          requireMatchingField(row.state, body.nextState, stateReceiptFailure);
           return { supportPlanId: planId, eventId, state: row.state };
         },
       );
