@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { semanticDigest, sha256 } from '../../foundation/semantic-identity.js';
-import { requireRights, rightsSchema } from '../content-intelligence/knowledge.js';
-import { defineAiJob } from '../ai/job-registry.js';
+import { semanticDigest, sha256 } from './foundation/semantic-identity.js';
+import { requireRights, rightsSchema } from './modules/content-intelligence/knowledge.js';
+import { defineAiJob } from './modules/ai/job-registry.js';
 import {
   prepareLaunchIntelligenceTask,
   validateLaunchIntelligenceOutput,
   type LaunchIntelligenceContext,
-} from './intelligence-task.js';
-import { workstreamKeys, type BriefField } from './workspace-contracts.js';
+} from './modules/launch/intelligence-task.js';
+import { workstreamKeys, type BriefField } from './modules/launch/workspace-contracts.js';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const inputSchema = z.strictObject({

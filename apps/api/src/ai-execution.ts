@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { launchIntelligenceJob } from './modules/launch/intelligence-job.js';
+import { launchIntelligenceJob } from './launch-ai-job.js';
 import type { Database } from './foundation/database.js';
 import { semanticDigest } from './foundation/semantic-identity.js';
 import {

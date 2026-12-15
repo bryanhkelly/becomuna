@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createCanonicalAiJobRegistry } from '../src/ai-execution.js';
 import { sha256 } from '../src/foundation/semantic-identity.js';
 import type { VerifiedAiJobAuthority } from '../src/modules/ai/job-contracts.js';
-import { launchIntelligenceSubmission } from '../src/modules/launch/intelligence-job.js';
+import { launchIntelligenceSubmission } from '../src/launch-ai-job.js';
 import type { LaunchIntelligenceContext } from '../src/modules/launch/intelligence-task.js';
 
 const org = '10000000-0000-4000-8000-000000000001';
