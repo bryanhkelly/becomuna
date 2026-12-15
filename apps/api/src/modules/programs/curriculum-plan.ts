@@ -168,7 +168,9 @@ export function validateCurriculumPlan(input: unknown): CurriculumPlan {
       checkReferences(course.lessonKeys, moduleLessons, course.key);
       const selected = new Set(course.lessonKeys);
       for (const moduleKey of course.moduleKeys) {
-        if (!modules.get(moduleKey)!.lessonKeys.some((id) => selected.has(id))) {
+        if (
+          !modules.get(moduleKey)!.lessonKeys.some((id) => selected.has(id))
+        ) {
           throw new Error(`Module has no selected lesson: ${moduleKey}`);
         }
       }
