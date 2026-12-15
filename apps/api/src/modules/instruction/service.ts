@@ -8,7 +8,8 @@ import {
   requireWorkspaceSelection,
   withAttributedPrincipal,
   withPrincipal,
-  requireCommandAttribution,
+  requireAttributedWorkspace,
+  requireOrganizationStaffInOperationClass,
   requireResourceInWorkspace,
   siteInWorkspace,
 } from '../../foundation/context.js';
@@ -70,8 +71,7 @@ function requireAdministrativeScope(principal: Principal) {
 }
 
 function requireOperationScope(principal: Principal, permission: string) {
-  requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
+  requireAttributedWorkspace(principal);
   const workspace = principal.workspace;
   if (
     workspace.state !== 'resolved' ||
@@ -98,23 +98,11 @@ function requirePlacementScope(
   principal: Principal,
   path: { organizationId: string; operationId: string },
 ) {
-  requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
-  if (
-    principal.workspace.state !== 'resolved' ||
-    !classInWorkspace(principal, {
-      organization_id: path.organizationId,
-      operation_id: path.operationId,
-    }) ||
-    !principal.workspace.capabilities.includes('manage_organization')
-  ) {
-    throw new ApiError(403, 'forbidden', 'Staff management is not authorized.');
-  }
-  return {
-    sessionId: principal.sessionId,
-    digest: principal.digest,
-    ...path,
-  };
+  return requireOrganizationStaffInOperationClass(
+    principal,
+    path,
+    'Staff management is not authorized.',
+  );
 }
 
 export function createInstructionService(database: Database) {

@@ -2,9 +2,7 @@ import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
   requireResourceInWorkspace,
-  requireWorkspaceSelection,
   withOrganizationCommand,
-  withAttributedPrincipal,
   withOrganizationLevelPrincipal,
   withPrincipal,
   type Principal,
@@ -259,19 +257,12 @@ export function createLaunchService(
       organizationId: string,
       body: RequirementInput,
     ) {
-      return withAttributedPrincipal(
+      return withOrganizationLevelPrincipal(
         database,
         credential,
+        organizationId,
         false,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
-          if (
-            principal.workspace.state !== 'resolved' ||
-            principal.workspace.organizationId !== organizationId ||
-            !principal.workspace.organizationWide
-          ) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
           const parts = [
             principal.actorPersonId,
             organizationId,

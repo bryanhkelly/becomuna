@@ -749,6 +749,36 @@ export function requireAttributedWorkspace(principal: Principal): void {
   requireWorkspaceSelection(principal);
 }
 
+/** Organization managers acting on operation-scoped class authority. */
+export function requireOrganizationStaffInOperationClass(
+  principal: Principal,
+  path: { organizationId: string; operationId: string },
+  forbiddenMessage: string,
+): {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+  operationId: string;
+} {
+  requireAttributedWorkspace(principal);
+  if (
+    principal.workspace.state !== 'resolved' ||
+    !classInWorkspace(principal, {
+      organization_id: path.organizationId,
+      operation_id: path.operationId,
+    }) ||
+    !principal.workspace.capabilities.includes('manage_organization')
+  ) {
+    throw new ApiError(403, 'forbidden', forbiddenMessage);
+  }
+  return {
+    sessionId: principal.sessionId,
+    digest: principal.digest,
+    organizationId: path.organizationId,
+    operationId: path.operationId,
+  };
+}
+
 /** Mutations that require an attributed actor without resolving workspace. */
 export function withCommandAttributionBoundary<T>(
   database: Database,

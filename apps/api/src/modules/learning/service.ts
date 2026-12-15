@@ -3,6 +3,7 @@ import {
   type Principal,
   classInWorkspace,
   requireAttributedWorkspace,
+  requireOrganizationStaffInOperationClass,
   requireTeacherWorkspace,
   requireWorkspaceSelection,
   withAttributedPrincipal,
@@ -77,26 +78,11 @@ function requireLearnerGrantScope(
   principal: Principal,
   path: { organizationId: string; operationId: string },
 ) {
-  requireAttributedWorkspace(principal);
-  if (
-    principal.workspace.state !== 'resolved' ||
-    !classInWorkspace(principal, {
-      organization_id: path.organizationId,
-      operation_id: path.operationId,
-    }) ||
-    !principal.workspace.capabilities.includes('manage_organization')
-  ) {
-    throw new ApiError(
-      403,
-      'forbidden',
-      'Learner access management is not authorized.',
-    );
-  }
-  return {
-    sessionId: principal.sessionId,
-    digest: principal.digest,
-    ...path,
-  };
+  return requireOrganizationStaffInOperationClass(
+    principal,
+    path,
+    'Learner access management is not authorized.',
+  );
 }
 
 async function requireAwardScope(
