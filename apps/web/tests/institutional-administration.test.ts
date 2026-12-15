@@ -3,10 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
-const routes = readFileSync(
-  new URL('src/workspace-routes.tsx', root),
-  'utf8',
-);
+const routes = readFileSync(new URL('src/workspace-routes.tsx', root), 'utf8');
 const overview = readFileSync(
   new URL('src/pages/organization-page.tsx', root),
   'utf8',

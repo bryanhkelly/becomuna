@@ -4,10 +4,7 @@ import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
 const app = readFileSync(new URL('src/app.tsx', root), 'utf8');
-const routes = readFileSync(
-  new URL('src/workspace-routes.tsx', root),
-  'utf8',
-);
+const routes = readFileSync(new URL('src/workspace-routes.tsx', root), 'utf8');
 const session = readFileSync(new URL('src/lib/session.tsx', root), 'utf8');
 const pages = readdirSync(new URL('src/pages', root), { withFileTypes: true })
   .filter((entry) => entry.isFile() && entry.name.endsWith('.tsx'))

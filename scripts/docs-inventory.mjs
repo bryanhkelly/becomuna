@@ -59,7 +59,10 @@ export function declaredRoutePaths(source, registrySource = '') {
         node.name.text === 'workspaceRoutes'
       ) {
         found = true;
-        if (!node.initializer || !ts.isArrayLiteralExpression(node.initializer)) {
+        if (
+          !node.initializer ||
+          !ts.isArrayLiteralExpression(node.initializer)
+        ) {
           throw new Error('Workspace routes must be a literal array.');
         }
         for (const item of node.initializer.elements) {

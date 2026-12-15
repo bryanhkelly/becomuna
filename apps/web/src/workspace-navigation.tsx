@@ -134,8 +134,7 @@ export function buildWorkspaceNavigation(
                 icon: <ProductIcon name="calendar" />,
                 href: '/calendar',
                 current:
-                  pathname === '/calendar' ||
-                  pathname.startsWith('/calendar/'),
+                  pathname === '/calendar' || pathname.startsWith('/calendar/'),
               },
             ]
           : []),
@@ -433,8 +432,7 @@ export function buildWorkspaceNavigation(
                       label: 'Restricted services',
                       icon: <ProductIcon name="people" />,
                       href: '/student-services',
-                      current:
-                        pathname.startsWith('/student-services'),
+                      current: pathname.startsWith('/student-services'),
                     },
                   ]
                 : []),

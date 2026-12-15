@@ -20,6 +20,7 @@ representative matching, guard and deep-link tests.
 
 Verification of this slice is pending on its own exact revision. No API,
 database, Brentwood artifact, production deployment or migration changes.
+
 ## Remaining work
 
 Indexed learning lookup work remains coordinated in issue #158.
