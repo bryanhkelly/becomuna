@@ -190,12 +190,12 @@
       "status": "in_progress",
       "title": "Programs, admissions and pathways (joint Becomuna and Brentwood)",
       "dependsOn": [],
-      "pullRequests": [167],
+      "pullRequests": [167, 169, 171, 172],
       "spec": "work/PROGRAMS-ADMISSIONS-PATHWAYS.md",
       "owner": "WS-PROGRAMS-ADMISSIONS-PATHWAYS implementing owner (cursor dispatch)",
       "intake": "intake/programs-admissions-pathways/README.md",
-      "note": "Dispatched on main baseline. Slice 1 (#167): admission read route activation and applicant/registrar consumers without conflicting migration; 0077-admission-offer-integrity reserved after 0076-website-template-release-install (#166). Reconcile draft #147/#152/#155 before duplicate work. Brentwood reference and full PAP acceptance remain open.",
-      "evidence": "log/2026-12/2026-12-15-programs-admissions-pathways-slice1.md"
+      "note": "Slices 1–2 merged (#167 read, #171 lifecycle, #172 manifest 0076–0078, #169 registrar bindings). Slice 3 recovers #152 requirement foundation and adds disposable lifecycle integration; Launch Studio owns 0076 correction separately. Primary apply of 0077+ deferred. Brentwood reference and PAP-05/07–08 remain open.",
+      "evidence": "log/2026-12/2026-12-15-programs-admissions-pathways-slice3.md"
     }
   ],
   "deferred": [
