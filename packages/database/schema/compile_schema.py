@@ -58,6 +58,25 @@ def sql_literal_comment(text: str) -> str:
     return text.replace("'", "''")
 
 
+def expand_psql_includes(body: str, base_dir: Path) -> str:
+    """Inline psql \\ir includes so schema.sql is self-contained when applied from schema/."""
+    lines_out: list[str] = []
+    for line in body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("\\ir "):
+            rel = stripped[4:].strip()
+            inc_path = (base_dir / rel).resolve()
+            if not inc_path.is_file():
+                raise SystemExit(f"missing include: {inc_path} (from {base_dir})")
+            nested = inc_path.read_text(encoding="utf-8").strip()
+            nested = expand_psql_includes(nested, inc_path.parent)
+            lines_out.append(f"-- inlined {rel}")
+            lines_out.append(nested)
+            continue
+        lines_out.append(line)
+    return "\n".join(lines_out)
+
+
 def table_order(model: dict) -> list[str]:
     tables = model["tables"]
     deps: dict[str, set[str]] = {name: set() for name in tables}
@@ -242,7 +261,7 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
         lines.append("")
     forward = ROOT / "schema" / "forward"
     for path in sorted(forward.glob("*.sql")):
-        body = path.read_text().strip()
+        body = expand_psql_includes(path.read_text().strip(), path.parent)
         lines.append(f"-- forward/{path.name}")
         lines.append(body)
         lines.append("")

@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
+import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
@@ -143,14 +144,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
             authorized learner or representative. This operator console does not
             collect it on their behalf.
           </Notice>
-
-          {context.operationId ? (
-            <AdmissionQueuePanel
-              operationId={context.operationId}
-              scopeKey={scopeKey}
-            />
-          ) : null}
-
+          <RegistrarAdmissionQueue review />
           <div className="operations-grid">
             <Panel title="Submit application">
               <OperationForm
@@ -174,63 +168,6 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                         idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
-                  )
-                }
-                refresh={[query.refetch]}
-              />
-            </Panel>
-
-            <Panel
-              title="Decide application"
-              description="Approval does not guarantee a seat or entitlement."
-            >
-              <OperationForm
-                compact
-                fields={[
-                  {
-                    name: 'applicationId',
-                    label: 'Application ID',
-                    required: true,
-                  },
-                  {
-                    name: 'decision',
-                    label: 'Decision',
-                    required: true,
-                    type: 'select',
-                    options: [
-                      { value: 'admit', label: 'Admit' },
-                      { value: 'deny', label: 'Deny' },
-                      { value: 'waitlist', label: 'Waitlist' },
-                      { value: 'defer', label: 'Defer' },
-                    ],
-                  },
-                  {
-                    name: 'reason',
-                    label: 'Reason',
-                    required: true,
-                    type: 'textarea',
-                  },
-                ]}
-                submitLabel="Record decision"
-                onSubmit={async (values) =>
-                  unwrap(
-                    await api.POST(
-                      '/api/v1/applications/{applicationId}/decisions',
-                      {
-                        params: {
-                          path: {
-                            applicationId: String(values['applicationId']),
-                          },
-                        },
-                        headers: apiHeaders(context),
-                        body: {
-                          decision: String(values['decision']) as
-                            'admit' | 'deny' | 'waitlist' | 'defer',
-                          reason: String(values['reason']),
-                          idempotencyKey: String(values['idempotencyKey']),
-                        },
-                      },
-                    ),
                   )
                 }
                 refresh={[query.refetch]}
@@ -685,88 +622,5 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
         </QueryState>
       )}
     </WorkspaceShell>
-  );
-}
-
-function AdmissionQueuePanel({
-  operationId,
-  scopeKey,
-}: {
-  operationId: string;
-  scopeKey: string;
-}) {
-  const { context, client: api } = useApiContext();
-  const queue = useSdkQuery(
-    `${scopeKey}:registrar-admissions:${operationId}`,
-    async (signal) =>
-      unwrap(
-        await api.GET('/api/v1/operations/{operationId}/applications', {
-          params: { path: { operationId }, query: { limit: 50 } },
-          headers: apiHeaders(context),
-          signal,
-        }),
-      ),
-  );
-
-  return (
-    <Panel
-      title="Admission queue"
-      description="Scoped deployment applications for this operation workspace."
-      actions={
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => void queue.refetch()}
-        >
-          Refresh queue
-        </Button>
-      }
-    >
-      <QueryState
-        loading={queue.loading ? 'Loading admission queue...' : undefined}
-        error={queue.error instanceof Error ? queue.error.message : undefined}
-        onRetry={() => void queue.refetch()}
-      >
-        <DirectoryTable
-          label="Pending and decided applications"
-          caption="Applicant name, deployment, status, and latest decision."
-          rows={queue.data?.items ?? []}
-          rowKey={(row) => row.applicationId}
-          columns={[
-            {
-              id: 'applicant',
-              title: 'Applicant',
-              render: (row) => `${row.givenName} ${row.familyName}`.trim(),
-            },
-            {
-              id: 'deployment',
-              title: 'Deployment',
-              render: (row) => row.deploymentName || row.deploymentId,
-            },
-            {
-              id: 'state',
-              title: 'Status',
-              render: (row) => <StatusBadge>{row.state}</StatusBadge>,
-            },
-            {
-              id: 'decision',
-              title: 'Decision',
-              render: (row) => row.decision ?? '—',
-            },
-            {
-              id: 'application',
-              title: 'Application',
-              render: (row) => <code>{row.applicationId}</code>,
-            },
-          ]}
-          empty={
-            <EmptyState
-              title="No applications in queue"
-              description="Applications appear after learners submit for credit-eligible deployments."
-            />
-          }
-        />
-      </QueryState>
-    </Panel>
   );
 }

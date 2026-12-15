@@ -444,40 +444,37 @@ void test(
       });
       assert.equal(application.response.status, 200);
       const applicationId = text(application.data, 'applicationId');
-      await signIn('outsider');
-      const applicantReadback = await client.GET(
+      const submittedHistory = await client.GET(
         '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
-        {
-          params: { path: { deploymentId, personId: UMA } },
-        },
+        { params: { path: { deploymentId, personId: UMA } } },
       );
-      assert.equal(applicantReadback.response.status, 200);
-      assert.equal(applicantReadback.data?.items.length, 1);
+      assert.equal(submittedHistory.response.status, 200);
+      assert.equal(submittedHistory.data?.items.length, 1);
       assert.equal(
-        text(applicantReadback.data?.items[0], 'applicationId'),
+        submittedHistory.data?.items[0]?.applicationId,
         applicationId,
       );
-      assert.equal(
-        prop(applicantReadback.data?.items[0], 'state'),
-        'submitted',
+      assert.equal(submittedHistory.data?.items[0]?.state, 'submitted');
+      assert.equal(submittedHistory.data?.items[0]?.offerId, null);
+      const deniedQueue = await client.GET(
+        '/api/v1/operations/{operationId}/applications',
+        { params: { path: { operationId: HARBOR } } },
       );
+      assert.equal(deniedQueue.response.status, 404);
       await signIn('staff-a');
-      const registrarQueue = await client.GET(
+      const submittedQueue = await client.GET(
         '/api/v1/operations/{operationId}/applications',
         {
           params: {
             path: { operationId: HARBOR },
-            query: { deploymentId, limit: 20 },
+            query: { deploymentId },
           },
         },
       );
-      assert.equal(registrarQueue.response.status, 200);
-      assert.ok(
-        registrarQueue.data?.items.some(
-          (item) => text(item, 'applicationId') === applicationId,
-        ),
-        'registrar queue lists submitted application',
-      );
+      assert.equal(submittedQueue.response.status, 200);
+      assert.equal(submittedQueue.data?.items.length, 1);
+      assert.equal(submittedQueue.data?.items[0]?.applicationId, applicationId);
+      assert.equal(submittedQueue.data?.items[0]?.personId, UMA);
       const decision = await client.POST(
         '/api/v1/applications/{applicationId}/decisions',
         {
@@ -491,6 +488,40 @@ void test(
       );
       assert.equal(prop(decision.data, 'decision'), 'admit');
       const offerId = text(decision.data, 'offerId');
+      const decidedQueue = await client.GET(
+        '/api/v1/operations/{operationId}/applications',
+        {
+          params: {
+            path: { operationId: HARBOR },
+            query: { deploymentId },
+          },
+        },
+      );
+      assert.equal(decidedQueue.response.status, 200);
+      assert.equal(decidedQueue.data?.items[0]?.decision, 'admit');
+      assert.equal(
+        decidedQueue.data?.items[0]?.decisionReason,
+        'Eligible community learner.',
+      );
+      await signIn('outsider');
+      const decidedHistory = await client.GET(
+        '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
+        { params: { path: { deploymentId, personId: UMA } } },
+      );
+      assert.equal(decidedHistory.response.status, 200);
+      const admission = decidedHistory.data?.items[0];
+      assert.ok(admission);
+      assert.equal(admission.decision, 'admit');
+      assert.equal(admission.offerId, offerId);
+      assert.equal(Object.hasOwn(admission, 'decisionReason'), false);
+      await signIn('learner-b');
+      const unrelatedHistory = await client.GET(
+        '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
+        { params: { path: { deploymentId, personId: UMA } } },
+      );
+      assert.equal(unrelatedHistory.response.status, 200);
+      assert.deepEqual(unrelatedHistory.data?.items, []);
+      await signIn('staff-a');
       const enrolled = await client.POST('/api/v1/class-enrollments', {
         body: {
           personId: UMA,
@@ -524,6 +555,21 @@ void test(
         },
       });
       assert.equal(dependentApplication.response.status, 200);
+      const dependentHistory = await client.GET(
+        '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
+        { params: { path: { deploymentId, personId: UNA } } },
+      );
+      assert.equal(dependentHistory.response.status, 200);
+      assert.equal(
+        dependentHistory.data?.items[0]?.applicationId,
+        text(dependentApplication.data, 'applicationId'),
+      );
+      const unrelatedGuardianHistory = await client.GET(
+        '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
+        { params: { path: { deploymentId, personId: UMA } } },
+      );
+      assert.equal(unrelatedGuardianHistory.response.status, 200);
+      assert.deepEqual(unrelatedGuardianHistory.data?.items, []);
       await signIn('staff-a');
       const dependentDecision = await client.POST(
         '/api/v1/applications/{applicationId}/decisions',
