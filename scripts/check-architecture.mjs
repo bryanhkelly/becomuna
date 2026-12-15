@@ -128,7 +128,9 @@ function architectureViolations(filePath, text) {
     }
     if (
       filePath.includes('/packages/sdk/') &&
-      /^(?:react|react-dom|react-native|react-router-dom)(?:\/|$)/.test(specifier)
+      /^(?:react|react-dom|react-native|react-router-dom)(?:\/|$)/.test(
+        specifier,
+      )
     ) {
       problems.push(`${filePath} SDK imports platform UI ${specifier}`);
     }
