@@ -122,8 +122,8 @@ export function LaunchFoundationWorkspace({
                 >
                   Open Website &amp; Brand production
                 </Link>{' '}
-                to compile a public draft from this brief on the server using the
-                installed registry design pack.
+                to compile a public draft from this brief on the server using
+                the installed registry design pack.
               </Notice>
             ) : null}
             <LaunchBriefEditor
