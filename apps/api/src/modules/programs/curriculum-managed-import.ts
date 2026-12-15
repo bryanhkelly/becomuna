@@ -1,16 +1,25 @@
 import { previewCurriculumContentBatch } from './curriculum-import-preview.js';
 import { validateCurriculumPlan } from './curriculum-plan.js';
 import { compileCurriculumScaffold } from './curriculum-scaffold.js';
-import type { createFileUploadService } from '../files/service.js';
 
-type ManifestReader = Pick<
-  ReturnType<typeof createFileUploadService>,
-  'readCurriculumManifest'
->;
+// Dependency contract: assembled by the application, never a private
+// cross-module import or a request-supplied implementation.
+export interface CurriculumManifestReader {
+  readCurriculumManifest(
+    credential: string,
+    operationId: string,
+    uploadId: string,
+  ): Promise<{
+    assetId: string;
+    organizationId: string;
+    sourceDigest: string;
+    data: unknown;
+  }>;
+}
 
 /** Prepare a native draft from Files, not from a caller's compiled JSON. */
 export async function prepareManagedCurriculumScaffold(
-  files: ManifestReader,
+  files: CurriculumManifestReader,
   credential: string,
   operationId: string,
   uploadId: string,
@@ -32,7 +41,7 @@ export async function prepareManagedCurriculumScaffold(
 
 /** Prepare content metadata against the authoritative imported plan. */
 export async function prepareManagedCurriculumBatch(
-  files: ManifestReader,
+  files: CurriculumManifestReader,
   credential: string,
   operationId: string,
   uploadId: string,
