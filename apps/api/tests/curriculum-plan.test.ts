@@ -251,6 +251,17 @@ void test('compiles scoped draft identities and separates activities from assets
   assert.equal(lesson.activities[0]!.assetId, null);
   assert.deepEqual(lesson.plannedAssetKeys, ['slides', 'video']);
   assert.notEqual(lesson.id, c2.units[0]!.lessons[0]!.id);
+  assert.equal(first.externalRefs.length, 6);
+  assert.equal(
+    new Set(first.externalRefs.map((ref) => ref.externalKey)).size,
+    6,
+  );
+  for (const ref of first.externalRefs) {
+    assert.equal(
+      [ref.courseVersionId, ref.lessonId, ref.activityId].filter(Boolean).length,
+      1,
+    );
+  }
   const next = compileCurriculumScaffold({ ...plan, revision: 2 }, publisher);
   assert.equal(next.candidates[0]!.courseId, c1.courseId);
   assert.notEqual(next.candidates[0]!.courseVersionId, c1.courseVersionId);
