@@ -357,6 +357,23 @@ void test(
       assert.equal(credentialUrl.response.status, 400);
       assert.ok(credentialUrl.error?.details?.fields?.['sourceUri']);
 
+      for (const observedAt of [
+        '0000-01-01T00:00:00Z',
+        '0001-01-01T00:00:00+01:00',
+      ]) {
+        const invalidDate = await staff.POST(`${launch}/inputs`, {
+          params: { path },
+          body: {
+            ...inputBody,
+            observedAt,
+            idempotencyKey: 'invalid-date-1',
+          },
+        });
+        assert.equal(invalidDate.response.status, 400);
+        assert.ok(invalidDate.error?.details?.fields?.['observedAt']);
+      }
+      assert.equal(psql(DATABASE, 'SELECT count(*) FROM launch_inputs'), '2');
+
       // Website & Brand: partial brief with exact evidence and an unknown.
       const first = await revise(website, 'website-edit-1', 0, {
         'institution.name': {
@@ -450,6 +467,14 @@ void test(
           params: { path: target },
           body: { paths, expectedRevision, idempotencyKey: key },
         });
+      for (const invalidPath of ['program.title', 'constructor', 'bad\0path']) {
+        const invalid = await decide(website, 'invalid-path-1', 3, [
+          invalidPath,
+        ]);
+        assert.equal(invalid.response.status, 400);
+        assert.ok(invalid.error?.details?.fields?.['paths']);
+      }
+      assert.equal((await read(website)).revision, 3);
       const decided = await decide(website, 'approve-1', 3, [
         'institution.name',
         'hero.headline',
@@ -626,6 +651,24 @@ void test(
       // A fresh process reads back the same state and full history.
       const websiteSaved = await read(website);
       const programsSaved = await read(programs);
+      assert.deepEqual(websiteSaved.fields['institution.name'], {
+        state: 'known',
+        value: 'Harbor Institute',
+        basis: 'source',
+        evidence: [{ inputId, start: 2, end: 18 }],
+      });
+      assert.deepEqual(
+        websiteSaved.fields['hero.headline'],
+        known('Learn after work'),
+      );
+      assert.deepEqual(
+        websiteSaved.fields['community.story'],
+        known('Neighbors teaching neighbors.'),
+      );
+      assert.deepEqual(
+        programsSaved.fields['program.outcomes'],
+        known(['Reconcile accounts', 'Prepare a ledger']),
+      );
       await api.app.close();
       api = await startApi();
       let resumed = await signIn('staff-a');
@@ -636,6 +679,12 @@ void test(
         const again = await resumed.GET(stream, { params: { path: target } });
         assert.deepEqual(again.data, saved);
       }
+      const originalInput = await resumed.GET(`${launch}/inputs/{inputId}`, {
+        params: { path: { ...path, inputId } },
+      });
+      assert.equal(originalInput.response.status, 200);
+      assert.equal(originalInput.data?.content, raw);
+      assert.equal(originalInput.data?.digest, note.data?.digest);
       const history: number[] = [];
       let cursor: string | null | undefined;
       do {
