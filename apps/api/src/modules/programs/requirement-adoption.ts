@@ -70,6 +70,22 @@ export function validateRequirementAdoption(
   draft: RequirementAdoptionDraft,
   authorizedVersions: readonly AuthorizedRequirementVersion[],
 ): AdoptionProblem[] {
+  return validateRequirementGraph(
+    draft,
+    new Set(
+      authorizedVersions
+        .filter((version) => version.state === 'published')
+        .map((version) => version.id),
+    ),
+  );
+}
+
+/** Structural checks also apply to an already pinned historical definition.
+ * Only publication validation resolves current published catalog authority. */
+export function validateRequirementGraph(
+  draft: RequirementAdoptionDraft,
+  availableVersions?: ReadonlySet<string>,
+): AdoptionProblem[] {
   const problems: AdoptionProblem[] = [];
   const add = (code: AdoptionProblem['code'], nodeId: string) =>
     problems.push({ code, nodeId });
@@ -77,11 +93,6 @@ export function validateRequirementAdoption(
     return [{ code: 'definition_limit', nodeId: 'definition' }];
   }
 
-  const versions = new Set(
-    authorizedVersions
-      .filter((version) => version.state === 'published')
-      .map((version) => version.id),
-  );
   const requirements = new Map(
     draft.requirements.map((requirement) => [requirement.id, requirement]),
   );
@@ -116,7 +127,9 @@ export function validateRequirementAdoption(
     );
     if (!['required', 'optional', 'choice'].includes(requirement.participation))
       add('invalid_participation', requirement.id);
-    if (!versions.has(requirement.requirementVersionId))
+    if (
+      availableVersions && !availableVersions.has(requirement.requirementVersionId)
+    )
       add('unavailable_version', requirement.id);
     // Do not count the same version twice at one stage, including across groups.
     // Reusing a version at a different stage remains possible.
