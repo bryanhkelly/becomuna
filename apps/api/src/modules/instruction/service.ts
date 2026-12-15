@@ -6,7 +6,8 @@ import {
   classScope,
   requireTeacherWorkspace,
   withAttributedPrincipal,
-  withPrincipal,
+  withSessionPrincipal,
+  withWorkspacePrincipal,
   requireAttributedWorkspace,
   requireOrganizationStaffInOperationClass,
   requireResourceInWorkspace,
@@ -135,7 +136,7 @@ export function createInstructionService(database: Database) {
       path: { organizationId: string; operationId: string },
       body: repository.ClassStaffInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -158,7 +159,7 @@ export function createInstructionService(database: Database) {
       },
       body: { validTo: string },
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -181,7 +182,7 @@ export function createInstructionService(database: Database) {
       credential: string,
       body: { blockId: string; eventId: string; spaceId: string },
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -210,7 +211,7 @@ export function createInstructionService(database: Database) {
         role: string;
       },
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -384,7 +385,7 @@ export function createInstructionService(database: Database) {
         managed: boolean;
       },
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -701,7 +702,7 @@ export function createInstructionService(database: Database) {
       body: repository.ScheduleChangeInput,
       cancel: boolean,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -726,7 +727,7 @@ export function createInstructionService(database: Database) {
       classId: string,
       body: repository.ClassStaffInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -750,7 +751,7 @@ export function createInstructionService(database: Database) {
       classId: string,
       body: repository.OccurrenceInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -775,7 +776,7 @@ export function createInstructionService(database: Database) {
       occurrenceId: string,
       body: { spaceId: string; reservationId: string },
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -981,7 +982,7 @@ export function createInstructionService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -1160,7 +1161,7 @@ export function createInstructionService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -1192,7 +1193,7 @@ export function createInstructionService(database: Database) {
       );
     },
     sessionActivityPlan(credential: string, occurrenceId: string) {
-      return withPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,
@@ -1208,7 +1209,7 @@ export function createInstructionService(database: Database) {
       );
     },
     syncSessionActivityPlan(credential: string, occurrenceId: string) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -1230,7 +1231,7 @@ export function createInstructionService(database: Database) {
       occurrenceId: string,
       activityIds: readonly string[],
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -1307,7 +1308,7 @@ export function createInstructionService(database: Database) {
     },
     learning(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.learningClasses(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
         return {
@@ -1322,7 +1323,7 @@ export function createInstructionService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -1350,7 +1351,7 @@ export function createInstructionService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,

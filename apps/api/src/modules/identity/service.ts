@@ -23,7 +23,7 @@ import {
 import {
   projectWorkspace,
   withAttributedPrincipal,
-  withPrincipal,
+  withSessionPrincipal,
   type OrganizationChoice,
   type Principal,
   type Workspace,
@@ -312,7 +312,7 @@ export function createIdentityService(
     },
 
     async current(credential: string, organizationId?: string) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -322,7 +322,7 @@ export function createIdentityService(
     },
 
     async contexts(credential: string) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -351,7 +351,7 @@ export function createIdentityService(
 
     async select(credential: string, grantId: string, organizationId?: string) {
       const next = createSessionCredential();
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -393,7 +393,7 @@ export function createIdentityService(
     },
 
     async revoke(credential: string) {
-      await withPrincipal(
+      await withSessionPrincipal(
         database,
         credential,
         false,

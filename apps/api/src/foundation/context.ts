@@ -424,7 +424,7 @@ export async function listActorWorkspaces(
   return { rows: [...rows, ...expanded] };
 }
 
-export async function withPrincipal<T>(
+async function withPrincipal<T>(
   database: Database,
   credential: string,
   readOnly: boolean,
@@ -457,6 +457,47 @@ export async function withPrincipal<T>(
       );
       return work(sql, { ...session, ...projected });
     },
+  );
+}
+
+/** Session-scoped SQL with RLS runtime applied; no attribution or workspace guards. */
+export function withSessionSql<T>(
+  database: Database,
+  credential: string,
+  readOnly: boolean,
+  work: (sql: Sql) => Promise<T>,
+  organizationId?: string,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql) => work(sql),
+    organizationId,
+    isolation,
+  );
+}
+
+/**
+ * Principal projection without foundation precondition wrappers.
+ * Scope helpers (launch, care, instruction operation scope) own attribution when needed.
+ */
+export function withSessionPrincipal<T>(
+  database: Database,
+  credential: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+  organizationId?: string,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    work,
+    organizationId,
+    isolation,
   );
 }
 

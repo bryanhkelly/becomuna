@@ -3,8 +3,7 @@ import type { Database, Sql } from '../../foundation/database.js';
 import {
   classInWorkspace,
   classScope,
-  requireAttributedWorkspace,
-  withPrincipal,
+  withAttributedPrincipal,
   type Principal,
 } from '../../foundation/context.js';
 import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
@@ -110,7 +109,6 @@ async function assertClassContext(
   classId: string,
   write: boolean,
 ): Promise<void> {
-  requireAttributedWorkspace(principal);
   const scope = await classScope(sql, classId);
   if (
     !scope ||
@@ -142,7 +140,7 @@ function receipt(rows: { id: string }[], groupId: string) {
 export function createStudyGroupService(database: Database) {
   return {
     list(credential: string, classId: string, page: Page) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -158,7 +156,7 @@ export function createStudyGroupService(database: Database) {
       );
     },
     create(credential: string, classId: string, body: Create) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -188,7 +186,7 @@ export function createStudyGroupService(database: Database) {
       groupId: string,
       page: Page,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -217,7 +215,7 @@ export function createStudyGroupService(database: Database) {
       );
     },
     invitations(credential: string, classId: string, page: Page) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -244,7 +242,7 @@ export function createStudyGroupService(database: Database) {
       groupId: string,
       body: MembershipCommand,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -293,7 +291,7 @@ export function createStudyGroupService(database: Database) {
       );
     },
     close(credential: string, classId: string, groupId: string, body: Close) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,

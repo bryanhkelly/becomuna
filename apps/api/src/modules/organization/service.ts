@@ -3,7 +3,7 @@ import {
   type RequestSelection,
   withAttributedPrincipal,
   withOrganizationCommand,
-  withPrincipal,
+  withSessionSql,
 } from '../../foundation/context.js';
 import {
   ApiError,
@@ -1368,7 +1368,7 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.listPersonOperationProfiles(
           sql,
           organizationId,

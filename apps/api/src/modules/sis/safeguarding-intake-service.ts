@@ -3,7 +3,7 @@ import {
   requireCommandAttribution,
   requireOperationWorkspace,
   withAttributedPrincipal,
-  withPrincipal,
+  withSessionPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
@@ -129,7 +129,7 @@ export function createSafeguardingIntakeService(database: Database) {
       body: ObservationInput,
       selectedSiteId?: string,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -202,7 +202,7 @@ export function createSafeguardingIntakeService(database: Database) {
       );
     },
     queue(credential: string, query: IntakeQuery, selectedSiteId?: string) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -229,7 +229,7 @@ export function createSafeguardingIntakeService(database: Database) {
       body: TriageInput,
       selectedSiteId?: string,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -262,7 +262,7 @@ export function createSafeguardingIntakeService(database: Database) {
       query: IntakeQuery,
       selectedSiteId?: string,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -290,7 +290,7 @@ export function createSafeguardingIntakeService(database: Database) {
       body: TransitionInput,
       selectedSiteId?: string,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,

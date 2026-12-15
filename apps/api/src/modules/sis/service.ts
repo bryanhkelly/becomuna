@@ -1,7 +1,7 @@
 import {
   requireOperationWorkspace as requireOperation,
   withAttributedPrincipal,
-  withPrincipal,
+  withSessionPrincipal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import type { Principal } from '../../foundation/context.js';
@@ -363,7 +363,7 @@ export function createSisService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -393,7 +393,7 @@ export function createSisService(database: Database) {
       credential: string,
       query: { learnerId?: string; from: string; to: string },
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -487,7 +487,7 @@ export function createSisService(database: Database) {
           },
         );
       }
-      return withPrincipal(database, credential, true, async (sql, principal) => {
+      return withSessionPrincipal(database, credential, true, async (sql, principal) => {
         if (
           query.learnerId &&
           principal.grantKind !== 'self' &&
@@ -762,7 +762,7 @@ export function createSisService(database: Database) {
           },
         );
       }
-      return withPrincipal(database, credential, true, async (sql, principal) => {
+      return withSessionPrincipal(database, credential, true, async (sql, principal) => {
         if (
           query.learnerId &&
           principal.grantKind !== 'self' &&
@@ -783,7 +783,7 @@ export function createSisService(database: Database) {
       },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -995,7 +995,7 @@ export function createSisService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -1423,7 +1423,7 @@ export function createSisService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -1477,7 +1477,7 @@ export function createSisService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -1509,7 +1509,7 @@ export function createSisService(database: Database) {
       studentRecordId: string,
       requirementId: string,
     ) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const result = await repository.eligibility(
           sql,
           studentRecordId,
@@ -1708,7 +1708,7 @@ export function createSisService(database: Database) {
       operationId: string,
       personId: string,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,

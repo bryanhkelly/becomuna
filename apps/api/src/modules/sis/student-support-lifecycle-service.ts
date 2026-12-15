@@ -1,7 +1,6 @@
 import {
   requireOperationWorkspace as requireOperation,
   withAttributedPrincipal,
-  withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {

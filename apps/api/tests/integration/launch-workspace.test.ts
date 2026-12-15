@@ -11,7 +11,7 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { createDatabase } from '../../src/foundation/database.js';
-import { withPrincipal } from '../../src/foundation/context.js';
+import { withSessionPrincipal } from '../../src/foundation/context.js';
 import { resolvePrivateLaunchSource } from '../../src/modules/launch/intelligence-source.js';
 import {
   prepareLaunchIntelligenceTask,
@@ -773,7 +773,7 @@ void test(
         assert.equal(validated.kind, 'proposal');
         if (validated.kind !== 'proposal') throw new Error('Proposal required');
         const submitFixture = () =>
-          withPrincipal(
+          withSessionPrincipal(
             application,
             staffCredential,
             false,
