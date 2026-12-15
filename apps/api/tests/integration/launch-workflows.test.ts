@@ -2805,7 +2805,7 @@ void test(
       assert.equal(typeof pageOne['nextCursor'], 'string');
       const pageTwo = await readback(
         distributor,
-        `?limit=100&cursor=${encodeURIComponent(String(pageOne['nextCursor']))}`,
+        `?limit=99&cursor=${encodeURIComponent(String(pageOne['nextCursor']))}`,
       );
       assert.ok(Array.isArray(pageTwo['items']));
       const firstItems: unknown[] = pageOne['items'];
