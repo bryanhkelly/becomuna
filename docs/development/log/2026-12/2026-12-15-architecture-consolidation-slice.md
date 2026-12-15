@@ -20,7 +20,10 @@
 Source baseline: `ed80464f3e5b43a383cee53f824d207b43e3b40a`.
 Added keyset, workspace traversal, durable fallback and architecture rule regression coverage. Existing web query and
 scope tests exercise the extracted SDK functions through compatibility exports.
-Canonical CI and independent acceptance are pending on the exact candidate.
+Canonical CI passed on `18a5a6d07e8b1fd7ae49690623055f75fb2054fc`:
+[run 49525792188](https://github.com/bryanhkelly/becomuna/actions/runs/49525792188),
+both jobs successful. Owner-authorized PR #157 merged into main at
+`0127b345f34bfb5a125f1ea2852e47567537a0a0`.
 No production database or provider was accessed.
 
 ## Follow-up slice

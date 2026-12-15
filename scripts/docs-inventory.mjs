@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-export function declaredRoutePaths(source) {
+export function declaredRoutePaths(source, registrySource = '') {
   const ast = ts.createSourceFile(
     'app.tsx',
     source,
@@ -43,6 +43,52 @@ export function declaredRoutePaths(source) {
     ts.forEachChild(node, visit);
   }
   visit(ast);
+  if (registrySource) {
+    const registryAst = ts.createSourceFile(
+      'workspace-routes.tsx',
+      registrySource,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX,
+    );
+    let found = false;
+    function visitRegistry(node) {
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text === 'workspaceRoutes'
+      ) {
+        found = true;
+        if (
+          !node.initializer ||
+          !ts.isArrayLiteralExpression(node.initializer)
+        ) {
+          throw new Error('Workspace routes must be a literal array.');
+        }
+        for (const item of node.initializer.elements) {
+          const path = ts.isObjectLiteralExpression(item)
+            ? item.properties.find(
+                (property) =>
+                  ts.isPropertyAssignment(property) &&
+                  property.name.getText(registryAst) === 'path',
+              )
+            : undefined;
+          if (
+            path &&
+            ts.isPropertyAssignment(path) &&
+            ts.isStringLiteral(path.initializer)
+          ) {
+            routes.push(path.initializer.text);
+          } else {
+            dynamicPathCount += 1;
+          }
+        }
+      }
+      ts.forEachChild(node, visitRegistry);
+    }
+    visitRegistry(registryAst);
+    if (!found) throw new Error('Workspace route registry is missing.');
+  }
   return {
     paths: [...new Set(routes)].sort(),
     dynamicPathCount,
@@ -90,7 +136,10 @@ function main() {
         }).trim(),
         repository,
         operations,
-        declaredWebRoutePaths: declaredRoutePaths(read('apps/web/src/app.tsx')),
+        declaredWebRoutePaths: declaredRoutePaths(
+          read('apps/web/src/app.tsx'),
+          read('apps/web/src/workspace-routes.tsx'),
+        ),
         exampleEnvironmentKeys: exampleEnvironmentKeys(read('.env.example')),
         brentwood: {
           name: provenance.name,

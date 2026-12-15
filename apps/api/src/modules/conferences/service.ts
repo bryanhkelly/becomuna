@@ -2,7 +2,7 @@ import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
   requireOperationWorkspace as requireOperation,
-  requireWorkspaceSelection,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
 import { requireMutationReceipt as requireReceipt } from '../../foundation/errors.js';
@@ -200,13 +200,11 @@ export function createConferenceService(database: Database) {
       );
     },
     publishSeries(credential: string, seriesId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
           const receipt = await repository.publishSeries(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -229,13 +227,11 @@ export function createConferenceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
           const slotId = deterministicId([
             'conference-slot',
             seriesId,
@@ -313,13 +309,11 @@ export function createConferenceService(database: Database) {
         visibility: 'staff_private' | 'authorized_participants';
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
           const noteId = deterministicId([
             'conference-preparation',
             principal.actorPersonId,
@@ -355,13 +349,11 @@ export function createConferenceService(database: Database) {
         followUp?: { title: string };
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
           const noteId = deterministicId([
             'conference-outcome',
             principal.actorPersonId,

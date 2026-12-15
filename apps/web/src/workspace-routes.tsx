@@ -1,0 +1,485 @@
+import { Notice, PageFrame } from '@becomuna/brentwood';
+import type { ReactNode } from 'react';
+import {
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
+import {
+  decodeUuidPathParam,
+  hasWorkspaceExperience,
+  type WorkspaceExperience,
+} from '@becomuna/sdk';
+import { useSession } from './lib/session.js';
+import { useScopedSdk } from './lib/use-scoped-sdk.js';
+import { unwrap } from './lib/api.js';
+import { OperationForm, formText } from './components/operation-form.js';
+import { NotFoundPage } from './pages/not-found-page.js';
+import { isPersonalContext } from './lib/personal-context.js';
+import {
+  CalendarPage,
+  CalendarEventPage,
+  DashboardPage,
+  IntelligencePage,
+  ReportCenterPage,
+  StandardReportPage,
+  LaunchEntryPage,
+  LaunchWorkspacePage,
+  CampaignsPage,
+  CampaignDetailPage,
+  WebsiteBrandPage,
+  WebsiteTemplatesPage,
+  ProfessionalServicesPage,
+  FundingWorkspacePage,
+  InstitutionalPurchasingPage,
+  OrganizationBillingPage,
+  OrganizationInvoicePage,
+  AttendancePage,
+  AssessmentScoringPage,
+  CatalogPage,
+  ClassDetailPage,
+  StudyGroupGuardianPage,
+  ClassWorkspacePage,
+  ClassesPage,
+  CompletionPage,
+  ConferencesPage,
+  CurriculumPage,
+  DeploymentDetailPage,
+  DeploymentsPage,
+  DiscoveryPage,
+  DiscoveryDetailPage,
+  EnrollmentsPage,
+  FacilitatorSessionPage,
+  FamilyPage,
+  InstitutionalPeoplePage,
+  InstitutionalRelationshipsPage,
+  InstitutionalSettingsPage,
+  InstitutionalTagsPage,
+  MyLearningPage,
+  ClassroomConnectPage,
+  ReportCardsPage,
+  DeploymentCredentialAdministrationPage,
+  ClassCredentialAdministrationPage,
+  CredentialWalletPage,
+  LearnerRecordsPage,
+  SurveyInvitationPage,
+  LearnerWorkPage,
+  FamilyClassGradesPage,
+  InternalMessagesPage,
+  NotificationsPage,
+  SurveyAdministrationPage,
+  OrganizationPage,
+  OrganizationsPage,
+  OverviewPage,
+  PlatformAccountsPage,
+  RegistrationPage,
+  RegistrarPage,
+  StaffClassWorkspacePage,
+  StudentServicesPage,
+  SafeguardingWorkspacePage,
+  PersonalStudentCarePage,
+  StaffStudentCarePage,
+  TeachingDashboardPage,
+  PersonalActivityPage,
+  PersonalEventsPage,
+  PersonalCalendarPage,
+  ProfessionalProfilePage,
+} from './route-pages.js';
+
+function RoleInvitationPage() {
+  const { client, session, reload } = useScopedSdk();
+  const navigate = useNavigate();
+
+  if (!isPersonalContext(session)) {
+    return (
+      <PageFrame id="main-content" width="reading" tabIndex={-1}>
+        <h1 tabIndex={-1}>Accept role invitation</h1>
+        <Notice tone="attention">
+          Switch to your own account context before accepting an invitation.
+        </Notice>
+      </PageFrame>
+    );
+  }
+
+  return (
+    <PageFrame id="main-content" width="reading" tabIndex={-1}>
+      <h1 tabIndex={-1}>Accept role invitation</h1>
+      <p>
+        Enter the assignment reference supplied by your authorized
+        administrator. Accepting an invitation does not create a new role or
+        grant.
+      </p>
+      <OperationForm
+        compact
+        fields={[
+          {
+            name: 'assignmentId',
+            label: 'Assignment reference',
+            required: true,
+          },
+        ]}
+        submitLabel="Accept assigned role"
+        successLabel="Role accepted."
+        onSubmit={async (values) => {
+          const assignmentId = decodeUuidPathParam(
+            formText(values['assignmentId']).trim(),
+          );
+          if (!assignmentId) {
+            throw new Error('Enter a valid assignment reference.');
+          }
+          return unwrap(
+            await client.POST(
+              '/api/v1/role-assignments/{assignmentId}/acceptance',
+              { params: { path: { assignmentId } } },
+            ),
+          );
+        }}
+        onSuccess={async () => {
+          await reload();
+          await navigate('/', { replace: true });
+        }}
+      />
+    </PageFrame>
+  );
+}
+
+export function RoleWorkspaceRoute({
+  kind,
+  children,
+}: {
+  kind: Exclude<WorkspaceExperience, 'administrative'>;
+  children: ReactNode;
+}) {
+  const { session } = useSession();
+  const allowed = hasWorkspaceExperience(session?.workspace, kind);
+  return allowed ? (
+    <>{children}</>
+  ) : (
+    <PageFrame id="main-content" tabIndex={-1}>
+      <h1 tabIndex={-1}>Workspace unavailable</h1>
+      <Notice tone="info">
+        Switch to an authorized account context to open this workspace.
+      </Notice>
+    </PageFrame>
+  );
+}
+
+function DashboardRoute() {
+  const { session } = useSession();
+  const instructional = hasWorkspaceExperience(
+    session?.workspace,
+    'instructional',
+  );
+  return instructional ? <TeachingDashboardPage /> : <DashboardPage />;
+}
+
+/** Retained CAN OS compact Class links use the canonical Class workspace. */
+function LegacyClassLink() {
+  const { classId = '' } = useParams();
+  const id = decodeUuidPathParam(classId);
+  return id ? <Navigate to={`/classes/${id}`} replace /> : <NotFoundPage />;
+}
+
+function SharedClassPage() {
+  const { session } = useSession();
+  const administrative = hasWorkspaceExperience(
+    session?.workspace,
+    'administrative',
+  );
+  const instructional = hasWorkspaceExperience(
+    session?.workspace,
+    'instructional',
+  );
+  if (administrative) return <ClassDetailPage />;
+  return instructional ? <StaffClassWorkspacePage /> : <ClassWorkspacePage />;
+}
+
+type RouteExperience = Exclude<WorkspaceExperience, 'administrative'>;
+
+export interface WorkspaceRouteDefinition {
+  readonly path: string;
+  readonly element: ReactNode;
+  readonly experience?: RouteExperience;
+}
+
+/** Canonical authenticated shell routes; eligibility is presentation only. */
+export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
+  { path: '/', element: <DashboardRoute /> },
+  { path: '/me/role-invitation', element: <RoleInvitationPage /> },
+  { path: '/intelligence', element: <IntelligencePage /> },
+  { path: '/intelligence/:domain', element: <IntelligencePage /> },
+  { path: '/reports', element: <ReportCenterPage /> },
+  { path: '/reports/:reportKey', element: <StandardReportPage /> },
+  { path: '/me/professional-profile', element: <ProfessionalProfilePage /> },
+  { path: '/me/activity', element: <PersonalActivityPage /> },
+  { path: '/me/events', element: <PersonalEventsPage /> },
+  { path: '/me/calendar', element: <PersonalCalendarPage /> },
+  { path: '/learning', element: <MyLearningPage />, experience: 'learner' },
+  {
+    path: '/learning/classroom-connect',
+    element: <ClassroomConnectPage />,
+    experience: 'learner',
+  },
+  {
+    path: '/learning/assignments',
+    element: <LearnerWorkPage view="assignments" />,
+    experience: 'learner',
+  },
+  {
+    path: '/learning/grades',
+    element: <LearnerWorkPage view="grades" />,
+    experience: 'learner',
+  },
+  {
+    path: '/learning/attendance',
+    element: <LearnerRecordsPage view="attendance" />,
+    experience: 'learner',
+  },
+  {
+    path: '/learning/report-cards',
+    element: <ReportCardsPage />,
+    experience: 'learner',
+  },
+  {
+    path: '/learning/credentials',
+    element: <CredentialWalletPage />,
+    experience: 'learner',
+  },
+  {
+    path: '/family/credentials',
+    element: <CredentialWalletPage family />,
+    experience: 'family',
+  },
+  {
+    path: '/family/report-cards',
+    element: <ReportCardsPage family />,
+    experience: 'family',
+  },
+  {
+    path: '/learning/records',
+    element: <LearnerRecordsPage view="transcripts" />,
+    experience: 'learner',
+  },
+  {
+    path: '/family/attendance',
+    element: <LearnerRecordsPage family view="attendance" />,
+    experience: 'family',
+  },
+  {
+    path: '/family/records',
+    element: <LearnerRecordsPage family view="transcripts" />,
+    experience: 'family',
+  },
+  {
+    path: '/guardian/attendance',
+    element: <Navigate to="/family/attendance" replace />,
+  },
+  {
+    path: '/learning/classes/:classId',
+    element: <ClassWorkspacePage />,
+    experience: 'learner',
+  },
+  {
+    path: '/family/classes/:classId/study-groups',
+    element: <StudyGroupGuardianPage />,
+    experience: 'family',
+  },
+  {
+    path: '/family/classes/:classId/grades',
+    element: <FamilyClassGradesPage />,
+    experience: 'family',
+  },
+  {
+    path: '/teaching',
+    element: <TeachingDashboardPage view="classes" />,
+    experience: 'teacher',
+  },
+  {
+    path: '/teaching/gradebook',
+    element: <TeachingDashboardPage view="grades" />,
+    experience: 'scorer',
+  },
+  {
+    path: '/teaching/classes/:classId',
+    element: <StaffClassWorkspacePage />,
+    experience: 'instructional',
+  },
+  {
+    path: '/facilitation',
+    element: <TeachingDashboardPage view="sessions" />,
+    experience: 'instructional',
+  },
+  { path: '/student', element: <Navigate to="/" replace /> },
+  { path: '/student/courses', element: <Navigate to="/learning" replace /> },
+  {
+    path: '/student/assignments',
+    element: <Navigate to="/learning/assignments" replace />,
+  },
+  {
+    path: '/student/notifications',
+    element: <Navigate to="/notifications" replace />,
+  },
+  { path: '/guardian/students', element: <Navigate to="/family" replace /> },
+  {
+    path: '/teacher/gradebook',
+    element: <Navigate to="/teaching/gradebook" replace />,
+  },
+  { path: '/calendar', element: <CalendarPage /> },
+  { path: '/calendar/:source/:eventId', element: <CalendarEventPage /> },
+  { path: '/messages', element: <InternalMessagesPage /> },
+  { path: '/notifications', element: <NotificationsPage /> },
+  { path: '/surveys/:invitationId', element: <SurveyInvitationPage /> },
+  { path: '/website-templates', element: <WebsiteTemplatesPage /> },
+  {
+    path: '/organizations/:organizationId/operations/:operationId/sites/:siteId/website',
+    element: <WebsiteBrandPage />,
+  },
+  {
+    path: '/organizations/:organizationId/sites/:siteId/launch',
+    element: <LaunchEntryPage />,
+  },
+  {
+    path: '/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId',
+    element: <LaunchWorkspacePage />,
+  },
+  {
+    path: '/organizations/:organizationId/surveys',
+    element: <SurveyAdministrationPage />,
+  },
+  {
+    path: '/organizations/:organizationId/campaigns',
+    element: <CampaignsPage />,
+  },
+  {
+    path: '/organizations/:organizationId/campaigns/:campaignId',
+    element: <CampaignDetailPage />,
+  },
+  { path: '/family', element: <FamilyPage />, experience: 'family' },
+  { path: '/conferences', element: <ConferencesPage /> },
+  { path: '/discover', element: <DiscoveryPage /> },
+  { path: '/discover/:deploymentId', element: <DiscoveryDetailPage /> },
+  { path: '/register/:classId', element: <RegistrationPage /> },
+  {
+    path: '/sessions/:occurrenceId',
+    element: <FacilitatorSessionPage />,
+    experience: 'instructional',
+  },
+  {
+    path: '/assessment-scoring/:scoringAssignmentId',
+    element: <AssessmentScoringPage />,
+    experience: 'scorer',
+  },
+  { path: '/programs', element: <OverviewPage /> },
+  { path: '/catalog', element: <CatalogPage /> },
+  { path: '/curriculum', element: <CurriculumPage /> },
+  { path: '/deployments', element: <DeploymentsPage /> },
+  { path: '/deployments/:deploymentId', element: <DeploymentDetailPage /> },
+  {
+    path: '/deployments/:deploymentId/credentials',
+    element: <DeploymentCredentialAdministrationPage />,
+  },
+  { path: '/classes', element: <ClassesPage /> },
+  { path: '/classes/:classId', element: <SharedClassPage /> },
+  {
+    path: '/classes/:classId/credentials',
+    element: <ClassCredentialAdministrationPage />,
+  },
+  { path: '/class/:classId', element: <LegacyClassLink /> },
+  { path: '/enrollments', element: <EnrollmentsPage /> },
+  { path: '/registrar', element: <RegistrarPage /> },
+  { path: '/attendance', element: <AttendancePage /> },
+  { path: '/learning/support', element: <PersonalStudentCarePage /> },
+  { path: '/family/support', element: <PersonalStudentCarePage family /> },
+  {
+    path: '/teaching/classes/:classId/support/:personId',
+    element: <StaffStudentCarePage source="class" />,
+    experience: 'instructional',
+  },
+  {
+    path: '/sessions/:occurrenceId/support/:personId',
+    element: <StaffStudentCarePage source="session" />,
+    experience: 'instructional',
+  },
+  {
+    path: '/student/support',
+    element: <Navigate to="/learning/support" replace />,
+  },
+  {
+    path: '/guardian/health',
+    element: <Navigate to="/family/support" replace />,
+  },
+  { path: '/student-services', element: <StudentServicesPage /> },
+  {
+    path: '/student-services/safeguarding',
+    element: <SafeguardingWorkspacePage />,
+  },
+  {
+    path: '/student-services/safeguarding/:caseId/:personId',
+    element: <SafeguardingWorkspacePage />,
+  },
+  { path: '/completion', element: <CompletionPage /> },
+  { path: '/organizations', element: <OrganizationsPage /> },
+  { path: '/platform/accounts', element: <PlatformAccountsPage /> },
+  {
+    path: '/organizations/:organizationId/professional-services',
+    element: <ProfessionalServicesPage />,
+  },
+  {
+    path: '/organizations/:organizationId/funding',
+    element: <FundingWorkspacePage />,
+  },
+  {
+    path: '/organizations/:organizationId/purchasing',
+    element: <InstitutionalPurchasingPage />,
+  },
+  {
+    path: '/organizations/:organizationId/billing',
+    element: <OrganizationBillingPage />,
+  },
+  {
+    path: '/organizations/:organizationId/billing/:invoiceId',
+    element: <OrganizationInvoicePage />,
+  },
+  { path: '/organizations/:organizationId', element: <OrganizationPage /> },
+  {
+    path: '/organizations/:organizationId/people',
+    element: <InstitutionalPeoplePage />,
+  },
+  {
+    path: '/organizations/:organizationId/relationships',
+    element: <InstitutionalRelationshipsPage />,
+  },
+  {
+    path: '/organizations/:organizationId/classification',
+    element: <InstitutionalTagsPage />,
+  },
+  {
+    path: '/organizations/:organizationId/settings',
+    element: <InstitutionalSettingsPage />,
+  },
+  { path: '*', element: <NotFoundPage /> },
+];
+
+export function WorkspaceRoutes() {
+  return (
+    <Routes>
+      {workspaceRoutes.map(({ path, element, experience }) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            experience ? (
+              <RoleWorkspaceRoute kind={experience}>
+                {element}
+              </RoleWorkspaceRoute>
+            ) : (
+              element
+            )
+          }
+        />
+      ))}
+    </Routes>
+  );
+}
