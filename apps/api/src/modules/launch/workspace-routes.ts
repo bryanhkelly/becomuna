@@ -17,7 +17,7 @@ import {
   type BriefChanges,
   type WorkstreamState,
 } from './workspace-contracts.js';
-import type { LaunchTarget } from './workspace-repository.js';
+import type { LaunchTarget } from './contracts.js';
 import {
   createLaunchWorkspaceService,
   type InputBody,

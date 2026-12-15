@@ -23,6 +23,16 @@ scope tests exercise the extracted SDK functions through compatibility exports.
 Canonical CI and independent acceptance are pending on the exact candidate.
 No production database or provider was accessed.
 
+## Follow-up slice
+
+The expanded architecture gate exposed a Launch route importing a persistence
+type. Move the type to the owning domain contract and retain the old type export
+for compatibility. The rule remains enforced. Reuse one SDK workspace-experience
+predicate for route presentation, navigation and dashboard selection. These
+client predicates are not authorization; server-side checks remain authoritative.
+The initial CI run failed at the architecture gate; the corrected revision
+requires a fresh canonical run.
+
 ## Remaining work
 
 Direct indexed lookup projections require a coordinated forward migration and

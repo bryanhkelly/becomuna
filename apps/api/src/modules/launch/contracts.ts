@@ -4,6 +4,10 @@ export interface LaunchScope {
   siteId: string;
 }
 
+export interface LaunchTarget extends LaunchScope {
+  launchId: string;
+}
+
 export interface RequirementInput {
   code: string;
   title: string;

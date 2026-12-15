@@ -31,7 +31,11 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
-import { decodeUuidPathParam } from '@becomuna/sdk';
+import {
+  decodeUuidPathParam,
+  hasWorkspaceExperience,
+  type WorkspaceExperience,
+} from '@becomuna/sdk';
 import { useAuthentication, useSession } from './lib/session.js';
 import { useScopedSdk } from './lib/use-scoped-sdk.js';
 import { unwrap } from './lib/api.js';
@@ -435,22 +439,15 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const canAdministerAccounts = session.workspace.capabilities.includes(
     'administer_accounts',
   );
-  const canLearn = session.workspace.capabilities.includes('read_learner');
+  const canLearn = hasWorkspaceExperience(session.workspace, 'learner');
   const canViewPersonalActivity = isPersonalContext(session);
-  const canTeach = session.workspace.roles.some((role) =>
-    /teacher|instructor|educator/i.test(role),
+  const canTeach = hasWorkspaceExperience(session.workspace, 'teacher');
+  const canScore = hasWorkspaceExperience(session.workspace, 'scorer');
+  const instructional = hasWorkspaceExperience(
+    session.workspace,
+    'instructional',
   );
-  const canScore = session.workspace.roles.some((role) =>
-    /teacher|scorer|assessor/i.test(role),
-  );
-  const instructional = session.workspace.roles.some((role) =>
-    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-      role,
-    ),
-  );
-  const canUseFamily = session.workspace.capabilities.includes(
-    'guardian_relationship',
-  );
+  const canUseFamily = hasWorkspaceExperience(session.workspace, 'family');
   const canAdministerPrograms =
     session.workspace.capabilities.includes('write_catalog') ||
     session.workspace.capabilities.includes('write_enrollment');
@@ -937,26 +934,11 @@ function RoleWorkspaceRoute({
   kind,
   children,
 }: {
-  kind: 'learner' | 'family' | 'instructional' | 'teacher' | 'scorer';
+  kind: Exclude<WorkspaceExperience, 'administrative'>;
   children: ReactNode;
 }) {
   const { session } = useSession();
-  const roles = session?.workspace.roles ?? [];
-  const capabilities = session?.workspace.capabilities ?? [];
-  const allowed =
-    kind === 'learner'
-      ? capabilities.includes('read_learner')
-      : kind === 'family'
-        ? capabilities.includes('guardian_relationship')
-        : kind === 'teacher'
-          ? roles.some((role) => /teacher|instructor|educator/i.test(role))
-          : kind === 'scorer'
-            ? roles.some((role) => /teacher|scorer|assessor/i.test(role))
-            : roles.some((role) =>
-                /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-                  role,
-                ),
-              );
+  const allowed = hasWorkspaceExperience(session?.workspace, kind);
   return allowed ? (
     <>{children}</>
   ) : (
@@ -971,10 +953,9 @@ function RoleWorkspaceRoute({
 
 function DashboardRoute() {
   const { session } = useSession();
-  const instructional = session?.workspace.roles.some((role) =>
-    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-      role,
-    ),
+  const instructional = hasWorkspaceExperience(
+    session?.workspace,
+    'instructional',
   );
   return instructional ? <TeachingDashboardPage /> : <DashboardPage />;
 }
@@ -988,13 +969,13 @@ function LegacyClassLink() {
 
 function SharedClassPage() {
   const { session } = useSession();
-  const administrative = session?.workspace.roles.some((role) =>
-    /admin|registrar|operator/i.test(role),
+  const administrative = hasWorkspaceExperience(
+    session?.workspace,
+    'administrative',
   );
-  const instructional = session?.workspace.roles.some((role) =>
-    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-      role,
-    ),
+  const instructional = hasWorkspaceExperience(
+    session?.workspace,
+    'instructional',
   );
   if (administrative) return <ClassDetailPage />;
   return instructional ? <StaffClassWorkspacePage /> : <ClassWorkspacePage />;

@@ -1,5 +1,5 @@
 import type { Sql } from '../../foundation/database.js';
-import type { LaunchScope } from './contracts.js';
+import type { LaunchTarget } from './contracts.js';
 import type { LaunchCommand } from './repository.js';
 import type {
   BriefChanges,
@@ -10,9 +10,7 @@ import type {
   WorkstreamState,
 } from './workspace-contracts.js';
 
-export interface LaunchTarget extends LaunchScope {
-  launchId: string;
-}
+export type { LaunchTarget } from './contracts.js';
 
 export interface WorkspaceCommand extends LaunchCommand {
   launchId: string;

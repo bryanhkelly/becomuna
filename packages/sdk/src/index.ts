@@ -5,6 +5,7 @@ export type { paths } from './generated/schema.js';
 export * from './calendar.js';
 export * from './client-lifecycle.js';
 export * from './session-scope.js';
+export * from './workspace-experience.js';
 export * from './external-meetings.js';
 export * from './discovery.js';
 export * from './questionnaire.js';
