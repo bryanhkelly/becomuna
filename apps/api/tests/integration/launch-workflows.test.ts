@@ -3032,7 +3032,9 @@ void test(
         await tamperedGet.arrayBuffer();
       } finally {
         await new Promise<void>((resolve, reject) => {
-          paidObjectServer.close((error) => (error ? reject(error) : resolve()));
+          paidObjectServer.close((error) =>
+            error ? reject(error) : resolve(),
+          );
         });
       }
       const paidStudy = await client.POST(
@@ -3213,7 +3215,10 @@ void test(
       assert.equal((await readPaidActivities()).response.status, 404);
       assert.equal((await downloadPaidReading()).response.status, 404);
       assert.deepEqual((await recordPaidActivity()).data, paidEvent.data);
-      assert.deepEqual((await completePaidActivity()).data, paidCompletion.data);
+      assert.deepEqual(
+        (await completePaidActivity()).data,
+        paidCompletion.data,
+      );
       const deniedNewPaidEvent = await recordPaidActivity({
         ...paidEventBody,
         eventKey: 'ws06-paid-buyer-after-refund',
