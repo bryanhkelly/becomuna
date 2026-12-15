@@ -64,8 +64,11 @@ export function DiscoveryDetailPage() {
               consent, capacity, entitlement, and enrollment are checked
               independently by the API.
             </Notice>
-            {detail.data.state === 'active' && detail.data.creditEligible ? (
-              <AdmissionApplicationPanel deploymentId={detail.data.id} />
+            {detail.data.creditEligible ? (
+              <AdmissionApplicationPanel
+                deploymentId={detail.data.id}
+                submissionOpen={detail.data.state === 'active'}
+              />
             ) : null}
             {detail.data.classes.length === 0 ? (
               <EmptyState
