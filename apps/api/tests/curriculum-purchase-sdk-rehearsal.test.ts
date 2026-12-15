@@ -10,7 +10,8 @@ import { loadConfig } from '../src/config.js';
 import { emptyDatabase } from '../src/foundation/database.js';
 import { registerCurriculumPurchaseReadbackRoutes } from '../src/modules/commerce/curriculum-routes.js';
 
-const collection = '/api/v1/organizations/{organizationId}/curriculum-purchases';
+const collection =
+  '/api/v1/organizations/{organizationId}/curriculum-purchases';
 const detail = collection + '/{orderId}';
 
 void test('unallocated purchase readback generates SDK types without activating canonical routes', async () => {
