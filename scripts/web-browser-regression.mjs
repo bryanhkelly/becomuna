@@ -589,6 +589,61 @@ try {
           has: page.getByText(sourceTitle, { exact: true }),
         });
         await reference.getByText(sourceUri, { exact: true }).waitFor();
+        // Use a retained text source and the canonical manual proposal command
+        // to exercise the same evidence and approval interface as AI proposals.
+        const sourceText = 'Working adults seeking evening education';
+        await page.getByRole('button', { name: 'Notes or pasted text', exact: true }).click();
+        await page.getByLabel('Source title (required)', { exact: true }).fill('Browser audience evidence');
+        await page.getByLabel('Notes or source text (required)', { exact: true }).fill(sourceText);
+        await page.getByLabel('Rights basis (required)', { exact: true }).selectOption('owned');
+        const textSaved = page.waitForResponse((response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/' + path.launchId + '/inputs'),
+        );
+        await page.getByRole('button', { name: 'Save source to selected workstream', exact: true }).click();
+        const textResponse = await textSaved;
+        assert.equal(textResponse.status(), 200);
+        const textInput = await textResponse.json();
+        assert.ok(textInput.id);
+        const workstreamPath = { ...path, workstream: 'website_brand' };
+        const manual = await opened.client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}/proposals',
+          {
+            headers,
+            params: { path: workstreamPath },
+            body: {
+              baseBriefRevision: 1,
+              idempotencyKey: 'browser-evidence-proposal',
+              changes: {
+                set: {
+                  'audience.primary': {
+                    state: 'known',
+                    basis: 'source',
+                    value: sourceText,
+                    evidence: [{ inputId: textInput.id, start: 0, end: sourceText.length }],
+                  },
+                },
+                clear: [],
+              },
+            },
+          },
+        );
+        assert.equal(manual.response.status, 200);
+        assert.ok(manual.data?.id);
+        await page.reload();
+        await assertWorkspace(page);
+        await page.getByRole('button', { name: 'Inspect evidence (1)', exact: true }).click();
+        await page.locator('blockquote').filter({ hasText: sourceText }).waitFor();
+        const applied = page.waitForResponse((response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/' + manual.data.id + '/decision'),
+        );
+        await page.getByRole('button', { name: 'Apply proposed changes', exact: true }).click();
+        assert.equal((await applied).status(), 200);
+        const audience = page.locator('li').filter({
+          has: page.getByText('Primary audience (required)', { exact: true }),
+        });
+        await audience.getByText(sourceText, { exact: true }).waitFor();
         // Reload rather than rely on local component state.
         await page.reload();
         await assertWorkspace(page);
@@ -607,6 +662,13 @@ try {
         );
         assert.equal(saved.response.status, 200);
         assert.equal(saved.data?.fields['institution.name']?.value, 'Harbor evening academy');
+        assert.equal(saved.data?.fields['audience.primary']?.value, sourceText);
+        assert.equal(saved.data?.briefRevision, 2);
+        const reviewed = await opened.client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}/proposals',
+          { headers, params: { path: workstreamPath } },
+        );
+        assert.equal(reviewed.data?.items.find((item) => item.id === manual.data.id)?.state, 'applied');
         const sources = await opened.client.GET(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/inputs',
           { headers, params: { path } },
