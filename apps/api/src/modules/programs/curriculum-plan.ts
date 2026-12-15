@@ -26,6 +26,26 @@ const planSchema = z.strictObject({
         title,
         objectives: z.array(z.string().trim().min(1).max(2000)).min(1).max(50),
         assetKeys: keys,
+        activities: z
+          .array(
+            z.strictObject({
+              key,
+              title,
+              kind: z.enum([
+                'reading',
+                'video',
+                'exercise',
+                'discussion',
+                'project',
+                'practice',
+                'other',
+              ]),
+              assetKeys: keys,
+            }),
+          )
+          .min(1)
+          .max(200)
+          .optional(),
       }),
     )
     .min(1)
@@ -129,6 +149,12 @@ export function validateCurriculumPlan(input: unknown): CurriculumPlan {
 
   for (const lesson of plan.lessons) {
     checkReferences(lesson.assetKeys, assets, lesson.key);
+    const activities = lesson.activities ?? [];
+    indexKeys(activities, lesson.key);
+    const lessonAssets = new Set(lesson.assetKeys);
+    for (const activity of activities) {
+      checkReferences(activity.assetKeys, lessonAssets, activity.key);
+    }
   }
   for (const module of plan.modules) {
     checkReferences(module.lessonKeys, lessons, module.key);
