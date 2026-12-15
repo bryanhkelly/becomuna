@@ -161,3 +161,65 @@ test('matches incremental content to the exact plan without asserting rights', (
     /Duplicate content batch/,
   );
 });
+
+test('supports a full portfolio of shared lessons and course-specific assets', () => {
+  const modules = Array.from({ length: 8 }, (_, index) => ({
+    key: `m${index + 1}`,
+    title: `Module ${index + 1}`,
+    lessonKeys: Array.from(
+      { length: 3 },
+      (_, lesson) => `m${index + 1}-l${lesson + 1}`,
+    ),
+  }));
+  const lessons = modules.flatMap((module) =>
+    module.lessonKeys.map((key) => ({
+      key,
+      title: key,
+      objectives: ['Demonstrate understanding'],
+      assetKeys: Array.from({ length: 20 }, (_, index) => `${key}-a${index}`),
+    })),
+  );
+  const assets = lessons.flatMap((lesson) =>
+    lesson.assetKeys.map((key) => ({ key, title: key, kind: 'reading' })),
+  );
+  const courses = Array.from({ length: 6 }, (_, index) => {
+    const key = `course-${index + 1}`;
+    const courseAsset = `${key}-guide`;
+    assets.push({ key: courseAsset, title: 'Course guide', kind: 'guide' });
+    return {
+      key,
+      title: key,
+      moduleKeys: modules.map((module) => module.key),
+      lessonKeys:
+        index === 0
+          ? lessons.map((lesson) => lesson.key)
+          : modules.map((module) => module.lessonKeys[0]!),
+      assetKeys: [courseAsset],
+      deliveryPlans: [
+        {
+          key: 'self-paced',
+          mode: 'self_paced',
+          sessions: [],
+          requiredAssetKeys: [courseAsset],
+          optionalAssetKeys: [],
+        },
+      ],
+    };
+  });
+  const plan = {
+    schemaVersion: 'curriculum-plan/v1',
+    packageKey: 'synthetic-portfolio',
+    revision: 1,
+    title: 'Synthetic curriculum portfolio',
+    modules,
+    lessons,
+    assets,
+    courses,
+  };
+  const preview = previewCurriculumImport(plan);
+  assert.equal(preview.changes.courses.added.length, 6);
+  assert.equal(preview.changes.lessons.added.length, 24);
+  assert.equal(preview.changes.assets.added.length, 486);
+  courses[1]!.deliveryPlans[0]!.requiredAssetKeys.push('m1-l2-a0');
+  assert.throws(() => validateCurriculumPlan(plan), /Unknown reference/);
+});
