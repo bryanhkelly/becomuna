@@ -1,0 +1,160 @@
+import { z } from 'zod';
+
+const key = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
+const title = z.string().trim().min(1).max(300);
+const keys = z.array(key).max(2000);
+const mode = z.enum([
+  'onsite',
+  'online_live',
+  'self_paced',
+  'blended',
+  'facilitated',
+]);
+const planSchema = z.strictObject({
+  schemaVersion: z.literal('curriculum-plan/v1'),
+  packageKey: key,
+  revision: z.number().int().positive(),
+  title,
+  modules: z
+    .array(z.strictObject({ key, title, lessonKeys: keys.min(1) }))
+    .min(1)
+    .max(1000),
+  lessons: z
+    .array(
+      z.strictObject({
+        key,
+        title,
+        objectives: z.array(z.string().trim().min(1).max(2000)).min(1).max(50),
+        assetKeys: keys,
+      }),
+    )
+    .min(1)
+    .max(2000),
+  assets: z
+    .array(
+      z.strictObject({
+        key,
+        title,
+        kind: z.enum([
+          'reading',
+          'presentation',
+          'video',
+          'audio',
+          'transcript',
+          'captions',
+          'image',
+          'assessment',
+          'activity',
+          'guide',
+          'other',
+        ]),
+      }),
+    )
+    .max(10000),
+  courses: z
+    .array(
+      z.strictObject({
+        key,
+        title,
+        moduleKeys: keys.min(1),
+        deliveryPlans: z
+          .array(
+            z.strictObject({
+              key,
+              mode,
+              sessions: z
+                .array(
+                  z.strictObject({
+                    key,
+                    title,
+                    minutes: z.number().int().positive().max(1440),
+                    lessonKeys: keys,
+                  }),
+                )
+                .max(100),
+              requiredAssetKeys: keys,
+              optionalAssetKeys: keys,
+            }),
+          )
+          .min(1)
+          .max(20),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+
+export type CurriculumPlan = z.infer<typeof planSchema>;
+
+function indexKeys<T extends { key: string }>(
+  records: readonly T[],
+  context: string,
+): Map<string, T> {
+  const result = new Map<string, T>();
+  for (const record of records) {
+    if (result.has(record.key)) {
+      throw new Error(`Duplicate key in ${context}: ${record.key}`);
+    }
+    result.set(record.key, record);
+  }
+  return result;
+}
+
+function checkReferences(
+  references: readonly string[],
+  available: { has(key: string): boolean },
+  context: string,
+): void {
+  const seen = new Set<string>();
+  for (const reference of references) {
+    if (seen.has(reference)) {
+      throw new Error(`Duplicate reference in ${context}: ${reference}`);
+    }
+    if (!available.has(reference)) {
+      throw new Error(`Unknown reference in ${context}: ${reference}`);
+    }
+    seen.add(reference);
+  }
+}
+
+/** Pure plan validation. Does not authorize rights, resolve native IDs or write data. */
+export function validateCurriculumPlan(input: unknown): CurriculumPlan {
+  const plan = planSchema.parse(input);
+  const modules = indexKeys(plan.modules, 'modules');
+  const lessons = indexKeys(plan.lessons, 'lessons');
+  const assets = indexKeys(plan.assets, 'assets');
+  indexKeys(plan.courses, 'courses');
+
+  for (const lesson of plan.lessons) {
+    checkReferences(lesson.assetKeys, assets, lesson.key);
+  }
+  for (const module of plan.modules) {
+    checkReferences(module.lessonKeys, lessons, module.key);
+  }
+  for (const course of plan.courses) {
+    checkReferences(course.moduleKeys, modules, course.key);
+    const courseLessons = new Set(
+      course.moduleKeys.flatMap((id) => modules.get(id)!.lessonKeys),
+    );
+    const courseAssets = new Set(
+      [...courseLessons].flatMap((id) => lessons.get(id)!.assetKeys),
+    );
+    indexKeys(course.deliveryPlans, course.key);
+    for (const delivery of course.deliveryPlans) {
+      indexKeys(delivery.sessions, delivery.key);
+      if (delivery.mode === 'self_paced' && delivery.sessions.length > 0) {
+        throw new Error('Self-paced delivery cannot define live sessions');
+      }
+      for (const session of delivery.sessions) {
+        checkReferences(session.lessonKeys, courseLessons, session.key);
+      }
+      checkReferences(delivery.requiredAssetKeys, courseAssets, delivery.key);
+      checkReferences(delivery.optionalAssetKeys, courseAssets, delivery.key);
+      const required = new Set(delivery.requiredAssetKeys);
+      if (delivery.optionalAssetKeys.some((id) => required.has(id))) {
+        throw new Error('An asset cannot be both required and optional');
+      }
+    }
+  }
+  return plan;
+}
