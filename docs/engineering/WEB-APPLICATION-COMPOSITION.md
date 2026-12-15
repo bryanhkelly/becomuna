@@ -54,3 +54,9 @@ React subscriptions, browser storage and presentation. Other clients may reuse
 the pure SDK primitives without importing web components. Lazy page loaders
 live in the web route-page catalog; route authorization and navigation behavior
 remain in the existing application composition until independently reconciled.
+
+The SDK command-attempt primitives retain a stable retry key for an unchanged
+intent and rotate it on acceptance or explicit reset. Clients supply key
+generation and own scope cancellation, in-flight state and feedback. Shared
+workspace-experience predicates are presentation eligibility only, never
+substitutes for server authorization.

@@ -48,3 +48,41 @@ export function createQueryRefreshQueue() {
     },
   };
 }
+
+/** Mutable identity of one logical command; platform owns cancellation and UI. */
+export interface CommandAttempt {
+  key: string;
+  intent?: string | undefined;
+}
+
+export function createCommandAttempt(newKey: () => string): CommandAttempt {
+  return { key: newKey() };
+}
+
+export function setCommandIntent(
+  attempt: CommandAttempt,
+  intent: string | undefined,
+  newKey: () => string,
+): void {
+  if (intent !== undefined && attempt.intent !== intent) {
+    attempt.key = newKey();
+    attempt.intent = intent;
+  }
+}
+
+/** Acceptance ends this retry identity, even when the later readback fails. */
+export function acceptCommandAttempt(
+  attempt: CommandAttempt,
+  newKey: () => string,
+): void {
+  attempt.key = newKey();
+}
+
+/** Explicitly editing or resetting a draft ends the previous logical command. */
+export function resetCommandAttempt(
+  attempt: CommandAttempt,
+  newKey: () => string,
+): void {
+  acceptCommandAttempt(attempt, newKey);
+  attempt.intent = undefined;
+}

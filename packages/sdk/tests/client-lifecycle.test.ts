@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  acceptCommandAttempt,
+  createCommandAttempt,
   createQueryRefreshQueue,
   queryStateForKey,
+  resetCommandAttempt,
+  setCommandIntent,
 } from '../src/client-lifecycle.js';
 import { namedScope } from '../src/session-scope.js';
 
@@ -37,4 +41,25 @@ void test('refresh failures reject waiting callers without losing new refreshes'
   await assert.rejects(first.done, /readback failed/);
   queue.settle(second.id);
   await second.done;
+});
+
+void test('command identity survives retries and rotates only on new intent or acceptance', () => {
+  let sequence = 0;
+  const newKey = () => String(++sequence);
+  const attempt = createCommandAttempt(newKey);
+  setCommandIntent(attempt, 'first payload', newKey);
+  const first = attempt.key;
+  setCommandIntent(attempt, 'first payload', newKey);
+  assert.equal(attempt.key, first);
+  setCommandIntent(attempt, undefined, newKey);
+  assert.equal(attempt.key, first);
+  setCommandIntent(attempt, 'changed payload', newKey);
+  assert.notEqual(attempt.key, first);
+  const changed = attempt.key;
+  acceptCommandAttempt(attempt, newKey);
+  assert.notEqual(attempt.key, changed);
+  const accepted = attempt.key;
+  resetCommandAttempt(attempt, newKey);
+  assert.notEqual(attempt.key, accepted);
+  assert.equal(attempt.intent, undefined);
 });

@@ -21,12 +21,14 @@ function pagedSql(
     submission_id?: string;
   }>,
   recordClassId: string,
+  calls: string[] = [],
 ): Sql {
   return {
     query<T extends QueryResultRow>(
       statement: string,
       values: readonly unknown[] = [],
     ): Promise<QueryResult<T>> {
+      calls.push(statement);
       const isClasses =
         statement.includes('my_classes(') ||
         statement.includes('my_teaching_classes(');
@@ -82,9 +84,17 @@ void test('teacher lookup traverses submission pages', async () => {
 void test('known class readback does not scan teaching classes', async () => {
   const classId = id(1);
   const target = id(2);
-  const sql = pagedSql([], [{ id: target, submission_id: target }], classId);
+  const calls: string[] = [];
+  const sql = pagedSql(
+    [],
+    [{ id: target, submission_id: target }],
+    classId,
+    calls,
+  );
   assert.equal(
     (await findTeacherSubmissionInClass(sql, classId, target))?.submission_id,
     target,
   );
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!, /class_submissions/);
 });

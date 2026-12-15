@@ -33,6 +33,12 @@ client predicates are not authorization; server-side checks remain authoritative
 The initial CI run failed at the architecture gate; the corrected revision
 requires a fresh canonical run.
 
+The SDK now also owns platform-neutral command retry identity. The web hook
+continues to own scope cancellation, locking, accepted/readback feedback and
+browser key generation. Regression coverage distinguishes retries, changed
+payloads, accepted commands and explicit resets. The class readback test now
+asserts exactly one restricted query for its small fixture.
+
 ## Remaining work
 
 Direct indexed lookup projections require a coordinated forward migration and
