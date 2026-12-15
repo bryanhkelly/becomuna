@@ -1576,7 +1576,7 @@ void test(
     const presenceId = 'f4000000-0000-4000-8000-000000000004';
 
     try {
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       assert.equal(
         (
           await client.POST('/api/v1/supervision-blocks', {
@@ -1592,8 +1592,8 @@ void test(
             {
               params: { path: { blockId } },
               body: {
-                assignmentId: IDS.facilitatorStaffAssignment,
-                personId: IDS.facilitator,
+                assignmentId: IDS.teacherStaffAssignment,
+                personId: IDS.teacher,
                 supervisionStaffId: primaryId,
                 role: 'primary',
               },
