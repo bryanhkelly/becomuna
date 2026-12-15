@@ -136,6 +136,7 @@ void test('matches incremental content to the exact plan without asserting right
         kind: 'video',
         assetId: '12345678-1234-4234-8234-123456789abc',
         digest: 'a'.repeat(64),
+        rightsGrantId: '22345678-1234-4234-8234-123456789abc',
       },
     ],
   };
