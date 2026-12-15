@@ -7,6 +7,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
+import { registerClassroomRehearsalRoutes } from './classroom-rehearsal-routes.js';
 import { createFileUploadService } from './service.js';
 import { createPrivateAwardArtifactService } from './private-award-artifact.js';
 import type { FileScanner } from './quarantine.js';
@@ -708,4 +709,6 @@ export function registerFileUploadRoutes(
       );
     },
   );
+
+  registerClassroomRehearsalRoutes(app, service);
 }

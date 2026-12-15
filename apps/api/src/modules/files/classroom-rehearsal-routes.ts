@@ -14,7 +14,7 @@ const errors = {
   503: errorSchema,
 } as const;
 
-/** Register with the canonical files module when the coordinated migration is promoted. */
+/** Authorized rehearsal media for scheduled sessions before a live run opens. */
 export function registerClassroomRehearsalRoutes(
   app: FastifyInstance,
   service: ReturnType<typeof createFileUploadService>,

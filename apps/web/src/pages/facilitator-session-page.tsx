@@ -36,6 +36,7 @@ import { ClassroomAssistedResponse } from '../components/classroom-assisted-resp
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
+import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -660,6 +661,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 { label: 'Site', value: session.siteId || 'Not attributed' },
                 { label: 'Run', value: activeRunId || 'Not open' },
               ]}
+            />
+            <ClassroomRehearsalPanel
+              occurrenceId={occurrenceId}
+              enabled={
+                !activeRunId &&
+                session?.state === 'scheduled' &&
+                !finished
+              }
             />
             <ClassroomRunControls
               hasRun={Boolean(activeRunId)}
