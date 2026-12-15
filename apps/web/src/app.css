@@ -179,3 +179,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+.classroom-presentation-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.classroom-session-video {
+  width: 100%;
+  max-height: 70vh;
+}
+
+.classroom-presentation-video {
+  width: 100%;
+  max-height: min(85vh, 56rem);
+}
+
+.classroom-display-stage {
+  min-height: 70vh;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  overflow: auto;
+}
+
+.classroom-display-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
+.classroom-display-pairing {
+  margin-top: clamp(2rem, 6vw, 4rem);
+  text-align: center;
+}

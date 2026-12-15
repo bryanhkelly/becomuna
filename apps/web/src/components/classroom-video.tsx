@@ -103,7 +103,7 @@ export function ClassroomVideo({
           Video unavailable. Request a fresh authorized video link.
         </Notice>
       ) : null}
-      {source.data && !mediaError && !source.loading ? (
+      {source.data && !mediaError && !source.loading && presentation ? (
         <video
           ref={videoRef}
           src={source.data}
@@ -114,10 +114,21 @@ export function ClassroomVideo({
           onLoadedMetadata={synchronize}
           onPlaying={() => setRetries(0)}
           onError={() => setMediaError(true)}
-          style={{
-            width: '100%',
-            maxHeight: presentation ? 'min(85vh, 56rem)' : '70vh',
-          }}
+          className="classroom-presentation-video"
+        />
+      ) : null}
+      {source.data && !mediaError && !source.loading && !presentation ? (
+        <video
+          ref={videoRef}
+          src={source.data}
+          aria-label={playback.title}
+          muted={muted}
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={synchronize}
+          onPlaying={() => setRetries(0)}
+          onError={() => setMediaError(true)}
+          className="classroom-session-video"
         />
       ) : null}
       <div className="action-row">
@@ -160,14 +171,7 @@ export function ClassroomVideo({
   if (presentation) {
     return (
       <div>
-        <h3
-          style={{
-            fontSize: 'clamp(1.25rem, 3vw, 2rem)',
-            marginBottom: '0.75rem',
-          }}
-        >
-          {playback.title}
-        </h3>
+        <h3>{playback.title}</h3>
         {video}
       </div>
     );

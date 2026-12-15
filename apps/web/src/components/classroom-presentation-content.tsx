@@ -32,43 +32,19 @@ export function ClassroomPresentationContent({
     );
   }
   if (!activity) {
-    return (
-      <p
-        style={
-          presentation
-            ? { fontSize: 'clamp(1.25rem, 3vw, 2rem)' }
-            : undefined
-        }
-      >
-        Ready for the next activity.
-      </p>
-    );
+    return <p>Ready for the next activity.</p>;
   }
   const pollResults = activity.pollResults ?? [];
   const showPollAggregate =
     pollResults.length > 0 && activity.options.length > 0;
-  const titleStyle = presentation
-    ? { fontSize: 'clamp(1.5rem, 4vw, 2.75rem)', marginBottom: '0.75rem' }
-    : undefined;
-  const bodyStyle = {
-    whiteSpace: 'pre-wrap' as const,
-    overflowWrap: 'anywhere' as const,
-    ...(presentation ? { fontSize: 'clamp(1.1rem, 2.5vw, 1.75rem)' } : {}),
-  };
-  const listStyle = presentation
-    ? { fontSize: 'clamp(1.1rem, 2.5vw, 1.75rem)' }
-    : undefined;
   return (
     <div>
-      <h3 style={titleStyle}>{activity.title}</h3>
-      <p style={bodyStyle}>{activity.body}</p>
+      <h3>{activity.title}</h3>
+      <p className="classroom-presentation-body">{activity.body}</p>
       {showPollAggregate ? (
-        <ClassroomPollResults
-          results={pollResults}
-          presentation={presentation}
-        />
+        <ClassroomPollResults results={pollResults} />
       ) : activity.options.length > 0 ? (
-        <ol style={listStyle}>
+        <ol className="workspace-list">
           {activity.options.map((option) => (
             <li key={option}>{option}</li>
           ))}
