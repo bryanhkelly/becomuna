@@ -15,7 +15,7 @@ const template = {
 };
 
 function known(value: string): BriefField {
-  return { state: 'known', value, basis: 'manual' };
+  return { state: 'known', value, basis: 'user_confirmed' };
 }
 
 void test('website compilation uses persisted brief fields, not ad hoc fixtures', () => {
@@ -29,7 +29,7 @@ void test('website compilation uses persisted brief fields, not ad hoc fixtures'
     'programs.featured': {
       state: 'known',
       value: ['Bookkeeping', 'Digital skills'],
-      basis: 'manual',
+      basis: 'user_confirmed',
     },
   };
   const authoring = mapWebsiteBrandBriefToAuthoring(fields);
