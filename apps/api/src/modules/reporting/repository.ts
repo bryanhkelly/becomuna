@@ -1,10 +1,7 @@
+import type { OrganizationCommand } from '../../foundation/context.js';
 import type { Sql } from '../../foundation/database.js';
 
-export interface ReportingActor {
-  sessionId: string;
-  digest: string;
-  organizationId: string;
-}
+export type ReportingActor = OrganizationCommand;
 
 export interface CaptureInput {
   scopeId: string | null;

@@ -1,7 +1,6 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
-  requireOrganizationLevelSelection,
+  requireOrganizationCommand,
   withAttributedPrincipal,
   withPrincipal,
   type Principal,
@@ -12,12 +11,7 @@ import {
   requireMutationReceipt,
   requireVisibleResult,
 } from '../../foundation/errors.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   openResourceAccess,
@@ -29,16 +23,11 @@ import { resolveResourceUrl } from '../../foundation/resource-resolution.js';
 import * as repository from './repository.js';
 
 function command(principal: Principal, organizationId: string) {
-  requireCommandAttribution(principal);
-  requireOrganizationLevelSelection(principal, organizationId);
+  const scope = requireOrganizationCommand(principal, organizationId);
   if (!principal.workspace.capabilities.includes('manage_organization')) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
-  return {
-    sessionId: principal.sessionId,
-    digest: principal.digest,
-    organizationId,
-  };
+  return scope;
 }
 
 export function prepareResourceRegistration(
@@ -231,8 +220,7 @@ export function createResourceService(
         cursor?: string;
       },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -243,7 +231,7 @@ export function createResourceService(
             sql,
             context,
             query.direction,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.grant_id);

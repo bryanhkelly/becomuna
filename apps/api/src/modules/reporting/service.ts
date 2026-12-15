@@ -1,40 +1,9 @@
-import {
-  requireCommandAttribution,
-  requireOrganizationLevelSelection,
-  withPrincipal,
-} from '../../foundation/context.js';
+import { withOrganizationCommand } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
+import { pageInputAfter, pageOfUuid } from '../../foundation/http.js';
 import * as repository from './repository.js';
-import type {
-  CaptureInput,
-  CoverageInput,
-  ReportingActor,
-} from './repository.js';
-
-function execute<T>(
-  database: Database,
-  credential: string,
-  organizationId: string,
-  readOnly: boolean,
-  work: (sql: Sql, actor: ReportingActor) => Promise<T>,
-): Promise<T> {
-  return withPrincipal(
-    database,
-    credential,
-    readOnly,
-    (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireOrganizationLevelSelection(principal, organizationId);
-      return work(sql, {
-        sessionId: principal.sessionId,
-        digest: principal.digest,
-        organizationId,
-      });
-    },
-    organizationId,
-  );
-}
+import type { CaptureInput, CoverageInput } from './repository.js';
 
 function requireId(value: string | null | undefined): string {
   if (!value) {
@@ -75,7 +44,7 @@ export function createReportingService(database: Database) {
       end: string,
       currency: string,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -123,7 +92,7 @@ export function createReportingService(database: Database) {
       organizationId: string,
       observationId: string,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -164,7 +133,7 @@ export function createReportingService(database: Database) {
       );
     },
     metricCatalog(credential: string, organizationId: string) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -195,37 +164,35 @@ export function createReportingService(database: Database) {
       after: string | null,
       limit: number,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
         true,
         async (sql, actor) => {
-          // The database caps reads at 100; request one additional row for exact pagination.
-          const bounded = Math.max(1, Math.min(99, limit));
+          const { limit: bounded, fetchLimit, after: afterId } = pageInputAfter(
+            { after, limit },
+          );
           const result = await repository.grantOptions(
             sql,
             actor,
             metricVersionId,
-            after,
-            bounded + 1,
+            afterId,
+            fetchLimit,
           );
-          const items = result.rows.slice(0, bounded).map((row) => ({
-            grantId: row.grant_id,
-            scopeId: row.scope_id,
-          }));
+          const page = pageOfUuid(result.rows, bounded, (row) => row.grant_id);
           return {
-            items,
-            nextCursor:
-              result.rows.length > bounded
-                ? (items.at(-1)?.grantId ?? null)
-                : null,
+            items: page.items.map((row) => ({
+              grantId: row.grant_id,
+              scopeId: row.scope_id,
+            })),
+            nextCursor: page.nextCursor,
           };
         },
       );
     },
     capture(credential: string, organizationId: string, input: CaptureInput) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -241,7 +208,7 @@ export function createReportingService(database: Database) {
       organizationId: string,
       input: CoverageInput,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -258,7 +225,7 @@ export function createReportingService(database: Database) {
       id: string,
       decision: 'approved' | 'rejected',
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -294,7 +261,7 @@ export function createReportingService(database: Database) {
       organizationId: string,
       observationId: string,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -315,7 +282,7 @@ export function createReportingService(database: Database) {
       id: string,
       decision: 'approved' | 'rejected',
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -327,7 +294,7 @@ export function createReportingService(database: Database) {
       );
     },
     revokeReview(credential: string, organizationId: string, id: string) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -339,7 +306,7 @@ export function createReportingService(database: Database) {
       );
     },
     reviewStatus(credential: string, organizationId: string, id: string) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,

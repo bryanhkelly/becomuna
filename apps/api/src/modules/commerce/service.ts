@@ -5,13 +5,7 @@ import {
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { ApiError } from '../../foundation/errors.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  numericText,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 function money(value: string): string {
@@ -478,10 +472,9 @@ export function createCommerceService(database: Database) {
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.myEntitlements(sql, limit + 1, after);
+        const rows = await repository.myEntitlements(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.entitlement_id);
         return {
           items: page.items.map((row) => ({
@@ -515,10 +508,9 @@ export function createCommerceService(database: Database) {
       });
     },
     invoices(credential: string, query: { limit?: number; cursor?: string }) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.myInvoices(sql, limit + 1, after);
+        const rows = await repository.myInvoices(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -575,13 +567,12 @@ export function createCommerceService(database: Database) {
       organizationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.organizationInvoices(
           sql,
           organizationId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.id);

@@ -6,12 +6,7 @@ import {
   newId,
   type IdentityVerifier,
 } from '../../foundation/identity.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import {
   digestInvitationCode,
   digestRateLimitScope,
@@ -537,8 +532,7 @@ export function createIdentityService(
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -547,7 +541,7 @@ export function createIdentityService(
           requireCommandAttribution(principal);
           const rows = await repository.listGuardianAuthorities(
             sql,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.authority_id);

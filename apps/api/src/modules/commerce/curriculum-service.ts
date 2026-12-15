@@ -1,7 +1,6 @@
 import type { Database, Sql } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
-  requireOrganizationLevelSelection,
+  requireOrganizationCommand,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -303,8 +302,7 @@ export function createCurriculumCommerceService(database: Database) {
       credential,
       readOnly,
       async (sql, principal) => {
-        requireCommandAttribution(principal);
-        requireOrganizationLevelSelection(principal, organizationId);
+        requireOrganizationCommand(principal, organizationId);
         return work(sql, principal);
       },
       organizationId,
@@ -322,13 +320,13 @@ export function createCurriculumCommerceService(database: Database) {
         organizationId,
         true,
         async (sql, principal) => {
-          const { limit, after } = pageInput(query);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.readCurriculumPurchases(sql, [
             principal.sessionId,
             principal.digest,
             organizationId,
             null,
-            limit + 1,
+            fetchLimit,
             after,
           ]);
           const page = pageOf(result.rows, limit, (row) => row.order_id);
@@ -371,13 +369,13 @@ export function createCurriculumCommerceService(database: Database) {
         organizationId,
         true,
         async (sql, principal) => {
-          const { limit, after } = pageInput(query);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listCurriculumMarketplace(sql, [
             principal.sessionId,
             principal.digest,
             organizationId,
             query.search ?? null,
-            limit + 1,
+            fetchLimit,
             after,
           ]);
           const page = pageOf(result.rows, limit, (row) => row.listing_id);
@@ -398,12 +396,12 @@ export function createCurriculumCommerceService(database: Database) {
         organizationId,
         true,
         async (sql, principal) => {
-          const { limit, after } = pageInput(query);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listAcquiredCurriculum(sql, [
             principal.sessionId,
             principal.digest,
             organizationId,
-            limit + 1,
+            fetchLimit,
             after,
           ]);
           const page = pageOf(result.rows, limit, (row) => row.license_id);
@@ -424,12 +422,12 @@ export function createCurriculumCommerceService(database: Database) {
         organizationId,
         true,
         async (sql, principal) => {
-          const { limit, after } = pageInput(query);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listManagedCurriculumListings(sql, [
             principal.sessionId,
             principal.digest,
             organizationId,
-            limit + 1,
+            fetchLimit,
             after,
           ]);
           const page = pageOf(result.rows, limit, (row) => row.listing_id);
@@ -691,13 +689,13 @@ export function createCurriculumCommerceService(database: Database) {
         organizationId,
         true,
         async (sql, principal) => {
-          const { limit, after } = pageInput(query);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listOfferingPrices(sql, [
             principal.sessionId,
             principal.digest,
             organizationId,
             offeringVersionId,
-            limit + 1,
+            fetchLimit,
             after,
           ]);
           const page = pageOf(result.rows, limit, (row) => row.price_id);
@@ -768,12 +766,12 @@ export function createCurriculumCommerceService(database: Database) {
         organizationId,
         true,
         async (sql, principal) => {
-          const { limit, after } = pageInput(query);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listCurriculumRevenueShares(sql, [
             principal.sessionId,
             principal.digest,
             organizationId,
-            limit + 1,
+            fetchLimit,
             after,
           ]);
           const page = pageOf(result.rows, limit, (row) => row.agreement_id);
@@ -794,12 +792,12 @@ export function createCurriculumCommerceService(database: Database) {
         organizationId,
         true,
         async (sql, principal) => {
-          const { limit, after } = pageInput(query);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listCurriculumSupplierPayables(sql, [
             principal.sessionId,
             principal.digest,
             organizationId,
-            limit + 1,
+            fetchLimit,
             after,
           ]);
           const page = pageOf(result.rows, limit, (row) => row.payable_id);

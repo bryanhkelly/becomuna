@@ -54,11 +54,11 @@ export function createClassMessagingService(database: Database) {
   return {
     contacts(credential: string, classId: string, query: Page) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
+        const { limit, fetchLimit, after } = pageInput(query);
         const result = await repository.contacts(
           sql,
           context(principal, classId),
-          limit + 1,
+          fetchLimit,
           after,
         );
         return pageOf(
@@ -75,11 +75,11 @@ export function createClassMessagingService(database: Database) {
     },
     privateThreads(credential: string, classId: string, query: Page) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
+        const { limit, fetchLimit, after } = pageInput(query);
         const result = await repository.privateThreads(
           sql,
           context(principal, classId),
-          limit + 1,
+          fetchLimit,
           after,
         );
         return pageOf(
@@ -102,11 +102,11 @@ export function createClassMessagingService(database: Database) {
       query: Page,
     ) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
+        const { limit, fetchLimit, after } = pageInput(query);
         const result = await repository.privateMessages(
           sql,
           [...context(principal, classId), threadId],
-          limit + 1,
+          fetchLimit,
           after,
         );
         return pageOf(
@@ -198,11 +198,11 @@ export function createClassMessagingService(database: Database) {
     },
     discussions(credential: string, classId: string, query: Page) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
+        const { limit, fetchLimit, after } = pageInput(query);
         const result = await repository.discussions(
           sql,
           context(principal, classId),
-          limit + 1,
+          fetchLimit,
           after,
         );
         return pageOf(
@@ -226,11 +226,11 @@ export function createClassMessagingService(database: Database) {
       query: Page,
     ) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
+        const { limit, fetchLimit, after } = pageInput(query);
         const result = await repository.discussionMessages(
           sql,
           [...context(principal, classId), threadId],
-          limit + 1,
+          fetchLimit,
           after,
         );
         return pageOf(

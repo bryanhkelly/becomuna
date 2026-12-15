@@ -204,6 +204,70 @@ export function registerProgramsRoutes(
       ),
   );
 
+  app.get(
+    '/api/v1/enrollments/:enrollmentId/lifecycle-events',
+    {
+      schema: {
+        operationId: 'listProgramEnrollmentLifecycleEvents',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId'],
+          properties: { enrollmentId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listProgramEnrollmentLifecycleEvents,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { enrollmentId: string };
+      return service.programEnrollmentLifecycle(
+        credential(request.headers.authorization),
+        params.enrollmentId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/class-enrollments/:classEnrollmentId/lifecycle-events',
+    {
+      schema: {
+        operationId: 'listClassEnrollmentLifecycleEvents',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classEnrollmentId'],
+          properties: { classEnrollmentId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listClassEnrollmentLifecycleEvents,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classEnrollmentId: string };
+      return service.classEnrollmentLifecycle(
+        credential(request.headers.authorization),
+        params.classEnrollmentId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
   app.post(
     '/api/v1/offerings/publications',
     {

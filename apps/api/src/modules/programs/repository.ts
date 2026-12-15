@@ -1055,3 +1055,60 @@ export function startCourseAttempt(
     [input.sessionId, input.digest, input.classEnrollmentId, input.attemptId],
   );
 }
+
+export interface ClassEnrollmentLifecycleRow {
+  event_id: string;
+  revision: number;
+  event_kind: string;
+  state: string;
+  credit_mode: string | null;
+  starts_at: Date;
+  ends_at: Date | null;
+  recorded_at: Date;
+  actor_context_id: string | null;
+  previous_class_enrollment_id: string | null;
+  consent_id: string | null;
+}
+
+export interface ProgramEnrollmentLifecycleRow {
+  event_id: string;
+  revision: number;
+  event_kind: string;
+  state: string;
+  starts_at: Date;
+  ends_at: Date | null;
+  recorded_at: Date;
+  actor_context_id: string | null;
+  previous_enrollment_id: string | null;
+  admission_offer_id: string | null;
+}
+
+export function classEnrollmentLifecycle(
+  sql: Sql,
+  classEnrollmentId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ClassEnrollmentLifecycleRow>(
+    `SELECT event_id, revision, event_kind, state, credit_mode,
+            starts_at, ends_at, recorded_at, actor_context_id,
+            previous_class_enrollment_id, consent_id
+     FROM becomuna_auth.class_enrollment_lifecycle_readback($1,$2,$3)`,
+    [classEnrollmentId, limit, after],
+  );
+}
+
+export function programEnrollmentLifecycle(
+  sql: Sql,
+  enrollmentId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ProgramEnrollmentLifecycleRow>(
+    `SELECT event_id, revision, event_kind, state,
+            starts_at, ends_at, recorded_at, actor_context_id,
+            previous_enrollment_id, admission_offer_id
+     FROM becomuna_auth.program_enrollment_lifecycle_readback($1,$2,$3)`,
+    [enrollmentId, limit, after],
+  );
+}

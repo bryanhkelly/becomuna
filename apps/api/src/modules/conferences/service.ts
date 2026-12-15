@@ -7,12 +7,7 @@ import {
 } from '../../foundation/context.js';
 import { requireMutationReceipt as requireReceipt } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 export function bookingCommandId(
@@ -25,10 +20,9 @@ export function bookingCommandId(
 export function createConferenceService(database: Database) {
   return {
     dependents(credential: string, query: { limit?: number; cursor?: string }) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.dependents(sql, limit + 1, after);
+        const rows = await repository.dependents(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -48,10 +42,9 @@ export function createConferenceService(database: Database) {
       learnerId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.slots(sql, learnerId, limit + 1, after);
+        const rows = await repository.slots(sql, learnerId, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -69,10 +62,9 @@ export function createConferenceService(database: Database) {
       });
     },
     bookings(credential: string, query: { limit?: number; cursor?: string }) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.bookings(sql, limit + 1, after);
+        const rows = await repository.bookings(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -271,8 +263,7 @@ export function createConferenceService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -282,7 +273,7 @@ export function createConferenceService(database: Database) {
           const rows = await repository.series(
             sql,
             operationId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.id);
@@ -397,10 +388,9 @@ export function createConferenceService(database: Database) {
       bookingId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.notes(sql, bookingId, limit + 1, after);
+        const rows = await repository.notes(sql, bookingId, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({

@@ -6,18 +6,17 @@ import {
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
 import {
   bearerCredential,
   deterministicId,
 } from '../../foundation/identity.js';
 import {
   collectionSchemaOf,
-  decodeCursor,
   errorSchema,
   idempotencyKeySchema,
   instant,
-  limitOf,
+  pageInput,
   pageOf,
   pageQuerySchema,
   recordSchemaOf,
@@ -196,27 +195,19 @@ async function command(
   expectedId: string,
 ) {
   const result = await sql.query<{ id: string }>(statement, values);
-  if (result.rows[0]?.id !== expectedId) {
-    throw new ApiError(503, 'unavailable', 'Study group receipt unavailable.');
-  }
-  return expectedId;
-}
-
-function pageInput(page: Page) {
-  return {
-    limit: limitOf(page.limit),
-    after: page.cursor ? decodeCursor(page.cursor) : null,
-  };
+  return requireMutationReceipt(result.rows[0]?.id, expectedId, {
+    failure: new ApiError(503, 'unavailable', 'Study group receipt unavailable.'),
+  });
 }
 
 export function createStudyGroupCollaborationService(database: Database) {
   return {
     sessions(credential: string, path: GroupPath, page: Page) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(page);
+        const { limit, fetchLimit, after } = pageInput(page);
         const result = await sql.query<SessionRow>(
           'SELECT * FROM becomuna_auth.list_study_group_sessions($1,$2,$3,$4,$5,$6)',
-          [...args(principal, path), limit + 1, after],
+          [...args(principal, path), fetchLimit, after],
         );
         const rows = result.rows.map((row) => ({
           occurrenceId: row.session_id,
@@ -296,10 +287,10 @@ export function createStudyGroupCollaborationService(database: Database) {
     },
     posts(credential: string, path: GroupPath, page: Page) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(page);
+        const { limit, fetchLimit, after } = pageInput(page);
         const result = await sql.query<PostRow>(
           'SELECT * FROM becomuna_auth.list_study_group_posts($1,$2,$3,$4,$5,$6)',
-          [...args(principal, path), limit + 1, after],
+          [...args(principal, path), fetchLimit, after],
         );
         const rows = result.rows.map((row) => ({
           postId: row.post_id,
@@ -349,10 +340,10 @@ export function createStudyGroupCollaborationService(database: Database) {
     },
     attendance(credential: string, path: OccurrencePath, page: Page) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(page);
+        const { limit, fetchLimit, after } = pageInput(page);
         const result = await sql.query<AttendanceRow>(
           'SELECT * FROM becomuna_auth.list_study_group_attendance($1,$2,$3,$4,$5,$6,$7)',
-          [...args(principal, path), path.occurrenceId, limit + 1, after],
+          [...args(principal, path), path.occurrenceId, fetchLimit, after],
         );
         const rows = result.rows.map((row) => ({
           attendanceId: row.attendance_id,
