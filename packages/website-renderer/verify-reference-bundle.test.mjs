@@ -33,7 +33,11 @@ function fixture(run) {
     const inventory = Object.entries(files).map(([path, content]) => {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);
-      return { path, sha256: digest(content), bytes: Buffer.byteLength(content) };
+      return {
+        path,
+        sha256: digest(content),
+        bytes: Buffer.byteLength(content),
+      };
     });
     const manifest = {
       format: 'website-templates-reference-release/v2',

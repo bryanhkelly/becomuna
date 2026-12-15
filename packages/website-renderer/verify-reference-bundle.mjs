@@ -80,7 +80,8 @@ export function verifyReferenceBundle(root, manifestPath, approvedDigest) {
     previous = item.path;
     expected.add(item.path);
     total += item.bytes;
-    if (total > maxBytes) throw new Error('Reference bundle exceeds size limit');
+    if (total > maxBytes)
+      throw new Error('Reference bundle exceeds size limit');
     const file = regularFile(root, item.path);
     if (
       lstatSync(file).size !== item.bytes ||
