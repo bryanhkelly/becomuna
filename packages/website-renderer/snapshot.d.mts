@@ -19,7 +19,9 @@ export interface WebsiteMediaBinding {
   url: string;
 }
 export function isInstalledRendererContract(contract: unknown): boolean;
-export function validateInstalledContract(contract: Record<string, unknown>): void;
+export function validateInstalledContract(
+  contract: Record<string, unknown>,
+): void;
 export function renderWebsiteSnapshot(
   snapshot: WebsiteSnapshot,
   options?: {

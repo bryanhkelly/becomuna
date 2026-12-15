@@ -252,9 +252,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
           brandVersionId={brandVersionId}
           versionedBrandId={versionedBrandId}
           briefRevision={websiteBrief.data?.briefRevision ?? 0}
-          briefGenerationReady={
-            websiteBrief.data?.generation?.ready ?? false
-          }
+          briefGenerationReady={websiteBrief.data?.generation?.ready ?? false}
           versionedTemplates={versionedTemplates}
           templates={available
             .filter(

@@ -1,6 +1,9 @@
 import { validateTemplateRelease } from '../../../../../packages/website-renderer/release.mjs';
 import { validateInstalledContract } from '../../../../../packages/website-renderer/snapshot.mjs';
-import { ApiError, requireMutationResult as one } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationResult as one,
+} from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import type { Sql } from '../../foundation/database.js';
 import type { LaunchCommand } from './repository.js';
@@ -37,7 +40,11 @@ export async function installTemplateReleasePacks(
     validateInstalledContract(pack.contract);
     const release = pack.contract['release'] as { fileSha256: string };
     if (!release?.fileSha256) {
-      throw new ApiError(422, 'invalid_precondition', 'Missing release fileSha256.');
+      throw new ApiError(
+        422,
+        'invalid_precondition',
+        'Missing release fileSha256.',
+      );
     }
     const templateId = deterministicId(['website-template', pack.code]);
     const versionId = deterministicId([
@@ -86,7 +93,9 @@ export async function installTemplateReleaseDirectory(
     throw new ApiError(
       422,
       'invalid_precondition',
-      error instanceof Error ? error.message : 'Template release validation failed',
+      error instanceof Error
+        ? error.message
+        : 'Template release validation failed',
     );
   }
   return installTemplateReleasePacks(

@@ -131,13 +131,11 @@ export function assertWebsiteBrandReady(
       'brief_incomplete',
       'The website & brand brief is not ready for compilation.',
       {
-        fields: Object.fromEntries(
-          [
-            ...readiness.missing.map((path) => [path, ['is required']]),
-            ...readiness.unresolved.map((path) => [path, ['is unresolved']]),
-            ...readiness.undecided.map((path) => [path, ['needs a decision']]),
-          ],
-        ) as Record<string, string[]>,
+        fields: Object.fromEntries([
+          ...readiness.missing.map((path) => [path, ['is required']]),
+          ...readiness.unresolved.map((path) => [path, ['is unresolved']]),
+          ...readiness.undecided.map((path) => [path, ['needs a decision']]),
+        ]) as Record<string, string[]>,
       },
     );
   }
@@ -149,11 +147,19 @@ export function buildVersionedWebsite(
   websiteId: string,
 ) {
   if (!isVersionedWebsiteTemplate(contract)) {
-    throw new ApiError(400, 'invalid_request', 'Select an installed versioned template.');
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Select an installed versioned template.',
+    );
   }
   const pack = contract['pack'];
   if (!pack || typeof pack !== 'object' || Array.isArray(pack)) {
-    throw new ApiError(422, 'invalid_precondition', 'Template contract unavailable.');
+    throw new ApiError(
+      422,
+      'invalid_precondition',
+      'Template contract unavailable.',
+    );
   }
   const patterns = (pack as Record<string, unknown>)['patterns'];
   if (!Array.isArray(patterns) || !patterns.includes('home')) {

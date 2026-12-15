@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -19,7 +14,10 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
-import { rendererIdentity, sha256 } from '../../../../packages/website-renderer/identity.mjs';
+import {
+  rendererIdentity,
+  sha256,
+} from '../../../../packages/website-renderer/identity.mjs';
 import { validateTemplateRelease } from '../../../../packages/website-renderer/release.mjs';
 import type { TemplateReleasePlan } from '../../../../packages/website-renderer/release.d.mts';
 
@@ -44,7 +42,10 @@ type RendererFixtures = { packs: FixturePack[] };
 
 const fixture = JSON.parse(
   readFileSync(
-    new URL('../../../../packages/website-renderer/fixtures.json', import.meta.url),
+    new URL(
+      '../../../../packages/website-renderer/fixtures.json',
+      import.meta.url,
+    ),
     'utf8',
   ),
 ) as RendererFixtures;
@@ -110,7 +111,10 @@ function resetDatabase(): string {
     DATABASE,
     '',
     fileURLToPath(
-      new URL('packages/database/schema/fixtures/api_foundation_seed.sql', root),
+      new URL(
+        'packages/database/schema/fixtures/api_foundation_seed.sql',
+        root,
+      ),
     ),
   );
   const runtime = new URL(
@@ -251,9 +255,7 @@ void test(
       const listed = await client.GET('/api/v1/website-templates');
       assert.equal(listed.response.status, 200);
       assert.equal(listed.data?.length, 2);
-      assert.ok(
-        listed.data?.some((row) => row.code === 'editorial-study'),
-      );
+      assert.ok(listed.data?.some((row) => row.code === 'editorial-study'));
     } finally {
       rmSync(directory, { recursive: true, force: true });
       await app.close();
