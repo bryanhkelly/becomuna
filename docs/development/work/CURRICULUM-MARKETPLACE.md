@@ -8,4 +8,14 @@ Reuse native Programs, Commerce, Learning, Files and finance primitives for publ
 
 ## Acceptance
 
-Exact manifest and artifacts, fresh and upgrade/compiled catalog equivalence, restricted authorization and data integrity, SDK HTTP journey and both canonical CI jobs. Review and integrate through WS-00. Apply only accepted registered artifacts to owner-approved primary; independently reconcile ledger and grants. PR #139 head `5935ff322716d7892cd2103dfe16e03516177c87` passed both jobs ([run 49280739900](https://github.com/bryanhkelly/becomuna/actions/runs/49280739900)); this is not main integration, primary application or complete product acceptance. Reconcile 0072 separately. Record further acceptance in the existing migration evidence and logs.
+Exact manifest and artifacts, fresh and upgrade/compiled catalog equivalence, restricted authorization and data integrity, SDK HTTP journey and both canonical CI jobs are required. Review and integrate through WS-00. Apply only accepted registered artifacts to owner-approved primary; independently reconcile ledger and grants.
+
+## Current evidence
+
+- PR #139 integrated migration 0071 and the 19 Commerce operations; the owner-authorized primary sequence through 0073 is independently ledger-verified. See [primary migration evidence](../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md).
+- PR #144 passed both canonical jobs on exact head `5913e1d3711b93c351ff94b8751862659ffc1b09` ([run 49434492234](https://github.com/bryanhkelly/becomuna/actions/runs/49434492234)). The authenticated WS06 journey executed paid purchase, licensed Class delivery, signed file readback, learning evidence and partial/full refunds using synthetic provider evidence and an isolated storage fixture.
+- Owner-directed merge to main `bd1ddbeb861a499804a45d2455d8fb6c681e025e` has an identical tree to that verified head. Independent review was not submitted. Post-merge main CI is separate. See [dated evidence](../log/2026-12/2026-12-14-curriculum-marketplace-paid-delivery.md).
+
+## Remaining work
+
+Organization curriculum order collection/detail recovery, outgoing supplier settlement and post-settlement recovery require coordinated authorization and migration allocation. Brentwood consumer and deployed experience acceptance remain outstanding. Do not activate live financial or storage providers on the basis of disposable acceptance. No parallel UI or API.
