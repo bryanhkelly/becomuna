@@ -4,6 +4,7 @@ import {
   buildVersionedBrand,
   buildVersionedWebsite,
   compileWebsiteRevisionFromBrief,
+  compileReferenceWebsiteCandidate,
   mapWebsiteBrandBriefToAuthoring,
 } from '../src/modules/launch/website-authoring.js';
 import type { BriefField } from '../src/modules/launch/workspace-contracts.js';
@@ -71,4 +72,67 @@ void test('versioned brand tokens require explicit readable colors', () => {
     surface: '#ffffff',
   });
   assert.throws(() => buildVersionedBrand({ ...brand, primary: '#ffffff' }));
+});
+
+void test('reference candidate compiles confirmed brief data without fixture identities', () => {
+  const fields: Record<string, BriefField> = {
+    'institution.name': known('Community Learning Center'),
+    'hero.headline': known('Learn together'),
+    'hero.summary': known('Evening programs for adults.'),
+    'about.summary': known('A place for learning.'),
+    'audience.primary': known('Working adults'),
+    'contact.callToAction': known('Contact the community office.'),
+    'brand.primaryColor': known('#5b286d'),
+    'programs.featured': {
+      state: 'known',
+      value: ['Bookkeeping', 'Digital skills'],
+      basis: 'user_confirmed',
+    },
+  };
+  // Readiness depends on the persisted brief's actual definitions.
+  const brand = {
+    primary: '#5b286d',
+    surface: '#ffffff',
+    ink: '#202020',
+    font: 'serif',
+  };
+  const patterns = {
+    home: 'home-community',
+    editorial: 'editorial-longform',
+    collection: 'collection-grid',
+  };
+  const candidate = compileReferenceWebsiteCandidate(
+    'website_brand',
+    fields,
+    Object.keys(fields),
+    patterns,
+    site,
+    brand,
+  );
+  assert.equal(candidate.website.id, 'site-' + site);
+  assert.equal(candidate.website.name, 'Community Learning Center');
+  assert.equal(candidate.website.pages[0]?.title, 'Learn together');
+  assert.equal(candidate.brand.colors.accent, '#5b286d');
+  assert.deepEqual(
+    candidate.website.nav.map((node) => node.id),
+    candidate.website.pages.map((page) => page.id),
+  );
+  assert.equal(
+    candidate.website.items.find((item) => item.id === 'contact')?.summary,
+    'Contact the community office.',
+  );
+  assert.equal(
+    candidate.website.pages.some((page) => page.intent === 'form'),
+    false,
+  );
+  assert.throws(() =>
+    compileReferenceWebsiteCandidate(
+      'website_brand',
+      fields,
+      Object.keys(fields),
+      { home: 'home-community' },
+      site,
+      brand,
+    ),
+  );
 });
