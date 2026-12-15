@@ -116,6 +116,9 @@ def run_curriculum_acceptance(database: str) -> None:
     scenario = ROOT / "schema" / "closure" / "curriculum-license-fulfillment-scenario.sql"
     run("SET becomuna.curriculum_activation_rehearsal = 'on';\n" + scenario.read_text(), database)
     print(f"{database}: registered curriculum lifecycle passed (rolled back)")
+    rehearsal = ROOT / "schema" / "closure" / "curriculum-purchase-readback-rehearsal.sql"
+    psql_file(rehearsal, database)
+    print(f"{database}: unallocated curriculum order readback rehearsal passed (rolled back)")
 
 
 def run_migrated_media_acceptance(maintenance: str) -> None:
