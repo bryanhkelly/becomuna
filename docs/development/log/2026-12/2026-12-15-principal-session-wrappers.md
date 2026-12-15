@@ -14,7 +14,7 @@ Operation-scoped SIS and conference reads that only need workspace plus `require
 
 `npm run architecture:test` and `npm run architecture:check` on the product tree (local).
 
-## Limitations
+## Remaining work
 
 Full `verify` and `browser-regression` not run in this slice. Some module paths still use `withSessionPrincipal` with scope helpers that call `requireAttributedWorkspace`; that remains intentional where the helper owns attribution.
 

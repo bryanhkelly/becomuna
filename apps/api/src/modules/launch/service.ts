@@ -1174,14 +1174,8 @@ export function createLaunchService(
         false,
         async (sql, command) => {
           const row = one(
-            (
-              await repository.transitionManagedGoLink(
-                sql,
-                command,
-                id,
-                action,
-              )
-            ).rows,
+            (await repository.transitionManagedGoLink(sql, command, id, action))
+              .rows,
           );
           return { id, state: row.state };
         },

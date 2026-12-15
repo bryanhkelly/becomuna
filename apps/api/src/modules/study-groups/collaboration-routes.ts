@@ -185,7 +185,11 @@ async function command(
 ) {
   const result = await sql.query<{ id: string }>(statement, values);
   return requireMutationReceipt(result.rows[0]?.id, expectedId, {
-    failure: new ApiError(503, 'unavailable', 'Study group receipt unavailable.'),
+    failure: new ApiError(
+      503,
+      'unavailable',
+      'Study group receipt unavailable.',
+    ),
   });
 }
 

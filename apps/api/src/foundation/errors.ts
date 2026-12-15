@@ -228,8 +228,7 @@ export function requireVisibleResult<T>(rows: T[], failure?: ApiError): T {
   const row = rows[0];
   if (!row) {
     throw (
-      failure ??
-      new ApiError(404, 'not_found', 'The resource was not found.')
+      failure ?? new ApiError(404, 'not_found', 'The resource was not found.')
     );
   }
   return row;
@@ -298,8 +297,7 @@ export function workerRecorded(value: boolean | null | undefined): boolean {
 export function requireFound<T>(value: T | undefined, failure?: ApiError): T {
   if (value === undefined) {
     throw (
-      failure ??
-      new ApiError(404, 'not_found', 'The resource was not found.')
+      failure ?? new ApiError(404, 'not_found', 'The resource was not found.')
     );
   }
   return value;

@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  withAttributedPrincipal,
-} from '../../foundation/context.js';
+import { withAttributedPrincipal } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
   ApiError,
@@ -17,11 +15,12 @@ function surveyReceipt<T>(
   idOf: (row: T) => string,
   name: string,
 ): T {
-  return requireMutationRowReceipt(result.rows, expectedId, idOf, new ApiError(
-    503,
-    'unavailable',
-    `The ${name} could not be verified.`,
-  ));
+  return requireMutationRowReceipt(
+    result.rows,
+    expectedId,
+    idOf,
+    new ApiError(503, 'unavailable', `The ${name} could not be verified.`),
+  );
 }
 
 function authenticatedOrganizationCommand<T>(
@@ -288,7 +287,7 @@ export function createSurveyService(database: Database) {
         database,
         credential,
         false,
-        async (sql, principal) => {
+        async (sql) => {
           const result = await repository.submitResponse(sql, {
             campaignId,
             invitationId,
@@ -322,24 +321,29 @@ export function createSurveyService(database: Database) {
     },
 
     myInvitationForm(credential: string, invitationId: string) {
-      return withAttributedPrincipal(database, credential, true, async (sql) => {
-        const result = await repository.myInvitationForm(sql, invitationId);
-        const row = surveyReceipt(
-          result,
-          invitationId,
-          (item) => item.invitation_id,
-          'survey invitation form',
-        );
-        return {
-          invitationId: row.invitation_id,
-          campaignId: row.campaign_id,
-          versionId: row.version_id,
-          mode: row.mode,
-          state: row.state,
-          questions: row.questions,
-          branches: row.branches,
-        };
-      });
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.myInvitationForm(sql, invitationId);
+          const row = surveyReceipt(
+            result,
+            invitationId,
+            (item) => item.invitation_id,
+            'survey invitation form',
+          );
+          return {
+            invitationId: row.invitation_id,
+            campaignId: row.campaign_id,
+            versionId: row.version_id,
+            mode: row.mode,
+            state: row.state,
+            questions: row.questions,
+            branches: row.branches,
+          };
+        },
+      );
     },
   };
 }

@@ -1,9 +1,7 @@
-import { Button, Notice, Panel } from '@becomuna/brentwood';
+import { Button, Notice, Panel, Typography } from '@becomuna/brentwood';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createBecomunaClient } from '@becomuna/sdk';
-import { createApi, unwrap } from '../lib/api.js';
+import { publicApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
-import { webConfiguration } from '../lib/config.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { type Playback, projectedPosition } from '../lib/classroom-playback.js';
@@ -19,16 +17,9 @@ export function ClassroomVideo({
   presentation?: boolean;
   pairingToken?: string;
 }) {
-  const { context } = useApiContext();
+  const { client } = useApiContext();
   const { headers, scopeKey } = useSession();
-  const publicClient = useMemo(
-    () =>
-      createBecomunaClient({
-        baseUrl: webConfiguration.apiBaseUrl.replace(/\/$/, ''),
-      }),
-    [],
-  );
-  const client = useMemo(() => createApi(context), [context]);
+  const publicClient = publicApi();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [blocked, setBlocked] = useState(false);
   const [mediaError, setMediaError] = useState(false);
@@ -172,14 +163,9 @@ export function ClassroomVideo({
   if (presentation) {
     return (
       <div>
-        <h3
-          style={{
-            fontSize: 'clamp(1.25rem, 3vw, 2rem)',
-            marginBottom: '0.75rem',
-          }}
-        >
+        <Typography as="h3" variant="page" style={{ marginBottom: '0.75rem' }}>
           {playback.title}
-        </h3>
+        </Typography>
         {video}
       </div>
     );

@@ -72,7 +72,9 @@ function pageInput(query: { limit?: number; cursor?: string }) {
   const result = problems(path, source);
   assert.equal(result.length, 3);
   assert.ok(result.some((item) => item.includes('local pageInput')));
-  assert.ok(result.some((item) => item.includes('duplicates foundation pagination')));
+  assert.ok(
+    result.some((item) => item.includes('duplicates foundation pagination')),
+  );
 });
 
 test('module services must use attributed principal wrappers', () => {
@@ -157,8 +159,7 @@ test('modules must not import requireCommandAttribution outside scope helpers', 
 });
 
 test('safeguarding scope helper may import requireCommandAttribution', () => {
-  const path =
-    '/apps/api/src/modules/sis/safeguarding-intake-service.ts';
+  const path = '/apps/api/src/modules/sis/safeguarding-intake-service.ts';
   const source = `import { requireCommandAttribution } from '../../foundation/context.js';\nexport const x = requireCommandAttribution;\n`;
   assert.deepEqual(problems(path, source), []);
 });

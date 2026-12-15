@@ -149,10 +149,7 @@ function callsPrincipalHelper(node, helperName) {
 
 function blockCallsPrincipalHelper(body, helperName) {
   if (!ts.isBlock(body)) {
-    return (
-      ts.isCallExpression(body) &&
-      callsPrincipalHelper(body, helperName)
-    );
+    return ts.isCallExpression(body) && callsPrincipalHelper(body, helperName);
   }
   let found = false;
   const visit = (node) => {
@@ -327,7 +324,9 @@ function moduleBoundaryViolations(filePath, source) {
     }
     if (moduleBoundary && ts.isCallExpression(node)) {
       const callee = identifierName(node.expression);
-      const rule = PRINCIPAL_BOUNDARY_RULES.find((entry) => entry.wrapper === callee);
+      const rule = PRINCIPAL_BOUNDARY_RULES.find(
+        (entry) => entry.wrapper === callee,
+      );
       if (rule) {
         const body = principalBoundaryCallback(node);
         if (body) {

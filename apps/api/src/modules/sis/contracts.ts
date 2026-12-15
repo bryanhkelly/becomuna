@@ -79,7 +79,14 @@ export const sisProjections = {
     eventId: uuidSchema,
     state: {
       type: 'string',
-      enum: ['open', 'accepted', 'declined', 'in_progress', 'completed', 'closed'],
+      enum: [
+        'open',
+        'accepted',
+        'declined',
+        'in_progress',
+        'completed',
+        'closed',
+      ],
     },
   }),
   studentSupportReferrals: collectionSchemaOf(
@@ -88,7 +95,14 @@ export const sisProjections = {
       personId: uuidSchema,
       state: {
         type: 'string',
-        enum: ['open', 'accepted', 'declined', 'in_progress', 'completed', 'closed'],
+        enum: [
+          'open',
+          'accepted',
+          'declined',
+          'in_progress',
+          'completed',
+          'closed',
+        ],
       },
       assignedTo: nullableUuid,
       supportPlanId: nullableUuid,

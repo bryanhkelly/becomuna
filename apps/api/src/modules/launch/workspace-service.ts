@@ -247,10 +247,15 @@ export function createLaunchWorkspaceService(database: Database) {
     scope: S,
     work: (sql: Sql) => Promise<T>,
   ) {
-    return withAttributedPrincipal(database, credential, true, (sql, principal) => {
-      requireLaunchScope(principal, scope);
-      return work(sql);
-    });
+    return withAttributedPrincipal(
+      database,
+      credential,
+      true,
+      (sql, principal) => {
+        requireLaunchScope(principal, scope);
+        return work(sql);
+      },
+    );
   }
 
   function write<T>(

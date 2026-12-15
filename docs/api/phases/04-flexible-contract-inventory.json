@@ -329,5 +329,21 @@
     "owner": "WS-LAUNCH-FOUNDATION",
     "rationale": "Approved brief value. Its type depends on the field path and is enforced by launch-brief/v1 before persistence; private choice, not an institutional fact.",
     "status": "candidate"
+  },
+  {
+    "operationId": "defineLearningRequirement",
+    "fields": ["body.rule"],
+    "disposition": "intentional",
+    "owner": "WS-02",
+    "rationale": "Requirement rule is descriptive program metadata stored verbatim with the immutable requirement and compared only for idempotent redefinition; no database or API path evaluates it as eligibility logic. Strict typing is due before any evaluator consumes it.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "listLearningRequirements",
+    "fields": ["200.items[].rule"],
+    "disposition": "intentional",
+    "owner": "WS-02",
+    "rationale": "Requirement rule is descriptive program metadata stored verbatim with the immutable requirement and compared only for idempotent redefinition; no database or API path evaluates it as eligibility logic. Strict typing is due before any evaluator consumes it.",
+    "status": "candidate"
   }
 ]

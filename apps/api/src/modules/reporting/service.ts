@@ -1,5 +1,5 @@
 import { withOrganizationCommand } from '../../foundation/context.js';
-import type { Database, Sql } from '../../foundation/database.js';
+import type { Database } from '../../foundation/database.js';
 import {
   ApiError,
   requireSingleMutationRow,
@@ -167,9 +167,11 @@ export function createReportingService(database: Database) {
         organizationId,
         true,
         async (sql, actor) => {
-          const { limit: bounded, fetchLimit, after: afterId } = pageInputAfter(
-            { after, limit },
-          );
+          const {
+            limit: bounded,
+            fetchLimit,
+            after: afterId,
+          } = pageInputAfter({ after, limit });
           const result = await repository.grantOptions(
             sql,
             actor,

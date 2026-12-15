@@ -177,7 +177,10 @@ export const programResponses = {
           'cancelled',
         ],
       },
-      creditMode: nullable({ type: 'string', enum: ['credit', 'noncredit', 'audit'] }),
+      creditMode: nullable({
+        type: 'string',
+        enum: ['credit', 'noncredit', 'audit'],
+      }),
       startsAt: string,
       endsAt: nullable(string),
       recordedAt: string,
@@ -363,7 +366,10 @@ export const programResponses = {
   listAdmissionApplicationReviewItems: page(
     record({
       itemId: uuidSchema,
-      itemKind: { type: 'string', enum: ['information_request', 'review_note'] },
+      itemKind: {
+        type: 'string',
+        enum: ['information_request', 'review_note'],
+      },
       audience: { type: 'string', enum: ['applicant', 'registrar_internal'] },
       body: string,
       state: {

@@ -1,3 +1,4 @@
+import { Typography } from '@becomuna/brentwood';
 import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 import type { ClassroomState } from '../lib/classroom-state.js';
 import { ClassroomPollResults } from './classroom-poll-results.js';
@@ -33,44 +34,43 @@ export function ClassroomPresentationContent({
   }
   if (!activity) {
     return (
-      <p
-        style={
-          presentation
-            ? { fontSize: 'clamp(1.25rem, 3vw, 2rem)' }
-            : undefined
-        }
-      >
+      <Typography as="p" variant={presentation ? 'section' : 'body'}>
         Ready for the next activity.
-      </p>
+      </Typography>
     );
   }
   const pollResults = activity.pollResults ?? [];
   const showPollAggregate =
     pollResults.length > 0 && activity.options.length > 0;
-  const titleStyle = presentation
-    ? { fontSize: 'clamp(1.5rem, 4vw, 2.75rem)', marginBottom: '0.75rem' }
-    : undefined;
-  const bodyStyle = {
-    whiteSpace: 'pre-wrap' as const,
-    overflowWrap: 'anywhere' as const,
-    ...(presentation ? { fontSize: 'clamp(1.1rem, 2.5vw, 1.75rem)' } : {}),
-  };
-  const listStyle = presentation
-    ? { fontSize: 'clamp(1.1rem, 2.5vw, 1.75rem)' }
-    : undefined;
   return (
     <div>
-      <h3 style={titleStyle}>{activity.title}</h3>
-      <p style={bodyStyle}>{activity.body}</p>
+      <Typography
+        as="h3"
+        variant={presentation ? 'page' : 'subheading'}
+        style={{ marginBottom: '0.75rem' }}
+      >
+        {activity.title}
+      </Typography>
+      <Typography
+        as="p"
+        variant={presentation ? 'section' : 'body'}
+        style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+      >
+        {activity.body}
+      </Typography>
       {showPollAggregate ? (
         <ClassroomPollResults
           results={pollResults}
           presentation={presentation}
         />
       ) : activity.options.length > 0 ? (
-        <ol style={listStyle}>
+        <ol>
           {activity.options.map((option) => (
-            <li key={option}>{option}</li>
+            <li key={option}>
+              <Typography variant={presentation ? 'section' : 'body'}>
+                {option}
+              </Typography>
+            </li>
           ))}
         </ol>
       ) : null}

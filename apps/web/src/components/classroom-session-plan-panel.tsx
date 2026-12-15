@@ -5,8 +5,8 @@ import {
   Panel,
   QueryState,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
+import { useState } from 'react';
+import { unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -32,9 +32,8 @@ export function ClassroomSessionPlanPanel({
   enabled: boolean;
   onPlanUpdated?: () => void;
 }) {
-  const { context } = useApiContext();
+  const { client } = useApiContext();
   const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
   const [pending, setPending] = useState<'sync' | 'save'>();
   const [order, setOrder] = useState<PlanItem[]>();
   const [notice, setNotice] = useState<string>();
@@ -88,7 +87,10 @@ export function ClassroomSessionPlanPanel({
       onPlanUpdated?.();
     } catch (cause) {
       setError(
-        messageOf(cause, 'The session activity plan could not be synchronized.'),
+        messageOf(
+          cause,
+          'The session activity plan could not be synchronized.',
+        ),
       );
     } finally {
       setPending(undefined);
@@ -118,7 +120,9 @@ export function ClassroomSessionPlanPanel({
       );
       onPlanUpdated?.();
     } catch (cause) {
-      setError(messageOf(cause, 'The session activity plan could not be saved.'));
+      setError(
+        messageOf(cause, 'The session activity plan could not be saved.'),
+      );
     } finally {
       setPending(undefined);
     }

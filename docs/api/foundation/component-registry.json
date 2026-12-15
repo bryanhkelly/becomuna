@@ -590,7 +590,10 @@
       "public_contracts": ["upcoming class sessions and conference slots"],
       "dependency_ids": ["AUTH-05", "DATA-03"],
       "consumers": ["apps/api/src/modules/instruction/routes.ts"],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/instruction-delivery.test.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -598,7 +601,31 @@
       "limitations": null,
       "evidence": {
         "contains": "REF-01 learner enrollment"
-      }
+      },
+      "operation_access": [
+        {
+          "operation_id": "readClassroomPresentation",
+          "method": "post",
+          "path": "/api/v1/class-runs/{runId}/presentation/read",
+          "mode": "public",
+          "workstream": "WS-03",
+          "policy": "Presentation readback requires an unexpired pairing token bound to the running class run; it returns no roster, responses, participant identity or attendance, and an invalid or foreign pairing token is concealed as not found.",
+          "test_ref": "apps/api/tests/integration/instruction-delivery.test.ts",
+          "positive": "assert.equal(presentation.response.status, 200)",
+          "negative": "assert.equal(badPairing.response.status, 404)"
+        },
+        {
+          "operation_id": "createClassroomPresentationMediaDownload",
+          "method": "post",
+          "path": "/api/v1/class-runs/{runId}/presentation/media/{assetId}/download",
+          "mode": "public",
+          "workstream": "WS-03",
+          "policy": "Presentation media download requires an unexpired pairing token for the running class run and only the asset currently in playback focus; it returns a sixty-second signed link and conceals other assets as not found.",
+          "test_ref": "apps/api/tests/integration/instruction-delivery.test.ts",
+          "positive": "assert.equal(presentationMedia.response.status, 200)",
+          "negative": "assert.equal(deniedPresentationMedia.response.status, 404)"
+        }
+      ]
     },
     {
       "id": "BIZ-02",

@@ -132,7 +132,11 @@ function project(row: GroupRow) {
 
 function receipt(rows: { id: string }[], groupId: string) {
   requireMutationReceipt(rows[0]?.id, groupId, {
-    failure: new ApiError(503, 'unavailable', 'Study group receipt unavailable.'),
+    failure: new ApiError(
+      503,
+      'unavailable',
+      'Study group receipt unavailable.',
+    ),
   });
   return { groupId };
 }

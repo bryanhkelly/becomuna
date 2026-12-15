@@ -1,3 +1,5 @@
+import { Typography } from '@becomuna/brentwood';
+
 export function ClassroomPollResults({
   results,
   total,
@@ -15,20 +17,12 @@ export function ClassroomPollResults({
       results.reduce((sum, item) => sum + item.count, 0),
     );
   return (
-    <ul
-      className="workspace-list"
-      aria-label="Poll results"
-      style={
-        presentation
-          ? { fontSize: 'clamp(1.1rem, 2.5vw, 1.75rem)' }
-          : undefined
-      }
-    >
+    <ul className="workspace-list" aria-label="Poll results">
       {results.map((result) => (
         <li key={result.option}>
-          <span>
+          <Typography variant={presentation ? 'section' : 'body'}>
             {result.option}: {result.count}
-          </span>
+          </Typography>
           <meter min={0} max={pollTotal} value={result.count} />
         </li>
       ))}

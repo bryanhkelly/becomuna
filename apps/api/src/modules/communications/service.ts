@@ -1,5 +1,10 @@
 import type { Database } from '../../foundation/database.js';
-import { ApiError, requireMutationReceipt, requireMutationRowReceipt, requireVisibleResult } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationReceipt,
+  requireMutationRowReceipt,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import { withAttributedPrincipal } from '../../foundation/context.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -13,31 +18,36 @@ export function createCommunicationsService(database: Database) {
   return {
     list(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(database, credential, true, async (sql) => {
-        const result = await repository.listNotifications(
-          sql,
-          fetchLimit,
-          after,
-        );
-        const page = pageOf(result.rows, limit, (row) => row.id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.id,
-            kind: row.kind,
-            state: row.state,
-            payload: row.payload,
-            createdAt: instant(row.created_at),
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.listNotifications(
+            sql,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              kind: row.kind,
+              state: row.state,
+              payload: row.payload,
+              createdAt: instant(row.created_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     markRead(credential: string, notificationId: string) {
       return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
+        async (sql) => {
           const result = await repository.markRead(sql, notificationId);
           requireMutationReceipt(result.rows[0]?.id, notificationId, {
             failure: new ApiError(
@@ -61,7 +71,7 @@ export function createCommunicationsService(database: Database) {
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const result = await repository.listCampaigns(
             sql,
             organizationId,
@@ -94,7 +104,7 @@ export function createCommunicationsService(database: Database) {
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const result = await repository.campaignDetail(
             sql,
             organizationId,

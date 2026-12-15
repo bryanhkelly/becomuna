@@ -7,7 +7,14 @@ import {
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import type { Principal } from '../../foundation/context.js';
-import { ApiError, requireMutationIdSet, requireMutationReceipt as receipt, requireMutationRowReceipt, requireMutationRowSet, requireVisibleResult } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationIdSet,
+  requireMutationReceipt as receipt,
+  requireMutationRowReceipt,
+  requireMutationRowSet,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -440,9 +447,7 @@ export function createSisService(database: Database) {
         const { limit, fetchLimit, after } = pageInput(query);
         const rows = await repository.absenceNotices(
           sql,
-          personal
-            ? (query.learnerId ?? principal.representedPersonId)
-            : null,
+          personal ? (query.learnerId ?? principal.representedPersonId) : null,
           query.operationId ?? null,
           fetchLimit,
           after,
@@ -489,16 +494,21 @@ export function createSisService(database: Database) {
           },
         );
       }
-      return withSessionPrincipal(database, credential, true, async (sql, principal) => {
-        if (
-          query.learnerId &&
-          principal.grantKind !== 'self' &&
-          query.learnerId !== principal.representedPersonId
-        ) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
-        return list(sql, principal);
-      });
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          if (
+            query.learnerId &&
+            principal.grantKind !== 'self' &&
+            query.learnerId !== principal.representedPersonId
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return list(sql, principal);
+        },
+      );
     },
     submitAbsenceNotice(
       credential: string,
@@ -710,9 +720,7 @@ export function createSisService(database: Database) {
         const { limit, fetchLimit, after } = pageInput(query);
         const rows = await repository.attendanceExcuses(
           sql,
-          personal
-            ? (query.learnerId ?? principal.representedPersonId)
-            : null,
+          personal ? (query.learnerId ?? principal.representedPersonId) : null,
           query.operationId ?? null,
           fetchLimit,
           after,
@@ -764,16 +772,21 @@ export function createSisService(database: Database) {
           },
         );
       }
-      return withSessionPrincipal(database, credential, true, async (sql, principal) => {
-        if (
-          query.learnerId &&
-          principal.grantKind !== 'self' &&
-          query.learnerId !== principal.representedPersonId
-        ) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
-        return list(sql, principal);
-      });
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          if (
+            query.learnerId &&
+            principal.grantKind !== 'self' &&
+            query.learnerId !== principal.representedPersonId
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return list(sql, principal);
+        },
+      );
     },
     personalAttendance(
       credential: string,

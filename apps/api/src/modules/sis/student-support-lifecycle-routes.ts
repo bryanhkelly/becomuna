@@ -66,7 +66,10 @@ export function registerStudentSupportLifecycleRoutes(
           reason,
           idempotencyKey: idempotencyKeySchema,
         }),
-        response: { 200: sisProjections.submitStudentSupportReferral, ...errors },
+        response: {
+          200: sisProjections.submitStudentSupportReferral,
+          ...errors,
+        },
       },
     },
     async (request, reply) => {

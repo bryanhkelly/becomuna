@@ -1,8 +1,6 @@
-import { createBecomunaClient } from '@becomuna/sdk';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { webConfiguration } from './config.js';
+import { useEffect, useRef, useState } from 'react';
 import { isClassroomId } from './classroom-code.js';
-import { unwrap } from './api.js';
+import { publicApi, unwrap } from './api.js';
 import type { ClassroomState } from './classroom-state.js';
 
 const connectionUnavailable = new Error('Classroom presentation unavailable.');
@@ -11,13 +9,7 @@ export function useClassroomPresentationState(
   runId: string | undefined,
   pairingToken: string | undefined,
 ) {
-  const client = useMemo(
-    () =>
-      createBecomunaClient({
-        baseUrl: webConfiguration.apiBaseUrl.replace(/\/$/, ''),
-      }),
-    [],
-  );
+  const client = publicApi();
   const [data, setData] = useState<ClassroomState | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -36,7 +28,7 @@ export function useClassroomPresentationState(
           body: { pairingToken },
         }),
       );
-      setData(result as ClassroomState);
+      setData(result);
       setError(undefined);
       failures.current = 0;
     } catch (caught) {

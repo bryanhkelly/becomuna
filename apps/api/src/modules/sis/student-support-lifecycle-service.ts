@@ -148,17 +148,17 @@ export function createStudentSupportLifecycleService(database: Database) {
           requireMatchingField(
             row.state,
             body.nextState,
-            new ApiError(409, 'conflict', 'The support referral state did not match.'),
+            new ApiError(
+              409,
+              'conflict',
+              'The support referral state did not match.',
+            ),
           );
           return { referralId, eventId, state: row.state };
         },
       );
     },
-    createAction(
-      credential: string,
-      planId: string,
-      body: CreateActionInput,
-    ) {
+    createAction(credential: string, planId: string, body: CreateActionInput) {
       return withAttributedPrincipal(
         database,
         credential,
@@ -251,17 +251,17 @@ export function createStudentSupportLifecycleService(database: Database) {
           requireMatchingField(
             row.state,
             body.nextState,
-            new ApiError(409, 'conflict', 'The support action state did not match.'),
+            new ApiError(
+              409,
+              'conflict',
+              'The support action state did not match.',
+            ),
           );
           return { actionId, eventId, state: row.state };
         },
       );
     },
-    advancePlan(
-      credential: string,
-      planId: string,
-      body: PlanTransitionInput,
-    ) {
+    advancePlan(credential: string, planId: string, body: PlanTransitionInput) {
       return withAttributedPrincipal(
         database,
         credential,
@@ -286,7 +286,11 @@ export function createStudentSupportLifecycleService(database: Database) {
           requireMatchingField(
             row.state,
             body.nextState,
-            new ApiError(409, 'conflict', 'The support plan state did not match.'),
+            new ApiError(
+              409,
+              'conflict',
+              'The support plan state did not match.',
+            ),
           );
           return { supportPlanId: planId, eventId, state: row.state };
         },

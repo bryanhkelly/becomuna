@@ -526,7 +526,7 @@ export function createIdentityService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listGuardianAuthorities(
             sql,
             fetchLimit,

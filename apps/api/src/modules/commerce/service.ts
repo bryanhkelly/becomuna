@@ -5,8 +5,17 @@ import {
   withSessionSql,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
-import { ApiError, requireMutationResult, requireVisibleResult } from '../../foundation/errors.js';
-import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
+import {
+  ApiError,
+  requireMutationResult,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
+import {
+  instant,
+  numericText,
+  pageOf,
+  pageInput,
+} from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 function money(value: string): string {
@@ -46,7 +55,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -97,7 +106,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -150,7 +159,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -195,7 +204,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -238,7 +247,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -264,7 +273,7 @@ export function createCommerceService(database: Database) {
             invoiceLineId: deterministicId(['ws08-invoice-line', orderId]),
             obligationId: deterministicId(['ws08-obligation', orderId]),
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             orderId: row.order_id,
             invoiceId: row.invoice_id,
@@ -304,7 +313,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             allocationId: row.allocation_id,
             invoiceLineId: row.invoice_line_id,
@@ -343,7 +352,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             allocationId: row.allocation_id,
             invoiceLineId: row.invoice_line_id,
@@ -386,7 +395,7 @@ export function createCommerceService(database: Database) {
             entryId: deterministicId(['ws08-benefit-entry-id', requestId]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             entryId: row.entry_id,
             benefitId: row.benefit_id,
@@ -421,7 +430,7 @@ export function createCommerceService(database: Database) {
     benefitBalance(credential: string, benefitId: string) {
       return withSessionSql(database, credential, true, async (sql) => {
         const result = await repository.myBenefitBalance(sql, benefitId);
-        const row = requireVisibleResult(result.rows)
+        const row = requireVisibleResult(result.rows);
         return {
           id: row.benefit_id,
           unit: row.unit,
@@ -506,23 +515,23 @@ export function createCommerceService(database: Database) {
             fetchLimit,
             after,
           );
-        const page = pageOf(rows.rows, limit, (row) => row.id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.id,
-            issuerId: row.issuer_id,
-            issuerName: row.issuer_name,
-            payerOrganizationId: row.payer_organization_id,
-            payerName: row.payer_name,
-            currency: row.currency,
-            state: row.state,
-            issuedAt: instant(row.issued_at),
-            total: money(row.total),
-            allocated: money(row.allocated),
-            outstanding: money(row.outstanding),
-          })),
-          nextCursor: page.nextCursor,
-        };
+          const page = pageOf(rows.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              issuerId: row.issuer_id,
+              issuerName: row.issuer_name,
+              payerOrganizationId: row.payer_organization_id,
+              payerName: row.payer_name,
+              currency: row.currency,
+              state: row.state,
+              issuedAt: instant(row.issued_at),
+              total: money(row.total),
+              allocated: money(row.allocated),
+              outstanding: money(row.outstanding),
+            })),
+            nextCursor: page.nextCursor,
+          };
         },
       );
     },
@@ -562,7 +571,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             currency: body.currency,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             opportunityId: row.opportunity_id,
             programVersionId: row.program_version_id,
@@ -599,7 +608,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             currency: body.currency,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             applicationId: row.application_id,
             opportunityId: row.opportunity_id,
@@ -643,7 +652,7 @@ export function createCommerceService(database: Database) {
             quantity: body.quantity,
             unit: body.unit,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             awardId: row.award_id,
             allocationId: row.allocation_id,
@@ -680,7 +689,7 @@ export function createCommerceService(database: Database) {
             budgetId: deterministicId(['ws08-budget', requestId]),
             requestId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             claimId: row.claim_id,
             allocationId: row.allocation_id,
@@ -716,7 +725,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             reference: body.reference,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             disbursementId: row.disbursement_id,
             claimId: row.claim_id,
@@ -756,7 +765,7 @@ export function createCommerceService(database: Database) {
             capabilityId: deterministicId(['ws08-capability', requestId]),
             summary: body.summary,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             requestId: row.request_id,
             operationId: row.operation_id,
@@ -798,7 +807,7 @@ export function createCommerceService(database: Database) {
             rate: body.rate,
             currency: body.currency,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             engagementId: row.engagement_id,
             requestId: row.request_id,
@@ -835,7 +844,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             evidenceId: body.evidenceId ?? null,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             engagementId: row.engagement_id,
             earningId: row.earning_id,
@@ -872,7 +881,7 @@ export function createCommerceService(database: Database) {
             startsAt: new Date(body.startsAt),
             endsAt: new Date(body.endsAt),
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             subscriptionId: row.subscription_id,
             state: row.state,
@@ -892,7 +901,7 @@ export function createCommerceService(database: Database) {
             digest: principal.digest,
             subscriptionId,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             subscriptionId: row.subscription_id,
             state: row.state,
@@ -929,7 +938,7 @@ export function createCommerceService(database: Database) {
             validFrom: new Date(body.validFrom),
             validTo: body.validTo ? new Date(body.validTo) : null,
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             licenseId: row.license_id,
             status: row.status,
@@ -972,7 +981,7 @@ export function createCommerceService(database: Database) {
             minimumMinutes: body.minimumVerifiedMinutes ?? null,
             rules: body.rules ?? {},
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             policyId: row.policy_id,
             code: row.code,
@@ -1006,7 +1015,7 @@ export function createCommerceService(database: Database) {
               ? new Date(body.validFrom)
               : new Date(Date.now() - 60_000),
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             adoptionId: row.adoption_id,
             classId: row.class_id,
@@ -1042,7 +1051,7 @@ export function createCommerceService(database: Database) {
             policyId: body.policyId,
             result: body.result ?? {},
           });
-          const row = requireMutationResult(result.rows)
+          const row = requireMutationResult(result.rows);
           return {
             outcomeId: row.outcome_id,
             classEnrollmentId: row.class_enrollment_id,

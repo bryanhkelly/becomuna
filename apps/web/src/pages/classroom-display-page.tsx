@@ -1,4 +1,4 @@
-import { Button, Notice, PageFrame } from '@becomuna/brentwood';
+import { Button, Notice, PageFrame, Typography } from '@becomuna/brentwood';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useClassroomState } from '../lib/classroom-state.js';
@@ -125,23 +125,23 @@ function ClassroomDisplay({
       >
         {error || (!loading && !state) ? (
           <div>
-            <p style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
+            <Typography as="p" variant="section">
               {pairingToken
                 ? 'Classroom display unavailable. Check the pairing code or ask the facilitator for a new presentation link.'
                 : 'Classroom display unavailable. Sign in as the facilitator or open the presentation link from the console.'}
-            </p>
+            </Typography>
             <Button type="button" onClick={() => refetch()}>
               Retry connection
             </Button>
           </div>
         ) : loading && !state ? (
-          <p style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
+          <Typography as="p" variant="section">
             Checking classroom…
-          </p>
+          </Typography>
         ) : state?.state !== 'running' ? (
-          <h2 style={{ fontSize: 'clamp(1.5rem, 4vw, 2.75rem)' }}>
+          <Typography as="h2" variant="page">
             This instructional session has ended.
-          </h2>
+          </Typography>
         ) : (
           <ClassroomPresentationContent
             state={state}
@@ -156,14 +156,14 @@ function ClassroomDisplay({
               textAlign: 'center',
             }}
           >
-            <h3 style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
+            <Typography as="h3" variant="section">
               Join on your device
-            </h3>
+            </Typography>
             <ClassroomJoinQr code={pairing.code} />
-            <p style={{ fontSize: 'clamp(1rem, 2vw, 1.35rem)' }}>
+            <Typography as="p" variant="reading">
               Scan to join Classroom Connect. Ask the facilitator for a new code
               if pairing expires.
-            </p>
+            </Typography>
           </div>
         )}
       </section>

@@ -4,7 +4,11 @@ import {
   withAttributedPrincipal,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt, requireVisibleResult } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationReceipt,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import {
   bearerCredential,
   deterministicId,
@@ -189,7 +193,11 @@ async function command(
 ) {
   const result = await sql.query<{ id: string }>(statement, values);
   return requireMutationReceipt(result.rows[0]?.id, expectedId, {
-    failure: new ApiError(503, 'unavailable', 'Study group receipt unavailable.'),
+    failure: new ApiError(
+      503,
+      'unavailable',
+      'Study group receipt unavailable.',
+    ),
   });
 }
 

@@ -70,7 +70,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listOrganizations(
             sql,
             paging.fetchLimit,
@@ -100,7 +100,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.getOrganization(sql, organizationId);
           const row = one(rows.rows);
           return {
@@ -159,7 +159,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listOperations(
             sql,
             organizationId,
@@ -236,7 +236,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const row = one(
             (await repository.getSite(sql, organizationId, siteId)).rows,
           );
@@ -377,7 +377,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listSites(
             sql,
             organizationId,
@@ -530,7 +530,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listStaffInvitations(
             sql,
             organizationId,
@@ -779,7 +779,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listPeople(
             sql,
             organizationId,
@@ -823,7 +823,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listRoleAssignments(
             sql,
             organizationId,
@@ -973,7 +973,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listAffiliations(
             sql,
             organizationId,
@@ -1086,7 +1086,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listRecords(
             sql,
             organizationId,
@@ -1149,7 +1149,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.listChannelChoices(
             sql,
             paging.fetchLimit,
@@ -1180,7 +1180,7 @@ export function createOrganizationService(
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const rows = await repository.organizationAccount(
             sql,
             organizationId,

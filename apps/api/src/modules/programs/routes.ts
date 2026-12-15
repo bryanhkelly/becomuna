@@ -310,7 +310,12 @@ export function registerProgramsRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['operationId', 'offeringVersionId', 'rule', 'idempotencyKey'],
+          required: [
+            'operationId',
+            'offeringVersionId',
+            'rule',
+            'idempotencyKey',
+          ],
           properties: {
             operationId: uuidSchema,
             offeringVersionId: uuidSchema,

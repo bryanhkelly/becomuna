@@ -103,15 +103,20 @@ export function createFileUploadService(
   }
 
   function inspect(credential: string, operationId: string, uploadId: string) {
-    return withAttributedPrincipal(database, credential, true, async (sql, principal) => {
-      const result = await sql.query<IntentRow>(
-        'SELECT * FROM becomuna_auth.read_file_upload($1,$2,$3,$4)',
-        [principal.sessionId, principal.digest, operationId, uploadId],
-      );
-      const row = requireVisibleResult(result.rows);
-      requireUploadWorkspace(principal, operationId, row);
-      return row;
-    });
+    return withAttributedPrincipal(
+      database,
+      credential,
+      true,
+      async (sql, principal) => {
+        const result = await sql.query<IntentRow>(
+          'SELECT * FROM becomuna_auth.read_file_upload($1,$2,$3,$4)',
+          [principal.sessionId, principal.digest, operationId, uploadId],
+        );
+        const row = requireVisibleResult(result.rows);
+        requireUploadWorkspace(principal, operationId, row);
+        return row;
+      },
+    );
   }
 
   async function beginMany(
@@ -140,7 +145,7 @@ export function createFileUploadService(
       credential,
       false,
       async (sql, principal) => {
-          if (
+        if (
           files.some((file) => !file.recipientId && !file.assignmentRevisionId)
         ) {
           requireOperationWorkspace(principal, operation);
@@ -229,45 +234,50 @@ export function createFileUploadService(
     occurrenceId: string,
     assetId?: string,
   ) {
-    return withAttributedPrincipal(database, credential, true, async (sql, principal) => {
-      const scope = requireVisibleResult(
-        (
-          await sql.query<{
-            organization_id: string;
-            operation_id: string;
-            site_id: string | null;
-          }>(
-            "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
+    return withAttributedPrincipal(
+      database,
+      credential,
+      true,
+      async (sql, principal) => {
+        const scope = requireVisibleResult(
+          (
+            await sql.query<{
+              organization_id: string;
+              operation_id: string;
+              site_id: string | null;
+            }>(
+              "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
+              [occurrenceId],
+            )
+          ).rows,
+        );
+        requireResourceInWorkspace(principal, scope);
+        const allowed = (
+          await sql.query<{ allowed: boolean }>(
+            'SELECT becomuna_auth.instruction_classroom_rehearsal_allowed($1) AS allowed',
             [occurrenceId],
           )
-        ).rows,
-      );
-      requireResourceInWorkspace(principal, scope);
-      const allowed = (
-        await sql.query<{ allowed: boolean }>(
-          'SELECT becomuna_auth.instruction_classroom_rehearsal_allowed($1) AS allowed',
-          [occurrenceId],
-        )
-      ).rows[0]?.allowed;
-      if (!allowed) {
-        throw new ApiError(404, 'not_found', 'The resource was not found.');
-      }
-      return (
-        await sql.query<{
-          asset_id: string;
-          upload_id: string;
-          activity_id: string;
-          title: string;
-          content_type: string;
-          byte_size: number;
-          organization_id: string;
-          sha256: string;
-        }>(
-          'SELECT * FROM becomuna_auth.instruction_classroom_rehearsal_media($1,$2)',
-          [occurrenceId, assetId ?? null],
-        )
-      ).rows;
-    });
+        ).rows[0]?.allowed;
+        if (!allowed) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return (
+          await sql.query<{
+            asset_id: string;
+            upload_id: string;
+            activity_id: string;
+            title: string;
+            content_type: string;
+            byte_size: number;
+            organization_id: string;
+            sha256: string;
+          }>(
+            'SELECT * FROM becomuna_auth.instruction_classroom_rehearsal_media($1,$2)',
+            [occurrenceId, assetId ?? null],
+          )
+        ).rows;
+      },
+    );
   }
 
   return {

@@ -1,6 +1,9 @@
 import { withAttributedPrincipal } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError, requireMutationRowReceipt } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationRowReceipt,
+} from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -51,7 +54,7 @@ export function createCrmService(database: Database) {
         database,
         credential,
         true,
-        async (sql, principal) => {
+        async (sql) => {
           const result = await repository.listProspects(
             sql,
             organizationId,

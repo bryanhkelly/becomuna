@@ -318,7 +318,11 @@ export function createSafeguardingIntakeService(database: Database) {
           requireMatchingField(
             row.state,
             body.nextState,
-            new ApiError(409, 'conflict', 'The safeguarding case state did not match.'),
+            new ApiError(
+              409,
+              'conflict',
+              'The safeguarding case state did not match.',
+            ),
           );
           return { caseId, eventId, state: body.nextState };
         },

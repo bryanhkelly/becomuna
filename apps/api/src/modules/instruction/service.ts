@@ -14,7 +14,11 @@ import {
   requireResourceInWorkspace,
   siteInWorkspace,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt, requireVisibleResult } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationReceipt,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -145,7 +149,10 @@ export function createInstructionService(database: Database) {
           const scope = requirePlacementScope(principal, path);
           const result = await repository.placeOperationStaff(sql, scope, body);
           return {
-            assignmentId: instructionReceipt(result.rows[0]?.id, body.assignmentId),
+            assignmentId: instructionReceipt(
+              result.rows[0]?.id,
+              body.assignmentId,
+            ),
             operationId: path.operationId,
           };
         },
@@ -173,7 +180,10 @@ export function createInstructionService(database: Database) {
             body.validTo,
           );
           return {
-            assignmentId: instructionReceipt(result.rows[0]?.id, path.assignmentId),
+            assignmentId: instructionReceipt(
+              result.rows[0]?.id,
+              path.assignmentId,
+            ),
             operationId: path.operationId,
           };
         },
@@ -480,7 +490,10 @@ export function createInstructionService(database: Database) {
               .digest('hex'),
           });
           return {
-            connectionId: instructionReceipt(result.rows[0]?.id, body.connectionId),
+            connectionId: instructionReceipt(
+              result.rows[0]?.id,
+              body.connectionId,
+            ),
             runId,
             participantId: body.participantId,
             state: 'connected',
@@ -510,7 +523,9 @@ export function createInstructionService(database: Database) {
             runId,
             ...body,
           });
-          return { eventId: instructionReceipt(result.rows[0]?.id, body.eventId) };
+          return {
+            eventId: instructionReceipt(result.rows[0]?.id, body.eventId),
+          };
         },
       );
     },
@@ -582,7 +597,10 @@ export function createInstructionService(database: Database) {
               .digest('hex'),
           });
           return {
-            connectionId: instructionReceipt(result.rows[0]?.id, body.connectionId),
+            connectionId: instructionReceipt(
+              result.rows[0]?.id,
+              body.connectionId,
+            ),
             runId,
             participantId: body.participantId,
             state: 'connected',
@@ -612,7 +630,9 @@ export function createInstructionService(database: Database) {
             releaseId,
             ...body,
           });
-          return { releaseId: instructionReceipt(result.rows[0]?.id, releaseId) };
+          return {
+            releaseId: instructionReceipt(result.rows[0]?.id, releaseId),
+          };
         },
       );
     },
@@ -741,7 +761,10 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            assignmentId: instructionReceipt(result.rows[0]?.id, body.assignmentId),
+            assignmentId: instructionReceipt(
+              result.rows[0]?.id,
+              body.assignmentId,
+            ),
             classId,
           };
         },
@@ -765,7 +788,10 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            occurrenceId: instructionReceipt(result.rows[0]?.id, body.occurrenceId),
+            occurrenceId: instructionReceipt(
+              result.rows[0]?.id,
+              body.occurrenceId,
+            ),
             classId,
             eventId: body.eventId,
           };
@@ -1120,7 +1146,7 @@ export function createInstructionService(database: Database) {
       );
     },
     teaching(credential: string, query: { limit?: number; cursor?: string }) {
-      const { limit, fetchLimit, after } = pageInput(query);
+      const { limit, after } = pageInput(query);
       return withAttributedPrincipal(
         database,
         credential,
@@ -1258,7 +1284,7 @@ export function createInstructionService(database: Database) {
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, fetchLimit, after } = pageInput(query);
+      const { limit, after } = pageInput(query);
       return withAttributedPrincipal(
         database,
         credential,
@@ -1389,7 +1415,7 @@ export function createInstructionService(database: Database) {
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, fetchLimit, after } = pageInput(query);
+      const { limit, after } = pageInput(query);
       return withAttributedPrincipal(
         database,
         credential,

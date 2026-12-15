@@ -35,6 +35,19 @@ export function createApi(context: ApiContextValue) {
   return client;
 }
 
+let publicClient:
+  | { baseUrl: string; client: ReturnType<typeof createBecomunaClient> }
+  | undefined;
+
+/** Shared client without a bearer token, for public operations that carry their own purpose token. */
+export function publicApi() {
+  const baseUrl = webConfiguration.apiBaseUrl.replace(/\/$/, '');
+  if (publicClient?.baseUrl !== baseUrl) {
+    publicClient = { baseUrl, client: createBecomunaClient({ baseUrl }) };
+  }
+  return publicClient.client;
+}
+
 export function apiHeaders(context: ApiContextValue) {
   return {
     ...(context.organizationId

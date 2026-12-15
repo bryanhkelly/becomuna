@@ -1,8 +1,5 @@
 import type { Database } from '../../foundation/database.js';
-import {
-  optionalWorkerRow,
-  workerRecorded,
-} from '../../foundation/errors.js';
+import { optionalWorkerRow, workerRecorded } from '../../foundation/errors.js';
 import type { CampaignReceiptRepository } from './dispatch-receipts.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
 

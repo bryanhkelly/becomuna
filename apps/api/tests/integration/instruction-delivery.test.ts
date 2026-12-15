@@ -323,7 +323,8 @@ void test(
         },
       });
       assert.equal(draft.response.status, 200);
-      if (!draft.data?.courseVersionId) throw new Error('course version missing');
+      if (!draft.data?.courseVersionId)
+        throw new Error('course version missing');
       const courseVersionId = draft.data.courseVersionId;
       assert.equal(
         (
@@ -516,7 +517,7 @@ void test(
         '/api/v1/class-sessions/{occurrenceId}/activity-plan',
         {
           params: { path: { occurrenceId } },
-          body: { activityIds: [videoActivity!.activityId] },
+          body: { activityIds: [videoActivity.activityId] },
         },
       );
       assert.equal(explicitPlan.response.status, 200);
