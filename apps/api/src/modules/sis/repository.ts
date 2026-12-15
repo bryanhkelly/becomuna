@@ -1102,3 +1102,177 @@ export function configureClassPeriodPolicy(
     ],
   );
 }
+
+export interface SupportSessionScope {
+  sessionId: string;
+  digest: string;
+  operationId: string;
+}
+
+export interface SupportReferralRow {
+  referral_id: string;
+  person_id: string;
+  state: string;
+  assigned_to: string | null;
+  plan_id: string | null;
+  reason: string;
+}
+
+export interface SupportActionRow {
+  action_id: string;
+  description: string;
+  due_at: Date | null;
+  state: string;
+}
+
+export function submitSupportReferral(
+  sql: Sql,
+  input: SupportSessionScope & {
+    referralId: string;
+    personId: string;
+    classId: string | null;
+    reason: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.submit_support_referral($1,$2,$3,$4,$5,$6,$7) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.referralId,
+      input.operationId,
+      input.personId,
+      input.classId,
+      input.reason,
+    ],
+  );
+}
+
+export function mySupportReferrals(
+  sql: Sql,
+  scope: SupportSessionScope,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SupportReferralRow>(
+    `SELECT referral_id, person_id, state, assigned_to, plan_id, reason
+     FROM becomuna_auth.my_support_referrals($1,$2,$3,$4,$5)`,
+    [scope.sessionId, scope.digest, scope.operationId, limit, after],
+  );
+}
+
+export function advanceSupportReferral(
+  sql: Sql,
+  input: SupportSessionScope & {
+    referralId: string;
+    eventId: string;
+    expectedState: string;
+    nextState: string;
+    supportPlanId: string | null;
+  },
+) {
+  return sql.query<{ state: string }>(
+    `SELECT becomuna_auth.advance_support_referral($1,$2,$3,$4,$5,$6,$7,$8) AS state`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.referralId,
+      input.eventId,
+      input.expectedState,
+      input.nextState,
+      input.supportPlanId,
+    ],
+  );
+}
+
+export function createSupportAction(
+  sql: Sql,
+  input: SupportSessionScope & {
+    planId: string;
+    actionId: string;
+    description: string;
+    dueAt: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.create_support_action($1,$2,$3,$4,$5,$6,$7) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.planId,
+      input.actionId,
+      input.description,
+      input.dueAt,
+    ],
+  );
+}
+
+export function mySupportActions(
+  sql: Sql,
+  scope: SupportSessionScope & { planId: string },
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SupportActionRow>(
+    `SELECT action_id, description, due_at, state
+     FROM becomuna_auth.my_support_actions($1,$2,$3,$4,$5,$6)`,
+    [
+      scope.sessionId,
+      scope.digest,
+      scope.operationId,
+      scope.planId,
+      limit,
+      after,
+    ],
+  );
+}
+
+export function advanceSupportAction(
+  sql: Sql,
+  input: SupportSessionScope & {
+    planId: string;
+    actionId: string;
+    eventId: string;
+    expectedState: string;
+    nextState: string;
+  },
+) {
+  return sql.query<{ state: string }>(
+    `SELECT becomuna_auth.advance_support_action($1,$2,$3,$4,$5,$6,$7,$8) AS state`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.planId,
+      input.actionId,
+      input.eventId,
+      input.expectedState,
+      input.nextState,
+    ],
+  );
+}
+
+export function advanceSupportPlan(
+  sql: Sql,
+  input: SupportSessionScope & {
+    planId: string;
+    eventId: string;
+    expectedState: string;
+    nextState: string;
+  },
+) {
+  return sql.query<{ state: string }>(
+    `SELECT becomuna_auth.advance_support_plan($1,$2,$3,$4,$5,$6,$7) AS state`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.planId,
+      input.eventId,
+      input.expectedState,
+      input.nextState,
+    ],
+  );
+}
