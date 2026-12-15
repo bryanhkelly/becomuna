@@ -24,7 +24,7 @@ const batchSchema = z.strictObject({
       }),
     )
     .min(1)
-    .max(10000),
+    .max(1000),
 });
 
 function hash(value: unknown): string {
@@ -134,6 +134,7 @@ export function previewCurriculumContentBatch(
   return {
     batchKey: batch.batchKey,
     batchDigest: hash(batch),
+    batch,
     planDigest: batch.planDigest,
     proposedMatches: batch.assets,
     untouchedAssetKeys: plan.assets
