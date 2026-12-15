@@ -17,6 +17,11 @@ function emit(name, value) {
 for (const name of [
   'schema.json',
   'renderer.mjs',
+  'identity.mjs',
+  'snapshot.mjs',
+  'release.mjs',
+  'validate-release.mjs',
+  'release.test.mjs',
   'fixtures.json',
   'renderer.test.mjs',
   'build.mjs',
