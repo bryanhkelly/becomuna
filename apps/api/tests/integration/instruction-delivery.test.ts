@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -97,12 +98,6 @@ function resetDatabase(): void {
   const fixture = fileURLToPath(
     new URL('./fixtures/instruction_delivery.sql', import.meta.url),
   );
-  const classroomMediaFixture = fileURLToPath(
-    new URL(
-      './fixtures/instruction_delivery_classroom_media.sql',
-      import.meta.url,
-    ),
-  );
   const migrationUrl = new URL(adminUrl ?? `postgresql:///${DATABASE}`);
   migrationUrl.pathname = `/${DATABASE}`;
   execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
@@ -127,7 +122,6 @@ function resetDatabase(): void {
   );
   psql(DATABASE, '', seed);
   psql(DATABASE, '', fixture);
-  psql(DATABASE, '', classroomMediaFixture);
 }
 
 async function listen(server: Server): Promise<number> {
@@ -236,10 +230,6 @@ void test(
       const backupId = 'f3000000-0000-4000-8000-000000000006';
       const runId = 'f3000000-0000-4000-8000-000000000007';
       const releaseId = 'f3000000-0000-4000-8000-000000000008';
-      const classroomVideoAssetId =
-        'f3b00000-0000-4000-8000-000000000006';
-      const classroomVideoActivityId =
-        'f3b00000-0000-4000-8000-000000000005';
       const start = new Date(Date.now() - 5 * 60_000).toISOString();
       const end = new Date(Date.now() + 55 * 60_000).toISOString();
 
@@ -261,6 +251,117 @@ void test(
         200,
         JSON.stringify(staffing.error),
       );
+      const classroomVideoBytes = Buffer.alloc(128);
+      const classroomVideoDigest = createHash('sha256')
+        .update(classroomVideoBytes)
+        .digest('hex');
+      const upload = await client.POST('/api/v1/files/uploads', {
+        body: {
+          operationId: IDS.operation,
+          contentType: 'video/mp4',
+          size: classroomVideoBytes.length,
+          sha256: classroomVideoDigest,
+          idempotencyKey: 'ws03-classroom-video-upload',
+        },
+      });
+      assert.equal(upload.response.status, 200, JSON.stringify(upload.error));
+      if (!upload.data?.uploadId) throw new Error('upload missing');
+      const uploadId = upload.data.uploadId;
+      const uploadPath = { path: { operationId: IDS.operation, uploadId } };
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+            { params: uploadPath },
+          )
+        ).response.status,
+        200,
+      );
+      const activated = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+        { params: uploadPath },
+      );
+      assert.equal(activated.response.status, 200);
+      if (!activated.data?.assetId) throw new Error('asset missing');
+      const classroomVideoAssetId = activated.data.assetId;
+      assert.equal(
+        (
+          await client.POST('/api/v1/curriculum/rights', {
+            body: {
+              operationId: IDS.operation,
+              assetId: classroomVideoAssetId,
+              idempotencyKey: 'ws03-classroom-video-rights',
+            },
+          })
+        ).response.status,
+        200,
+      );
+      const draft = await client.POST('/api/v1/curriculum/drafts', {
+        body: {
+          operationId: IDS.operation,
+          title: 'WS-03 classroom playback',
+          code: 'WS03-PLAYBACK',
+          revision: 1,
+          units: [
+            {
+              title: 'Instruction',
+              lessons: [
+                {
+                  title: 'Video',
+                  activities: [
+                    {
+                      title: 'Facilitated instructional video',
+                      kind: 'video',
+                      assetId: classroomVideoAssetId,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'ws03-classroom-video-draft',
+        },
+      });
+      assert.equal(draft.response.status, 200);
+      if (!draft.data?.courseVersionId) throw new Error('course version missing');
+      const courseVersionId = draft.data.courseVersionId;
+      assert.equal(
+        (
+          await client.POST('/api/v1/curriculum/reviews', {
+            body: {
+              operationId: IDS.operation,
+              courseVersionId,
+              decision: 'approved',
+              idempotencyKey: 'ws03-classroom-video-review',
+            },
+          })
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST('/api/v1/curriculum/publications', {
+            body: {
+              operationId: IDS.operation,
+              courseVersionId,
+              idempotencyKey: 'ws03-classroom-video-publish',
+            },
+          })
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST('/api/v1/classes/{classId}/curriculum-adoptions', {
+            params: { path: { classId: IDS.class } },
+            body: {
+              courseVersionId,
+              idempotencyKey: 'ws03-classroom-video-adopt',
+            },
+          })
+        ).response.status,
+        200,
+      );
       const scheduled = await client.POST(
         '/api/v1/classes/{classId}/sessions',
         {
@@ -276,15 +377,6 @@ void test(
         },
       );
       assert.equal(scheduled.response.status, 200);
-      psql(
-        DATABASE,
-        `INSERT INTO session_activities(id,session_id,activity_id,position) VALUES (
-           'f3b00000-0000-4000-8000-000000000010',
-           '${occurrenceId}',
-           '${classroomVideoActivityId}',
-           1
-         )`,
-      );
       assert.equal(
         (
           await client.POST('/api/v1/classes/{classId}/sessions', {
@@ -841,7 +933,11 @@ void test(
       );
       assert.equal(staffConnections.data?.connections[0]?.recentlySeen, true);
       assert.ok(staffConnections.data?.connections[0]?.lastContactAt);
-      assert.deepEqual(staffConnections.data?.media, []);
+      assert.ok(
+        (staffConnections.data?.media ?? []).some(
+          (item) => item.assetId === classroomVideoAssetId,
+        ),
+      );
       assert.equal(staffConnections.data?.playback, null);
       const unauthorizedVideo = await client.POST(
         '/api/v1/class-runs/{runId}/media-control',

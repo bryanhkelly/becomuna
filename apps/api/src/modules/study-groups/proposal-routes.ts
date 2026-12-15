@@ -1,8 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
-  requireAttributedWorkspace,
-  withPrincipal,
+  withAttributedPrincipal,
   type Principal,
 } from '../../foundation/context.js';
 import { ApiError, requireMutationReceipt, requireVisibleResult } from '../../foundation/errors.js';
@@ -175,15 +174,7 @@ function withActor<T>(
   readOnly: boolean,
   work: (sql: Sql, principal: Principal) => Promise<T>,
 ) {
-  return withPrincipal(
-    database,
-    credential,
-    readOnly,
-    async (sql, principal) => {
-      requireAttributedWorkspace(principal);
-      return work(sql, principal);
-    },
-  );
+  return withAttributedPrincipal(database, credential, readOnly, work);
 }
 
 function args(principal: Principal, classId: string) {

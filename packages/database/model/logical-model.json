@@ -20091,6 +20091,15 @@
           "name": "learner_requirement_assignments_state_allowed",
           "kind": "check",
           "expression": "state IN ('assigned', 'satisfied', 'waived', 'expired', 'cancelled')"
+        },
+        {
+          "name": "learner_requirement_assignments_enrollment_requirement_live",
+          "kind": "partial_unique",
+          "columns": [
+            "enrollment_id",
+            "requirement_id"
+          ],
+          "predicate": "state NOT IN ('cancelled', 'expired')"
         }
       ]
     },

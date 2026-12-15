@@ -1,5 +1,4 @@
 import {
-  requireAttributedWorkspace,
   requireOperationWorkspace as requireOperation,
   withAttributedPrincipal,
   withPrincipal,
@@ -63,12 +62,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireAttributedWorkspace(principal);
           const termId = commandId(
             principal.actorPersonId,
             'academic-term',
@@ -136,12 +134,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireAttributedWorkspace(principal);
           const placementId = commandId(
             principal.actorPersonId,
             'academic-placement',
@@ -177,12 +174,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireAttributedWorkspace(principal);
           if (principal.workspace.siteScoped) {
             throw new ApiError(
               403,
@@ -225,12 +221,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireAttributedWorkspace(principal);
           const gradeId = commandId(
             principal.actorPersonId,
             'official-grade',
@@ -259,12 +254,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireAttributedWorkspace(principal);
           const awardId = commandId(
             principal.actorPersonId,
             'credit-award',
@@ -335,12 +329,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireAttributedWorkspace(principal);
           const decisionId = commandId(
             principal.actorPersonId,
             'graduation-decision',
@@ -1684,12 +1677,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireAttributedWorkspace(principal);
           const pickupId = commandId(
             principal.actorPersonId,
             'pickup-decision',

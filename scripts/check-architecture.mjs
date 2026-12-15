@@ -11,11 +11,7 @@ function walk(directory, files = []) {
   for (const name of readdirSync(directory)) {
     const path = join(directory, name);
     if (statSync(path).isDirectory()) {
-      if (
-        name === 'dist' ||
-        name === 'node_modules' ||
-        name === 'architecture'
-      ) {
+      if (name === 'dist' || name === 'node_modules') {
         continue;
       }
       walk(path, files);
@@ -40,17 +36,7 @@ function specifierText(node) {
 }
 
 function importSpecifiers(filePath, text) {
-  const source = ts.createSourceFile(
-    filePath,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    filePath.endsWith('.mjs')
-      ? ts.ScriptKind.JS
-      : filePath.endsWith('.tsx')
-        ? ts.ScriptKind.TSX
-        : ts.ScriptKind.TS,
-  );
+  const source = createSourceFile(filePath, text);
   const specifiers = [];
   const visit = (node) => {
     if (
@@ -85,6 +71,20 @@ function importSpecifiers(filePath, text) {
   return specifiers;
 }
 
+function createSourceFile(filePath, text) {
+  return ts.createSourceFile(
+    filePath,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    filePath.endsWith('.mjs')
+      ? ts.ScriptKind.JS
+      : filePath.endsWith('.tsx')
+        ? ts.ScriptKind.TSX
+        : ts.ScriptKind.TS,
+  );
+}
+
 function resolveSpecifier(filePath, specifier) {
   if (!specifier.startsWith('.')) {
     return specifier;
@@ -97,7 +97,235 @@ function moduleName(path) {
   return match?.[1];
 }
 
-function architectureViolations(filePath, text) {
+function identifierName(node) {
+  return ts.isIdentifier(node) ? node.text : undefined;
+}
+
+function callTargetsPrincipal(call) {
+  const argument = call.arguments[0];
+  return ts.isIdentifier(argument) && argument.text === 'principal';
+}
+
+function callsPrincipalHelper(node, helperName) {
+  return (
+    ts.isCallExpression(node) &&
+    identifierName(node.expression) === helperName &&
+    callTargetsPrincipal(node)
+  );
+}
+
+function blockCallsPrincipalHelper(body, helperName) {
+  if (!ts.isBlock(body)) {
+    return (
+      ts.isCallExpression(body) &&
+      callsPrincipalHelper(body, helperName)
+    );
+  }
+  let found = false;
+  const visit = (node) => {
+    if (callsPrincipalHelper(node, helperName)) {
+      found = true;
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const statement of body.statements) {
+    visit(statement);
+  }
+  return found;
+}
+
+function principalBoundaryCallback(callExpr) {
+  const callback = callExpr.arguments[3];
+  if (!callback) {
+    return undefined;
+  }
+  if (ts.isArrowFunction(callback)) {
+    return callback.body;
+  }
+  if (ts.isFunctionExpression(callback)) {
+    return callback.body;
+  }
+  return undefined;
+}
+
+function hasConsecutivePrincipalChecks(block) {
+  if (!ts.isBlock(block)) {
+    return false;
+  }
+  const statements = block.statements.filter((statement) =>
+    ts.isExpressionStatement(statement),
+  );
+  for (let index = 0; index < statements.length - 1; index += 1) {
+    const first = statements[index]?.expression;
+    const second = statements[index + 1]?.expression;
+    if (
+      callsPrincipalHelper(first, 'requireCommandAttribution') &&
+      callsPrincipalHelper(second, 'requireWorkspaceSelection')
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isModuleBoundaryFile(filePath) {
+  if (!filePath.includes('/apps/api/src/modules/')) {
+    return false;
+  }
+  if (/\/repository\.ts$/.test(filePath) || /\/contracts\.ts$/.test(filePath)) {
+    return false;
+  }
+  return true;
+}
+
+function isModuleServiceFile(filePath) {
+  return /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?service\.ts$/.test(
+    filePath,
+  );
+}
+
+const PRINCIPAL_BOUNDARY_RULES = [
+  {
+    wrapper: 'withPrincipal',
+    redundant: [
+      {
+        helper: 'requireCommandAttribution',
+        message:
+          'should use withAttributedPrincipal instead of withPrincipal + requireCommandAttribution',
+      },
+      {
+        helper: 'requireWorkspaceSelection',
+        message:
+          'should use withWorkspacePrincipal or withAttributedPrincipal instead of withPrincipal + requireWorkspaceSelection',
+      },
+      {
+        helper: 'requireAttributedWorkspace',
+        message:
+          'should use withAttributedPrincipal instead of withPrincipal + requireAttributedWorkspace',
+      },
+    ],
+  },
+  {
+    wrapper: 'withAttributedPrincipal',
+    redundant: [
+      {
+        helper: 'requireCommandAttribution',
+        message:
+          'should not repeat requireCommandAttribution inside withAttributedPrincipal',
+      },
+      {
+        helper: 'requireWorkspaceSelection',
+        message:
+          'should not repeat requireWorkspaceSelection inside withAttributedPrincipal',
+      },
+      {
+        helper: 'requireAttributedWorkspace',
+        message:
+          'should not repeat requireAttributedWorkspace inside withAttributedPrincipal',
+      },
+    ],
+  },
+  {
+    wrapper: 'withWorkspacePrincipal',
+    redundant: [
+      {
+        helper: 'requireWorkspaceSelection',
+        message:
+          'should not repeat requireWorkspaceSelection inside withWorkspacePrincipal',
+      },
+      {
+        helper: 'requireAttributedWorkspace',
+        message:
+          'should not repeat requireAttributedWorkspace inside withWorkspacePrincipal',
+      },
+    ],
+  },
+];
+
+function moduleBoundaryViolations(filePath, source) {
+  const problems = [];
+  const moduleBoundary = isModuleBoundaryFile(filePath);
+  const moduleService = isModuleServiceFile(filePath);
+  const moduleRoutes =
+    /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?routes\.ts$/.test(filePath);
+  if (!moduleBoundary && !moduleRoutes) {
+    return problems;
+  }
+
+  const visit = (node) => {
+    if (moduleService && ts.isFunctionDeclaration(node) && node.name) {
+      if (node.name.text === 'pageInput') {
+        problems.push(
+          `${filePath} defines local pageInput; use foundation pageInput from http.js`,
+        );
+      }
+    }
+    if (moduleService && ts.isCallExpression(node)) {
+      const callee = identifierName(node.expression);
+      if (callee === 'limitOf') {
+        const [limitArg] = node.arguments;
+        if (
+          limitArg &&
+          ts.isPropertyAccessExpression(limitArg) &&
+          ts.isIdentifier(limitArg.expression) &&
+          limitArg.expression.text === 'query' &&
+          limitArg.name.text === 'limit'
+        ) {
+          problems.push(
+            `${filePath} duplicates foundation pagination; use pageInput from http.js`,
+          );
+        }
+      }
+      if (callee === 'decodeCursor') {
+        const [cursorArg] = node.arguments;
+        if (
+          cursorArg &&
+          ts.isPropertyAccessExpression(cursorArg) &&
+          ts.isIdentifier(cursorArg.expression) &&
+          cursorArg.name.text === 'cursor'
+        ) {
+          problems.push(
+            `${filePath} duplicates foundation pagination; use pageInput from http.js`,
+          );
+        }
+      }
+    }
+    if (moduleBoundary && ts.isCallExpression(node)) {
+      const callee = identifierName(node.expression);
+      const rule = PRINCIPAL_BOUNDARY_RULES.find((entry) => entry.wrapper === callee);
+      if (rule) {
+        const body = principalBoundaryCallback(node);
+        if (body) {
+          for (const redundant of rule.redundant) {
+            if (blockCallsPrincipalHelper(body, redundant.helper)) {
+              problems.push(`${filePath} ${redundant.message}`);
+            }
+          }
+        }
+      }
+    }
+    if (moduleRoutes) {
+      if (
+        (ts.isFunctionDeclaration(node) ||
+          ts.isArrowFunction(node) ||
+          ts.isMethodDeclaration(node)) &&
+        node.body
+      ) {
+        if (hasConsecutivePrincipalChecks(node.body)) {
+          problems.push(
+            `${filePath} should use requireAttributedWorkspace instead of paired attribution checks`,
+          );
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return problems;
+}
+
+/** Analyze API/SDK import boundaries and shared principal/pagination rules. */
+export function architectureViolations(filePath, text) {
   const specifiers = importSpecifiers(filePath, text);
   const problems = [];
   const currentModule = moduleName(filePath);
@@ -142,121 +370,38 @@ function architectureViolations(filePath, text) {
       problems.push(`${filePath} imports Brentwood ${specifier}`);
     }
   }
-  const moduleService =
-    /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?service\.ts$/.test(filePath);
-  if (moduleService && !foundation) {
-    if (/function\s+pageInput\s*\(/.test(text)) {
-      problems.push(
-        `${filePath} defines local pageInput; use foundation pageInput from http.js`,
-      );
-    }
-    if (
-      /limitOf\s*\(\s*query\.limit\s*\)/.test(text) ||
-      /decodeCursor\s*\(\s*query\.cursor\s*\)/.test(text)
-    ) {
-      problems.push(
-        `${filePath} duplicates foundation pagination; use pageInput from http.js`,
-      );
-    }
-    if (
-      /withPrincipal\([^)]+\)[\s\S]{0,400}?requireCommandAttribution\(principal\)/.test(
-        text,
-      )
-    ) {
-      problems.push(
-        `${filePath} should use withAttributedPrincipal instead of withPrincipal + requireCommandAttribution`,
-      );
-    }
-    if (
-      /withAttributedPrincipal\([^)]+\)[\s\S]{0,400}?requireWorkspaceSelection\(principal\)/.test(
-        text,
-      )
-    ) {
-      problems.push(
-        `${filePath} should not repeat requireWorkspaceSelection inside withAttributedPrincipal`,
-      );
-    }
-    if (
-      /withPrincipal\([^)]+\)[\s\S]{0,400}?requireWorkspaceSelection\(principal\)/.test(
-        text,
-      )
-    ) {
-      problems.push(
-        `${filePath} should use withWorkspacePrincipal or withAttributedPrincipal instead of withPrincipal + requireWorkspaceSelection`,
-      );
-    }
-  }
-  const moduleRoutes =
-    /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?routes\.ts$/.test(filePath);
-  if (moduleRoutes && !foundation) {
-    if (
-      /requireCommandAttribution\(principal\);\s*requireWorkspaceSelection\(principal\)/.test(
-        text,
-      )
-    ) {
-      problems.push(
-        `${filePath} should use requireAttributedWorkspace instead of paired attribution checks`,
-      );
-    }
-  }
+  problems.push(
+    ...moduleBoundaryViolations(filePath, createSourceFile(filePath, text)),
+  );
   return problems;
 }
 
-function fixturePath(text, fallback) {
-  const declared = text.match(/@architecture-path\s+(\S+)/)?.[1];
-  return declared ? `/${declared.replace(/^\/+/, '')}` : fallback;
-}
+const isMain = process.argv[1] === fileURLToPath(import.meta.url);
 
-const productFiles = [
-  ...walk(join(root, 'apps/api/src')),
-  ...walk(join(root, 'packages/sdk/src')),
-];
-const productProblems = checkWebArchitecture(root);
-for (const file of productFiles) {
-  const text = readFileSync(file, 'utf8');
-  productProblems.push(
-    ...architectureViolations(
-      relative(root, file).replaceAll('\\', '/').replace(/^/, '/'),
-      text,
-    ),
-  );
-}
-
-const fixtureDirectory = join(root, 'apps/api/architecture');
-const fixtureProblems = [];
-for (const name of readdirSync(fixtureDirectory)) {
-  if (!name.endsWith('.ts')) {
-    continue;
-  }
-  const text = readFileSync(join(fixtureDirectory, name), 'utf8');
-  const kind = text.match(/@architecture-fixture\s+(allowed|forbidden)/)?.[1];
-  if (!kind) {
-    fixtureProblems.push(`${name} is missing an architecture fixture marker`);
-    continue;
-  }
-  const violations = architectureViolations(
-    fixturePath(text, `/${name}`),
-    text,
-  );
-  if (kind === 'forbidden' && violations.length === 0) {
-    fixtureProblems.push(
-      `${name} was marked forbidden but no rule detected the import`,
+if (isMain) {
+  const productFiles = [
+    ...walk(join(root, 'apps/api/src')),
+    ...walk(join(root, 'packages/sdk/src')),
+  ];
+  const productProblems = checkWebArchitecture(root);
+  for (const file of productFiles) {
+    const text = readFileSync(file, 'utf8');
+    productProblems.push(
+      ...architectureViolations(
+        relative(root, file).replaceAll('\\', '/').replace(/^/, '/'),
+        text,
+      ),
     );
   }
-  if (kind === 'allowed' && violations.length > 0) {
-    fixtureProblems.push(
-      `${name} was marked allowed but a rule fired: ${violations.join('; ')}`,
-    );
-  }
-}
 
-if (productProblems.length > 0 || fixtureProblems.length > 0) {
-  for (const problem of [...productProblems, ...fixtureProblems]) {
-    process.stderr.write(`${problem}\n`);
+  if (productProblems.length > 0) {
+    for (const problem of productProblems) {
+      process.stderr.write(`${problem}\n`);
+    }
+    process.exit(1);
   }
-  process.exit(1);
-}
 
-process.stdout.write(
-  `Architecture imports and web drift are valid (${productFiles.length} product files, fixture rules exercised).\n`,
-);
+  process.stdout.write(
+    `Architecture imports and API boundaries are valid (${productFiles.length} product files).\n`,
+  );
+}

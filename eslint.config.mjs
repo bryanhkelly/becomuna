@@ -9,7 +9,6 @@ export default tseslint.config(
       'packages/database/**',
       'packages/sdk/src/generated/**',
       'apps/web/vendor/**',
-      'apps/api/architecture/**',
     ],
   },
   eslint.configs.recommended,
