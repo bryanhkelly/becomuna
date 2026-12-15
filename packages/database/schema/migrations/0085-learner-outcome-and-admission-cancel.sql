@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0084-enrollment-learning-requirement-provision'
       AND model_sha256='525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9'
-      AND schema_sha256='4d6ae0583e6deee51d0ff0e1d39c2742ed1afb40348cd45a6678b04dbdf40ada'
+      AND schema_sha256='f8770c8d9731ec822e17c6495cc1c9638beb677b3e2605ef35c611015703e1a0'
   ) THEN
     RAISE EXCEPTION '0085-learner-outcome-and-admission-cancel requires the frozen 0084-enrollment-learning-requirement-provision ledger row';
   END IF;
