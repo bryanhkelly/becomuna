@@ -5,6 +5,7 @@ import {
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
+import { pageInputAfter, pageOfUuid } from '../../foundation/http.js';
 import * as repository from './repository.js';
 import type {
   CaptureInput,
@@ -201,25 +202,23 @@ export function createReportingService(database: Database) {
         organizationId,
         true,
         async (sql, actor) => {
-          // The database caps reads at 100; request one additional row for exact pagination.
-          const bounded = Math.max(1, Math.min(99, limit));
+          const { limit: bounded, fetchLimit, after: afterId } = pageInputAfter(
+            { after, limit },
+          );
           const result = await repository.grantOptions(
             sql,
             actor,
             metricVersionId,
-            after,
-            bounded + 1,
+            afterId,
+            fetchLimit,
           );
-          const items = result.rows.slice(0, bounded).map((row) => ({
-            grantId: row.grant_id,
-            scopeId: row.scope_id,
-          }));
+          const page = pageOfUuid(result.rows, bounded, (row) => row.grant_id);
           return {
-            items,
-            nextCursor:
-              result.rows.length > bounded
-                ? (items.at(-1)?.grantId ?? null)
-                : null,
+            items: page.items.map((row) => ({
+              grantId: row.grant_id,
+              scopeId: row.scope_id,
+            })),
+            nextCursor: page.nextCursor,
           };
         },
       );

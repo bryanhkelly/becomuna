@@ -381,3 +381,29 @@ export function pageInput(query: { limit?: number; cursor?: string }) {
     after: query.cursor ? decodeCursor(query.cursor) : null,
   };
 }
+
+/** Bound a page when the API accepts a raw UUID `after` key instead of an opaque cursor. */
+export function pageInputAfter(query: {
+  limit?: number;
+  after?: string | null;
+}) {
+  const limit = limitOf(query.limit);
+  return {
+    limit,
+    fetchLimit: limit + 1,
+    after: query.after ?? null,
+  };
+}
+
+/** Paginate a fetched page but expose `nextCursor` as a raw UUID. */
+export function pageOfUuid<T>(
+  rows: T[],
+  limit: number,
+  cursorOf: (row: T) => string,
+): { items: T[]; nextCursor: string | null } {
+  const page = pageOf(rows, limit, cursorOf);
+  return {
+    items: page.items,
+    nextCursor: page.nextCursor ? decodeCursor(page.nextCursor) : null,
+  };
+}

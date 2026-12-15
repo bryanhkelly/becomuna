@@ -11,7 +11,7 @@ import {
   requireResourceInWorkspace,
   siteInWorkspace,
 } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -26,15 +26,16 @@ function classItem(row: repository.ClassRow) {
   };
 }
 
-function requireReceipt(actual: string | undefined, expected: string) {
-  if (actual !== expected) {
-    throw new ApiError(
-      503,
-      'unavailable',
-      'Instruction command receipt unavailable.',
-    );
-  }
-  return actual;
+const instructionReceiptFailure = new ApiError(
+  503,
+  'unavailable',
+  'Instruction command receipt unavailable.',
+);
+
+function instructionReceipt(actual: string | undefined, expected: string) {
+  return requireMutationReceipt(actual, expected, {
+    failure: instructionReceiptFailure,
+  });
 }
 
 async function requireInstructionResourceWorkspace(
@@ -118,7 +119,7 @@ export function createInstructionService(database: Database) {
           const scope = requirePlacementScope(principal, path);
           const result = await repository.placeOperationStaff(sql, scope, body);
           return {
-            assignmentId: requireReceipt(result.rows[0]?.id, body.assignmentId),
+            assignmentId: instructionReceipt(result.rows[0]?.id, body.assignmentId),
             operationId: path.operationId,
           };
         },
@@ -146,7 +147,7 @@ export function createInstructionService(database: Database) {
             body.validTo,
           );
           return {
-            assignmentId: requireReceipt(result.rows[0]?.id, path.assignmentId),
+            assignmentId: instructionReceipt(result.rows[0]?.id, path.assignmentId),
             operationId: path.operationId,
           };
         },
@@ -168,7 +169,7 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            blockId: requireReceipt(result.rows[0]?.id, body.blockId),
+            blockId: instructionReceipt(result.rows[0]?.id, body.blockId),
             eventId: body.eventId,
             spaceId: body.spaceId,
           };
@@ -201,7 +202,7 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            supervisionStaffId: requireReceipt(
+            supervisionStaffId: instructionReceipt(
               result.rows[0]?.id,
               body.supervisionStaffId,
             ),
@@ -238,7 +239,7 @@ export function createInstructionService(database: Database) {
             },
           );
           return {
-            eventId: requireReceipt(result.rows[0]?.id, body.eventId),
+            eventId: instructionReceipt(result.rows[0]?.id, body.eventId),
             supervisionStaffId,
             action: body.action,
           };
@@ -275,7 +276,7 @@ export function createInstructionService(database: Database) {
             ...body,
           });
           return {
-            releaseId: requireReceipt(result.rows[0]?.id, body.releaseId),
+            releaseId: instructionReceipt(result.rows[0]?.id, body.releaseId),
             runId,
           };
         },
@@ -308,7 +309,7 @@ export function createInstructionService(database: Database) {
             },
           );
           return {
-            responseId: requireReceipt(result.rows[0]?.id, body.responseId),
+            responseId: instructionReceipt(result.rows[0]?.id, body.responseId),
             releaseId,
             participantId: body.participantId,
           };
@@ -344,7 +345,7 @@ export function createInstructionService(database: Database) {
             },
           );
           return {
-            evidenceId: requireReceipt(result.rows[0]?.id, body.evidenceId),
+            evidenceId: instructionReceipt(result.rows[0]?.id, body.evidenceId),
             runId,
             participantId,
             kind: body.kind,
@@ -389,7 +390,7 @@ export function createInstructionService(database: Database) {
             },
           );
           return {
-            deviceId: requireReceipt(result.rows[0]?.id, body.deviceId),
+            deviceId: instructionReceipt(result.rows[0]?.id, body.deviceId),
             siteId,
             state: 'active',
           };
@@ -423,7 +424,7 @@ export function createInstructionService(database: Database) {
             ttlSeconds: body.ttlSeconds ?? 300,
           });
           return {
-            runId: requireReceipt(result.rows[0]?.id, runId),
+            runId: instructionReceipt(result.rows[0]?.id, runId),
             expiresInSeconds: body.ttlSeconds ?? 300,
           };
         },
@@ -459,7 +460,7 @@ export function createInstructionService(database: Database) {
               .digest('hex'),
           });
           return {
-            connectionId: requireReceipt(result.rows[0]?.id, body.connectionId),
+            connectionId: instructionReceipt(result.rows[0]?.id, body.connectionId),
             runId,
             participantId: body.participantId,
             state: 'connected',
@@ -490,7 +491,7 @@ export function createInstructionService(database: Database) {
             runId,
             ...body,
           });
-          return { eventId: requireReceipt(result.rows[0]?.id, body.eventId) };
+          return { eventId: instructionReceipt(result.rows[0]?.id, body.eventId) };
         },
       );
     },
@@ -550,7 +551,7 @@ export function createInstructionService(database: Database) {
               .digest('hex'),
           });
           return {
-            connectionId: requireReceipt(result.rows[0]?.id, body.connectionId),
+            connectionId: instructionReceipt(result.rows[0]?.id, body.connectionId),
             runId,
             participantId: body.participantId,
             state: 'connected',
@@ -581,7 +582,7 @@ export function createInstructionService(database: Database) {
             releaseId,
             ...body,
           });
-          return { releaseId: requireReceipt(result.rows[0]?.id, releaseId) };
+          return { releaseId: instructionReceipt(result.rows[0]?.id, releaseId) };
         },
       );
     },
@@ -604,7 +605,7 @@ export function createInstructionService(database: Database) {
             connectionId,
           });
           return {
-            connectionId: requireReceipt(result.rows[0]?.id, connectionId),
+            connectionId: instructionReceipt(result.rows[0]?.id, connectionId),
           };
         },
       );
@@ -628,7 +629,7 @@ export function createInstructionService(database: Database) {
             connectionId,
           });
           return {
-            connectionId: requireReceipt(result.rows[0]?.id, connectionId),
+            connectionId: instructionReceipt(result.rows[0]?.id, connectionId),
             state: 'disconnected',
           };
         },
@@ -662,7 +663,7 @@ export function createInstructionService(database: Database) {
             ...body,
           });
           return {
-            presenceId: requireReceipt(result.rows[0]?.id, presenceId),
+            presenceId: instructionReceipt(result.rows[0]?.id, presenceId),
             eventId: body.eventId,
             state: 'departed',
           };
@@ -689,7 +690,7 @@ export function createInstructionService(database: Database) {
             cancel,
           );
           return {
-            occurrenceId: requireReceipt(result.rows[0]?.id, occurrenceId),
+            occurrenceId: instructionReceipt(result.rows[0]?.id, occurrenceId),
             state: cancel ? 'cancelled' : 'scheduled',
           };
         },
@@ -713,7 +714,7 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            assignmentId: requireReceipt(result.rows[0]?.id, body.assignmentId),
+            assignmentId: instructionReceipt(result.rows[0]?.id, body.assignmentId),
             classId,
           };
         },
@@ -737,7 +738,7 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            occurrenceId: requireReceipt(result.rows[0]?.id, body.occurrenceId),
+            occurrenceId: instructionReceipt(result.rows[0]?.id, body.occurrenceId),
             classId,
             eventId: body.eventId,
           };
@@ -771,7 +772,7 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            reservationId: requireReceipt(
+            reservationId: instructionReceipt(
               result.rows[0]?.id,
               body.reservationId,
             ),
@@ -799,7 +800,7 @@ export function createInstructionService(database: Database) {
             runId,
           });
           return {
-            runId: requireReceipt(result.rows[0]?.id, runId),
+            runId: instructionReceipt(result.rows[0]?.id, runId),
             occurrenceId,
           };
         },
@@ -826,7 +827,7 @@ export function createInstructionService(database: Database) {
             ...body,
           });
           return {
-            runId: requireReceipt(result.rows[0]?.id, body.runId),
+            runId: instructionReceipt(result.rows[0]?.id, body.runId),
             occurrenceId,
           };
         },
@@ -861,7 +862,7 @@ export function createInstructionService(database: Database) {
           });
           return {
             blockId,
-            primaryAssignmentId: requireReceipt(
+            primaryAssignmentId: instructionReceipt(
               result.rows[0]?.id,
               body.newPrimaryId,
             ),

@@ -136,6 +136,18 @@ export function requireMutationReceipt(
   return expected;
 }
 
+/** Verify a mutation row exists and returns the expected identifier via `idOf`. */
+export function requireMutationRowReceipt<T>(
+  rows: T[],
+  expectedId: string,
+  idOf: (row: T) => string,
+  failure?: ApiError,
+): T {
+  const row = requireMutationResult(rows);
+  requireMutationReceipt(idOf(row), expectedId, { failure });
+  return row;
+}
+
 export function requireVisibleResult<T>(rows: T[]): T {
   const row = rows[0];
   if (!row) {

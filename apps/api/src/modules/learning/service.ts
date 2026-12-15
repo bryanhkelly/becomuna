@@ -16,6 +16,12 @@ import * as repository from './repository.js';
 
 const POINTS = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
 
+const learnerGrantReceiptFailure = new ApiError(
+  503,
+  'unavailable',
+  'Learner grant receipt unavailable.',
+);
+
 function instructionsText(value: unknown): string {
   if (typeof value === 'string') {
     return value;
@@ -864,13 +870,9 @@ export function createLearningService(database: Database) {
             grantId,
             body,
           );
-          if (result.rows[0]?.id !== grantId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Learner grant receipt unavailable.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, grantId, {
+            failure: learnerGrantReceiptFailure,
+          });
           return { grantId };
         },
       );
@@ -892,13 +894,9 @@ export function createLearningService(database: Database) {
             path.grantId,
             body.reason,
           );
-          if (result.rows[0]?.id !== path.grantId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Learner grant receipt unavailable.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, path.grantId, {
+            failure: learnerGrantReceiptFailure,
+          });
           return { grantId: path.grantId };
         },
       );
@@ -1120,13 +1118,9 @@ export function createLearningService(database: Database) {
             grantId,
             body,
           );
-          if (result.rows[0]?.id !== grantId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Learner grant receipt unavailable.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, grantId, {
+            failure: learnerGrantReceiptFailure,
+          });
           return { grantId };
         },
       );
@@ -1154,13 +1148,9 @@ export function createLearningService(database: Database) {
             path.grantId,
             body.reason,
           );
-          if (result.rows[0]?.id !== path.grantId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Learner grant receipt unavailable.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, path.grantId, {
+            failure: learnerGrantReceiptFailure,
+          });
           return { grantId: path.grantId };
         },
       );
@@ -1519,13 +1509,7 @@ export function createLearningService(database: Database) {
             activityId,
             completionId,
           });
-          if (result.rows[0]?.id !== completionId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, completionId);
           return {
             completionId,
             studyId,
@@ -1837,13 +1821,7 @@ export function createLearningService(database: Database) {
             digest: principal.digest,
             studyId,
           });
-          if (result.rows[0]?.id !== studyId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, studyId);
           return { studyId, state: 'ended' as const };
         },
       );

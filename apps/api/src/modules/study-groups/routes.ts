@@ -283,13 +283,13 @@ export function createStudyGroupService(database: Database) {
               body.action,
             ],
           );
-          if (result.rows[0]?.id !== memberId) {
-            throw new ApiError(
+          requireMutationReceipt(result.rows[0]?.id, memberId, {
+            failure: new ApiError(
               503,
               'unavailable',
               'Study group membership receipt unavailable.',
-            );
-          }
+            ),
+          });
           return { memberId };
         },
       );
