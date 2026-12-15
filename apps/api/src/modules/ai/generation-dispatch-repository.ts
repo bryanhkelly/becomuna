@@ -84,7 +84,7 @@ async function record(
       ],
     );
     requireWorkerTrue(
-      workerRecorded(result.rows[0]?.recorded),
+      result.rows[0]?.recorded,
       'Generation receipt not recorded',
     );
   });
