@@ -868,6 +868,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0087-learning-requirement-lifecycle-integration and recorded its artifact checksum",
       "skippedMessage": "skipped 0087-learning-requirement-lifecycle-integration; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0088-instruction-session-curriculum-plan",
+      "sql": "0088-instruction-session-curriculum-plan.sql",
+      "modelSha256": "256fa65b1ec04a79cb3c2c34c0a4f03ed5dd6e5729f7e109504f664c0307089b",
+      "schemaSha256": "bf71328e88d180fd5f25a0e0d2b72ca3a5c08e09f50aebb622ba5d82e39e129c",
+      "artifact": "../forward/0088-instruction-session-curriculum-plan.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0088-instruction-session-curriculum-plan and recorded its artifact checksum",
+      "skippedMessage": "skipped 0088-instruction-session-curriculum-plan; recorded checksum matches the forward artifact"
     }
   ]
 }
