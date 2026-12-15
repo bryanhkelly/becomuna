@@ -43,12 +43,16 @@ export async function readVerifiedJson(
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
-      if (chunk.value.byteLength > declared.size - offset) {
+      const value: unknown = chunk.value;
+      if (!(value instanceof Uint8Array)) {
+        throw new Error('Managed JSON returned invalid bytes');
+      }
+      if (value.byteLength > declared.size - offset) {
         throw new Error('Managed JSON exceeded declared size');
       }
-      bytes.set(chunk.value, offset);
-      hash.update(chunk.value);
-      offset += chunk.value.byteLength;
+      bytes.set(value, offset);
+      hash.update(value);
+      offset += value.byteLength;
     }
     if (offset !== declared.size || hash.digest('hex') !== declared.sha256) {
       throw new Error('Managed JSON integrity mismatch');
