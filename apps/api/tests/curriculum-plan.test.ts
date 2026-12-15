@@ -4,6 +4,7 @@ import {
   previewCurriculumContentBatch,
   previewCurriculumImport,
 } from '../src/modules/programs/curriculum-import-preview.js';
+import { prepareManagedCurriculumScaffold } from '../src/modules/programs/curriculum-managed-import.js';
 import { validateCurriculumPlan } from '../src/modules/programs/curriculum-plan.js';
 import { compileCurriculumScaffold } from '../src/modules/programs/curriculum-scaffold.js';
 
@@ -290,4 +291,41 @@ void test('compiles scoped draft identities and separates activities from assets
     () => compileCurriculumScaffold(plan, publisher),
     /Unknown reference/,
   );
+});
+
+void test('compiles the managed source with its verified publisher scope', async () => {
+  const organizationId = '12345678-1234-4234-8234-123456789abc';
+  const uploadId = '22345678-1234-4234-8234-123456789abc';
+  const sourceDigest = 'a'.repeat(64);
+  const source = fixture();
+  const files = {
+    readCurriculumManifest(
+      credential: string,
+      operationId: string,
+      requestedUpload: string,
+    ) {
+      assert.equal(credential, 'fixture-credential');
+      assert.equal(operationId, 'fixture-operation');
+      assert.equal(requestedUpload, uploadId);
+      return Promise.resolve({
+        assetId: uploadId,
+        organizationId,
+        sourceDigest,
+        data: source,
+      });
+    },
+  };
+  const prepared = await prepareManagedCurriculumScaffold(
+    files,
+    'fixture-credential',
+    'fixture-operation',
+    uploadId,
+  );
+  assert.equal(prepared.sourceAssetId, uploadId);
+  assert.equal(prepared.sourceDigest, sourceDigest);
+  assert.deepEqual(
+    prepared.compiled,
+    compileCurriculumScaffold(source, organizationId),
+  );
+  assert.equal(prepared.compiled.persisted, false);
 });
