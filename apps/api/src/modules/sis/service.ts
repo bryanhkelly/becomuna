@@ -7,7 +7,10 @@ import {
 import type { Database } from '../../foundation/database.js';
 import {
   ApiError,
+  requireMutationIdSet,
   requireMutationReceipt as receipt,
+  requireMutationRowReceipt,
+  requireMutationRowSet,
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
@@ -926,16 +929,15 @@ export function createSisService(database: Database) {
             entries,
           });
           const ids = rows.rows[0]?.ids ?? [];
-          if (
-            ids.length !== entries.length ||
-            entries.some((entry) => !ids.includes(entry.attendanceId))
-          ) {
-            throw new ApiError(
+          requireMutationIdSet(
+            ids,
+            entries.map((entry) => entry.attendanceId),
+            new ApiError(
               503,
               'unavailable',
               'Attendance batch receipt unavailable.',
-            );
-          }
+            ),
+          );
           return {
             batchId,
             items: entries.map((entry) => ({
@@ -1415,23 +1417,18 @@ export function createSisService(database: Database) {
             },
             rows,
           );
-          if (
-            result.rows.length !== rows.length ||
-            rows.some(
-              (row) =>
-                !result.rows.some(
-                  (stored) =>
-                    stored.grade_id === row.gradeId &&
-                    stored.enrollment_id === row.enrollmentId,
-                ),
-            )
-          ) {
-            throw new ApiError(
+          requireMutationRowSet(
+            result.rows,
+            rows,
+            (stored, row) =>
+              stored.grade_id === row.gradeId &&
+              stored.enrollment_id === row.enrollmentId,
+            new ApiError(
               503,
               'unavailable',
               'Report card publication receipt unavailable.',
-            );
-          }
+            ),
+          );
           return {
             published: result.rows.map((row) => ({
               gradeId: row.grade_id,
@@ -1726,14 +1723,11 @@ export function createSisService(database: Database) {
             presenceId: body.presenceId,
             collectorId: body.collectorId,
           });
-          const row = result.rows[0];
-          if (!row || row.pickup_id.toLowerCase() !== pickupId.toLowerCase()) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationRowReceipt(
+            result.rows,
+            pickupId,
+            (item) => item.pickup_id,
+          );
           return { pickupId: row.pickup_id, decision: row.decision };
         },
       );

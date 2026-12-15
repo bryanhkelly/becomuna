@@ -148,6 +148,41 @@ export function requireMutationRowReceipt<T>(
   return row;
 }
 
+/** Verify a mutation returned every expected identifier exactly once. */
+export function requireMutationIdSet(
+  actualIds: readonly string[],
+  expectedIds: readonly string[],
+  failure?: ApiError,
+): void {
+  if (
+    actualIds.length !== expectedIds.length ||
+    expectedIds.some((id) => !actualIds.includes(id))
+  ) {
+    throw (
+      failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
+  }
+}
+
+/** Verify returned rows cover each expected entry under `matches`. */
+export function requireMutationRowSet<T, E>(
+  actual: readonly T[],
+  expected: readonly E[],
+  matches: (row: T, entry: E) => boolean,
+  failure?: ApiError,
+): void {
+  if (
+    actual.length !== expected.length ||
+    expected.some((entry) => !actual.some((row) => matches(row, entry)))
+  ) {
+    throw (
+      failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
+  }
+}
+
 export function requireVisibleResult<T>(rows: T[]): T {
   const row = rows[0];
   if (!row) {

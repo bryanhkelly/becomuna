@@ -2,13 +2,13 @@ import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
   requireOperationWorkspace,
+  withCommandAttributionBoundary,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant, pageOf, pageInput, parseInstant } from '../../foundation/http.js';
-import type { Sql } from '../../foundation/database.js';
 import * as repository from './repository.js';
 
 function idFor(kind: string, key: string, ...parts: string[]): string {
@@ -17,17 +17,6 @@ function idFor(kind: string, key: string, ...parts: string[]): string {
 
 function row<T>(result: { rows: T[] }): T {
   return requireVisibleResult(result.rows);
-}
-
-function command(
-  database: Database,
-  credential: string,
-  work: (sql: Sql, principal: Principal) => Promise<Record<string, unknown>>,
-) {
-  return withPrincipal(database, credential, false, async (sql, principal) => {
-    requireCommandAttribution(principal);
-    return work(sql, principal);
-  });
 }
 
 function admissionProjection(item: repository.AdmissionApplicationRow) {
@@ -379,7 +368,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const published = row(
           await repository.publishOffering(sql, {
@@ -424,7 +413,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const deployed = row(
           await repository.deployOffering(sql, {
@@ -466,7 +455,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const sessionIds = Array.from(
           { length: body.sessionCount },
@@ -507,7 +496,7 @@ export function createProgramsService(database: Database) {
       classId: string,
       body: { open: boolean; audience: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const updated = row(
           await repository.setRegistration(sql, {
             sessionId: principal.sessionId,
@@ -543,7 +532,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const published = row(
           await repository.publishRegistrationConsentPolicy(sql, {
             sessionId: principal.sessionId,
@@ -580,7 +569,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const accepted = row(
           await repository.acceptEnrollmentConsent(sql, {
             sessionId: principal.sessionId,
@@ -619,7 +608,7 @@ export function createProgramsService(database: Database) {
       priorConsentId: string,
       body: { idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const revoked = row(
           await repository.revokeEnrollmentConsent(sql, {
             sessionId: principal.sessionId,
@@ -645,7 +634,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { deploymentId: string; personId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const saved = row(
           await repository.saveApplicationDraft(sql, {
             sessionId: principal.sessionId,
@@ -672,7 +661,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { deploymentId: string; personId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const submitted = row(
           await repository.submitApplication(sql, {
             sessionId: principal.sessionId,
@@ -696,7 +685,7 @@ export function createProgramsService(database: Database) {
       });
     },
     withdrawApplication(credential: string, applicationId: string) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const withdrawn = row(
           await repository.withdrawApplication(sql, {
             sessionId: principal.sessionId,
@@ -713,7 +702,7 @@ export function createProgramsService(database: Database) {
       });
     },
     markApplicationUnderReview(credential: string, applicationId: string) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const updated = row(
           await repository.markApplicationUnderReview(sql, {
             sessionId: principal.sessionId,
@@ -734,7 +723,7 @@ export function createProgramsService(database: Database) {
       offerId: string,
       body: { response: 'accept' | 'decline' },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const responded = row(
           await repository.respondAdmissionOffer(sql, {
             sessionId: principal.sessionId,
@@ -755,7 +744,7 @@ export function createProgramsService(database: Database) {
       applicationId: string,
       body: { decision: string; reason: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const decided = row(
           await repository.decideApplication(sql, {
             sessionId: principal.sessionId,
@@ -794,7 +783,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const enrolled = row(
           await repository.enrollClass(sql, {
             sessionId: principal.sessionId,
@@ -840,7 +829,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const held = row(
           await repository.holdSeat(sql, {
             sessionId: principal.sessionId,
@@ -885,7 +874,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const joined = row(
           await repository.joinWaitlist(sql, {
             sessionId: principal.sessionId,
@@ -922,7 +911,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const claimed = row(
           await repository.claimSeat(sql, {
             sessionId: principal.sessionId,
@@ -955,7 +944,7 @@ export function createProgramsService(database: Database) {
       });
     },
     releaseSeat(credential: string, reservationId: string) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const released = row(
           await repository.releaseSeat(sql, {
             sessionId: principal.sessionId,
@@ -972,7 +961,7 @@ export function createProgramsService(database: Database) {
       });
     },
     withdraw(credential: string, classEnrollmentId: string) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const withdrawn = row(
           await repository.withdrawEnrollment(sql, {
             sessionId: principal.sessionId,
@@ -996,7 +985,7 @@ export function createProgramsService(database: Database) {
       classEnrollmentId: string,
       body: { targetClassId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const transferred = row(
           await repository.transferClass(sql, {
             sessionId: principal.sessionId,
@@ -1023,7 +1012,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { priorClassEnrollmentId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const authorized = row(
           await repository.authorizeRepeat(sql, {
             sessionId: principal.sessionId,
@@ -1054,7 +1043,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const opened = row(
           await repository.openCohort(sql, {
             sessionId: principal.sessionId,
@@ -1078,7 +1067,7 @@ export function createProgramsService(database: Database) {
       cohortId: string,
       body: { enrollmentId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const joined = row(
           await repository.joinCohort(sql, {
             sessionId: principal.sessionId,
@@ -1106,7 +1095,7 @@ export function createProgramsService(database: Database) {
       cohortId: string,
       body: { classId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const linked = row(
           await repository.associateCohortClass(sql, {
             sessionId: principal.sessionId,
@@ -1138,7 +1127,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const recorded = row(
           await repository.registerContentAsset(sql, {
             sessionId: principal.sessionId,
@@ -1161,7 +1150,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { operationId: string; assetId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const granted = row(
           await repository.grantContentRights(sql, {
             sessionId: principal.sessionId,
@@ -1204,7 +1193,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const structure = body.units.map((unit, unitIndex) => ({
           id: idFor('unit', key, String(unitIndex)),
@@ -1265,7 +1254,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const reviewed = row(
           await repository.reviewCurriculum(sql, {
             sessionId: principal.sessionId,
@@ -1296,7 +1285,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const published = row(
           await repository.publishCurriculum(sql, {
             sessionId: principal.sessionId,
@@ -1323,7 +1312,7 @@ export function createProgramsService(database: Database) {
       classId: string,
       body: { courseVersionId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const adopted = row(
           await repository.adoptCurriculum(sql, {
             sessionId: principal.sessionId,
@@ -1356,7 +1345,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { courseVersionId: string; reason: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const withdrawn = row(
           await repository.withdrawCurriculum(sql, {
             sessionId: principal.sessionId,
@@ -1387,7 +1376,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const published = row(
           await repository.publishTrack(sql, {
@@ -1433,7 +1422,7 @@ export function createProgramsService(database: Database) {
       classEnrollmentId: string,
       body: { trackAdoptionId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const chosen = row(
           await repository.chooseTrack(sql, {
             sessionId: principal.sessionId,
@@ -1464,7 +1453,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const published = row(
           await repository.publishSupplement(sql, {
             sessionId: principal.sessionId,
@@ -1499,7 +1488,7 @@ export function createProgramsService(database: Database) {
       classEnrollmentId: string,
       body: { idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const started = row(
           await repository.startCourseAttempt(sql, {
             sessionId: principal.sessionId,

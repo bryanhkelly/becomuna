@@ -673,6 +673,25 @@ export function requireAttributedWorkspace(principal: Principal): void {
   requireWorkspaceSelection(principal);
 }
 
+/** Mutations that require an attributed actor without resolving workspace. */
+export function withCommandAttributionBoundary<T>(
+  database: Database,
+  credential: string,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+  organizationId?: string,
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    false,
+    async (sql, principal) => {
+      requireCommandAttribution(principal);
+      return work(sql, principal);
+    },
+    organizationId,
+  );
+}
+
 /** Shared self-attributed command boundary. Domain permissions remain in services. */
 export function withAttributedPrincipal<T>(
   database: Database,

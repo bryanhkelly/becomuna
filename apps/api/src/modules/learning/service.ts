@@ -9,7 +9,7 @@ import {
   withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt, requireMutationRowReceipt } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -1913,8 +1913,8 @@ export function createLearningService(database: Database) {
             responseId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.scoreAssessmentResponse(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.scoreAssessmentResponse(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               scoringAssignmentId: body.scoringAssignmentId,
@@ -1922,15 +1922,10 @@ export function createLearningService(database: Database) {
               scoreId,
               expectedRevision: body.expectedRevision,
               points: body.points,
-            })
-          ).rows[0];
-          if (!row || row.id !== scoreId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            scoreId,
+            (item) => item.id,
+          );
           return {
             scoreId: row.id,
             responseId,
@@ -1958,22 +1953,17 @@ export function createLearningService(database: Database) {
             attemptId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.finalizeAssessment(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.finalizeAssessment(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               attemptId,
               resultId,
               expectedRevision: body.expectedRevision,
-            })
-          ).rows[0];
-          if (!row || row.id !== resultId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            resultId,
+            (item) => item.id,
+          );
           return {
             resultId: row.id,
             attemptId,
@@ -2009,8 +1999,8 @@ export function createLearningService(database: Database) {
             resultId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.reviewAssessment(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.reviewAssessment(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               resultId,
@@ -2019,15 +2009,10 @@ export function createLearningService(database: Database) {
               decision: body.decision,
               reason: body.reason ?? null,
               evidenceId: body.evidenceId ?? null,
-            })
-          ).rows[0];
-          if (!row || row.id !== reviewId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            reviewId,
+            (item) => item.id,
+          );
           return {
             reviewId,
             resultId,
@@ -2076,8 +2061,8 @@ export function createLearningService(database: Database) {
             body.reviewId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.adoptAssessment(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.adoptAssessment(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               resultId,
@@ -2087,15 +2072,10 @@ export function createLearningService(database: Database) {
               revisionId,
               expectedHead: body.expectedHead,
               feedback: body.feedback ?? null,
-            })
-          ).rows[0];
-          if (!row || row.revision_id !== revisionId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            revisionId,
+            (item) => item.revision_id,
+          );
           return {
             resultId,
             reviewId: body.reviewId,
@@ -2152,8 +2132,8 @@ export function createLearningService(database: Database) {
             bankId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.authorAssessmentItem(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.authorAssessmentItem(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               bankId,
@@ -2194,15 +2174,10 @@ export function createLearningService(database: Database) {
               sessionId: principal.sessionId,
               digest: principal.digest,
               versionId,
-            })
-          ).rows[0];
-          if (!row || row.id !== versionId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            versionId,
+            (item) => item.id,
+          );
           return { versionId, state: 'published' as const };
         },
       );
@@ -2246,8 +2221,8 @@ export function createLearningService(database: Database) {
             itemVersionId,
             position: index + 1,
           }));
-          const row = (
-            await repository.authorAssessmentForm(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.authorAssessmentForm(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               ownerId: body.ownerId,
@@ -2286,15 +2261,10 @@ export function createLearningService(database: Database) {
               sessionId: principal.sessionId,
               digest: principal.digest,
               versionId,
-            })
-          ).rows[0];
-          if (!row || row.id !== versionId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            versionId,
+            (item) => item.id,
+          );
           return { versionId, state: 'published' as const };
         },
       );
@@ -2327,8 +2297,8 @@ export function createLearningService(database: Database) {
             body.assessmentVersionId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.createAssessmentAdministration(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.createAssessmentAdministration(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               classId,
@@ -2339,15 +2309,10 @@ export function createLearningService(database: Database) {
               purpose: body.purpose,
               requiresGrant: body.requiresAccessGrant,
               requiresReview: body.requiresResultReview,
-            })
-          ).rows[0];
-          if (!row || row.id !== administrationId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            administrationId,
+            (item) => item.id,
+          );
           return {
             administrationId,
             classId,
@@ -2375,20 +2340,15 @@ export function createLearningService(database: Database) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
           await requireTeacherWorkspace(sql, principal, context.class_id);
-          const row = (
-            await repository.openAssessmentAdministration(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.openAssessmentAdministration(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               administrationId,
-            })
-          ).rows[0];
-          if (!row || row.id !== administrationId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            administrationId,
+            (item) => item.id,
+          );
           return { administrationId, state: 'open' as const };
         },
       );
@@ -2428,8 +2388,8 @@ export function createLearningService(database: Database) {
             body.scorerId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.appointAssessmentScorer(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.appointAssessmentScorer(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               administrationId,
@@ -2438,15 +2398,10 @@ export function createLearningService(database: Database) {
               roleAssignmentId: body.roleAssignmentId,
               validFrom: body.validFrom,
               validTo: body.validTo ?? null,
-            })
-          ).rows[0];
-          if (!row || row.id !== appointmentId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            appointmentId,
+            (item) => item.id,
+          );
           return {
             scoringAssignmentId: appointmentId,
             administrationId,
@@ -2491,8 +2446,8 @@ export function createLearningService(database: Database) {
             body.enrollmentId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.grantAssessmentAccess(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.grantAssessmentAccess(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               administrationId,
@@ -2501,15 +2456,10 @@ export function createLearningService(database: Database) {
               validFrom: body.validFrom,
               validTo: body.validTo,
               evidenceId: body.evidenceId ?? null,
-            })
-          ).rows[0];
-          if (!row || row.id !== grantId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            grantId,
+            (item) => item.id,
+          );
           return {
             grantId,
             administrationId,
