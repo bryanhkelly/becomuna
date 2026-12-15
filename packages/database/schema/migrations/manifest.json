@@ -858,6 +858,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0086-classroom-presentation-pairing and recorded its artifact checksum",
       "skippedMessage": "skipped 0086-classroom-presentation-pairing; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0087-instruction-supervision-block-roster",
+      "sql": "0087-instruction-supervision-block-roster.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "463ed8f00b08a53a400a06098e375672e4dd51d67f4ed5c2be6474054071cb81",
+      "artifact": "../forward/0087-instruction-supervision-block-roster.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0087-instruction-supervision-block-roster and recorded its artifact checksum",
+      "skippedMessage": "skipped 0087-instruction-supervision-block-roster; recorded checksum matches the forward artifact"
     }
   ]
 }

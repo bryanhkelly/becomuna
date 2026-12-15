@@ -1721,6 +1721,16 @@ void test(
       );
       assert.equal(checkedIn.response.status, 200);
       assert.equal(checkedIn.data?.state, 'present');
+      const roster = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/presence/roster',
+        { params: { path: { blockId } } },
+      );
+      assert.equal(roster.response.status, 200, JSON.stringify(roster.error));
+      const rosterRow = roster.data?.items.find(
+        (row) => row.enrollmentId === IDS.enrollment,
+      );
+      assert.ok(rosterRow?.onSite);
+      assert.equal(rosterRow?.presenceId, presenceId);
       const checkedOut = await client.POST(
         '/api/v1/supervision-blocks/{blockId}/presence/check-out',
         {
