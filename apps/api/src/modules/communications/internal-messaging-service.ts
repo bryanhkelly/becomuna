@@ -33,11 +33,11 @@ export function createInternalMessagingService(database: Database) {
   return {
     threads(credential: string, query: InboxPage) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
+        const { limit, fetchLimit, after } = pageInput(query);
         const result = await repository.listThreads(
           sql,
           context(principal),
-          limit + 1,
+          fetchLimit,
           after,
           query.sessionRunId ?? null,
         );
@@ -65,11 +65,11 @@ export function createInternalMessagingService(database: Database) {
     },
     messages(credential: string, threadId: string, query: Page) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
+        const { limit, fetchLimit, after } = pageInput(query);
         const result = await repository.listMessages(
           sql,
           [...context(principal), threadId],
-          limit + 1,
+          fetchLimit,
           after,
         );
         return pageOf(

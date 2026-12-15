@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { withPrincipal, type Principal } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
-import { decodeCursor, limitOf, pageOf } from '../../foundation/http.js';
+import { pageOf, pageInput } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import type { LaunchTarget } from './contracts.js';
 import { launchOverview } from './repository.js';
@@ -294,10 +294,9 @@ export function createLaunchWorkspaceService(database: Database) {
     load: (sql: Sql, page: Page) => Promise<{ rows: Row[] }>,
     view: (row: Row) => View,
   ) {
-    const limit = limitOf(query.limit);
-    const after = query.cursor ? decodeCursor(query.cursor) : null;
+    const { limit, fetchLimit, after } = pageInput(query);
     return read(credential, scope, async (sql) => {
-      const { rows } = await load(sql, { limit: limit + 1, after });
+      const { rows } = await load(sql, { limit: fetchLimit, after });
       const page = pageOf(rows, limit, (row) => row.id);
       return { items: page.items.map(view), nextCursor: page.nextCursor };
     });

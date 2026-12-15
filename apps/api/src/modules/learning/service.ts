@@ -11,14 +11,7 @@ import {
 } from '../../foundation/context.js';
 import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  numericText,
-  pageOf,
-  pageInput,
-} from '../../foundation/http.js';
+import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 const POINTS = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
@@ -171,7 +164,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -188,7 +181,7 @@ export function createLearningService(database: Database) {
             command,
             classId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.version_id);
@@ -214,7 +207,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -230,7 +223,7 @@ export function createLearningService(database: Database) {
             sql,
             command,
             classId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.outcome_id);
@@ -256,7 +249,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -273,7 +266,7 @@ export function createLearningService(database: Database) {
             command,
             classId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.issuance_id);
@@ -458,7 +451,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -475,7 +468,7 @@ export function createLearningService(database: Database) {
             command,
             deploymentId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.version_id);
@@ -507,7 +500,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -524,7 +517,7 @@ export function createLearningService(database: Database) {
             command,
             deploymentId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.class_id);
@@ -544,7 +537,7 @@ export function createLearningService(database: Database) {
       deploymentId: string,
       query: { versionId: string; limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -561,7 +554,7 @@ export function createLearningService(database: Database) {
             command,
             deploymentId,
             query.versionId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
@@ -586,7 +579,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -603,7 +596,7 @@ export function createLearningService(database: Database) {
             command,
             deploymentId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.issuance_id);
@@ -784,7 +777,7 @@ export function createLearningService(database: Database) {
       issuerId: string,
       query: { limit?: number; cursor?: string; operationId?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -816,7 +809,7 @@ export function createLearningService(database: Database) {
           const result = await repository.sourceBackedCredentials(
             sql,
             issuerId,
-            limit + 1,
+            fetchLimit,
             after,
             principal.representedPersonId,
             query.operationId ?? (principal.workspace.operationId || null),
@@ -915,7 +908,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -927,8 +920,8 @@ export function createLearningService(database: Database) {
             sql,
             principal,
             classId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(result.rows, limit, (row) => row.checkpoint_id);
           return {
@@ -950,7 +943,7 @@ export function createLearningService(database: Database) {
       checkpointId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -963,8 +956,8 @@ export function createLearningService(database: Database) {
             principal,
             classId,
             checkpointId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
           return {
@@ -1055,7 +1048,7 @@ export function createLearningService(database: Database) {
       path: { organizationId: string; operationId: string },
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1072,7 +1065,7 @@ export function createLearningService(database: Database) {
           const result = await repository.listLearnerCredentialGrants(
             sql,
             scope,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.grant_id);
@@ -1378,7 +1371,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner && !access.rows[0]?.as_teacher) {
@@ -1387,7 +1380,7 @@ export function createLearningService(database: Database) {
         const rows = await repository.curriculum(
           sql,
           classId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.activity_id);
@@ -1432,13 +1425,13 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { lessonId?: string; limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.notes(
           sql,
           classId,
           query.lessonId ?? null,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.note_id);
@@ -1548,7 +1541,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner) {
@@ -1557,7 +1550,7 @@ export function createLearningService(database: Database) {
         const rows = await repository.assignments(
           sql,
           classId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.id);
@@ -1631,7 +1624,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1641,7 +1634,7 @@ export function createLearningService(database: Database) {
           const rows = await repository.submissions(
             sql,
             classId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.submission_id);
@@ -1861,7 +1854,7 @@ export function createLearningService(database: Database) {
       attemptId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1872,7 +1865,7 @@ export function createLearningService(database: Database) {
             sessionId: principal.sessionId,
             digest: principal.digest,
             attemptId,
-            limit: limit + 1,
+            limit: fetchLimit,
             after,
           });
           const page = pageOf(rows.rows, limit, (row) => row.item_id);
@@ -1896,12 +1889,12 @@ export function createLearningService(database: Database) {
       scoringAssignmentId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.scoringResponses(
           sql,
           scoringAssignmentId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.response_id);
@@ -2677,13 +2670,13 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
         }
-        const rows = await repository.gradebook(sql, classId, limit + 1, after);
+        const rows = await repository.gradebook(sql, classId, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map(releasedGradeItem),
@@ -2698,13 +2691,13 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.guardianGradebook(
           sql,
           learnerId,
           classId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.id);

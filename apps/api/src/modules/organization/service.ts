@@ -14,21 +14,8 @@ import {
   createInvitationCode,
   digestInvitationCode,
 } from '../../foundation/native-access.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import * as repository from './repository.js';
-
-function pageQuery(query: { limit?: number; cursor?: string }) {
-  return {
-    limit: limitOf(query.limit) + 1,
-    after: query.cursor ? decodeCursor(query.cursor) : null,
-    pageLimit: limitOf(query.limit),
-  };
-}
 
 function assertOrganization(
   header: string | undefined,
@@ -79,7 +66,7 @@ export function createOrganizationService(
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -88,10 +75,10 @@ export function createOrganizationService(
           requireCommandAttribution(principal);
           const rows = await repository.listOrganizations(
             sql,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
           );
-          const page = pageOf(rows.rows, paging.pageLimit, (row) => row.id);
+          const page = pageOf(rows.rows, paging.limit, (row) => row.id);
           return {
             items: page.items.map((row) => ({
               id: row.id,
@@ -171,7 +158,7 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       assertOrganization(header, organizationId);
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -181,10 +168,10 @@ export function createOrganizationService(
           const rows = await repository.listOperations(
             sql,
             organizationId,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
           );
-          const page = pageOf(rows.rows, paging.pageLimit, (row) => row.id);
+          const page = pageOf(rows.rows, paging.limit, (row) => row.id);
           return {
             items: page.items.map((row) => ({
               id: row.id,
@@ -397,7 +384,7 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       assertOrganization(header, organizationId);
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -407,10 +394,10 @@ export function createOrganizationService(
           const rows = await repository.listSites(
             sql,
             organizationId,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
           );
-          const page = pageOf(rows.rows, paging.pageLimit, (row) => row.id);
+          const page = pageOf(rows.rows, paging.limit, (row) => row.id);
           return {
             items: page.items.map((row) => ({
               id: row.id,
@@ -553,7 +540,7 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       assertOrganization(header, organizationId);
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -563,12 +550,12 @@ export function createOrganizationService(
           const rows = await repository.listStaffInvitations(
             sql,
             organizationId,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
           );
           const page = pageOf(
             rows.rows,
-            paging.pageLimit,
+            paging.fetchLimit,
             (row) => row.invitation_id,
           );
           return {
@@ -808,7 +795,7 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -818,14 +805,14 @@ export function createOrganizationService(
           const rows = await repository.listPeople(
             sql,
             organizationId,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
             query.roleCode ?? null,
             query.name ?? null,
           );
           const page = pageOf(
             rows.rows,
-            paging.pageLimit,
+            paging.fetchLimit,
             (row) => row.assignment_id,
           );
           return {
@@ -853,7 +840,7 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       assertOrganization(header, organizationId);
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -863,12 +850,12 @@ export function createOrganizationService(
           const rows = await repository.listRoleAssignments(
             sql,
             organizationId,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
           );
           const page = pageOf(
             rows.rows,
-            paging.pageLimit,
+            paging.fetchLimit,
             (row) => row.assignment_id,
           );
           return {
@@ -1008,7 +995,7 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       assertOrganization(header, organizationId);
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1018,10 +1005,10 @@ export function createOrganizationService(
           const rows = await repository.listAffiliations(
             sql,
             organizationId,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
           );
-          const page = pageOf(rows.rows, paging.pageLimit, (row) => row.id);
+          const page = pageOf(rows.rows, paging.limit, (row) => row.id);
           return {
             items: page.items.map((row) => affiliation(row)),
             nextCursor: page.nextCursor,
@@ -1125,7 +1112,7 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string; tagId?: string },
     ) {
       assertOrganization(header, organizationId);
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1136,12 +1123,12 @@ export function createOrganizationService(
             sql,
             organizationId,
             query.tagId ?? null,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
           );
           const page = pageOf(
             rows.rows,
-            paging.pageLimit,
+            paging.fetchLimit,
             (row) => row.entity_ref_id,
           );
           return {
@@ -1190,7 +1177,7 @@ export function createOrganizationService(
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1199,10 +1186,10 @@ export function createOrganizationService(
           requireCommandAttribution(principal);
           const rows = await repository.listChannelChoices(
             sql,
-            paging.limit,
+            paging.fetchLimit,
             paging.after,
           );
-          const page = pageOf(rows.rows, paging.pageLimit, (row) => row.id);
+          const page = pageOf(rows.rows, paging.limit, (row) => row.id);
           return {
             items: page.items.map((row) => ({
               id: row.id,
@@ -1420,16 +1407,16 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       assertOrganization(header, organizationId);
-      const paging = pageQuery(query);
+      const paging = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.listPersonOperationProfiles(
           sql,
           organizationId,
           operationId,
-          paging.limit,
+          paging.fetchLimit,
           paging.after,
         );
-        const page = pageOf(rows.rows, paging.pageLimit, (row) => row.id);
+        const page = pageOf(rows.rows, paging.limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
             id: row.id,

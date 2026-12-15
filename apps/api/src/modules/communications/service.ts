@@ -6,12 +6,7 @@ import {
   withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 /**
@@ -22,12 +17,11 @@ import * as repository from './repository.js';
 export function createCommunicationsService(database: Database) {
   return {
     list(credential: string, query: { limit?: number; cursor?: string }) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const result = await repository.listNotifications(
           sql,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(result.rows, limit, (row) => row.id);
@@ -68,8 +62,7 @@ export function createCommunicationsService(database: Database) {
       organizationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -79,7 +72,7 @@ export function createCommunicationsService(database: Database) {
           const result = await repository.listCampaigns(
             sql,
             organizationId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.id);

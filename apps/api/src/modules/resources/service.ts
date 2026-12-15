@@ -12,12 +12,7 @@ import {
   requireMutationReceipt,
   requireVisibleResult,
 } from '../../foundation/errors.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   openResourceAccess,
@@ -231,8 +226,7 @@ export function createResourceService(
         cursor?: string;
       },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -243,7 +237,7 @@ export function createResourceService(
             sql,
             context,
             query.direction,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.grant_id);

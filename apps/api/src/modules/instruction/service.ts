@@ -12,12 +12,7 @@ import {
   siteInWorkspace,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 function classItem(row: repository.ClassRow) {
@@ -906,7 +901,7 @@ export function createInstructionService(database: Database) {
       path: { operationId: string; siteId: string },
       query: { date: string; limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -931,8 +926,8 @@ export function createInstructionService(database: Database) {
             path.operationId,
             path.siteId,
             query.date,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.participant_id);
           return {
@@ -965,7 +960,7 @@ export function createInstructionService(database: Database) {
       occurrenceId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -982,8 +977,8 @@ export function createInstructionService(database: Database) {
           const rows = await repository.sessionAttendanceHistory(
             sql,
             occurrenceId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
             principal.grantKind === 'self'
               ? null
               : principal.representedPersonId,
@@ -1111,8 +1106,7 @@ export function createInstructionService(database: Database) {
       );
     },
     teaching(credential: string, query: { limit?: number; cursor?: string }) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1154,8 +1148,7 @@ export function createInstructionService(database: Database) {
       occurrenceId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1170,7 +1163,7 @@ export function createInstructionService(database: Database) {
           const rows = await repository.sessionParticipants(
             sql,
             occurrenceId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.participant_id);
@@ -1191,8 +1184,7 @@ export function createInstructionService(database: Database) {
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1243,10 +1235,9 @@ export function createInstructionService(database: Database) {
       );
     },
     learning(credential: string, query: { limit?: number; cursor?: string }) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.learningClasses(sql, limit + 1, after);
+        const rows = await repository.learningClasses(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
         return {
           items: page.items.map((row) => classItem(row)),
@@ -1259,15 +1250,14 @@ export function createInstructionService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
           await requireTeacherWorkspace(sql, principal, classId);
-          const rows = await repository.roster(sql, classId, limit + 1, after);
+          const rows = await repository.roster(sql, classId, fetchLimit, after);
           const page = pageOf(rows.rows, limit, (item) => item.id);
           return {
             items: page.items.map((item) => ({
@@ -1288,8 +1278,7 @@ export function createInstructionService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1306,7 +1295,7 @@ export function createInstructionService(database: Database) {
           const rows = await repository.schedule(
             sql,
             classId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (item) => item.id);
@@ -1330,8 +1319,7 @@ export function createInstructionService(database: Database) {
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,

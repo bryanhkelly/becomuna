@@ -347,6 +347,20 @@ export function instant(value: unknown): string | null {
   throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
 }
 
+/** Parse a required instant from request input with field-scoped validation. */
+export function parseInstant(value: string, field: string): Date {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'The request could not be validated.',
+      { fields: { [field]: ['must be an instant'] } },
+    );
+  }
+  return date;
+}
+
 export function recordSchemaOf<T extends Record<string, object>>(
   properties: T,
 ) {
@@ -360,8 +374,10 @@ export function recordSchemaOf<T extends Record<string, object>>(
 
 /** Decode the canonical cursor and bound the requested collection page. */
 export function pageInput(query: { limit?: number; cursor?: string }) {
+  const limit = limitOf(query.limit);
   return {
-    limit: limitOf(query.limit),
+    limit,
+    fetchLimit: limit + 1,
     after: query.cursor ? decodeCursor(query.cursor) : null,
   };
 }
