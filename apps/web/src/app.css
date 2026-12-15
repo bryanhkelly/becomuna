@@ -169,44 +169,6 @@
   overflow-wrap: anywhere;
 }
 
-.classroom-display-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 0.75rem;
-}
-
-.classroom-display-stage {
-  min-height: 70vh;
-  padding: clamp(1.25rem, 5vw, 4rem);
-  overflow: auto;
-}
-
-.classroom-display-pairing {
-  margin-top: clamp(2rem, 6vw, 4rem);
-  text-align: center;
-}
-
-.classroom-presentation-title {
-  margin-bottom: 0.75rem;
-}
-
-.classroom-activity-body {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.classroom-video {
-  width: 100%;
-}
-
-.classroom-video-console {
-  max-height: 70vh;
-}
-
-.classroom-video-presentation {
-  max-height: min(85vh, 56rem);
-}
-
 @media (max-width: 768px) {
   .dashboard-grid,
   .learner-layout {

@@ -2,14 +2,14 @@
 
 ## Meaningful changes
 
-Recovered the tested requirement graph and stage evaluation foundation from draft [PR #152](https://github.com/bryanhkelly/becomuna/pull/152) into main-bound work: `requirement-adoption.ts`, `requirement-stage.ts`, and unit tests covering PAP-01 validation and stage gating (PAP-03 submission and PAP-09 finding boundaries). Added disposable-database integration coverage for admission lifecycle commands registered with migrations **0077** and **0078** on the manifest (`admission-application-lifecycle.test.ts`).
+Recovered the tested requirement graph and stage evaluation foundation from draft [PR #152](https://github.com/bryanhkelly/becomuna/pull/152) into main-bound work: `requirement-adoption.ts`, `requirement-stage.ts`, and unit tests covering PAP-01 validation and stage gating (PAP-03 submission and PAP-09 finding boundaries). Added disposable-database integration coverage for admission lifecycle commands registered with migrations **0077** and **0078** on the manifest (`apps/api/tests/integration/programs-enrollment.test.ts`, WS-02 `api_foundation_seed` harness per [FIXTURE-MANIFEST](../../../api/foundation/FIXTURE-MANIFEST.md)).
 
 WS-00 coordination: PAP preserves frozen **0077-admission-offer-integrity** and **0078-admission-application-lifecycle** artifacts on main; does not modify **0076** or compete with WS-LAUNCH-STUDIO template installation correction. Primary ledger application remains blocked until shared sequence verification and explicit owner authorization.
 
 ## Verification
 
 - `npm run test -w @becomuna/api` (requirement adoption and stage unit tests)
-- `BECOMUNA_DISPOSABLE=1` integration: `admission-application-lifecycle.test.ts`
+- `BECOMUNA_DISPOSABLE=1` integration: `programs-enrollment.test.ts` (full manifest migrate + canonical foundation seed)
 - `npm run docs:check` after log and work spec updates
 
 Record exact commit SHA and CI run URLs in the integration PR.

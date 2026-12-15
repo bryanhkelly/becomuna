@@ -94,7 +94,13 @@ function ClassroomDisplay({
 
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <div className="classroom-display-toolbar">
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          marginBottom: '0.75rem',
+        }}
+      >
         <Button
           type="button"
           variant="secondary"
@@ -111,11 +117,15 @@ function ClassroomDisplay({
       <section
         ref={displayRef}
         aria-label="Classroom presentation"
-        className="classroom-display-stage"
+        style={{
+          minHeight: '70vh',
+          padding: 'clamp(1.25rem, 5vw, 4rem)',
+          overflow: 'auto',
+        }}
       >
         {error || (!loading && !state) ? (
           <div>
-            <p>
+            <p style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
               {pairingToken
                 ? 'Classroom display unavailable. Check the pairing code or ask the facilitator for a new presentation link.'
                 : 'Classroom display unavailable. Sign in as the facilitator or open the presentation link from the console.'}
@@ -125,9 +135,13 @@ function ClassroomDisplay({
             </Button>
           </div>
         ) : loading && !state ? (
-          <p>Checking classroom…</p>
+          <p style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
+            Checking classroom…
+          </p>
         ) : state?.state !== 'running' ? (
-          <h2>This instructional session has ended.</h2>
+          <h2 style={{ fontSize: 'clamp(1.5rem, 4vw, 2.75rem)' }}>
+            This instructional session has ended.
+          </h2>
         ) : (
           <ClassroomPresentationContent
             state={state}
@@ -136,10 +150,17 @@ function ClassroomDisplay({
           />
         )}
         {showPairing && pairingCode && (
-          <div className="classroom-display-pairing">
-            <h3>Join on your device</h3>
+          <div
+            style={{
+              marginTop: 'clamp(2rem, 6vw, 4rem)',
+              textAlign: 'center',
+            }}
+          >
+            <h3 style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
+              Join on your device
+            </h3>
             <ClassroomJoinQr code={pairing.code} />
-            <p>
+            <p style={{ fontSize: 'clamp(1rem, 2vw, 1.35rem)' }}>
               Scan to join Classroom Connect. Ask the facilitator for a new code
               if pairing expires.
             </p>

@@ -5,8 +5,8 @@ import {
   Panel,
   QueryState,
 } from '@becomuna/brentwood';
-import { useRef, useState } from 'react';
-import { unwrap } from '../lib/api.js';
+import { useMemo, useRef, useState } from 'react';
+import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -26,8 +26,9 @@ export function ClassroomRehearsalPanel({
   occurrenceId: string;
   enabled: boolean;
 }) {
-  const { client } = useApiContext();
+  const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [previewAssetId, setPreviewAssetId] = useState<string>();
   const [previewError, setPreviewError] = useState('');
