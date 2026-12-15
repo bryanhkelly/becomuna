@@ -11,7 +11,11 @@ import {
   requireResourceInWorkspace,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireFound,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { requireCleanObject, type FileScanner } from './quarantine.js';
 import type { FileStorage, StoredObject } from './storage.js';
@@ -231,16 +235,18 @@ export function createFileUploadService(
     return withPrincipal(database, credential, true, async (sql, principal) => {
       requireCommandAttribution(principal);
       requireWorkspaceSelection(principal);
-      const scope = (
-        await sql.query<{
-          organization_id: string;
-          operation_id: string;
-          site_id: string | null;
-        }>(
-          "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
-          [occurrenceId],
-        )
-      ).rows[0];
+      const scope = requireVisibleResult(
+        (
+          await sql.query<{
+            organization_id: string;
+            operation_id: string;
+            site_id: string | null;
+          }>(
+            "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
+            [occurrenceId],
+          )
+        ).rows,
+      );
       requireResourceInWorkspace(principal, scope);
       const allowed = (
         await sql.query<{ allowed: boolean }>(
@@ -522,10 +528,7 @@ export function createFileUploadService(
           })),
         };
       }
-      const row = rows.find((item) => item.asset_id === assetId);
-      if (!row) {
-        throw new ApiError(404, 'not_found', 'The resource was not found.');
-      }
+      const row = requireFound(rows.find((item) => item.asset_id === assetId));
       const url = requireStorage().createDownload(
         {
           organizationId: row.organization_id,
@@ -590,16 +593,18 @@ export function createFileUploadService(
         async (sql, principal) => {
           requireCommandAttribution(principal);
           requireWorkspaceSelection(principal);
-          const scope = (
-            await sql.query<{
-              organization_id: string;
-              operation_id: string;
-              site_id: string | null;
-            }>(
-              "SELECT * FROM becomuna_auth.instruction_resource_scope('run',$1)",
-              [runId],
-            )
-          ).rows[0];
+          const scope = requireVisibleResult(
+            (
+              await sql.query<{
+                organization_id: string;
+                operation_id: string;
+                site_id: string | null;
+              }>(
+                "SELECT * FROM becomuna_auth.instruction_resource_scope('run',$1)",
+                [runId],
+              )
+            ).rows,
+          );
           requireResourceInWorkspace(principal, scope);
           const result = await sql.query<{
             asset_id: string;

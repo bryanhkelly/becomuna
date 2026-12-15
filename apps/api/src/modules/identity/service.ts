@@ -1,5 +1,10 @@
 import type { Database, Sql } from '../../foundation/database.js';
-import { ApiError, requireMutationResult, requireVisibleResult, requireSingleMutationRow } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationResult,
+  requireSingleMutationRow,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import {
   createSessionCredential,
   deterministicId,
@@ -289,7 +294,7 @@ export function createIdentityService(
             identityId: newId(),
             credentialHash,
           });
-          if (!accepted.rows[0]) throw invalidNativeCredentials();
+          requireMutationResult(accepted.rows, invalidNativeCredentials());
           return openSessionOnSql(sql, {
             issuer: NATIVE_ISSUER,
             subject: email,

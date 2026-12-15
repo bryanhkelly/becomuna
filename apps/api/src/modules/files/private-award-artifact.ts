@@ -7,7 +7,7 @@ import {
   type Principal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import {
   escapeDocumentText,
   type DocumentContent,
@@ -265,14 +265,14 @@ export function createPrivateAwardArtifactService(
          WHERE status='current' AND award_kind IN ('completion_certificate','digital_badge')`,
           [issuerId, issuanceId, principal.representedPersonId, args[5]],
         );
-        const row = result.rows[0];
-        if (!row)
-          throw new ApiError(
+        return requireVisibleResult(
+          result.rows,
+          new ApiError(
             404,
             'not_found',
             'The current credential was not found.',
-          );
-        return row;
+          ),
+        );
       },
     );
   }

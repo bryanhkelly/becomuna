@@ -220,18 +220,35 @@ export function requireMutationRowSet<T, E>(
   }
 }
 
-export function requireVisibleResult<T>(rows: T[]): T {
+export function requireVisibleResult<T>(rows: T[], failure?: ApiError): T {
   const row = rows[0];
   if (!row) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
+    throw (
+      failure ??
+      new ApiError(404, 'not_found', 'The resource was not found.')
+    );
   }
   return row;
 }
 
-export function requireMutationResult<T>(rows: T[]): T {
+export function requireMutationResult<T>(rows: T[], failure?: ApiError): T {
   const row = rows[0];
   if (!row) {
-    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+    throw (
+      failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
   }
   return row;
+}
+
+/** Require an optional value resolved from a collection or lookup. */
+export function requireFound<T>(value: T | undefined, failure?: ApiError): T {
+  if (value === undefined) {
+    throw (
+      failure ??
+      new ApiError(404, 'not_found', 'The resource was not found.')
+    );
+  }
+  return value;
 }
