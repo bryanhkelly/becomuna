@@ -1,4 +1,4 @@
-import { withSessionPrincipal } from '../../foundation/context.js';
+import { withAttributedPrincipal } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { sha256 } from '../../foundation/semantic-identity.js';
@@ -111,7 +111,7 @@ export function resolvePrivateLaunchSource(
     selection: LaunchSourceSelection;
   },
 ) {
-  return withSessionPrincipal(
+  return withAttributedPrincipal(
     database,
     credential,
     true,

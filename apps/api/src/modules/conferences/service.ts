@@ -2,7 +2,8 @@ import type { Database } from '../../foundation/database.js';
 import {
   requireOperationWorkspace as requireOperation,
   withAttributedPrincipal,
-  withSessionPrincipal,
+  withSessionSql,
+  withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import { requireMutationReceipt as requireReceipt } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -259,7 +260,7 @@ export function createConferenceService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withSessionPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,

@@ -148,6 +148,21 @@ export function example(database: Database, credential: string) {
   assert.match(result[0], /withAttributedPrincipal/);
 });
 
+test('modules must not import requireCommandAttribution outside scope helpers', () => {
+  const path = '/apps/api/src/modules/example/service.ts';
+  const source = `import { requireCommandAttribution } from '../../foundation/context.js';\nexport const x = requireCommandAttribution;\n`;
+  const result = problems(path, source);
+  assert.equal(result.length, 1);
+  assert.match(result[0], /must not import requireCommandAttribution/);
+});
+
+test('safeguarding scope helper may import requireCommandAttribution', () => {
+  const path =
+    '/apps/api/src/modules/sis/safeguarding-intake-service.ts';
+  const source = `import { requireCommandAttribution } from '../../foundation/context.js';\nexport const x = requireCommandAttribution;\n`;
+  assert.deepEqual(problems(path, source), []);
+});
+
 test('modules must not import withPrincipal from foundation context', () => {
   const path = '/apps/api/src/modules/example/service.ts';
   const source = `import { withPrincipal } from '../../foundation/context.js';\nexport const x = withPrincipal;\n`;

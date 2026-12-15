@@ -1,5 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
-import { withSessionPrincipal, type Principal } from '../../foundation/context.js';
+import {
+  withAttributedPrincipal,
+  type Principal,
+} from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { pageOf, pageInput } from '../../foundation/http.js';
@@ -244,7 +247,7 @@ export function createLaunchWorkspaceService(database: Database) {
     scope: S,
     work: (sql: Sql) => Promise<T>,
   ) {
-    return withSessionPrincipal(database, credential, true, (sql, principal) => {
+    return withAttributedPrincipal(database, credential, true, (sql, principal) => {
       requireLaunchScope(principal, scope);
       return work(sql);
     });
@@ -259,7 +262,7 @@ export function createLaunchWorkspaceService(database: Database) {
       identify: (kind: string, ...parts: string[]) => string,
     ) => Promise<T>,
   ) {
-    return withSessionPrincipal(
+    return withAttributedPrincipal(
       database,
       credential,
       false,

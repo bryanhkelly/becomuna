@@ -2,6 +2,7 @@ import {
   requireOperationWorkspace as requireOperation,
   withAttributedPrincipal,
   withSessionPrincipal,
+  withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import type { Principal } from '../../foundation/context.js';
@@ -363,7 +364,7 @@ export function createSisService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withSessionPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,
@@ -995,7 +996,7 @@ export function createSisService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withSessionPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,
@@ -1423,7 +1424,7 @@ export function createSisService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withSessionPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,
@@ -1477,7 +1478,7 @@ export function createSisService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withSessionPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,
@@ -1708,7 +1709,7 @@ export function createSisService(database: Database) {
       operationId: string,
       personId: string,
     ) {
-      return withSessionPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,

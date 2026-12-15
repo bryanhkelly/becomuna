@@ -373,6 +373,14 @@ export function architectureViolations(filePath, text) {
           `${filePath} must not import withPrincipal; use withSessionSql, withSessionPrincipal, withAttributedPrincipal, or withWorkspacePrincipal`,
         );
       }
+      if (
+        name === 'requireCommandAttribution' &&
+        !filePath.endsWith('/sis/safeguarding-intake-service.ts')
+      ) {
+        problems.push(
+          `${filePath} must not import requireCommandAttribution; keep attribution inside exported scope helpers or use withAttributedPrincipal`,
+        );
+      }
     }
   }
   for (const specifier of specifiers) {
