@@ -141,7 +141,9 @@ function projectOrder(row: repository.OrderRow) {
   };
 }
 
-function projectPurchaseReadback(row: repository.CurriculumPurchaseReadbackRow) {
+function projectPurchaseReadback(
+  row: repository.CurriculumPurchaseReadbackRow,
+) {
   return {
     orderId: row.order_id,
     createdAt: instant(row.created_at),
@@ -165,10 +167,15 @@ function projectPurchaseReadback(row: repository.CurriculumPurchaseReadbackRow) 
     invoiceLineId: row.invoice_line_id,
     invoiceState: row.invoice_state,
     invoiceLineState: row.invoice_line_state,
-    grossAllocated: row.gross_allocated === null ? null : numericText(row.gross_allocated),
+    grossAllocated:
+      row.gross_allocated === null ? null : numericText(row.gross_allocated),
     refunded: row.refunded === null ? null : numericText(row.refunded),
-    netAllocated: row.net_allocated === null ? null : numericText(row.net_allocated),
-    invoiceOutstanding: row.invoice_outstanding === null ? null : numericText(row.invoice_outstanding),
+    netAllocated:
+      row.net_allocated === null ? null : numericText(row.net_allocated),
+    invoiceOutstanding:
+      row.invoice_outstanding === null
+        ? null
+        : numericText(row.invoice_outstanding),
     fulfillmentId: row.fulfillment_id,
     fulfillmentState: row.fulfillment_state,
     licenseId: row.license_id,

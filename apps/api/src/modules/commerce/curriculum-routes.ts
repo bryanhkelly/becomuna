@@ -277,7 +277,10 @@ export function registerCurriculumPurchaseReadbackRoutes(
         security: [{ bearerAuth: [] }],
         params: recordSchemaOf({ organizationId: uuidSchema }),
         querystring: pageQuerySchema,
-        response: { 200: collectionSchemaOf(purchaseReadbackSchema), ...errors },
+        response: {
+          200: collectionSchemaOf(purchaseReadbackSchema),
+          ...errors,
+        },
       },
     },
     async (request, reply) => {
