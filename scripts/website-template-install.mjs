@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+import process from 'node:process';
 import { resolve } from 'node:path';
 import { validateTemplateRelease } from '../packages/website-renderer/release.mjs';
 
 const [directoryArg, manifestSha256, sourceRevision] = process.argv.slice(2);
 if (!directoryArg || !manifestSha256 || !sourceRevision) {
-  console.error(
-    'usage: website-template-install.mjs <release-directory> <manifest-sha256> <source-revision>',
+  process.stderr.write(
+    'usage: website-template-install.mjs <release-directory> <manifest-sha256> <source-revision>\n',
   );
   process.exit(1);
 }

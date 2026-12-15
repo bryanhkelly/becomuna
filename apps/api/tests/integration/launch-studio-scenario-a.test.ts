@@ -543,7 +543,7 @@ void test(
       );
       assert.equal(history.response.status, 200);
       const ids = (history.data?.items ?? []).map((item) => item.id);
-      assert.ok(ids.includes(publicationId!));
+      assert.ok(publicationId && ids.includes(publicationId));
       assert.ok(ids.includes(publication2.data?.id ?? ''));
       const live = await manager.GET('/api/v1/public/websites/{hostname}', {
         params: { path: { hostname: HOSTNAME } },

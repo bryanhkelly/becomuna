@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0076-website-template-release-install'
       AND model_sha256='be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a'
-      AND schema_sha256='9e35cacc62bb7f8af632ba496391b414b12cbdc69f1964384ec4eb2112399ea9'
+      AND schema_sha256='74472a7f331e4fc22e06323f8c0ccd8023187072073ff69cd4f830211b42dfa0'
   ) THEN
     RAISE EXCEPTION '0077-admission-offer-integrity requires the frozen 0076-website-template-release-install ledger row';
   END IF;

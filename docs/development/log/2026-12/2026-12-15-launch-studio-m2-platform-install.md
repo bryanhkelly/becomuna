@@ -9,7 +9,7 @@
 - Corrected forward migration **0076** before primary apply: `ws06_register_installed_template_pack` now requires `install_website_template_release` (granted to `platform_operator` in the same migration) instead of `require_manager(organization)`.
 - Platform audit events use the Becomuna Platform `entity_refs` scope (foundation disposable fallback when that org is absent).
 - Recovered PR #166 install implementation on a **platform** route: `POST /api/v1/platform/website-template-releases`, with `validateTemplateReleasePayload` proving full manifest membership server-side.
-- Preserved manifest entries **0077** and **0078** unchanged; updated only 0076 artifact checksum in `manifest.json`.
+- Preserved forward artifacts **0077** and **0078** unchanged; updated 0076 artifact checksum in `manifest.json` and the **0077** migration wrapper ledger pin for the corrected 0076 history row.
 
 ## Verification
 
