@@ -1,5 +1,6 @@
 import type { Database } from '../../foundation/database.js';
 import {
+  optionalWorkerRow,
   requireWorkerEqual,
   requireWorkerTrue,
 } from '../../foundation/errors.js';
@@ -30,7 +31,7 @@ export function createGenerationDispatchRepository(
           'SELECT * FROM becomuna_auth.claim_generation_execution($1,$2)',
           [operationKey, requestDigest],
         );
-        const row = result.rows[0];
+        const row = optionalWorkerRow(result.rows);
         if (!row) return null;
         const reservedMicros = Number(row.reserved_micros);
         const invalidClaim = 'Invalid generation claim';
@@ -83,7 +84,7 @@ async function record(
       ],
     );
     requireWorkerTrue(
-      result.rows[0]?.recorded,
+      workerRecorded(result.rows[0]?.recorded),
       'Generation receipt not recorded',
     );
   });

@@ -4,6 +4,7 @@ import {
   requireMutationResult,
   requireSingleMutationRow,
   requireVisibleResult,
+  workerRecorded,
 } from '../../foundation/errors.js';
 import {
   createSessionCredential,
@@ -186,7 +187,7 @@ export function createIdentityService(
           limit: NATIVE_ATTEMPT_LIMIT,
           windowSeconds: NATIVE_ATTEMPT_WINDOW_SECONDS,
         });
-        if (!claimed.rows[0]?.allowed) return false;
+        if (!workerRecorded(claimed.rows[0]?.allowed)) return false;
       }
       return true;
     });

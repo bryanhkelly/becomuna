@@ -1,10 +1,10 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
-  requireOrganizationCommand,
   requireResourceInWorkspace,
   requireWorkspaceSelection,
   withOrganizationCommand,
+  withOrganizationLevelPrincipal,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -1142,12 +1142,12 @@ export function createLaunchService(
       organizationId: string,
       body: repository.ManagedGoLinkInput & { idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withOrganizationLevelPrincipal(
         database,
         credential,
+        organizationId,
         false,
         async (sql, principal) => {
-          const command = requireOrganizationCommand(principal, organizationId);
           const id = deterministicId([
             'managed-go-link',
             principal.actorPersonId,
@@ -1158,7 +1158,11 @@ export function createLaunchService(
             (
               await repository.createManagedGoLink(
                 sql,
-                command,
+                {
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                  organizationId,
+                },
                 id,
                 body,
               )
@@ -1173,12 +1177,12 @@ export function createLaunchService(
       id: string,
       action: 'pause' | 'resume' | 'revoke',
     ) {
-      return withPrincipal(
+      return withOrganizationCommand(
         database,
         credential,
+        organizationId,
         false,
-        async (sql, principal) => {
-          const command = requireOrganizationCommand(principal, organizationId);
+        async (sql, command) => {
           const row = one(
             (
               await repository.transitionManagedGoLink(

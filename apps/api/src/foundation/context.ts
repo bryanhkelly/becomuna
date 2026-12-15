@@ -619,6 +619,18 @@ export function withOrganizationLevelPrincipal<T>(
   );
 }
 
+/** Organization-wide work that also requires manage_organization capability. */
+export function requireManageOrganizationCommand(
+  principal: Principal,
+  organizationId: string,
+): OrganizationCommand {
+  const command = requireOrganizationCommand(principal, organizationId);
+  if (!principal.workspace.capabilities.includes('manage_organization')) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  return command;
+}
+
 /** Organization-wide reads and commands with attribution enforced up front. */
 export function withOrganizationCommand<T>(
   database: Database,
@@ -635,6 +647,48 @@ export function withOrganizationCommand<T>(
     async (sql, principal) =>
       work(sql, requireOrganizationCommand(principal, organizationId)),
     organizationId,
+    isolation,
+  );
+}
+
+/** Organization-wide work with manage_organization enforced up front. */
+export function withManageOrganizationCommand<T>(
+  database: Database,
+  credential: string,
+  organizationId: string,
+  readOnly: boolean,
+  work: (sql: Sql, command: OrganizationCommand) => Promise<T>,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) =>
+      work(sql, requireManageOrganizationCommand(principal, organizationId)),
+    organizationId,
+    isolation,
+  );
+}
+
+/** Organization-wide work needing the full principal and manage_organization. */
+export function withManageOrganizationPrincipal<T>(
+  database: Database,
+  credential: string,
+  organizationId: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withOrganizationLevelPrincipal(
+    database,
+    credential,
+    organizationId,
+    readOnly,
+    async (sql, principal) => {
+      requireManageOrganizationCommand(principal, organizationId);
+      return work(sql, principal);
+    },
     isolation,
   );
 }
