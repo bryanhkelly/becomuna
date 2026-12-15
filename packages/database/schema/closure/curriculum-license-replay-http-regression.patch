@@ -1,0 +1,97 @@
+diff --git a/apps/api/tests/integration/phase02-closure.test.ts b/apps/api/tests/integration/phase02-closure.test.ts
+--- a/apps/api/tests/integration/phase02-closure.test.ts
++++ b/apps/api/tests/integration/phase02-closure.test.ts
+@@ -439,26 +439,80 @@ void test(
+         'approved|received|150.000000',
+       );
+ 
+-      const license = await client.POST('/api/v1/content-licenses', {
+-        body: {
+-          courseVersionId: IDS.courseVersion,
+-          licenseeId: IDS.harbor,
+-          validFrom: new Date(Date.now() - 60_000).toISOString(),
++      const licenseBody = {
++        courseVersionId: IDS.courseVersion,
++        licenseeId: IDS.harbor,
++        validFrom: new Date(Date.now() - 60_000).toISOString(),
++        validTo: new Date(
++          Date.now() + 90 * 24 * 60 * 60 * 1000,
++        ).toISOString(),
++        idempotencyKey: 'phase02-content-license',
++      };
++      const [license, concurrentReplay] = await Promise.all([
++        client.POST('/api/v1/content-licenses', { body: licenseBody }),
++        client.POST('/api/v1/content-licenses', { body: licenseBody }),
++      ]);
++      assert.equal(license.response.status, 200);
++      assert.equal(concurrentReplay.response.status, 200);
++      assert.equal(value(license.data, 'status'), 'active');
++      const licenseId = value(license.data, 'licenseId');
++      assert.equal(value(concurrentReplay.data, 'licenseId'), licenseId);
++      const licenseBefore = psql(
++        DATABASE,
++        `SELECT status || '|' || course_version_id::text || '|' ||
++                licensee_id::text || '|' || extract(epoch FROM valid_from)::text ||
++                '|' || extract(epoch FROM valid_to)::text
++         FROM content_licenses WHERE id='${licenseId}'`,
++      ).trim();
++      assert.ok(licenseBefore.startsWith('active|'));
++
++      const replay = await client.POST('/api/v1/content-licenses', {
++        body: licenseBody,
++      });
++      assert.equal(replay.response.status, 200);
++      assert.equal(value(replay.data, 'licenseId'), licenseId);
++
++      // A license's validity interval is part of its commercial intent.
++      // Reusing a command key must not silently acknowledge different rights.
++      for (const changed of [
++        {
++          ...licenseBody,
++          validFrom: new Date(
++            Date.parse(licenseBody.validFrom) + 1_000,
++          ).toISOString(),
++        },
++        {
++          ...licenseBody,
+           validTo: new Date(
+-            Date.now() + 90 * 24 * 60 * 60 * 1000,
++            Date.parse(licenseBody.validTo) + 86_400_000,
+           ).toISOString(),
+-          idempotencyKey: 'phase02-content-license',
+         },
+-      });
+-      assert.equal(license.response.status, 200);
+-      assert.equal(value(license.data, 'status'), 'active');
++        { ...licenseBody, validTo: null },
++      ]) {
++        const conflict = await client.POST('/api/v1/content-licenses', {
++          body: changed,
++        });
++        assert.equal(conflict.response.status, 409);
++      }
++
++      assert.equal(
++        psql(
++          DATABASE,
++          `SELECT status || '|' || course_version_id::text || '|' ||
++                  licensee_id::text || '|' || extract(epoch FROM valid_from)::text ||
++                  '|' || extract(epoch FROM valid_to)::text
++           FROM content_licenses WHERE id='${licenseId}'`,
++        ).trim(),
++        licenseBefore,
++      );
+       assert.equal(
+         psql(
+           DATABASE,
+-          `SELECT status FROM content_licenses
+-           WHERE id='${value(license.data, 'licenseId')}'`,
++          `SELECT count(*) FROM content_licenses
++           WHERE course_version_id='${IDS.courseVersion}'
++             AND licensee_id='${IDS.harbor}'`,
+         ).trim(),
+-        'active',
++        '1',
+       );
+ 
+       await signIn('identity-token-staff-a');

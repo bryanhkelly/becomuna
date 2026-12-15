@@ -368,6 +368,16 @@
           "type": "uuid",
           "nullable": false,
           "references": "persons.id"
+        },
+        {
+          "name": "role_assignment_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "unique": [
@@ -379,10 +389,11 @@
       "index_candidates": [
         "email",
         "account_id",
-        "expires_at"
+        "expires_at",
+        "role_assignment_id"
       ],
-      "verbs": "Issue through authorized administrator; accept once; expire or revoke",
-      "history": "Invitation acceptance and expiration are retained as account-access evidence",
+      "verbs": "Issue through authorized administrator; accept once; expire, withdraw or revoke",
+      "history": "Invitation acceptance, withdrawal and expiration are retained as account-access evidence",
       "security": "Token digest only; issued and accepted through narrow authentication commands",
       "structured_constraints": [
         {
@@ -394,6 +405,24 @@
           "name": "native_access_invitations_outcome",
           "kind": "check",
           "expression": "accepted_at IS NULL OR revoked_at IS NULL"
+        },
+        {
+          "name": "native_access_invitations_role_assignment_person_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "role_assignment_id",
+            "person_id"
+          ],
+          "target_table": "role_assignments",
+          "target_columns": [
+            "id",
+            "person_id"
+          ]
+        },
+        {
+          "name": "native_access_invitations_withdrawal",
+          "kind": "check",
+          "expression": "withdrawn_at IS NULL OR withdrawn_at = revoked_at"
         }
       ]
     },
@@ -4153,6 +4182,34 @@
             "expired",
             "terminated"
           ]
+        },
+        {
+          "name": "curriculum_proposed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_accepted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_accepted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_listing_withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_listing_withdrawn_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
         }
       ],
       "constraints": [
@@ -4176,6 +4233,16 @@
           "name": "distribution_agreements_positive_validity",
           "kind": "check",
           "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "curriculum_agreement_acceptance_complete",
+          "kind": "check",
+          "expression": "(curriculum_accepted_by IS NULL) = (curriculum_accepted_at IS NULL)\n    AND (curriculum_accepted_by IS NULL OR curriculum_proposed_by IS NOT NULL)\n    AND (curriculum_proposed_by IS NULL OR\n      ((state='draft' AND curriculum_accepted_by IS NULL)\n       OR (state='active' AND curriculum_accepted_by IS NOT NULL)\n       OR state IN ('expired','terminated')))\n    AND (curriculum_accepted_at IS NULL OR curriculum_accepted_at>=created_at)"
+        },
+        {
+          "name": "curriculum_listing_withdrawal_complete",
+          "kind": "check",
+          "expression": "(curriculum_listing_withdrawn_at IS NULL) = (curriculum_listing_withdrawn_by IS NULL)\n    AND (curriculum_listing_withdrawn_at IS NULL OR\n      (curriculum_proposed_by IS NOT NULL AND curriculum_accepted_at IS NOT NULL\n       AND curriculum_listing_withdrawn_at>=curriculum_accepted_at))"
         }
       ]
     },
@@ -10439,7 +10506,7 @@
     },
     "calendars": {
       "domain": "04 SIS and operations",
-      "meaning": "Shared scheduling context",
+      "meaning": "Shared or explicitly person-owned scheduling context",
       "columns": [
         {
           "name": "id",
@@ -10468,15 +10535,35 @@
           "name": "timezone",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "owner_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "At most one personal calendar per operation and owner."
+      ],
       "index_candidates": [
-        "operation_id"
+        "operation_id",
+        "owner_person_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "calendars_personal_operation_owner_key",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "owner_person_id"
+          ],
+          "predicate": "owner_person_id IS NOT NULL"
+        }
+      ]
     },
     "calendar_events": {
       "domain": "04 SIS and operations",
@@ -10630,16 +10717,46 @@
           "name": "role",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "response_state",
+          "type": "text",
+          "nullable": true,
+          "allowed_values": [
+            "invited",
+            "accepted",
+            "declined",
+            "tentative"
+          ]
+        },
+        {
+          "name": "responded_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "An invited participant has no response timestamp; a definitive or tentative response has one."
+      ],
       "index_candidates": [
         "event_id",
         "person_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "calendar_participants_response_allowed",
+          "kind": "check",
+          "expression": "response_state IS NULL OR response_state IN ('invited','accepted','declined','tentative')"
+        },
+        {
+          "name": "calendar_participants_response_timestamp",
+          "kind": "check",
+          "expression": "(response_state IS NULL OR response_state = 'invited') = (responded_at IS NULL)"
+        }
+      ]
     },
     "availability_windows": {
       "domain": "04 SIS and operations",
@@ -15753,6 +15870,18 @@
           "type": "uuid",
           "nullable": true,
           "references": "deployments.id"
+        },
+        {
+          "name": "curriculum_course_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "curriculum_distribution_agreement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "distribution_agreements.id"
         }
       ],
       "unique": [
@@ -15794,6 +15923,16 @@
           "name": "purchase_order_lines_state_allowed",
           "kind": "check",
           "expression": "state IN ('open','fulfilled','cancelled','refunded')"
+        },
+        {
+          "name": "purchase_line_curriculum_pin_complete",
+          "kind": "check",
+          "expression": "num_nonnulls(curriculum_course_version_id,curriculum_distribution_agreement_id) IN (0,2)"
+        },
+        {
+          "name": "purchase_line_curriculum_pin_scope",
+          "kind": "check",
+          "expression": "curriculum_course_version_id IS NULL OR (\n      requested_deployment_id IS NULL AND quantity=1\n      AND beneficiary_organization_id IS NOT NULL AND beneficiary_person_id IS NULL\n    )"
         }
       ]
     },
@@ -16624,6 +16763,28 @@
           "name": "valid_to",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "curriculum_proposed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_decision",
+          "type": "text",
+          "nullable": true
         }
       ],
       "unique": [
@@ -16652,6 +16813,11 @@
           "name": "revenue_share_agreements_positive_revision",
           "kind": "check",
           "expression": "revision >= 1"
+        },
+        {
+          "name": "curriculum_revenue_share_decision_complete",
+          "kind": "check",
+          "expression": "(curriculum_proposed_by IS NULL AND curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL AND (terms->>'kind') IS DISTINCT FROM 'curriculum_revenue_share_v1') OR (curriculum_proposed_by IS NOT NULL AND (terms->>'kind') IS NOT DISTINCT FROM 'curriculum_revenue_share_v1' AND ((curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL) OR (curriculum_decided_by IS NOT NULL AND curriculum_decided_at IS NOT NULL AND curriculum_decided_at >= created_at AND curriculum_decision IS NOT NULL AND curriculum_decision IN ('accepted','rejected','withdrawn'))))"
         }
       ]
     },
@@ -34357,6 +34523,26 @@
           "name": "revoked_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "generation_policy_revision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "generation_concurrency_limit",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "generation_interactive_reserved",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "generation_backlog_limit",
+          "type": "integer",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -34370,6 +34556,10 @@
           "id",
           "owner_id",
           "provider"
+        ],
+        [
+          "id",
+          "owner_id"
         ]
       ],
       "index_candidates": [
@@ -34382,7 +34572,7 @@
         {
           "name": "provider_connections_provider_check",
           "kind": "check",
-          "expression": "provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native')"
+          "expression": "provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native','gloo','openai')"
         },
         {
           "name": "provider_connections_account_check",
@@ -34413,6 +34603,16 @@
           "name": "provider_connections_revoked_order",
           "kind": "check",
           "expression": "revoked_at IS NULL OR revoked_at >= authorized_at"
+        },
+        {
+          "name": "provider_connections_generation_policy_format",
+          "kind": "check",
+          "expression": "generation_policy_revision IS NULL OR generation_policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "provider_connections_generation_limits",
+          "kind": "check",
+          "expression": "num_nonnulls(generation_policy_revision,generation_concurrency_limit,generation_interactive_reserved,generation_backlog_limit) IN (0,4) AND (generation_concurrency_limit IS NULL OR (generation_concurrency_limit BETWEEN 1 AND 10000 AND generation_interactive_reserved BETWEEN 0 AND generation_concurrency_limit AND generation_backlog_limit BETWEEN 1 AND 1000000))"
         }
       ]
     },
@@ -36268,6 +36468,2843 @@
       ],
       "index_candidates": [],
       "security": "Deny direct app table access; reserved and finished only through credential artifact commands."
+    },
+    "generation_budgets": {
+      "domain": "01 Foundation",
+      "meaning": "Organization generation spending limit with reserved and committed amounts",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "limit_micros",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "reserved_micros",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "committed_micros",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0"
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id"
+      ],
+      "verbs": "Restricted commands only: owner-scoped reservation and settlement, worker claim and receipt.",
+      "history": "Append-only accounting; revisions advance monotonically and every transition emits a domain event.",
+      "security": "Deny direct application and worker table access; organization-scoped permission checks inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "generation_budgets_limit_check",
+          "kind": "check",
+          "expression": "limit_micros >= 0"
+        },
+        {
+          "name": "generation_budgets_reserved_check",
+          "kind": "check",
+          "expression": "reserved_micros >= 0"
+        },
+        {
+          "name": "generation_budgets_committed_check",
+          "kind": "check",
+          "expression": "committed_micros >= 0"
+        }
+      ]
+    },
+    "generation_executions": {
+      "domain": "01 Foundation",
+      "meaning": "One-use generation execution intent pinned to source, rights, provider connection, request and budget",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "budget_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "source_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "source_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "rights_grant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "asset_rights_grants.id"
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "provider_connections.id"
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "configuration_revision",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "reserved_micros",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'reserved'::text",
+          "allowed_values": [
+            "reserved",
+            "submitted",
+            "uncertain",
+            "settled",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "artifact_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "actual_micros",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "route_sequence",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "reroute_of_execution_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "generation_executions.id"
+        },
+        {
+          "name": "reroute_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "provider_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "requested_model",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "adapter_version",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "route_policy_revision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "route_evidence",
+          "type": "jsonb",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "operation_key"
+        ],
+        [
+          "id",
+          "organization_id"
+        ],
+        [
+          "id",
+          "run_id",
+          "organization_id"
+        ],
+        [
+          "run_id",
+          "route_sequence"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "budget_id",
+        "run_id",
+        "reroute_of_execution_id"
+      ],
+      "verbs": "Restricted commands only: owner-scoped reservation and settlement, worker claim and receipt.",
+      "history": "Append-only accounting; revisions advance monotonically and every transition emits a domain event.",
+      "security": "Deny direct application and worker table access; organization-scoped permission checks inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "generation_executions_operation_key_format",
+          "kind": "check",
+          "expression": "operation_key ~ '^[A-Za-z0-9_-]{1,128}$'"
+        },
+        {
+          "name": "generation_executions_source_digest_format",
+          "kind": "check",
+          "expression": "source_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_executions_request_digest_format",
+          "kind": "check",
+          "expression": "request_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_executions_artifact_digest_format",
+          "kind": "check",
+          "expression": "artifact_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_executions_configuration_revision_format",
+          "kind": "check",
+          "expression": "configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_executions_reserved_check",
+          "kind": "check",
+          "expression": "reserved_micros BETWEEN 0 AND 9007199254740991"
+        },
+        {
+          "name": "generation_executions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('reserved', 'submitted', 'uncertain', 'settled', 'cancelled')"
+        },
+        {
+          "name": "generation_executions_revision_check",
+          "kind": "check",
+          "expression": "revision >= 0"
+        },
+        {
+          "name": "generation_executions_actual_check",
+          "kind": "check",
+          "expression": "actual_micros >= 0"
+        },
+        {
+          "name": "generation_executions_settlement_amount",
+          "kind": "check",
+          "expression": "(state IN ('settled', 'cancelled')) = (actual_micros IS NOT NULL)"
+        },
+        {
+          "name": "generation_executions_cancelled_zero",
+          "kind": "check",
+          "expression": "state <> 'cancelled' OR actual_micros = 0"
+        },
+        {
+          "name": "generation_executions_reserved_no_artifact",
+          "kind": "check",
+          "expression": "state <> 'reserved' OR artifact_digest IS NULL"
+        },
+        {
+          "name": "generation_executions_budget_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "budget_id",
+            "organization_id"
+          ],
+          "target_table": "generation_budgets",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "generation_executions_route_sequence",
+          "kind": "check",
+          "expression": "route_sequence >= 0 AND route_sequence <= 100"
+        },
+        {
+          "name": "generation_executions_reroute_complete",
+          "kind": "check",
+          "expression": "(route_sequence=0 AND reroute_of_execution_id IS NULL AND reroute_reason IS NULL) OR (route_sequence>0 AND reroute_of_execution_id IS NOT NULL AND reroute_of_execution_id<>id AND reroute_reason ~ '^[a-z][a-z0-9_.-]{0,79}$')"
+        },
+        {
+          "name": "generation_executions_provider_format",
+          "kind": "check",
+          "expression": "provider_id IS NULL OR provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$'"
+        },
+        {
+          "name": "generation_executions_requested_model_format",
+          "kind": "check",
+          "expression": "requested_model IS NULL OR length(requested_model) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "generation_executions_adapter_revision_format",
+          "kind": "check",
+          "expression": "adapter_version IS NULL OR adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$'"
+        },
+        {
+          "name": "generation_executions_route_policy_format",
+          "kind": "check",
+          "expression": "route_policy_revision IS NULL OR route_policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_executions_route_evidence_object",
+          "kind": "check",
+          "expression": "route_evidence IS NULL OR jsonb_typeof(route_evidence)='object'"
+        },
+        {
+          "name": "generation_executions_run_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "generation_executions_reroute_same_run",
+          "kind": "foreign_key",
+          "columns": [
+            "reroute_of_execution_id",
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_executions",
+          "target_columns": [
+            "id",
+            "run_id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "knowledge_packages": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Organization-scoped reusable knowledge package identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "organization_id",
+          "key"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "index_candidates": [],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "knowledge_packages_key_format",
+          "kind": "check",
+          "expression": "key ~ '^[A-Za-z0-9_./:-]{1,128}$'"
+        },
+        {
+          "name": "knowledge_packages_title_length",
+          "kind": "check",
+          "expression": "length(btrim(title)) BETWEEN 1 AND 300"
+        }
+      ]
+    },
+    "knowledge_package_revisions": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Immutable knowledge package revision with document coverage lineage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "package_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "manifest_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "knowledge_profile",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "preserve",
+            "explain",
+            "enrich",
+            "extend"
+          ]
+        },
+        {
+          "name": "document_extraction_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "document_coverage_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "engine",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "engine_profile",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "engine_version",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "coverage_complete",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "package_id",
+          "revision"
+        ],
+        [
+          "package_id",
+          "digest"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "index_candidates": [
+        "organization_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "knowledge_package_revisions_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "knowledge_package_revisions_digest_format",
+          "kind": "check",
+          "expression": "digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "knowledge_package_revisions_document_extraction_digest_format",
+          "kind": "check",
+          "expression": "document_extraction_digest IS NULL OR document_extraction_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "knowledge_package_revisions_document_coverage_digest_format",
+          "kind": "check",
+          "expression": "document_coverage_digest IS NULL OR document_coverage_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "knowledge_package_revisions_knowledge_profile_allowed",
+          "kind": "check",
+          "expression": "knowledge_profile IN ('preserve', 'explain', 'enrich', 'extend')"
+        },
+        {
+          "name": "knowledge_package_revisions_document_lineage",
+          "kind": "check",
+          "expression": "num_nonnulls(document_extraction_digest, document_coverage_digest, engine, engine_profile, engine_version) IN (0, 5)"
+        },
+        {
+          "name": "knowledge_package_revisions_engine_length",
+          "kind": "check",
+          "expression": "engine IS NULL OR (length(engine) BETWEEN 1 AND 128 AND length(engine_profile) BETWEEN 1 AND 128 AND length(engine_version) BETWEEN 1 AND 500)"
+        },
+        {
+          "name": "knowledge_package_revisions_package_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "package_id",
+            "organization_id"
+          ],
+          "target_table": "knowledge_packages",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "knowledge_package_revision_sources": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Immutable primary or supporting source of a knowledge package revision with pinned rights",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "knowledge_package_revisions.id"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "source_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "primary",
+            "supporting"
+          ]
+        },
+        {
+          "name": "rights_grant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "asset_rights_grants.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "revision_id",
+          "position"
+        ],
+        [
+          "revision_id",
+          "asset_id"
+        ]
+      ],
+      "index_candidates": [
+        "asset_id",
+        "rights_grant_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "knowledge_package_revision_sources_source_digest_format",
+          "kind": "check",
+          "expression": "source_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "knowledge_package_revision_sources_role_allowed",
+          "kind": "check",
+          "expression": "role IN ('primary', 'supporting')"
+        },
+        {
+          "name": "knowledge_package_revision_sources_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 0 AND 99"
+        },
+        {
+          "name": "knowledge_package_revision_sources_one_primary",
+          "kind": "partial_unique",
+          "columns": [
+            "revision_id"
+          ],
+          "predicate": "role = 'primary'"
+        }
+      ]
+    },
+    "production_requirement_revisions": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Typed production requirement pinned to a knowledge package revision and instruction digest",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "package_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "instruction_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "speech",
+            "study_guide",
+            "assessment"
+          ]
+        },
+        {
+          "name": "schema",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "spec_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "quality_policy",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "package_revision_id",
+          "digest"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "index_candidates": [
+        "organization_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "production_requirement_revisions_instruction_digest_format",
+          "kind": "check",
+          "expression": "instruction_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "production_requirement_revisions_digest_format",
+          "kind": "check",
+          "expression": "digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "production_requirement_revisions_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('speech', 'study_guide', 'assessment')"
+        },
+        {
+          "name": "production_requirement_revisions_schema_format",
+          "kind": "check",
+          "expression": "schema ~ '^[A-Za-z0-9_./:-]{1,80}$'"
+        },
+        {
+          "name": "production_requirement_revisions_quality_policy_format",
+          "kind": "check",
+          "expression": "quality_policy ~ '^[A-Za-z0-9_./:-]{1,80}$'"
+        },
+        {
+          "name": "production_requirement_revisions_package_revision_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "package_revision_id",
+            "organization_id"
+          ],
+          "target_table": "knowledge_package_revisions",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "production_candidates": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Generated or authored production candidate with evaluation findings and repair lineage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "requirement_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "generation_executions.id"
+        },
+        {
+          "name": "artifact_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "artifact_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "evaluation_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "findings_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "measured",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "blocking",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "repair_of_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "production_candidates.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'candidate'::text",
+          "allowed_values": [
+            "candidate",
+            "rejected",
+            "accepted_for_draft"
+          ]
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "attempt_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "generation_execution_attempts.id"
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "requirement_revision_id",
+        "organization_id",
+        "repair_of_id",
+        "attempt_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "production_candidates_artifact_digest_format",
+          "kind": "check",
+          "expression": "artifact_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "production_candidates_evaluation_digest_format",
+          "kind": "check",
+          "expression": "evaluation_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "production_candidates_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('candidate', 'rejected', 'accepted_for_draft')"
+        },
+        {
+          "name": "production_candidates_revision_check",
+          "kind": "check",
+          "expression": "revision >= 0"
+        },
+        {
+          "name": "production_candidates_measured_object",
+          "kind": "check",
+          "expression": "jsonb_typeof(measured) = 'object'"
+        },
+        {
+          "name": "production_candidates_accepted_not_blocking",
+          "kind": "check",
+          "expression": "state <> 'accepted_for_draft' OR NOT blocking"
+        },
+        {
+          "name": "production_candidates_decision",
+          "kind": "check",
+          "expression": "(state = 'candidate') = (decided_by IS NULL AND decided_at IS NULL)"
+        },
+        {
+          "name": "production_candidates_repair_not_self",
+          "kind": "check",
+          "expression": "repair_of_id IS NULL OR repair_of_id <> id"
+        },
+        {
+          "name": "production_candidates_requirement_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "requirement_revision_id",
+            "organization_id"
+          ],
+          "target_table": "production_requirement_revisions",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "production_candidates_attempt_execution",
+          "kind": "check",
+          "expression": "attempt_id IS NULL OR execution_id IS NOT NULL"
+        },
+        {
+          "name": "production_candidates_attempt_artifact_unique",
+          "kind": "partial_unique",
+          "columns": [
+            "attempt_id",
+            "artifact_asset_id"
+          ],
+          "predicate": "attempt_id IS NOT NULL"
+        },
+        {
+          "name": "production_candidates_attempt_execution_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "attempt_id",
+            "execution_id",
+            "organization_id"
+          ],
+          "target_table": "generation_execution_attempts",
+          "target_columns": [
+            "id",
+            "execution_id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "launch_workstreams": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Independent progress of one launch workstream, distinct from operational readiness",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "launch_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workflows.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "website_brand",
+            "programs_curriculum",
+            "faculty_staffing",
+            "outreach_recruitment",
+            "enrollment_registration",
+            "operational_readiness",
+            "opening_readiness_review",
+            "site_operations_transition"
+          ]
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'not_started'::text",
+          "allowed_values": [
+            "not_started",
+            "in_progress",
+            "blocked",
+            "ready_for_review",
+            "approved"
+          ]
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "brief_revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "blocker",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "launch_id",
+          "key"
+        ],
+        [
+          "id",
+          "launch_id"
+        ]
+      ],
+      "index_candidates": [],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Stable identity; every transition is audited and advances one concurrency revision.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_workstreams_key_allowed",
+          "kind": "check",
+          "expression": "key IN ('website_brand', 'programs_curriculum', 'faculty_staffing', 'outreach_recruitment', 'enrollment_registration', 'operational_readiness', 'opening_readiness_review', 'site_operations_transition')"
+        },
+        {
+          "name": "launch_workstreams_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('not_started', 'in_progress', 'blocked', 'ready_for_review', 'approved')"
+        },
+        {
+          "name": "launch_workstreams_revisions",
+          "kind": "check",
+          "expression": "revision >= 0 AND brief_revision BETWEEN 0 AND revision"
+        },
+        {
+          "name": "launch_workstreams_blocker",
+          "kind": "check",
+          "expression": "(state = 'blocked') = (blocker IS NOT NULL) AND (blocker IS NULL OR length(btrim(blocker)) BETWEEN 1 AND 500)"
+        }
+      ]
+    },
+    "launch_inputs": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Append-only original launch input or reference with digest and rights basis",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "launch_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workflows.id"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "text",
+            "url",
+            "document"
+          ]
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "source_uri",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "observed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "rights_basis",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "owned",
+            "licensed",
+            "permission",
+            "public_reference",
+            "unknown"
+          ]
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "redacted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "redacted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "redaction_reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "launch_id",
+        "workstream_id",
+        "document_version_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Append-only; lawful redaction clears text once and retains the digest, actor and reason.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_inputs_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('text', 'url', 'document')"
+        },
+        {
+          "name": "launch_inputs_digest_format",
+          "kind": "check",
+          "expression": "digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "launch_inputs_rights_basis_allowed",
+          "kind": "check",
+          "expression": "rights_basis IN ('owned', 'licensed', 'permission', 'public_reference', 'unknown')"
+        },
+        {
+          "name": "launch_inputs_label_length",
+          "kind": "check",
+          "expression": "length(btrim(label)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "launch_inputs_shape",
+          "kind": "check",
+          "expression": "(kind = 'text' AND source_uri IS NULL AND document_version_id IS NULL AND (content IS NOT NULL) = (redacted_at IS NULL)) OR (kind = 'url' AND content IS NULL AND document_version_id IS NULL AND (source_uri IS NOT NULL) = (redacted_at IS NULL)) OR (kind = 'document' AND content IS NULL AND source_uri IS NULL AND document_version_id IS NOT NULL)"
+        },
+        {
+          "name": "launch_inputs_content_length",
+          "kind": "check",
+          "expression": "content IS NULL OR (length(btrim(content)) >= 1 AND length(content) <= 50000)"
+        },
+        {
+          "name": "launch_inputs_source_uri_format",
+          "kind": "check",
+          "expression": "source_uri IS NULL OR (length(source_uri) <= 2000 AND source_uri ~ '^https?://[^[:space:]]+$')"
+        },
+        {
+          "name": "launch_inputs_redaction",
+          "kind": "check",
+          "expression": "num_nonnulls(redacted_at, redacted_by, redaction_reason) IN (0, 3) AND (redaction_reason IS NULL OR length(btrim(redaction_reason)) BETWEEN 1 AND 500)"
+        },
+        {
+          "name": "launch_inputs_workstream_launch",
+          "kind": "foreign_key",
+          "columns": [
+            "workstream_id",
+            "launch_id"
+          ],
+          "target_table": "launch_workstreams",
+          "target_columns": [
+            "id",
+            "launch_id"
+          ]
+        }
+      ]
+    },
+    "launch_proposals": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Proposed brief changes awaiting a human decision; never authoritative",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workstreams.id"
+        },
+        {
+          "name": "base_brief_revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "origin",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "person",
+            "assistant"
+          ]
+        },
+        {
+          "name": "changes",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "findings",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "generator",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'submitted'::text",
+          "allowed_values": [
+            "submitted",
+            "applied",
+            "rejected"
+          ]
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "decision_note",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "workstream_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Immutable submission; one audited human decision.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_proposals_origin_allowed",
+          "kind": "check",
+          "expression": "origin IN ('person', 'assistant')"
+        },
+        {
+          "name": "launch_proposals_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('submitted', 'applied', 'rejected')"
+        },
+        {
+          "name": "launch_proposals_base_revision_check",
+          "kind": "check",
+          "expression": "base_brief_revision >= 0"
+        },
+        {
+          "name": "launch_proposals_changes_object",
+          "kind": "check",
+          "expression": "jsonb_typeof(changes) = 'object'"
+        },
+        {
+          "name": "launch_proposals_findings_bounds",
+          "kind": "check",
+          "expression": "jsonb_typeof(findings) = 'array' AND jsonb_array_length(findings) <= 100 AND octet_length(findings::text) <= 131072"
+        },
+        {
+          "name": "launch_proposals_generator",
+          "kind": "check",
+          "expression": "(origin = 'assistant') = (generator IS NOT NULL) AND (generator IS NULL OR (jsonb_typeof(generator) = 'object' AND octet_length(generator::text) <= 4096))"
+        },
+        {
+          "name": "launch_proposals_decision",
+          "kind": "check",
+          "expression": "(state = 'submitted') = (decided_by IS NULL AND decided_at IS NULL) AND (state <> 'submitted' OR decision_note IS NULL) AND (decision_note IS NULL OR length(btrim(decision_note)) BETWEEN 1 AND 1000)"
+        }
+      ]
+    },
+    "launch_brief_revisions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Immutable private working specification revision for one launch workstream",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workstreams.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "schema",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "content",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "changes",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "proposal_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "launch_proposals.id"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "workstream_id",
+          "revision"
+        ],
+        [
+          "id",
+          "workstream_id"
+        ]
+      ],
+      "index_candidates": [],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest, author, exact targeted changes and applied proposal.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_brief_revisions_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "launch_brief_revisions_digest_format",
+          "kind": "check",
+          "expression": "digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "launch_brief_revisions_schema_allowed",
+          "kind": "check",
+          "expression": "schema = 'launch-brief/v1'"
+        },
+        {
+          "name": "launch_brief_revisions_content_bounds",
+          "kind": "check",
+          "expression": "jsonb_typeof(content->'fields') = 'object' AND octet_length(content::text) <= 524288"
+        },
+        {
+          "name": "launch_brief_revisions_one_per_proposal",
+          "kind": "partial_unique",
+          "columns": [
+            "proposal_id"
+          ],
+          "predicate": "proposal_id IS NOT NULL"
+        }
+      ]
+    },
+    "launch_decisions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Human-approved private brief choice, protected until explicitly reconsidered",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workstreams.id"
+        },
+        {
+          "name": "brief_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "path",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "field",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'approved'::text",
+          "allowed_values": [
+            "approved",
+            "reconsidered"
+          ]
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reconsidered_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "reconsidered_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "workstream_id",
+        "brief_revision_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Approval is pinned to a brief revision; reconsideration preserves actor, time and reason.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_decisions_path_format",
+          "kind": "check",
+          "expression": "path ~ '^[a-z][A-Za-z0-9]{0,39}(\\.[a-z][A-Za-z0-9]{0,39}){1,2}$'"
+        },
+        {
+          "name": "launch_decisions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('approved', 'reconsidered')"
+        },
+        {
+          "name": "launch_decisions_reconsideration",
+          "kind": "check",
+          "expression": "(state = 'reconsidered') = (num_nonnulls(reconsidered_by, reconsidered_at, reason) = 3) AND (state = 'reconsidered' OR num_nonnulls(reconsidered_by, reconsidered_at, reason) = 0) AND (reason IS NULL OR length(btrim(reason)) BETWEEN 1 AND 1000)"
+        },
+        {
+          "name": "launch_decisions_brief_workstream",
+          "kind": "foreign_key",
+          "columns": [
+            "brief_revision_id",
+            "workstream_id"
+          ],
+          "target_table": "launch_brief_revisions",
+          "target_columns": [
+            "id",
+            "workstream_id"
+          ]
+        },
+        {
+          "name": "launch_decisions_one_approved",
+          "kind": "partial_unique",
+          "columns": [
+            "workstream_id",
+            "path"
+          ],
+          "predicate": "state = 'approved'"
+        }
+      ]
+    },
+    "launch_output_links": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Lineage from an approved brief revision to an output owned by another domain",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workstreams.id"
+        },
+        {
+          "name": "brief_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "website_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "website_revisions.id"
+        },
+        {
+          "name": "course_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "workstream_id",
+        "brief_revision_id",
+        "website_revision_id",
+        "course_version_id",
+        "document_version_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Immutable lineage; the output keeps its own state, approval and release.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_output_links_one_target",
+          "kind": "check",
+          "expression": "num_nonnulls(website_revision_id, course_version_id, document_version_id) = 1"
+        },
+        {
+          "name": "launch_output_links_brief_workstream",
+          "kind": "foreign_key",
+          "columns": [
+            "brief_revision_id",
+            "workstream_id"
+          ],
+          "target_table": "launch_brief_revisions",
+          "target_columns": [
+            "id",
+            "workstream_id"
+          ]
+        }
+      ]
+    },
+    "generation_execution_attempts": {
+      "domain": "01 Foundation",
+      "meaning": "Durable generation lease, dispatch and normalized provider evidence history",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_executions.id"
+        },
+        {
+          "name": "attempt_number",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "lease_generation",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "worker_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "lease_expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "claimed",
+            "submitted",
+            "reconciling",
+            "receipted",
+            "accepted",
+            "failed",
+            "cancelled",
+            "superseded"
+          ]
+        },
+        {
+          "name": "failure_code",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "provider_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "requested_model",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "adapter_version",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "configuration_revision",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "actual_model",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "price_revision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "receipted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "usage_status",
+          "type": "text",
+          "nullable": false,
+          "default": "'unknown'::text",
+          "allowed_values": [
+            "unknown",
+            "estimated",
+            "actual"
+          ]
+        },
+        {
+          "name": "input_tokens",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "output_tokens",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "total_tokens",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "artifact_digest",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "run_id",
+          "attempt_number"
+        ],
+        [
+          "run_id",
+          "lease_generation"
+        ],
+        [
+          "id",
+          "organization_id"
+        ],
+        [
+          "id",
+          "execution_id",
+          "organization_id"
+        ],
+        [
+          "id",
+          "run_id",
+          "organization_id"
+        ],
+        [
+          "execution_id",
+          "provider_reference"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "execution_id",
+        "lease_expires_at"
+      ],
+      "verbs": "Restricted organization-scoped generation commands only.",
+      "history": "Durable revisions, attempts and safe domain-event lineage; no sensitive prompt or response telemetry.",
+      "security": "RLS enabled; deny direct PUBLIC, application and worker table access; fixed-search-path restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "generation_execution_attempts_numbers",
+          "kind": "check",
+          "expression": "attempt_number BETWEEN 1 AND 100 AND lease_generation BETWEEN 1 AND 9007199254740991"
+        },
+        {
+          "name": "generation_execution_attempts_worker_format",
+          "kind": "check",
+          "expression": "worker_id ~ '^[A-Za-z0-9_.:-]{1,128}$'"
+        },
+        {
+          "name": "generation_execution_attempts_lease_order",
+          "kind": "check",
+          "expression": "lease_expires_at > started_at AND (ended_at IS NULL OR ended_at >= started_at)"
+        },
+        {
+          "name": "generation_execution_attempts_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('claimed','submitted','reconciling','receipted','accepted','failed','cancelled','superseded')"
+        },
+        {
+          "name": "generation_execution_attempts_failure_format",
+          "kind": "check",
+          "expression": "failure_code IS NULL OR failure_code ~ '^[a-z][a-z0-9_.-]{0,79}$'"
+        },
+        {
+          "name": "generation_execution_attempts_route_format",
+          "kind": "check",
+          "expression": "provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$' AND length(requested_model) BETWEEN 1 AND 200 AND adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_execution_attempts_provider_reference_format",
+          "kind": "check",
+          "expression": "provider_reference IS NULL OR length(provider_reference) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "generation_execution_attempts_actual_model_format",
+          "kind": "check",
+          "expression": "actual_model IS NULL OR length(actual_model) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "generation_execution_attempts_price_revision_format",
+          "kind": "check",
+          "expression": "price_revision IS NULL OR price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_execution_attempts_submission_complete",
+          "kind": "check",
+          "expression": "submitted_at IS NULL OR state IN ('submitted','reconciling','receipted','accepted','failed','cancelled','superseded')"
+        },
+        {
+          "name": "generation_execution_attempts_receipt_complete",
+          "kind": "check",
+          "expression": "(receipted_at IS NULL) = (artifact_digest IS NULL) AND (receipted_at IS NULL OR state IN ('receipted','accepted','failed','cancelled','superseded'))"
+        },
+        {
+          "name": "generation_execution_attempts_accepted_receipt",
+          "kind": "check",
+          "expression": "state <> 'accepted' OR receipted_at IS NOT NULL"
+        },
+        {
+          "name": "generation_execution_attempts_usage_status_allowed",
+          "kind": "check",
+          "expression": "usage_status IN ('unknown','estimated','actual')"
+        },
+        {
+          "name": "generation_execution_attempts_usage_complete",
+          "kind": "check",
+          "expression": "(usage_status='unknown' AND num_nonnulls(input_tokens,output_tokens,total_tokens)=0) OR (usage_status IN ('estimated','actual') AND input_tokens BETWEEN 0 AND 9007199254740991 AND output_tokens BETWEEN 0 AND 9007199254740991 AND total_tokens BETWEEN 0 AND 9007199254740991 AND total_tokens=input_tokens+output_tokens)"
+        },
+        {
+          "name": "generation_execution_attempts_artifact_format",
+          "kind": "check",
+          "expression": "artifact_digest IS NULL OR artifact_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_execution_attempts_one_open",
+          "kind": "partial_unique",
+          "columns": [
+            "run_id"
+          ],
+          "predicate": "ended_at IS NULL"
+        },
+        {
+          "name": "generation_execution_attempts_run_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "generation_execution_attempts_execution_run",
+          "kind": "foreign_key",
+          "columns": [
+            "execution_id",
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_executions",
+          "target_columns": [
+            "id",
+            "run_id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "generation_provider_models": {
+      "domain": "01 Foundation",
+      "meaning": "Canonical organization connection model routing, capability and capacity configuration",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "provider_connections.id"
+        },
+        {
+          "name": "requested_model",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "accepted_actual_models",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "adapter_version",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "configuration_revision",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "capability",
+          "type": "text",
+          "nullable": false,
+          "default": "'text.generate'::text",
+          "allowed_values": [
+            "text.generate"
+          ]
+        },
+        {
+          "name": "output_profiles",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "execution_modes",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "destination",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "regions",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "platform_approved",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "health_state",
+          "type": "text",
+          "nullable": false,
+          "default": "'unknown'::text",
+          "allowed_values": [
+            "unknown",
+            "healthy",
+            "unavailable"
+          ]
+        },
+        {
+          "name": "health_checked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "maximum_output_tokens",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "maximum_context_characters",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "model_concurrency_limit",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "preference",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "price_revision",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "connection_id",
+          "requested_model"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "connection_id"
+      ],
+      "verbs": "Trusted owner configuration only; runtime registry is a projection and activation alone does not authorize egress.",
+      "history": "Durable revisions, attempts and safe domain-event lineage; no sensitive prompt or response telemetry.",
+      "security": "RLS enabled; deny direct PUBLIC, application and worker table access; fixed-search-path restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "generation_provider_models_model_length",
+          "kind": "check",
+          "expression": "length(btrim(requested_model)) BETWEEN 1 AND 200 AND requested_model=ANY(accepted_actual_models)"
+        },
+        {
+          "name": "generation_provider_models_actual_models_shape",
+          "kind": "check",
+          "expression": "cardinality(accepted_actual_models) BETWEEN 1 AND 20 AND requested_model=ANY(accepted_actual_models)"
+        },
+        {
+          "name": "generation_provider_models_revision_format",
+          "kind": "check",
+          "expression": "adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$' AND price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_provider_models_capability_allowed",
+          "kind": "check",
+          "expression": "capability='text.generate'"
+        },
+        {
+          "name": "generation_provider_models_output_profiles",
+          "kind": "check",
+          "expression": "cardinality(output_profiles) BETWEEN 1 AND 20 AND output_profiles <@ ARRAY['knowledge/v1','instruction-spec/v1']::text[]"
+        },
+        {
+          "name": "generation_provider_models_execution_modes",
+          "kind": "check",
+          "expression": "cardinality(execution_modes) BETWEEN 1 AND 3 AND execution_modes <@ ARRAY['synchronous','asynchronous','streaming']::text[]"
+        },
+        {
+          "name": "generation_provider_models_destination",
+          "kind": "check",
+          "expression": "destination ~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'"
+        },
+        {
+          "name": "generation_provider_models_regions",
+          "kind": "check",
+          "expression": "cardinality(regions) BETWEEN 1 AND 50"
+        },
+        {
+          "name": "generation_provider_models_health_allowed",
+          "kind": "check",
+          "expression": "health_state IN ('unknown','healthy','unavailable') AND (health_state='healthy') = (health_checked_at IS NOT NULL)"
+        },
+        {
+          "name": "generation_provider_models_active_eligible",
+          "kind": "check",
+          "expression": "NOT active OR (platform_approved AND health_state='healthy' AND health_checked_at IS NOT NULL)"
+        },
+        {
+          "name": "generation_provider_models_limits",
+          "kind": "check",
+          "expression": "maximum_output_tokens BETWEEN 1 AND 1000000 AND maximum_context_characters BETWEEN 1 AND 100000000 AND model_concurrency_limit BETWEEN 1 AND 10000 AND preference BETWEEN -1000000 AND 1000000"
+        },
+        {
+          "name": "generation_provider_models_connection_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "connection_id",
+            "organization_id"
+          ],
+          "target_table": "provider_connections",
+          "target_columns": [
+            "id",
+            "owner_id"
+          ]
+        }
+      ]
+    },
+    "generation_run_dependencies": {
+      "domain": "01 Foundation",
+      "meaning": "Immutable organization-scoped generation dependency pinned to accepted output digest",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "depends_on_run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "required_output_digest",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "run_id",
+          "depends_on_run_id"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "depends_on_run_id"
+      ],
+      "verbs": "Restricted organization-scoped generation commands only.",
+      "history": "Immutable edges supplied in full at admission; no later graph mutation or cross-tenant relationship.",
+      "security": "RLS enabled; deny direct PUBLIC, application and worker table access; fixed-search-path restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "generation_run_dependencies_not_self",
+          "kind": "check",
+          "expression": "run_id <> depends_on_run_id"
+        },
+        {
+          "name": "generation_run_dependencies_digest_format",
+          "kind": "check",
+          "expression": "required_output_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_run_dependencies_run_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "generation_run_dependencies_target_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "depends_on_run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "generation_runs": {
+      "domain": "01 Foundation",
+      "meaning": "Durable logical typed generation work, scheduling, lease and accepted output identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "parent_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "generation_runs.id"
+        },
+        {
+          "name": "contract_kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "typed",
+            "legacy_fixture"
+          ]
+        },
+        {
+          "name": "job_type",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "job_version",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "input_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "contract_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "authorization_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "policy_revision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "output_profile",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "maximum_output_tokens",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "minimum_context_characters",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "organization_concurrency_limit",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "organization_backlog_limit",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "execution_mode",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "synchronous",
+            "asynchronous",
+            "streaming"
+          ]
+        },
+        {
+          "name": "lane",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "interactive",
+            "immediate",
+            "standard",
+            "background",
+            "batch",
+            "media",
+            "restricted",
+            "evaluation"
+          ]
+        },
+        {
+          "name": "priority",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "ready_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "deadline_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "maximum_attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "work_state",
+          "type": "text",
+          "nullable": false,
+          "default": "'queued'::text",
+          "allowed_values": [
+            "queued",
+            "leased",
+            "submitted",
+            "reconciling",
+            "validating",
+            "accepted",
+            "failed",
+            "blocked",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "lease_owner",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "lease_generation",
+          "type": "bigint",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "lease_expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "cancellation_requested_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "cancellation_requested_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "cancellation_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "output_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "artifact_asset_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assets.id"
+        },
+        {
+          "name": "artifact_attached_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "disposition_code",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id",
+        "work_state",
+        "lease_expires_at",
+        "parent_run_id"
+      ],
+      "verbs": "Restricted organization-scoped generation commands only.",
+      "history": "Durable revisions, attempts and safe domain-event lineage; no sensitive prompt or response telemetry.",
+      "security": "RLS enabled; deny direct PUBLIC, application and worker table access; fixed-search-path restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "generation_runs_contract_kind_allowed",
+          "kind": "check",
+          "expression": "contract_kind IN ('typed','legacy_fixture')"
+        },
+        {
+          "name": "generation_runs_typed_contract_complete",
+          "kind": "check",
+          "expression": "(contract_kind='typed' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=11) OR (contract_kind='legacy_fixture' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=0)"
+        },
+        {
+          "name": "generation_runs_job_type_format",
+          "kind": "check",
+          "expression": "job_type IS NULL OR job_type ~ '^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)+$'"
+        },
+        {
+          "name": "generation_runs_job_version_format",
+          "kind": "check",
+          "expression": "job_version IS NULL OR job_version ~ '^v[1-9][0-9]*$'"
+        },
+        {
+          "name": "generation_runs_input_digest_format",
+          "kind": "check",
+          "expression": "input_digest IS NULL OR input_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_runs_contract_digest_format",
+          "kind": "check",
+          "expression": "contract_digest IS NULL OR contract_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_runs_authorization_digest_format",
+          "kind": "check",
+          "expression": "authorization_digest IS NULL OR authorization_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_runs_policy_revision_format",
+          "kind": "check",
+          "expression": "policy_revision IS NULL OR policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'"
+        },
+        {
+          "name": "generation_runs_output_profile_allowed",
+          "kind": "check",
+          "expression": "output_profile IS NULL OR output_profile IN ('knowledge/v1','instruction-spec/v1')"
+        },
+        {
+          "name": "generation_runs_typed_limits",
+          "kind": "check",
+          "expression": "(maximum_output_tokens IS NULL OR maximum_output_tokens BETWEEN 1 AND 1000000) AND (minimum_context_characters IS NULL OR minimum_context_characters BETWEEN 1 AND 100000000) AND (organization_concurrency_limit IS NULL OR organization_concurrency_limit BETWEEN 1 AND 10000) AND (organization_backlog_limit IS NULL OR organization_backlog_limit BETWEEN 1 AND 1000000)"
+        },
+        {
+          "name": "generation_runs_execution_mode_allowed",
+          "kind": "check",
+          "expression": "execution_mode IN ('synchronous','asynchronous','streaming')"
+        },
+        {
+          "name": "generation_runs_lane_allowed",
+          "kind": "check",
+          "expression": "lane IN ('interactive','immediate','standard','background','batch','media','restricted','evaluation')"
+        },
+        {
+          "name": "generation_runs_priority_check",
+          "kind": "check",
+          "expression": "priority BETWEEN -1000 AND 1000"
+        },
+        {
+          "name": "generation_runs_deadline_order",
+          "kind": "check",
+          "expression": "deadline_at IS NULL OR deadline_at > ready_at"
+        },
+        {
+          "name": "generation_runs_attempt_bound",
+          "kind": "check",
+          "expression": "maximum_attempts BETWEEN 1 AND 100"
+        },
+        {
+          "name": "generation_runs_work_state_allowed",
+          "kind": "check",
+          "expression": "work_state IN ('queued','leased','submitted','reconciling','validating','accepted','failed','blocked','cancelled')"
+        },
+        {
+          "name": "generation_runs_revision_check",
+          "kind": "check",
+          "expression": "revision >= 0"
+        },
+        {
+          "name": "generation_runs_lease_generation_check",
+          "kind": "check",
+          "expression": "lease_generation >= 0 AND lease_generation <= 9007199254740991"
+        },
+        {
+          "name": "generation_runs_lease_complete",
+          "kind": "check",
+          "expression": "(lease_owner IS NULL) = (lease_expires_at IS NULL) AND (lease_owner IS NULL OR lease_owner ~ '^[A-Za-z0-9_.:-]{1,128}$')"
+        },
+        {
+          "name": "generation_runs_cancellation_request",
+          "kind": "check",
+          "expression": "num_nonnulls(cancellation_requested_at,cancellation_requested_by,cancellation_reason) IN (0,3) AND (cancellation_reason IS NULL OR cancellation_reason ~ '^[a-z][a-z0-9_.-]{0,79}$')"
+        },
+        {
+          "name": "generation_runs_cancelled_complete",
+          "kind": "check",
+          "expression": "(work_state='cancelled') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL OR contract_kind='legacy_fixture' OR cancellation_requested_at IS NOT NULL)"
+        },
+        {
+          "name": "generation_runs_output_digest_format",
+          "kind": "check",
+          "expression": "output_digest IS NULL OR output_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "generation_runs_terminal_no_lease",
+          "kind": "check",
+          "expression": "work_state NOT IN ('accepted','failed','cancelled') OR lease_owner IS NULL"
+        },
+        {
+          "name": "generation_runs_acceptance_complete",
+          "kind": "check",
+          "expression": "(work_state='accepted') = (accepted_at IS NOT NULL) AND (work_state<>'accepted' OR output_digest IS NOT NULL)"
+        },
+        {
+          "name": "generation_runs_artifact_complete",
+          "kind": "check",
+          "expression": "(artifact_asset_id IS NULL) = (artifact_attached_at IS NULL) AND (artifact_asset_id IS NULL OR output_digest IS NOT NULL)"
+        },
+        {
+          "name": "generation_runs_finished_state",
+          "kind": "check",
+          "expression": "(finished_at IS NULL AND work_state NOT IN ('accepted','failed','cancelled')) OR (finished_at IS NOT NULL AND work_state IN ('accepted','failed','cancelled'))"
+        },
+        {
+          "name": "generation_runs_disposition_format",
+          "kind": "check",
+          "expression": "disposition_code IS NULL OR disposition_code ~ '^[a-z][a-z0-9_.-]{0,79}$'"
+        },
+        {
+          "name": "generation_runs_parent_not_self",
+          "kind": "check",
+          "expression": "parent_run_id IS NULL OR parent_run_id <> id"
+        },
+        {
+          "name": "generation_runs_parent_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "parent_run_id",
+            "organization_id"
+          ],
+          "target_table": "generation_runs",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

@@ -62,6 +62,17 @@ const siteDetail = recordSchemaOf({
   status: text,
   entityRefId: uuidSchema,
 });
+const siteOperationalDetail = recordSchemaOf({
+  id: uuidSchema,
+  organizationId: uuidSchema,
+  operationId: uuidSchema,
+  name: text,
+  kind: text,
+  timezone: text,
+  status: text,
+  entityRefId: uuidSchema,
+  revision: { type: 'integer', minimum: 1 },
+});
 const spaceRecord = recordSchemaOf({
   id: uuidSchema,
   siteId: uuidSchema,
@@ -71,6 +82,7 @@ const spaceRecord = recordSchemaOf({
   capacity: { type: 'integer', nullable: true },
 });
 const invitationRecord = recordSchemaOf({
+  invitationId: uuidSchema,
   assignmentId: uuidSchema,
   personId: uuidSchema,
   accountId: uuidSchema,
@@ -82,6 +94,12 @@ const invitationRecord = recordSchemaOf({
   state: text,
   invitationCode: { type: 'string', minLength: 24, maxLength: 128 },
   invitationExpiresAt: { type: 'string', format: 'date-time' },
+});
+const invitationWithdrawalRecord = recordSchemaOf({
+  invitationId: uuidSchema,
+  assignmentId: uuidSchema,
+  state: { type: 'string', enum: ['withdrawn'] },
+  withdrawnAt: { type: 'string', format: 'date-time' },
 });
 const identityBindingRecord = recordSchemaOf({
   id: uuidSchema,
@@ -96,6 +114,25 @@ const nullableInstant = {
   format: 'date-time',
   nullable: true,
 } as const;
+const staffInvitationRecord = recordSchemaOf({
+  invitationId: uuidSchema,
+  assignmentId: uuidSchema,
+  personId: uuidSchema,
+  givenName: text,
+  familyName: text,
+  email: text,
+  roleCode: text,
+  scopeKind: text,
+  scopeId: uuidSchema,
+  state: {
+    type: 'string',
+    enum: ['invited', 'accepted', 'withdrawn', 'superseded', 'expired'],
+  },
+  createdAt: { type: 'string', format: 'date-time' },
+  expiresAt: { type: 'string', format: 'date-time' },
+  acceptedAt: nullableInstant,
+  withdrawnAt: nullableInstant,
+});
 const roleAcceptance = recordSchemaOf({
   assignmentId: uuidSchema,
   state: text,
@@ -273,6 +310,13 @@ const organizationParams = {
   additionalProperties: false,
   required: ['organizationId'],
   properties: { organizationId: uuidSchema },
+} as const;
+
+const siteParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId', 'siteId'],
+  properties: { organizationId: uuidSchema, siteId: uuidSchema },
 } as const;
 
 function credential(request: FastifyRequest): string {
@@ -505,6 +549,64 @@ export function registerOrganizationRoutes(
       ),
   );
 
+  app.get(
+    '/api/v1/organizations/:organizationId/sites/:siteId',
+    {
+      schema: {
+        operationId: 'getSite',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        response: { 200: siteOperationalDetail, ...readErrors },
+      },
+    },
+    async (request) =>
+      service.getSite(
+        credential(request),
+        organizationId(request),
+        (request.params as { siteId: string }).siteId,
+        selectedOrganization(request),
+      ),
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/sites/:siteId/transitions',
+    {
+      schema: {
+        operationId: 'transitionSite',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'expectedRevision', 'action'],
+          properties: {
+            id: uuidSchema,
+            expectedRevision: { type: 'integer', minimum: 1 },
+            action: { type: 'string', enum: ['close', 'reopen'] },
+          },
+        },
+        response: { 200: siteOperationalDetail, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const body = request.body as {
+        id: string;
+        expectedRevision: number;
+        action: 'close' | 'reopen';
+      };
+      assertIdempotencyKey(request, body.id);
+      return service.transitionSite(
+        credential(request),
+        organizationId(request),
+        (request.params as { siteId: string }).siteId,
+        selectedOrganization(request),
+        body,
+      );
+    },
+  );
+
   app.post(
     '/api/v1/organizations/:organizationId/spaces',
     {
@@ -551,6 +653,30 @@ export function registerOrganizationRoutes(
           ),
         );
     },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/invitations',
+    {
+      schema: {
+        operationId: 'listStaffInvitations',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(staffInvitationRecord),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.listInvitations(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as { limit?: number; cursor?: string },
+      ),
   );
 
   app.post(
@@ -625,6 +751,49 @@ export function registerOrganizationRoutes(
             body,
           ),
         );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/invitations/:invitationId/withdrawal',
+    {
+      schema: {
+        operationId: 'withdrawStaffInvitation',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'invitationId'],
+          properties: {
+            organizationId: uuidSchema,
+            invitationId: uuidSchema,
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['assignmentId'],
+          properties: { assignmentId: uuidSchema },
+        },
+        response: {
+          200: invitationWithdrawalRecord,
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        invitationId: string;
+      };
+      return service.withdrawInvitation(
+        credential(request),
+        params.organizationId,
+        selectedOrganization(request),
+        params.invitationId,
+        request.body as { assignmentId: string },
+      );
     },
   );
 

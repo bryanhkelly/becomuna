@@ -20,7 +20,7 @@ BEGIN
  SELECT v.id INTO STRICT m FROM public.metric_versions v JOIN public.metric_definitions md ON md.id=v.metric_id WHERE md.code='sites_created_still_active' AND v.revision=1;
  o:=becomuna_reporting.capture_metric(org,scope,m,'2025-02-01','2025-02-02');
  PERFORM set_config('becomuna.actor_person_id',actors[1]::text,true);
- IF (SELECT count(*) FROM becomuna_auth.reporting_executive_scorecard(sessions[1],digests[1],org,'2025-02-01','2025-02-02','USD'))<>6 THEN RAISE EXCEPTION 'scorecard metric count mismatch'; END IF; n:=n+1;
+ IF (SELECT count(*) FROM becomuna_auth.reporting_executive_scorecard(sessions[1],digests[1],org,'2025-02-01','2025-02-02','USD'))<>9 THEN RAISE EXCEPTION 'scorecard metric count mismatch'; END IF; n:=n+1;
  IF EXISTS(SELECT 1 FROM becomuna_auth.reporting_executive_scorecard(sessions[1],digests[1],org,'2025-02-01','2025-02-02','USD') x WHERE x.value_text IS NOT NULL) THEN RAISE EXCEPTION 'unapproved values exposed'; END IF; n:=n+1;
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.reporting_executive_scorecard(sessions[1],digests[1],org,'2025-02-01','2025-02-02','USD') x WHERE x.metric_code='sites_created_still_active' AND x.observation_id=o AND x.state='not_prepared') THEN RAISE EXCEPTION 'scorecard observation missing'; END IF; n:=n+1;
  IF EXISTS(SELECT 1 FROM becomuna_auth.reporting_executive_scorecard(sessions[1],digests[1],org,'2025-02-02','2025-02-03','USD') x WHERE x.observation_id IS NOT NULL OR x.state<>'not_captured') THEN RAISE EXCEPTION 'period isolation failed'; END IF; n:=n+1;

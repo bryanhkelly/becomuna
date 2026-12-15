@@ -1,3 +1,4 @@
+import { URL } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,13 +23,13 @@ test('unknown fields, unresolved refs, unsupported patterns and low contrast fai
     (d) => { d.website.pages[1].parent = 'offerings'; },
     (d) => { d.website.pages[1].slug = '/'; },
   ]) {
-    const d = structuredClone(fixtures[0]);
+    const d = JSON.parse(JSON.stringify(fixtures[0]));
     mutate(d);
     assert.throws(() => renderPage(d, 'home'));
   }
 });
 test('text is escaped', () => {
-  const d = structuredClone(fixtures[0]);
+  const d = JSON.parse(JSON.stringify(fixtures[0]));
   d.content[0].body = '<script>alert(1)</script>';
   assert.ok(renderPage(d, 'home').includes('&lt;script&gt;'));
   assert.ok(!renderPage(d, 'home').includes('<script>'));

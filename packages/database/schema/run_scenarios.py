@@ -43,6 +43,10 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "friendly_site_identity.sql",
     ROOT / "schema" / "scenarios" / "managed_go_links.sql",
     ROOT / "schema" / "scenarios" / "instruction_participant_scope.sql",
+    ROOT / "schema" / "scenarios" / "knowledge_generation_dispatch.sql",
+    ROOT / "schema" / "scenarios" / "knowledge_production.sql",
+    ROOT / "schema" / "scenarios" / "ai_job_execution_durability.sql",
+    ROOT / "schema" / "scenarios" / "launch_foundation.sql",
 ]
 
 
@@ -59,7 +63,9 @@ def main() -> None:
         f"CREATE DATABASE {database};\n",
         maintenance,
     )
+    verify_curriculum_migration()
     psql_file(SQL_PATH, database)
+    run_curriculum_acceptance(database)
     for scenario in SCENARIOS:
         psql_file(scenario, database)
     run_concurrency(database)
@@ -96,6 +102,23 @@ def main() -> None:
     )
 
 
+def verify_curriculum_migration() -> None:
+    """Verify the registered migration and installed grants on canonical disposable catalogs."""
+    from closure.stage_curriculum_marketplace import verify_staged
+
+    verify_staged(ROOT.parents[1], "0071-curriculum-marketplace")
+
+
+def run_curriculum_acceptance(database: str) -> None:
+    """Exercise installed commands, without overlaying candidate DDL or temporary grants."""
+    assert_disposable(database)
+    if not database.startswith("becomuna_test_"):
+        raise SystemExit("curriculum acceptance requires becomuna_test_*")
+    scenario = ROOT / "schema" / "closure" / "curriculum-license-fulfillment-scenario.sql"
+    run("SET becomuna.curriculum_activation_rehearsal = 'on';\n" + scenario.read_text(), database)
+    print(f"{database}: registered curriculum lifecycle passed (rolled back)")
+
+
 def run_migrated_media_acceptance(maintenance: str) -> None:
     """Classroom rehearsal media (0058) on the numbered migration chain with the
     API foundation seed and instruction delivery fixture it was written against."""
@@ -126,6 +149,7 @@ def run_migrated_media_acceptance(maintenance: str) -> None:
         check=True,
         capture_output=True,
     )
+    run_curriculum_acceptance(database)
     psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
     psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
     psql_file(ROOT / "schema" / "closure" / "classroom-rehearsal-media-scenario.sql", database)

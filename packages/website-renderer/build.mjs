@@ -1,3 +1,5 @@
+import process from 'node:process';
+import { URL } from 'node:url';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { renderPage } from './renderer.mjs';

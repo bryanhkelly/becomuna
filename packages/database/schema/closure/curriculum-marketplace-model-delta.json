@@ -1,0 +1,366 @@
+{
+  "base": "6304d31c69df2bdc8c5ac4ee6970fe632e316046",
+  "status": "unallocated_model_delta",
+  "tables": {
+    "distribution_agreements": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Right to deploy package",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "offering_versions.id"
+        },
+        {
+          "name": "distributor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "terms",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "active",
+            "expired",
+            "terminated"
+          ]
+        },
+        {
+          "name": "curriculum_proposed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_accepted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_accepted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_listing_withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_listing_withdrawn_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "Concurrent distinct contracts/rights may stack. Authorization evaluates effective scope and terms per agreement; no global pair-level exclusion. Duplicate contract imports require external idempotency when applicable."
+      ],
+      "index_candidates": [
+        "offering_version_id",
+        "distributor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "distribution_agreements_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'active', 'expired', 'terminated')"
+        },
+        {
+          "name": "distribution_agreements_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "curriculum_agreement_acceptance_complete",
+          "kind": "check",
+          "expression": "(curriculum_accepted_by IS NULL) = (curriculum_accepted_at IS NULL)\n    AND (curriculum_accepted_by IS NULL OR curriculum_proposed_by IS NOT NULL)\n    AND (curriculum_proposed_by IS NULL OR\n      ((state='draft' AND curriculum_accepted_by IS NULL)\n       OR (state='active' AND curriculum_accepted_by IS NOT NULL)\n       OR state IN ('expired','terminated')))\n    AND (curriculum_accepted_at IS NULL OR curriculum_accepted_at>=created_at)"
+        },
+        {
+          "name": "curriculum_listing_withdrawal_complete",
+          "kind": "check",
+          "expression": "(curriculum_listing_withdrawn_at IS NULL) = (curriculum_listing_withdrawn_by IS NULL)\n    AND (curriculum_listing_withdrawn_at IS NULL OR\n      (curriculum_proposed_by IS NOT NULL AND curriculum_accepted_at IS NOT NULL\n       AND curriculum_listing_withdrawn_at>=curriculum_accepted_at))"
+        }
+      ]
+    },
+    "purchase_order_lines": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Pinned purchase offer line and quantity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "purchase_orders.id"
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "offering_versions.id"
+        },
+        {
+          "name": "price_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "prices.id"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "unit_amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "beneficiary_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "beneficiary_organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "fulfilled",
+            "cancelled",
+            "refunded"
+          ]
+        },
+        {
+          "name": "requested_deployment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "deployments.id"
+        },
+        {
+          "name": "curriculum_course_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "curriculum_distribution_agreement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "distribution_agreements.id"
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "order_id",
+          "currency"
+        ]
+      ],
+      "constraints": [
+        "Quantity positive.",
+        "Unit amount nonnegative.",
+        "Fulfillment quantity cannot exceed line quantity."
+      ],
+      "index_candidates": [
+        "order_id",
+        "offering_version_id",
+        "price_id",
+        "currency",
+        "beneficiary_person_id",
+        "beneficiary_organization_id",
+        "requested_deployment_id"
+      ],
+      "verbs": "fulfill, cancel, refund",
+      "history": "Immutable price snapshot after submission",
+      "security": "Buyer and seller scoped authority",
+      "structured_constraints": [
+        {
+          "name": "purchase_order_lines_quantity",
+          "kind": "check",
+          "expression": "quantity>0"
+        },
+        {
+          "name": "purchase_order_lines_amount",
+          "kind": "check",
+          "expression": "unit_amount>=0"
+        },
+        {
+          "name": "purchase_order_lines_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open','fulfilled','cancelled','refunded')"
+        },
+        {
+          "name": "purchase_line_curriculum_pin_complete",
+          "kind": "check",
+          "expression": "num_nonnulls(curriculum_course_version_id,curriculum_distribution_agreement_id) IN (0,2)"
+        },
+        {
+          "name": "purchase_line_curriculum_pin_scope",
+          "kind": "check",
+          "expression": "curriculum_course_version_id IS NULL OR (\n      requested_deployment_id IS NULL AND quantity=1\n      AND beneficiary_organization_id IS NOT NULL AND beneficiary_person_id IS NULL\n    )"
+        }
+      ]
+    },
+    "revenue_share_agreements": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Partner share terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationships.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "terms",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_proposed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_decision",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "relationship_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "revision >= 1."
+      ],
+      "index_candidates": [
+        "relationship_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "revenue_share_agreements_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "revenue_share_agreements_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "curriculum_revenue_share_decision_complete",
+          "kind": "check",
+          "expression": "(curriculum_proposed_by IS NULL AND curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL AND (terms->>'kind') IS DISTINCT FROM 'curriculum_revenue_share_v1') OR (curriculum_proposed_by IS NOT NULL AND (terms->>'kind') IS NOT DISTINCT FROM 'curriculum_revenue_share_v1' AND ((curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL) OR (curriculum_decided_by IS NOT NULL AND curriculum_decided_at IS NOT NULL AND curriculum_decided_at >= created_at AND curriculum_decision IS NOT NULL AND curriculum_decision IN ('accepted','rejected','withdrawn'))))"
+        }
+      ]
+    }
+  }
+}

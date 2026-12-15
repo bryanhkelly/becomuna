@@ -84,7 +84,7 @@ export function progressMeasureValues(source: ProgressSource) {
 
 /** Only a complete, unique personal calendar read can support a period count. */
 export function calendarPeriodCounts(
-  items: readonly { id: string; source: 'learning' | 'event' }[],
+  items: readonly { id: string; source: 'learning' | 'event' | 'personal' }[],
   complete: boolean,
 ) {
   if (

@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b
+-- SHA256: be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -713,6 +713,22 @@ CREATE TABLE "funding_opportunities" (
 );
 COMMENT ON TABLE "funding_opportunities" IS 'Funder opportunity and application window';
 
+CREATE TABLE "generation_budgets" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "organization_id" uuid NOT NULL,
+  "limit_micros" bigint NOT NULL,
+  "reserved_micros" bigint NOT NULL DEFAULT 0,
+  "committed_micros" bigint NOT NULL DEFAULT 0,
+  CONSTRAINT "generation_budgets_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_budgets_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "generation_budgets_limit_check" CHECK (limit_micros >= 0),
+  CONSTRAINT "generation_budgets_reserved_check" CHECK (reserved_micros >= 0),
+  CONSTRAINT "generation_budgets_committed_check" CHECK (committed_micros >= 0),
+  CONSTRAINT "generation_budgets_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id")
+);
+COMMENT ON TABLE "generation_budgets" IS 'Organization generation spending limit with reserved and committed amounts';
+
 CREATE TABLE "geographic_area_versions" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -1054,17 +1070,6 @@ CREATE TABLE "academic_terms" (
 );
 COMMENT ON TABLE "academic_terms" IS 'Subperiod of academic year';
 
-CREATE TABLE "calendars" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "operation_id" uuid NOT NULL,
-  "name" text NOT NULL,
-  "timezone" text NOT NULL,
-  CONSTRAINT "calendars_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "calendars_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id")
-);
-COMMENT ON TABLE "calendars" IS 'Shared scheduling context';
-
 CREATE TABLE "grading_periods" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -1287,6 +1292,19 @@ CREATE TABLE "availability_windows" (
 );
 COMMENT ON TABLE "availability_windows" IS 'Staff availability';
 
+CREATE TABLE "calendars" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "operation_id" uuid NOT NULL,
+  "name" text NOT NULL,
+  "timezone" text NOT NULL,
+  "owner_person_id" uuid,
+  CONSTRAINT "calendars_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "calendars_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "calendars_owner_person_id_fkey" FOREIGN KEY ("owner_person_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "calendars" IS 'Shared or explicitly person-owned scheduling context';
+
 CREATE TABLE "communication_preferences" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -1466,6 +1484,104 @@ CREATE TABLE "funding_spending_limits" (
   CONSTRAINT "funding_spending_limits_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "document_versions" ("id")
 );
 COMMENT ON TABLE "funding_spending_limits" IS 'Approved budget cost group proportional or absolute limit';
+
+CREATE TABLE "generation_runs" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "organization_id" uuid NOT NULL,
+  "actor_id" uuid NOT NULL,
+  "parent_run_id" uuid,
+  "contract_kind" text NOT NULL,
+  "job_type" text,
+  "job_version" text,
+  "input_digest" text,
+  "contract_digest" text,
+  "authorization_digest" text,
+  "policy_revision" text,
+  "output_profile" text,
+  "maximum_output_tokens" integer,
+  "minimum_context_characters" integer,
+  "organization_concurrency_limit" integer,
+  "organization_backlog_limit" integer,
+  "execution_mode" text NOT NULL,
+  "lane" text NOT NULL,
+  "priority" integer NOT NULL DEFAULT 0,
+  "ready_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "deadline_at" timestamptz,
+  "maximum_attempts" integer NOT NULL DEFAULT 1,
+  "work_state" text NOT NULL DEFAULT 'queued'::text,
+  "revision" integer NOT NULL DEFAULT 0,
+  "lease_owner" text,
+  "lease_generation" bigint NOT NULL DEFAULT 0,
+  "lease_expires_at" timestamptz,
+  "cancellation_requested_at" timestamptz,
+  "cancellation_requested_by" uuid,
+  "cancellation_reason" text,
+  "cancelled_at" timestamptz,
+  "output_digest" text,
+  "artifact_asset_id" uuid,
+  "artifact_attached_at" timestamptz,
+  "accepted_at" timestamptz,
+  "finished_at" timestamptz,
+  "disposition_code" text,
+  CONSTRAINT "generation_runs_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_runs_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "generation_runs_contract_kind_allowed" CHECK (contract_kind IN ('typed','legacy_fixture')),
+  CONSTRAINT "generation_runs_typed_contract_complete" CHECK ((contract_kind='typed' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=11) OR (contract_kind='legacy_fixture' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=0)),
+  CONSTRAINT "generation_runs_job_type_format" CHECK (job_type IS NULL OR job_type ~ '^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$'),
+  CONSTRAINT "generation_runs_job_version_format" CHECK (job_version IS NULL OR job_version ~ '^v[1-9][0-9]*$'),
+  CONSTRAINT "generation_runs_input_digest_format" CHECK (input_digest IS NULL OR input_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_runs_contract_digest_format" CHECK (contract_digest IS NULL OR contract_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_runs_authorization_digest_format" CHECK (authorization_digest IS NULL OR authorization_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_runs_policy_revision_format" CHECK (policy_revision IS NULL OR policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "generation_runs_output_profile_allowed" CHECK (output_profile IS NULL OR output_profile IN ('knowledge/v1','instruction-spec/v1')),
+  CONSTRAINT "generation_runs_typed_limits" CHECK ((maximum_output_tokens IS NULL OR maximum_output_tokens BETWEEN 1 AND 1000000) AND (minimum_context_characters IS NULL OR minimum_context_characters BETWEEN 1 AND 100000000) AND (organization_concurrency_limit IS NULL OR organization_concurrency_limit BETWEEN 1 AND 10000) AND (organization_backlog_limit IS NULL OR organization_backlog_limit BETWEEN 1 AND 1000000)),
+  CONSTRAINT "generation_runs_execution_mode_allowed" CHECK (execution_mode IN ('synchronous','asynchronous','streaming')),
+  CONSTRAINT "generation_runs_lane_allowed" CHECK (lane IN ('interactive','immediate','standard','background','batch','media','restricted','evaluation')),
+  CONSTRAINT "generation_runs_priority_check" CHECK (priority BETWEEN -1000 AND 1000),
+  CONSTRAINT "generation_runs_deadline_order" CHECK (deadline_at IS NULL OR deadline_at > ready_at),
+  CONSTRAINT "generation_runs_attempt_bound" CHECK (maximum_attempts BETWEEN 1 AND 100),
+  CONSTRAINT "generation_runs_work_state_allowed" CHECK (work_state IN ('queued','leased','submitted','reconciling','validating','accepted','failed','blocked','cancelled')),
+  CONSTRAINT "generation_runs_revision_check" CHECK (revision >= 0),
+  CONSTRAINT "generation_runs_lease_generation_check" CHECK (lease_generation >= 0 AND lease_generation <= 9007199254740991),
+  CONSTRAINT "generation_runs_lease_complete" CHECK ((lease_owner IS NULL) = (lease_expires_at IS NULL) AND (lease_owner IS NULL OR lease_owner ~ '^[A-Za-z0-9_.:-]{1,128}$')),
+  CONSTRAINT "generation_runs_cancellation_request" CHECK (num_nonnulls(cancellation_requested_at,cancellation_requested_by,cancellation_reason) IN (0,3) AND (cancellation_reason IS NULL OR cancellation_reason ~ '^[a-z][a-z0-9_.-]{0,79}$')),
+  CONSTRAINT "generation_runs_cancelled_complete" CHECK ((work_state='cancelled') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL OR contract_kind='legacy_fixture' OR cancellation_requested_at IS NOT NULL)),
+  CONSTRAINT "generation_runs_output_digest_format" CHECK (output_digest IS NULL OR output_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_runs_terminal_no_lease" CHECK (work_state NOT IN ('accepted','failed','cancelled') OR lease_owner IS NULL),
+  CONSTRAINT "generation_runs_acceptance_complete" CHECK ((work_state='accepted') = (accepted_at IS NOT NULL) AND (work_state<>'accepted' OR output_digest IS NOT NULL)),
+  CONSTRAINT "generation_runs_artifact_complete" CHECK ((artifact_asset_id IS NULL) = (artifact_attached_at IS NULL) AND (artifact_asset_id IS NULL OR output_digest IS NOT NULL)),
+  CONSTRAINT "generation_runs_finished_state" CHECK ((finished_at IS NULL AND work_state NOT IN ('accepted','failed','cancelled')) OR (finished_at IS NOT NULL AND work_state IN ('accepted','failed','cancelled'))),
+  CONSTRAINT "generation_runs_disposition_format" CHECK (disposition_code IS NULL OR disposition_code ~ '^[a-z][a-z0-9_.-]{0,79}$'),
+  CONSTRAINT "generation_runs_parent_not_self" CHECK (parent_run_id IS NULL OR parent_run_id <> id),
+  CONSTRAINT "generation_runs_parent_organization" FOREIGN KEY ("parent_run_id", "organization_id") REFERENCES "generation_runs" ("id", "organization_id"),
+  CONSTRAINT "generation_runs_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "generation_runs_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "generation_runs_parent_run_id_fkey" FOREIGN KEY ("parent_run_id") REFERENCES "generation_runs" ("id"),
+  CONSTRAINT "generation_runs_cancellation_requested_by_fkey" FOREIGN KEY ("cancellation_requested_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "generation_runs_artifact_asset_id_fkey" FOREIGN KEY ("artifact_asset_id") REFERENCES "assets" ("id")
+);
+COMMENT ON TABLE "generation_runs" IS 'Durable logical typed generation work, scheduling, lease and accepted output identity';
+
+CREATE TABLE "generation_run_dependencies" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "organization_id" uuid NOT NULL,
+  "run_id" uuid NOT NULL,
+  "depends_on_run_id" uuid NOT NULL,
+  "required_output_digest" text NOT NULL,
+  CONSTRAINT "generation_run_dependencies_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_run_dependencies_run_id_depends_on_run_id_key" UNIQUE ("run_id", "depends_on_run_id"),
+  CONSTRAINT "generation_run_dependencies_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "generation_run_dependencies_not_self" CHECK (run_id <> depends_on_run_id),
+  CONSTRAINT "generation_run_dependencies_digest_format" CHECK (required_output_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_run_dependencies_run_organization" FOREIGN KEY ("run_id", "organization_id") REFERENCES "generation_runs" ("id", "organization_id"),
+  CONSTRAINT "generation_run_dependencies_target_organization" FOREIGN KEY ("depends_on_run_id", "organization_id") REFERENCES "generation_runs" ("id", "organization_id"),
+  CONSTRAINT "generation_run_dependencies_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "generation_run_dependencies_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "generation_runs" ("id"),
+  CONSTRAINT "generation_run_dependencies_depends_on_run_id_fkey" FOREIGN KEY ("depends_on_run_id") REFERENCES "generation_runs" ("id")
+);
+COMMENT ON TABLE "generation_run_dependencies" IS 'Immutable organization-scoped generation dependency pinned to accepted output digest';
 
 CREATE TABLE "graduation_decisions" (
   "id" uuid NOT NULL,
@@ -1734,6 +1850,78 @@ CREATE TABLE "jurisdiction_profiles" (
 );
 COMMENT ON TABLE "jurisdiction_profiles" IS 'Versioned reviewed jurisdiction requirements and source evidence';
 
+CREATE TABLE "knowledge_packages" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "organization_id" uuid NOT NULL,
+  "key" text NOT NULL,
+  "title" text NOT NULL,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "knowledge_packages_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "knowledge_packages_organization_id_key_key" UNIQUE ("organization_id", "key"),
+  CONSTRAINT "knowledge_packages_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "knowledge_packages_key_format" CHECK (key ~ '^[A-Za-z0-9_./:-]{1,128}$'),
+  CONSTRAINT "knowledge_packages_title_length" CHECK (length(btrim(title)) BETWEEN 1 AND 300),
+  CONSTRAINT "knowledge_packages_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "knowledge_packages_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "knowledge_packages" IS 'Organization-scoped reusable knowledge package identity';
+
+CREATE TABLE "knowledge_package_revisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "package_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "digest" text NOT NULL,
+  "manifest_asset_id" uuid NOT NULL,
+  "knowledge_profile" text NOT NULL,
+  "document_extraction_digest" text,
+  "document_coverage_digest" text,
+  "engine" text,
+  "engine_profile" text,
+  "engine_version" text,
+  "coverage_complete" boolean NOT NULL,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "knowledge_package_revisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "knowledge_package_revisions_package_id_revision_key" UNIQUE ("package_id", "revision"),
+  CONSTRAINT "knowledge_package_revisions_package_id_digest_key" UNIQUE ("package_id", "digest"),
+  CONSTRAINT "knowledge_package_revisions_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "knowledge_package_revisions_revision_check" CHECK (revision >= 1),
+  CONSTRAINT "knowledge_package_revisions_digest_format" CHECK (digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "knowledge_package_revisions_document_extraction_digest_format" CHECK (document_extraction_digest IS NULL OR document_extraction_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "knowledge_package_revisions_document_coverage_digest_format" CHECK (document_coverage_digest IS NULL OR document_coverage_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "knowledge_package_revisions_knowledge_profile_allowed" CHECK (knowledge_profile IN ('preserve', 'explain', 'enrich', 'extend')),
+  CONSTRAINT "knowledge_package_revisions_document_lineage" CHECK (num_nonnulls(document_extraction_digest, document_coverage_digest, engine, engine_profile, engine_version) IN (0, 5)),
+  CONSTRAINT "knowledge_package_revisions_engine_length" CHECK (engine IS NULL OR (length(engine) BETWEEN 1 AND 128 AND length(engine_profile) BETWEEN 1 AND 128 AND length(engine_version) BETWEEN 1 AND 500)),
+  CONSTRAINT "knowledge_package_revisions_package_organization" FOREIGN KEY ("package_id", "organization_id") REFERENCES "knowledge_packages" ("id", "organization_id"),
+  CONSTRAINT "knowledge_package_revisions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "knowledge_package_revisions_manifest_asset_id_fkey" FOREIGN KEY ("manifest_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "knowledge_package_revisions_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "knowledge_package_revisions" IS 'Immutable knowledge package revision with document coverage lineage';
+
+CREATE TABLE "knowledge_package_revision_sources" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "revision_id" uuid NOT NULL,
+  "asset_id" uuid NOT NULL,
+  "source_digest" text NOT NULL,
+  "role" text NOT NULL,
+  "rights_grant_id" uuid NOT NULL,
+  "position" integer NOT NULL,
+  CONSTRAINT "knowledge_package_revision_sources_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "knowledge_package_revision_sources_revision_id_position_key" UNIQUE ("revision_id", "position"),
+  CONSTRAINT "knowledge_package_revision_sources_revision_id_asset_id_key" UNIQUE ("revision_id", "asset_id"),
+  CONSTRAINT "knowledge_package_revision_sources_source_digest_format" CHECK (source_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "knowledge_package_revision_sources_role_allowed" CHECK (role IN ('primary', 'supporting')),
+  CONSTRAINT "knowledge_package_revision_sources_position_check" CHECK (position BETWEEN 0 AND 99),
+  CONSTRAINT "knowledge_package_revision_sources_revision_id_fkey" FOREIGN KEY ("revision_id") REFERENCES "knowledge_package_revisions" ("id"),
+  CONSTRAINT "knowledge_package_revision_sources_asset_id_fkey" FOREIGN KEY ("asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "knowledge_package_revision_sources_rights_grant_id_fkey" FOREIGN KEY ("rights_grant_id") REFERENCES "asset_rights_grants" ("id")
+);
+COMMENT ON TABLE "knowledge_package_revision_sources" IS 'Immutable primary or supporting source of a knowledge package revision with pinned rights';
+
 CREATE TABLE "learner_competency_decisions" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -1758,29 +1946,6 @@ CREATE TABLE "learner_competency_decisions" (
   CONSTRAINT "learner_competency_decisions_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "learner_competency_decisions" ("id")
 );
 COMMENT ON TABLE "learner_competency_decisions" IS 'Cross-Class competency recognition for the learner';
-
-CREATE TABLE "native_access_invitations" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "account_id" uuid NOT NULL,
-  "person_id" uuid NOT NULL,
-  "organization_id" uuid NOT NULL,
-  "email" text NOT NULL,
-  "token_digest" text NOT NULL,
-  "expires_at" timestamptz NOT NULL,
-  "accepted_at" timestamptz,
-  "revoked_at" timestamptz,
-  "created_by_person_id" uuid NOT NULL,
-  CONSTRAINT "native_access_invitations_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "native_access_invitations_token_digest_key" UNIQUE ("token_digest"),
-  CONSTRAINT "native_access_invitations_email" CHECK (email = lower(btrim(email)) AND email <> ''),
-  CONSTRAINT "native_access_invitations_outcome" CHECK (accepted_at IS NULL OR revoked_at IS NULL),
-  CONSTRAINT "native_access_invitations_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("id"),
-  CONSTRAINT "native_access_invitations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "native_access_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
-  CONSTRAINT "native_access_invitations_created_by_person_id_fkey" FOREIGN KEY ("created_by_person_id") REFERENCES "persons" ("id")
-);
-COMMENT ON TABLE "native_access_invitations" IS 'Expiring application-managed access invitation';
 
 CREATE TABLE "notifications" (
   "id" uuid NOT NULL,
@@ -1952,6 +2117,33 @@ CREATE TABLE "presentation_approvals" (
   CONSTRAINT "presentation_approvals_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "presentation_approvals" IS 'Eligible presentation within adoption';
+
+CREATE TABLE "production_requirement_revisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "package_revision_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "instruction_digest" text NOT NULL,
+  "kind" text NOT NULL,
+  "schema" text NOT NULL,
+  "digest" text NOT NULL,
+  "spec_asset_id" uuid NOT NULL,
+  "quality_policy" text NOT NULL,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "production_requirement_revisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "production_requirement_revisions_package_revision_id_digest_key" UNIQUE ("package_revision_id", "digest"),
+  CONSTRAINT "production_requirement_revisions_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "production_requirement_revisions_instruction_digest_format" CHECK (instruction_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "production_requirement_revisions_digest_format" CHECK (digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "production_requirement_revisions_kind_allowed" CHECK (kind IN ('speech', 'study_guide', 'assessment')),
+  CONSTRAINT "production_requirement_revisions_schema_format" CHECK (schema ~ '^[A-Za-z0-9_./:-]{1,80}$'),
+  CONSTRAINT "production_requirement_revisions_quality_policy_format" CHECK (quality_policy ~ '^[A-Za-z0-9_./:-]{1,80}$'),
+  CONSTRAINT "production_requirement_revisions_package_revision_organization" FOREIGN KEY ("package_revision_id", "organization_id") REFERENCES "knowledge_package_revisions" ("id", "organization_id"),
+  CONSTRAINT "production_requirement_revisions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "production_requirement_revisions_spec_asset_id_fkey" FOREIGN KEY ("spec_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "production_requirement_revisions_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "production_requirement_revisions" IS 'Typed production requirement pinned to a knowledge package revision and instruction digest';
 
 CREATE TABLE "professional_profile_versions" (
   "id" uuid NOT NULL,
@@ -2557,11 +2749,30 @@ CREATE TABLE "distribution_agreements" (
   "valid_to" timestamptz,
   "terms" jsonb NOT NULL,
   "state" text NOT NULL,
+  "curriculum_proposed_by" uuid,
+  "curriculum_accepted_by" uuid,
+  "curriculum_accepted_at" timestamptz,
+  "curriculum_listing_withdrawn_at" timestamptz,
+  "curriculum_listing_withdrawn_by" uuid,
   CONSTRAINT "distribution_agreements_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "distribution_agreements_state_allowed" CHECK (state IN ('draft', 'active', 'expired', 'terminated')),
   CONSTRAINT "distribution_agreements_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT "curriculum_agreement_acceptance_complete" CHECK ((curriculum_accepted_by IS NULL) = (curriculum_accepted_at IS NULL)
+    AND (curriculum_accepted_by IS NULL OR curriculum_proposed_by IS NOT NULL)
+    AND (curriculum_proposed_by IS NULL OR
+      ((state='draft' AND curriculum_accepted_by IS NULL)
+       OR (state='active' AND curriculum_accepted_by IS NOT NULL)
+       OR state IN ('expired','terminated')))
+    AND (curriculum_accepted_at IS NULL OR curriculum_accepted_at>=created_at)),
+  CONSTRAINT "curriculum_listing_withdrawal_complete" CHECK ((curriculum_listing_withdrawn_at IS NULL) = (curriculum_listing_withdrawn_by IS NULL)
+    AND (curriculum_listing_withdrawn_at IS NULL OR
+      (curriculum_proposed_by IS NOT NULL AND curriculum_accepted_at IS NOT NULL
+       AND curriculum_listing_withdrawn_at>=curriculum_accepted_at))),
   CONSTRAINT "distribution_agreements_offering_version_id_fkey" FOREIGN KEY ("offering_version_id") REFERENCES "offering_versions" ("id"),
-  CONSTRAINT "distribution_agreements_distributor_id_fkey" FOREIGN KEY ("distributor_id") REFERENCES "organizations" ("id")
+  CONSTRAINT "distribution_agreements_distributor_id_fkey" FOREIGN KEY ("distributor_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "distribution_agreements_curriculum_proposed_by_fkey" FOREIGN KEY ("curriculum_proposed_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "distribution_agreements_curriculum_accepted_by_fkey" FOREIGN KEY ("curriculum_accepted_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "distribution_agreements_curriculum_listing_withdrawn_by_fkey" FOREIGN KEY ("curriculum_listing_withdrawn_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "distribution_agreements" IS 'Right to deploy package';
 
@@ -3085,16 +3296,23 @@ CREATE TABLE "provider_connections" (
   "authorized_by" uuid NOT NULL,
   "authorized_at" timestamptz NOT NULL,
   "revoked_at" timestamptz,
+  "generation_policy_revision" text,
+  "generation_concurrency_limit" integer,
+  "generation_interactive_reserved" integer,
+  "generation_backlog_limit" integer,
   CONSTRAINT "provider_connections_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "provider_connections_owner_id_provider_account_key_key" UNIQUE ("owner_id", "provider", "account_key"),
   CONSTRAINT "provider_connections_id_owner_id_provider_key" UNIQUE ("id", "owner_id", "provider"),
-  CONSTRAINT "provider_connections_provider_check" CHECK (provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native')),
+  CONSTRAINT "provider_connections_id_owner_id_key" UNIQUE ("id", "owner_id"),
+  CONSTRAINT "provider_connections_provider_check" CHECK (provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native','gloo','openai')),
   CONSTRAINT "provider_connections_account_check" CHECK (length(account_key) BETWEEN 1 AND 250),
   CONSTRAINT "provider_connections_credential_check" CHECK (length(credential_reference) BETWEEN 1 AND 250),
   CONSTRAINT "provider_connections_state_check" CHECK (state IN ('active','revoked')),
   CONSTRAINT "provider_connections_revocation_check" CHECK ((state='revoked') = (revoked_at IS NOT NULL)),
   CONSTRAINT "provider_connections_scopes_check" CHECK (jsonb_typeof(scopes)='array'),
   CONSTRAINT "provider_connections_revoked_order" CHECK (revoked_at IS NULL OR revoked_at >= authorized_at),
+  CONSTRAINT "provider_connections_generation_policy_format" CHECK (generation_policy_revision IS NULL OR generation_policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "provider_connections_generation_limits" CHECK (num_nonnulls(generation_policy_revision,generation_concurrency_limit,generation_interactive_reserved,generation_backlog_limit) IN (0,4) AND (generation_concurrency_limit IS NULL OR (generation_concurrency_limit BETWEEN 1 AND 10000 AND generation_interactive_reserved BETWEEN 0 AND generation_concurrency_limit AND generation_backlog_limit BETWEEN 1 AND 1000000))),
   CONSTRAINT "provider_connections_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
   CONSTRAINT "provider_connections_authorized_by_fkey" FOREIGN KEY ("authorized_by") REFERENCES "persons" ("id")
 );
@@ -3182,6 +3400,215 @@ CREATE TABLE "external_resource_versions" (
 );
 COMMENT ON TABLE "external_resource_versions" IS 'Immutable resource resolution and separately protected access material';
 
+CREATE TABLE "generation_executions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "operation_key" text NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "budget_id" uuid NOT NULL,
+  "actor_id" uuid NOT NULL,
+  "source_asset_id" uuid NOT NULL,
+  "source_digest" text NOT NULL,
+  "rights_grant_id" uuid NOT NULL,
+  "connection_id" uuid NOT NULL,
+  "request_digest" text NOT NULL,
+  "configuration_revision" text NOT NULL,
+  "expires_at" timestamptz NOT NULL,
+  "revoked_at" timestamptz,
+  "reserved_micros" bigint NOT NULL,
+  "state" text NOT NULL DEFAULT 'reserved'::text,
+  "revision" integer NOT NULL DEFAULT 0,
+  "artifact_digest" text,
+  "actual_micros" bigint,
+  "run_id" uuid NOT NULL,
+  "route_sequence" integer NOT NULL DEFAULT 0,
+  "reroute_of_execution_id" uuid,
+  "reroute_reason" text,
+  "provider_id" text,
+  "requested_model" text,
+  "adapter_version" text,
+  "route_policy_revision" text,
+  "route_evidence" jsonb,
+  CONSTRAINT "generation_executions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_executions_operation_key_key" UNIQUE ("operation_key"),
+  CONSTRAINT "generation_executions_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "generation_executions_id_run_id_organization_id_key" UNIQUE ("id", "run_id", "organization_id"),
+  CONSTRAINT "generation_executions_run_id_route_sequence_key" UNIQUE ("run_id", "route_sequence"),
+  CONSTRAINT "generation_executions_operation_key_format" CHECK (operation_key ~ '^[A-Za-z0-9_-]{1,128}$'),
+  CONSTRAINT "generation_executions_source_digest_format" CHECK (source_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_request_digest_format" CHECK (request_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_artifact_digest_format" CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_configuration_revision_format" CHECK (configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "generation_executions_reserved_check" CHECK (reserved_micros BETWEEN 0 AND 9007199254740991),
+  CONSTRAINT "generation_executions_state_allowed" CHECK (state IN ('reserved', 'submitted', 'uncertain', 'settled', 'cancelled')),
+  CONSTRAINT "generation_executions_revision_check" CHECK (revision >= 0),
+  CONSTRAINT "generation_executions_actual_check" CHECK (actual_micros >= 0),
+  CONSTRAINT "generation_executions_settlement_amount" CHECK ((state IN ('settled', 'cancelled')) = (actual_micros IS NOT NULL)),
+  CONSTRAINT "generation_executions_cancelled_zero" CHECK (state <> 'cancelled' OR actual_micros = 0),
+  CONSTRAINT "generation_executions_reserved_no_artifact" CHECK (state <> 'reserved' OR artifact_digest IS NULL),
+  CONSTRAINT "generation_executions_budget_organization" FOREIGN KEY ("budget_id", "organization_id") REFERENCES "generation_budgets" ("id", "organization_id"),
+  CONSTRAINT "generation_executions_route_sequence" CHECK (route_sequence >= 0 AND route_sequence <= 100),
+  CONSTRAINT "generation_executions_reroute_complete" CHECK ((route_sequence=0 AND reroute_of_execution_id IS NULL AND reroute_reason IS NULL) OR (route_sequence>0 AND reroute_of_execution_id IS NOT NULL AND reroute_of_execution_id<>id AND reroute_reason ~ '^[a-z][a-z0-9_.-]{0,79}$')),
+  CONSTRAINT "generation_executions_provider_format" CHECK (provider_id IS NULL OR provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$'),
+  CONSTRAINT "generation_executions_requested_model_format" CHECK (requested_model IS NULL OR length(requested_model) BETWEEN 1 AND 200),
+  CONSTRAINT "generation_executions_adapter_revision_format" CHECK (adapter_version IS NULL OR adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$'),
+  CONSTRAINT "generation_executions_route_policy_format" CHECK (route_policy_revision IS NULL OR route_policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "generation_executions_route_evidence_object" CHECK (route_evidence IS NULL OR jsonb_typeof(route_evidence)='object'),
+  CONSTRAINT "generation_executions_run_organization" FOREIGN KEY ("run_id", "organization_id") REFERENCES "generation_runs" ("id", "organization_id"),
+  CONSTRAINT "generation_executions_reroute_same_run" FOREIGN KEY ("reroute_of_execution_id", "run_id", "organization_id") REFERENCES "generation_executions" ("id", "run_id", "organization_id"),
+  CONSTRAINT "generation_executions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "generation_executions_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "generation_executions_source_asset_id_fkey" FOREIGN KEY ("source_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "generation_executions_rights_grant_id_fkey" FOREIGN KEY ("rights_grant_id") REFERENCES "asset_rights_grants" ("id"),
+  CONSTRAINT "generation_executions_connection_id_fkey" FOREIGN KEY ("connection_id") REFERENCES "provider_connections" ("id"),
+  CONSTRAINT "generation_executions_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "generation_runs" ("id"),
+  CONSTRAINT "generation_executions_reroute_of_execution_id_fkey" FOREIGN KEY ("reroute_of_execution_id") REFERENCES "generation_executions" ("id")
+);
+COMMENT ON TABLE "generation_executions" IS 'One-use generation execution intent pinned to source, rights, provider connection, request and budget';
+
+CREATE TABLE "generation_execution_attempts" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "organization_id" uuid NOT NULL,
+  "run_id" uuid NOT NULL,
+  "execution_id" uuid NOT NULL,
+  "attempt_number" integer NOT NULL,
+  "lease_generation" bigint NOT NULL,
+  "worker_id" text NOT NULL,
+  "started_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "lease_expires_at" timestamptz NOT NULL,
+  "ended_at" timestamptz,
+  "state" text NOT NULL,
+  "failure_code" text,
+  "provider_id" text NOT NULL,
+  "requested_model" text NOT NULL,
+  "adapter_version" text NOT NULL,
+  "configuration_revision" text NOT NULL,
+  "provider_reference" text,
+  "actual_model" text,
+  "price_revision" text,
+  "submitted_at" timestamptz,
+  "receipted_at" timestamptz,
+  "usage_status" text NOT NULL DEFAULT 'unknown'::text,
+  "input_tokens" bigint,
+  "output_tokens" bigint,
+  "total_tokens" bigint,
+  "artifact_digest" text,
+  CONSTRAINT "generation_execution_attempts_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_execution_attempts_run_id_attempt_number_key" UNIQUE ("run_id", "attempt_number"),
+  CONSTRAINT "generation_execution_attempts_run_id_lease_generation_key" UNIQUE ("run_id", "lease_generation"),
+  CONSTRAINT "generation_execution_attempts_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "generation_execution_attempts_id_execution_id_organi_90e2bc85eb" UNIQUE ("id", "execution_id", "organization_id"),
+  CONSTRAINT "generation_execution_attempts_id_run_id_organization_id_key" UNIQUE ("id", "run_id", "organization_id"),
+  CONSTRAINT "generation_execution_attempts_execution_id_provider__5b52467a8d" UNIQUE ("execution_id", "provider_reference"),
+  CONSTRAINT "generation_execution_attempts_numbers" CHECK (attempt_number BETWEEN 1 AND 100 AND lease_generation BETWEEN 1 AND 9007199254740991),
+  CONSTRAINT "generation_execution_attempts_worker_format" CHECK (worker_id ~ '^[A-Za-z0-9_.:-]{1,128}$'),
+  CONSTRAINT "generation_execution_attempts_lease_order" CHECK (lease_expires_at > started_at AND (ended_at IS NULL OR ended_at >= started_at)),
+  CONSTRAINT "generation_execution_attempts_state_allowed" CHECK (state IN ('claimed','submitted','reconciling','receipted','accepted','failed','cancelled','superseded')),
+  CONSTRAINT "generation_execution_attempts_failure_format" CHECK (failure_code IS NULL OR failure_code ~ '^[a-z][a-z0-9_.-]{0,79}$'),
+  CONSTRAINT "generation_execution_attempts_route_format" CHECK (provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$' AND length(requested_model) BETWEEN 1 AND 200 AND adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "generation_execution_attempts_provider_reference_format" CHECK (provider_reference IS NULL OR length(provider_reference) BETWEEN 1 AND 500),
+  CONSTRAINT "generation_execution_attempts_actual_model_format" CHECK (actual_model IS NULL OR length(actual_model) BETWEEN 1 AND 200),
+  CONSTRAINT "generation_execution_attempts_price_revision_format" CHECK (price_revision IS NULL OR price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "generation_execution_attempts_submission_complete" CHECK (submitted_at IS NULL OR state IN ('submitted','reconciling','receipted','accepted','failed','cancelled','superseded')),
+  CONSTRAINT "generation_execution_attempts_receipt_complete" CHECK ((receipted_at IS NULL) = (artifact_digest IS NULL) AND (receipted_at IS NULL OR state IN ('receipted','accepted','failed','cancelled','superseded'))),
+  CONSTRAINT "generation_execution_attempts_accepted_receipt" CHECK (state <> 'accepted' OR receipted_at IS NOT NULL),
+  CONSTRAINT "generation_execution_attempts_usage_status_allowed" CHECK (usage_status IN ('unknown','estimated','actual')),
+  CONSTRAINT "generation_execution_attempts_usage_complete" CHECK ((usage_status='unknown' AND num_nonnulls(input_tokens,output_tokens,total_tokens)=0) OR (usage_status IN ('estimated','actual') AND input_tokens BETWEEN 0 AND 9007199254740991 AND output_tokens BETWEEN 0 AND 9007199254740991 AND total_tokens BETWEEN 0 AND 9007199254740991 AND total_tokens=input_tokens+output_tokens)),
+  CONSTRAINT "generation_execution_attempts_artifact_format" CHECK (artifact_digest IS NULL OR artifact_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_execution_attempts_run_organization" FOREIGN KEY ("run_id", "organization_id") REFERENCES "generation_runs" ("id", "organization_id"),
+  CONSTRAINT "generation_execution_attempts_execution_run" FOREIGN KEY ("execution_id", "run_id", "organization_id") REFERENCES "generation_executions" ("id", "run_id", "organization_id"),
+  CONSTRAINT "generation_execution_attempts_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "generation_execution_attempts_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "generation_runs" ("id"),
+  CONSTRAINT "generation_execution_attempts_execution_id_fkey" FOREIGN KEY ("execution_id") REFERENCES "generation_executions" ("id")
+);
+COMMENT ON TABLE "generation_execution_attempts" IS 'Durable generation lease, dispatch and normalized provider evidence history';
+
+CREATE TABLE "generation_provider_models" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "organization_id" uuid NOT NULL,
+  "connection_id" uuid NOT NULL,
+  "requested_model" text NOT NULL,
+  "accepted_actual_models" text[] NOT NULL,
+  "adapter_version" text NOT NULL,
+  "configuration_revision" text NOT NULL,
+  "capability" text NOT NULL DEFAULT 'text.generate'::text,
+  "output_profiles" text[] NOT NULL,
+  "execution_modes" text[] NOT NULL,
+  "destination" text NOT NULL,
+  "regions" text[] NOT NULL,
+  "platform_approved" boolean NOT NULL DEFAULT false,
+  "active" boolean NOT NULL DEFAULT false,
+  "health_state" text NOT NULL DEFAULT 'unknown'::text,
+  "health_checked_at" timestamptz,
+  "maximum_output_tokens" integer NOT NULL,
+  "maximum_context_characters" integer NOT NULL,
+  "model_concurrency_limit" integer NOT NULL,
+  "preference" integer NOT NULL DEFAULT 0,
+  "price_revision" text NOT NULL,
+  CONSTRAINT "generation_provider_models_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_provider_models_connection_id_requested_model_key" UNIQUE ("connection_id", "requested_model"),
+  CONSTRAINT "generation_provider_models_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "generation_provider_models_model_length" CHECK (length(btrim(requested_model)) BETWEEN 1 AND 200 AND requested_model=ANY(accepted_actual_models)),
+  CONSTRAINT "generation_provider_models_actual_models_shape" CHECK (cardinality(accepted_actual_models) BETWEEN 1 AND 20 AND requested_model=ANY(accepted_actual_models)),
+  CONSTRAINT "generation_provider_models_revision_format" CHECK (adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$' AND price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "generation_provider_models_capability_allowed" CHECK (capability='text.generate'),
+  CONSTRAINT "generation_provider_models_output_profiles" CHECK (cardinality(output_profiles) BETWEEN 1 AND 20 AND output_profiles <@ ARRAY['knowledge/v1','instruction-spec/v1']::text[]),
+  CONSTRAINT "generation_provider_models_execution_modes" CHECK (cardinality(execution_modes) BETWEEN 1 AND 3 AND execution_modes <@ ARRAY['synchronous','asynchronous','streaming']::text[]),
+  CONSTRAINT "generation_provider_models_destination" CHECK (destination ~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'),
+  CONSTRAINT "generation_provider_models_regions" CHECK (cardinality(regions) BETWEEN 1 AND 50),
+  CONSTRAINT "generation_provider_models_health_allowed" CHECK (health_state IN ('unknown','healthy','unavailable') AND (health_state='healthy') = (health_checked_at IS NOT NULL)),
+  CONSTRAINT "generation_provider_models_active_eligible" CHECK (NOT active OR (platform_approved AND health_state='healthy' AND health_checked_at IS NOT NULL)),
+  CONSTRAINT "generation_provider_models_limits" CHECK (maximum_output_tokens BETWEEN 1 AND 1000000 AND maximum_context_characters BETWEEN 1 AND 100000000 AND model_concurrency_limit BETWEEN 1 AND 10000 AND preference BETWEEN -1000000 AND 1000000),
+  CONSTRAINT "generation_provider_models_connection_organization" FOREIGN KEY ("connection_id", "organization_id") REFERENCES "provider_connections" ("id", "owner_id"),
+  CONSTRAINT "generation_provider_models_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "generation_provider_models_connection_id_fkey" FOREIGN KEY ("connection_id") REFERENCES "provider_connections" ("id")
+);
+COMMENT ON TABLE "generation_provider_models" IS 'Canonical organization connection model routing, capability and capacity configuration';
+
+CREATE TABLE "production_candidates" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "requirement_revision_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "execution_id" uuid,
+  "artifact_asset_id" uuid NOT NULL,
+  "artifact_digest" text NOT NULL,
+  "evaluation_digest" text NOT NULL,
+  "findings_asset_id" uuid NOT NULL,
+  "measured" jsonb NOT NULL DEFAULT '{}'::jsonb,
+  "blocking" boolean NOT NULL,
+  "repair_of_id" uuid,
+  "state" text NOT NULL DEFAULT 'candidate'::text,
+  "revision" integer NOT NULL DEFAULT 0,
+  "decided_by" uuid,
+  "decided_at" timestamptz,
+  "created_by" uuid NOT NULL,
+  "attempt_id" uuid,
+  CONSTRAINT "production_candidates_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "production_candidates_artifact_digest_format" CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "production_candidates_evaluation_digest_format" CHECK (evaluation_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "production_candidates_state_allowed" CHECK (state IN ('candidate', 'rejected', 'accepted_for_draft')),
+  CONSTRAINT "production_candidates_revision_check" CHECK (revision >= 0),
+  CONSTRAINT "production_candidates_measured_object" CHECK (jsonb_typeof(measured) = 'object'),
+  CONSTRAINT "production_candidates_accepted_not_blocking" CHECK (state <> 'accepted_for_draft' OR NOT blocking),
+  CONSTRAINT "production_candidates_decision" CHECK ((state = 'candidate') = (decided_by IS NULL AND decided_at IS NULL)),
+  CONSTRAINT "production_candidates_repair_not_self" CHECK (repair_of_id IS NULL OR repair_of_id <> id),
+  CONSTRAINT "production_candidates_requirement_organization" FOREIGN KEY ("requirement_revision_id", "organization_id") REFERENCES "production_requirement_revisions" ("id", "organization_id"),
+  CONSTRAINT "production_candidates_attempt_execution" CHECK (attempt_id IS NULL OR execution_id IS NOT NULL),
+  CONSTRAINT "production_candidates_attempt_execution_organization" FOREIGN KEY ("attempt_id", "execution_id", "organization_id") REFERENCES "generation_execution_attempts" ("id", "execution_id", "organization_id"),
+  CONSTRAINT "production_candidates_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "production_candidates_execution_id_fkey" FOREIGN KEY ("execution_id") REFERENCES "generation_executions" ("id"),
+  CONSTRAINT "production_candidates_artifact_asset_id_fkey" FOREIGN KEY ("artifact_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "production_candidates_findings_asset_id_fkey" FOREIGN KEY ("findings_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "production_candidates_repair_of_id_fkey" FOREIGN KEY ("repair_of_id") REFERENCES "production_candidates" ("id"),
+  CONSTRAINT "production_candidates_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "production_candidates_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "production_candidates_attempt_id_fkey" FOREIGN KEY ("attempt_id") REFERENCES "generation_execution_attempts" ("id")
+);
+COMMENT ON TABLE "production_candidates" IS 'Generated or authored production candidate with evaluation findings and repair lineage';
+
 CREATE TABLE "purchase_orders" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -3216,18 +3643,27 @@ CREATE TABLE "purchase_order_lines" (
   "beneficiary_organization_id" uuid,
   "state" text NOT NULL,
   "requested_deployment_id" uuid,
+  "curriculum_course_version_id" uuid,
+  "curriculum_distribution_agreement_id" uuid,
   CONSTRAINT "purchase_order_lines_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "purchase_order_lines_id_order_id_currency_key" UNIQUE ("id", "order_id", "currency"),
   CONSTRAINT "purchase_order_lines_quantity" CHECK (quantity>0),
   CONSTRAINT "purchase_order_lines_amount" CHECK (unit_amount>=0),
   CONSTRAINT "purchase_order_lines_state_allowed" CHECK (state IN ('open','fulfilled','cancelled','refunded')),
+  CONSTRAINT "purchase_line_curriculum_pin_complete" CHECK (num_nonnulls(curriculum_course_version_id,curriculum_distribution_agreement_id) IN (0,2)),
+  CONSTRAINT "purchase_line_curriculum_pin_scope" CHECK (curriculum_course_version_id IS NULL OR (
+      requested_deployment_id IS NULL AND quantity=1
+      AND beneficiary_organization_id IS NOT NULL AND beneficiary_person_id IS NULL
+    )),
   CONSTRAINT "purchase_order_lines_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "purchase_orders" ("id"),
   CONSTRAINT "purchase_order_lines_offering_version_id_fkey" FOREIGN KEY ("offering_version_id") REFERENCES "offering_versions" ("id"),
   CONSTRAINT "purchase_order_lines_price_id_fkey" FOREIGN KEY ("price_id") REFERENCES "prices" ("id"),
   CONSTRAINT "purchase_order_lines_currency_fkey" FOREIGN KEY ("currency") REFERENCES "currencies" ("code"),
   CONSTRAINT "purchase_order_lines_beneficiary_person_id_fkey" FOREIGN KEY ("beneficiary_person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "purchase_order_lines_beneficiary_organization_id_fkey" FOREIGN KEY ("beneficiary_organization_id") REFERENCES "organizations" ("id"),
-  CONSTRAINT "purchase_order_lines_requested_deployment_id_fkey" FOREIGN KEY ("requested_deployment_id") REFERENCES "deployments" ("id")
+  CONSTRAINT "purchase_order_lines_requested_deployment_id_fkey" FOREIGN KEY ("requested_deployment_id") REFERENCES "deployments" ("id"),
+  CONSTRAINT "purchase_order_lines_curriculum_course_version_id_fkey" FOREIGN KEY ("curriculum_course_version_id") REFERENCES "course_versions" ("id"),
+  CONSTRAINT "purchase_order_lines_curriculum_distribution_agreement_id_fkey" FOREIGN KEY ("curriculum_distribution_agreement_id") REFERENCES "distribution_agreements" ("id")
 );
 COMMENT ON TABLE "purchase_order_lines" IS 'Pinned purchase offer line and quantity';
 
@@ -3775,7 +4211,11 @@ CREATE TABLE "calendar_participants" (
   "event_id" uuid NOT NULL,
   "person_id" uuid NOT NULL,
   "role" text NOT NULL,
+  "response_state" text,
+  "responded_at" timestamptz,
   CONSTRAINT "calendar_participants_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "calendar_participants_response_allowed" CHECK (response_state IS NULL OR response_state IN ('invited','accepted','declined','tentative')),
+  CONSTRAINT "calendar_participants_response_timestamp" CHECK ((response_state IS NULL OR response_state = 'invited') = (responded_at IS NULL)),
   CONSTRAINT "calendar_participants_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "calendar_events" ("id"),
   CONSTRAINT "calendar_participants_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
 );
@@ -4668,6 +5108,138 @@ CREATE TABLE "blueprint_launches" (
 );
 COMMENT ON TABLE "blueprint_launches" IS 'Application of a blueprint to existing canonical launch workflow';
 
+CREATE TABLE "launch_workstreams" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "launch_id" uuid NOT NULL,
+  "key" text NOT NULL,
+  "state" text NOT NULL DEFAULT 'not_started'::text,
+  "revision" integer NOT NULL DEFAULT 0,
+  "brief_revision" integer NOT NULL DEFAULT 0,
+  "blocker" text,
+  "updated_by" uuid NOT NULL,
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "launch_workstreams_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_workstreams_launch_id_key_key" UNIQUE ("launch_id", "key"),
+  CONSTRAINT "launch_workstreams_id_launch_id_key" UNIQUE ("id", "launch_id"),
+  CONSTRAINT "launch_workstreams_key_allowed" CHECK (key IN ('website_brand', 'programs_curriculum', 'faculty_staffing', 'outreach_recruitment', 'enrollment_registration', 'operational_readiness', 'opening_readiness_review', 'site_operations_transition')),
+  CONSTRAINT "launch_workstreams_state_allowed" CHECK (state IN ('not_started', 'in_progress', 'blocked', 'ready_for_review', 'approved')),
+  CONSTRAINT "launch_workstreams_revisions" CHECK (revision >= 0 AND brief_revision BETWEEN 0 AND revision),
+  CONSTRAINT "launch_workstreams_blocker" CHECK ((state = 'blocked') = (blocker IS NOT NULL) AND (blocker IS NULL OR length(btrim(blocker)) BETWEEN 1 AND 500)),
+  CONSTRAINT "launch_workstreams_launch_id_fkey" FOREIGN KEY ("launch_id") REFERENCES "launch_workflows" ("id"),
+  CONSTRAINT "launch_workstreams_updated_by_fkey" FOREIGN KEY ("updated_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_workstreams" IS 'Independent progress of one launch workstream, distinct from operational readiness';
+
+CREATE TABLE "launch_inputs" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "launch_id" uuid NOT NULL,
+  "workstream_id" uuid,
+  "kind" text NOT NULL,
+  "label" text NOT NULL,
+  "content" text,
+  "source_uri" text,
+  "document_version_id" uuid,
+  "digest" text NOT NULL,
+  "observed_at" timestamptz,
+  "rights_basis" text NOT NULL,
+  "created_by" uuid NOT NULL,
+  "redacted_at" timestamptz,
+  "redacted_by" uuid,
+  "redaction_reason" text,
+  CONSTRAINT "launch_inputs_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_inputs_kind_allowed" CHECK (kind IN ('text', 'url', 'document')),
+  CONSTRAINT "launch_inputs_digest_format" CHECK (digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "launch_inputs_rights_basis_allowed" CHECK (rights_basis IN ('owned', 'licensed', 'permission', 'public_reference', 'unknown')),
+  CONSTRAINT "launch_inputs_label_length" CHECK (length(btrim(label)) BETWEEN 1 AND 200),
+  CONSTRAINT "launch_inputs_shape" CHECK ((kind = 'text' AND source_uri IS NULL AND document_version_id IS NULL AND (content IS NOT NULL) = (redacted_at IS NULL)) OR (kind = 'url' AND content IS NULL AND document_version_id IS NULL AND (source_uri IS NOT NULL) = (redacted_at IS NULL)) OR (kind = 'document' AND content IS NULL AND source_uri IS NULL AND document_version_id IS NOT NULL)),
+  CONSTRAINT "launch_inputs_content_length" CHECK (content IS NULL OR (length(btrim(content)) >= 1 AND length(content) <= 50000)),
+  CONSTRAINT "launch_inputs_source_uri_format" CHECK (source_uri IS NULL OR (length(source_uri) <= 2000 AND source_uri ~ '^https?://[^[:space:]]+$')),
+  CONSTRAINT "launch_inputs_redaction" CHECK (num_nonnulls(redacted_at, redacted_by, redaction_reason) IN (0, 3) AND (redaction_reason IS NULL OR length(btrim(redaction_reason)) BETWEEN 1 AND 500)),
+  CONSTRAINT "launch_inputs_workstream_launch" FOREIGN KEY ("workstream_id", "launch_id") REFERENCES "launch_workstreams" ("id", "launch_id"),
+  CONSTRAINT "launch_inputs_launch_id_fkey" FOREIGN KEY ("launch_id") REFERENCES "launch_workflows" ("id"),
+  CONSTRAINT "launch_inputs_document_version_id_fkey" FOREIGN KEY ("document_version_id") REFERENCES "document_versions" ("id"),
+  CONSTRAINT "launch_inputs_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "launch_inputs_redacted_by_fkey" FOREIGN KEY ("redacted_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_inputs" IS 'Append-only original launch input or reference with digest and rights basis';
+
+CREATE TABLE "launch_proposals" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "workstream_id" uuid NOT NULL,
+  "base_brief_revision" integer NOT NULL,
+  "origin" text NOT NULL,
+  "changes" jsonb NOT NULL,
+  "findings" jsonb NOT NULL DEFAULT '[]'::jsonb,
+  "generator" jsonb,
+  "state" text NOT NULL DEFAULT 'submitted'::text,
+  "created_by" uuid NOT NULL,
+  "decided_by" uuid,
+  "decided_at" timestamptz,
+  "decision_note" text,
+  CONSTRAINT "launch_proposals_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_proposals_origin_allowed" CHECK (origin IN ('person', 'assistant')),
+  CONSTRAINT "launch_proposals_state_allowed" CHECK (state IN ('submitted', 'applied', 'rejected')),
+  CONSTRAINT "launch_proposals_base_revision_check" CHECK (base_brief_revision >= 0),
+  CONSTRAINT "launch_proposals_changes_object" CHECK (jsonb_typeof(changes) = 'object'),
+  CONSTRAINT "launch_proposals_findings_bounds" CHECK (jsonb_typeof(findings) = 'array' AND jsonb_array_length(findings) <= 100 AND octet_length(findings::text) <= 131072),
+  CONSTRAINT "launch_proposals_generator" CHECK ((origin = 'assistant') = (generator IS NOT NULL) AND (generator IS NULL OR (jsonb_typeof(generator) = 'object' AND octet_length(generator::text) <= 4096))),
+  CONSTRAINT "launch_proposals_decision" CHECK ((state = 'submitted') = (decided_by IS NULL AND decided_at IS NULL) AND (state <> 'submitted' OR decision_note IS NULL) AND (decision_note IS NULL OR length(btrim(decision_note)) BETWEEN 1 AND 1000)),
+  CONSTRAINT "launch_proposals_workstream_id_fkey" FOREIGN KEY ("workstream_id") REFERENCES "launch_workstreams" ("id"),
+  CONSTRAINT "launch_proposals_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "launch_proposals_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_proposals" IS 'Proposed brief changes awaiting a human decision; never authoritative';
+
+CREATE TABLE "launch_brief_revisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "workstream_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "schema" text NOT NULL,
+  "content" jsonb NOT NULL,
+  "changes" jsonb NOT NULL,
+  "digest" text NOT NULL,
+  "proposal_id" uuid,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "launch_brief_revisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_brief_revisions_workstream_id_revision_key" UNIQUE ("workstream_id", "revision"),
+  CONSTRAINT "launch_brief_revisions_id_workstream_id_key" UNIQUE ("id", "workstream_id"),
+  CONSTRAINT "launch_brief_revisions_revision_check" CHECK (revision >= 1),
+  CONSTRAINT "launch_brief_revisions_digest_format" CHECK (digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "launch_brief_revisions_schema_allowed" CHECK (schema = 'launch-brief/v1'),
+  CONSTRAINT "launch_brief_revisions_content_bounds" CHECK (jsonb_typeof(content->'fields') = 'object' AND octet_length(content::text) <= 524288),
+  CONSTRAINT "launch_brief_revisions_workstream_id_fkey" FOREIGN KEY ("workstream_id") REFERENCES "launch_workstreams" ("id"),
+  CONSTRAINT "launch_brief_revisions_proposal_id_fkey" FOREIGN KEY ("proposal_id") REFERENCES "launch_proposals" ("id"),
+  CONSTRAINT "launch_brief_revisions_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_brief_revisions" IS 'Immutable private working specification revision for one launch workstream';
+
+CREATE TABLE "launch_decisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "workstream_id" uuid NOT NULL,
+  "brief_revision_id" uuid NOT NULL,
+  "path" text NOT NULL,
+  "field" jsonb NOT NULL,
+  "state" text NOT NULL DEFAULT 'approved'::text,
+  "decided_by" uuid NOT NULL,
+  "reconsidered_by" uuid,
+  "reconsidered_at" timestamptz,
+  "reason" text,
+  CONSTRAINT "launch_decisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_decisions_path_format" CHECK (path ~ '^[a-z][A-Za-z0-9]{0,39}(\.[a-z][A-Za-z0-9]{0,39}){1,2}$'),
+  CONSTRAINT "launch_decisions_state_allowed" CHECK (state IN ('approved', 'reconsidered')),
+  CONSTRAINT "launch_decisions_reconsideration" CHECK ((state = 'reconsidered') = (num_nonnulls(reconsidered_by, reconsidered_at, reason) = 3) AND (state = 'reconsidered' OR num_nonnulls(reconsidered_by, reconsidered_at, reason) = 0) AND (reason IS NULL OR length(btrim(reason)) BETWEEN 1 AND 1000)),
+  CONSTRAINT "launch_decisions_brief_workstream" FOREIGN KEY ("brief_revision_id", "workstream_id") REFERENCES "launch_brief_revisions" ("id", "workstream_id"),
+  CONSTRAINT "launch_decisions_workstream_id_fkey" FOREIGN KEY ("workstream_id") REFERENCES "launch_workstreams" ("id"),
+  CONSTRAINT "launch_decisions_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "launch_decisions_reconsidered_by_fkey" FOREIGN KEY ("reconsidered_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_decisions" IS 'Human-approved private brief choice, protected until explicitly reconsidered';
+
 CREATE TABLE "learner_competency_sources" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -5308,11 +5880,18 @@ CREATE TABLE "revenue_share_agreements" (
   "terms" jsonb NOT NULL,
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
+  "curriculum_proposed_by" uuid,
+  "curriculum_decided_by" uuid,
+  "curriculum_decided_at" timestamptz,
+  "curriculum_decision" text,
   CONSTRAINT "revenue_share_agreements_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "revenue_share_agreements_relationship_id_revision_key" UNIQUE ("relationship_id", "revision"),
   CONSTRAINT "revenue_share_agreements_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "revenue_share_agreements_positive_revision" CHECK (revision >= 1),
-  CONSTRAINT "revenue_share_agreements_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id")
+  CONSTRAINT "curriculum_revenue_share_decision_complete" CHECK ((curriculum_proposed_by IS NULL AND curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL AND (terms->>'kind') IS DISTINCT FROM 'curriculum_revenue_share_v1') OR (curriculum_proposed_by IS NOT NULL AND (terms->>'kind') IS NOT DISTINCT FROM 'curriculum_revenue_share_v1' AND ((curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL) OR (curriculum_decided_by IS NOT NULL AND curriculum_decided_at IS NOT NULL AND curriculum_decided_at >= created_at AND curriculum_decision IS NOT NULL AND curriculum_decision IN ('accepted','rejected','withdrawn'))))),
+  CONSTRAINT "revenue_share_agreements_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id"),
+  CONSTRAINT "revenue_share_agreements_curriculum_proposed_by_fkey" FOREIGN KEY ("curriculum_proposed_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "revenue_share_agreements_curriculum_decided_by_fkey" FOREIGN KEY ("curriculum_decided_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "revenue_share_agreements" IS 'Partner share terms';
 
@@ -5443,6 +6022,33 @@ CREATE TABLE "individual_data_disclosures" (
   CONSTRAINT "individual_data_disclosures_basis_evidence_id_fkey" FOREIGN KEY ("basis_evidence_id") REFERENCES "document_versions" ("id")
 );
 COMMENT ON TABLE "individual_data_disclosures" IS 'Restricted evidence of an authorized individual-record disclosure to an explicit recipient';
+
+CREATE TABLE "native_access_invitations" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "account_id" uuid NOT NULL,
+  "person_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "email" text NOT NULL,
+  "token_digest" text NOT NULL,
+  "expires_at" timestamptz NOT NULL,
+  "accepted_at" timestamptz,
+  "revoked_at" timestamptz,
+  "created_by_person_id" uuid NOT NULL,
+  "role_assignment_id" uuid,
+  "withdrawn_at" timestamptz,
+  CONSTRAINT "native_access_invitations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "native_access_invitations_token_digest_key" UNIQUE ("token_digest"),
+  CONSTRAINT "native_access_invitations_email" CHECK (email = lower(btrim(email)) AND email <> ''),
+  CONSTRAINT "native_access_invitations_outcome" CHECK (accepted_at IS NULL OR revoked_at IS NULL),
+  CONSTRAINT "native_access_invitations_role_assignment_person_fkey" FOREIGN KEY ("role_assignment_id", "person_id") REFERENCES "role_assignments" ("id", "person_id"),
+  CONSTRAINT "native_access_invitations_withdrawal" CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at),
+  CONSTRAINT "native_access_invitations_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("id"),
+  CONSTRAINT "native_access_invitations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "native_access_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "native_access_invitations_created_by_person_id_fkey" FOREIGN KEY ("created_by_person_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "native_access_invitations" IS 'Expiring application-managed access invitation';
 
 CREATE TABLE "session_participants" (
   "id" uuid NOT NULL,
@@ -7675,6 +8281,26 @@ CREATE TABLE "website_revisions" (
 );
 COMMENT ON TABLE "website_revisions" IS 'Structured content, navigation, routes and pinned visual definitions';
 
+CREATE TABLE "launch_output_links" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "workstream_id" uuid NOT NULL,
+  "brief_revision_id" uuid NOT NULL,
+  "website_revision_id" uuid,
+  "course_version_id" uuid,
+  "document_version_id" uuid,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "launch_output_links_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_output_links_one_target" CHECK (num_nonnulls(website_revision_id, course_version_id, document_version_id) = 1),
+  CONSTRAINT "launch_output_links_brief_workstream" FOREIGN KEY ("brief_revision_id", "workstream_id") REFERENCES "launch_brief_revisions" ("id", "workstream_id"),
+  CONSTRAINT "launch_output_links_workstream_id_fkey" FOREIGN KEY ("workstream_id") REFERENCES "launch_workstreams" ("id"),
+  CONSTRAINT "launch_output_links_website_revision_id_fkey" FOREIGN KEY ("website_revision_id") REFERENCES "website_revisions" ("id"),
+  CONSTRAINT "launch_output_links_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id"),
+  CONSTRAINT "launch_output_links_document_version_id_fkey" FOREIGN KEY ("document_version_id") REFERENCES "document_versions" ("id"),
+  CONSTRAINT "launch_output_links_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_output_links" IS 'Lineage from an approved brief revision to an output owned by another domain';
+
 CREATE TABLE "publication_review_decisions" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -7900,9 +8526,11 @@ CREATE TABLE "work_task_dependencies" (
 COMMENT ON TABLE "work_task_dependencies" IS 'Work dependency';
 
 CREATE UNIQUE INDEX "account_person_grants_one_self" ON "account_person_grants" ("account_id") WHERE (grant_kind = 'self' AND revoked_at IS NULL);
+CREATE UNIQUE INDEX "calendars_personal_operation_owner_key" ON "calendars" ("operation_id", "owner_person_id") WHERE (owner_person_id IS NOT NULL);
 CREATE UNIQUE INDEX "funding_budget_versions_one_approved" ON "funding_budget_versions" ("award_id") WHERE (state = 'approved');
 CREATE UNIQUE INDEX "graduation_decisions_one_root" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "graduation_decisions_one_current" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (is_current);
+CREATE UNIQUE INDEX "knowledge_package_revision_sources_one_primary" ON "knowledge_package_revision_sources" ("revision_id") WHERE (role = 'primary');
 CREATE UNIQUE INDEX "learner_competency_decisions_one_root" ON "learner_competency_decisions" ("person_id", "competency_version_id", "issuer_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "learner_competency_decisions_one_current" ON "learner_competency_decisions" ("person_id", "competency_version_id", "issuer_id") WHERE (is_current);
 CREATE UNIQUE INDEX "auth_challenges_one_live" ON "auth_challenges" ("account_id", "purpose") WHERE (consumed_at IS NULL AND revoked_at IS NULL);
@@ -7914,6 +8542,8 @@ CREATE UNIQUE INDEX "attendance_notice_one_open_day" ON "attendance_absence_noti
 CREATE UNIQUE INDEX "daily_attendance_one_root" ON "daily_attendance" ("enrollment_id", "attendance_date") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "daily_attendance_one_current" ON "daily_attendance" ("enrollment_id", "attendance_date") WHERE (is_current);
 CREATE UNIQUE INDEX "invoice_lines_one_open_obligation" ON "invoice_lines" ("obligation_id") WHERE (obligation_id IS NOT NULL AND invoice_state <> 'void');
+CREATE UNIQUE INDEX "generation_execution_attempts_one_open" ON "generation_execution_attempts" ("run_id") WHERE (ended_at IS NULL);
+CREATE UNIQUE INDEX "production_candidates_attempt_artifact_unique" ON "production_candidates" ("attempt_id", "artifact_asset_id") WHERE (attempt_id IS NOT NULL);
 CREATE UNIQUE INDEX "financial_receipts_payment_once" ON "financial_receipts" ("payment_id") WHERE (payment_id IS NOT NULL);
 CREATE UNIQUE INDEX "financial_receipts_refund_once" ON "financial_receipts" ("refund_id") WHERE (refund_id IS NOT NULL);
 CREATE UNIQUE INDEX "funding_eligibility_evaluations_root" ON "funding_eligibility_evaluations" ("application_id", "requirement_id") WHERE (supersedes_id IS NULL);
@@ -7945,6 +8575,8 @@ CREATE UNIQUE INDEX "enrollment_lifecycle_program_revision" ON "enrollment_lifec
 CREATE UNIQUE INDEX "institution_lifecycle_operation_revision" ON "institution_lifecycle_events" ("operation_id", "revision") WHERE (operation_id IS NOT NULL);
 CREATE UNIQUE INDEX "institution_lifecycle_organization_revision" ON "institution_lifecycle_events" ("organization_id", "revision") WHERE (organization_id IS NOT NULL);
 CREATE UNIQUE INDEX "institution_lifecycle_site_revision" ON "institution_lifecycle_events" ("site_id", "revision") WHERE (site_id IS NOT NULL);
+CREATE UNIQUE INDEX "launch_brief_revisions_one_per_proposal" ON "launch_brief_revisions" ("proposal_id") WHERE (proposal_id IS NOT NULL);
+CREATE UNIQUE INDEX "launch_decisions_one_approved" ON "launch_decisions" ("workstream_id", "path") WHERE (state = 'approved');
 CREATE UNIQUE INDEX "learning_correction_one_open" ON "learning_outcome_correction_requests" ("expected_outcome_id") WHERE (state IN ('submitted', 'approved'));
 CREATE UNIQUE INDEX "ws09a_one_union_aware_capture_root" ON "metric_observations" ("capture_owner_id", "scope_id", "metric_version_id", "period_start", "period_end", "capture_currency", "capture_filters", "capture_grant_ids") NULLS NOT DISTINCT WHERE (capture_contract='ws09a-v1' AND supersedes_id IS NULL);
 CREATE UNIQUE INDEX "official_academic_grades_one_root" ON "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id") WHERE (supersedes_id IS NULL);
@@ -8042,6 +8674,7 @@ CREATE INDEX "ix_funding_program_versions_source_id" ON "funding_program_version
 CREATE INDEX "ix_funding_opportunities_program_id" ON "funding_opportunities" ("program_id");
 CREATE INDEX "ix_funding_opportunities_funder_id" ON "funding_opportunities" ("funder_id");
 CREATE INDEX "ix_funding_opportunities_source_id" ON "funding_opportunities" ("source_id");
+CREATE INDEX "ix_generation_budgets_organization_id" ON "generation_budgets" ("organization_id");
 CREATE INDEX "ix_geographic_area_versions_area_id" ON "geographic_area_versions" ("area_id");
 CREATE INDEX "ix_geographic_area_versions_boundary_asset_id" ON "geographic_area_versions" ("boundary_asset_id");
 CREATE INDEX "ix_geographic_profiles_area_id" ON "geographic_profiles" ("area_id");
@@ -8077,7 +8710,6 @@ CREATE INDEX "ix_networks_owner_id" ON "networks" ("owner_id");
 CREATE INDEX "ix_operations_operator_id" ON "operations" ("operator_id");
 CREATE INDEX "ix_academic_years_operation_id" ON "academic_years" ("operation_id");
 CREATE INDEX "ix_academic_terms_year_id" ON "academic_terms" ("year_id");
-CREATE INDEX "ix_calendars_operation_id" ON "calendars" ("operation_id");
 CREATE INDEX "ix_grading_periods_term_id" ON "grading_periods" ("term_id");
 CREATE INDEX "ix_graduation_requirements_operation_id" ON "graduation_requirements" ("operation_id");
 CREATE INDEX "ix_operation_authorities_operation_id" ON "operation_authorities" ("operation_id");
@@ -8101,6 +8733,8 @@ CREATE INDEX "ix_asset_rights_grants_asset_id" ON "asset_rights_grants" ("asset_
 CREATE INDEX "ix_asset_rights_grants_grantee_id" ON "asset_rights_grants" ("grantee_id");
 CREATE INDEX "ix_asset_rights_grants_evidence_id" ON "asset_rights_grants" ("evidence_id");
 CREATE INDEX "ix_availability_windows_person_id" ON "availability_windows" ("person_id");
+CREATE INDEX "ix_calendars_operation_id" ON "calendars" ("operation_id");
+CREATE INDEX "ix_calendars_owner_person_id" ON "calendars" ("owner_person_id");
 CREATE INDEX "ix_communication_preferences_person_id" ON "communication_preferences" ("person_id");
 CREATE INDEX "ix_conference_series_operation_id" ON "conference_series" ("operation_id");
 CREATE INDEX "ix_conference_series_organizer_id" ON "conference_series" ("organizer_id");
@@ -8125,6 +8759,12 @@ CREATE INDEX "ix_funding_budget_versions_approved_by" ON "funding_budget_version
 CREATE INDEX "ix_funding_budget_lines_budget_version_id" ON "funding_budget_lines" ("budget_version_id");
 CREATE INDEX "ix_funding_spending_limits_budget_version_id" ON "funding_spending_limits" ("budget_version_id");
 CREATE INDEX "ix_funding_spending_limits_source_id" ON "funding_spending_limits" ("source_id");
+CREATE INDEX "ix_generation_runs_organization_id" ON "generation_runs" ("organization_id");
+CREATE INDEX "ix_generation_runs_work_state" ON "generation_runs" ("work_state");
+CREATE INDEX "ix_generation_runs_lease_expires_at" ON "generation_runs" ("lease_expires_at");
+CREATE INDEX "ix_generation_runs_parent_run_id" ON "generation_runs" ("parent_run_id");
+CREATE INDEX "ix_generation_run_dependencies_organization_id" ON "generation_run_dependencies" ("organization_id");
+CREATE INDEX "ix_generation_run_dependencies_depends_on_run_id" ON "generation_run_dependencies" ("depends_on_run_id");
 CREATE INDEX "ix_graduation_decisions_student_record_id" ON "graduation_decisions" ("student_record_id");
 CREATE INDEX "ix_graduation_decisions_requirement_id" ON "graduation_decisions" ("requirement_id");
 CREATE INDEX "ix_graduation_decisions_actor_id" ON "graduation_decisions" ("actor_id");
@@ -8163,14 +8803,14 @@ CREATE INDEX "ix_invoices_payer_person_id" ON "invoices" ("payer_person_id");
 CREATE INDEX "ix_jurisdiction_profiles_jurisdiction_id" ON "jurisdiction_profiles" ("jurisdiction_id");
 CREATE INDEX "ix_jurisdiction_profiles_evidence_id" ON "jurisdiction_profiles" ("evidence_id");
 CREATE INDEX "ix_jurisdiction_profiles_reviewer_id" ON "jurisdiction_profiles" ("reviewer_id");
+CREATE INDEX "ix_knowledge_package_revisions_organization_id" ON "knowledge_package_revisions" ("organization_id");
+CREATE INDEX "ix_knowledge_package_revision_sources_asset_id" ON "knowledge_package_revision_sources" ("asset_id");
+CREATE INDEX "ix_knowledge_package_revision_sources_rights_grant_id" ON "knowledge_package_revision_sources" ("rights_grant_id");
 CREATE INDEX "ix_learner_competency_decisions_person_id" ON "learner_competency_decisions" ("person_id");
 CREATE INDEX "ix_learner_competency_decisions_competency_version_id" ON "learner_competency_decisions" ("competency_version_id");
 CREATE INDEX "ix_learner_competency_decisions_issuer_id" ON "learner_competency_decisions" ("issuer_id");
 CREATE INDEX "ix_learner_competency_decisions_actor_id" ON "learner_competency_decisions" ("actor_id");
 CREATE INDEX "ix_learner_competency_decisions_supersedes_id" ON "learner_competency_decisions" ("supersedes_id");
-CREATE INDEX "ix_native_access_invitations_email" ON "native_access_invitations" ("email");
-CREATE INDEX "ix_native_access_invitations_account_id" ON "native_access_invitations" ("account_id");
-CREATE INDEX "ix_native_access_invitations_expires_at" ON "native_access_invitations" ("expires_at");
 CREATE INDEX "ix_notifications_person_id" ON "notifications" ("person_id");
 CREATE INDEX "ix_notification_deliveries_notification_id" ON "notification_deliveries" ("notification_id");
 CREATE INDEX "ix_payments_invoice_id" ON "payments" ("invoice_id");
@@ -8190,6 +8830,7 @@ CREATE INDEX "ix_pickup_authorizations_guardian_authority_id" ON "pickup_authori
 CREATE INDEX "ix_presentation_approvals_adoption_id" ON "presentation_approvals" ("adoption_id");
 CREATE INDEX "ix_presentation_approvals_presentation_id" ON "presentation_approvals" ("presentation_id");
 CREATE INDEX "ix_presentation_approvals_approved_by" ON "presentation_approvals" ("approved_by");
+CREATE INDEX "ix_production_requirement_revisions_organization_id" ON "production_requirement_revisions" ("organization_id");
 CREATE INDEX "ix_professional_qualifications_person_id" ON "professional_qualifications" ("person_id");
 CREATE INDEX "ix_professional_service_offerings_provider_id" ON "professional_service_offerings" ("provider_id");
 CREATE INDEX "ix_professional_service_offerings_owner_id" ON "professional_service_offerings" ("owner_id");
@@ -8323,6 +8964,19 @@ CREATE INDEX "ix_external_resources_connection_id" ON "external_resources" ("con
 CREATE INDEX "ix_external_resource_grants_resource_id" ON "external_resource_grants" ("resource_id");
 CREATE INDEX "ix_external_resource_grants_grantee_id" ON "external_resource_grants" ("grantee_id");
 CREATE INDEX "ix_external_resource_versions_resolved_by" ON "external_resource_versions" ("resolved_by");
+CREATE INDEX "ix_generation_executions_organization_id" ON "generation_executions" ("organization_id");
+CREATE INDEX "ix_generation_executions_budget_id" ON "generation_executions" ("budget_id");
+CREATE INDEX "ix_generation_executions_run_id" ON "generation_executions" ("run_id");
+CREATE INDEX "ix_generation_executions_reroute_of_execution_id" ON "generation_executions" ("reroute_of_execution_id");
+CREATE INDEX "ix_generation_execution_attempts_organization_id" ON "generation_execution_attempts" ("organization_id");
+CREATE INDEX "ix_generation_execution_attempts_execution_id" ON "generation_execution_attempts" ("execution_id");
+CREATE INDEX "ix_generation_execution_attempts_lease_expires_at" ON "generation_execution_attempts" ("lease_expires_at");
+CREATE INDEX "ix_generation_provider_models_organization_id" ON "generation_provider_models" ("organization_id");
+CREATE INDEX "ix_generation_provider_models_connection_id" ON "generation_provider_models" ("connection_id");
+CREATE INDEX "ix_production_candidates_requirement_revision_id" ON "production_candidates" ("requirement_revision_id");
+CREATE INDEX "ix_production_candidates_organization_id" ON "production_candidates" ("organization_id");
+CREATE INDEX "ix_production_candidates_repair_of_id" ON "production_candidates" ("repair_of_id");
+CREATE INDEX "ix_production_candidates_attempt_id" ON "production_candidates" ("attempt_id");
 CREATE INDEX "ix_purchase_orders_buyer_person_id" ON "purchase_orders" ("buyer_person_id");
 CREATE INDEX "ix_purchase_orders_buyer_organization_id" ON "purchase_orders" ("buyer_organization_id");
 CREATE INDEX "ix_purchase_orders_seller_organization_id" ON "purchase_orders" ("seller_organization_id");
@@ -8548,6 +9202,12 @@ CREATE INDEX "ix_launch_workflows_owner_id" ON "launch_workflows" ("owner_id");
 CREATE INDEX "ix_blueprint_launches_version_id" ON "blueprint_launches" ("version_id");
 CREATE INDEX "ix_blueprint_launches_launch_id" ON "blueprint_launches" ("launch_id");
 CREATE INDEX "ix_blueprint_launches_applied_by" ON "blueprint_launches" ("applied_by");
+CREATE INDEX "ix_launch_inputs_launch_id" ON "launch_inputs" ("launch_id");
+CREATE INDEX "ix_launch_inputs_workstream_id" ON "launch_inputs" ("workstream_id");
+CREATE INDEX "ix_launch_inputs_document_version_id" ON "launch_inputs" ("document_version_id");
+CREATE INDEX "ix_launch_proposals_workstream_id" ON "launch_proposals" ("workstream_id");
+CREATE INDEX "ix_launch_decisions_workstream_id" ON "launch_decisions" ("workstream_id");
+CREATE INDEX "ix_launch_decisions_brief_revision_id" ON "launch_decisions" ("brief_revision_id");
 CREATE INDEX "ix_learner_competency_sources_decision_id" ON "learner_competency_sources" ("decision_id");
 CREATE INDEX "ix_learner_competency_sources_source_id" ON "learner_competency_sources" ("source_id");
 CREATE INDEX "ix_learner_lesson_notes_class_enrollment_id" ON "learner_lesson_notes" ("class_enrollment_id");
@@ -8659,6 +9319,10 @@ CREATE INDEX "ix_individual_access_grants_grantee_id" ON "individual_access_gran
 CREATE INDEX "ix_individual_access_grants_scope_id" ON "individual_access_grants" ("scope_id");
 CREATE INDEX "ix_individual_data_disclosures_subject_id" ON "individual_data_disclosures" ("subject_id");
 CREATE INDEX "ix_individual_data_disclosures_disclosed_at" ON "individual_data_disclosures" ("disclosed_at");
+CREATE INDEX "ix_native_access_invitations_email" ON "native_access_invitations" ("email");
+CREATE INDEX "ix_native_access_invitations_account_id" ON "native_access_invitations" ("account_id");
+CREATE INDEX "ix_native_access_invitations_expires_at" ON "native_access_invitations" ("expires_at");
+CREATE INDEX "ix_native_access_invitations_role_assignment_id" ON "native_access_invitations" ("role_assignment_id");
 CREATE INDEX "ix_session_participants_session_id" ON "session_participants" ("session_id");
 CREATE INDEX "ix_session_participants_class_enrollment_id" ON "session_participants" ("class_enrollment_id");
 CREATE INDEX "ix_session_activity_responses_release_id" ON "session_activity_responses" ("release_id");
@@ -8960,6 +9624,11 @@ CREATE INDEX "ix_website_go_links_website_id" ON "website_go_links" ("website_id
 CREATE INDEX "ix_website_revisions_website_id" ON "website_revisions" ("website_id");
 CREATE INDEX "ix_website_revisions_template_version_id" ON "website_revisions" ("template_version_id");
 CREATE INDEX "ix_website_revisions_brand_version_id" ON "website_revisions" ("brand_version_id");
+CREATE INDEX "ix_launch_output_links_workstream_id" ON "launch_output_links" ("workstream_id");
+CREATE INDEX "ix_launch_output_links_brief_revision_id" ON "launch_output_links" ("brief_revision_id");
+CREATE INDEX "ix_launch_output_links_website_revision_id" ON "launch_output_links" ("website_revision_id");
+CREATE INDEX "ix_launch_output_links_course_version_id" ON "launch_output_links" ("course_version_id");
+CREATE INDEX "ix_launch_output_links_document_version_id" ON "launch_output_links" ("document_version_id");
 CREATE INDEX "ix_publication_review_decisions_website_revision_id" ON "publication_review_decisions" ("website_revision_id");
 CREATE INDEX "ix_publication_review_decisions_marketing_release_id" ON "publication_review_decisions" ("marketing_release_id");
 CREATE INDEX "ix_publication_review_decisions_reviewer_id" ON "publication_review_decisions" ("reviewer_id");
@@ -45939,5 +46608,6705 @@ BEGIN
   );
 END
 $$;
+
+-- forward/0066-generation-execution-accounting.sql
+-- Generation budget and one-use execution accounting (owner-approved, issue #118).
+-- Only the trusted synthetic native connection is eligible. No live provider
+-- admission, application command grant or runtime login is provisioned here.
+-- Structural statements support both fresh compiled schemas and historical upgrades.
+
+CREATE TABLE IF NOT EXISTS "generation_budgets" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "organization_id" uuid NOT NULL,
+  "limit_micros" bigint NOT NULL,
+  "reserved_micros" bigint NOT NULL DEFAULT 0,
+  "committed_micros" bigint NOT NULL DEFAULT 0,
+  CONSTRAINT "generation_budgets_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_budgets_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "generation_budgets_limit_check" CHECK (limit_micros >= 0),
+  CONSTRAINT "generation_budgets_reserved_check" CHECK (reserved_micros >= 0),
+  CONSTRAINT "generation_budgets_committed_check" CHECK (committed_micros >= 0),
+  CONSTRAINT "generation_budgets_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id")
+);
+COMMENT ON TABLE "generation_budgets" IS 'Organization generation spending limit with reserved and committed amounts';
+
+CREATE TABLE IF NOT EXISTS "generation_executions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "operation_key" text NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "budget_id" uuid NOT NULL,
+  "actor_id" uuid NOT NULL,
+  "source_asset_id" uuid NOT NULL,
+  "source_digest" text NOT NULL,
+  "rights_grant_id" uuid NOT NULL,
+  "connection_id" uuid NOT NULL,
+  "request_digest" text NOT NULL,
+  "configuration_revision" text NOT NULL,
+  "expires_at" timestamptz NOT NULL,
+  "revoked_at" timestamptz,
+  "reserved_micros" bigint NOT NULL,
+  "state" text NOT NULL DEFAULT 'reserved'::text,
+  "revision" integer NOT NULL DEFAULT 0,
+  "artifact_digest" text,
+  "actual_micros" bigint,
+  CONSTRAINT "generation_executions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_executions_operation_key_key" UNIQUE ("operation_key"),
+  CONSTRAINT "generation_executions_operation_key_format" CHECK (operation_key ~ '^[A-Za-z0-9_-]{1,128}$'),
+  CONSTRAINT "generation_executions_source_digest_format" CHECK (source_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_request_digest_format" CHECK (request_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_artifact_digest_format" CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_configuration_revision_format" CHECK (configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "generation_executions_reserved_check" CHECK (reserved_micros BETWEEN 0 AND 9007199254740991),
+  CONSTRAINT "generation_executions_state_allowed" CHECK (state IN ('reserved', 'submitted', 'uncertain', 'settled', 'cancelled')),
+  CONSTRAINT "generation_executions_revision_check" CHECK (revision >= 0),
+  CONSTRAINT "generation_executions_actual_check" CHECK (actual_micros >= 0),
+  CONSTRAINT "generation_executions_settlement_amount" CHECK ((state IN ('settled', 'cancelled')) = (actual_micros IS NOT NULL)),
+  CONSTRAINT "generation_executions_cancelled_zero" CHECK (state <> 'cancelled' OR actual_micros = 0),
+  CONSTRAINT "generation_executions_reserved_no_artifact" CHECK (state <> 'reserved' OR artifact_digest IS NULL),
+  CONSTRAINT "generation_executions_budget_organization" FOREIGN KEY ("budget_id", "organization_id") REFERENCES "generation_budgets" ("id", "organization_id"),
+  CONSTRAINT "generation_executions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "generation_executions_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "generation_executions_source_asset_id_fkey" FOREIGN KEY ("source_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "generation_executions_rights_grant_id_fkey" FOREIGN KEY ("rights_grant_id") REFERENCES "asset_rights_grants" ("id"),
+  CONSTRAINT "generation_executions_connection_id_fkey" FOREIGN KEY ("connection_id") REFERENCES "provider_connections" ("id")
+);
+COMMENT ON TABLE "generation_executions" IS 'One-use generation execution intent pinned to source, rights, provider connection, request and budget';
+
+CREATE INDEX IF NOT EXISTS "ix_generation_budgets_organization_id" ON "generation_budgets" ("organization_id");
+CREATE INDEX IF NOT EXISTS "ix_generation_executions_organization_id" ON "generation_executions" ("organization_id");
+CREATE INDEX IF NOT EXISTS "ix_generation_executions_budget_id" ON "generation_executions" ("budget_id");
+ALTER TABLE public.generation_budgets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.generation_executions ENABLE ROW LEVEL SECURITY;
+
+-- Only a trusted synthetic admission record is accepted. Instruction rights
+-- alone do not grant external generation. Native fixture connection is used
+-- explicitly; production provider policy is still an integration gate.
+CREATE FUNCTION becomuna_auth.generation_fixture_eligible(p_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.generation_executions e
+    JOIN public.provider_connections c ON c.id=e.connection_id AND c.owner_id=e.organization_id
+    JOIN public.assets a ON a.id=e.source_asset_id AND a.owner_id=e.organization_id
+    JOIN public.asset_rights_grants g ON g.id=e.rights_grant_id AND g.asset_id=a.id AND g.grantee_id=e.organization_id
+    JOIN public.persons p ON p.id=e.actor_id AND p.status='active'
+    JOIN public.organizations o ON o.id=e.organization_id AND o.status='active'
+    JOIN public.role_assignments ra ON ra.person_id=e.actor_id
+    JOIN public.entity_refs scope ON scope.id=ra.scope_id AND scope.kind='organization' AND scope.organization_id=e.organization_id
+    JOIN public.role_permissions rp ON rp.role_id=ra.role_id
+    JOIN public.permissions perm ON perm.id=rp.permission_id AND perm.code='execute_generation_provider'
+    WHERE e.id=p_id AND e.revoked_at IS NULL AND e.expires_at>statement_timestamp()
+      AND c.provider='native' AND c.state='active' AND c.revoked_at IS NULL
+      AND c.scopes ? 'generation:synthetic' AND a.digest=e.source_digest
+      AND g.purpose='instruction' AND g.revoked_at IS NULL
+      AND g.valid_from<=statement_timestamp() AND (g.valid_to IS NULL OR g.valid_to>statement_timestamp())
+      AND ra.revoked_at IS NULL AND ra.valid_from<=statement_timestamp()
+      AND (ra.valid_to IS NULL OR ra.valid_to>statement_timestamp())
+  );
+$$;
+
+-- Owner-only admission primitive. Any failure rolls back both the reservation
+-- and execution insert. No ordinary application grant, no external egress.
+CREATE FUNCTION becomuna_auth.reserve_generation_fixture(
+  p_id uuid,p_key text,p_org uuid,p_budget uuid,p_actor uuid,p_asset uuid,
+  p_source text,p_grant uuid,p_connection uuid,p_request text,p_config text,
+  p_expires timestamptz,p_amount bigint
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF p_amount IS NULL OR p_amount<0 OR p_amount>9007199254740991 THEN RETURN false; END IF;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.id=p_budget AND b.organization_id=p_org FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF EXISTS(SELECT 1 FROM public.generation_executions e WHERE e.operation_key=p_key OR e.id=p_id) THEN RETURN false; END IF;
+  UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros+p_amount
+  WHERE b.id=p_budget AND p_amount<=b.limit_micros-b.committed_micros-b.reserved_micros;
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO public.generation_executions(id,operation_key,organization_id,budget_id,actor_id,source_asset_id,source_digest,rights_grant_id,connection_id,request_digest,configuration_revision,expires_at,reserved_micros)
+  VALUES(p_id,p_key,p_org,p_budget,p_actor,p_asset,p_source,p_grant,p_connection,p_request,p_config,p_expires,p_amount);
+  IF NOT becomuna_auth.generation_fixture_eligible(p_id) THEN
+    RAISE EXCEPTION 'generation admission denied' USING ERRCODE='42501';
+  END IF;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.reserved','generation_execution',p_id,clock_timestamp(),jsonb_build_object('reservedMicros',p_amount,'requestDigest',p_request));
+  RETURN true;
+END $$;
+
+CREATE FUNCTION becomuna_auth.claim_generation_execution(p_key text,p_digest text)
+RETURNS TABLE(operation_key text,request_digest text,configuration_revision text,reserved_micros bigint,revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_id uuid; v_execution public.generation_executions%ROWTYPE;
+BEGIN
+  SELECT e.id INTO v_id FROM public.generation_executions e
+  WHERE e.operation_key=p_key AND e.request_digest=p_digest AND e.state='reserved' FOR UPDATE;
+  IF NOT FOUND OR NOT becomuna_auth.generation_fixture_eligible(v_id) THEN RETURN; END IF;
+  UPDATE public.generation_executions e SET state='submitted',revision=e.revision+1
+  WHERE e.id=v_id RETURNING e.* INTO v_execution;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.submitted','generation_execution',v_id,clock_timestamp(),jsonb_build_object('revision',v_execution.revision));
+  RETURN QUERY SELECT v_execution.operation_key,v_execution.request_digest,v_execution.configuration_revision,v_execution.reserved_micros,v_execution.revision;
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_generation_execution_receipt(
+  p_key text,p_digest text,p_config text,p_revision integer,p_artifact text
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_id uuid;
+BEGIN
+  IF p_artifact IS NOT NULL AND p_artifact !~ '^[a-f0-9]{64}$' THEN RETURN false; END IF;
+  UPDATE public.generation_executions e SET
+    state=CASE WHEN p_artifact IS NULL THEN 'uncertain' ELSE 'submitted' END,
+    artifact_digest=p_artifact,revision=e.revision+1
+  WHERE e.operation_key=p_key AND e.request_digest=p_digest AND e.configuration_revision=p_config
+    AND e.revision=p_revision AND e.state='submitted' AND e.artifact_digest IS NULL
+  RETURNING e.id INTO v_id;
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),CASE WHEN p_artifact IS NULL THEN 'generation.uncertain' ELSE 'generation.receipt_recorded' END,
+    'generation_execution',v_id,clock_timestamp(),jsonb_build_object('artifactDigest',p_artifact,'revision',p_revision+1));
+  RETURN true;
+END $$;
+
+-- Settlement is separate from transport receipt; trusted billing evidence is
+-- required by the future canonical billing command. Owner-only in this slice.
+CREATE FUNCTION becomuna_auth.settle_generation_fixture(p_key text,p_revision integer,p_actual bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_budget uuid; v_execution public.generation_executions%ROWTYPE;
+BEGIN
+  IF p_actual IS NULL OR p_actual<0 THEN RETURN false; END IF;
+  SELECT e.budget_id INTO v_budget FROM public.generation_executions e WHERE e.operation_key=p_key;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.id=v_budget FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.operation_key=p_key FOR UPDATE;
+  IF v_execution.revision<>p_revision OR v_execution.state NOT IN ('submitted','uncertain') THEN RETURN false; END IF;
+  UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros-v_execution.reserved_micros,
+    committed_micros=b.committed_micros+p_actual WHERE b.id=v_budget;
+  UPDATE public.generation_executions e SET state='settled',actual_micros=p_actual,revision=e.revision+1 WHERE e.id=v_execution.id;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.settled','generation_execution',v_execution.id,clock_timestamp(),jsonb_build_object('actualMicros',p_actual));
+  RETURN true;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_generation_worker') THEN
+    CREATE ROLE becomuna_generation_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE NOREPLICATION;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_generation_worker'
+    AND (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication OR rolinherit))
+    OR pg_has_role('becomuna_app','becomuna_generation_worker','MEMBER')
+    OR pg_has_role('becomuna_generation_worker','becomuna_app','MEMBER')
+    OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime'
+      AND pg_has_role(r.oid,'becomuna_generation_worker','MEMBER')) THEN
+    RAISE EXCEPTION 'unsafe generation worker role';
+  END IF;
+END $$;
+GRANT USAGE ON SCHEMA becomuna_auth TO becomuna_generation_worker;
+REVOKE ALL ON public.generation_budgets,public.generation_executions FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.generation_fixture_eligible(uuid) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.reserve_generation_fixture(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid,text,text,timestamptz,bigint) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.settle_generation_fixture(text,integer,bigint) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.claim_generation_execution(text,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.record_generation_execution_receipt(text,text,text,integer,text) FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_generation_execution(text,text) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_generation_execution_receipt(text,text,text,integer,text) TO becomuna_generation_worker;
+
+-- forward/0067-knowledge-production.sql
+-- Knowledge packages, typed production requirements and candidates.
+-- Owner-approved persistence for issue #118. Grants no role, admits no provider
+-- and performs no native import, approval or release.
+-- Structural statements support both fresh compiled schemas and historical upgrades.
+
+CREATE TABLE IF NOT EXISTS "knowledge_packages" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "organization_id" uuid NOT NULL,
+  "key" text NOT NULL,
+  "title" text NOT NULL,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "knowledge_packages_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "knowledge_packages_organization_id_key_key" UNIQUE ("organization_id", "key"),
+  CONSTRAINT "knowledge_packages_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "knowledge_packages_key_format" CHECK (key ~ '^[A-Za-z0-9_./:-]{1,128}$'),
+  CONSTRAINT "knowledge_packages_title_length" CHECK (length(btrim(title)) BETWEEN 1 AND 300),
+  CONSTRAINT "knowledge_packages_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "knowledge_packages_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "knowledge_packages" IS 'Organization-scoped reusable knowledge package identity';
+ALTER TABLE public.knowledge_packages ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "knowledge_package_revisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "package_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "digest" text NOT NULL,
+  "manifest_asset_id" uuid NOT NULL,
+  "knowledge_profile" text NOT NULL,
+  "document_extraction_digest" text,
+  "document_coverage_digest" text,
+  "engine" text,
+  "engine_profile" text,
+  "engine_version" text,
+  "coverage_complete" boolean NOT NULL,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "knowledge_package_revisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "knowledge_package_revisions_package_id_revision_key" UNIQUE ("package_id", "revision"),
+  CONSTRAINT "knowledge_package_revisions_package_id_digest_key" UNIQUE ("package_id", "digest"),
+  CONSTRAINT "knowledge_package_revisions_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "knowledge_package_revisions_revision_check" CHECK (revision >= 1),
+  CONSTRAINT "knowledge_package_revisions_digest_format" CHECK (digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "knowledge_package_revisions_document_extraction_digest_format" CHECK (document_extraction_digest IS NULL OR document_extraction_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "knowledge_package_revisions_document_coverage_digest_format" CHECK (document_coverage_digest IS NULL OR document_coverage_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "knowledge_package_revisions_knowledge_profile_allowed" CHECK (knowledge_profile IN ('preserve', 'explain', 'enrich', 'extend')),
+  CONSTRAINT "knowledge_package_revisions_document_lineage" CHECK (num_nonnulls(document_extraction_digest, document_coverage_digest, engine, engine_profile, engine_version) IN (0, 5)),
+  CONSTRAINT "knowledge_package_revisions_engine_length" CHECK (engine IS NULL OR (length(engine) BETWEEN 1 AND 128 AND length(engine_profile) BETWEEN 1 AND 128 AND length(engine_version) BETWEEN 1 AND 500)),
+  CONSTRAINT "knowledge_package_revisions_package_organization" FOREIGN KEY ("package_id", "organization_id") REFERENCES "knowledge_packages" ("id", "organization_id"),
+  CONSTRAINT "knowledge_package_revisions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "knowledge_package_revisions_manifest_asset_id_fkey" FOREIGN KEY ("manifest_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "knowledge_package_revisions_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "knowledge_package_revisions" IS 'Immutable knowledge package revision with document coverage lineage';
+CREATE INDEX IF NOT EXISTS "ix_knowledge_package_revisions_organization_id" ON "knowledge_package_revisions" ("organization_id");
+ALTER TABLE public.knowledge_package_revisions ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "knowledge_package_revision_sources" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "revision_id" uuid NOT NULL,
+  "asset_id" uuid NOT NULL,
+  "source_digest" text NOT NULL,
+  "role" text NOT NULL,
+  "rights_grant_id" uuid NOT NULL,
+  "position" integer NOT NULL,
+  CONSTRAINT "knowledge_package_revision_sources_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "knowledge_package_revision_sources_revision_id_position_key" UNIQUE ("revision_id", "position"),
+  CONSTRAINT "knowledge_package_revision_sources_revision_id_asset_id_key" UNIQUE ("revision_id", "asset_id"),
+  CONSTRAINT "knowledge_package_revision_sources_source_digest_format" CHECK (source_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "knowledge_package_revision_sources_role_allowed" CHECK (role IN ('primary', 'supporting')),
+  CONSTRAINT "knowledge_package_revision_sources_position_check" CHECK (position BETWEEN 0 AND 99),
+  CONSTRAINT "knowledge_package_revision_sources_revision_id_fkey" FOREIGN KEY ("revision_id") REFERENCES "knowledge_package_revisions" ("id"),
+  CONSTRAINT "knowledge_package_revision_sources_asset_id_fkey" FOREIGN KEY ("asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "knowledge_package_revision_sources_rights_grant_id_fkey" FOREIGN KEY ("rights_grant_id") REFERENCES "asset_rights_grants" ("id")
+);
+COMMENT ON TABLE "knowledge_package_revision_sources" IS 'Immutable primary or supporting source of a knowledge package revision with pinned rights';
+CREATE UNIQUE INDEX IF NOT EXISTS "knowledge_package_revision_sources_one_primary" ON "knowledge_package_revision_sources" ("revision_id") WHERE (role = 'primary');
+CREATE INDEX IF NOT EXISTS "ix_knowledge_package_revision_sources_asset_id" ON "knowledge_package_revision_sources" ("asset_id");
+CREATE INDEX IF NOT EXISTS "ix_knowledge_package_revision_sources_rights_grant_id" ON "knowledge_package_revision_sources" ("rights_grant_id");
+ALTER TABLE public.knowledge_package_revision_sources ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "production_requirement_revisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "package_revision_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "instruction_digest" text NOT NULL,
+  "kind" text NOT NULL,
+  "schema" text NOT NULL,
+  "digest" text NOT NULL,
+  "spec_asset_id" uuid NOT NULL,
+  "quality_policy" text NOT NULL,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "production_requirement_revisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "production_requirement_revisions_package_revision_id_digest_key" UNIQUE ("package_revision_id", "digest"),
+  CONSTRAINT "production_requirement_revisions_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "production_requirement_revisions_instruction_digest_format" CHECK (instruction_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "production_requirement_revisions_digest_format" CHECK (digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "production_requirement_revisions_kind_allowed" CHECK (kind IN ('speech', 'study_guide', 'assessment')),
+  CONSTRAINT "production_requirement_revisions_schema_format" CHECK (schema ~ '^[A-Za-z0-9_./:-]{1,80}$'),
+  CONSTRAINT "production_requirement_revisions_quality_policy_format" CHECK (quality_policy ~ '^[A-Za-z0-9_./:-]{1,80}$'),
+  CONSTRAINT "production_requirement_revisions_package_revision_organization" FOREIGN KEY ("package_revision_id", "organization_id") REFERENCES "knowledge_package_revisions" ("id", "organization_id"),
+  CONSTRAINT "production_requirement_revisions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "production_requirement_revisions_spec_asset_id_fkey" FOREIGN KEY ("spec_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "production_requirement_revisions_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "production_requirement_revisions" IS 'Typed production requirement pinned to a knowledge package revision and instruction digest';
+CREATE INDEX IF NOT EXISTS "ix_production_requirement_revisions_organization_id" ON "production_requirement_revisions" ("organization_id");
+ALTER TABLE public.production_requirement_revisions ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "production_candidates" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "requirement_revision_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "execution_id" uuid,
+  "artifact_asset_id" uuid NOT NULL,
+  "artifact_digest" text NOT NULL,
+  "evaluation_digest" text NOT NULL,
+  "findings_asset_id" uuid NOT NULL,
+  "measured" jsonb NOT NULL DEFAULT '{}'::jsonb,
+  "blocking" boolean NOT NULL,
+  "repair_of_id" uuid,
+  "state" text NOT NULL DEFAULT 'candidate'::text,
+  "revision" integer NOT NULL DEFAULT 0,
+  "decided_by" uuid,
+  "decided_at" timestamptz,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "production_candidates_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "production_candidates_artifact_digest_format" CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "production_candidates_evaluation_digest_format" CHECK (evaluation_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "production_candidates_state_allowed" CHECK (state IN ('candidate', 'rejected', 'accepted_for_draft')),
+  CONSTRAINT "production_candidates_revision_check" CHECK (revision >= 0),
+  CONSTRAINT "production_candidates_measured_object" CHECK (jsonb_typeof(measured) = 'object'),
+  CONSTRAINT "production_candidates_accepted_not_blocking" CHECK (state <> 'accepted_for_draft' OR NOT blocking),
+  CONSTRAINT "production_candidates_decision" CHECK ((state = 'candidate') = (decided_by IS NULL AND decided_at IS NULL)),
+  CONSTRAINT "production_candidates_repair_not_self" CHECK (repair_of_id IS NULL OR repair_of_id <> id),
+  CONSTRAINT "production_candidates_requirement_organization" FOREIGN KEY ("requirement_revision_id", "organization_id") REFERENCES "production_requirement_revisions" ("id", "organization_id"),
+  CONSTRAINT "production_candidates_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "production_candidates_execution_id_fkey" FOREIGN KEY ("execution_id") REFERENCES "generation_executions" ("id"),
+  CONSTRAINT "production_candidates_artifact_asset_id_fkey" FOREIGN KEY ("artifact_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "production_candidates_findings_asset_id_fkey" FOREIGN KEY ("findings_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "production_candidates_repair_of_id_fkey" FOREIGN KEY ("repair_of_id") REFERENCES "production_candidates" ("id"),
+  CONSTRAINT "production_candidates_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "production_candidates_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "production_candidates" IS 'Generated or authored production candidate with evaluation findings and repair lineage';
+CREATE INDEX IF NOT EXISTS "ix_production_candidates_requirement_revision_id" ON "production_candidates" ("requirement_revision_id");
+CREATE INDEX IF NOT EXISTS "ix_production_candidates_organization_id" ON "production_candidates" ("organization_id");
+CREATE INDEX IF NOT EXISTS "ix_production_candidates_repair_of_id" ON "production_candidates" ("repair_of_id");
+ALTER TABLE public.production_candidates ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.knowledge_packages,public.knowledge_package_revisions,
+  public.knowledge_package_revision_sources,public.production_requirement_revisions,
+  public.production_candidates FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.knowledge_packages,public.knowledge_package_revisions,
+      public.knowledge_package_revision_sources,public.production_requirement_revisions,
+      public.production_candidates FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+-- Permission codes only. No role receives them in this migration.
+DO $$
+BEGIN
+  PERFORM becomuna_auth.ensure_permission('author_knowledge_package');
+  PERFORM becomuna_auth.ensure_permission('read_knowledge_package');
+  PERFORM becomuna_auth.ensure_permission('evaluate_production_candidate');
+END $$;
+
+CREATE TRIGGER knowledge_package_revision_immutable
+BEFORE UPDATE OR DELETE ON public.knowledge_package_revisions
+FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+CREATE TRIGGER knowledge_package_revision_source_immutable
+BEFORE UPDATE OR DELETE ON public.knowledge_package_revision_sources
+FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+CREATE TRIGGER production_requirement_revision_immutable
+BEFORE UPDATE OR DELETE ON public.production_requirement_revisions
+FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+
+-- A candidate changes exactly once: from undecided to a recorded decision.
+CREATE FUNCTION becomuna_auth.guard_production_candidate() RETURNS trigger
+LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+BEGIN
+  IF TG_OP='DELETE' OR OLD.state<>'candidate' OR NEW.state='candidate'
+    OR NEW.revision<>OLD.revision+1
+    OR (to_jsonb(NEW)-ARRAY['state','revision','decided_by','decided_at'])
+      IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['state','revision','decided_by','decided_at']) THEN
+    RAISE EXCEPTION 'production candidate evidence is immutable' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER production_candidate_decided_once
+BEFORE UPDATE OR DELETE ON public.production_candidates
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_production_candidate();
+
+-- Missing records and missing authority are deliberately indistinguishable.
+CREATE FUNCTION becomuna_auth.require_knowledge_actor(
+  p_session uuid,p_digest text,p_organization uuid,p_permission text
+) RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_organization IS NULL
+    OR NOT becomuna_auth.actor_has_organization_permission(p_organization,p_permission)
+    OR NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_organization AND o.status='active') THEN
+    RAISE EXCEPTION 'knowledge production unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN actor_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.knowledge_source_rights_valid(
+  p_organization uuid,p_asset uuid,p_source_digest text,p_grant uuid
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM assets a JOIN asset_rights_grants g ON g.asset_id=a.id
+    WHERE a.id=p_asset AND a.owner_id=p_organization AND a.digest=p_source_digest
+      AND g.id=p_grant AND g.grantee_id=p_organization AND g.purpose='instruction'
+      AND g.revoked_at IS NULL AND g.valid_from<=statement_timestamp()
+      AND (g.valid_to IS NULL OR g.valid_to>statement_timestamp())
+  )
+$$;
+
+CREATE FUNCTION becomuna_auth.create_knowledge_package(
+  p_session uuid,p_digest text,p_id uuid,p_organization uuid,p_key text,p_title text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; existing knowledge_packages%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_knowledge_actor(p_session,p_digest,p_organization,'author_knowledge_package');
+  SELECT * INTO existing FROM knowledge_packages WHERE id=p_id;
+  IF FOUND THEN
+    IF existing.organization_id=p_organization AND existing.key=p_key AND existing.title=p_title THEN RETURN p_id; END IF;
+    RAISE EXCEPTION 'knowledge package conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  INSERT INTO knowledge_packages(id,organization_id,key,title,created_by)
+  VALUES(p_id,p_organization,p_key,p_title,actor_id);
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'knowledge_package.created','knowledge_package',p_id,now(),jsonb_build_object('actorId',actor_id));
+  RETURN p_id;
+END $$;
+
+-- p_sources: ordered [{"assetId","sourceDigest","role","rightsGrantId"}].
+CREATE FUNCTION becomuna_auth.record_knowledge_package_revision(
+  p_session uuid,p_digest text,p_id uuid,p_package uuid,p_revision integer,
+  p_package_digest text,p_manifest_asset uuid,p_profile text,
+  p_extraction_digest text,p_coverage_digest text,p_engine text,
+  p_engine_profile text,p_engine_version text,p_coverage_complete boolean,p_sources jsonb
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; org uuid; existing knowledge_package_revisions%ROWTYPE; recorded jsonb; supplied jsonb;
+BEGIN
+  SELECT organization_id INTO org FROM knowledge_packages WHERE id=p_package;
+  actor_id:=becomuna_auth.require_knowledge_actor(p_session,p_digest,org,'author_knowledge_package');
+  IF p_sources IS NULL OR jsonb_typeof(p_sources)<>'array' OR jsonb_array_length(p_sources) NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'invalid knowledge package sources' USING ERRCODE='check_violation';
+  END IF;
+  SELECT jsonb_agg(jsonb_build_object('assetId',(e.s->>'assetId')::uuid,'sourceDigest',e.s->>'sourceDigest',
+      'role',e.s->>'role','rightsGrantId',(e.s->>'rightsGrantId')::uuid) ORDER BY e.n)
+    INTO supplied FROM jsonb_array_elements(p_sources) WITH ORDINALITY e(s,n);
+  -- Serializes revision numbering for this package.
+  PERFORM 1 FROM knowledge_packages WHERE id=p_package FOR UPDATE;
+  SELECT * INTO existing FROM knowledge_package_revisions WHERE id=p_id;
+  IF FOUND THEN
+    SELECT jsonb_agg(jsonb_build_object('assetId',s.asset_id,'sourceDigest',s.source_digest,
+        'role',s.role,'rightsGrantId',s.rights_grant_id) ORDER BY s.position)
+      INTO recorded FROM knowledge_package_revision_sources s WHERE s.revision_id=p_id;
+    IF existing.package_id=p_package AND existing.revision=p_revision AND existing.digest=p_package_digest
+      AND existing.manifest_asset_id=p_manifest_asset AND existing.knowledge_profile=p_profile
+      AND existing.document_extraction_digest IS NOT DISTINCT FROM p_extraction_digest
+      AND existing.document_coverage_digest IS NOT DISTINCT FROM p_coverage_digest
+      AND existing.engine IS NOT DISTINCT FROM p_engine
+      AND existing.engine_profile IS NOT DISTINCT FROM p_engine_profile
+      AND existing.engine_version IS NOT DISTINCT FROM p_engine_version
+      AND existing.coverage_complete=p_coverage_complete AND recorded=supplied THEN RETURN p_id; END IF;
+    RAISE EXCEPTION 'knowledge package revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF p_revision IS DISTINCT FROM
+    (SELECT COALESCE(max(revision),0)+1 FROM knowledge_package_revisions WHERE package_id=p_package) THEN
+    RAISE EXCEPTION 'knowledge package revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM assets WHERE id=p_manifest_asset AND owner_id=org) THEN
+    RAISE EXCEPTION 'knowledge package manifest unavailable' USING ERRCODE='check_violation';
+  END IF;
+  IF (SELECT count(*) FROM jsonb_array_elements(supplied) s WHERE s->>'role'='primary')<>1 THEN
+    RAISE EXCEPTION 'exactly one primary source is required' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM 1 FROM asset_rights_grants g WHERE g.id IN (
+    SELECT (s->>'rightsGrantId')::uuid FROM jsonb_array_elements(supplied) s) ORDER BY g.id FOR SHARE;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(supplied) s
+    WHERE becomuna_auth.knowledge_source_rights_valid(org,(s->>'assetId')::uuid,s->>'sourceDigest',(s->>'rightsGrantId')::uuid)
+      IS DISTINCT FROM true) THEN
+    RAISE EXCEPTION 'source rights denied' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO knowledge_package_revisions(id,package_id,organization_id,revision,digest,manifest_asset_id,
+    knowledge_profile,document_extraction_digest,document_coverage_digest,engine,engine_profile,engine_version,
+    coverage_complete,created_by)
+  VALUES(p_id,p_package,org,p_revision,p_package_digest,p_manifest_asset,p_profile,p_extraction_digest,
+    p_coverage_digest,p_engine,p_engine_profile,p_engine_version,p_coverage_complete,actor_id);
+  INSERT INTO knowledge_package_revision_sources(id,revision_id,asset_id,source_digest,role,rights_grant_id,position)
+  SELECT gen_random_uuid(),p_id,(e.s->>'assetId')::uuid,e.s->>'sourceDigest',e.s->>'role',
+    (e.s->>'rightsGrantId')::uuid,(e.n-1)::integer
+  FROM jsonb_array_elements(supplied) WITH ORDINALITY e(s,n);
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'knowledge_package.revision_recorded','knowledge_package_revision',p_id,now(),
+    jsonb_build_object('actorId',actor_id,'packageId',p_package,'revision',p_revision,'digest',p_package_digest));
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_production_requirement(
+  p_session uuid,p_digest text,p_id uuid,p_package_revision uuid,p_instruction_digest text,
+  p_kind text,p_schema text,p_requirement_digest text,p_spec_asset uuid,p_quality_policy text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; org uuid; existing production_requirement_revisions%ROWTYPE;
+BEGIN
+  SELECT organization_id INTO org FROM knowledge_package_revisions WHERE id=p_package_revision;
+  actor_id:=becomuna_auth.require_knowledge_actor(p_session,p_digest,org,'author_knowledge_package');
+  SELECT * INTO existing FROM production_requirement_revisions WHERE id=p_id;
+  IF FOUND THEN
+    IF existing.package_revision_id=p_package_revision AND existing.instruction_digest=p_instruction_digest
+      AND existing.kind=p_kind AND existing.schema=p_schema AND existing.digest=p_requirement_digest
+      AND existing.spec_asset_id=p_spec_asset AND existing.quality_policy=p_quality_policy THEN RETURN p_id; END IF;
+    RAISE EXCEPTION 'production requirement conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM assets WHERE id=p_spec_asset AND owner_id=org) THEN
+    RAISE EXCEPTION 'production requirement specification unavailable' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO production_requirement_revisions(id,package_revision_id,organization_id,instruction_digest,kind,
+    schema,digest,spec_asset_id,quality_policy,created_by)
+  VALUES(p_id,p_package_revision,org,p_instruction_digest,p_kind,p_schema,p_requirement_digest,p_spec_asset,
+    p_quality_policy,actor_id);
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'production_requirement.recorded','production_requirement_revision',p_id,now(),
+    jsonb_build_object('actorId',actor_id,'packageRevisionId',p_package_revision,'kind',p_kind,'digest',p_requirement_digest));
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_production_candidate(
+  p_session uuid,p_digest text,p_id uuid,p_requirement uuid,p_execution uuid,p_artifact_asset uuid,
+  p_artifact_digest text,p_evaluation_digest text,p_findings_asset uuid,p_measured jsonb,
+  p_blocking boolean,p_repair_of uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; org uuid; existing production_candidates%ROWTYPE;
+BEGIN
+  SELECT organization_id INTO org FROM production_requirement_revisions WHERE id=p_requirement;
+  actor_id:=becomuna_auth.require_knowledge_actor(p_session,p_digest,org,'evaluate_production_candidate');
+  SELECT * INTO existing FROM production_candidates WHERE id=p_id;
+  IF FOUND THEN
+    IF existing.requirement_revision_id=p_requirement AND existing.execution_id IS NOT DISTINCT FROM p_execution
+      AND existing.artifact_asset_id=p_artifact_asset AND existing.artifact_digest=p_artifact_digest
+      AND existing.evaluation_digest=p_evaluation_digest AND existing.findings_asset_id=p_findings_asset
+      AND existing.measured=p_measured AND existing.blocking=p_blocking
+      AND existing.repair_of_id IS NOT DISTINCT FROM p_repair_of THEN RETURN p_id; END IF;
+    RAISE EXCEPTION 'production candidate conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM assets WHERE id=p_artifact_asset AND owner_id=org AND digest=p_artifact_digest)
+    OR NOT EXISTS(SELECT 1 FROM assets WHERE id=p_findings_asset AND owner_id=org) THEN
+    RAISE EXCEPTION 'production artifact unavailable' USING ERRCODE='check_violation';
+  END IF;
+  -- Generated output must be the recorded receipt of an execution for this
+  -- package's primary source; authored or local output has no execution.
+  IF p_execution IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM generation_executions x
+    JOIN production_requirement_revisions q ON q.id=p_requirement
+    JOIN knowledge_package_revision_sources s ON s.revision_id=q.package_revision_id AND s.role='primary'
+    WHERE x.id=p_execution AND x.organization_id=org AND x.state IN ('submitted','settled')
+      AND x.artifact_digest=p_artifact_digest AND x.source_asset_id=s.asset_id
+      AND x.source_digest=s.source_digest) THEN
+    RAISE EXCEPTION 'generation execution lineage mismatch' USING ERRCODE='check_violation';
+  END IF;
+  IF p_repair_of IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM production_candidates p WHERE p.id=p_repair_of
+      AND p.requirement_revision_id=p_requirement AND p.state<>'accepted_for_draft') THEN
+    RAISE EXCEPTION 'production repair lineage mismatch' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO production_candidates(id,requirement_revision_id,organization_id,execution_id,artifact_asset_id,
+    artifact_digest,evaluation_digest,findings_asset_id,measured,blocking,repair_of_id,created_by)
+  VALUES(p_id,p_requirement,org,p_execution,p_artifact_asset,p_artifact_digest,p_evaluation_digest,
+    p_findings_asset,p_measured,p_blocking,p_repair_of,actor_id);
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'production_candidate.recorded','production_candidate',p_id,now(),
+    jsonb_build_object('actorId',actor_id,'requirementId',p_requirement,'artifactDigest',p_artifact_digest,
+      'blocking',p_blocking,'repairOfId',p_repair_of));
+  RETURN p_id;
+END $$;
+
+-- Acceptance permits a private native draft only. It is not approval or release.
+CREATE FUNCTION becomuna_auth.decide_production_candidate(
+  p_session uuid,p_digest text,p_candidate uuid,p_expected_revision integer,p_decision text
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; candidate production_candidates%ROWTYPE; org uuid; package_revision uuid;
+BEGIN
+  SELECT organization_id INTO org FROM production_candidates WHERE id=p_candidate;
+  actor_id:=becomuna_auth.require_knowledge_actor(p_session,p_digest,org,'evaluate_production_candidate');
+  IF p_decision IS NULL OR p_decision NOT IN ('accepted_for_draft','rejected') THEN
+    RAISE EXCEPTION 'invalid production decision' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO candidate FROM production_candidates WHERE id=p_candidate FOR UPDATE;
+  IF candidate.state=p_decision AND candidate.decided_by=actor_id
+    AND candidate.revision=p_expected_revision+1 THEN RETURN candidate.revision; END IF;
+  IF candidate.state<>'candidate' OR candidate.revision IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'production candidate conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF p_decision='accepted_for_draft' THEN
+    SELECT q.package_revision_id INTO package_revision
+    FROM production_requirement_revisions q WHERE q.id=candidate.requirement_revision_id;
+    -- Hold every pinned grant so a concurrent revocation cannot interleave.
+    PERFORM 1 FROM asset_rights_grants g WHERE g.id IN (
+      SELECT s.rights_grant_id FROM knowledge_package_revision_sources s WHERE s.revision_id=package_revision)
+      ORDER BY g.id FOR SHARE;
+    IF candidate.blocking
+      OR NOT EXISTS(SELECT 1 FROM knowledge_package_revisions r WHERE r.id=package_revision AND r.coverage_complete)
+      OR EXISTS(SELECT 1 FROM knowledge_package_revision_sources s WHERE s.revision_id=package_revision
+        AND NOT becomuna_auth.knowledge_source_rights_valid(org,s.asset_id,s.source_digest,s.rights_grant_id)) THEN
+      RAISE EXCEPTION 'production candidate is not acceptable' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  UPDATE production_candidates SET state=p_decision,revision=revision+1,decided_by=actor_id,decided_at=now()
+  WHERE id=p_candidate;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'production_candidate.'||p_decision,'production_candidate',p_candidate,now(),
+    jsonb_build_object('actorId',actor_id,'revision',candidate.revision+1));
+  RETURN candidate.revision+1;
+END $$;
+
+CREATE FUNCTION becomuna_auth.read_knowledge_package_revision(
+  p_session uuid,p_digest text,p_package_revision uuid
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE org uuid; result jsonb;
+BEGIN
+  SELECT organization_id INTO org FROM knowledge_package_revisions WHERE id=p_package_revision;
+  PERFORM becomuna_auth.require_knowledge_actor(p_session,p_digest,org,'read_knowledge_package');
+  SELECT jsonb_build_object(
+    'id',r.id,'packageId',p.id,'key',p.key,'title',p.title,'revision',r.revision,'digest',r.digest,
+    'manifestAssetId',r.manifest_asset_id,'knowledgeProfile',r.knowledge_profile,
+    'documentExtractionDigest',r.document_extraction_digest,'documentCoverageDigest',r.document_coverage_digest,
+    'engine',r.engine,'engineProfile',r.engine_profile,'engineVersion',r.engine_version,
+    'coverageComplete',r.coverage_complete,
+    'sources',(SELECT jsonb_agg(jsonb_build_object('assetId',s.asset_id,'sourceDigest',s.source_digest,
+        'role',s.role,'rightsGrantId',s.rights_grant_id) ORDER BY s.position)
+      FROM knowledge_package_revision_sources s WHERE s.revision_id=r.id),
+    'candidates',(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.id,'kind',q.kind,'state',c.state,
+        'revision',c.revision,'blocking',c.blocking,'artifactDigest',c.artifact_digest,
+        'measured',c.measured,'repairOfId',c.repair_of_id) ORDER BY c.created_at,c.id),'[]'::jsonb)
+      FROM production_candidates c JOIN production_requirement_revisions q ON q.id=c.requirement_revision_id
+      WHERE q.package_revision_id=r.id))
+  INTO result FROM knowledge_package_revisions r JOIN knowledge_packages p ON p.id=r.package_id
+  WHERE r.id=p_package_revision;
+  RETURN result;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_production_candidate() FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.require_knowledge_actor(uuid,text,uuid,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.knowledge_source_rights_valid(uuid,uuid,text,uuid) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.create_knowledge_package(uuid,text,uuid,uuid,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.record_knowledge_package_revision(uuid,text,uuid,uuid,integer,text,uuid,text,text,text,text,text,text,boolean,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.record_production_requirement(uuid,text,uuid,uuid,text,text,text,text,uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.record_production_candidate(uuid,text,uuid,uuid,uuid,uuid,text,text,uuid,jsonb,boolean,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.decide_production_candidate(uuid,text,uuid,integer,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.read_knowledge_package_revision(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_knowledge_package(uuid,text,uuid,uuid,text,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_knowledge_package_revision(uuid,text,uuid,uuid,integer,text,uuid,text,text,text,text,text,text,boolean,jsonb) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_production_requirement(uuid,text,uuid,uuid,text,text,text,text,uuid,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_production_candidate(uuid,text,uuid,uuid,uuid,uuid,text,text,uuid,jsonb,boolean,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.decide_production_candidate(uuid,text,uuid,integer,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_knowledge_package_revision(uuid,text,uuid) TO becomuna_app;
+
+-- forward/0068-launch-foundation.sql
+-- Launch Studio workspace foundation: independent workstreams, append-only input,
+-- private brief revisions, approved decisions, proposals and output lineage.
+-- Reuses launch_workflows, its scope authority and audit events. Grants no role,
+-- publishes nothing and activates no site.
+-- Structural statements support both fresh compiled schemas and historical upgrades.
+
+CREATE TABLE IF NOT EXISTS "launch_workstreams" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "launch_id" uuid NOT NULL,
+  "key" text NOT NULL,
+  "state" text NOT NULL DEFAULT 'not_started'::text,
+  "revision" integer NOT NULL DEFAULT 0,
+  "brief_revision" integer NOT NULL DEFAULT 0,
+  "blocker" text,
+  "updated_by" uuid NOT NULL,
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "launch_workstreams_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_workstreams_launch_id_key_key" UNIQUE ("launch_id", "key"),
+  CONSTRAINT "launch_workstreams_id_launch_id_key" UNIQUE ("id", "launch_id"),
+  CONSTRAINT "launch_workstreams_key_allowed" CHECK (key IN ('website_brand', 'programs_curriculum', 'faculty_staffing', 'outreach_recruitment', 'enrollment_registration', 'operational_readiness', 'opening_readiness_review', 'site_operations_transition')),
+  CONSTRAINT "launch_workstreams_state_allowed" CHECK (state IN ('not_started', 'in_progress', 'blocked', 'ready_for_review', 'approved')),
+  CONSTRAINT "launch_workstreams_revisions" CHECK (revision >= 0 AND brief_revision BETWEEN 0 AND revision),
+  CONSTRAINT "launch_workstreams_blocker" CHECK ((state = 'blocked') = (blocker IS NOT NULL) AND (blocker IS NULL OR length(btrim(blocker)) BETWEEN 1 AND 500)),
+  CONSTRAINT "launch_workstreams_launch_id_fkey" FOREIGN KEY ("launch_id") REFERENCES "launch_workflows" ("id"),
+  CONSTRAINT "launch_workstreams_updated_by_fkey" FOREIGN KEY ("updated_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_workstreams" IS 'Independent progress of one launch workstream, distinct from operational readiness';
+ALTER TABLE public.launch_workstreams ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "launch_inputs" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "launch_id" uuid NOT NULL,
+  "workstream_id" uuid,
+  "kind" text NOT NULL,
+  "label" text NOT NULL,
+  "content" text,
+  "source_uri" text,
+  "document_version_id" uuid,
+  "digest" text NOT NULL,
+  "observed_at" timestamptz,
+  "rights_basis" text NOT NULL,
+  "created_by" uuid NOT NULL,
+  "redacted_at" timestamptz,
+  "redacted_by" uuid,
+  "redaction_reason" text,
+  CONSTRAINT "launch_inputs_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_inputs_kind_allowed" CHECK (kind IN ('text', 'url', 'document')),
+  CONSTRAINT "launch_inputs_digest_format" CHECK (digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "launch_inputs_rights_basis_allowed" CHECK (rights_basis IN ('owned', 'licensed', 'permission', 'public_reference', 'unknown')),
+  CONSTRAINT "launch_inputs_label_length" CHECK (length(btrim(label)) BETWEEN 1 AND 200),
+  CONSTRAINT "launch_inputs_shape" CHECK ((kind = 'text' AND source_uri IS NULL AND document_version_id IS NULL AND (content IS NOT NULL) = (redacted_at IS NULL)) OR (kind = 'url' AND content IS NULL AND document_version_id IS NULL AND (source_uri IS NOT NULL) = (redacted_at IS NULL)) OR (kind = 'document' AND content IS NULL AND source_uri IS NULL AND document_version_id IS NOT NULL)),
+  CONSTRAINT "launch_inputs_content_length" CHECK (content IS NULL OR (length(btrim(content)) >= 1 AND length(content) <= 50000)),
+  CONSTRAINT "launch_inputs_source_uri_format" CHECK (source_uri IS NULL OR (length(source_uri) <= 2000 AND source_uri ~ '^https?://[^[:space:]]+$')),
+  CONSTRAINT "launch_inputs_redaction" CHECK (num_nonnulls(redacted_at, redacted_by, redaction_reason) IN (0, 3) AND (redaction_reason IS NULL OR length(btrim(redaction_reason)) BETWEEN 1 AND 500)),
+  CONSTRAINT "launch_inputs_workstream_launch" FOREIGN KEY ("workstream_id", "launch_id") REFERENCES "launch_workstreams" ("id", "launch_id"),
+  CONSTRAINT "launch_inputs_launch_id_fkey" FOREIGN KEY ("launch_id") REFERENCES "launch_workflows" ("id"),
+  CONSTRAINT "launch_inputs_document_version_id_fkey" FOREIGN KEY ("document_version_id") REFERENCES "document_versions" ("id"),
+  CONSTRAINT "launch_inputs_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "launch_inputs_redacted_by_fkey" FOREIGN KEY ("redacted_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_inputs" IS 'Append-only original launch input or reference with digest and rights basis';
+CREATE INDEX IF NOT EXISTS "ix_launch_inputs_launch_id" ON "launch_inputs" ("launch_id");
+CREATE INDEX IF NOT EXISTS "ix_launch_inputs_workstream_id" ON "launch_inputs" ("workstream_id");
+CREATE INDEX IF NOT EXISTS "ix_launch_inputs_document_version_id" ON "launch_inputs" ("document_version_id");
+ALTER TABLE public.launch_inputs ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "launch_proposals" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "workstream_id" uuid NOT NULL,
+  "base_brief_revision" integer NOT NULL,
+  "origin" text NOT NULL,
+  "changes" jsonb NOT NULL,
+  "findings" jsonb NOT NULL DEFAULT '[]'::jsonb,
+  "generator" jsonb,
+  "state" text NOT NULL DEFAULT 'submitted'::text,
+  "created_by" uuid NOT NULL,
+  "decided_by" uuid,
+  "decided_at" timestamptz,
+  "decision_note" text,
+  CONSTRAINT "launch_proposals_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_proposals_origin_allowed" CHECK (origin IN ('person', 'assistant')),
+  CONSTRAINT "launch_proposals_state_allowed" CHECK (state IN ('submitted', 'applied', 'rejected')),
+  CONSTRAINT "launch_proposals_base_revision_check" CHECK (base_brief_revision >= 0),
+  CONSTRAINT "launch_proposals_changes_object" CHECK (jsonb_typeof(changes) = 'object'),
+  CONSTRAINT "launch_proposals_findings_bounds" CHECK (jsonb_typeof(findings) = 'array' AND jsonb_array_length(findings) <= 100 AND octet_length(findings::text) <= 131072),
+  CONSTRAINT "launch_proposals_generator" CHECK ((origin = 'assistant') = (generator IS NOT NULL) AND (generator IS NULL OR (jsonb_typeof(generator) = 'object' AND octet_length(generator::text) <= 4096))),
+  CONSTRAINT "launch_proposals_decision" CHECK ((state = 'submitted') = (decided_by IS NULL AND decided_at IS NULL) AND (state <> 'submitted' OR decision_note IS NULL) AND (decision_note IS NULL OR length(btrim(decision_note)) BETWEEN 1 AND 1000)),
+  CONSTRAINT "launch_proposals_workstream_id_fkey" FOREIGN KEY ("workstream_id") REFERENCES "launch_workstreams" ("id"),
+  CONSTRAINT "launch_proposals_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "launch_proposals_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_proposals" IS 'Proposed brief changes awaiting a human decision; never authoritative';
+CREATE INDEX IF NOT EXISTS "ix_launch_proposals_workstream_id" ON "launch_proposals" ("workstream_id");
+ALTER TABLE public.launch_proposals ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "launch_brief_revisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "workstream_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "schema" text NOT NULL,
+  "content" jsonb NOT NULL,
+  "changes" jsonb NOT NULL,
+  "digest" text NOT NULL,
+  "proposal_id" uuid,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "launch_brief_revisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_brief_revisions_workstream_id_revision_key" UNIQUE ("workstream_id", "revision"),
+  CONSTRAINT "launch_brief_revisions_id_workstream_id_key" UNIQUE ("id", "workstream_id"),
+  CONSTRAINT "launch_brief_revisions_revision_check" CHECK (revision >= 1),
+  CONSTRAINT "launch_brief_revisions_digest_format" CHECK (digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "launch_brief_revisions_schema_allowed" CHECK (schema = 'launch-brief/v1'),
+  CONSTRAINT "launch_brief_revisions_content_bounds" CHECK (jsonb_typeof(content->'fields') = 'object' AND octet_length(content::text) <= 524288),
+  CONSTRAINT "launch_brief_revisions_workstream_id_fkey" FOREIGN KEY ("workstream_id") REFERENCES "launch_workstreams" ("id"),
+  CONSTRAINT "launch_brief_revisions_proposal_id_fkey" FOREIGN KEY ("proposal_id") REFERENCES "launch_proposals" ("id"),
+  CONSTRAINT "launch_brief_revisions_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_brief_revisions" IS 'Immutable private working specification revision for one launch workstream';
+CREATE UNIQUE INDEX IF NOT EXISTS "launch_brief_revisions_one_per_proposal" ON "launch_brief_revisions" ("proposal_id") WHERE (proposal_id IS NOT NULL);
+ALTER TABLE public.launch_brief_revisions ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "launch_decisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "workstream_id" uuid NOT NULL,
+  "brief_revision_id" uuid NOT NULL,
+  "path" text NOT NULL,
+  "field" jsonb NOT NULL,
+  "state" text NOT NULL DEFAULT 'approved'::text,
+  "decided_by" uuid NOT NULL,
+  "reconsidered_by" uuid,
+  "reconsidered_at" timestamptz,
+  "reason" text,
+  CONSTRAINT "launch_decisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_decisions_path_format" CHECK (path ~ '^[a-z][A-Za-z0-9]{0,39}(\.[a-z][A-Za-z0-9]{0,39}){1,2}$'),
+  CONSTRAINT "launch_decisions_state_allowed" CHECK (state IN ('approved', 'reconsidered')),
+  CONSTRAINT "launch_decisions_reconsideration" CHECK ((state = 'reconsidered') = (num_nonnulls(reconsidered_by, reconsidered_at, reason) = 3) AND (state = 'reconsidered' OR num_nonnulls(reconsidered_by, reconsidered_at, reason) = 0) AND (reason IS NULL OR length(btrim(reason)) BETWEEN 1 AND 1000)),
+  CONSTRAINT "launch_decisions_brief_workstream" FOREIGN KEY ("brief_revision_id", "workstream_id") REFERENCES "launch_brief_revisions" ("id", "workstream_id"),
+  CONSTRAINT "launch_decisions_workstream_id_fkey" FOREIGN KEY ("workstream_id") REFERENCES "launch_workstreams" ("id"),
+  CONSTRAINT "launch_decisions_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "launch_decisions_reconsidered_by_fkey" FOREIGN KEY ("reconsidered_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_decisions" IS 'Human-approved private brief choice, protected until explicitly reconsidered';
+CREATE UNIQUE INDEX IF NOT EXISTS "launch_decisions_one_approved" ON "launch_decisions" ("workstream_id", "path") WHERE (state = 'approved');
+CREATE INDEX IF NOT EXISTS "ix_launch_decisions_workstream_id" ON "launch_decisions" ("workstream_id");
+CREATE INDEX IF NOT EXISTS "ix_launch_decisions_brief_revision_id" ON "launch_decisions" ("brief_revision_id");
+ALTER TABLE public.launch_decisions ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "launch_output_links" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "workstream_id" uuid NOT NULL,
+  "brief_revision_id" uuid NOT NULL,
+  "website_revision_id" uuid,
+  "course_version_id" uuid,
+  "document_version_id" uuid,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "launch_output_links_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "launch_output_links_one_target" CHECK (num_nonnulls(website_revision_id, course_version_id, document_version_id) = 1),
+  CONSTRAINT "launch_output_links_brief_workstream" FOREIGN KEY ("brief_revision_id", "workstream_id") REFERENCES "launch_brief_revisions" ("id", "workstream_id"),
+  CONSTRAINT "launch_output_links_workstream_id_fkey" FOREIGN KEY ("workstream_id") REFERENCES "launch_workstreams" ("id"),
+  CONSTRAINT "launch_output_links_website_revision_id_fkey" FOREIGN KEY ("website_revision_id") REFERENCES "website_revisions" ("id"),
+  CONSTRAINT "launch_output_links_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id"),
+  CONSTRAINT "launch_output_links_document_version_id_fkey" FOREIGN KEY ("document_version_id") REFERENCES "document_versions" ("id"),
+  CONSTRAINT "launch_output_links_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "launch_output_links" IS 'Lineage from an approved brief revision to an output owned by another domain';
+CREATE INDEX IF NOT EXISTS "ix_launch_output_links_workstream_id" ON "launch_output_links" ("workstream_id");
+CREATE INDEX IF NOT EXISTS "ix_launch_output_links_brief_revision_id" ON "launch_output_links" ("brief_revision_id");
+CREATE INDEX IF NOT EXISTS "ix_launch_output_links_website_revision_id" ON "launch_output_links" ("website_revision_id");
+CREATE INDEX IF NOT EXISTS "ix_launch_output_links_course_version_id" ON "launch_output_links" ("course_version_id");
+CREATE INDEX IF NOT EXISTS "ix_launch_output_links_document_version_id" ON "launch_output_links" ("document_version_id");
+ALTER TABLE public.launch_output_links ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.launch_workstreams,public.launch_inputs,public.launch_proposals,
+  public.launch_brief_revisions,public.launch_decisions,public.launch_output_links
+  FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.launch_workstreams,public.launch_inputs,public.launch_proposals,
+      public.launch_brief_revisions,public.launch_decisions,public.launch_output_links
+      FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER launch_brief_revision_immutable
+BEFORE UPDATE OR DELETE ON public.launch_brief_revisions
+FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+CREATE TRIGGER launch_output_link_immutable
+BEFORE UPDATE OR DELETE ON public.launch_output_links
+FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+
+-- Original input is append-only. Lawful removal clears the text once and keeps
+-- the digest, so history never claims that removed text still exists.
+CREATE FUNCTION becomuna_auth.guard_launch_input() RETURNS trigger
+LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+BEGIN
+  IF TG_OP='DELETE' OR OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
+    OR NEW.content IS NOT NULL OR NEW.source_uri IS NOT NULL
+    OR (to_jsonb(NEW)-ARRAY['content','source_uri','redacted_at','redacted_by','redaction_reason'])
+      IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['content','source_uri','redacted_at','redacted_by','redaction_reason']) THEN
+    RAISE EXCEPTION 'launch input is append-only' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER launch_input_append_only
+BEFORE UPDATE OR DELETE ON public.launch_inputs
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_launch_input();
+
+CREATE FUNCTION becomuna_auth.guard_launch_decision() RETURNS trigger
+LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+BEGIN
+  IF TG_OP='DELETE' OR OLD.state<>'approved' OR NEW.state<>'reconsidered'
+    OR (to_jsonb(NEW)-ARRAY['state','reconsidered_by','reconsidered_at','reason'])
+      IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['state','reconsidered_by','reconsidered_at','reason']) THEN
+    RAISE EXCEPTION 'launch decision evidence is immutable' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER launch_decision_reconsidered_once
+BEFORE UPDATE OR DELETE ON public.launch_decisions
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_launch_decision();
+
+CREATE FUNCTION becomuna_auth.guard_launch_proposal() RETURNS trigger
+LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+BEGIN
+  IF TG_OP='DELETE' OR OLD.state<>'submitted' OR NEW.state='submitted'
+    OR (to_jsonb(NEW)-ARRAY['state','decided_by','decided_at','decision_note'])
+      IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['state','decided_by','decided_at','decision_note']) THEN
+    RAISE EXCEPTION 'launch proposal evidence is immutable' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER launch_proposal_decided_once
+BEFORE UPDATE OR DELETE ON public.launch_proposals
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_launch_proposal();
+
+-- Scope authority is the existing launch scope check. A launch outside that
+-- scope is indistinguishable from one that does not exist.
+CREATE FUNCTION becomuna_auth.launch_workspace_scope(
+  p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid
+) RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE target uuid;
+BEGIN
+  target:=becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  IF NOT EXISTS(SELECT 1 FROM launch_workflows w WHERE w.id=p_launch AND w.owner_id=p_organization
+    AND w.operation_id=p_operation AND w.site_id=p_site) THEN
+    RAISE EXCEPTION 'launch not found' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN target;
+END $$;
+
+-- Holds the launch open for the duration of the command without serializing
+-- independent workstreams against each other.
+CREATE FUNCTION becomuna_auth.launch_hold_open(p_launch uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM 1 FROM launch_workflows w WHERE w.id=p_launch AND w.state IN ('draft','in_progress') FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'launch is closed' USING ERRCODE='check_violation'; END IF;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_lock_workstream(p_launch uuid,p_key text)
+RETURNS launch_workstreams LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE found_row launch_workstreams%ROWTYPE;
+BEGIN
+  SELECT * INTO found_row FROM launch_workstreams w WHERE w.launch_id=p_launch AND w.key=p_key FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'workstream not found' USING ERRCODE='insufficient_privilege'; END IF;
+  RETURN found_row;
+END $$;
+
+-- Evidence must name retained input of this launch and an existing text span.
+-- Offsets count Unicode characters, not UTF-16 units. Locks the input so a
+-- concurrent redaction cannot interleave.
+CREATE FUNCTION becomuna_auth.launch_evidence_valid(p_launch uuid,p_evidence jsonb)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE item jsonb; source launch_inputs%ROWTYPE;
+BEGIN
+  IF p_evidence IS NULL THEN RETURN true; END IF;
+  IF jsonb_typeof(p_evidence)<>'array' THEN RETURN false; END IF;
+  IF jsonb_array_length(p_evidence)>20 THEN RETURN false; END IF;
+  FOR item IN SELECT value FROM jsonb_array_elements(p_evidence) LOOP
+    IF jsonb_typeof(item)<>'object' THEN RETURN false; END IF;
+    IF (item-ARRAY['inputId','start','end'])<>'{}'::jsonb
+      OR coalesce(item->>'inputId','') !~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$'
+      OR (item ? 'start')<>(item ? 'end') THEN RETURN false; END IF;
+    SELECT * INTO source FROM launch_inputs i WHERE i.id=(item->>'inputId')::uuid
+      AND i.launch_id=p_launch AND i.redacted_at IS NULL FOR SHARE;
+    IF NOT FOUND THEN RETURN false; END IF;
+    IF item ? 'start' THEN
+      IF source.content IS NULL OR coalesce(item->>'start','') !~ '^[0-9]{1,6}$'
+        OR coalesce(item->>'end','') !~ '^[0-9]{1,6}$' THEN RETURN false; END IF;
+      IF (item->>'end')::integer<=(item->>'start')::integer
+        OR (item->>'end')::integer>char_length(source.content) THEN RETURN false; END IF;
+    END IF;
+  END LOOP;
+  RETURN true;
+END $$;
+
+-- Structural envelope for every workstream. Value types per path belong to the
+-- versioned API contract; this rejects shapes no workstream accepts.
+CREATE FUNCTION becomuna_auth.launch_require_brief_changes(
+  p_launch uuid,p_changes jsonb,p_assistant boolean
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE entry record; alternative jsonb; valid boolean;
+  path_format constant text:='^[a-z][A-Za-z0-9]{0,39}(\.[a-z][A-Za-z0-9]{0,39}){1,2}$';
+BEGIN
+  valid:=p_changes IS NOT NULL AND jsonb_typeof(p_changes)='object';
+  IF valid THEN
+    valid:=(p_changes-ARRAY['set','clear'])='{}'::jsonb
+      AND coalesce(jsonb_typeof(p_changes->'set'),'')='object'
+      AND coalesce(jsonb_typeof(p_changes->'clear'),'')='array'
+      AND octet_length(p_changes::text)<=262144;
+  END IF;
+  IF valid IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'invalid launch brief changes' USING ERRCODE='check_violation';
+  END IF;
+  IF (SELECT count(*) FROM jsonb_object_keys(p_changes->'set'))+jsonb_array_length(p_changes->'clear')
+      NOT BETWEEN 1 AND 60
+    OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_changes->'clear') c
+      WHERE jsonb_typeof(c)<>'string' OR (p_changes->'set') ? (c#>>'{}') OR (c#>>'{}') !~ path_format) THEN
+    RAISE EXCEPTION 'invalid launch brief changes' USING ERRCODE='check_violation';
+  END IF;
+  FOR entry IN SELECT e.key,e.value FROM jsonb_each(p_changes->'set') e LOOP
+    valid:=entry.key ~ path_format AND jsonb_typeof(entry.value)='object';
+    IF valid AND entry.value ? 'note' THEN
+      valid:=jsonb_typeof(entry.value->'note')='string' AND char_length(entry.value->>'note') BETWEEN 1 AND 1000;
+    END IF;
+    IF valid THEN
+      CASE coalesce(entry.value->>'state','')
+        WHEN 'known' THEN
+          valid:=(entry.value-ARRAY['state','value','basis','evidence','note'])='{}'::jsonb
+            AND entry.value ? 'value' AND jsonb_typeof(entry.value->'value')<>'null'
+            AND coalesce(entry.value->>'basis','') IN ('source','inferred','recommended','user_confirmed')
+            AND NOT (p_assistant AND entry.value->>'basis'='user_confirmed')
+            AND NOT (entry.value->>'basis'='source'
+              AND coalesce(entry.value->'evidence','[]'::jsonb)='[]'::jsonb)
+            AND becomuna_auth.launch_evidence_valid(p_launch,entry.value->'evidence');
+        WHEN 'unknown' THEN
+          valid:=(entry.value-ARRAY['state','note'])='{}'::jsonb;
+        WHEN 'conflicted' THEN
+          valid:=(entry.value-ARRAY['state','alternatives','note'])='{}'::jsonb
+            AND coalesce(jsonb_typeof(entry.value->'alternatives'),'')='array';
+          IF valid THEN
+            valid:=jsonb_array_length(entry.value->'alternatives') BETWEEN 2 AND 5;
+            FOR alternative IN SELECT a.value FROM jsonb_array_elements(entry.value->'alternatives') a LOOP
+              IF jsonb_typeof(alternative)<>'object' THEN valid:=false; EXIT; END IF;
+              valid:=valid AND (alternative-ARRAY['value','evidence'])='{}'::jsonb
+                AND alternative ? 'value' AND jsonb_typeof(alternative->'value')<>'null'
+                AND becomuna_auth.launch_evidence_valid(p_launch,alternative->'evidence');
+            END LOOP;
+          END IF;
+        ELSE valid:=false;
+      END CASE;
+    END IF;
+    IF valid IS DISTINCT FROM true THEN
+      RAISE EXCEPTION 'invalid launch brief field' USING ERRCODE='check_violation';
+    END IF;
+  END LOOP;
+END $$;
+
+-- The only writer of brief revisions. Merges named paths into the current head
+-- and refuses to alter any path that carries a current approved decision.
+CREATE FUNCTION becomuna_auth.launch_write_brief(
+  p_session uuid,p_actor uuid,p_target uuid,p_stream launch_workstreams,p_id uuid,
+  p_changes jsonb,p_proposal uuid,p_assistant boolean
+) RETURNS launch_brief_revisions LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE current_fields jsonb; merged jsonb; content_value jsonb; created launch_brief_revisions%ROWTYPE;
+BEGIN
+  IF p_stream.state NOT IN ('not_started','in_progress','blocked') THEN
+    RAISE EXCEPTION 'workstream is under review' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM becomuna_auth.launch_require_brief_changes(p_stream.launch_id,p_changes,p_assistant);
+  SELECT r.content->'fields' INTO current_fields FROM launch_brief_revisions r
+    WHERE r.workstream_id=p_stream.id AND r.revision=p_stream.brief_revision;
+  current_fields:=coalesce(current_fields,'{}'::jsonb);
+  merged:=(current_fields-ARRAY(SELECT jsonb_array_elements_text(p_changes->'clear')))||(p_changes->'set');
+  IF merged=current_fields THEN
+    RAISE EXCEPTION 'launch brief is unchanged' USING ERRCODE='check_violation';
+  END IF;
+  IF EXISTS(SELECT 1 FROM launch_decisions d WHERE d.workstream_id=p_stream.id AND d.state='approved'
+    AND (merged->d.path) IS DISTINCT FROM d.field) THEN
+    RAISE EXCEPTION 'approved decision must be reconsidered first' USING ERRCODE='check_violation';
+  END IF;
+  content_value:=jsonb_build_object('fields',merged);
+  INSERT INTO launch_brief_revisions(id,workstream_id,revision,schema,content,changes,digest,proposal_id,created_by)
+  VALUES(p_id,p_stream.id,p_stream.brief_revision+1,'launch-brief/v1',content_value,p_changes,
+    encode(sha256(convert_to(content_value::text,'UTF8')),'hex'),p_proposal,p_actor)
+  RETURNING * INTO created;
+  UPDATE launch_workstreams w SET brief_revision=created.revision,revision=w.revision+1,
+    state=CASE WHEN w.state='not_started' THEN 'in_progress' ELSE w.state END,
+    updated_by=p_actor,updated_at=clock_timestamp() WHERE w.id=p_stream.id;
+  PERFORM becomuna_auth.ws06_record_event(p_session,p_target,'launch_brief.revised','launch_brief_revision',p_id,
+    jsonb_build_object('workstream',p_stream.key,'revision',created.revision,'digest',created.digest,
+      'proposalId',p_proposal,'paths',(SELECT jsonb_agg(paths.k ORDER BY paths.k) FROM (
+        SELECT jsonb_object_keys(p_changes->'set') AS k
+        UNION SELECT jsonb_array_elements_text(p_changes->'clear')) paths)));
+  RETURN created;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_open_workspace(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; added integer;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  IF EXISTS(SELECT 1 FROM launch_workstreams w WHERE w.launch_id=p_launch) THEN RETURN p_launch; END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  INSERT INTO launch_workstreams(id,launch_id,key,updated_by)
+  SELECT gen_random_uuid(),p_launch,k,actor_id FROM unnest(ARRAY['website_brand','programs_curriculum',
+    'faculty_staffing','outreach_recruitment','enrollment_registration','operational_readiness',
+    'opening_readiness_review','site_operations_transition']) k
+  ON CONFLICT (launch_id,key) DO NOTHING;
+  GET DIAGNOSTICS added=ROW_COUNT;
+  IF added>0 THEN
+    PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_workspace.opened','launch_workflow',p_launch,
+      jsonb_build_object('workstreams',added));
+  END IF;
+  RETURN p_launch;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_read_workspace(
+  p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid
+) RETURNS TABLE(id uuid,key text,state text,revision integer,brief_revision integer,blocker text,
+  updated_at timestamptz,fields jsonb,decided_paths jsonb,open_proposals integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  RETURN QUERY SELECT w.id,w.key,w.state,w.revision,w.brief_revision,w.blocker,w.updated_at,
+    coalesce(r.content->'fields','{}'::jsonb),
+    (SELECT coalesce(jsonb_agg(d.path ORDER BY d.path),'[]'::jsonb) FROM launch_decisions d
+      WHERE d.workstream_id=w.id AND d.state='approved'),
+    (SELECT count(*)::integer FROM launch_proposals p WHERE p.workstream_id=w.id AND p.state='submitted')
+  FROM launch_workstreams w
+  LEFT JOIN launch_brief_revisions r ON r.workstream_id=w.id AND r.revision=w.brief_revision
+  WHERE w.launch_id=p_launch;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_append_input(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_id uuid,p_workstream text,p_kind text,p_label text,p_content text,p_source_uri text,
+  p_document_version uuid,p_observed_at timestamptz,p_rights text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; stream_id uuid; input_digest text; existing launch_inputs%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  IF p_workstream IS NOT NULL THEN
+    SELECT w.id INTO stream_id FROM launch_workstreams w WHERE w.launch_id=p_launch AND w.key=p_workstream;
+    IF stream_id IS NULL THEN RAISE EXCEPTION 'workstream not found' USING ERRCODE='insufficient_privilege'; END IF;
+  END IF;
+  -- The digest is computed here, never accepted from the caller.
+  input_digest:=CASE p_kind
+    WHEN 'text' THEN encode(sha256(convert_to(p_content,'UTF8')),'hex')
+    WHEN 'url' THEN encode(sha256(convert_to(p_source_uri,'UTF8')),'hex')
+    WHEN 'document' THEN (SELECT v.digest FROM document_versions v JOIN documents d ON d.id=v.document_id
+      WHERE v.id=p_document_version AND d.owner_id=p_organization) END;
+  SELECT * INTO existing FROM launch_inputs i WHERE i.id=p_id;
+  IF FOUND THEN
+    IF existing.launch_id=p_launch AND existing.workstream_id IS NOT DISTINCT FROM stream_id
+      AND existing.kind=p_kind AND existing.label=p_label AND existing.digest IS NOT DISTINCT FROM input_digest
+      AND existing.document_version_id IS NOT DISTINCT FROM p_document_version
+      AND existing.observed_at IS NOT DISTINCT FROM p_observed_at AND existing.rights_basis=p_rights THEN
+      RETURN p_id;
+    END IF;
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  IF input_digest IS NULL THEN
+    RAISE EXCEPTION 'launch input source unavailable' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO launch_inputs(id,launch_id,workstream_id,kind,label,content,source_uri,document_version_id,
+    digest,observed_at,rights_basis,created_by)
+  VALUES(p_id,p_launch,stream_id,p_kind,p_label,p_content,p_source_uri,p_document_version,input_digest,
+    p_observed_at,p_rights,actor_id);
+  -- Audit the identity of the input, never its private text.
+  PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_input.appended','launch_input',p_id,
+    jsonb_build_object('launchId',p_launch,'workstream',p_workstream,'kind',p_kind,'digest',input_digest));
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_redact_input(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_input uuid,p_reason text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; existing launch_inputs%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  SELECT * INTO existing FROM launch_inputs i WHERE i.id=p_input AND i.launch_id=p_launch FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'launch input not found' USING ERRCODE='insufficient_privilege'; END IF;
+  IF existing.redacted_at IS NOT NULL THEN
+    IF existing.redacted_by=actor_id AND existing.redaction_reason=p_reason THEN RETURN p_input; END IF;
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  UPDATE launch_inputs i SET content=NULL,source_uri=NULL,redacted_at=clock_timestamp(),
+    redacted_by=actor_id,redaction_reason=p_reason WHERE i.id=p_input;
+  PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_input.redacted','launch_input',p_input,
+    jsonb_build_object('launchId',p_launch,'digest',existing.digest));
+  RETURN p_input;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_list_inputs(
+  p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,p_input uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(id uuid,workstream text,kind text,label text,content text,source_uri text,
+  document_version_id uuid,digest text,observed_at timestamptz,rights_basis text,created_by uuid,
+  created_at timestamptz,redacted_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  RETURN QUERY SELECT i.id,w.key,i.kind,i.label,i.content,i.source_uri,i.document_version_id,i.digest,
+    i.observed_at,i.rights_basis,i.created_by,i.created_at,i.redacted_at
+  FROM launch_inputs i LEFT JOIN launch_workstreams w ON w.id=i.workstream_id
+  WHERE i.launch_id=p_launch AND (p_input IS NULL OR i.id=p_input)
+    AND (p_after IS NULL OR (i.created_at,i.id)<(SELECT a.created_at,a.id FROM launch_inputs a
+      WHERE a.id=p_after AND a.launch_id=p_launch))
+  ORDER BY i.created_at DESC,i.id DESC LIMIT least(greatest(p_limit,1),100);
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_revise_brief(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_workstream text,p_id uuid,p_expected_revision integer,p_changes jsonb
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; stream launch_workstreams%ROWTYPE; existing launch_brief_revisions%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  stream:=becomuna_auth.launch_lock_workstream(p_launch,p_workstream);
+  SELECT * INTO existing FROM launch_brief_revisions r WHERE r.id=p_id;
+  IF FOUND THEN
+    IF existing.workstream_id=stream.id AND existing.changes=p_changes AND existing.proposal_id IS NULL THEN
+      RETURN existing.revision;
+    END IF;
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  IF stream.revision IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'workstream revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  existing:=becomuna_auth.launch_write_brief(p_session,actor_id,target,stream,p_id,p_changes,NULL,false);
+  RETURN existing.revision;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_list_brief_revisions(
+  p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,p_workstream text,
+  p_revision integer,p_limit integer,p_after uuid
+) RETURNS TABLE(id uuid,revision integer,schema text,content jsonb,changes jsonb,digest text,
+  proposal_id uuid,created_by uuid,created_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  RETURN QUERY SELECT r.id,r.revision,r.schema,r.content,r.changes,r.digest,r.proposal_id,r.created_by,r.created_at
+  FROM launch_brief_revisions r JOIN launch_workstreams w ON w.id=r.workstream_id
+  WHERE w.launch_id=p_launch AND w.key=p_workstream AND (p_revision IS NULL OR r.revision=p_revision)
+    AND (p_after IS NULL OR r.revision<(SELECT a.revision FROM launch_brief_revisions a
+      WHERE a.id=p_after AND a.workstream_id=w.id))
+  ORDER BY r.revision DESC LIMIT least(greatest(p_limit,1),100);
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_approve_decisions(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_workstream text,p_expected_revision integer,p_ids uuid[],p_paths text[]
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; stream launch_workstreams%ROWTYPE; head launch_brief_revisions%ROWTYPE; matched integer;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  IF coalesce(cardinality(p_ids),0) NOT BETWEEN 1 AND 60 OR cardinality(p_ids)<>coalesce(cardinality(p_paths),0)
+    OR (SELECT count(DISTINCT p) FROM unnest(p_paths) p)<>cardinality(p_paths) THEN
+    RAISE EXCEPTION 'invalid launch decisions' USING ERRCODE='check_violation';
+  END IF;
+  stream:=becomuna_auth.launch_lock_workstream(p_launch,p_workstream);
+  IF EXISTS(SELECT 1 FROM launch_decisions d WHERE d.id=ANY(p_ids)) THEN
+    SELECT count(*) INTO matched FROM unnest(p_ids,p_paths) s(id,path)
+      JOIN launch_decisions d ON d.id=s.id AND d.path=s.path AND d.workstream_id=stream.id AND d.decided_by=actor_id;
+    -- One command writes its decisions in one transaction, so a replay naming
+    -- only part of the original batch is a different payload.
+    IF matched=cardinality(p_ids) AND matched=(SELECT count(*) FROM launch_decisions d
+      WHERE d.workstream_id=stream.id AND d.decided_by=actor_id AND d.created_at=(
+        SELECT b.created_at FROM launch_decisions b WHERE b.id=p_ids[1])) THEN RETURN stream.revision; END IF;
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  IF stream.revision IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'workstream revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF stream.state NOT IN ('in_progress','blocked','ready_for_review') THEN
+    RAISE EXCEPTION 'workstream does not accept decisions' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO head FROM launch_brief_revisions r WHERE r.workstream_id=stream.id AND r.revision=stream.brief_revision;
+  IF EXISTS(SELECT 1 FROM unnest(p_paths) p WHERE (head.content->'fields'->p->>'state') IS DISTINCT FROM 'known') THEN
+    RAISE EXCEPTION 'only a known value can be approved' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO launch_decisions(id,workstream_id,brief_revision_id,path,field,decided_by)
+  SELECT s.id,stream.id,head.id,s.path,head.content->'fields'->s.path,actor_id FROM unnest(p_ids,p_paths) s(id,path);
+  UPDATE launch_workstreams w SET revision=w.revision+1,updated_by=actor_id,updated_at=clock_timestamp()
+    WHERE w.id=stream.id;
+  PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_decision.approved','launch_workstream',stream.id,
+    jsonb_build_object('workstream',stream.key,'briefRevision',head.revision,'paths',to_jsonb(p_paths)));
+  RETURN stream.revision+1;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_reconsider_decision(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_workstream text,p_decision uuid,p_expected_revision integer,p_reason text
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; stream launch_workstreams%ROWTYPE; decision launch_decisions%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  stream:=becomuna_auth.launch_lock_workstream(p_launch,p_workstream);
+  SELECT * INTO decision FROM launch_decisions d WHERE d.id=p_decision AND d.workstream_id=stream.id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'launch decision not found' USING ERRCODE='insufficient_privilege'; END IF;
+  IF decision.state='reconsidered' THEN
+    IF decision.reconsidered_by=actor_id AND decision.reason=p_reason THEN RETURN stream.revision; END IF;
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  IF stream.revision IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'workstream revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF stream.state NOT IN ('in_progress','blocked') THEN
+    RAISE EXCEPTION 'workstream is under review' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE launch_decisions d SET state='reconsidered',reconsidered_by=actor_id,
+    reconsidered_at=clock_timestamp(),reason=p_reason WHERE d.id=p_decision;
+  UPDATE launch_workstreams w SET revision=w.revision+1,updated_by=actor_id,updated_at=clock_timestamp()
+    WHERE w.id=stream.id;
+  PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_decision.reconsidered','launch_decision',p_decision,
+    jsonb_build_object('workstream',stream.key,'path',decision.path));
+  RETURN stream.revision+1;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_list_decisions(
+  p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,p_workstream text,p_limit integer,p_after uuid
+) RETURNS TABLE(id uuid,path text,field jsonb,brief_revision integer,state text,decided_by uuid,
+  decided_at timestamptz,reconsidered_by uuid,reconsidered_at timestamptz,reason text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  RETURN QUERY SELECT d.id,d.path,d.field,r.revision,d.state,d.decided_by,d.created_at,d.reconsidered_by,
+    d.reconsidered_at,d.reason
+  FROM launch_decisions d JOIN launch_workstreams w ON w.id=d.workstream_id
+  JOIN launch_brief_revisions r ON r.id=d.brief_revision_id
+  WHERE w.launch_id=p_launch AND w.key=p_workstream
+    AND (p_after IS NULL OR (d.created_at,d.id)<(SELECT a.created_at,a.id FROM launch_decisions a
+      WHERE a.id=p_after AND a.workstream_id=w.id))
+  ORDER BY d.created_at DESC,d.id DESC LIMIT least(greatest(p_limit,1),100);
+END $$;
+
+-- Submission never changes the brief. Nothing is applied without a human decision.
+CREATE FUNCTION becomuna_auth.launch_submit_proposal(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_workstream text,p_id uuid,p_base_revision integer,p_origin text,p_changes jsonb,p_findings jsonb,p_generator jsonb
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; stream launch_workstreams%ROWTYPE; existing launch_proposals%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  stream:=becomuna_auth.launch_lock_workstream(p_launch,p_workstream);
+  SELECT * INTO existing FROM launch_proposals p WHERE p.id=p_id;
+  IF FOUND THEN
+    IF existing.workstream_id=stream.id AND existing.base_brief_revision=p_base_revision
+      AND existing.origin=p_origin AND existing.changes=p_changes AND existing.findings=p_findings
+      AND existing.generator IS NOT DISTINCT FROM p_generator THEN RETURN p_id; END IF;
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  IF stream.brief_revision IS DISTINCT FROM p_base_revision THEN
+    RAISE EXCEPTION 'brief revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  PERFORM becomuna_auth.launch_require_brief_changes(p_launch,p_changes,p_origin='assistant');
+  IF EXISTS(SELECT 1 FROM launch_decisions d WHERE d.workstream_id=stream.id AND d.state='approved'
+    AND ((p_changes->'clear') ? d.path
+      OR ((p_changes->'set') ? d.path AND (p_changes->'set'->d.path) IS DISTINCT FROM d.field))) THEN
+    RAISE EXCEPTION 'approved decision must be reconsidered first' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO launch_proposals(id,workstream_id,base_brief_revision,origin,changes,findings,generator,created_by)
+  VALUES(p_id,stream.id,p_base_revision,p_origin,p_changes,p_findings,p_generator,actor_id);
+  PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_proposal.submitted','launch_proposal',p_id,
+    jsonb_build_object('workstream',stream.key,'origin',p_origin,'baseBriefRevision',p_base_revision));
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_decide_proposal(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_workstream text,p_proposal uuid,p_expected_revision integer,p_decision text,p_note text,p_brief_id uuid
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; stream launch_workstreams%ROWTYPE; proposal launch_proposals%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  IF p_decision IS NULL OR p_decision NOT IN ('applied','rejected') THEN
+    RAISE EXCEPTION 'invalid proposal decision' USING ERRCODE='check_violation';
+  END IF;
+  stream:=becomuna_auth.launch_lock_workstream(p_launch,p_workstream);
+  SELECT * INTO proposal FROM launch_proposals p WHERE p.id=p_proposal AND p.workstream_id=stream.id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'launch proposal not found' USING ERRCODE='insufficient_privilege'; END IF;
+  IF proposal.state<>'submitted' THEN
+    IF proposal.state=p_decision AND proposal.decided_by=actor_id
+      AND proposal.decision_note IS NOT DISTINCT FROM p_note THEN RETURN stream.revision; END IF;
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  IF stream.revision IS DISTINCT FROM p_expected_revision
+    OR (p_decision='applied' AND proposal.base_brief_revision<>stream.brief_revision) THEN
+    RAISE EXCEPTION 'workstream revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF p_decision='applied' THEN
+    PERFORM becomuna_auth.launch_write_brief(p_session,actor_id,target,stream,p_brief_id,proposal.changes,
+      proposal.id,proposal.origin='assistant');
+  END IF;
+  UPDATE launch_proposals p SET state=p_decision,decided_by=actor_id,decided_at=clock_timestamp(),
+    decision_note=p_note WHERE p.id=p_proposal;
+  PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_proposal.'||p_decision,'launch_proposal',p_proposal,
+    jsonb_build_object('workstream',stream.key,'origin',proposal.origin));
+  RETURN (SELECT w.revision FROM launch_workstreams w WHERE w.id=stream.id);
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_list_proposals(
+  p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,p_workstream text,p_proposal uuid,
+  p_limit integer,p_after uuid
+) RETURNS TABLE(id uuid,base_brief_revision integer,origin text,changes jsonb,findings jsonb,generator jsonb,
+  state text,created_by uuid,created_at timestamptz,decided_by uuid,decided_at timestamptz,decision_note text,
+  applied_brief_revision integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  RETURN QUERY SELECT p.id,p.base_brief_revision,p.origin,p.changes,p.findings,p.generator,p.state,p.created_by,
+    p.created_at,p.decided_by,p.decided_at,p.decision_note,r.revision
+  FROM launch_proposals p JOIN launch_workstreams w ON w.id=p.workstream_id
+  LEFT JOIN launch_brief_revisions r ON r.proposal_id=p.id
+  WHERE w.launch_id=p_launch AND w.key=p_workstream AND (p_proposal IS NULL OR p.id=p_proposal)
+    AND (p_after IS NULL OR (p.created_at,p.id)<(SELECT a.created_at,a.id FROM launch_proposals a
+      WHERE a.id=p_after AND a.workstream_id=w.id))
+  ORDER BY p.created_at DESC,p.id DESC LIMIT least(greatest(p_limit,1),100);
+END $$;
+
+-- Private workstream review. It publishes nothing and grants no authority to operate.
+CREATE FUNCTION becomuna_auth.launch_transition_workstream(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_workstream text,p_expected_revision integer,p_state text,p_blocker text
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; stream launch_workstreams%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  stream:=becomuna_auth.launch_lock_workstream(p_launch,p_workstream);
+  IF stream.state=p_state AND stream.revision=p_expected_revision+1 AND stream.updated_by=actor_id
+    AND stream.blocker IS NOT DISTINCT FROM p_blocker THEN RETURN stream.revision; END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  IF stream.revision IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'workstream revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF coalesce((stream.state,p_state) IN (
+    ('not_started','in_progress'),('not_started','blocked'),('in_progress','blocked'),('blocked','in_progress'),
+    ('in_progress','ready_for_review'),('ready_for_review','in_progress'),('ready_for_review','approved'),
+    ('approved','in_progress')),false)=false THEN
+    RAISE EXCEPTION 'workstream transition is not allowed' USING ERRCODE='check_violation';
+  END IF;
+  IF p_state IN ('ready_for_review','approved') AND NOT EXISTS(
+    SELECT 1 FROM launch_brief_revisions r WHERE r.workstream_id=stream.id AND r.revision=stream.brief_revision
+      AND NOT EXISTS(SELECT 1 FROM jsonb_each(r.content->'fields') f WHERE f.value->>'state'<>'known')) THEN
+    RAISE EXCEPTION 'workstream brief has unresolved values' USING ERRCODE='check_violation';
+  END IF;
+  -- Hold the prerequisite workstreams so a concurrent reopening cannot
+  -- interleave. Only earlier workstreams are locked, so reviews cannot deadlock.
+  IF p_state='approved' AND stream.key IN ('opening_readiness_review','site_operations_transition') THEN
+    PERFORM 1 FROM launch_workstreams w WHERE w.launch_id=p_launch AND w.id<>stream.id
+      AND w.key<>'site_operations_transition' ORDER BY w.key FOR SHARE;
+    IF EXISTS(SELECT 1 FROM launch_workstreams w WHERE w.launch_id=p_launch AND w.state<>'approved'
+      AND w.id<>stream.id AND w.key<>'site_operations_transition') THEN
+      RAISE EXCEPTION 'prerequisite workstreams are not approved' USING ERRCODE='check_violation';
+    END IF;
+    IF stream.key='site_operations_transition' AND NOT EXISTS(
+      SELECT 1 FROM operating_authorizations a WHERE a.operation_id=p_operation AND a.state='approved'
+        AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())) THEN
+      RAISE EXCEPTION 'operating authorization is required' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  -- Reopening an approved prerequisite while a later review stands would leave
+  -- that review asserting something no longer true.
+  IF stream.state='approved' AND EXISTS(SELECT 1 FROM launch_workstreams w WHERE w.launch_id=p_launch
+    AND w.state='approved' AND w.id<>stream.id
+    AND ((stream.key NOT IN ('opening_readiness_review','site_operations_transition') AND w.key='opening_readiness_review')
+      OR (stream.key<>'site_operations_transition' AND w.key='site_operations_transition'))) THEN
+    RAISE EXCEPTION 'a dependent review must be reopened first' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE launch_workstreams w SET state=p_state,blocker=p_blocker,revision=w.revision+1,
+    updated_by=actor_id,updated_at=clock_timestamp() WHERE w.id=stream.id;
+  PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_workstream.transitioned','launch_workstream',stream.id,
+    jsonb_build_object('workstream',stream.key,'from',stream.state,'to',p_state,'briefRevision',stream.brief_revision));
+  RETURN stream.revision+1;
+END $$;
+
+-- Links an approved brief revision to an output its owning domain already holds.
+-- The link asserts lineage only; the output keeps its own state and approvals.
+CREATE FUNCTION becomuna_auth.launch_link_output(
+  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,
+  p_workstream text,p_id uuid,p_brief_revision integer,p_kind text,p_output uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; target uuid; stream launch_workstreams%ROWTYPE; brief_id uuid; existing launch_output_links%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  stream:=becomuna_auth.launch_lock_workstream(p_launch,p_workstream);
+  SELECT r.id INTO brief_id FROM launch_brief_revisions r WHERE r.workstream_id=stream.id AND r.revision=p_brief_revision;
+  SELECT * INTO existing FROM launch_output_links l WHERE l.id=p_id;
+  IF FOUND THEN
+    IF existing.workstream_id=stream.id AND existing.brief_revision_id IS NOT DISTINCT FROM brief_id
+      AND (CASE p_kind WHEN 'website_revision' THEN existing.website_revision_id
+        WHEN 'course_version' THEN existing.course_version_id
+        WHEN 'document_version' THEN existing.document_version_id END)=p_output THEN RETURN p_id; END IF;
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.launch_hold_open(p_launch);
+  IF brief_id IS NULL OR stream.brief_revision<>p_brief_revision THEN
+    RAISE EXCEPTION 'brief revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF stream.state<>'approved' THEN
+    RAISE EXCEPTION 'only an approved brief can be linked to an output' USING ERRCODE='check_violation';
+  END IF;
+  IF NOT coalesce(CASE p_kind
+    WHEN 'website_revision' THEN EXISTS(SELECT 1 FROM website_revisions r JOIN websites s ON s.id=r.website_id
+      JOIN website_bindings b ON b.website_id=s.id AND b.entity_id=target
+      WHERE r.id=p_output AND s.owner_id=p_organization)
+    WHEN 'course_version' THEN EXISTS(SELECT 1 FROM course_versions v JOIN courses c ON c.id=v.course_id
+      WHERE v.id=p_output AND c.publisher_id=p_organization)
+    WHEN 'document_version' THEN EXISTS(SELECT 1 FROM document_versions v JOIN documents d ON d.id=v.document_id
+      WHERE v.id=p_output AND d.owner_id=p_organization) END,false) THEN
+    RAISE EXCEPTION 'launch output not found' USING ERRCODE='insufficient_privilege';
+  END IF;
+  INSERT INTO launch_output_links(id,workstream_id,brief_revision_id,website_revision_id,course_version_id,
+    document_version_id,created_by)
+  VALUES(p_id,stream.id,brief_id,CASE WHEN p_kind='website_revision' THEN p_output END,
+    CASE WHEN p_kind='course_version' THEN p_output END,CASE WHEN p_kind='document_version' THEN p_output END,actor_id);
+  PERFORM becomuna_auth.ws06_record_event(p_session,target,'launch_output.linked','launch_output_link',p_id,
+    jsonb_build_object('workstream',stream.key,'kind',p_kind,'outputId',p_output,'briefRevision',p_brief_revision));
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.launch_list_outputs(
+  p_organization uuid,p_operation uuid,p_site uuid,p_launch uuid,p_workstream text,p_limit integer,p_after uuid
+) RETURNS TABLE(id uuid,kind text,output_id uuid,brief_revision integer,created_by uuid,created_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.launch_workspace_scope(p_organization,p_operation,p_site,p_launch);
+  RETURN QUERY SELECT l.id,CASE WHEN l.website_revision_id IS NOT NULL THEN 'website_revision'
+      WHEN l.course_version_id IS NOT NULL THEN 'course_version' ELSE 'document_version' END,
+    coalesce(l.website_revision_id,l.course_version_id,l.document_version_id),r.revision,l.created_by,l.created_at
+  FROM launch_output_links l JOIN launch_workstreams w ON w.id=l.workstream_id
+  JOIN launch_brief_revisions r ON r.id=l.brief_revision_id
+  WHERE w.launch_id=p_launch AND w.key=p_workstream
+    AND (p_after IS NULL OR (l.created_at,l.id)<(SELECT a.created_at,a.id FROM launch_output_links a
+      WHERE a.id=p_after AND a.workstream_id=w.id))
+  ORDER BY l.created_at DESC,l.id DESC LIMIT least(greatest(p_limit,1),100);
+END $$;
+
+-- Every function starts closed; only complete commands and scoped reads open.
+DO $privileges$
+DECLARE routine record;
+BEGIN
+  FOR routine IN SELECT p.oid::regprocedure AS signature,p.proname::text AS name FROM pg_proc p
+    WHERE p.pronamespace='becomuna_auth'::regnamespace AND p.proname::text=ANY(ARRAY[
+      'guard_launch_input','guard_launch_decision','guard_launch_proposal','launch_workspace_scope',
+      'launch_hold_open','launch_lock_workstream','launch_evidence_valid','launch_require_brief_changes',
+      'launch_write_brief','launch_open_workspace','launch_read_workspace','launch_append_input',
+      'launch_redact_input','launch_list_inputs','launch_revise_brief','launch_list_brief_revisions',
+      'launch_approve_decisions','launch_reconsider_decision','launch_list_decisions','launch_submit_proposal',
+      'launch_decide_proposal','launch_list_proposals','launch_transition_workstream','launch_link_output',
+      'launch_list_outputs']) LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,becomuna_app',routine.signature);
+    IF routine.name=ANY(ARRAY['launch_open_workspace','launch_read_workspace','launch_append_input',
+      'launch_redact_input','launch_list_inputs','launch_revise_brief','launch_list_brief_revisions',
+      'launch_approve_decisions','launch_reconsider_decision','launch_list_decisions','launch_submit_proposal',
+      'launch_decide_proposal','launch_list_proposals','launch_transition_workstream','launch_link_output',
+      'launch_list_outputs']) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO becomuna_app',routine.signature);
+    END IF;
+  END LOOP;
+END $privileges$;
+
+-- forward/0069-site-operational-lifecycle.sql
+-- WS-API-RECONCILIATION generalized site readback and lifecycle operations.
+-- Uses the canonical sites, operation_sites, role_assignments, deployments,
+-- institution_lifecycle_events, domain_events, and audit_events records.
+-- No new entity, status model, or application table is introduced.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.get_site(
+  p_organization uuid,
+  p_site uuid
+) RETURNS TABLE (
+  id uuid,
+  organization_id uuid,
+  operation_id uuid,
+  name text,
+  kind text,
+  timezone text,
+  status text,
+  entity_ref_id uuid,
+  revision integer
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  RETURN QUERY
+  SELECT site.id, site.owner_id, link.operation_id, site.name, site.kind,
+         site.timezone, site.status, ref.id, head.revision
+  FROM sites site
+  JOIN entity_refs ref ON ref.site_id = site.id AND ref.kind = 'site'
+  JOIN LATERAL (
+    SELECT operation_site.operation_id
+    FROM operation_sites operation_site
+    WHERE operation_site.site_id = site.id AND operation_site.valid_to IS NULL
+    ORDER BY operation_site.valid_from DESC, operation_site.operation_id
+    LIMIT 1
+  ) link ON true
+  JOIN LATERAL (
+    SELECT lifecycle.revision
+    FROM institution_lifecycle_events lifecycle
+    WHERE lifecycle.site_id = site.id
+    ORDER BY lifecycle.revision DESC
+    LIMIT 1
+  ) head ON true
+  WHERE site.id = p_site
+    AND site.owner_id = p_organization
+    AND becomuna_auth.actor_reads_scope(ref.id);
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.transition_site(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_site uuid,
+  p_event uuid,
+  p_expected_revision integer,
+  p_action text
+) RETURNS TABLE (
+  id uuid,
+  organization_id uuid,
+  operation_id uuid,
+  name text,
+  kind text,
+  timezone text,
+  status text,
+  entity_ref_id uuid,
+  revision integer
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+  site_row sites%ROWTYPE;
+  prior domain_events%ROWTYPE;
+  current_revision integer;
+  next_status text;
+  payload jsonb;
+BEGIN
+  PERFORM becomuna_auth.require_manager(p_organization);
+  IF p_event IS NULL OR p_expected_revision IS NULL OR p_expected_revision < 1
+     OR p_action IS NULL OR p_action NOT IN ('close', 'reopen') THEN
+    RAISE EXCEPTION 'invalid site transition' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT * INTO site_row
+  FROM sites site
+  WHERE site.id = p_site AND site.owner_id = p_organization
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'site unavailable' USING ERRCODE = '42501';
+  END IF;
+
+  payload := jsonb_build_object(
+    'actorId', actor_id,
+    'organizationId', p_organization,
+    'expectedRevision', p_expected_revision,
+    'action', p_action
+  );
+  SELECT * INTO prior FROM domain_events event WHERE event.id = p_event;
+  IF FOUND THEN
+    IF prior.aggregate_type = 'site'
+       AND prior.aggregate_id = p_site
+       AND prior.event_kind = 'site.' || p_action
+       AND prior.payload = payload THEN
+      RETURN QUERY SELECT * FROM becomuna_auth.get_site(p_organization, p_site);
+      RETURN;
+    END IF;
+    RAISE EXCEPTION 'site transition replay conflict' USING ERRCODE = '23505';
+  END IF;
+
+  SELECT lifecycle.revision INTO current_revision
+  FROM institution_lifecycle_events lifecycle
+  WHERE lifecycle.site_id = p_site
+  ORDER BY lifecycle.revision DESC
+  LIMIT 1;
+  IF current_revision IS NULL OR current_revision IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'site revision conflict' USING ERRCODE = '40001';
+  END IF;
+
+  IF p_action = 'close' THEN
+    IF site_row.status = 'closed' THEN
+      RAISE EXCEPTION 'site is already closed' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+      SELECT 1
+      FROM role_assignments assignment
+      JOIN entity_refs scope ON scope.id = assignment.scope_id
+      JOIN roles role_row ON role_row.id = assignment.role_id
+      WHERE scope.kind = 'site'
+        AND scope.site_id = p_site
+        AND role_row.code NOT IN ('learner', 'guardian')
+        AND assignment.revoked_at IS NULL
+        AND assignment.valid_from <= now()
+        AND (assignment.valid_to IS NULL OR assignment.valid_to > now())
+    ) OR EXISTS (
+      SELECT 1
+      FROM deployment_sites deployment_site
+      JOIN deployments deployment ON deployment.id = deployment_site.deployment_id
+      WHERE deployment_site.site_id = p_site
+        AND deployment.state IN ('planned', 'active')
+    ) THEN
+      RAISE EXCEPTION 'site has active staff or open learning' USING ERRCODE = '23514';
+    END IF;
+    next_status := 'closed';
+  ELSE
+    IF site_row.status <> 'closed' OR NOT EXISTS (
+      SELECT 1 FROM organizations organization
+      WHERE organization.id = p_organization AND organization.status = 'active'
+    ) THEN
+      RAISE EXCEPTION 'site cannot be reopened' USING ERRCODE = '23514';
+    END IF;
+    next_status := 'active';
+  END IF;
+
+  UPDATE sites site SET status = next_status WHERE site.id = p_site;
+  INSERT INTO domain_events (
+    id, scope_id, event_kind, aggregate_type, aggregate_id, occurred_at, payload
+  )
+  SELECT p_event, ref.id, 'site.' || p_action, 'site', p_site, clock_timestamp(), payload
+  FROM entity_refs ref
+  WHERE ref.site_id = p_site AND ref.kind = 'site';
+  INSERT INTO audit_events (
+    id, actor_id, scope_id, action, object_type, object_id,
+    occurred_at, details, auth_session_id
+  )
+  SELECT gen_random_uuid(), actor_id, ref.id, 'site.' || p_action,
+         'site', p_site, clock_timestamp(),
+         jsonb_build_object(
+           'organizationId', p_organization,
+           'priorStatus', site_row.status,
+           'status', next_status,
+           'commandId', p_event
+         ),
+         p_session
+  FROM entity_refs ref
+  WHERE ref.site_id = p_site AND ref.kind = 'site';
+
+  RETURN QUERY SELECT * FROM becomuna_auth.get_site(p_organization, p_site);
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.get_site(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.transition_site(uuid, text, uuid, uuid, uuid, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.get_site(uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.transition_site(uuid, text, uuid, uuid, uuid, integer, text) TO becomuna_app;
+
+-- forward/0070-operational-scorecard.sql
+-- Expose reviewed enrollment and attendance captures through the existing scorecard.
+-- No live recomputation, cross-owner disclosure, or missing-as-zero behavior changes.
+CREATE OR REPLACE FUNCTION becomuna_auth.reporting_executive_scorecard(
+ p_session uuid,p_digest text,p_org uuid,p_start date,p_end date,p_currency text
+) RETURNS TABLE(metric_code text,metric_version_id uuid,unit text,population text,
+ observation_id uuid,value_text text,state text,captured_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_reporting.require_reporting_actor(p_session,p_digest,p_org,'reporting_read_status');
+ IF p_start IS NULL OR p_end IS NULL OR p_end<=p_start OR p_end-p_start>366
+ OR p_currency IS NULL OR p_currency !~ '^[A-Z]{3}$' THEN
+   RAISE EXCEPTION 'invalid scorecard period or currency' USING ERRCODE='23514';
+ END IF;
+ RETURN QUERY
+ WITH metrics AS (
+ SELECT c.metric_code,v.id,c.unit,c.population
+ FROM becomuna_reporting.metric_catalog c
+ JOIN public.metric_definitions d ON d.code=c.metric_code
+ JOIN public.metric_versions v ON v.metric_id=d.id
+ WHERE c.metric_code IN ('unique_enrolled_learners','verified_minutes','funding_reconciled_receipts','completion_decisions','sessions_ended','sites_created_still_active','class_enrollment_records','attested_attendance','attendance_present_or_late_rate')
+ AND v.revision=1 AND v.state='published' AND v.calculation->>'candidate'='ws09a-v1'
+ ), heads AS (
+ SELECT m.*,o.id AS obs_id,o.source_cutoff_at,r.id AS request_id
+ FROM metrics m LEFT JOIN LATERAL (
+ SELECT x.* FROM public.metric_observations x JOIN public.entity_refs e ON e.id=x.scope_id
+ WHERE x.metric_version_id=m.id AND x.capture_owner_id=p_org
+ AND e.kind='organization' AND e.organization_id=p_org
+ AND x.capture_contract='ws09a-v1' AND cardinality(x.capture_grant_ids)=0
+ AND x.capture_filters='{}'::jsonb AND x.period_start=p_start AND x.period_end=p_end-1
+ AND x.capture_currency IS NOT DISTINCT FROM CASE WHEN m.unit='currency' THEN p_currency ELSE NULL END
+ AND NOT EXISTS(SELECT 1 FROM public.metric_observations y WHERE y.supersedes_id=x.id)
+ ORDER BY x.id LIMIT 1
+ ) o ON true LEFT JOIN becomuna_reporting.report_review_requests r ON r.observation_id=o.id AND r.organization_id=p_org
+ ), statuses AS MATERIALIZED (
+ SELECT h.*,CASE WHEN h.obs_id IS NULL THEN 'not_captured' WHEN h.request_id IS NULL THEN 'not_prepared'
+ ELSE becomuna_reporting.review_status(p_session,p_digest,p_org,h.request_id) END AS review_state
+ FROM heads h
+ )
+ SELECT s.metric_code,s.id,s.unit,s.population,s.obs_id,
+ CASE WHEN s.review_state='approved_internal_only' THEN
+ (SELECT q.candidate_value::text FROM becomuna_reporting.capture_quality(s.obs_id,interval '1 day') q
+ WHERE q.coverage_state='attested_complete' AND q.freshness_state='recent_capture') ELSE NULL END,
+ s.review_state,s.source_cutoff_at
+ FROM statuses s
+ ORDER BY s.metric_code;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_executive_scorecard(uuid,text,uuid,date,date,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_executive_scorecard(uuid,text,uuid,date,date,text) TO becomuna_app;
+
+-- forward/0071-curriculum-marketplace.sql
+-- Canonical curriculum marketplace: distribution, pricing, purchase, licensing and institutional delivery.
+
+DO $structure$
+DECLARE present integer;
+BEGIN
+  SELECT count(*) INTO present FROM pg_attribute
+  WHERE attrelid='public.distribution_agreements'::regclass AND NOT attisdropped
+    AND attname IN ('curriculum_proposed_by', 'curriculum_accepted_by', 'curriculum_accepted_at', 'curriculum_listing_withdrawn_at', 'curriculum_listing_withdrawn_by');
+  IF present=0 THEN
+    ALTER TABLE public.distribution_agreements ADD COLUMN "curriculum_proposed_by" uuid REFERENCES public."persons"("id");
+    ALTER TABLE public.distribution_agreements ADD COLUMN "curriculum_accepted_by" uuid REFERENCES public."persons"("id");
+    ALTER TABLE public.distribution_agreements ADD COLUMN "curriculum_accepted_at" timestamptz;
+    ALTER TABLE public.distribution_agreements ADD COLUMN "curriculum_listing_withdrawn_at" timestamptz;
+    ALTER TABLE public.distribution_agreements ADD COLUMN "curriculum_listing_withdrawn_by" uuid REFERENCES public."persons"("id");
+    ALTER TABLE public.distribution_agreements ADD CONSTRAINT "curriculum_agreement_acceptance_complete" CHECK ((curriculum_accepted_by IS NULL) = (curriculum_accepted_at IS NULL)
+    AND (curriculum_accepted_by IS NULL OR curriculum_proposed_by IS NOT NULL)
+    AND (curriculum_proposed_by IS NULL OR
+      ((state='draft' AND curriculum_accepted_by IS NULL)
+       OR (state='active' AND curriculum_accepted_by IS NOT NULL)
+       OR state IN ('expired','terminated')))
+    AND (curriculum_accepted_at IS NULL OR curriculum_accepted_at>=created_at));
+    ALTER TABLE public.distribution_agreements ADD CONSTRAINT "curriculum_listing_withdrawal_complete" CHECK ((curriculum_listing_withdrawn_at IS NULL) = (curriculum_listing_withdrawn_by IS NULL)
+    AND (curriculum_listing_withdrawn_at IS NULL OR
+      (curriculum_proposed_by IS NOT NULL AND curriculum_accepted_at IS NOT NULL
+       AND curriculum_listing_withdrawn_at>=curriculum_accepted_at)));
+  ELSIF present<>5 THEN
+    RAISE EXCEPTION 'partial curriculum model: distribution_agreements';
+  END IF;
+END $structure$;
+DO $structure$
+DECLARE present integer;
+BEGIN
+  SELECT count(*) INTO present FROM pg_attribute
+  WHERE attrelid='public.purchase_order_lines'::regclass AND NOT attisdropped
+    AND attname IN ('curriculum_course_version_id', 'curriculum_distribution_agreement_id');
+  IF present=0 THEN
+    ALTER TABLE public.purchase_order_lines ADD COLUMN "curriculum_course_version_id" uuid REFERENCES public."course_versions"("id");
+    ALTER TABLE public.purchase_order_lines ADD COLUMN "curriculum_distribution_agreement_id" uuid REFERENCES public."distribution_agreements"("id");
+    ALTER TABLE public.purchase_order_lines ADD CONSTRAINT "purchase_line_curriculum_pin_complete" CHECK (num_nonnulls(curriculum_course_version_id,curriculum_distribution_agreement_id) IN (0,2));
+    ALTER TABLE public.purchase_order_lines ADD CONSTRAINT "purchase_line_curriculum_pin_scope" CHECK (curriculum_course_version_id IS NULL OR (
+      requested_deployment_id IS NULL AND quantity=1
+      AND beneficiary_organization_id IS NOT NULL AND beneficiary_person_id IS NULL
+    ));
+  ELSIF present<>2 THEN
+    RAISE EXCEPTION 'partial curriculum model: purchase_order_lines';
+  END IF;
+END $structure$;
+DO $structure$
+DECLARE present integer;
+BEGIN
+  SELECT count(*) INTO present FROM pg_attribute
+  WHERE attrelid='public.revenue_share_agreements'::regclass AND NOT attisdropped
+    AND attname IN ('curriculum_proposed_by', 'curriculum_decided_by', 'curriculum_decided_at', 'curriculum_decision');
+  IF present=0 THEN
+    ALTER TABLE public.revenue_share_agreements ADD COLUMN "curriculum_proposed_by" uuid REFERENCES public."persons"("id");
+    ALTER TABLE public.revenue_share_agreements ADD COLUMN "curriculum_decided_by" uuid REFERENCES public."persons"("id");
+    ALTER TABLE public.revenue_share_agreements ADD COLUMN "curriculum_decided_at" timestamptz;
+    ALTER TABLE public.revenue_share_agreements ADD COLUMN "curriculum_decision" text;
+    ALTER TABLE public.revenue_share_agreements ADD CONSTRAINT "curriculum_revenue_share_decision_complete" CHECK ((curriculum_proposed_by IS NULL AND curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL AND (terms->>'kind') IS DISTINCT FROM 'curriculum_revenue_share_v1') OR (curriculum_proposed_by IS NOT NULL AND (terms->>'kind') IS NOT DISTINCT FROM 'curriculum_revenue_share_v1' AND ((curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL) OR (curriculum_decided_by IS NOT NULL AND curriculum_decided_at IS NOT NULL AND curriculum_decided_at >= created_at AND curriculum_decision IS NOT NULL AND curriculum_decision IN ('accepted','rejected','withdrawn')))));
+  ELSIF present<>4 THEN
+    RAISE EXCEPTION 'partial curriculum model: revenue_share_agreements';
+  END IF;
+END $structure$;
+
+-- curriculum-license-replay-candidate.sql
+
+-- Unallocated forward-only candidate: content-license replay binds the entire validity interval.
+-- Base: 9f6c4668cb42675a1a21b1ba151da0729f8c72b9. See issue #134.
+-- WS-00/commerce owner must reconcile current functions, allocate migration, compile schema,
+-- and run restricted-role tests before integration. Do not apply to primary.
+-- This bounded correction does not establish supplier delegation, order fulfillment,
+-- or new license issuance authority. Those remain separate requirements.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.issue_content_license(
+  p_session uuid, p_digest text, p_license uuid, p_course_version uuid,
+  p_licensee uuid, p_valid_from timestamptz, p_valid_to timestamptz
+) RETURNS TABLE(license_id uuid, status text, valid_to timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; existing content_licenses%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_finance_actor(p_session, p_digest, p_licensee);
+  IF p_valid_to IS NOT NULL AND p_valid_to <= p_valid_from THEN
+    RAISE EXCEPTION 'license interval is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  -- Serialize commands for the same deterministic license identity before read/insert.
+  PERFORM pg_advisory_xact_lock(hashtextextended('becomuna/content-license/' || p_license::text,0));
+  SELECT * INTO existing FROM content_licenses WHERE id = p_license;
+  IF FOUND THEN
+    IF existing.course_version_id IS DISTINCT FROM p_course_version
+       OR existing.licensee_id IS DISTINCT FROM p_licensee
+       OR existing.valid_from IS DISTINCT FROM p_valid_from
+       OR existing.valid_to IS DISTINCT FROM p_valid_to THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.status, existing.valid_to;
+    RETURN;
+  END IF;
+  INSERT INTO content_licenses(
+    id, course_version_id, licensee_id, valid_from, valid_to, terms, status
+  ) VALUES (
+    p_license, p_course_version, p_licensee, p_valid_from, p_valid_to, '{}'::jsonb, 'active'
+  );
+  RETURN QUERY SELECT p_license, 'active'::text, p_valid_to;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.issue_content_license(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_content_license(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz) TO becomuna_app;
+
+
+-- curriculum-purchase-preconditions-candidate.sql
+
+-- Organization-specific commands inferred from a record must also respect
+-- the selected workspace. Direct owner-only candidate tests may omit selection.
+CREATE FUNCTION becomuna_auth.require_curriculum_record_workspace(p_organization uuid)
+RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+DECLARE selected text:=nullif(current_setting('becomuna.workspace_organization_id',true),'');
+BEGIN
+ IF selected IS NOT NULL AND (selected IS DISTINCT FROM p_organization::text
+   OR current_setting('becomuna.workspace_organization_wide',true) IS DISTINCT FROM 'true') THEN
+  RAISE EXCEPTION 'record outside organization workspace' USING ERRCODE='insufficient_privilege';
+ END IF;
+END $fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_record_workspace(uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_record_workspace(uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+-- Unallocated candidate for issue #134 / AR-13, based on main 9f6c4668.
+-- Internal preconditions for a one-course, one-organization B2B digital purchase.
+-- No public grant, API registration, issuance or payment mutation. These helpers
+-- must run inside the eventual authorized fulfillment transaction, under its locks.
+-- A distribution agreement's structural validity is NOT proof of accepted terms:
+-- caller must validate supplier authorization, immutable commercial/rights snapshot,
+-- scope, review, access grants and lifecycle before fulfillment. No default terms.
+
+CREATE FUNCTION becomuna_auth.curriculum_distribution_mandate(
+  p_agreement uuid, p_offering_version uuid, p_course_version uuid,
+  p_distributor uuid
+) RETURNS TABLE(supplier_id uuid, distributor_id uuid, terms jsonb, valid_to timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT c.publisher_id, da.distributor_id, da.terms, da.valid_to
+  FROM distribution_agreements da
+  JOIN offering_versions ov ON ov.id=da.offering_version_id
+  JOIN offerings o ON o.id=ov.offering_id
+  JOIN programs p ON p.id=o.program_id
+  JOIN program_versions pv ON pv.id=ov.program_version_id AND pv.program_id=p.id
+  JOIN offering_courses oc ON oc.offering_version_id=ov.id
+  JOIN course_versions cv ON cv.id=oc.course_version_id
+  JOIN courses c ON c.id=cv.course_id AND c.publisher_id=p.publisher_id
+  JOIN organizations supplier ON supplier.id=c.publisher_id AND supplier.status='active'
+  JOIN organizations distributor ON distributor.id=da.distributor_id AND distributor.status='active'
+  WHERE da.id=p_agreement AND da.offering_version_id=p_offering_version
+    AND da.distributor_id=p_distributor AND cv.id=p_course_version
+    AND da.state='active' AND da.valid_from<=now()
+    AND (da.valid_to IS NULL OR da.valid_to>now())
+    AND ov.state='published' AND pv.state='published' AND cv.state='published'
+    AND p.status='active'
+    -- This initial slice does not infer rights to a third-party course or a bundle.
+    AND (SELECT count(*) FROM offering_courses x WHERE x.offering_version_id=ov.id)=1
+    AND NOT EXISTS (
+      SELECT 1 FROM content_withdrawals w
+      JOIN content_manifests m ON m.id=w.manifest_id
+      WHERE m.course_version_id=cv.id AND w.effective_at<=now()
+    )
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_distribution_mandate(uuid,uuid,uuid,uuid)
+  FROM PUBLIC, becomuna_app;
+
+-- Qualifying settlement for the exact order line, not merely an invoice with
+-- the same amount. Return false for missing/ambiguous evidence or pending refunds.
+-- Zero price requires no provider event; all other checks remain mandatory.
+-- The final command must lock/recheck the order, line, invoice, payments and
+-- agreement against concurrent withdrawal/refund and bind fulfillment identity.
+CREATE FUNCTION becomuna_auth.curriculum_purchase_payment_ready(p_order uuid,p_line uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM purchase_orders po
+    JOIN purchase_order_lines pl ON pl.order_id=po.id AND pl.id=p_line
+    JOIN organizations buyer ON buyer.id=po.buyer_organization_id AND buyer.status='active'
+    JOIN organizations seller ON seller.id=po.seller_organization_id AND seller.status='active'
+    JOIN prices pr ON pr.id=pl.price_id AND pr.offering_version_id=pl.offering_version_id
+      AND pr.currency=pl.currency
+    WHERE po.id=p_order AND po.buyer_person_id IS NULL
+      AND pl.beneficiary_organization_id=po.buyer_organization_id
+      AND pl.beneficiary_person_id IS NULL AND pl.requested_deployment_id IS NULL
+      AND pl.quantity=1 AND pl.currency=po.currency AND pl.state='open'
+      AND (SELECT count(*) FROM purchase_order_lines x WHERE x.order_id=po.id)=1
+      AND NOT EXISTS (SELECT 1 FROM purchase_fulfillments f WHERE f.line_id=pl.id)
+      AND (
+        (pl.unit_amount=0 AND po.state IN ('submitted','accepted'))
+        OR (
+          pl.unit_amount>0 AND po.state='accepted'
+          AND EXISTS (
+            SELECT 1 FROM financial_obligations fo
+            JOIN invoice_lines il ON il.obligation_id=fo.id
+            JOIN invoices inv ON inv.id=il.invoice_id
+            CROSS JOIN LATERAL invoice_line_balance(il.id) balance
+            WHERE fo.reference='purchase-line:'||pl.id::text
+              AND fo.issuer_id=po.seller_organization_id
+              AND fo.payer_organization_id=po.buyer_organization_id
+              AND fo.state='open' AND fo.amount=pl.unit_amount
+              AND fo.currency=po.currency
+              AND inv.issuer_id=po.seller_organization_id
+              AND inv.payer_id=po.buyer_organization_id
+              AND inv.state='issued' AND il.invoice_state='issued'
+              AND inv.currency=po.currency AND il.currency=po.currency
+              AND il.price_id=pl.price_id AND il.amount=pl.unit_amount
+              AND balance.allocated=pl.unit_amount AND balance.outstanding=0
+              AND (SELECT count(*) FROM invoice_lines x WHERE x.obligation_id=fo.id)=1
+              AND EXISTS (
+                SELECT 1 FROM payment_line_allocations a WHERE a.invoice_line_id=il.id
+                  AND a.refund_id IS NULL
+              )
+              AND NOT EXISTS (
+                SELECT 1 FROM payment_line_allocations a
+                JOIN payments pay ON pay.id=a.payment_id
+                WHERE a.invoice_line_id=il.id AND (
+                  a.refund_id IS NOT NULL OR pay.state<>'settled' OR pay.settled_at IS NULL
+                  OR NOT EXISTS (
+                    SELECT 1 FROM payment_provider_events e
+                    WHERE e.payment_id=pay.id AND e.provider=pay.provider
+                      AND e.provider_account=pay.provider_account AND e.state='applied'
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM refunds f WHERE f.payment_id=pay.id
+                      AND f.state IN ('pending','settled')
+                  )
+                )
+              )
+          )
+        )
+      )
+  )
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_purchase_payment_ready(uuid,uuid)
+  FROM PUBLIC, becomuna_app;
+-- No grant to becomuna_api_runtime or becomuna_app. Only the owning command
+-- may consume these private checks; no standalone endpoint or caller-supplied receipt.
+
+
+-- curriculum-license-fulfillment-candidate.sql
+
+-- Unallocated candidate for issue #134 / AR-13. Requires the preceding
+-- curriculum-purchase-preconditions-candidate.sql. NOT a registered migration.
+-- Proposed narrow contract: an order for one published course grants the buyer
+-- organization instructional use under an explicitly accepted supplier mandate.
+-- The model/terms vocabulary and authorized submission/acceptance writers require
+-- WS-00/commerce owner approval. Do not infer rights from existing agreements.
+-- No public or runtime EXECUTE grant; no production endpoint activation.
+
+-- One immutable supplier-authorized product agreement, not a new organization
+-- relationship for every SKU/price. Legacy deployment agreements remain unchanged.
+CREATE FUNCTION becomuna_auth.guard_curriculum_purchase_pin() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF ROW(NEW.curriculum_course_version_id,NEW.curriculum_distribution_agreement_id) IS DISTINCT FROM
+     ROW(OLD.curriculum_course_version_id,OLD.curriculum_distribution_agreement_id)
+    OR (OLD.curriculum_course_version_id IS NOT NULL AND
+      ROW(NEW.order_id,NEW.offering_version_id,NEW.price_id,NEW.quantity,
+          NEW.unit_amount,NEW.currency,NEW.beneficiary_organization_id,
+          NEW.beneficiary_person_id,NEW.requested_deployment_id) IS DISTINCT FROM
+      ROW(OLD.order_id,OLD.offering_version_id,OLD.price_id,OLD.quantity,
+          OLD.unit_amount,OLD.currency,OLD.beneficiary_organization_id,
+          OLD.beneficiary_person_id,OLD.requested_deployment_id)) THEN
+    RAISE EXCEPTION 'curriculum purchase pin is immutable' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_curriculum_purchase_pin() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER purchase_line_curriculum_pin
+  BEFORE UPDATE ON purchase_order_lines FOR EACH ROW
+  EXECUTE FUNCTION becomuna_auth.guard_curriculum_purchase_pin();
+
+-- A published course is not an accepted distribution agreement. The proposed
+-- explicit terms are a minimal opt-in contract, not a migration of legacy JSON:
+-- kind=curriculum_distribution_v1, offeringVersionId, courseVersionId,
+-- supplierId, distributorId, usage=organization_instruction, licenseValidTo
+-- (absolute timestamp or explicit null). The accepted agreement itself is the
+-- immutable commercial terms version. No redistribution/modification rights.
+-- Explicit supplier-owned asset distribution grant plus accepted course mandate.
+-- No implicit third-party sublicensing; no generated buyer asset grants.
+CREATE OR REPLACE FUNCTION becomuna_auth.curriculum_delegated_asset_right(p_agreement uuid,p_version uuid,p_asset uuid,p_usage text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+ SELECT p_usage='instruction' AND EXISTS (
+   SELECT 1 FROM distribution_agreements da
+   JOIN course_versions cv ON cv.id=p_version
+   JOIN courses c ON c.id=cv.course_id
+   JOIN assets a ON a.id=p_asset AND a.owner_id=c.publisher_id
+   JOIN asset_rights_grants g ON g.asset_id=a.id AND g.grantee_id=da.distributor_id
+   WHERE da.id=p_agreement AND da.curriculum_accepted_at IS NOT NULL
+     AND da.curriculum_proposed_by IS NOT NULL AND da.curriculum_accepted_by IS NOT NULL
+     AND da.terms @> jsonb_build_object('kind','curriculum_distribution_v1','usage','organization_instruction',
+       'courseVersionId',cv.id,'supplierId',c.publisher_id,'distributorId',da.distributor_id)
+     AND g.purpose='distribution' AND g.revoked_at IS NULL AND g.valid_from<=now()
+     AND (g.valid_to IS NULL OR g.valid_to>now())
+ )
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_delegated_asset_right(uuid,uuid,uuid,text) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.curriculum_delegated_asset_right(uuid,uuid,uuid,text) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+CREATE FUNCTION becomuna_auth.fulfill_curriculum_purchase(
+  p_session uuid,p_digest text,p_order uuid,p_line uuid,p_license uuid,
+  p_fulfillment uuid,p_request uuid
+) RETURNS TABLE(order_id uuid,line_id uuid,license_id uuid,fulfillment_id uuid,
+                course_version_id uuid,state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  a uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+  prior purchase_fulfillments%ROWTYPE; issued content_licenses%ROWTYPE;
+  da distribution_agreements%ROWTYPE; supplier uuid; until_at timestamptz;
+  manifest uuid; terms jsonb; license_terms jsonb;
+BEGIN
+  SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+  IF NOT FOUND OR po.buyer_organization_id IS NULL OR po.buyer_person_id IS NOT NULL THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(po.seller_organization_id);
+  a:=becomuna_auth.require_finance_actor(p_session,p_digest,po.seller_organization_id);
+  IF NOT becomuna_auth.actor_has_organization_permission(po.seller_organization_id,'write_finance') THEN
+    RAISE EXCEPTION 'fulfillment not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO pl FROM purchase_order_lines WHERE id=p_line AND order_id=po.id FOR UPDATE;
+  IF NOT FOUND OR pl.curriculum_course_version_id IS NULL OR pl.quantity<>1
+    OR pl.beneficiary_organization_id IS DISTINCT FROM po.buyer_organization_id
+    OR pl.requested_deployment_id IS NOT NULL THEN
+    RAISE EXCEPTION 'curriculum purchase pin required' USING ERRCODE='check_violation';
+  END IF;
+
+  -- Same-key replay is a receipt, not a new grant or extension of access.
+  PERFORM pg_advisory_xact_lock(hashtextextended('becomuna/curriculum-fulfillment/'||p_request::text,0));
+  SELECT * INTO prior FROM purchase_fulfillments WHERE request_key=p_request;
+  IF FOUND THEN
+    IF prior.id IS DISTINCT FROM p_fulfillment OR prior.line_id IS DISTINCT FROM pl.id
+      OR prior.content_license_id IS DISTINCT FROM p_license THEN
+      RAISE EXCEPTION 'fulfillment payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    SELECT * INTO issued FROM content_licenses WHERE id=p_license;
+    IF NOT FOUND OR issued.course_version_id IS DISTINCT FROM pl.curriculum_course_version_id
+      OR issued.licensee_id IS DISTINCT FROM po.buyer_organization_id THEN
+      RAISE EXCEPTION 'license lineage mismatch' USING ERRCODE='check_violation';
+    END IF;
+    RETURN QUERY SELECT po.id,pl.id,issued.id,prior.id,issued.course_version_id,issued.status;
+    RETURN;
+  END IF;
+
+  -- Serialize withdrawal/revision checks with the owning course/version
+  -- operations; lock the immutable accepted supplier mandate.
+  PERFORM cv.id FROM course_versions cv WHERE cv.id=pl.curriculum_course_version_id FOR UPDATE;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=pl.offering_version_id FOR UPDATE;
+  SELECT * INTO da FROM distribution_agreements
+    WHERE id=pl.curriculum_distribution_agreement_id FOR UPDATE;
+  SELECT m.supplier_id INTO supplier
+    FROM becomuna_auth.curriculum_distribution_mandate(da.id,pl.offering_version_id,
+      pl.curriculum_course_version_id,po.seller_organization_id) m;
+  IF supplier IS NULL OR da.curriculum_proposed_by IS NULL
+    OR da.curriculum_accepted_by IS NULL OR da.curriculum_accepted_at IS NULL
+    OR da.curriculum_accepted_at>po.created_at OR da.valid_from>po.created_at THEN
+    RAISE EXCEPTION 'accepted supplier mandate required' USING ERRCODE='check_violation';
+  END IF;
+  terms:=da.terms;
+  IF jsonb_typeof(terms) IS DISTINCT FROM 'object' OR NOT terms @> jsonb_build_object(
+      'kind','curriculum_distribution_v1','offeringVersionId',pl.offering_version_id,
+      'courseVersionId',pl.curriculum_course_version_id,'supplierId',supplier,
+      'distributorId',po.seller_organization_id,'usage','organization_instruction',
+      'audience','all_active_organizations','priceId',pl.price_id,
+      'unitAmount',pl.unit_amount,'currency',pl.currency)
+    OR NOT (terms ? 'licenseValidTo')
+    OR jsonb_typeof(terms->'licenseValidTo') NOT IN ('string','null') THEN
+    RAISE EXCEPTION 'explicit instructional licensing terms required' USING ERRCODE='check_violation';
+  END IF;
+  until_at:=(terms->>'licenseValidTo')::timestamptz;
+  IF (until_at IS NOT NULL AND until_at<=now())
+    OR (da.valid_to IS NOT NULL AND (until_at IS NULL OR until_at>da.valid_to)) THEN
+    RAISE EXCEPTION 'license exceeds accepted mandate' USING ERRCODE='check_violation';
+  END IF;
+
+  -- Reuse native approved release/asset rights; do not manufacture file grants.
+  SELECT m.id INTO manifest FROM content_manifests m
+    WHERE m.course_version_id=pl.curriculum_course_version_id AND m.published_at<=now()
+    ORDER BY m.published_at DESC,m.id DESC LIMIT 1;
+  IF manifest IS NULL OR (SELECT d.decision FROM publication_review_decisions d
+      WHERE d.course_version_id=pl.curriculum_course_version_id
+      ORDER BY d.decided_at DESC,d.id DESC LIMIT 1) IS DISTINCT FROM 'approved'
+    OR EXISTS (
+      SELECT 1 FROM content_manifest_items i
+      JOIN assets asset ON asset.id=i.asset_id
+      LEFT JOIN asset_rights_grants g ON g.id=i.rights_grant_id
+      WHERE i.manifest_id=manifest AND (
+        i.digest IS DISTINCT FROM asset.digest OR g.id IS NULL
+        OR g.asset_id IS DISTINCT FROM i.asset_id OR g.purpose IS DISTINCT FROM i.usage_kind
+        OR g.revoked_at IS NOT NULL OR g.valid_from>now()
+        OR (g.valid_to IS NOT NULL AND g.valid_to<=now())
+        OR (NOT becomuna_auth.curriculum_delegated_asset_right(da.id,pl.curriculum_course_version_id,i.asset_id,i.usage_kind)
+          AND NOT EXISTS (SELECT 1 FROM asset_rights_grants bg
+          WHERE bg.asset_id=i.asset_id AND bg.grantee_id=po.buyer_organization_id
+            AND bg.purpose=i.usage_kind AND bg.revoked_at IS NULL AND bg.valid_from<=now()
+            AND (bg.valid_to IS NULL OR bg.valid_to>now())))
+      )
+    ) OR EXISTS (
+      SELECT 1 FROM course_units u JOIN lessons l ON l.unit_id=u.id
+      JOIN activities act ON act.lesson_id=l.id JOIN activity_assets aa ON aa.activity_id=act.id
+      WHERE u.course_version_id=pl.curriculum_course_version_id AND NOT EXISTS (
+        SELECT 1 FROM content_manifest_items i WHERE i.manifest_id=manifest AND i.asset_id=aa.asset_id)
+    ) THEN
+    RAISE EXCEPTION 'approved curriculum rights required' USING ERRCODE='check_violation';
+  END IF;
+
+  -- Existing invoice/allocation/refund writers must share this lock ordering.
+  PERFORM inv.id FROM invoices inv JOIN invoice_lines il ON il.invoice_id=inv.id
+    JOIN financial_obligations fo ON fo.id=il.obligation_id
+    WHERE fo.issuer_id=po.seller_organization_id AND fo.reference='purchase-line:'||pl.id::text
+    ORDER BY inv.id FOR UPDATE OF inv;
+  PERFORM il.id FROM invoice_lines il JOIN financial_obligations fo ON fo.id=il.obligation_id
+    WHERE fo.issuer_id=po.seller_organization_id AND fo.reference='purchase-line:'||pl.id::text
+    ORDER BY il.id FOR UPDATE OF il,fo;
+  PERFORM pay.id FROM payments pay WHERE pay.invoice_id IN (
+    SELECT il.invoice_id FROM invoice_lines il JOIN financial_obligations fo ON fo.id=il.obligation_id
+    WHERE fo.issuer_id=po.seller_organization_id AND fo.reference='purchase-line:'||pl.id::text
+  ) ORDER BY pay.id FOR UPDATE;
+  IF NOT becomuna_auth.curriculum_purchase_payment_ready(po.id,pl.id) THEN
+    RAISE EXCEPTION 'purchase not ready for fulfillment' USING ERRCODE='check_violation';
+  END IF;
+
+  -- Pin the accepted lineage and explicit use rights; seller cannot supply a
+  -- different validity interval or substitute the original supplier.
+  license_terms:=jsonb_build_object('kind','curriculum_distribution_v1',
+    'usage','organization_instruction','supplierId',supplier,
+    'distributorId',po.seller_organization_id,'offeringVersionId',pl.offering_version_id,
+    'distributionAgreementId',da.id,'supplierProposedBy',da.curriculum_proposed_by,
+    'distributorAcceptedBy',da.curriculum_accepted_by,'acceptedAt',da.curriculum_accepted_at,'orderLineId',pl.id,
+    'acceptedTerms',terms);
+  INSERT INTO content_licenses(id,course_version_id,licensee_id,valid_from,valid_to,terms,status)
+    VALUES(p_license,pl.curriculum_course_version_id,po.buyer_organization_id,now(),until_at,license_terms,'active');
+  INSERT INTO purchase_fulfillments(id,line_id,content_license_id,quantity,request_key,state)
+    VALUES(p_fulfillment,pl.id,p_license,1,p_request,'active');
+  UPDATE purchase_order_lines SET state='fulfilled' WHERE id=pl.id;
+  UPDATE purchase_orders SET state='completed' WHERE id=po.id;
+  RETURN QUERY SELECT po.id,pl.id,p_license,p_fulfillment,pl.curriculum_course_version_id,'active'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)
+  FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)
+      FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+-- Still blocked: accepted mandate writer/authorization and immutable revisions,
+-- qualified product/price/terms pin creation, protected asset-grant issuance,
+-- refund/reversal coordination, licensed adoption/read enforcement, real tests.
+-- Do not grant EXECUTE until those paths and exact-revision acceptance pass.
+
+
+-- curriculum-marketplace-order-candidate.sql
+
+-- Unallocated candidate for #134 / AR-13. Apply after prior curriculum candidates.
+-- Narrow, opt-in single-course institutional sale. No fabricated deployment.
+-- Proposed terms vocabulary and logical model require coordinator approval.
+-- Supplier explicitly proposes the price, instructional rights and audience;
+-- distributor explicitly accepts. No implicit listing from private publication.
+-- No application EXECUTE grants or API registration.
+
+
+CREATE FUNCTION becomuna_auth.guard_curriculum_mandate() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    IF OLD.curriculum_proposed_by IS NOT NULL THEN
+      RAISE EXCEPTION 'curriculum mandate history is immutable' USING ERRCODE='check_violation';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF (ROW(NEW.curriculum_listing_withdrawn_at,NEW.curriculum_listing_withdrawn_by)
+      IS DISTINCT FROM ROW(OLD.curriculum_listing_withdrawn_at,OLD.curriculum_listing_withdrawn_by)
+      AND NOT (OLD.curriculum_listing_withdrawn_at IS NULL AND OLD.state='active'
+        AND OLD.curriculum_accepted_at IS NOT NULL AND NEW.curriculum_listing_withdrawn_at IS NOT NULL
+        AND NEW.curriculum_listing_withdrawn_by IS NOT NULL))
+    OR NEW.curriculum_proposed_by IS DISTINCT FROM OLD.curriculum_proposed_by
+    OR (OLD.curriculum_proposed_by IS NOT NULL AND
+      ROW(NEW.id,NEW.created_at,NEW.offering_version_id,NEW.distributor_id,NEW.valid_from,NEW.valid_to,NEW.terms)
+      IS DISTINCT FROM
+      ROW(OLD.id,OLD.created_at,OLD.offering_version_id,OLD.distributor_id,OLD.valid_from,OLD.valid_to,OLD.terms))
+    OR (OLD.curriculum_proposed_by IS NOT NULL AND OLD.state<>NEW.state
+      AND NOT ((OLD.state='draft' AND NEW.state IN ('active','terminated','expired'))
+        OR (OLD.state='active' AND NEW.state IN ('terminated','expired'))))
+    OR (ROW(NEW.curriculum_accepted_by,NEW.curriculum_accepted_at) IS DISTINCT FROM
+        ROW(OLD.curriculum_accepted_by,OLD.curriculum_accepted_at)
+      AND NOT (OLD.curriculum_proposed_by IS NOT NULL AND OLD.state='draft'
+        AND NEW.state='active' AND OLD.curriculum_accepted_by IS NULL
+        AND NEW.curriculum_accepted_by IS NOT NULL AND NEW.curriculum_accepted_at IS NOT NULL)) THEN
+    RAISE EXCEPTION 'curriculum mandate is immutable; propose a new agreement'
+      USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER curriculum_distribution_mandate_history
+  BEFORE UPDATE OR DELETE ON distribution_agreements FOR EACH ROW
+  EXECUTE FUNCTION becomuna_auth.guard_curriculum_mandate();
+
+-- Private catalog validation, deliberately excludes ordinary learner offerings
+-- unless their publisher explicitly opts into this B2B mandate.
+CREATE FUNCTION becomuna_auth.curriculum_wholesale_product(
+  p_course_version uuid,p_offering_version uuid,p_price uuid,p_supplier uuid
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM course_versions cv JOIN courses c ON c.id=cv.course_id
+    JOIN offering_courses oc ON oc.course_version_id=cv.id
+    JOIN offering_versions ov ON ov.id=oc.offering_version_id
+    JOIN offerings o ON o.id=ov.offering_id
+    JOIN programs p ON p.id=o.program_id
+    JOIN program_versions pv ON pv.id=ov.program_version_id AND pv.program_id=p.id
+    JOIN prices pr ON pr.offering_version_id=ov.id
+    JOIN organizations supplier ON supplier.id=c.publisher_id AND supplier.status='active'
+    WHERE cv.id=p_course_version AND ov.id=p_offering_version AND pr.id=p_price
+      AND c.publisher_id=p_supplier AND p.publisher_id=p_supplier
+      AND cv.state='published' AND ov.state='published' AND pv.state='published'
+      AND o.status='available' AND p.status='active'
+      AND pr.valid_from<=now() AND (pr.valid_to IS NULL OR pr.valid_to>now())
+      AND (SELECT count(*) FROM offering_courses x WHERE x.offering_version_id=ov.id)=1
+      AND NOT EXISTS(SELECT 1 FROM deployments d WHERE d.offering_version_id=ov.id)
+      AND EXISTS (SELECT 1 FROM content_manifests m WHERE m.course_version_id=cv.id AND m.published_at<=now())
+      AND (SELECT r.decision FROM publication_review_decisions r WHERE r.course_version_id=cv.id
+        ORDER BY r.decided_at DESC,r.id DESC LIMIT 1)='approved'
+      AND NOT EXISTS (SELECT 1 FROM content_withdrawals w JOIN content_manifests m ON m.id=w.manifest_id
+        WHERE m.course_version_id=cv.id AND w.effective_at<=now())
+  )
+$$;
+
+-- Explicit revenue-share revision; one existing supplier/distributor relationship.
+CREATE FUNCTION becomuna_auth.curriculum_revenue_share_rate(p_agreement uuid,p_supplier uuid,p_distributor uuid)
+RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT CASE WHEN jsonb_typeof(r.terms->'supplierShareBps')='number'
+    AND (r.terms->>'supplierShareBps') ~ '^[0-9]{1,5}$'
+    THEN CASE WHEN (r.terms->>'supplierShareBps')::integer BETWEEN 0 AND 10000
+              THEN (r.terms->>'supplierShareBps')::integer END END
+ FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id
+ JOIN entity_refs src ON src.id=rel.source_id AND src.kind='organization'
+ JOIN entity_refs dst ON dst.id=rel.target_id AND dst.kind='organization'
+ WHERE r.id=p_agreement AND src.organization_id=p_supplier AND dst.organization_id=p_distributor
+   AND rel.state='accepted' AND rel.valid_from<=clock_timestamp() AND (rel.valid_to IS NULL OR rel.valid_to>clock_timestamp())
+   AND r.curriculum_proposed_by IS NOT NULL AND r.curriculum_decision='accepted' AND r.curriculum_decided_at<=clock_timestamp()
+   AND r.valid_from<=clock_timestamp() AND (r.valid_to IS NULL OR r.valid_to>clock_timestamp())
+   AND r.terms @> jsonb_build_object('kind','curriculum_revenue_share_v1','basis','net_allocated_payment')
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_revenue_share_rate(uuid,uuid,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.curriculum_revenue_share_rate(uuid,uuid,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+CREATE FUNCTION becomuna_auth.propose_curriculum_distribution(
+  p_session uuid,p_digest text,p_supplier uuid,p_distributor uuid,
+  p_course_version uuid,p_offering_version uuid,p_price uuid,
+  p_agreement uuid,p_mandate_end timestamptz,p_license_end timestamptz,p_revenue_agreement uuid
+) RETURNS TABLE(agreement_id uuid,state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  da distribution_agreements%ROWTYPE;
+  pr prices%ROWTYPE; terms_new jsonb; share_bps integer;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_curriculum_record_workspace(p_supplier);
+  PERFORM becomuna_auth.require_manager(p_supplier);
+  IF p_supplier IS NULL OR p_distributor IS NULL OR p_supplier=p_distributor
+    OR p_agreement IS NULL THEN
+    RAISE EXCEPTION 'invalid supplier or distributor' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('curriculum-mandate/'||p_agreement::text,0));
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
+  IF FOUND THEN
+    IF da.offering_version_id IS DISTINCT FROM p_offering_version
+      OR da.distributor_id IS DISTINCT FROM p_distributor OR da.valid_to IS DISTINCT FROM p_mandate_end
+      OR da.curriculum_proposed_by IS DISTINCT FROM actor_id OR NOT da.terms @> jsonb_build_object(
+        'supplierId',p_supplier,'courseVersionId',p_course_version,'priceId',p_price,
+        'licenseValidTo',p_license_end,'revenueShareAgreementId',p_revenue_agreement) THEN
+      RAISE EXCEPTION 'mandate payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT da.id,da.state;
+    RETURN;
+  END IF;
+  IF (p_mandate_end IS NOT NULL AND p_mandate_end<=now())
+    OR (p_license_end IS NOT NULL AND p_license_end<=now())
+    OR (p_mandate_end IS NOT NULL AND (p_license_end IS NULL OR p_license_end>p_mandate_end))
+    OR NOT EXISTS (SELECT 1 FROM organizations WHERE id=p_distributor AND status='active') THEN
+    RAISE EXCEPTION 'invalid mandate validity' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM cv.id FROM course_versions cv WHERE cv.id=p_course_version FOR SHARE;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=p_offering_version FOR SHARE;
+  SELECT * INTO pr FROM prices WHERE id=p_price FOR SHARE;
+  IF NOT becomuna_auth.curriculum_wholesale_product(p_course_version,p_offering_version,p_price,p_supplier) THEN
+    RAISE EXCEPTION 'supplier product unavailable' USING ERRCODE='check_violation';
+  END IF;
+  IF p_revenue_agreement IS NOT NULL THEN
+    PERFORM r.id FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id WHERE r.id=p_revenue_agreement FOR SHARE OF r,rel;
+    share_bps:=becomuna_auth.curriculum_revenue_share_rate(p_revenue_agreement,p_supplier,p_distributor);
+  END IF;
+  IF (pr.amount>0 AND share_bps IS NULL) OR (p_revenue_agreement IS NOT NULL AND share_bps IS NULL) THEN
+    RAISE EXCEPTION 'explicit supplier revenue-share terms required' USING ERRCODE='check_violation';
+  END IF;
+  terms_new:=jsonb_build_object('kind','curriculum_distribution_v1',
+    'offeringVersionId',p_offering_version,'courseVersionId',p_course_version,
+    'supplierId',p_supplier,'distributorId',p_distributor,'usage','organization_instruction',
+    'audience','all_active_organizations','licenseValidTo',p_license_end,
+    'priceId',pr.id,'unitAmount',pr.amount,'currency',pr.currency,
+    'revenueShareAgreementId',p_revenue_agreement,'supplierShareBps',share_bps);
+  INSERT INTO distribution_agreements(id,offering_version_id,distributor_id,valid_from,valid_to,terms,state,curriculum_proposed_by)
+    VALUES(p_agreement,p_offering_version,p_distributor,now(),p_mandate_end,terms_new,'draft',actor_id);
+  RETURN QUERY SELECT p_agreement,'draft'::text;
+END $$;
+
+CREATE FUNCTION becomuna_auth.accept_curriculum_distribution(
+  p_session uuid,p_digest text,p_agreement uuid
+) RETURNS TABLE(agreement_id uuid,state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid; da distribution_agreements%ROWTYPE; supplier uuid; pr prices%ROWTYPE; share_agreement uuid; share_bps integer;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement;
+  IF NOT FOUND OR da.curriculum_proposed_by IS NULL THEN
+    RAISE EXCEPTION 'mandate not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(da.distributor_id);
+  PERFORM becomuna_auth.require_manager(da.distributor_id);
+  PERFORM cv.id FROM course_versions cv WHERE cv.id=(da.terms->>'courseVersionId')::uuid FOR SHARE;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=da.offering_version_id FOR SHARE;
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
+  IF da.curriculum_accepted_by IS NOT NULL THEN
+    IF da.curriculum_accepted_by IS DISTINCT FROM actor_id THEN
+      RAISE EXCEPTION 'acceptance payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT da.id,da.state;
+    RETURN;
+  END IF;
+  supplier:=(da.terms->>'supplierId')::uuid;
+  SELECT * INTO pr FROM prices WHERE id=(da.terms->>'priceId')::uuid FOR SHARE;
+  share_agreement:=(da.terms->>'revenueShareAgreementId')::uuid;
+  IF share_agreement IS NOT NULL THEN
+    PERFORM r.id FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id WHERE r.id=share_agreement FOR SHARE OF r,rel;
+    share_bps:=becomuna_auth.curriculum_revenue_share_rate(share_agreement,supplier,da.distributor_id);
+  END IF;
+  IF (pr.amount>0 AND share_bps IS NULL) OR (share_agreement IS NOT NULL AND (share_bps IS NULL OR share_bps IS DISTINCT FROM (da.terms->>'supplierShareBps')::integer)) THEN
+    RAISE EXCEPTION 'supplier revenue-share terms changed or missing' USING ERRCODE='check_violation';
+  END IF;
+  IF da.state<>'draft' OR da.valid_from>now() OR (da.valid_to IS NOT NULL AND da.valid_to<=now())
+    OR NOT EXISTS (SELECT 1 FROM organizations WHERE id=da.distributor_id AND status='active')
+    OR NOT da.terms @> jsonb_build_object('supplierId',supplier,'distributorId',da.distributor_id,
+      'unitAmount',pr.amount,'currency',pr.currency,'audience','all_active_organizations')
+    OR ((da.terms->>'licenseValidTo')::timestamptz<=now()) IS TRUE
+    OR NOT becomuna_auth.curriculum_wholesale_product((da.terms->>'courseVersionId')::uuid,
+      da.offering_version_id,pr.id,supplier) THEN
+    RAISE EXCEPTION 'mandate not acceptable' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE distribution_agreements SET state='active',curriculum_accepted_by=actor_id,
+    curriculum_accepted_at=now() WHERE id=da.id;
+  RETURN QUERY SELECT da.id,'active'::text;
+END $$;
+
+-- Commercial delisting is not termination of the underlying rights agreement.
+-- Submitted orders remain eligible for normal invoice/fulfillment checks;
+-- existing licenses and their asset rights are unaffected by this transition.
+CREATE FUNCTION becomuna_auth.withdraw_curriculum_listing(
+ p_session uuid,p_digest text,p_organization uuid,p_agreement uuid
+) RETURNS TABLE(agreement_id uuid,listing_state text,withdrawn_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE actor_id uuid; da distribution_agreements%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+ PERFORM becomuna_auth.require_manager(p_organization);
+ SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
+ IF NOT FOUND OR da.curriculum_proposed_by IS NULL OR p_organization IS NULL
+   OR NOT (da.distributor_id=p_organization OR (da.terms->>'supplierId')::uuid=p_organization) THEN
+   RAISE EXCEPTION 'listing not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF da.curriculum_listing_withdrawn_at IS NOT NULL THEN
+   RETURN QUERY SELECT da.id,'withdrawn'::text,da.curriculum_listing_withdrawn_at; RETURN; END IF;
+ IF da.state<>'active' OR da.curriculum_accepted_at IS NULL THEN
+   RAISE EXCEPTION 'listing not withdrawable' USING ERRCODE='check_violation'; END IF;
+ UPDATE distribution_agreements SET curriculum_listing_withdrawn_at=clock_timestamp(),
+   curriculum_listing_withdrawn_by=actor_id WHERE id=da.id RETURNING * INTO da;
+ RETURN QUERY SELECT da.id,'withdrawn'::text,da.curriculum_listing_withdrawn_at;
+END $fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.withdraw_curriculum_listing(uuid,text,uuid,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.withdraw_curriculum_listing(uuid,text,uuid,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+-- Shared listing eligibility for discovery and checkout. Never expose draft or
+-- non-opted-in products. Buyer-specific asset grants remain a supported alternative.
+CREATE FUNCTION becomuna_auth.curriculum_offer_eligible(p_buyer uuid,p_agreement uuid,p_price uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+ SELECT EXISTS (
+  SELECT 1 FROM distribution_agreements da
+  JOIN prices pr ON pr.id=p_price AND pr.offering_version_id=da.offering_version_id
+  JOIN course_versions cv ON cv.id=(da.terms->>'courseVersionId')::uuid
+  CROSS JOIN LATERAL becomuna_auth.curriculum_distribution_mandate(da.id,da.offering_version_id,cv.id,da.distributor_id) m
+  JOIN LATERAL (SELECT cm.id FROM content_manifests cm WHERE cm.course_version_id=cv.id
+    AND cm.published_at<=now() ORDER BY cm.published_at DESC,cm.id DESC LIMIT 1) manifest ON true
+  WHERE da.id=p_agreement AND da.curriculum_proposed_by IS NOT NULL
+   AND da.curriculum_accepted_by IS NOT NULL AND da.curriculum_accepted_at<=now()
+   AND da.curriculum_listing_withdrawn_at IS NULL
+   AND p_buyer NOT IN (m.supplier_id,da.distributor_id)
+   AND EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_buyer AND o.status='active')
+   AND da.terms @> jsonb_build_object('kind','curriculum_distribution_v1','usage','organization_instruction',
+    'audience','all_active_organizations','supplierId',m.supplier_id,'distributorId',da.distributor_id,
+    'priceId',pr.id,'unitAmount',pr.amount,'currency',pr.currency)
+   AND (da.terms->>'licenseValidTo' IS NULL OR (da.terms->>'licenseValidTo')::timestamptz>now())
+   AND becomuna_auth.curriculum_wholesale_product(cv.id,da.offering_version_id,pr.id,m.supplier_id)
+   AND NOT EXISTS (
+    SELECT 1 FROM content_manifest_items i JOIN assets asset ON asset.id=i.asset_id
+    LEFT JOIN asset_rights_grants g ON g.id=i.rights_grant_id
+    WHERE i.manifest_id=manifest.id AND (
+     i.digest IS DISTINCT FROM asset.digest OR g.id IS NULL OR g.asset_id IS DISTINCT FROM i.asset_id
+     OR g.purpose IS DISTINCT FROM i.usage_kind OR g.revoked_at IS NOT NULL OR g.valid_from>now()
+     OR (g.valid_to IS NOT NULL AND g.valid_to<=now())
+     OR (NOT becomuna_auth.curriculum_delegated_asset_right(da.id,cv.id,i.asset_id,i.usage_kind)
+       AND NOT EXISTS(SELECT 1 FROM asset_rights_grants bg WHERE bg.asset_id=i.asset_id AND bg.grantee_id=p_buyer
+       AND bg.purpose=i.usage_kind AND bg.revoked_at IS NULL AND bg.valid_from<=now() AND (bg.valid_to IS NULL OR bg.valid_to>now())))
+    ))
+   AND NOT EXISTS (SELECT 1 FROM course_units u JOIN lessons l ON l.unit_id=u.id
+     JOIN activities act ON act.lesson_id=l.id JOIN activity_assets aa ON aa.activity_id=act.id
+     WHERE u.course_version_id=cv.id AND NOT EXISTS(SELECT 1 FROM content_manifest_items i WHERE i.manifest_id=manifest.id AND i.asset_id=aa.asset_id))
+ )
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_offer_eligible(uuid,uuid,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.curriculum_offer_eligible(uuid,uuid,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+CREATE FUNCTION becomuna_auth.submit_curriculum_purchase(
+  p_session uuid,p_digest text,p_buyer uuid,p_agreement uuid,
+  p_price uuid,p_order uuid,p_line uuid,p_request uuid
+) RETURNS TABLE(order_id uuid,line_id uuid,course_version_id uuid,price_id uuid,
+  currency text,unit_amount numeric,state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+  da distribution_agreements%ROWTYPE; pr prices%ROWTYPE; cv uuid;
+BEGIN
+  PERFORM becomuna_auth.require_curriculum_record_workspace(p_buyer);
+  actor_id:=becomuna_auth.require_finance_actor(p_session,p_digest,p_buyer);
+  -- This whole-organization purchase requires organization-level finance authority.
+  IF NOT becomuna_auth.actor_has_organization_permission(p_buyer,'write_finance') THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_request IS NULL OR p_order IS NULL OR p_line IS NULL THEN
+    RAISE EXCEPTION 'purchase identity required' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws08-curriculum-purchase/'||p_request::text,0));
+  SELECT * INTO po FROM purchase_orders WHERE request_key=p_request;
+  IF FOUND THEN
+    IF po.buyer_organization_id IS DISTINCT FROM p_buyer THEN
+      RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    SELECT * INTO pl FROM purchase_order_lines WHERE id=p_line AND order_id=po.id;
+    IF po.id IS DISTINCT FROM p_order OR pl.id IS NULL
+      OR pl.curriculum_course_version_id IS NULL
+      OR pl.curriculum_distribution_agreement_id IS DISTINCT FROM p_agreement
+      OR pl.price_id IS DISTINCT FROM p_price THEN
+      RAISE EXCEPTION 'purchase payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT po.id,pl.id,pl.curriculum_course_version_id,pl.price_id,pl.currency,pl.unit_amount,po.state;
+    RETURN;
+  END IF;
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement;
+  IF NOT FOUND OR da.curriculum_proposed_by IS NULL THEN
+    RAISE EXCEPTION 'offer unavailable' USING ERRCODE='check_violation';
+  END IF;
+  cv:=(da.terms->>'courseVersionId')::uuid;
+  PERFORM v.id FROM course_versions v WHERE v.id=cv FOR SHARE;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=da.offering_version_id FOR SHARE;
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR SHARE;
+  SELECT * INTO pr FROM prices WHERE id=p_price FOR SHARE;
+  IF NOT becomuna_auth.curriculum_offer_eligible(p_buyer,da.id,pr.id) THEN
+    RAISE EXCEPTION 'offer unavailable' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO purchase_orders(id,buyer_organization_id,seller_organization_id,currency,request_key,state)
+    VALUES(p_order,p_buyer,da.distributor_id,pr.currency,p_request,'submitted');
+  INSERT INTO purchase_order_lines(id,order_id,offering_version_id,price_id,quantity,unit_amount,currency,
+    beneficiary_organization_id,state,curriculum_course_version_id,curriculum_distribution_agreement_id)
+    VALUES(p_line,p_order,da.offering_version_id,pr.id,1,pr.amount,pr.currency,p_buyer,'open',cv,da.id);
+  RETURN QUERY SELECT p_order,p_line,cv,pr.id,pr.currency,pr.amount,'submitted'::text;
+END $$;
+
+-- Revoke privileges on the precise installed signatures. These functions are
+-- new in this candidate; fail closed if a name is missing or has an overload.
+DO $runtime$
+DECLARE signature regprocedure; name_count integer;
+BEGIN
+  SELECT count(*) INTO name_count FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='becomuna_auth' AND p.proname IN (
+      'guard_curriculum_mandate','curriculum_wholesale_product',
+      'propose_curriculum_distribution','accept_curriculum_distribution','submit_curriculum_purchase');
+  IF name_count<>5 THEN RAISE EXCEPTION 'curriculum candidate ACL signature mismatch'; END IF;
+  FOR signature IN SELECT p.oid::regprocedure FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='becomuna_auth' AND p.proname IN (
+      'guard_curriculum_mandate','curriculum_wholesale_product',
+      'propose_curriculum_distribution','accept_curriculum_distribution','submit_curriculum_purchase')
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, becomuna_app',signature);
+    IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM becomuna_api_runtime',signature);
+    END IF;
+  END LOOP;
+END $runtime$;
+-- No money moves here. The existing organization invoicing/verified allocation
+-- path must be completed before paid purchase acceptance. No direct legal grant.
+
+
+-- curriculum-commerce-candidate.sql
+
+-- Unallocated #134 / AR-13 candidate. Apply only on approved disposable DB
+-- after the preconditions, fulfillment and marketplace-order candidates.
+-- Extend the two EXISTING purchase commands in place; no second finance API,
+-- no new ledger, no extra grants. Existing personal behavior and signatures remain.
+-- The existing functions have app EXECUTE; applying this file therefore activates
+-- the expanded authorization path. DO NOT apply to primary or register a migration
+-- before restricted role/API and exact-head integration acceptance.
+-- Legacy operation names are retained for SDK compatibility until coordinated rename.
+-- Proposed policy: only organization-scoped seller finance issues B2B invoices and
+-- allocates settled payment. Buyer finance cannot act as seller.
+-- Refund disposition, asset rights, settlement and deployment are not covered here.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.invoice_personal_purchase(
+  p_session uuid, p_digest text, p_order uuid, p_invoice uuid,
+  p_invoice_line uuid, p_obligation uuid
+) RETURNS TABLE(order_id uuid, invoice_id uuid, invoice_line_id uuid,
+                obligation_id uuid, currency text, total numeric, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid;
+  v_order purchase_orders%ROWTYPE;
+  v_line purchase_order_lines%ROWTYPE;
+  v_obligation financial_obligations%ROWTYPE;
+  v_invoice invoices%ROWTYPE;
+  v_invoice_line invoice_lines%ROWTYPE;
+  v_reference text;
+  v_payer text;
+  v_amount numeric;
+  v_curriculum boolean;
+BEGIN
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO v_order FROM purchase_orders WHERE id=p_order FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  v_curriculum := v_order.buyer_organization_id IS NOT NULL;
+  IF v_curriculum THEN
+    PERFORM becomuna_auth.require_curriculum_record_workspace(v_order.seller_organization_id);
+    PERFORM becomuna_auth.require_finance_actor(p_session,p_digest,v_order.seller_organization_id);
+    IF NOT becomuna_auth.actor_has_organization_permission(v_order.seller_organization_id,'write_finance') THEN
+      RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+  ELSIF v_order.buyer_person_id IS DISTINCT FROM v_actor THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order) <> 1 THEN
+    RAISE EXCEPTION 'single-line purchase required' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO v_line FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
+  IF v_line.quantity <> 1 OR v_line.unit_amount <= 0 OR v_line.currency <> v_order.currency THEN
+    RAISE EXCEPTION 'paid personal purchase required' USING ERRCODE='check_violation';
+  END IF;
+  IF v_curriculum AND (v_line.curriculum_course_version_id IS NULL
+      OR v_line.beneficiary_organization_id IS DISTINCT FROM v_order.buyer_organization_id
+      OR v_line.beneficiary_person_id IS NOT NULL OR v_line.requested_deployment_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'curriculum purchase pin required' USING ERRCODE='check_violation';
+  END IF;
+  v_reference := 'purchase-line:' || v_line.id::text;
+  v_payer := CASE WHEN v_curriculum THEN 'org:' || v_order.buyer_organization_id::text
+                  ELSE 'person:' || v_actor::text END;
+  v_amount := v_line.unit_amount * v_line.quantity;
+  SELECT * INTO v_obligation FROM financial_obligations
+    WHERE issuer_id=v_order.seller_organization_id AND reference=v_reference FOR UPDATE;
+  IF FOUND THEN
+    SELECT * INTO v_invoice_line FROM invoice_lines WHERE id=p_invoice_line;
+    SELECT * INTO v_invoice FROM invoices WHERE id=p_invoice;
+    IF v_obligation.id IS DISTINCT FROM p_obligation
+       OR v_obligation.payer_person_id IS DISTINCT FROM v_order.buyer_person_id
+       OR v_obligation.payer_organization_id IS DISTINCT FROM v_order.buyer_organization_id
+       OR v_obligation.amount IS DISTINCT FROM v_amount
+       OR v_obligation.currency IS DISTINCT FROM v_order.currency
+       OR v_invoice_line.obligation_id IS DISTINCT FROM p_obligation
+       OR v_invoice_line.invoice_id IS DISTINCT FROM p_invoice
+       OR v_invoice_line.price_id IS DISTINCT FROM v_line.price_id
+       OR v_invoice_line.amount IS DISTINCT FROM v_amount
+       OR v_invoice.payer_person_id IS DISTINCT FROM v_order.buyer_person_id
+       OR v_invoice.payer_id IS DISTINCT FROM v_order.buyer_organization_id
+       OR v_invoice.currency IS DISTINCT FROM v_order.currency
+       OR v_invoice_line.currency IS DISTINCT FROM v_order.currency
+       OR v_invoice.issuer_id IS DISTINCT FROM v_order.seller_organization_id THEN
+      RAISE EXCEPTION 'invoice payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT p_order,p_invoice,p_invoice_line,p_obligation,
+      v_order.currency,v_amount,v_invoice.state;
+    RETURN;
+  END IF;
+  IF v_order.state <> 'submitted' OR v_line.state <> 'open' THEN
+    RAISE EXCEPTION 'purchase cannot be invoiced' USING ERRCODE='check_violation';
+  END IF;
+  -- New institutional invoices require a still-effective accepted mandate.
+  -- Existing receipts are returned above even if the listing later withdraws.
+  IF v_curriculum THEN
+    PERFORM cv.id FROM course_versions cv WHERE cv.id=v_line.curriculum_course_version_id FOR SHARE;
+    PERFORM ov.id FROM offering_versions ov WHERE ov.id=v_line.offering_version_id FOR SHARE;
+    PERFORM da.id FROM distribution_agreements da
+      WHERE da.id=v_line.curriculum_distribution_agreement_id FOR SHARE;
+    IF NOT EXISTS (
+      SELECT 1 FROM distribution_agreements da
+      CROSS JOIN LATERAL becomuna_auth.curriculum_distribution_mandate(da.id,v_line.offering_version_id,
+        v_line.curriculum_course_version_id,v_order.seller_organization_id) m
+      WHERE da.id=v_line.curriculum_distribution_agreement_id
+        AND da.curriculum_proposed_by IS NOT NULL AND da.curriculum_accepted_by IS NOT NULL
+        AND da.curriculum_accepted_at<=v_order.created_at AND da.valid_from<=v_order.created_at
+        AND da.terms @> jsonb_build_object('priceId',v_line.price_id,
+          'unitAmount',v_line.unit_amount,'currency',v_line.currency)
+        AND (da.terms->>'licenseValidTo' IS NULL
+          OR (da.terms->>'licenseValidTo')::timestamptz>now())
+    ) THEN
+      RAISE EXCEPTION 'accepted supplier mandate required' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  INSERT INTO financial_obligations(id,issuer_id,payer_person_id,payer_organization_id,payer_key,
+    reference,description,amount,currency,state)
+  VALUES(p_obligation,v_order.seller_organization_id,v_order.buyer_person_id,v_order.buyer_organization_id,v_payer,
+    v_reference,CASE WHEN v_curriculum THEN 'Curriculum purchase' ELSE 'Offering purchase' END,v_amount,v_order.currency,'open');
+  INSERT INTO invoices(id,issuer_id,payer_person_id,payer_id,payer_key,currency,state,issued_at)
+  VALUES(p_invoice,v_order.seller_organization_id,v_order.buyer_person_id,v_order.buyer_organization_id,
+    v_payer,v_order.currency,'issued',now());
+  INSERT INTO invoice_lines(id,invoice_id,issuer_id,payer_key,invoice_state,
+    price_id,description,amount,obligation_id,currency)
+  VALUES(p_invoice_line,p_invoice,v_order.seller_organization_id,v_payer,'issued',
+    v_line.price_id,CASE WHEN v_curriculum THEN 'Curriculum purchase' ELSE 'Offering purchase' END,v_amount,p_obligation,v_order.currency);
+  UPDATE purchase_orders SET state='accepted' WHERE id=p_order;
+  RETURN QUERY SELECT p_order,p_invoice,p_invoice_line,p_obligation,
+    v_order.currency,v_amount,'issued'::text;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.allocate_personal_purchase_payment(
+ p_session uuid,p_digest text,p_order uuid,p_payment uuid,p_allocation uuid,p_request uuid
+) RETURNS TABLE(allocation_id uuid,invoice_line_id uuid,amount numeric,allocated numeric,outstanding numeric)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+ a uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+ il invoice_lines%ROWTYPE; inv invoices%ROWTYPE; pay payments%ROWTYPE;
+ prior payment_line_allocations%ROWTYPE; due numeric; available numeric; applied numeric;
+BEGIN
+ SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+ IF NOT FOUND OR num_nonnulls(po.buyer_person_id,po.buyer_organization_id)<>1 THEN
+  RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ a:=becomuna_auth.require_finance_actor(p_session,p_digest,po.seller_organization_id);
+ IF (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order)<>1 THEN
+  RAISE EXCEPTION 'single line required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
+ IF po.buyer_organization_id IS NOT NULL THEN
+  PERFORM becomuna_auth.require_curriculum_record_workspace(po.seller_organization_id);
+  IF NOT becomuna_auth.actor_has_organization_permission(po.seller_organization_id,'write_finance') THEN
+   RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF pl.curriculum_course_version_id IS NULL OR pl.beneficiary_organization_id IS DISTINCT FROM po.buyer_organization_id
+     OR pl.beneficiary_person_id IS NOT NULL OR pl.requested_deployment_id IS NOT NULL OR pl.quantity<>1 THEN
+   RAISE EXCEPTION 'curriculum purchase pin required' USING ERRCODE='check_violation';
+  END IF;
+ END IF;
+ SELECT * INTO pay FROM payments WHERE id=p_payment;
+ IF NOT FOUND THEN RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO inv FROM invoices WHERE id=pay.invoice_id FOR UPDATE;
+ IF inv.payer_person_id IS DISTINCT FROM po.buyer_person_id
+    OR inv.payer_id IS DISTINCT FROM po.buyer_organization_id
+    OR inv.issuer_id IS DISTINCT FROM po.seller_organization_id
+    OR inv.currency IS DISTINCT FROM po.currency THEN
+  RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT l.* INTO il FROM invoice_lines l JOIN financial_obligations o ON o.id=l.obligation_id
+ WHERE l.invoice_id=inv.id AND o.issuer_id=po.seller_organization_id
+   AND o.reference='purchase-line:'||pl.id::text
+   AND o.payer_person_id IS NOT DISTINCT FROM po.buyer_person_id
+   AND o.payer_organization_id IS NOT DISTINCT FROM po.buyer_organization_id
+   AND l.price_id=pl.price_id AND l.amount=pl.unit_amount*pl.quantity
+   AND l.currency=po.currency FOR UPDATE OF l;
+ IF NOT FOUND OR (SELECT count(*) FROM invoice_lines WHERE invoice_id=inv.id)<>1 THEN
+  RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT * INTO pay FROM payments WHERE id=p_payment AND invoice_id=inv.id FOR UPDATE;
+ SELECT * INTO prior FROM payment_line_allocations WHERE payment_id=p_payment AND request_key=p_request;
+ IF FOUND THEN
+  IF prior.id IS DISTINCT FROM p_allocation OR prior.invoice_line_id IS DISTINCT FROM il.id
+    OR prior.refund_id IS NOT NULL OR prior.allocated_by IS DISTINCT FROM a THEN
+   RAISE EXCEPTION 'allocation payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN QUERY SELECT prior.id,il.id,prior.amount,b.allocated,b.outstanding FROM invoice_line_balance(il.id) b;
+  RETURN;
+ END IF;
+ IF po.state<>'accepted' OR pl.state<>'open' OR inv.state<>'issued' OR il.invoice_state<>'issued'
+    OR pay.state IS DISTINCT FROM 'settled' OR pay.currency IS DISTINCT FROM po.currency
+    OR NOT EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.payment_id=pay.id
+       AND e.provider=pay.provider AND e.provider_account=pay.provider_account AND e.state='applied'
+       AND (po.buyer_organization_id IS NULL OR (e.verified_at IS NOT NULL AND e.event_kind='payment.settled'))) THEN
+  RAISE EXCEPTION 'payment not allocatable' USING ERRCODE='check_violation';
+ END IF;
+ SELECT b.outstanding INTO due FROM invoice_line_balance(il.id) b;
+ SELECT pay.amount-COALESCE(sum(x.amount) FILTER(WHERE x.refund_id IS NULL),0)
+ INTO available FROM payment_line_allocations x WHERE x.payment_id=pay.id;
+ -- Do not reallocate money subject to a pending or settled refund.
+ IF EXISTS(SELECT 1 FROM refunds f WHERE f.payment_id=pay.id AND f.state IN ('pending','settled')) THEN
+  RAISE EXCEPTION 'payment subject to refund' USING ERRCODE='check_violation';
+ END IF;
+ applied:=least(due,available);
+ IF applied IS NULL OR applied<=0 THEN
+  RAISE EXCEPTION 'no allocatable balance' USING ERRCODE='check_violation';
+ END IF;
+ INSERT INTO payment_line_allocations(id,payment_id,invoice_id,invoice_line_id,currency,amount,allocated_at,allocated_by,request_key)
+ VALUES(p_allocation,p_payment,inv.id,il.id,po.currency,applied,now(),a,p_request);
+ RETURN QUERY SELECT p_allocation,il.id,applied,b.allocated,b.outstanding FROM invoice_line_balance(il.id) b;
+END $$;
+
+
+-- curriculum-licensed-adoption-candidate.sql
+
+-- Unallocated candidate; apply only after commerce candidates in disposable verification.
+-- Preserve non-marketplace adoption behavior pending separate legacy policy reconciliation.
+CREATE OR REPLACE FUNCTION becomuna_auth.curriculum_marketplace_license_required(p_version uuid,p_operator uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $fn$
+ SELECT EXISTS (
+   SELECT 1 FROM course_versions cv JOIN courses c ON c.id=cv.course_id
+   JOIN offering_courses oc ON oc.course_version_id=cv.id
+   JOIN distribution_agreements da ON da.offering_version_id=oc.offering_version_id
+   WHERE cv.id=p_version AND c.publisher_id<>p_operator
+     AND da.curriculum_accepted_at IS NOT NULL
+     AND da.terms @> jsonb_build_object('kind','curriculum_distribution_v1','courseVersionId',cv.id)
+ )
+$fn$;
+CREATE OR REPLACE FUNCTION becomuna_auth.curriculum_marketplace_license_valid(p_license uuid,p_version uuid,p_operator uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $fn$
+ SELECT EXISTS (
+   SELECT 1 FROM content_licenses cl
+   JOIN purchase_fulfillments pf ON pf.content_license_id=cl.id AND pf.state='active'
+   JOIN purchase_order_lines pl ON pl.id=pf.line_id AND pl.state='fulfilled'
+   JOIN purchase_orders po ON po.id=pl.order_id AND po.state='completed'
+   WHERE cl.id=p_license AND cl.course_version_id=p_version AND cl.licensee_id=p_operator
+     AND cl.status='active' AND cl.valid_from<=now() AND (cl.valid_to IS NULL OR cl.valid_to>now())
+     AND pl.curriculum_course_version_id=p_version AND pl.beneficiary_organization_id=p_operator
+     AND po.buyer_organization_id=p_operator
+     AND cl.terms @> jsonb_build_object('kind','curriculum_distribution_v1','usage','organization_instruction',
+       'orderLineId',pl.id,'distributionAgreementId',pl.curriculum_distribution_agreement_id)
+ )
+$fn$;
+CREATE OR REPLACE FUNCTION becomuna_auth.curriculum_adoption_accessible(p_adoption uuid,p_operation uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $fn$
+ SELECT EXISTS (
+   SELECT 1 FROM course_adoptions ca JOIN operations op ON op.id=ca.operation_id
+   JOIN course_versions cv ON cv.id=ca.course_version_id
+   WHERE ca.id=p_adoption AND ca.operation_id=p_operation AND op.status='active'
+     AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+     AND cv.state='published'
+     AND NOT EXISTS(SELECT 1 FROM content_withdrawals w JOIN content_manifests m ON m.id=w.manifest_id
+       WHERE m.course_version_id=cv.id AND w.effective_at<=now() AND w.item_id IS NULL)
+     AND CASE WHEN becomuna_auth.curriculum_marketplace_license_required(cv.id,op.operator_id)
+       THEN becomuna_auth.curriculum_marketplace_license_valid(ca.license_id,cv.id,op.operator_id)
+       WHEN ca.license_id IS NULL THEN true
+       ELSE EXISTS (SELECT 1 FROM content_licenses cl WHERE cl.id=ca.license_id
+         AND cl.course_version_id=cv.id AND cl.licensee_id=op.operator_id AND cl.status='active'
+         AND cl.valid_from<=now() AND (cl.valid_to IS NULL OR cl.valid_to>now()))
+     END
+ )
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_marketplace_license_required(uuid,uuid),
+ becomuna_auth.curriculum_marketplace_license_valid(uuid,uuid,uuid),
+ becomuna_auth.curriculum_adoption_accessible(uuid,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.curriculum_marketplace_license_required(uuid,uuid),
+ becomuna_auth.curriculum_marketplace_license_valid(uuid,uuid,uuid),
+ becomuna_auth.curriculum_adoption_accessible(uuid,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.curriculum_licensed_asset_right(p_license uuid,p_version uuid,p_operator uuid,p_asset uuid,p_usage text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+ SELECT becomuna_auth.curriculum_marketplace_license_valid(p_license,p_version,p_operator)
+ AND EXISTS (SELECT 1 FROM content_licenses cl
+   WHERE cl.id=p_license AND becomuna_auth.curriculum_delegated_asset_right(
+      (cl.terms->>'distributionAgreementId')::uuid,p_version,p_asset,p_usage))
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_licensed_asset_right(uuid,uuid,uuid,uuid,text) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.curriculum_licensed_asset_right(uuid,uuid,uuid,uuid,text) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.adopt_curriculum(p_session uuid, p_digest text, p_class uuid, p_course_version uuid, p_adoption uuid, p_class_adoption uuid)
+ RETURNS TABLE(adoption_id uuid, class_adoption_id uuid, course_version_id uuid, class_id uuid)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  version_row course_versions%ROWTYPE;
+  current_version uuid;
+  manifest uuid;
+  operator uuid;
+  actual_adoption uuid;
+  selected_license uuid;
+  needs_license boolean;
+  existing_link class_curriculum_adoptions%ROWTYPE;
+BEGIN
+  SELECT * INTO cls FROM classes WHERE id = p_class FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  IF cls.id IS NULL THEN
+    RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_catalog');
+  SELECT * INTO existing_link FROM class_curriculum_adoptions WHERE id=p_class_adoption;
+  IF FOUND THEN
+    IF existing_link.class_id IS DISTINCT FROM cls.id OR NOT EXISTS (
+      SELECT 1 FROM course_adoptions ca WHERE ca.id=existing_link.adoption_id
+        AND ca.operation_id=dep.operation_id AND ca.course_version_id=p_course_version
+    ) THEN RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation'; END IF;
+    IF existing_link.valid_from>now() OR (existing_link.valid_to IS NOT NULL AND existing_link.valid_to<=now())
+       OR NOT becomuna_auth.curriculum_adoption_accessible(existing_link.adoption_id,dep.operation_id) THEN
+      RAISE EXCEPTION 'curriculum adoption not accessible' USING ERRCODE='check_violation';
+    END IF;
+    RETURN QUERY SELECT existing_link.adoption_id,existing_link.id,p_course_version,cls.id;
+    RETURN;
+  END IF;
+  SELECT * INTO version_row FROM course_versions WHERE id = p_course_version FOR SHARE;
+  SELECT operator_id INTO operator FROM operations WHERE id=dep.operation_id;
+  SELECT id INTO manifest FROM content_manifests WHERE course_version_id=p_course_version
+    ORDER BY published_at DESC,id DESC LIMIT 1;
+  IF version_row.state IS DISTINCT FROM 'published' THEN
+    RAISE EXCEPTION 'mismatched curriculum' USING ERRCODE = 'check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('becomuna/course-adoption/' || dep.operation_id::text || '/' || p_course_version::text,0));
+  SELECT id,license_id INTO actual_adoption,selected_license FROM course_adoptions
+    WHERE operation_id=dep.operation_id AND course_version_id=p_course_version
+      AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now());
+  needs_license := becomuna_auth.curriculum_marketplace_license_required(p_course_version,operator);
+  IF actual_adoption IS NOT NULL THEN
+    IF NOT becomuna_auth.curriculum_adoption_accessible(actual_adoption,dep.operation_id) THEN
+      RAISE EXCEPTION 'existing curriculum adoption is not accessible' USING ERRCODE='check_violation';
+    END IF;
+  ELSE
+    IF needs_license THEN
+      SELECT cl.id INTO selected_license FROM content_licenses cl
+      WHERE cl.course_version_id=p_course_version AND cl.licensee_id=operator
+        AND becomuna_auth.curriculum_marketplace_license_valid(cl.id,p_course_version,operator)
+      ORDER BY cl.valid_to DESC NULLS FIRST,cl.valid_from,cl.id LIMIT 1 FOR SHARE OF cl;
+      IF selected_license IS NULL OR NOT becomuna_auth.curriculum_marketplace_license_valid(selected_license,p_course_version,operator) THEN
+        RAISE EXCEPTION 'fulfilled curriculum license required' USING ERRCODE='check_violation';
+      END IF;
+    END IF;
+  END IF;
+  IF (SELECT decision FROM publication_review_decisions WHERE course_version_id=version_row.id
+       ORDER BY decided_at DESC,id DESC LIMIT 1) IS DISTINCT FROM 'approved'
+     OR manifest IS NULL OR EXISTS (
+       SELECT 1 FROM content_manifest_items i
+       JOIN assets a ON a.id=i.asset_id
+       LEFT JOIN asset_rights_grants g ON g.id=i.rights_grant_id
+       WHERE i.manifest_id=manifest AND (
+         g.id IS NULL OR g.asset_id IS DISTINCT FROM i.asset_id OR g.purpose IS DISTINCT FROM i.usage_kind
+         OR g.revoked_at IS NOT NULL OR g.valid_from>now() OR (g.valid_to IS NOT NULL AND g.valid_to<=now())
+         OR i.digest IS DISTINCT FROM a.digest OR (NOT becomuna_auth.curriculum_licensed_asset_right(selected_license,p_course_version,operator,i.asset_id,i.usage_kind)
+           AND NOT EXISTS (
+           SELECT 1 FROM asset_rights_grants applicable
+           WHERE applicable.asset_id=i.asset_id AND applicable.grantee_id=operator
+             AND applicable.purpose=i.usage_kind AND applicable.revoked_at IS NULL
+             AND applicable.valid_from<=now() AND (applicable.valid_to IS NULL OR applicable.valid_to>now())
+         ))
+       )
+     ) OR EXISTS (
+       SELECT 1 FROM course_units u JOIN lessons l ON l.unit_id=u.id
+       JOIN activities a ON a.lesson_id=l.id JOIN activity_assets aa ON aa.activity_id=a.id
+       WHERE u.course_version_id=version_row.id AND NOT EXISTS (
+         SELECT 1 FROM content_manifest_items i WHERE i.manifest_id=manifest AND i.asset_id=aa.asset_id
+       )
+     ) THEN
+    RAISE EXCEPTION 'content rights are not approved' USING ERRCODE='check_violation';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM content_withdrawals w
+    JOIN content_manifests m ON m.id = w.manifest_id
+    WHERE m.course_version_id = version_row.id AND w.effective_at <= now()
+  ) THEN
+    RAISE EXCEPTION 'curriculum is withdrawn' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT cv.id INTO current_version
+  FROM class_curriculum_adoptions cca
+  JOIN course_adoptions ca ON ca.id = cca.adoption_id
+  JOIN course_versions cv ON cv.id = ca.course_version_id
+  WHERE cca.class_id = cls.id AND cca.valid_to IS NULL
+  LIMIT 1;
+  IF current_version IS NOT NULL AND current_version <> version_row.id THEN
+    RAISE EXCEPTION 'mismatched curriculum' USING ERRCODE = 'check_violation';
+  END IF;
+  IF actual_adoption IS NULL THEN
+    INSERT INTO course_adoptions(id,operation_id,course_version_id,license_id,approved_by,valid_from)
+    VALUES(p_adoption,dep.operation_id,p_course_version,selected_license,actor_id,now());
+    actual_adoption := p_adoption;
+  END IF;
+  INSERT INTO class_curriculum_adoptions (id, class_id, adoption_id, valid_from)
+  VALUES (p_class_adoption, cls.id, actual_adoption, now())
+  ON CONFLICT (id) DO NOTHING;
+  IF NOT EXISTS (
+    SELECT 1 FROM class_curriculum_adoptions
+    WHERE id = p_class_adoption AND class_id = cls.id AND adoption_id = actual_adoption
+  ) THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  RETURN QUERY SELECT actual_adoption, p_class_adoption, version_row.id, cls.id;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.my_class_curriculum(p_class uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(activity_id uuid, lesson_id uuid, lesson_title text, unit_id uuid, unit_title text, activity_title text, kind text, configuration jsonb, lesson_position integer, activity_position integer, completed_at timestamp with time zone, asset_ids uuid[])
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+ SELECT a.id,l.id,l.title,u.id,u.title,a.title,a.kind,a.configuration,l.position,a.position,
+        (SELECT min(ac.completed_at) FROM activity_completions ac JOIN class_enrollments own
+          ON own.id=ac.class_enrollment_id
+         WHERE own.class_id=p_class AND own.person_id=becomuna_auth.actor() AND ac.activity_id=a.id),
+        COALESCE((SELECT array_agg(aa.asset_id ORDER BY aa.position,aa.id)
+          FROM activity_assets aa WHERE aa.activity_id=a.id),ARRAY[]::uuid[])
+ FROM classes c
+ JOIN deployments d ON d.id=c.deployment_id
+ JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
+  AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+ JOIN course_adoptions ca ON ca.id=cca.adoption_id
+ JOIN course_units u ON u.course_version_id=ca.course_version_id
+ JOIN lessons l ON l.unit_id=u.id
+ JOIN activities a ON a.lesson_id=l.id
+ WHERE c.id=p_class AND (p_after IS NULL OR a.id>p_after)
+ AND becomuna_auth.curriculum_adoption_accessible(ca.id,d.operation_id)
+ AND (
+   EXISTS(SELECT 1 FROM class_enrollments ce WHERE ce.class_id=c.id
+     AND ce.person_id=becomuna_auth.actor() AND ce.state='active'
+     AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now()))
+   OR EXISTS(SELECT 1 FROM class_staff_assignments ca2 WHERE ca2.class_id=c.id
+     AND ca2.person_id=becomuna_auth.actor()
+     AND ca2.valid_from<=now() AND (ca2.valid_to IS NULL OR ca2.valid_to>now()))
+ )
+ ORDER BY a.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101)
+$function$;
+
+-- Reuse the existing authenticated Learning event command and its replay,
+-- session and enrollment semantics. Completion remains derived from recorded
+-- evidence; loss of a license must not erase valid historical learning.
+CREATE OR REPLACE FUNCTION becomuna_auth.record_learner_activity(
+ p_session uuid,p_digest text,p_study uuid,p_event uuid,p_activity uuid,
+ p_key text,p_kind text,p_occurred timestamptz,p_payload jsonb
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $function$
+DECLARE st learner_study_sessions%ROWTYPE;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO st FROM learner_study_sessions WHERE id=p_study FOR UPDATE;
+ IF st.id IS NULL OR st.auth_session_id IS DISTINCT FROM p_session THEN
+  RAISE EXCEPTION 'study session not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ PERFORM becomuna_auth.require_active_study_enrollment(p_session,p_digest,st.class_enrollment_id);
+ IF EXISTS(SELECT 1 FROM learner_activity_events WHERE id=p_event
+   AND study_session_id=p_study AND activity_id=p_activity AND client_event_key=p_key
+   AND event_kind=p_kind AND occurred_at=p_occurred AND payload=p_payload)
+ THEN RETURN p_event; END IF;
+ IF st.state<>'active' OR p_occurred IS NULL OR p_occurred<st.last_activity_at
+   OR p_occurred>clock_timestamp() OR p_key IS NULL OR btrim(p_key)=''
+   OR p_kind IS NULL OR btrim(p_kind)='' OR p_payload IS NULL
+ THEN RAISE EXCEPTION 'invalid study activity' USING ERRCODE='check_violation'; END IF;
+ IF EXISTS(SELECT 1 FROM learner_activity_events WHERE id=p_event
+   OR (study_session_id=p_study AND client_event_key=p_key))
+ THEN RAISE EXCEPTION 'activity idempotency conflict' USING ERRCODE='unique_violation'; END IF;
+ -- A new event is a current exercise of the adopted instructional rights.
+ -- Exact replays above remain historical receipts; client timestamps cannot
+ -- authorize new writes after commercial access is lost.
+ IF NOT EXISTS (
+   SELECT 1 FROM class_enrollments ce
+   JOIN deployments d ON d.id=ce.deployment_id
+   JOIN class_curriculum_adoptions cca ON cca.class_id=ce.class_id
+     AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+   JOIN course_adoptions ca ON ca.id=cca.adoption_id AND ca.operation_id=d.operation_id
+   JOIN course_units u ON u.course_version_id=ca.course_version_id
+   JOIN lessons l ON l.unit_id=u.id
+   JOIN activities a ON a.lesson_id=l.id
+   WHERE ce.id=st.class_enrollment_id AND a.id=p_activity
+     AND becomuna_auth.curriculum_adoption_accessible(ca.id,d.operation_id)
+ ) THEN RAISE EXCEPTION 'curriculum activity not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ INSERT INTO learner_activity_events(
+   id,class_enrollment_id,study_session_id,activity_id,client_event_key,event_kind,occurred_at,payload
+ ) VALUES(p_event,st.class_enrollment_id,p_study,p_activity,p_key,p_kind,p_occurred,p_payload);
+ RETURN p_event;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.read_learner_curriculum_file(p_session uuid, p_digest text, p_class uuid, p_activity uuid, p_asset uuid)
+ RETURNS TABLE(asset_id uuid, content_type text, byte_size integer, organization_id uuid, class_organization_id uuid, operation_id uuid, sha256 text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE v_actor uuid;
+BEGIN
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  RETURN QUERY
+  SELECT DISTINCT f.id,f.content_type,f.byte_size,f.organization_id,
+    op.operator_id,op.id,f.sha256
+  FROM classes c
+  JOIN deployments d ON d.id=c.deployment_id
+  JOIN operations op ON op.id=d.operation_id AND op.status='active'
+  JOIN class_enrollments ce ON ce.class_id=c.id AND ce.operation_id=op.id
+  JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
+    AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+  JOIN course_adoptions ca ON ca.id=cca.adoption_id AND ca.operation_id=op.id
+    AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+  JOIN course_versions cv ON cv.id=ca.course_version_id AND cv.state='published'
+  JOIN course_units u ON u.course_version_id=cv.id
+  JOIN lessons l ON l.unit_id=u.id
+  JOIN activities a ON a.lesson_id=l.id
+  JOIN activity_assets aa ON aa.activity_id=a.id
+  JOIN assets asset ON asset.id=aa.asset_id
+  JOIN file_upload_intents f ON f.activated_asset_id=asset.id
+    AND f.organization_id=asset.owner_id AND f.sha256=asset.digest
+    AND f.content_type=asset.mime_type AND f.state='verified'
+    AND f.recipient_id IS NULL AND f.assignment_revision_id IS NULL
+  JOIN LATERAL (
+    SELECT m.id FROM content_manifests m WHERE m.course_version_id=cv.id
+      AND m.published_at<=now() ORDER BY m.published_at DESC,m.id DESC LIMIT 1
+  ) manifest ON true
+  JOIN content_manifest_items item ON item.manifest_id=manifest.id
+    AND item.asset_id=asset.id AND item.digest=asset.digest AND item.usage_kind='instruction'
+  JOIN asset_rights_grants pinned ON pinned.id=item.rights_grant_id
+    AND pinned.asset_id=asset.id AND pinned.purpose=item.usage_kind
+    AND pinned.revoked_at IS NULL AND pinned.valid_from<=now()
+    AND (pinned.valid_to IS NULL OR pinned.valid_to>now())
+  WHERE c.id=p_class AND a.id=p_activity AND asset.id=p_asset
+    AND becomuna_auth.curriculum_adoption_accessible(ca.id,op.id)
+    AND ce.person_id=v_actor AND ce.state='active' AND ce.starts_at<=now()
+    AND (ce.ends_at IS NULL OR ce.ends_at>now())
+    AND (SELECT review.decision FROM publication_review_decisions review
+      WHERE review.course_version_id=cv.id
+      ORDER BY review.decided_at DESC,review.id DESC LIMIT 1)='approved'
+    AND (becomuna_auth.curriculum_licensed_asset_right(ca.license_id,cv.id,op.operator_id,asset.id,item.usage_kind)
+      OR EXISTS (
+      SELECT 1 FROM asset_rights_grants applicable
+      WHERE applicable.asset_id=asset.id AND applicable.grantee_id=op.operator_id
+        AND applicable.purpose=item.usage_kind AND applicable.revoked_at IS NULL
+        AND applicable.valid_from<=now()
+        AND (applicable.valid_to IS NULL OR applicable.valid_to>now())
+    ))
+    AND (ca.license_id IS NULL OR EXISTS (
+      SELECT 1 FROM content_licenses license
+      WHERE license.id=ca.license_id AND license.course_version_id=cv.id
+        AND license.licensee_id=op.operator_id AND license.status='active'
+        AND license.valid_from<=now()
+        AND (license.valid_to IS NULL OR license.valid_to>now())
+    ))
+    AND NOT EXISTS (
+      SELECT 1 FROM content_withdrawals w
+      JOIN content_manifests wm ON wm.id=w.manifest_id
+      WHERE wm.course_version_id=cv.id AND w.effective_at<=now()
+        AND (w.item_id IS NULL OR EXISTS (
+          SELECT 1 FROM content_manifest_items wi
+          WHERE wi.id=w.item_id AND wi.asset_id=asset.id
+        ))
+    );
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_classroom_eligible_media(p_occurrence uuid, p_asset uuid)
+ RETURNS TABLE(asset_id uuid, upload_id uuid, activity_id uuid, title text, content_type text, byte_size integer, organization_id uuid, class_organization_id uuid, operation_id uuid, sha256 text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  RETURN QUERY
+  SELECT DISTINCT ON (asset.id) asset.id,f.id,a.id,a.title,f.content_type,f.byte_size,f.organization_id,
+    op.operator_id,op.id,f.sha256
+  FROM class_sessions session_row
+  JOIN classes c ON c.id=session_row.class_id
+  JOIN deployments d ON d.id=c.deployment_id
+  JOIN operations op ON op.id=d.operation_id AND op.status='active'
+  JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
+    AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+  JOIN course_adoptions ca ON ca.id=cca.adoption_id AND ca.operation_id=op.id
+    AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+  JOIN course_versions cv ON cv.id=ca.course_version_id AND cv.state='published'
+  JOIN course_units u ON u.course_version_id=cv.id
+  JOIN lessons l ON l.unit_id=u.id
+  JOIN activities a ON a.lesson_id=l.id
+  JOIN session_activities sa ON sa.session_id=session_row.id AND sa.activity_id=a.id
+  JOIN activity_assets aa ON aa.activity_id=a.id
+  JOIN assets asset ON asset.id=aa.asset_id
+  JOIN file_upload_intents f ON f.activated_asset_id=asset.id
+    AND f.organization_id=asset.owner_id AND f.sha256=asset.digest
+    AND f.content_type=asset.mime_type AND f.state='verified'
+    AND f.recipient_id IS NULL AND f.assignment_revision_id IS NULL
+  JOIN LATERAL (
+    SELECT m.id FROM content_manifests m WHERE m.course_version_id=cv.id
+      AND m.published_at<=now() ORDER BY m.published_at DESC,m.id DESC LIMIT 1
+  ) manifest ON true
+  JOIN content_manifest_items item ON item.manifest_id=manifest.id
+    AND item.asset_id=asset.id AND item.digest=asset.digest AND item.usage_kind='instruction'
+  JOIN asset_rights_grants pinned ON pinned.id=item.rights_grant_id
+    AND pinned.asset_id=asset.id AND pinned.purpose=item.usage_kind
+    AND pinned.revoked_at IS NULL AND pinned.valid_from<=now()
+    AND (pinned.valid_to IS NULL OR pinned.valid_to>now())
+  WHERE session_row.id=p_occurrence
+    AND becomuna_auth.curriculum_adoption_accessible(ca.id,op.id)
+    AND c.state='active' AND d.state='active'
+    AND (p_asset IS NULL OR asset.id=p_asset)
+    AND f.content_type IN ('video/mp4','video/webm')
+    AND (SELECT review.decision FROM publication_review_decisions review
+      WHERE review.course_version_id=cv.id
+      ORDER BY review.decided_at DESC,review.id DESC LIMIT 1)='approved'
+    AND (becomuna_auth.curriculum_licensed_asset_right(ca.license_id,cv.id,op.operator_id,asset.id,item.usage_kind)
+      OR EXISTS (
+      SELECT 1 FROM asset_rights_grants applicable
+      WHERE applicable.asset_id=asset.id AND applicable.grantee_id=op.operator_id
+        AND applicable.purpose=item.usage_kind AND applicable.revoked_at IS NULL
+        AND applicable.valid_from<=now()
+        AND (applicable.valid_to IS NULL OR applicable.valid_to>now())
+    ))
+    AND (ca.license_id IS NULL OR EXISTS (
+      SELECT 1 FROM content_licenses license
+      WHERE license.id=ca.license_id AND license.course_version_id=cv.id
+        AND license.licensee_id=op.operator_id AND license.status='active'
+        AND license.valid_from<=now()
+        AND (license.valid_to IS NULL OR license.valid_to>now())
+    ))
+    AND NOT EXISTS (
+      SELECT 1 FROM content_withdrawals w
+      JOIN content_manifests wm ON wm.id=w.manifest_id
+      WHERE wm.course_version_id=cv.id AND w.effective_at<=now()
+        AND (w.item_id IS NULL OR EXISTS (
+          SELECT 1 FROM content_manifest_items wi
+          WHERE wi.id=w.item_id AND wi.asset_id=asset.id
+        ))
+    ) ORDER BY asset.id,sa.position,a.id,f.id;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.class_discussion_lesson(p_class uuid, p_lesson uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+ SELECT p_lesson IS NULL OR EXISTS(
+ SELECT 1 FROM classes c JOIN deployments d ON d.id=c.deployment_id
+ JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
+ JOIN course_adoptions ca ON ca.id=cca.adoption_id AND ca.operation_id=d.operation_id
+ JOIN course_versions cv ON cv.id=ca.course_version_id AND cv.state='published'
+ JOIN course_units u ON u.course_version_id=cv.id JOIN lessons l ON l.unit_id=u.id
+ WHERE c.id=p_class AND l.id=p_lesson
+ AND becomuna_auth.curriculum_adoption_accessible(ca.id,d.operation_id)
+ AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+ AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+ AND NOT EXISTS(SELECT 1 FROM content_withdrawals w JOIN content_manifests m ON m.id=w.manifest_id
+  WHERE m.course_version_id=cv.id AND w.effective_at<=now()))
+$function$;
+
+
+-- curriculum-refund-candidate.sql
+
+-- Unallocated candidate; existing refund operation and ledger. Full reversal follows
+-- personal rights disposition. Partial refund is financial only pending policy approval.
+-- Disposable verification only; do not apply to primary.
+CREATE OR REPLACE FUNCTION becomuna_auth.reconcile_personal_purchase_refund(p_session uuid, p_digest text, p_order uuid, p_refund uuid, p_allocation uuid, p_request uuid)
+ RETURNS TABLE(allocation_id uuid, invoice_line_id uuid, amount numeric, allocated numeric, outstanding numeric)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE
+ a uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+ inv invoices%ROWTYPE; il invoice_lines%ROWTYPE; pay payments%ROWTYPE;
+ rf refunds%ROWTYPE; prior payment_line_allocations%ROWTYPE;
+ applied numeric; remaining_refund numeric; original_net numeric; net numeric;
+ institutional boolean; v_license uuid;
+BEGIN
+ SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+ IF NOT FOUND OR num_nonnulls(po.buyer_person_id,po.buyer_organization_id)<>1 THEN
+  RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ a:=becomuna_auth.require_finance_actor(p_session,p_digest,po.seller_organization_id);
+ IF (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order)<>1 THEN
+  RAISE EXCEPTION 'single line required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
+ institutional:=po.buyer_organization_id IS NOT NULL;
+ IF institutional THEN
+  PERFORM becomuna_auth.require_curriculum_record_workspace(po.seller_organization_id);
+  IF NOT becomuna_auth.actor_has_organization_permission(po.seller_organization_id,'write_finance') THEN
+   RAISE EXCEPTION 'refund not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF pl.curriculum_course_version_id IS NULL OR pl.curriculum_distribution_agreement_id IS NULL
+     OR pl.beneficiary_organization_id IS DISTINCT FROM po.buyer_organization_id
+     OR pl.beneficiary_person_id IS NOT NULL OR pl.requested_deployment_id IS NOT NULL OR pl.quantity<>1 THEN
+   RAISE EXCEPTION 'curriculum purchase pin required' USING ERRCODE='check_violation';
+  END IF;
+ END IF;
+ SELECT * INTO rf FROM refunds WHERE id=p_refund;
+ SELECT * INTO pay FROM payments WHERE id=rf.payment_id;
+ SELECT * INTO inv FROM invoices WHERE id=pay.invoice_id FOR UPDATE;
+ IF inv.id IS NULL OR inv.payer_person_id IS DISTINCT FROM po.buyer_person_id
+    OR inv.payer_id IS DISTINCT FROM po.buyer_organization_id
+    OR inv.issuer_id IS DISTINCT FROM po.seller_organization_id
+    OR inv.currency IS DISTINCT FROM po.currency THEN
+  RAISE EXCEPTION 'refund not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT l.* INTO il FROM invoice_lines l JOIN financial_obligations o ON o.id=l.obligation_id
+ WHERE l.invoice_id=inv.id AND o.issuer_id=po.seller_organization_id
+   AND o.reference='purchase-line:'||pl.id::text
+   AND o.payer_person_id IS NOT DISTINCT FROM po.buyer_person_id
+   AND o.payer_organization_id IS NOT DISTINCT FROM po.buyer_organization_id
+   AND l.price_id=pl.price_id AND l.amount=pl.unit_amount*pl.quantity
+   AND l.currency=po.currency FOR UPDATE OF l;
+ IF NOT FOUND OR (SELECT count(*) FROM invoice_lines WHERE invoice_id=inv.id)<>1 THEN
+  RAISE EXCEPTION 'refund not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT * INTO pay FROM payments WHERE id=rf.payment_id AND invoice_id=inv.id FOR UPDATE;
+ SELECT * INTO rf FROM refunds WHERE id=p_refund AND payment_id=pay.id FOR UPDATE;
+ SELECT * INTO prior FROM payment_line_allocations WHERE payment_id=pay.id AND request_key=p_request;
+ IF FOUND THEN
+  IF prior.id IS DISTINCT FROM p_allocation OR prior.invoice_line_id IS DISTINCT FROM il.id
+     OR prior.refund_id IS DISTINCT FROM rf.id OR prior.allocated_by IS DISTINCT FROM a THEN
+   RAISE EXCEPTION 'refund allocation conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN QUERY SELECT prior.id,il.id,prior.amount,b.allocated,b.outstanding FROM invoice_line_balance(il.id) b;
+  RETURN;
+ END IF;
+ IF inv.state<>'issued' OR il.invoice_state<>'issued' OR pay.state IS DISTINCT FROM 'settled'
+    OR rf.state IS DISTINCT FROM 'settled' OR pay.currency IS DISTINCT FROM po.currency
+    OR NOT EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.refund_id=rf.id
+       AND e.provider=pay.provider AND e.provider_account=pay.provider_account AND e.state='applied'
+       AND (NOT institutional OR (e.verified_at IS NOT NULL AND e.event_kind='refund.settled'))) THEN
+  RAISE EXCEPTION 'verified settled refund required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT rf.amount-COALESCE(sum(x.amount),0) INTO remaining_refund
+ FROM payment_line_allocations x WHERE x.refund_id=rf.id;
+ SELECT COALESCE(sum(CASE WHEN x.refund_id IS NULL THEN x.amount ELSE -x.amount END),0)
+ INTO original_net FROM payment_line_allocations x WHERE x.payment_id=pay.id AND x.invoice_line_id=il.id;
+ applied:=least(remaining_refund,original_net);
+ IF applied IS NULL OR applied<=0 THEN
+  RAISE EXCEPTION 'no reversible allocation' USING ERRCODE='check_violation';
+ END IF;
+ INSERT INTO payment_line_allocations(id,payment_id,refund_id,invoice_id,invoice_line_id,currency,amount,allocated_at,allocated_by,request_key)
+ VALUES(p_allocation,pay.id,rf.id,inv.id,il.id,po.currency,applied,now(),a,p_request);
+ SELECT b.allocated INTO net FROM invoice_line_balance(il.id) b;
+ IF net=0 AND pl.state='fulfilled' AND institutional THEN
+  SELECT cl.id INTO STRICT v_license FROM purchase_fulfillments pf
+  JOIN content_licenses cl ON cl.id=pf.content_license_id
+  WHERE pf.line_id=pl.id AND pf.state='active'
+    AND cl.course_version_id=pl.curriculum_course_version_id
+    AND cl.licensee_id=po.buyer_organization_id
+    AND cl.terms @> jsonb_build_object('kind','curriculum_distribution_v1',
+      'usage','organization_instruction','orderLineId',pl.id,
+      'distributionAgreementId',pl.curriculum_distribution_agreement_id)
+  FOR UPDATE OF cl,pf;
+  UPDATE content_licenses SET status='revoked' WHERE id=v_license;
+  UPDATE purchase_fulfillments SET state='refunded'
+   WHERE line_id=pl.id AND content_license_id=v_license AND state='active';
+  UPDATE purchase_order_lines SET state='refunded' WHERE id=pl.id;
+ ELSIF net=0 AND pl.state='fulfilled' THEN
+  UPDATE entitlements e SET state='revoked'
+  FROM purchase_fulfillments f WHERE f.line_id=pl.id AND f.entitlement_id=e.id
+    AND f.state='active' AND e.person_id=po.buyer_person_id
+    AND e.offering_version_id=pl.offering_version_id;
+  UPDATE purchase_fulfillments SET state='refunded' WHERE line_id=pl.id AND state='active' AND entitlement_id IS NOT NULL;
+  UPDATE purchase_order_lines SET state='refunded' WHERE id=pl.id;
+ END IF;
+ RETURN QUERY SELECT p_allocation,il.id,applied,b.allocated,b.outstanding FROM invoice_line_balance(il.id) b;
+END $function$;
+
+
+-- curriculum-supplier-earnings-candidate.sql
+
+-- Unallocated candidate. Reuses partner_payables; never issues a payout.
+-- Compensation is explicitly snapshotted at supplier proposal and operator acceptance.
+-- A payment is attributed to one exact curriculum line and payable. Split-payment
+-- rounding and multi-line orders require separate approved policy; fail closed here.
+CREATE FUNCTION becomuna_auth.curriculum_supplier_earnings(p_session uuid,p_digest text,p_order uuid,p_payment uuid)
+RETURNS TABLE(order_line_id uuid,supplier_id uuid,agreement_id uuid,currency text,net_collected numeric,earned numeric)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+ da distribution_agreements%ROWTYPE; cl content_licenses%ROWTYPE; pay payments%ROWTYPE;
+ supplier uuid; share_agreement uuid; bps integer; net numeric; digits integer; il_id uuid;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+ IF NOT FOUND OR po.buyer_organization_id IS NULL THEN
+   RAISE EXCEPTION 'earnings not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_curriculum_record_workspace(po.seller_organization_id);
+ PERFORM becomuna_auth.require_finance_actor(p_session,p_digest,po.seller_organization_id);
+ IF NOT becomuna_auth.actor_has_organization_permission(po.seller_organization_id,'write_finance') THEN
+   RAISE EXCEPTION 'earnings not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF (SELECT count(*) FROM purchase_order_lines WHERE order_id=po.id)<>1 OR po.state<>'completed' THEN
+   RAISE EXCEPTION 'completed single-line purchase required' USING ERRCODE='check_violation'; END IF;
+ SELECT * INTO pl FROM purchase_order_lines WHERE order_id=po.id FOR UPDATE;
+ SELECT * INTO da FROM distribution_agreements WHERE id=pl.curriculum_distribution_agreement_id;
+ SELECT lic.* INTO STRICT cl FROM purchase_fulfillments pf JOIN content_licenses lic ON lic.id=pf.content_license_id
+ WHERE pf.line_id=pl.id AND pf.state IN ('active','refunded')
+  AND lic.course_version_id=pl.curriculum_course_version_id AND lic.licensee_id=po.buyer_organization_id
+  AND lic.terms @> jsonb_build_object('kind','curriculum_distribution_v1','orderLineId',pl.id,'distributionAgreementId',da.id,'acceptedTerms',da.terms);
+ supplier:=(da.terms->>'supplierId')::uuid; share_agreement:=(da.terms->>'revenueShareAgreementId')::uuid;
+ bps:=(da.terms->>'supplierShareBps')::integer;
+ IF da.curriculum_accepted_at IS NULL OR da.curriculum_accepted_at>po.created_at OR da.distributor_id<>po.seller_organization_id
+   OR pl.beneficiary_organization_id IS DISTINCT FROM po.buyer_organization_id
+   OR share_agreement IS NULL OR bps IS NULL OR bps NOT BETWEEN 0 AND 10000
+   OR supplier IS NULL OR NOT EXISTS(SELECT 1 FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id
+     JOIN entity_refs src ON src.id=rel.source_id JOIN entity_refs dst ON dst.id=rel.target_id
+     WHERE r.id=share_agreement AND src.organization_id=supplier AND dst.organization_id=po.seller_organization_id
+       AND r.curriculum_decision='accepted'
+       AND r.terms->'supplierShareBps'=da.terms->'supplierShareBps') THEN
+   RAISE EXCEPTION 'accepted supplier compensation required' USING ERRCODE='check_violation'; END IF;
+ SELECT * INTO pay FROM payments WHERE id=p_payment;
+ SELECT il.id INTO il_id FROM invoices inv JOIN invoice_lines il ON il.invoice_id=inv.id
+ JOIN financial_obligations fo ON fo.id=il.obligation_id
+ WHERE inv.id=pay.invoice_id AND inv.issuer_id=po.seller_organization_id AND inv.payer_id=po.buyer_organization_id
+   AND inv.currency=po.currency AND il.price_id=pl.price_id AND il.currency=po.currency
+   AND il.amount=pl.unit_amount AND fo.reference='purchase-line:'||pl.id::text
+   AND fo.payer_organization_id=po.buyer_organization_id AND fo.issuer_id=po.seller_organization_id
+ FOR UPDATE OF inv,il,fo;
+ IF il_id IS NULL THEN RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO pay FROM payments WHERE id=p_payment FOR UPDATE;
+ IF pay.state<>'settled' OR pay.currency<>po.currency OR NOT EXISTS(
+  SELECT 1 FROM payment_provider_events e WHERE e.payment_id=pay.id AND e.provider=pay.provider AND e.provider_account=pay.provider_account
+   AND e.state='applied' AND e.verified_at IS NOT NULL)
+ OR NOT EXISTS(SELECT 1 FROM payment_line_allocations x WHERE x.payment_id=pay.id AND x.invoice_line_id=il_id AND x.refund_id IS NULL)
+ OR EXISTS(SELECT 1 FROM payment_line_allocations x WHERE (x.invoice_line_id=il_id AND x.payment_id<>pay.id) OR (x.payment_id=pay.id AND x.invoice_line_id<>il_id)) THEN
+   RAISE EXCEPTION 'verified single-payment allocation required' USING ERRCODE='check_violation'; END IF;
+ -- Refuse accrual while a provider refund is unresolved or not fully reconciled.
+ IF EXISTS(SELECT 1 FROM refunds rf WHERE rf.payment_id=pay.id AND (rf.state='pending' OR
+    (rf.state='settled' AND rf.amount IS DISTINCT FROM (SELECT COALESCE(sum(x.amount),0) FROM payment_line_allocations x WHERE x.refund_id=rf.id)))) THEN
+   RAISE EXCEPTION 'refund reconciliation required' USING ERRCODE='check_violation'; END IF;
+ SELECT COALESCE(sum(CASE WHEN x.refund_id IS NULL THEN x.amount ELSE -x.amount END),0) INTO net
+ FROM payment_line_allocations x WHERE x.payment_id=pay.id AND x.invoice_line_id=il_id;
+ SELECT minor_units INTO digits FROM currencies c WHERE c.code=po.currency;
+ IF net<0 OR net>pl.unit_amount OR digits IS NULL THEN RAISE EXCEPTION 'invalid earnings basis' USING ERRCODE='check_violation'; END IF;
+ RETURN QUERY SELECT pl.id,supplier,share_agreement,po.currency,net,round(net*bps/10000::numeric,digits);
+END $$;
+
+CREATE FUNCTION becomuna_auth.accrue_curriculum_supplier_payable(p_session uuid,p_digest text,p_order uuid,p_payment uuid,p_payable uuid)
+RETURNS TABLE(payable_id uuid,amount numeric,state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE e record; pp partner_payables%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT e FROM becomuna_auth.curriculum_supplier_earnings(p_session,p_digest,p_order,p_payment);
+ -- Parent payment is already locked by earnings; serialize all candidate writers.
+ IF (SELECT count(*) FROM partner_payables WHERE agreement_id=e.agreement_id AND payment_id=p_payment AND payee_id=e.supplier_id)>1 THEN
+   RAISE EXCEPTION 'ambiguous supplier payables require reconciliation' USING ERRCODE='check_violation'; END IF;
+ SELECT * INTO pp FROM partner_payables WHERE agreement_id=e.agreement_id AND payment_id=p_payment AND payee_id=e.supplier_id FOR UPDATE;
+ IF FOUND THEN
+  IF pp.id IS DISTINCT FROM p_payable OR pp.currency IS DISTINCT FROM e.currency THEN
+   RAISE EXCEPTION 'payable payload conflict' USING ERRCODE='unique_violation'; END IF;
+  IF pp.amount=e.earned AND pp.state IN ('pending','approved','paid','cancelled') THEN
+   RETURN QUERY SELECT pp.id,pp.amount,pp.state; RETURN;
+  END IF;
+  IF pp.state<>'pending' THEN
+   RAISE EXCEPTION 'approved or paid earnings require correction workflow' USING ERRCODE='check_violation'; END IF;
+  UPDATE partner_payables SET amount=e.earned,state=CASE WHEN e.earned=0 THEN 'cancelled' ELSE 'pending' END WHERE id=pp.id RETURNING * INTO pp;
+ ELSE
+  IF e.earned=0 THEN RETURN; END IF;
+  INSERT INTO partner_payables(id,agreement_id,payment_id,payee_id,amount,currency,state)
+   VALUES(p_payable,e.agreement_id,p_payment,e.supplier_id,e.earned,e.currency,'pending') RETURNING * INTO pp;
+ END IF;
+ RETURN QUERY SELECT pp.id,pp.amount,pp.state;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_supplier_earnings(uuid,text,uuid,uuid),
+ becomuna_auth.accrue_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.curriculum_supplier_earnings(uuid,text,uuid,uuid),
+ becomuna_auth.accrue_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+
+-- curriculum-distribution-rights-candidate.sql
+
+-- Unallocated AR-13 candidate: owner-managed distribution grants over existing assets.
+-- No new rights table, no buyer grant, no storage access from this command.
+-- Organization management authority is required: operation-only catalog rights do
+-- not authorize distribution of the organization's intellectual property.
+CREATE OR REPLACE FUNCTION becomuna_auth.grant_curriculum_distribution_right(
+ p_session uuid,p_digest text,p_supplier uuid,p_distributor uuid,
+ p_asset uuid,p_grant uuid,p_valid_to timestamptz
+) RETURNS TABLE(grant_id uuid,asset_id uuid,grantee_id uuid,valid_to timestamptz,revoked_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE a assets%ROWTYPE; g asset_rights_grants%ROWTYPE;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_supplier);
+ PERFORM becomuna_auth.require_manager(p_supplier);
+ IF p_supplier IS NULL OR p_distributor IS NULL OR p_supplier=p_distributor OR p_grant IS NULL
+    OR NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_supplier AND o.status='active') THEN
+  RAISE EXCEPTION 'distribution grant not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO a FROM assets WHERE id=p_asset AND owner_id=p_supplier FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'distribution grant not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('curriculum-distribution-grant/'||p_grant::text,0));
+ SELECT * INTO g FROM asset_rights_grants WHERE id=p_grant FOR UPDATE;
+ IF FOUND THEN
+  IF g.asset_id IS DISTINCT FROM p_asset OR g.grantee_id IS DISTINCT FROM p_distributor
+    OR g.purpose IS DISTINCT FROM 'distribution' OR g.valid_to IS DISTINCT FROM p_valid_to THEN
+   RAISE EXCEPTION 'distribution grant payload conflict' USING ERRCODE='unique_violation'; END IF;
+  RETURN QUERY SELECT g.id,g.asset_id,g.grantee_id,g.valid_to,g.revoked_at; RETURN;
+ END IF;
+ IF (p_valid_to IS NOT NULL AND p_valid_to<=now())
+  OR NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_distributor AND o.status='active')
+  OR NOT EXISTS(SELECT 1 FROM asset_rights_grants r WHERE r.asset_id=a.id AND r.grantee_id=p_supplier
+    AND r.purpose='instruction' AND r.revoked_at IS NULL AND r.valid_from<=now()
+    AND (r.valid_to IS NULL OR r.valid_to>now()))
+  OR EXISTS(SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id=a.id)
+  OR EXISTS(SELECT 1 FROM file_upload_intents f WHERE f.activated_asset_id=a.id
+    AND (f.recipient_id IS NOT NULL OR f.assignment_revision_id IS NOT NULL)) THEN
+   RAISE EXCEPTION 'asset distribution rights unavailable' USING ERRCODE='check_violation'; END IF;
+ -- Do not create overlapping live distribution grants; a revoked or expired
+ -- grant remains historical and a replacement requires an explicit new identity.
+ IF EXISTS(SELECT 1 FROM asset_rights_grants r WHERE r.asset_id=a.id AND r.grantee_id=p_distributor
+    AND r.purpose='distribution' AND r.revoked_at IS NULL AND (r.valid_to IS NULL OR r.valid_to>now())) THEN
+  RAISE EXCEPTION 'active distribution grant already exists' USING ERRCODE='unique_violation'; END IF;
+ INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from,valid_to)
+ VALUES(p_grant,a.id,p_distributor,'distribution',now(),p_valid_to) RETURNING * INTO g;
+ RETURN QUERY SELECT g.id,g.asset_id,g.grantee_id,g.valid_to,g.revoked_at;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.revoke_curriculum_distribution_right(
+ p_session uuid,p_digest text,p_supplier uuid,p_grant uuid
+) RETURNS TABLE(grant_id uuid,asset_id uuid,grantee_id uuid,valid_to timestamptz,revoked_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE actor_id uuid; g asset_rights_grants%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_supplier);
+ PERFORM becomuna_auth.require_manager(p_supplier);
+ -- Match the asset owner, not the grantee or any purchasing institution.
+ PERFORM a.id FROM assets a JOIN asset_rights_grants r ON r.asset_id=a.id
+ WHERE r.id=p_grant AND a.owner_id=p_supplier AND r.purpose='distribution' FOR UPDATE OF a;
+ IF NOT FOUND THEN RAISE EXCEPTION 'distribution grant not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO STRICT g FROM asset_rights_grants WHERE id=p_grant FOR UPDATE;
+ IF g.revoked_at IS NULL THEN
+  UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor_id WHERE id=g.id RETURNING * INTO g;
+ END IF;
+ RETURN QUERY SELECT g.id,g.asset_id,g.grantee_id,g.valid_to,g.revoked_at;
+END $fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.grant_curriculum_distribution_right(uuid,text,uuid,uuid,uuid,uuid,timestamptz),
+ becomuna_auth.revoke_curriculum_distribution_right(uuid,text,uuid,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.grant_curriculum_distribution_right(uuid,text,uuid,uuid,uuid,uuid,timestamptz),
+ becomuna_auth.revoke_curriculum_distribution_right(uuid,text,uuid,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+
+-- curriculum-marketplace-read-candidate.sql
+
+-- Unallocated read contracts. No raw table access, private draft leakage,
+-- storage locators, supplier compensation terms or buyer identities in discovery.
+-- Organization scope is explicit; site-only staff do not acquire org-wide rights.
+CREATE FUNCTION becomuna_auth.require_curriculum_library_actor(p_session uuid,p_digest text,p_organization uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+ IF NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_organization AND o.status='active')
+ OR NOT (becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization')
+ OR becomuna_auth.actor_has_organization_permission(p_organization,'write_catalog')
+ OR becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')
+ OR becomuna_auth.actor_has_organization_permission(p_organization,'read_finance')) THEN
+  RAISE EXCEPTION 'curriculum organization not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.list_curriculum_marketplace(p_session uuid,p_digest text,p_buyer uuid,p_search text,p_limit integer,p_after uuid)
+RETURNS TABLE(listing_id uuid,course_id uuid,course_version_id uuid,title text,revision integer,
+ supplier_id uuid,supplier_name text,distributor_id uuid,distributor_name text,price_id uuid,currency text,
+ unit_amount numeric,license_valid_to timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+BEGIN
+ PERFORM becomuna_auth.require_curriculum_library_actor(p_session,p_digest,p_buyer);
+ IF length(COALESCE(p_search,''))>200 THEN RAISE EXCEPTION 'search exceeds limit' USING ERRCODE='check_violation'; END IF;
+ RETURN QUERY SELECT da.id,c.id,cv.id,cv.title,cv.revision,s.id,s.name,d.id,d.name,pr.id,pr.currency,pr.amount,
+ (da.terms->>'licenseValidTo')::timestamptz
+ FROM distribution_agreements da
+ JOIN course_versions cv ON cv.id::text=da.terms->>'courseVersionId' AND da.terms->>'kind'='curriculum_distribution_v1'
+ JOIN courses c ON c.id=cv.course_id JOIN organizations s ON s.id=c.publisher_id
+ JOIN organizations d ON d.id=da.distributor_id
+ JOIN prices pr ON pr.id::text=da.terms->>'priceId'
+ WHERE da.curriculum_accepted_at IS NOT NULL AND da.curriculum_listing_withdrawn_at IS NULL
+ AND (p_after IS NULL OR da.id>p_after)
+ AND (COALESCE(btrim(p_search),'')='' OR strpos(lower(cv.title),lower(btrim(p_search)))>0
+ OR strpos(lower(s.name),lower(btrim(p_search)))>0)
+ AND becomuna_auth.curriculum_offer_eligible(p_buyer,da.id,pr.id)
+ ORDER BY da.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.list_acquired_curriculum(p_session uuid,p_digest text,p_organization uuid,p_limit integer,p_after uuid)
+RETURNS TABLE(license_id uuid,course_id uuid,course_version_id uuid,title text,revision integer,
+ supplier_id uuid,supplier_name text,order_id uuid,listing_id uuid,license_status text,fulfillment_state text,
+ valid_from timestamptz,valid_to timestamptz,license_effective boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+BEGIN
+ PERFORM becomuna_auth.require_curriculum_library_actor(p_session,p_digest,p_organization);
+ RETURN QUERY SELECT cl.id,c.id,cv.id,cv.title,cv.revision,s.id,s.name,po.id,pl.curriculum_distribution_agreement_id,
+ cl.status,pf.state,cl.valid_from,cl.valid_to,becomuna_auth.curriculum_marketplace_license_valid(cl.id,cv.id,p_organization)
+ FROM content_licenses cl JOIN course_versions cv ON cv.id=cl.course_version_id
+ JOIN courses c ON c.id=cv.course_id JOIN organizations s ON s.id=c.publisher_id
+ JOIN purchase_fulfillments pf ON pf.content_license_id=cl.id
+ JOIN purchase_order_lines pl ON pl.id=pf.line_id
+ JOIN purchase_orders po ON po.id=pl.order_id
+ WHERE cl.licensee_id=p_organization AND po.buyer_organization_id=p_organization
+ AND pl.beneficiary_organization_id=p_organization AND pl.curriculum_course_version_id=cv.id
+ AND cl.terms @> jsonb_build_object('kind','curriculum_distribution_v1','orderLineId',pl.id,'distributionAgreementId',pl.curriculum_distribution_agreement_id)
+ AND (p_after IS NULL OR cl.id>p_after)
+ ORDER BY cl.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.list_managed_curriculum_listings(p_session uuid,p_digest text,p_organization uuid,p_limit integer,p_after uuid)
+RETURNS TABLE(listing_id uuid,course_version_id uuid,title text,revision integer,supplier_id uuid,distributor_id uuid,
+ price_id uuid,currency text,unit_amount numeric,agreement_state text,listing_state text,withdrawn_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+BEGIN
+ PERFORM becomuna_auth.require_curriculum_library_actor(p_session,p_digest,p_organization);
+ IF NOT (becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization')
+ OR becomuna_auth.actor_has_organization_permission(p_organization,'write_catalog')) THEN
+  RAISE EXCEPTION 'listing administration not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN QUERY SELECT da.id,cv.id,cv.title,cv.revision,c.publisher_id,da.distributor_id,pr.id,
+ da.terms->>'currency',(da.terms->>'unitAmount')::numeric,da.state,
+ CASE WHEN da.curriculum_listing_withdrawn_at IS NOT NULL THEN 'withdrawn'
+ WHEN da.state='active' AND da.valid_from<=now() AND (da.valid_to IS NULL OR da.valid_to>now())
+ AND ((da.terms->>'licenseValidTo')::timestamptz IS NULL OR (da.terms->>'licenseValidTo')::timestamptz>now())
+ THEN 'listed' WHEN da.state='draft' THEN 'draft' ELSE 'unavailable' END,
+ da.curriculum_listing_withdrawn_at
+ FROM distribution_agreements da
+ JOIN course_versions cv ON cv.id::text=da.terms->>'courseVersionId' AND da.terms->>'kind'='curriculum_distribution_v1'
+ JOIN courses c ON c.id=cv.course_id JOIN prices pr ON pr.id::text=da.terms->>'priceId'
+ WHERE da.curriculum_proposed_by IS NOT NULL AND (c.publisher_id=p_organization OR da.distributor_id=p_organization)
+ AND (p_after IS NULL OR da.id>p_after)
+ ORDER BY da.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
+END $fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_library_actor(uuid,text,uuid),
+ becomuna_auth.list_curriculum_marketplace(uuid,text,uuid,text,integer,uuid),
+ becomuna_auth.list_acquired_curriculum(uuid,text,uuid,integer,uuid),
+ becomuna_auth.list_managed_curriculum_listings(uuid,text,uuid,integer,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_library_actor(uuid,text,uuid),
+ becomuna_auth.list_curriculum_marketplace(uuid,text,uuid,text,integer,uuid),
+ becomuna_auth.list_acquired_curriculum(uuid,text,uuid,integer,uuid),
+ becomuna_auth.list_managed_curriculum_listings(uuid,text,uuid,integer,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+
+-- curriculum-offering-publication-candidate.sql
+
+-- A single implementation owns publication and pins. The compatibility signature
+-- delegates with an empty list; omission is not an exact retry of a pinned offering.
+CREATE FUNCTION becomuna_auth.publish_offering(
+  p_session uuid, p_digest text, p_operation uuid, p_program uuid, p_program_version uuid,
+  p_offering uuid, p_offering_version uuid, p_program_title text, p_offering_title text,
+  p_description text, p_revision integer, p_credit_eligible boolean, p_course_versions uuid[]
+) RETURNS TABLE (
+  program_id uuid, program_version_id uuid, offering_id uuid, offering_version_id uuid,
+  offering_status text, version_state text, credit_eligible boolean, registration_open boolean
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  operator uuid;
+  config jsonb := jsonb_build_object('creditEligible', p_credit_eligible);
+  existing_program programs%ROWTYPE;
+  existing_version offering_versions%ROWTYPE;
+  pins uuid[];
+  v_course_version uuid;
+  prior boolean;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  IF operator IS NULL OR p_revision < 1 OR btrim(p_program_title) = '' OR btrim(p_offering_title) = '' OR btrim(p_description) = '' THEN
+    RAISE EXCEPTION 'publication payload is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('program-offering-publication/'||p_offering_version::text,0));
+  IF p_offering_version IS NULL OR p_course_versions IS NULL
+    OR cardinality(p_course_versions)>100
+    OR array_position(p_course_versions,NULL::uuid) IS NOT NULL
+    OR (SELECT count(DISTINCT x) FROM unnest(p_course_versions) x)<>cardinality(p_course_versions) THEN
+    RAISE EXCEPTION 'invalid offering curriculum' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM id FROM offering_versions WHERE id=p_offering_version FOR UPDATE;
+  prior:=FOUND;
+  IF prior THEN
+    SELECT coalesce(array_agg(oc.course_version_id ORDER BY oc.position,oc.id),ARRAY[]::uuid[]) INTO pins
+    FROM offering_courses oc WHERE oc.offering_version_id=p_offering_version;
+    IF pins IS DISTINCT FROM p_course_versions THEN
+      RAISE EXCEPTION 'offering curriculum payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+  ELSE
+    FOREACH v_course_version IN ARRAY ARRAY(SELECT x FROM unnest(p_course_versions) x ORDER BY x) LOOP
+      PERFORM cv.id FROM course_versions cv JOIN courses c ON c.id=cv.course_id
+      WHERE cv.id=v_course_version AND c.publisher_id=operator AND cv.state='published'
+        AND EXISTS(SELECT 1 FROM content_manifests m WHERE m.course_version_id=cv.id AND m.published_at<=now())
+        AND (SELECT d.decision FROM publication_review_decisions d WHERE d.course_version_id=cv.id ORDER BY d.decided_at DESC,d.id DESC LIMIT 1)='approved'
+        AND NOT EXISTS(SELECT 1 FROM content_withdrawals w JOIN content_manifests m ON m.id=w.manifest_id
+          WHERE m.course_version_id=cv.id AND w.effective_at<=now())
+      FOR SHARE OF cv;
+      IF NOT FOUND THEN RAISE EXCEPTION 'curriculum version unavailable to publisher' USING ERRCODE='check_violation'; END IF;
+    END LOOP;
+  END IF;
+  SELECT * INTO existing_program FROM programs WHERE id = p_program;
+  IF NOT FOUND THEN
+    INSERT INTO programs (id, publisher_id, title, status)
+    VALUES (p_program, operator, p_program_title, 'active');
+  ELSIF existing_program.publisher_id <> operator OR existing_program.title <> p_program_title OR existing_program.status <> 'active' THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  INSERT INTO program_versions (id, program_id, revision, description, configuration, state, published_at)
+  VALUES (p_program_version, p_program, p_revision, p_description, config, 'published', now())
+  ON CONFLICT (id) DO NOTHING;
+  IF NOT EXISTS (
+    SELECT 1 FROM program_versions
+    WHERE id = p_program_version AND program_id = p_program AND revision = p_revision
+      AND description = p_description AND state = 'published'
+      AND configuration = config
+  ) THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  INSERT INTO offerings (id, program_id, title, status)
+  VALUES (p_offering, p_program, p_offering_title, 'available')
+  ON CONFLICT (id) DO NOTHING;
+  IF NOT EXISTS (
+    SELECT 1 FROM offerings
+    WHERE id = p_offering AND program_id = p_program AND title = p_offering_title AND status = 'available'
+  ) THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  SELECT * INTO existing_version FROM offering_versions WHERE id = p_offering_version;
+  IF NOT FOUND THEN
+    INSERT INTO offering_versions (id, offering_id, program_version_id, revision, configuration, state, published_at)
+    VALUES (p_offering_version, p_offering, p_program_version, p_revision, config, 'published', now());
+  ELSIF existing_version.offering_id <> p_offering
+     OR existing_version.program_version_id <> p_program_version
+     OR existing_version.revision <> p_revision
+     OR existing_version.state <> 'published'
+     OR existing_version.configuration <> config THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  IF NOT prior THEN
+    INSERT INTO offering_courses(id,offering_version_id,course_version_id,required,position)
+      SELECT gen_random_uuid(),p_offering_version,x,true,ordinality::integer
+      FROM unnest(p_course_versions) WITH ORDINALITY AS ordered(x,ordinality);
+  END IF;
+  RETURN QUERY
+  SELECT p_program, p_program_version, p_offering, p_offering_version,
+         'available'::text, 'published'::text, p_credit_eligible, false;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.publish_offering(
+  p_session uuid, p_digest text, p_operation uuid, p_program uuid, p_program_version uuid,
+  p_offering uuid, p_offering_version uuid, p_program_title text, p_offering_title text,
+  p_description text, p_revision integer, p_credit_eligible boolean
+) RETURNS TABLE (
+  program_id uuid, program_version_id uuid, offering_id uuid, offering_version_id uuid,
+  offering_status text, version_state text, credit_eligible boolean, registration_open boolean
+)
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+  SELECT * FROM becomuna_auth.publish_offering(
+    p_session,p_digest,p_operation,p_program,p_program_version,p_offering,p_offering_version,
+    p_program_title,p_offering_title,p_description,p_revision,p_credit_eligible,ARRAY[]::uuid[]);
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+
+-- curriculum-offering-pricing-candidate.sql
+
+-- Native Commerce price lifecycle on the existing prices table.
+-- No implicit currency, default amount, provider event, or mutation of an accepted amount.
+-- Exact retries return the original price with its current effective interval.
+CREATE FUNCTION becomuna_auth.require_offering_price_owner(
+  p_session uuid,p_digest text,p_organization uuid,p_offering_version uuid
+) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+BEGIN
+  PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')
+    OR NOT EXISTS (
+      SELECT 1 FROM offering_versions ov JOIN offerings o ON o.id=ov.offering_id
+      JOIN programs p ON p.id=o.program_id JOIN organizations org ON org.id=p.publisher_id
+      WHERE ov.id=p_offering_version AND p.publisher_id=p_organization AND org.status='active'
+    ) THEN
+    RAISE EXCEPTION 'offering price not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.publish_offering_price(
+  p_session uuid,p_digest text,p_organization uuid,p_offering_version uuid,
+  p_price uuid,p_amount numeric,p_currency text,p_valid_from timestamptz
+) RETURNS TABLE(price_id uuid,offering_version_id uuid,amount numeric,currency text,
+  valid_from timestamptz,valid_to timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE prior prices%ROWTYPE; minor integer;
+BEGIN
+  PERFORM becomuna_auth.require_offering_price_owner(p_session,p_digest,p_organization,p_offering_version);
+  IF p_price IS NULL OR p_amount IS NULL OR p_currency IS NULL
+    OR p_amount<0 OR p_amount>=1000000000000::numeric
+    OR p_amount::text IN ('NaN','Infinity','-Infinity') THEN
+    RAISE EXCEPTION 'invalid price' USING ERRCODE='check_violation';
+  END IF;
+  SELECT c.minor_units INTO minor FROM currencies c WHERE c.code=p_currency;
+  IF minor IS NULL OR minor NOT BETWEEN 0 AND 6 OR p_amount<>round(p_amount,minor) THEN
+    RAISE EXCEPTION 'invalid currency or price precision' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('offering-price/'||p_price::text,0));
+  SELECT * INTO prior FROM prices p WHERE p.id=p_price FOR UPDATE;
+  IF FOUND THEN
+    IF prior.offering_version_id IS DISTINCT FROM p_offering_version
+      OR prior.amount IS DISTINCT FROM p_amount OR prior.currency IS DISTINCT FROM p_currency
+      OR prior.valid_from IS DISTINCT FROM coalesce(p_valid_from,prior.created_at) THEN
+      RAISE EXCEPTION 'price payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT prior.id,prior.offering_version_id,prior.amount,prior.currency,prior.valid_from,prior.valid_to;
+    RETURN;
+  END IF;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=p_offering_version FOR SHARE;
+  IF p_valid_from<now() OR NOT EXISTS (
+    SELECT 1 FROM offering_versions ov JOIN offerings o ON o.id=ov.offering_id
+    JOIN programs p ON p.id=o.program_id JOIN program_versions pv ON pv.id=ov.program_version_id
+    WHERE ov.id=p_offering_version AND ov.state='published' AND o.status='available'
+      AND p.status='active' AND pv.state='published' AND pv.program_id=p.id
+  ) THEN
+    RAISE EXCEPTION 'price requires an available published offering and nonpast start' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO prices(id,offering_version_id,amount,currency,valid_from)
+    VALUES(p_price,p_offering_version,p_amount,p_currency,coalesce(p_valid_from,now()))
+    RETURNING * INTO prior;
+  RETURN QUERY SELECT prior.id,prior.offering_version_id,prior.amount,prior.currency,prior.valid_from,prior.valid_to;
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.retire_offering_price(
+  p_session uuid,p_digest text,p_organization uuid,p_offering_version uuid,p_price uuid,
+  p_valid_to timestamptz
+) RETURNS TABLE(price_id uuid,offering_version_id uuid,amount numeric,currency text,
+  valid_from timestamptz,valid_to timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE prior prices%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_offering_price_owner(p_session,p_digest,p_organization,p_offering_version);
+  PERFORM pg_advisory_xact_lock(hashtextextended('offering-price/'||p_price::text,0));
+  SELECT * INTO prior FROM prices p WHERE p.id=p_price AND p.offering_version_id=p_offering_version FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'price not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+  IF prior.valid_to IS NOT NULL THEN
+    IF p_valid_to IS NOT NULL AND p_valid_to IS DISTINCT FROM prior.valid_to THEN
+      RAISE EXCEPTION 'price retirement conflict' USING ERRCODE='unique_violation';
+    END IF;
+  ELSE
+    IF coalesce(p_valid_to,now())<now() OR coalesce(p_valid_to,now())<=prior.valid_from THEN
+      RAISE EXCEPTION 'invalid price retirement interval' USING ERRCODE='check_violation';
+    END IF;
+    UPDATE prices SET valid_to=coalesce(p_valid_to,now()) WHERE id=p_price RETURNING * INTO prior;
+  END IF;
+  RETURN QUERY SELECT prior.id,prior.offering_version_id,prior.amount,prior.currency,prior.valid_from,prior.valid_to;
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.list_offering_prices(
+  p_session uuid,p_digest text,p_organization uuid,p_offering_version uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(price_id uuid,offering_version_id uuid,amount numeric,currency text,
+  valid_from timestamptz,valid_to timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+BEGIN
+  PERFORM becomuna_auth.require_offering_price_owner(p_session,p_digest,p_organization,p_offering_version);
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 101 THEN
+    RAISE EXCEPTION 'invalid price page size' USING ERRCODE='check_violation';
+  END IF;
+  RETURN QUERY SELECT p.id,p.offering_version_id,p.amount,p.currency,p.valid_from,p.valid_to
+    FROM prices p WHERE p.offering_version_id=p_offering_version
+    AND (p_after IS NULL OR p.id>p_after) ORDER BY p.id LIMIT p_limit;
+END $fn$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.require_offering_price_owner(uuid,text,uuid,uuid),
+  becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz),
+  becomuna_auth.retire_offering_price(uuid,text,uuid,uuid,uuid,timestamptz),
+  becomuna_auth.list_offering_prices(uuid,text,uuid,uuid,integer,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.require_offering_price_owner(uuid,text,uuid,uuid),
+  becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz),
+  becomuna_auth.retire_offering_price(uuid,text,uuid,uuid,uuid,timestamptz),
+  becomuna_auth.list_offering_prices(uuid,text,uuid,uuid,integer,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+
+-- curriculum-commercial-terms-candidate.sql
+
+
+-- Commercial terms belong to the existing revenue-share revision. Affiliation
+-- establishes eligible counterparties; it never constitutes acceptance of money terms.
+CREATE FUNCTION becomuna_auth.guard_curriculum_revenue_share() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $fn$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    IF OLD.curriculum_proposed_by IS NOT NULL THEN
+      RAISE EXCEPTION 'commercial agreement history is immutable' USING ERRCODE='check_violation';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF NEW.curriculum_proposed_by IS DISTINCT FROM OLD.curriculum_proposed_by
+    OR (OLD.curriculum_proposed_by IS NOT NULL AND
+      (ROW(NEW.id,NEW.created_at,NEW.relationship_id,NEW.revision,NEW.terms,NEW.valid_from,NEW.valid_to)
+      IS DISTINCT FROM ROW(OLD.id,OLD.created_at,OLD.relationship_id,OLD.revision,OLD.terms,OLD.valid_from,OLD.valid_to)
+      OR (OLD.curriculum_decision IS NOT NULL AND ROW(NEW.curriculum_decision,NEW.curriculum_decided_by,NEW.curriculum_decided_at)
+      IS DISTINCT FROM ROW(OLD.curriculum_decision,OLD.curriculum_decided_by,OLD.curriculum_decided_at)))) THEN
+    RAISE EXCEPTION 'commercial agreement revision is immutable' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER curriculum_revenue_share_history BEFORE UPDATE OR DELETE ON revenue_share_agreements
+ FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_curriculum_revenue_share();
+
+CREATE FUNCTION becomuna_auth.propose_curriculum_revenue_share(
+ p_session uuid,p_digest text,p_supplier uuid,p_relationship uuid,p_agreement uuid,
+ p_share_bps integer,p_valid_to timestamptz
+) RETURNS TABLE(agreement_id uuid,relationship_id uuid,revision integer,supplier_share_bps integer,
+ decision text,valid_from timestamptz,valid_to timestamptz,decided_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE actor_id uuid; rel relationships%ROWTYPE; prior revenue_share_agreements%ROWTYPE; next_revision integer;
+ desired jsonb; opened timestamptz;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_supplier);
+ PERFORM becomuna_auth.require_manager(p_supplier);
+ IF NOT becomuna_auth.actor_has_organization_permission(p_supplier,'write_finance') THEN
+  RAISE EXCEPTION 'commercial terms not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_agreement IS NULL OR p_share_bps IS NULL OR p_share_bps NOT BETWEEN 0 AND 10000 THEN
+  RAISE EXCEPTION 'invalid commercial terms' USING ERRCODE='check_violation'; END IF;
+ SELECT r.* INTO rel FROM relationships r JOIN entity_refs src ON src.id=r.source_id
+ JOIN entity_refs dst ON dst.id=r.target_id AND dst.kind='organization'
+ JOIN organizations target ON target.id=dst.organization_id AND target.status='active'
+ JOIN organizations source ON source.id=src.organization_id AND source.status='active'
+ WHERE r.id=p_relationship AND src.kind='organization' AND src.organization_id=p_supplier
+ FOR UPDATE OF r;
+ IF NOT FOUND THEN RAISE EXCEPTION 'relationship not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ desired:=jsonb_build_object('kind','curriculum_revenue_share_v1','basis','net_allocated_payment','supplierShareBps',p_share_bps);
+ PERFORM pg_advisory_xact_lock(hashtextextended('commercial-agreement/'||p_agreement::text,0));
+ SELECT * INTO prior FROM revenue_share_agreements r WHERE r.id=p_agreement FOR UPDATE;
+ IF FOUND THEN
+  IF prior.relationship_id IS DISTINCT FROM p_relationship OR prior.terms IS DISTINCT FROM desired
+    OR prior.curriculum_proposed_by IS DISTINCT FROM actor_id OR prior.valid_to IS DISTINCT FROM p_valid_to THEN
+    RAISE EXCEPTION 'commercial agreement payload conflict' USING ERRCODE='unique_violation'; END IF;
+ ELSE
+  opened:=clock_timestamp();
+  IF rel.state<>'accepted' OR rel.valid_from>opened OR (rel.valid_to IS NOT NULL AND rel.valid_to<=opened)
+    OR (p_valid_to IS NOT NULL AND p_valid_to<=opened)
+    OR (rel.valid_to IS NOT NULL AND (p_valid_to IS NULL OR p_valid_to>rel.valid_to)) THEN
+    RAISE EXCEPTION 'commercial relationship or term unavailable' USING ERRCODE='check_violation'; END IF;
+  SELECT coalesce(max(r.revision),0)+1 INTO next_revision FROM revenue_share_agreements r WHERE r.relationship_id=p_relationship;
+  INSERT INTO revenue_share_agreements(id,relationship_id,revision,terms,valid_from,valid_to,curriculum_proposed_by)
+    VALUES(p_agreement,p_relationship,next_revision,desired,opened,p_valid_to,actor_id) RETURNING * INTO prior;
+ END IF;
+ RETURN QUERY SELECT prior.id,prior.relationship_id,prior.revision,p_share_bps,coalesce(prior.curriculum_decision,'proposed'),prior.valid_from,prior.valid_to,prior.curriculum_decided_at;
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.decide_curriculum_revenue_share(
+ p_session uuid,p_digest text,p_organization uuid,p_agreement uuid,p_decision text
+) RETURNS TABLE(agreement_id uuid,relationship_id uuid,revision integer,supplier_share_bps integer,
+ decision text,valid_from timestamptz,valid_to timestamptz,decided_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE actor_id uuid; prior revenue_share_agreements%ROWTYPE; rel relationships%ROWTYPE;
+ source_org uuid; target_org uuid; decided timestamptz;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+ PERFORM becomuna_auth.require_manager(p_organization);
+ IF NOT becomuna_auth.actor_has_organization_permission(p_organization,'write_finance') THEN
+  RAISE EXCEPTION 'commercial decision not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_decision IS NULL OR p_decision NOT IN ('accepted','rejected','withdrawn') THEN
+  RAISE EXCEPTION 'invalid commercial decision' USING ERRCODE='check_violation'; END IF;
+ SELECT r.* INTO prior FROM revenue_share_agreements r WHERE r.id=p_agreement AND r.curriculum_proposed_by IS NOT NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'commercial agreement not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO rel FROM relationships WHERE id=prior.relationship_id FOR UPDATE;
+ SELECT organization_id INTO source_org FROM entity_refs WHERE id=rel.source_id AND kind='organization';
+ SELECT organization_id INTO target_org FROM entity_refs WHERE id=rel.target_id AND kind='organization';
+ IF p_organization IS DISTINCT FROM (CASE WHEN p_decision='withdrawn' THEN source_org ELSE target_org END)
+   OR (p_decision<>'withdrawn' AND actor_id=prior.curriculum_proposed_by) THEN
+  RAISE EXCEPTION 'commercial decision not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO prior FROM revenue_share_agreements WHERE id=p_agreement FOR UPDATE;
+ IF prior.curriculum_decision IS NOT NULL THEN
+  IF prior.curriculum_decision IS DISTINCT FROM p_decision OR prior.curriculum_decided_by IS DISTINCT FROM actor_id THEN
+   RAISE EXCEPTION 'commercial decision conflict' USING ERRCODE='unique_violation'; END IF;
+ ELSE
+  decided:=clock_timestamp();
+  IF p_decision='accepted' AND (rel.state<>'accepted' OR rel.valid_from>decided
+    OR (rel.valid_to IS NOT NULL AND rel.valid_to<=decided)
+    OR (prior.valid_to IS NOT NULL AND prior.valid_to<=decided)
+    OR (SELECT count(*) FROM organizations WHERE id IN(source_org,target_org) AND status='active')<>2) THEN
+   RAISE EXCEPTION 'commercial agreement unavailable' USING ERRCODE='check_violation'; END IF;
+  UPDATE revenue_share_agreements SET curriculum_decision=p_decision,curriculum_decided_by=actor_id,curriculum_decided_at=decided
+   WHERE id=p_agreement RETURNING * INTO prior;
+ END IF;
+ RETURN QUERY SELECT prior.id,prior.relationship_id,prior.revision,(prior.terms->>'supplierShareBps')::integer,prior.curriculum_decision,prior.valid_from,prior.valid_to,prior.curriculum_decided_at;
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.list_curriculum_revenue_shares(
+ p_session uuid,p_digest text,p_organization uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(agreement_id uuid,relationship_id uuid,revision integer,supplier_id uuid,distributor_id uuid,
+ supplier_share_bps integer,decision text,valid_from timestamptz,valid_to timestamptz,decided_at timestamptz,
+ effective boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+ IF NOT (becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')
+   OR becomuna_auth.actor_has_organization_permission(p_organization,'read_finance')
+   OR becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization')) THEN
+  RAISE EXCEPTION 'commercial agreements not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 101 THEN RAISE EXCEPTION 'invalid page size' USING ERRCODE='check_violation'; END IF;
+ RETURN QUERY SELECT a.id,a.relationship_id,a.revision,src.organization_id,dst.organization_id,
+  (a.terms->>'supplierShareBps')::integer,coalesce(a.curriculum_decision,'proposed'),a.valid_from,a.valid_to,a.curriculum_decided_at,
+  becomuna_auth.curriculum_revenue_share_rate(a.id,src.organization_id,dst.organization_id) IS NOT NULL
+ FROM revenue_share_agreements a JOIN relationships r ON r.id=a.relationship_id
+ JOIN entity_refs src ON src.id=r.source_id AND src.kind='organization'
+ JOIN entity_refs dst ON dst.id=r.target_id AND dst.kind='organization'
+ WHERE a.curriculum_proposed_by IS NOT NULL AND p_organization IN(src.organization_id,dst.organization_id)
+  AND (p_after IS NULL OR a.id>p_after) ORDER BY a.id LIMIT p_limit;
+END $fn$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_curriculum_revenue_share(),
+ becomuna_auth.propose_curriculum_revenue_share(uuid,text,uuid,uuid,uuid,integer,timestamptz),
+ becomuna_auth.decide_curriculum_revenue_share(uuid,text,uuid,uuid,text),
+ becomuna_auth.list_curriculum_revenue_shares(uuid,text,uuid,integer,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_curriculum_revenue_share(),
+ becomuna_auth.propose_curriculum_revenue_share(uuid,text,uuid,uuid,uuid,integer,timestamptz),
+ becomuna_auth.decide_curriculum_revenue_share(uuid,text,uuid,uuid,text),
+ becomuna_auth.list_curriculum_revenue_shares(uuid,text,uuid,integer,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+
+-- curriculum-payable-review-candidate.sql
+
+-- Partner settlement review uses the existing payable and immutable audit evidence.
+-- No provider transfer or paid-state writer is implied by approval.
+CREATE FUNCTION becomuna_auth.list_curriculum_supplier_payables(
+ p_session uuid,p_digest text,p_organization uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(payable_id uuid,order_id uuid,payment_id uuid,agreement_id uuid,
+ supplier_id uuid,distributor_id uuid,course_version_id uuid,title text,
+ currency text,amount numeric,state text,net_collected numeric,expected_amount numeric,
+ reconciliation_required boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+ IF NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_organization AND o.status='active')
+   OR NOT (becomuna_auth.actor_has_organization_permission(p_organization,'read_finance')
+    OR becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')) THEN
+  RAISE EXCEPTION 'supplier earnings not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 101 THEN RAISE EXCEPTION 'invalid page size' USING ERRCODE='check_violation'; END IF;
+ RETURN QUERY
+ SELECT pp.id,po.id,pay.id,pp.agreement_id,pp.payee_id,po.seller_organization_id,cv.id,cv.title,
+  pp.currency,pp.amount,pp.state,balance.net,round(balance.net*(da.terms->>'supplierShareBps')::integer/10000::numeric,c.minor_units),
+  (pp.amount IS DISTINCT FROM round(balance.net*(da.terms->>'supplierShareBps')::integer/10000::numeric,c.minor_units)
+    OR balance.net<0 OR balance.net>pl.unit_amount OR balance.positive_count=0
+    OR pay.state<>'settled' OR NOT EXISTS(SELECT 1 FROM payment_provider_events e
+      WHERE e.payment_id=pay.id AND e.provider=pay.provider AND e.provider_account=pay.provider_account
+       AND e.state='applied' AND e.verified_at IS NOT NULL)
+    OR EXISTS(SELECT 1 FROM refunds rf WHERE rf.payment_id=pay.id AND (rf.state='pending'
+      OR (rf.state='settled' AND rf.amount IS DISTINCT FROM
+       (SELECT coalesce(sum(x.amount),0) FROM payment_line_allocations x WHERE x.refund_id=rf.id))))
+    OR EXISTS(SELECT 1 FROM payment_line_allocations x
+      WHERE (x.invoice_line_id=il.id AND x.payment_id<>pay.id)
+         OR (x.payment_id=pay.id AND x.invoice_line_id<>il.id)))
+ FROM partner_payables pp JOIN payments pay ON pay.id=pp.payment_id AND pay.currency=pp.currency
+ JOIN invoices inv ON inv.id=pay.invoice_id AND inv.currency=pp.currency
+ JOIN invoice_lines il ON il.invoice_id=inv.id
+ JOIN financial_obligations fo ON fo.id=il.obligation_id
+ JOIN purchase_order_lines pl ON fo.reference='purchase-line:'||pl.id::text
+ JOIN purchase_orders po ON po.id=pl.order_id AND po.seller_organization_id=inv.issuer_id
+  AND po.buyer_organization_id=inv.payer_id AND po.currency=pp.currency
+ JOIN distribution_agreements da ON da.id=pl.curriculum_distribution_agreement_id
+ JOIN course_versions cv ON cv.id=pl.curriculum_course_version_id
+ JOIN revenue_share_agreements rsa ON rsa.id=pp.agreement_id
+ JOIN relationships rel ON rel.id=rsa.relationship_id
+ JOIN entity_refs src ON src.id=rel.source_id AND src.kind='organization' AND src.organization_id=pp.payee_id
+ JOIN entity_refs dst ON dst.id=rel.target_id AND dst.kind='organization' AND dst.organization_id=po.seller_organization_id
+ JOIN currencies c ON c.code=pp.currency
+ CROSS JOIN LATERAL (
+  SELECT coalesce(sum(CASE WHEN x.refund_id IS NULL THEN x.amount ELSE -x.amount END),0) net,
+    count(*) FILTER(WHERE x.refund_id IS NULL) positive_count
+  FROM payment_line_allocations x WHERE x.payment_id=pay.id AND x.invoice_line_id=il.id
+ ) balance
+ WHERE p_organization IN(pp.payee_id,po.seller_organization_id)
+  AND (p_after IS NULL OR pp.id>p_after)
+  AND po.state='completed' AND pl.quantity=1
+  AND pl.beneficiary_organization_id=po.buyer_organization_id
+  AND da.distributor_id=po.seller_organization_id AND da.curriculum_accepted_at<=po.created_at
+  AND da.terms @> jsonb_build_object('kind','curriculum_distribution_v1','supplierId',pp.payee_id,
+    'courseVersionId',cv.id,'revenueShareAgreementId',pp.agreement_id)
+  AND rsa.curriculum_decision='accepted'
+  AND rsa.terms->'supplierShareBps'=da.terms->'supplierShareBps'
+  AND fo.issuer_id=po.seller_organization_id AND fo.payer_organization_id=po.buyer_organization_id
+  AND il.price_id=pl.price_id AND il.amount=pl.unit_amount AND il.currency=po.currency
+  AND (SELECT count(*) FROM purchase_order_lines q WHERE q.order_id=po.id)=1
+  AND (SELECT count(*) FROM invoice_lines q WHERE q.invoice_id=inv.id)=1
+  AND EXISTS(SELECT 1 FROM purchase_fulfillments pf JOIN content_licenses cl ON cl.id=pf.content_license_id
+    WHERE pf.line_id=pl.id AND pf.state IN('active','refunded') AND cl.course_version_id=cv.id
+     AND cl.licensee_id=po.buyer_organization_id
+     AND cl.terms @> jsonb_build_object('kind','curriculum_distribution_v1','orderLineId',pl.id,
+       'distributionAgreementId',da.id,'acceptedTerms',da.terms))
+ ORDER BY pp.id LIMIT p_limit;
+END $fn$;
+
+CREATE FUNCTION becomuna_auth.review_curriculum_supplier_payable(
+ p_session uuid,p_digest text,p_organization uuid,p_order uuid,p_payment uuid,p_payable uuid,
+ p_action text,p_expected_amount numeric,p_request uuid
+) RETURNS TABLE(payable_id uuid,amount numeric,state text,review_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE actor_id uuid; scope_ref uuid; e record; pp partner_payables%ROWTYPE; prior audit_events%ROWTYPE;
+ request_data jsonb; old_data jsonb;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+ IF NOT becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')
+   OR NOT EXISTS(SELECT 1 FROM purchase_orders o WHERE o.id=p_order AND o.seller_organization_id=p_organization) THEN
+  RAISE EXCEPTION 'payable review not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_request IS NULL OR p_action IS NULL OR p_action NOT IN('approve','reconcile')
+   OR p_expected_amount IS NULL OR p_expected_amount<0
+   OR p_expected_amount::text IN('NaN','Infinity','-Infinity') THEN
+  RAISE EXCEPTION 'invalid payable review' USING ERRCODE='check_violation'; END IF;
+ scope_ref:=becomuna_auth.resolve_scope_ref(p_organization,'organization',p_organization);
+ request_data:=jsonb_build_object('orderId',p_order,'paymentId',p_payment,'payableId',p_payable,
+   'action',p_action,'expectedAmount',p_expected_amount);
+ PERFORM pg_advisory_xact_lock(hashtextextended('curriculum-payable-review/'||p_request::text,0));
+ SELECT * INTO prior FROM audit_events a WHERE a.id=p_request;
+ IF FOUND THEN
+  IF prior.actor_id IS DISTINCT FROM actor_id OR prior.scope_id IS DISTINCT FROM scope_ref
+    OR prior.object_type<>'partner_payable' OR prior.object_id IS DISTINCT FROM p_payable
+    OR prior.action<>'curriculum_payable.'||p_action
+    OR prior.details->'request' IS DISTINCT FROM request_data THEN
+   RAISE EXCEPTION 'payable review payload conflict' USING ERRCODE='unique_violation'; END IF;
+  RETURN QUERY SELECT p_payable,(prior.details->'result'->>'amount')::numeric,prior.details->'result'->>'state',prior.id;
+  RETURN;
+ END IF;
+ -- Same order -> invoice -> payment lock order as the refund and accrual commands.
+ SELECT * INTO STRICT e FROM becomuna_auth.curriculum_supplier_earnings(p_session,p_digest,p_order,p_payment);
+ SELECT * INTO pp FROM partner_payables q WHERE q.id=p_payable AND q.agreement_id=e.agreement_id
+   AND q.payment_id=p_payment AND q.payee_id=e.supplier_id AND q.currency=e.currency FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'payable review not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF (SELECT count(*) FROM partner_payables q WHERE q.agreement_id=e.agreement_id AND q.payment_id=p_payment AND q.payee_id=e.supplier_id)<>1
+    OR e.earned IS DISTINCT FROM p_expected_amount THEN
+  RAISE EXCEPTION 'payable amount or lineage changed; refresh review' USING ERRCODE='check_violation'; END IF;
+ old_data:=jsonb_build_object('amount',pp.amount,'state',pp.state);
+ IF p_action='approve' THEN
+  IF pp.state<>'pending' OR pp.amount IS DISTINCT FROM e.earned OR pp.amount<=0 THEN
+   RAISE EXCEPTION 'payable must be pending and reconciled before approval' USING ERRCODE='check_violation'; END IF;
+  UPDATE partner_payables SET state='approved' WHERE id=pp.id RETURNING * INTO pp;
+ ELSE
+  -- Explicit correction of an unpaid approval after a verified refund. A paid
+  -- payable needs a separate recovery/credit workflow; never erase settlement.
+  IF pp.state<>'approved' OR pp.amount<=e.earned THEN
+   RAISE EXCEPTION 'only an unpaid reduced approval can be reconciled' USING ERRCODE='check_violation'; END IF;
+  UPDATE partner_payables SET amount=e.earned,state=CASE WHEN e.earned=0 THEN 'cancelled' ELSE 'pending' END
+    WHERE id=pp.id RETURNING * INTO pp;
+ END IF;
+ INSERT INTO audit_events(id,actor_id,scope_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+ VALUES(p_request,actor_id,scope_ref,'curriculum_payable.'||p_action,'partner_payable',pp.id,clock_timestamp(),
+   jsonb_build_object('request',request_data,'previous',old_data,'result',jsonb_build_object('amount',pp.amount,'state',pp.state)),p_session);
+ RETURN QUERY SELECT pp.id,pp.amount,pp.state,p_request;
+END $fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.list_curriculum_supplier_payables(uuid,text,uuid,integer,uuid),
+ becomuna_auth.review_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid,uuid,text,numeric,uuid) FROM PUBLIC,becomuna_app;
+DO $curriculum_acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.list_curriculum_supplier_payables(uuid,text,uuid,integer,uuid),
+ becomuna_auth.review_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid,uuid,text,numeric,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $curriculum_acl$;
+
+
+-- curriculum-local-delivery-candidate.sql
+
+-- Separate commercial licensing from local instructional delivery; no new API.
+-- Ordinary offerings keep their existing operating-authorization contract.
+CREATE OR REPLACE FUNCTION becomuna_auth.deploy_offering(
+  p_session uuid, p_digest text, p_operation uuid, p_offering_version uuid, p_deployment uuid,
+  p_authorization uuid, p_name text, p_starts timestamptz, p_ends timestamptz
+) RETURNS TABLE (
+  deployment_id uuid, deployment_state text, offering_version_id uuid,
+  authorization_id uuid, authorization_state text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  version_row offering_versions%ROWTYPE;
+  offering_row offerings%ROWTYPE;
+  existing deployments%ROWTYPE;
+  auth_row operating_authorizations%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  IF btrim(p_name) = '' OR p_ends <= p_starts THEN
+    RAISE EXCEPTION 'deployment payload is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  -- Serialize against the existing commercial proposal's offering-version lock.
+  SELECT * INTO version_row FROM offering_versions WHERE id = p_offering_version FOR UPDATE;
+  SELECT * INTO offering_row FROM offerings WHERE id = version_row.offering_id;
+  IF version_row.state <> 'published' OR offering_row.status <> 'available' THEN
+    RAISE EXCEPTION 'offering is not published' USING ERRCODE = 'check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM distribution_agreements da
+      WHERE da.offering_version_id=p_offering_version AND da.curriculum_proposed_by IS NOT NULL
+        AND da.terms @> '{"kind":"curriculum_distribution_v1"}') THEN
+    RAISE EXCEPTION 'curriculum license offering cannot be deployed as a delivery offering'
+      USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO auth_row FROM operating_authorizations WHERE id = p_authorization FOR UPDATE;
+  IF auth_row.id IS NULL OR auth_row.operation_id <> p_operation
+     OR auth_row.state <> 'approved' OR auth_row.kind NOT IN ('program', 'institutional')
+     OR auth_row.valid_from > now()
+     OR (auth_row.valid_to IS NOT NULL AND auth_row.valid_to <= now()) THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF auth_row.qualification_decision_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM qualification_decisions decision
+    WHERE decision.id = auth_row.qualification_decision_id
+      AND decision.is_current AND decision.decision = 'approved'
+      AND (decision.valid_to IS NULL OR decision.valid_to > now())
+  ) THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM deployments WHERE id = p_deployment;
+  IF NOT FOUND THEN
+    IF auth_row.deployment_id IS NOT NULL THEN
+      RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+    END IF;
+    INSERT INTO deployments (id, operation_id, offering_version_id, name, state, starts_at, ends_at)
+    VALUES (p_deployment, p_operation, p_offering_version, p_name, 'active', p_starts, p_ends);
+    UPDATE operating_authorizations SET deployment_id = p_deployment WHERE id = auth_row.id;
+  ELSIF existing.operation_id <> p_operation OR existing.offering_version_id <> p_offering_version
+     OR existing.name <> p_name OR existing.state <> 'active'
+     OR existing.starts_at IS DISTINCT FROM p_starts OR existing.ends_at IS DISTINCT FROM p_ends
+     OR auth_row.deployment_id IS DISTINCT FROM p_deployment THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  RETURN QUERY
+  SELECT p_deployment, 'active'::text, p_offering_version, p_authorization, 'approved'::text;
+END $$;
+
+
+-- Proposed exact activation grants: apply only with the coordinated migration.
+-- The runtime login receives authority through SET LOCAL ROLE becomuna_app.
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_curriculum_marketplace(uuid,text,uuid,text,integer,uuid),
+  becomuna_auth.list_acquired_curriculum(uuid,text,uuid,integer,uuid),
+  becomuna_auth.list_managed_curriculum_listings(uuid,text,uuid,integer,uuid),
+  becomuna_auth.grant_curriculum_distribution_right(uuid,text,uuid,uuid,uuid,uuid,timestamptz),
+  becomuna_auth.revoke_curriculum_distribution_right(uuid,text,uuid,uuid),
+  becomuna_auth.propose_curriculum_distribution(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,timestamptz,timestamptz,uuid),
+  becomuna_auth.accept_curriculum_distribution(uuid,text,uuid),
+  becomuna_auth.withdraw_curriculum_listing(uuid,text,uuid,uuid),
+  becomuna_auth.submit_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid),
+  becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid),
+  becomuna_auth.accrue_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid),
+  becomuna_auth.list_curriculum_supplier_payables(uuid,text,uuid,integer,uuid),
+  becomuna_auth.review_curriculum_supplier_payable(uuid,text,uuid,uuid,uuid,uuid,text,numeric,uuid),
+  becomuna_auth.propose_curriculum_revenue_share(uuid,text,uuid,uuid,uuid,integer,timestamptz),
+  becomuna_auth.decide_curriculum_revenue_share(uuid,text,uuid,uuid,text),
+  becomuna_auth.list_curriculum_revenue_shares(uuid,text,uuid,integer,uuid),
+  becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]),
+  becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz),
+  becomuna_auth.retire_offering_price(uuid,text,uuid,uuid,uuid,timestamptz),
+  becomuna_auth.list_offering_prices(uuid,text,uuid,uuid,integer,uuid)
+  TO becomuna_app;
+
+-- forward/0072-staff-invitation-withdrawal.sql
+-- Bind native invitations to their exact role assignments and withdraw both atomically.
+-- Legacy rows remain unbound: their original assignment cannot be established safely.
+ALTER TABLE public.native_access_invitations
+  ADD COLUMN IF NOT EXISTS role_assignment_id uuid,
+  ADD COLUMN IF NOT EXISTS withdrawn_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.native_access_invitations'::regclass
+      AND conname = 'native_access_invitations_role_assignment_person_fkey'
+  ) THEN
+    ALTER TABLE public.native_access_invitations
+      ADD CONSTRAINT native_access_invitations_role_assignment_person_fkey
+      FOREIGN KEY (role_assignment_id, person_id)
+      REFERENCES public.role_assignments(id, person_id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.native_access_invitations'::regclass
+      AND conname = 'native_access_invitations_withdrawal'
+  ) THEN
+    ALTER TABLE public.native_access_invitations
+      ADD CONSTRAINT native_access_invitations_withdrawal
+      CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at);
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS ix_native_access_invitations_role_assignment_id
+  ON public.native_access_invitations(role_assignment_id);
+
+COMMENT ON COLUMN public.native_access_invitations.role_assignment_id IS
+  'Exact role assignment issued with the invitation; NULL only for unverifiable legacy invitations';
+COMMENT ON COLUMN public.native_access_invitations.withdrawn_at IS
+  'Explicit manager withdrawal time; revoked_at alone also records superseded invitations';
+
+DROP FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, text, text, timestamptz);
+
+CREATE FUNCTION becomuna_auth.issue_native_access_invitation(
+  p_session uuid,
+  p_digest text,
+  p_invitation uuid,
+  p_assignment uuid,
+  p_organization uuid,
+  p_person uuid,
+  p_email text,
+  p_token_digest text,
+  p_expires_at timestamptz
+) RETURNS TABLE (
+  invitation_id uuid,
+  account_id uuid,
+  person_id uuid,
+  email text,
+  expires_at timestamptz
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  target_account accounts%ROWTYPE;
+  existing native_access_invitations%ROWTYPE;
+  normalized text;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  normalized := lower(btrim(p_email));
+  IF p_invitation IS NULL OR p_assignment IS NULL OR p_organization IS NULL OR p_person IS NULL
+     OR normalized = '' OR length(normalized) > 320
+     OR p_token_digest IS NULL OR length(p_token_digest) <> 64
+     OR p_expires_at <= clock_timestamp() OR p_expires_at > clock_timestamp() + interval '30 days' THEN
+    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='check_violation';
+  END IF;
+  SELECT a.* INTO target_account
+    FROM accounts a
+    JOIN account_person_grants g ON g.account_id = a.id
+   WHERE g.person_id = p_person AND g.grant_kind = 'self' AND g.revoked_at IS NULL
+   ORDER BY g.valid_from DESC
+   LIMIT 1
+   FOR UPDATE OF a;
+  IF target_account.id IS NULL THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.id = p_assignment
+      AND ra.person_id = p_person
+      AND ra.revoked_at IS NULL
+      AND (ra.valid_from <= now() OR ra.valid_from = 'infinity'::timestamptz)
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM person_contacts c
+    WHERE c.person_id = p_person AND c.kind = 'email' AND lower(btrim(c.value)) = normalized
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM native_access_invitations WHERE id = p_invitation FOR UPDATE;
+  IF FOUND THEN
+    IF existing.account_id IS DISTINCT FROM target_account.id
+       OR existing.role_assignment_id IS DISTINCT FROM p_assignment
+       OR existing.organization_id IS DISTINCT FROM p_organization
+       OR existing.person_id IS DISTINCT FROM p_person
+       OR existing.email IS DISTINCT FROM normalized
+       OR existing.token_digest IS DISTINCT FROM p_token_digest
+       OR existing.expires_at IS DISTINCT FROM p_expires_at
+       OR existing.accepted_at IS NOT NULL OR existing.revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'invitation conflict' USING ERRCODE='unique_violation';
+    END IF;
+    invitation_id := existing.id;
+    account_id := existing.account_id;
+    person_id := existing.person_id;
+    email := existing.email;
+    expires_at := existing.expires_at;
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM native_access_credentials WHERE native_access_credentials.account_id = target_account.id) THEN
+    RAISE EXCEPTION 'account already has native access' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE native_access_invitations SET revoked_at = clock_timestamp()
+   WHERE native_access_invitations.account_id = target_account.id
+     AND accepted_at IS NULL AND revoked_at IS NULL;
+  INSERT INTO native_access_invitations(
+    id, account_id, person_id, organization_id, role_assignment_id, email,
+    token_digest, expires_at, created_by_person_id
+  ) VALUES (
+    p_invitation, target_account.id, p_person, p_organization, p_assignment,
+    normalized, p_token_digest, p_expires_at, actor_id
+  );
+  invitation_id := p_invitation;
+  account_id := target_account.id;
+  person_id := p_person;
+  email := normalized;
+  expires_at := p_expires_at;
+  RETURN NEXT;
+END $$;
+
+-- Withdraw a pending native access invitation and its exact role assignment atomically.
+-- Reuse the existing records and manager scope; no new invitation or grant model.
+CREATE OR REPLACE FUNCTION becomuna_auth.withdraw_native_access_invitation(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_invitation uuid,
+  p_assignment uuid
+) RETURNS TABLE (
+  invitation_id uuid,
+  assignment_id uuid,
+  state text,
+  withdrawn_at timestamptz
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  invitation_row native_access_invitations%ROWTYPE;
+  assignment_row role_assignments%ROWTYPE;
+  effective_withdrawal timestamptz;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_organization IS NULL OR p_invitation IS NULL OR p_assignment IS NULL THEN
+    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+
+  SELECT * INTO assignment_row
+    FROM role_assignments
+   WHERE id = p_assignment
+   FOR UPDATE;
+  IF NOT FOUND
+     OR becomuna_auth.organization_of_ref(assignment_row.scope_id) IS DISTINCT FROM p_organization
+     OR NOT becomuna_auth.actor_covers(assignment_row.scope_id, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  SELECT * INTO invitation_row
+    FROM native_access_invitations
+   WHERE id = p_invitation
+   FOR UPDATE;
+  IF NOT FOUND
+     OR invitation_row.organization_id IS DISTINCT FROM p_organization
+     OR invitation_row.person_id IS DISTINCT FROM assignment_row.person_id
+     OR invitation_row.role_assignment_id IS DISTINCT FROM p_assignment THEN
+    RAISE EXCEPTION 'invitation access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  -- Acceptance is terminal. A role-only revocation may be completed here so it
+  -- cannot leave a pending native invitation redeemable.
+  IF invitation_row.accepted_at IS NOT NULL
+     OR assignment_row.valid_from IS DISTINCT FROM 'infinity'::timestamptz THEN
+    RAISE EXCEPTION 'invitation is not pending' USING ERRCODE = 'check_violation';
+  END IF;
+  IF (invitation_row.revoked_at IS NOT NULL AND invitation_row.withdrawn_at IS NULL)
+     OR (invitation_row.withdrawn_at IS NOT NULL AND assignment_row.revoked_at IS NULL) THEN
+    RAISE EXCEPTION 'invitation withdrawal is inconsistent' USING ERRCODE = 'check_violation';
+  END IF;
+
+  effective_withdrawal := COALESCE(invitation_row.withdrawn_at, clock_timestamp());
+  IF invitation_row.withdrawn_at IS NULL THEN
+    UPDATE native_access_invitations
+       SET revoked_at = effective_withdrawal,
+           withdrawn_at = effective_withdrawal
+     WHERE id = invitation_row.id;
+  END IF;
+  IF assignment_row.revoked_at IS NULL THEN
+    UPDATE role_assignments
+       SET revoked_at = effective_withdrawal
+     WHERE id = assignment_row.id;
+  END IF;
+
+  invitation_id := invitation_row.id;
+  assignment_id := assignment_row.id;
+  state := 'withdrawn';
+  withdrawn_at := effective_withdrawal;
+  RETURN NEXT;
+END;
+$$;
+
+-- Scoped reload projection for pending, accepted, withdrawn, superseded and expired history.
+-- Unbound legacy rows are excluded because their exact readable scope cannot be established.
+CREATE OR REPLACE FUNCTION becomuna_auth.list_staff_invitations(
+  p_organization uuid,
+  p_limit integer,
+  p_after uuid
+) RETURNS TABLE (
+  invitation_id uuid,
+  assignment_id uuid,
+  person_id uuid,
+  given_name text,
+  family_name text,
+  email text,
+  role_code text,
+  scope_kind text,
+  scope_id uuid,
+  state text,
+  created_at timestamptz,
+  expires_at timestamptz,
+  accepted_at timestamptz,
+  withdrawn_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  RETURN QUERY
+  SELECT i.id, ra.id, person.id, person.given_name, person.family_name, i.email,
+         role_row.code, scope.kind,
+         COALESCE(scope.organization_id, scope.operation_id, scope.site_id, scope.network_id, scope.class_id),
+         CASE
+           WHEN i.accepted_at IS NOT NULL THEN 'accepted'
+           WHEN i.withdrawn_at IS NOT NULL THEN 'withdrawn'
+           WHEN i.revoked_at IS NOT NULL THEN 'superseded'
+           WHEN ra.valid_from IS DISTINCT FROM 'infinity'::timestamptz THEN 'accepted'
+           WHEN i.expires_at <= clock_timestamp() THEN 'expired'
+           ELSE 'invited'
+         END,
+         i.created_at, i.expires_at, i.accepted_at, i.withdrawn_at
+    FROM native_access_invitations i
+    JOIN role_assignments ra
+      ON ra.id = i.role_assignment_id AND ra.person_id = i.person_id
+    JOIN persons person ON person.id = i.person_id
+    JOIN roles role_row ON role_row.id = ra.role_id
+    JOIN entity_refs scope ON scope.id = ra.scope_id
+   WHERE i.organization_id = p_organization
+     AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+     AND becomuna_auth.actor_reads_scope(ra.scope_id)
+     AND (p_after IS NULL OR i.id > p_after)
+   ORDER BY i.id
+   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, uuid, text, text, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.withdraw_native_access_invitation(uuid, text, uuid, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.list_staff_invitations(uuid, integer, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, uuid, text, text, timestamptz) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.withdraw_native_access_invitation(uuid, text, uuid, uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_staff_invitations(uuid, integer, uuid) TO becomuna_app;
+
+-- forward/0073-personal-calendar-operations.sql
+-- Person-owned calendars and invitations reuse the canonical scheduling records.
+-- Existing institutional calendars and non-RSVP participants retain null ownership/response fields.
+ALTER TABLE public.calendars ADD COLUMN IF NOT EXISTS owner_person_id uuid REFERENCES public.persons(id);
+CREATE UNIQUE INDEX IF NOT EXISTS calendars_personal_operation_owner_key
+  ON public.calendars(operation_id,owner_person_id) WHERE owner_person_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_calendars_owner_person_id ON public.calendars(owner_person_id);
+
+ALTER TABLE public.calendar_participants ADD COLUMN IF NOT EXISTS response_state text;
+ALTER TABLE public.calendar_participants ADD COLUMN IF NOT EXISTS responded_at timestamptz;
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.calendar_participants'::regclass AND conname='calendar_participants_response_allowed') THEN
+    ALTER TABLE public.calendar_participants ADD CONSTRAINT calendar_participants_response_allowed
+      CHECK(response_state IS NULL OR response_state IN ('invited','accepted','declined','tentative'));
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.calendar_participants'::regclass AND conname='calendar_participants_response_timestamp') THEN
+    ALTER TABLE public.calendar_participants ADD CONSTRAINT calendar_participants_response_timestamp
+      CHECK((response_state IS NULL OR response_state='invited')=(responded_at IS NULL));
+  END IF;
+END $$;
+
+-- Existing operation profiles, active operation roles and current Class
+-- participation establish a shared personal-scheduling context without
+-- requiring a duplicate learner record.
+CREATE FUNCTION becomuna_auth.personal_calendar_operation_person(p_operation uuid,p_person uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM public.persons WHERE id=p_person AND status='active') AND (
+    EXISTS(SELECT 1 FROM public.person_operation_profiles profile
+      WHERE profile.operation_id=p_operation AND profile.person_id=p_person) OR
+    EXISTS(SELECT 1 FROM public.role_assignments assignment
+      JOIN public.entity_refs scope ON scope.id=assignment.scope_id
+      WHERE assignment.person_id=p_person AND scope.operation_id=p_operation
+        AND assignment.revoked_at IS NULL AND assignment.valid_from<=now()
+        AND (assignment.valid_to IS NULL OR assignment.valid_to>now())) OR
+    EXISTS(SELECT 1 FROM public.class_enrollments enrollment
+      WHERE enrollment.operation_id=p_operation AND enrollment.person_id=p_person
+        AND enrollment.state IN ('active','pending') AND enrollment.starts_at<=now()
+        AND (enrollment.ends_at IS NULL OR enrollment.ends_at>now()))
+  )
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.personal_calendar_operation_person(uuid,uuid) FROM PUBLIC,becomuna_app;
+
+-- A personal event is visible only to its participants. Organizers see every
+-- participant; invitees see the organizer and themselves, never other invitees.
+CREATE FUNCTION becomuna_auth.my_calendar_event(p_event uuid)
+RETURNS TABLE(
+  event_id uuid,calendar_id uuid,title text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,
+  starts_at timestamptz,ends_at timestamptz,timezone text,
+  organizer_person_id uuid,participants jsonb
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT e.id,c.id,e.title,e.state,o.id,o.name,op.id,e.starts_at,e.ends_at,c.timezone,
+         c.owner_person_id,
+         (SELECT jsonb_agg(jsonb_build_object(
+            'id',cp.id,'personId',cp.person_id,'personName',coalesce(
+              profile.display_name,btrim(person.given_name || ' ' || person.family_name)
+            ),
+            'role',cp.role,'responseState',cp.response_state,'respondedAt',cp.responded_at
+          ) ORDER BY cp.role DESC,coalesce(
+            profile.display_name,btrim(person.given_name || ' ' || person.family_name)
+          ),cp.id)
+          FROM public.calendar_participants cp
+          JOIN public.persons person ON person.id=cp.person_id
+          LEFT JOIN public.person_operation_profiles profile
+            ON profile.person_id=cp.person_id AND profile.operation_id=op.id
+          WHERE cp.event_id=e.id
+            AND (c.owner_person_id=becomuna_auth.actor()
+              OR cp.person_id=becomuna_auth.actor()
+              OR cp.person_id=c.owner_person_id))
+  FROM public.calendar_events e
+  JOIN public.calendars c ON c.id=e.calendar_id
+  JOIN public.operations op ON op.id=c.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE e.id=p_event AND c.owner_person_id IS NOT NULL
+    AND EXISTS(SELECT 1 FROM public.calendar_participants own
+      WHERE own.event_id=e.id AND own.person_id=becomuna_auth.actor())
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_calendar_event(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_calendar_event(uuid) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.create_my_calendar_event(
+  p_session uuid,p_digest text,p_operation uuid,p_event uuid,
+  p_title text,p_starts timestamptz,p_ends timestamptz,p_timezone text,
+  p_invitees uuid[]
+) RETURNS TABLE(
+  event_id uuid,calendar_id uuid,title text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,
+  starts_at timestamptz,ends_at timestamptz,timezone text,
+  organizer_person_id uuid,participants jsonb
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  calendar_id uuid;
+  existing_event public.calendar_events%ROWTYPE;
+  expected_invitees uuid[];
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF p_event IS NULL OR p_title IS NULL OR btrim(p_title)='' OR length(p_title)>200
+    OR p_starts IS NULL OR p_ends IS NULL OR p_ends<=p_starts
+    OR p_ends-p_starts>interval '366 days'
+    OR p_timezone IS NULL OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=p_timezone)
+    OR cardinality(coalesce(p_invitees,'{}'::uuid[]))>25 OR actor_id=ANY(coalesce(p_invitees,'{}'::uuid[]))
+    OR (SELECT count(DISTINCT invitee) FROM unnest(coalesce(p_invitees,'{}'::uuid[])) invitee)<>cardinality(coalesce(p_invitees,'{}'::uuid[])) THEN
+    RAISE EXCEPTION 'invalid personal calendar event' USING ERRCODE='23514';
+  END IF;
+  PERFORM 1 FROM public.operations WHERE id=p_operation AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'operation not found' USING ERRCODE='02000'; END IF;
+  IF NOT becomuna_auth.personal_calendar_operation_person(p_operation,actor_id) THEN
+    RAISE EXCEPTION 'personal calendar organizer not found' USING ERRCODE='42501';
+  END IF;
+  IF EXISTS(
+    SELECT 1
+    FROM unnest(coalesce(p_invitees,'{}'::uuid[])) requested(person_id)
+    WHERE NOT becomuna_auth.personal_calendar_operation_person(
+      p_operation,requested.person_id
+    )
+  ) THEN
+    RAISE EXCEPTION 'personal calendar invitee not found' USING ERRCODE='02000';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(173,hashtext(p_event::text));
+  SELECT e.* INTO existing_event FROM public.calendar_events e WHERE e.id=p_event FOR UPDATE;
+  SELECT array_agg(invitee ORDER BY invitee) INTO expected_invitees
+    FROM unnest(coalesce(p_invitees,'{}'::uuid[])) invitee;
+  expected_invitees:=coalesce(expected_invitees,'{}'::uuid[]);
+
+  IF existing_event.id IS NOT NULL THEN
+    SELECT c.id INTO calendar_id FROM public.calendars c
+      WHERE c.id=existing_event.calendar_id AND c.owner_person_id=actor_id AND c.operation_id=p_operation;
+    IF calendar_id IS NULL OR existing_event.title<>btrim(p_title)
+      OR existing_event.starts_at<>p_starts OR existing_event.ends_at<>p_ends
+      OR existing_event.state<>'scheduled' OR existing_event.kind<>'other'
+      OR (SELECT c.timezone FROM public.calendars c WHERE c.id=calendar_id)<>p_timezone
+      OR NOT EXISTS(SELECT 1 FROM public.calendar_participants cp
+        WHERE cp.event_id=p_event AND cp.person_id=actor_id AND cp.role='organizer'
+          AND cp.response_state='accepted')
+      OR (SELECT count(*) FROM public.calendar_participants cp WHERE cp.event_id=p_event)
+        <>cardinality(coalesce(p_invitees,'{}'::uuid[]))+1
+      OR coalesce((SELECT array_agg(cp.person_id ORDER BY cp.person_id)
+        FROM public.calendar_participants cp WHERE cp.event_id=p_event AND cp.role='invitee'),'{}'::uuid[])
+        <>expected_invitees THEN
+      RAISE EXCEPTION 'personal calendar event idempotency conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN QUERY SELECT * FROM becomuna_auth.my_calendar_event(p_event);
+    RETURN;
+  END IF;
+
+  calendar_id:=md5('personal-calendar:'||p_operation::text||':'||actor_id::text)::uuid;
+  INSERT INTO public.calendars(id,operation_id,name,timezone,owner_person_id)
+  VALUES(calendar_id,p_operation,'Personal calendar',p_timezone,actor_id)
+  ON CONFLICT DO NOTHING;
+  SELECT c.id INTO calendar_id FROM public.calendars c
+    WHERE c.operation_id=p_operation AND c.owner_person_id=actor_id;
+  IF calendar_id IS NULL THEN
+    RAISE EXCEPTION 'personal calendar conflict' USING ERRCODE='23505';
+  END IF;
+  IF (SELECT c.timezone FROM public.calendars c WHERE c.id=calendar_id)<>p_timezone THEN
+    RAISE EXCEPTION 'personal calendar timezone is fixed' USING ERRCODE='23514';
+  END IF;
+
+  INSERT INTO public.calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+  VALUES(p_event,calendar_id,btrim(p_title),'other',p_starts,p_ends,'scheduled');
+  INSERT INTO public.calendar_participants(id,event_id,person_id,role,response_state,responded_at)
+  VALUES(md5('personal-calendar-participant:'||p_event::text||':'||actor_id::text)::uuid,
+    p_event,actor_id,'organizer','accepted',clock_timestamp());
+  INSERT INTO public.calendar_participants(id,event_id,person_id,role,response_state)
+  SELECT md5('personal-calendar-participant:'||p_event::text||':'||invitee::text)::uuid,
+    p_event,invitee,'invitee','invited'
+  FROM unnest(coalesce(p_invitees,'{}'::uuid[])) invitee;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(md5('personal-calendar-created:'||p_event::text)::uuid,actor_id,p_session,
+    'personal_calendar.event_created','calendar_event',p_event,clock_timestamp(),
+    jsonb_build_object('operationId',p_operation,'inviteePersonIds',expected_invitees));
+  RETURN QUERY SELECT * FROM becomuna_auth.my_calendar_event(p_event);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.create_my_calendar_event(uuid,text,uuid,uuid,text,timestamptz,timestamptz,text,uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_my_calendar_event(uuid,text,uuid,uuid,text,timestamptz,timestamptz,text,uuid[]) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.respond_my_calendar_invitation(
+  p_session uuid,p_digest text,p_event uuid,p_response text
+) RETURNS TABLE(
+  event_id uuid,calendar_id uuid,title text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,
+  starts_at timestamptz,ends_at timestamptz,timezone text,
+  organizer_person_id uuid,participants jsonb
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  event_record public.calendar_events%ROWTYPE;
+  participant_record public.calendar_participants%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_response IS NULL OR p_response NOT IN ('accepted','declined','tentative') THEN
+    RAISE EXCEPTION 'invalid calendar response' USING ERRCODE='23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(173,hashtext(p_event::text));
+  SELECT e.* INTO event_record FROM public.calendar_events e
+    JOIN public.calendars c ON c.id=e.calendar_id
+    WHERE e.id=p_event AND c.owner_person_id IS NOT NULL FOR UPDATE;
+  IF event_record.id IS NULL THEN RAISE EXCEPTION 'personal calendar event not found' USING ERRCODE='02000'; END IF;
+  SELECT cp.* INTO participant_record FROM public.calendar_participants cp
+    WHERE cp.event_id=p_event AND cp.person_id=actor_id AND cp.role='invitee' FOR UPDATE;
+  IF participant_record.id IS NULL THEN RAISE EXCEPTION 'calendar invitation not found' USING ERRCODE='42501'; END IF;
+  IF event_record.state<>'scheduled' OR event_record.ends_at<=clock_timestamp() THEN
+    RAISE EXCEPTION 'calendar invitation is closed' USING ERRCODE='23514';
+  END IF;
+  IF participant_record.response_state IS DISTINCT FROM p_response THEN
+    UPDATE public.calendar_participants
+      SET response_state=p_response,responded_at=clock_timestamp() WHERE id=participant_record.id;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),actor_id,p_session,'personal_calendar.invitation_responded',
+      'calendar_event',p_event,clock_timestamp(),jsonb_build_object('response',p_response));
+  END IF;
+  RETURN QUERY SELECT * FROM becomuna_auth.my_calendar_event(p_event);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.respond_my_calendar_invitation(uuid,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.respond_my_calendar_invitation(uuid,text,uuid,text) TO becomuna_app;
+
+-- Preserve existing learning/tutoring/community projections while adding stable
+-- source identity and the current viewer's personal invitation state.
+DROP FUNCTION becomuna_auth.my_calendar_range(timestamptz,timestamptz,integer,uuid);
+CREATE FUNCTION becomuna_auth.my_calendar_range(
+  p_start timestamptz,p_end timestamptz,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL::uuid
+) RETURNS TABLE(
+  event_id uuid,source_id uuid,calendar_id uuid,title text,source_kind text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,starts_at timestamptz,
+  ends_at timestamptz,timezone text,organizer_person_id uuid,participant_id uuid,
+  response_state text,responded_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT e.id,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN e.id
+           WHEN e.kind='community_event' THEN (SELECT i.id FROM public.interest_events i WHERE i.event_id=e.id)
+           WHEN e.kind='tutoring' THEN (SELECT sg.id FROM public.study_group_sessions sg WHERE sg.event_id=e.id)
+           ELSE (SELECT s.id FROM public.class_sessions s WHERE s.event_id=e.id) END,
+         c.id,e.title,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN 'personal'
+           WHEN e.kind='community_event' THEN 'event' ELSE 'learning' END,
+         e.state,o.id,o.name,op.id,e.starts_at,e.ends_at,c.timezone,c.owner_person_id,
+         (SELECT cp.id FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.response_state FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.responded_at FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1)
+  FROM public.calendar_events e
+  JOIN public.calendars c ON c.id=e.calendar_id
+  JOIN public.operations op ON op.id=c.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+    AND (p_after IS NULL OR e.id>p_after)
+    AND (
+      (c.owner_person_id IS NULL AND e.kind<>'community_event' AND EXISTS(
+        SELECT 1 FROM public.class_sessions s
+        JOIN public.class_enrollments ce ON ce.class_id=s.class_id
+        WHERE s.event_id=e.id AND ce.person_id=becomuna_auth.actor()
+          AND ce.operation_id=op.id AND ce.starts_at<=e.starts_at
+          AND (ce.ends_at IS NULL OR e.starts_at<ce.ends_at)
+          AND ((ce.state IN ('active','pending') AND ce.starts_at<=now()
+              AND (ce.ends_at IS NULL OR ce.ends_at>now()))
+            OR (ce.state IN ('completed','withdrawn','transferred')
+              AND ce.ends_at IS NOT NULL AND e.ends_at<=now())))) OR
+      (c.owner_person_id IS NULL AND e.kind='tutoring' AND op.status='active' AND EXISTS(
+        SELECT 1 FROM public.study_group_sessions sg_session
+        JOIN public.study_groups sg ON sg.id=sg_session.group_id
+        JOIN public.classes cls ON cls.id=sg.class_id
+        JOIN public.deployments dep ON dep.id=cls.deployment_id
+        WHERE sg_session.event_id=e.id AND dep.operation_id=op.id
+          AND sg.state='active'
+          AND (
+            EXISTS(
+              SELECT 1 FROM public.study_group_members m
+              JOIN public.class_enrollments ce ON ce.id=m.class_enrollment_id
+              JOIN public.enrollments en ON en.id=ce.enrollment_id
+              WHERE m.group_id=sg.id AND m.class_id=cls.id AND m.state='active'
+                AND ce.class_id=cls.id AND ce.operation_id=op.id
+                AND ce.person_id=becomuna_auth.actor() AND ce.state='active'
+                AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+                AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+                AND en.state='active' AND en.starts_at<=now() AND (en.ends_at IS NULL OR en.ends_at>now())
+                AND becomuna_auth.study_group_participation_allowed(sg.id,ce.id)
+            ) OR (
+              becomuna_auth.has_role_permission(op.id,dep.id,cls.id,'manage_delivery')
+              AND EXISTS(
+                SELECT 1 FROM public.class_staff_assignments a
+                WHERE a.class_id=cls.id AND a.person_id=becomuna_auth.actor()
+                  AND a.role IN ('teacher','instructor','facilitator')
+                  AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())
+              )
+            )
+          ))) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.interest_events i
+        JOIN public.interest_event_registrations r ON r.event_id=i.id
+        JOIN public.prospects p ON p.id=r.prospect_id
+        WHERE i.event_id=e.id AND p.person_id=becomuna_auth.actor()
+          AND p.owner_id=o.id AND r.state IN ('registered','attended','no_show'))) OR
+      (c.owner_person_id IS NOT NULL AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor()))
+    )
+  ORDER BY e.id
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_calendar_range(timestamptz,timestamptz,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_calendar_range(timestamptz,timestamptz,integer,uuid) TO becomuna_app;
+
+-- forward/0074-ai-job-execution-durability.sql
+-- Durable typed generation runs, attempts, routing and native artifact lineage.
+-- Structural statements support fresh compiled schemas and historical upgrades.
+-- Frozen 0066/0067 artifacts are unchanged; compatible legacy guards live here.
+
+ALTER TABLE public.provider_connections ADD COLUMN IF NOT EXISTS generation_policy_revision text;
+ALTER TABLE public.provider_connections ADD COLUMN IF NOT EXISTS generation_concurrency_limit integer;
+ALTER TABLE public.provider_connections ADD COLUMN IF NOT EXISTS generation_interactive_reserved integer;
+ALTER TABLE public.provider_connections ADD COLUMN IF NOT EXISTS generation_backlog_limit integer;
+
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.provider_connections'::regclass AND conname='provider_connections_id_owner_id_key') THEN
+    ALTER TABLE public.provider_connections ADD CONSTRAINT provider_connections_id_owner_id_key UNIQUE(id,owner_id);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.provider_connections'::regclass AND conname='provider_connections_generation_policy_format') THEN
+    ALTER TABLE public.provider_connections ADD CONSTRAINT provider_connections_generation_policy_format
+      CHECK(generation_policy_revision IS NULL OR generation_policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$');
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.provider_connections'::regclass AND conname='provider_connections_generation_limits') THEN
+    ALTER TABLE public.provider_connections ADD CONSTRAINT provider_connections_generation_limits
+      CHECK(num_nonnulls(generation_policy_revision,generation_concurrency_limit,generation_interactive_reserved,generation_backlog_limit) IN (0,4)
+        AND (generation_concurrency_limit IS NULL OR (generation_concurrency_limit BETWEEN 1 AND 10000
+          AND generation_interactive_reserved BETWEEN 0 AND generation_concurrency_limit
+          AND generation_backlog_limit BETWEEN 1 AND 1000000)));
+  END IF;
+END $$;
+
+ALTER TABLE public.provider_connections DROP CONSTRAINT IF EXISTS provider_connections_provider_check;
+ALTER TABLE public.provider_connections ADD CONSTRAINT provider_connections_provider_check
+  CHECK(provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native','gloo','openai'));
+
+CREATE TABLE IF NOT EXISTS public.generation_runs (
+  id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  actor_id uuid NOT NULL REFERENCES public.persons(id),
+  parent_run_id uuid REFERENCES public.generation_runs(id),
+  contract_kind text NOT NULL,
+  job_type text,
+  job_version text,
+  input_digest text,
+  contract_digest text,
+  authorization_digest text,
+  policy_revision text,
+  output_profile text,
+  maximum_output_tokens integer,
+  minimum_context_characters integer,
+  organization_concurrency_limit integer,
+  organization_backlog_limit integer,
+  execution_mode text NOT NULL,
+  lane text NOT NULL,
+  priority integer NOT NULL DEFAULT 0,
+  ready_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  deadline_at timestamptz,
+  maximum_attempts integer NOT NULL DEFAULT 1,
+  work_state text NOT NULL DEFAULT 'queued'::text,
+  revision integer NOT NULL DEFAULT 0,
+  lease_owner text,
+  lease_generation bigint NOT NULL DEFAULT 0,
+  lease_expires_at timestamptz,
+  cancellation_requested_at timestamptz,
+  cancellation_requested_by uuid REFERENCES public.persons(id),
+  cancellation_reason text,
+  cancelled_at timestamptz,
+  output_digest text,
+  artifact_asset_id uuid REFERENCES public.assets(id),
+  artifact_attached_at timestamptz,
+  accepted_at timestamptz,
+  finished_at timestamptz,
+  disposition_code text,
+  CONSTRAINT generation_runs_pkey PRIMARY KEY(id),
+  CONSTRAINT generation_runs_id_organization_id_key UNIQUE(id,organization_id),
+  CONSTRAINT generation_runs_contract_kind_allowed CHECK(contract_kind IN ('typed','legacy_fixture')),
+  CONSTRAINT generation_runs_typed_contract_complete CHECK((contract_kind='typed' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=11) OR (contract_kind='legacy_fixture' AND num_nonnulls(job_type,job_version,input_digest,contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,minimum_context_characters,organization_concurrency_limit,organization_backlog_limit)=0)),
+  CONSTRAINT generation_runs_job_type_format CHECK(job_type IS NULL OR job_type ~ '^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$'),
+  CONSTRAINT generation_runs_job_version_format CHECK(job_version IS NULL OR job_version ~ '^v[1-9][0-9]*$'),
+  CONSTRAINT generation_runs_input_digest_format CHECK(input_digest IS NULL OR input_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT generation_runs_contract_digest_format CHECK(contract_digest IS NULL OR contract_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT generation_runs_authorization_digest_format CHECK(authorization_digest IS NULL OR authorization_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT generation_runs_policy_revision_format CHECK(policy_revision IS NULL OR policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT generation_runs_output_profile_allowed CHECK(output_profile IS NULL OR output_profile IN ('knowledge/v1','instruction-spec/v1')),
+  CONSTRAINT generation_runs_typed_limits CHECK((maximum_output_tokens IS NULL OR maximum_output_tokens BETWEEN 1 AND 1000000) AND (minimum_context_characters IS NULL OR minimum_context_characters BETWEEN 1 AND 100000000) AND (organization_concurrency_limit IS NULL OR organization_concurrency_limit BETWEEN 1 AND 10000) AND (organization_backlog_limit IS NULL OR organization_backlog_limit BETWEEN 1 AND 1000000)),
+  CONSTRAINT generation_runs_execution_mode_allowed CHECK(execution_mode IN ('synchronous','asynchronous','streaming')),
+  CONSTRAINT generation_runs_lane_allowed CHECK(lane IN ('interactive','immediate','standard','background','batch','media','restricted','evaluation')),
+  CONSTRAINT generation_runs_priority_check CHECK(priority BETWEEN -1000 AND 1000),
+  CONSTRAINT generation_runs_deadline_order CHECK(deadline_at IS NULL OR deadline_at > ready_at),
+  CONSTRAINT generation_runs_attempt_bound CHECK(maximum_attempts BETWEEN 1 AND 100),
+  CONSTRAINT generation_runs_work_state_allowed CHECK(work_state IN ('queued','leased','submitted','reconciling','validating','accepted','failed','blocked','cancelled')),
+  CONSTRAINT generation_runs_revision_check CHECK(revision >= 0),
+  CONSTRAINT generation_runs_lease_generation_check CHECK(lease_generation >= 0 AND lease_generation <= 9007199254740991),
+  CONSTRAINT generation_runs_lease_complete CHECK((lease_owner IS NULL) = (lease_expires_at IS NULL) AND (lease_owner IS NULL OR lease_owner ~ '^[A-Za-z0-9_.:-]{1,128}$')),
+  CONSTRAINT generation_runs_cancellation_request CHECK(num_nonnulls(cancellation_requested_at,cancellation_requested_by,cancellation_reason) IN (0,3) AND (cancellation_reason IS NULL OR cancellation_reason ~ '^[a-z][a-z0-9_.-]{0,79}$')),
+  CONSTRAINT generation_runs_cancelled_complete CHECK((work_state='cancelled') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL OR contract_kind='legacy_fixture' OR cancellation_requested_at IS NOT NULL)),
+  CONSTRAINT generation_runs_output_digest_format CHECK(output_digest IS NULL OR output_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT generation_runs_terminal_no_lease CHECK(work_state NOT IN ('accepted','failed','cancelled') OR lease_owner IS NULL),
+  CONSTRAINT generation_runs_acceptance_complete CHECK((work_state='accepted') = (accepted_at IS NOT NULL) AND (work_state<>'accepted' OR output_digest IS NOT NULL)),
+  CONSTRAINT generation_runs_artifact_complete CHECK((artifact_asset_id IS NULL) = (artifact_attached_at IS NULL) AND (artifact_asset_id IS NULL OR output_digest IS NOT NULL)),
+  CONSTRAINT generation_runs_finished_state CHECK((finished_at IS NULL AND work_state NOT IN ('accepted','failed','cancelled')) OR (finished_at IS NOT NULL AND work_state IN ('accepted','failed','cancelled'))),
+  CONSTRAINT generation_runs_disposition_format CHECK(disposition_code IS NULL OR disposition_code ~ '^[a-z][a-z0-9_.-]{0,79}$'),
+  CONSTRAINT generation_runs_parent_not_self CHECK(parent_run_id IS NULL OR parent_run_id <> id),
+  CONSTRAINT generation_runs_parent_organization FOREIGN KEY(parent_run_id,organization_id) REFERENCES public.generation_runs(id,organization_id)
+);
+COMMENT ON TABLE public.generation_runs IS 'Durable logical typed generation work, scheduling, lease and accepted output identity';
+
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS run_id uuid;
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS route_sequence integer DEFAULT 0;
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS reroute_of_execution_id uuid REFERENCES public.generation_executions(id);
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS reroute_reason text;
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS provider_id text;
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS requested_model text;
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS adapter_version text;
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS route_policy_revision text;
+ALTER TABLE public.generation_executions ADD COLUMN IF NOT EXISTS route_evidence jsonb;
+
+-- One explicit legacy run per historical execution. No typed job, attempt,
+-- provider evidence, artifact asset, approval or publication is inferred.
+INSERT INTO public.generation_runs(
+  id,created_at,organization_id,actor_id,contract_kind,execution_mode,lane,
+  work_state,output_digest,cancelled_at,finished_at,disposition_code
+)
+SELECT e.id,e.created_at,e.organization_id,e.actor_id,'legacy_fixture','synchronous','restricted',
+  CASE
+    WHEN e.state='reserved' THEN 'queued'
+    WHEN e.state='submitted' THEN 'blocked'
+    WHEN e.state='uncertain' THEN 'reconciling'
+    WHEN e.state='cancelled' THEN 'cancelled'
+    WHEN e.state='settled' AND e.artifact_digest IS NOT NULL THEN 'validating'
+    ELSE 'failed'
+  END,
+  e.artifact_digest,
+  CASE WHEN e.state='cancelled' THEN clock_timestamp() END,
+  CASE WHEN e.state='cancelled' OR (e.state='settled' AND e.artifact_digest IS NULL) THEN clock_timestamp() END,
+  CASE
+    WHEN e.state='submitted' THEN 'legacy_submitted'
+    WHEN e.state='uncertain' THEN 'legacy_uncertain'
+    WHEN e.state='cancelled' THEN 'legacy_cancelled'
+    WHEN e.state='settled' AND e.artifact_digest IS NULL THEN 'legacy_no_output'
+    WHEN e.state='settled' THEN 'legacy_receipted'
+  END
+FROM public.generation_executions e
+WHERE NOT EXISTS(SELECT 1 FROM public.generation_runs r WHERE r.id=e.id);
+
+UPDATE public.generation_executions e SET run_id=e.id,route_sequence=0 WHERE e.run_id IS NULL;
+ALTER TABLE public.generation_executions ALTER COLUMN run_id SET NOT NULL;
+ALTER TABLE public.generation_executions ALTER COLUMN route_sequence SET DEFAULT 0;
+ALTER TABLE public.generation_executions ALTER COLUMN route_sequence SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_run_id_fkey') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_run_id_fkey FOREIGN KEY(run_id) REFERENCES public.generation_runs(id);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_id_organization_id_key') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_id_organization_id_key UNIQUE(id,organization_id);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_id_run_id_organization_id_key') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_id_run_id_organization_id_key UNIQUE(id,run_id,organization_id);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_run_id_route_sequence_key') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_run_id_route_sequence_key UNIQUE(run_id,route_sequence);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_route_sequence') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_route_sequence CHECK(route_sequence BETWEEN 0 AND 100);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_reroute_complete') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_reroute_complete CHECK((route_sequence=0 AND reroute_of_execution_id IS NULL AND reroute_reason IS NULL) OR (route_sequence>0 AND reroute_of_execution_id IS NOT NULL AND reroute_of_execution_id<>id AND reroute_reason ~ '^[a-z][a-z0-9_.-]{0,79}$'));
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_provider_format') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_provider_format CHECK(provider_id IS NULL OR provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$');
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_requested_model_format') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_requested_model_format CHECK(requested_model IS NULL OR length(requested_model) BETWEEN 1 AND 200);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_adapter_revision_format') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_adapter_revision_format CHECK(adapter_version IS NULL OR adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$');
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_route_policy_format') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_route_policy_format CHECK(route_policy_revision IS NULL OR route_policy_revision ~ '^[A-Za-z0-9_.-]{1,80}$');
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_route_evidence_object') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_route_evidence_object CHECK(route_evidence IS NULL OR jsonb_typeof(route_evidence)='object');
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_run_organization') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_run_organization FOREIGN KEY(run_id,organization_id) REFERENCES public.generation_runs(id,organization_id);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.generation_executions'::regclass AND conname='generation_executions_reroute_same_run') THEN
+    ALTER TABLE public.generation_executions ADD CONSTRAINT generation_executions_reroute_same_run FOREIGN KEY(reroute_of_execution_id,run_id,organization_id) REFERENCES public.generation_executions(id,run_id,organization_id);
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.generation_run_dependencies (
+  id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  run_id uuid NOT NULL REFERENCES public.generation_runs(id),
+  depends_on_run_id uuid NOT NULL REFERENCES public.generation_runs(id),
+  required_output_digest text NOT NULL,
+  CONSTRAINT generation_run_dependencies_pkey PRIMARY KEY(id),
+  CONSTRAINT generation_run_dependencies_run_id_depends_on_run_id_key UNIQUE(run_id,depends_on_run_id),
+  CONSTRAINT generation_run_dependencies_id_organization_id_key UNIQUE(id,organization_id),
+  CONSTRAINT generation_run_dependencies_not_self CHECK(run_id <> depends_on_run_id),
+  CONSTRAINT generation_run_dependencies_digest_format CHECK(required_output_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT generation_run_dependencies_run_organization FOREIGN KEY(run_id,organization_id) REFERENCES public.generation_runs(id,organization_id),
+  CONSTRAINT generation_run_dependencies_target_organization FOREIGN KEY(depends_on_run_id,organization_id) REFERENCES public.generation_runs(id,organization_id)
+);
+COMMENT ON TABLE public.generation_run_dependencies IS 'Immutable organization-scoped generation dependency pinned to accepted output digest';
+
+CREATE TABLE IF NOT EXISTS public.generation_execution_attempts (
+  id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  run_id uuid NOT NULL REFERENCES public.generation_runs(id),
+  execution_id uuid NOT NULL REFERENCES public.generation_executions(id),
+  attempt_number integer NOT NULL,
+  lease_generation bigint NOT NULL,
+  worker_id text NOT NULL,
+  started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  lease_expires_at timestamptz NOT NULL,
+  ended_at timestamptz,
+  state text NOT NULL,
+  failure_code text,
+  provider_id text NOT NULL,
+  requested_model text NOT NULL,
+  adapter_version text NOT NULL,
+  configuration_revision text NOT NULL,
+  provider_reference text,
+  actual_model text,
+  price_revision text,
+  submitted_at timestamptz,
+  receipted_at timestamptz,
+  usage_status text NOT NULL DEFAULT 'unknown'::text,
+  input_tokens bigint,
+  output_tokens bigint,
+  total_tokens bigint,
+  artifact_digest text,
+  CONSTRAINT generation_execution_attempts_pkey PRIMARY KEY(id),
+  CONSTRAINT generation_execution_attempts_run_id_attempt_number_key UNIQUE(run_id,attempt_number),
+  CONSTRAINT generation_execution_attempts_run_id_lease_generation_key UNIQUE(run_id,lease_generation),
+  CONSTRAINT generation_execution_attempts_id_organization_id_key UNIQUE(id,organization_id),
+  CONSTRAINT generation_execution_attempts_id_execution_id_organi_90e2bc85eb UNIQUE(id,execution_id,organization_id),
+  CONSTRAINT generation_execution_attempts_id_run_id_organization_id_key UNIQUE(id,run_id,organization_id),
+  CONSTRAINT generation_execution_attempts_execution_id_provider__5b52467a8d UNIQUE(execution_id,provider_reference),
+  CONSTRAINT generation_execution_attempts_numbers CHECK(attempt_number BETWEEN 1 AND 100 AND lease_generation BETWEEN 1 AND 9007199254740991),
+  CONSTRAINT generation_execution_attempts_worker_format CHECK(worker_id ~ '^[A-Za-z0-9_.:-]{1,128}$'),
+  CONSTRAINT generation_execution_attempts_lease_order CHECK(lease_expires_at > started_at AND (ended_at IS NULL OR ended_at >= started_at)),
+  CONSTRAINT generation_execution_attempts_state_allowed CHECK(state IN ('claimed','submitted','reconciling','receipted','accepted','failed','cancelled','superseded')),
+  CONSTRAINT generation_execution_attempts_failure_format CHECK(failure_code IS NULL OR failure_code ~ '^[a-z][a-z0-9_.-]{0,79}$'),
+  CONSTRAINT generation_execution_attempts_route_format CHECK(provider_id ~ '^[a-z][a-z0-9_.-]{0,79}$' AND length(requested_model) BETWEEN 1 AND 200 AND adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT generation_execution_attempts_provider_reference_format CHECK(provider_reference IS NULL OR length(provider_reference) BETWEEN 1 AND 500),
+  CONSTRAINT generation_execution_attempts_actual_model_format CHECK(actual_model IS NULL OR length(actual_model) BETWEEN 1 AND 200),
+  CONSTRAINT generation_execution_attempts_price_revision_format CHECK(price_revision IS NULL OR price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT generation_execution_attempts_submission_complete CHECK(submitted_at IS NULL OR state IN ('submitted','reconciling','receipted','accepted','failed','cancelled','superseded')),
+  CONSTRAINT generation_execution_attempts_receipt_complete CHECK((receipted_at IS NULL) = (artifact_digest IS NULL) AND (receipted_at IS NULL OR state IN ('receipted','accepted','failed','cancelled','superseded'))),
+  CONSTRAINT generation_execution_attempts_accepted_receipt CHECK(state <> 'accepted' OR receipted_at IS NOT NULL),
+  CONSTRAINT generation_execution_attempts_usage_status_allowed CHECK(usage_status IN ('unknown','estimated','actual')),
+  CONSTRAINT generation_execution_attempts_usage_complete CHECK((usage_status='unknown' AND num_nonnulls(input_tokens,output_tokens,total_tokens)=0) OR (usage_status IN ('estimated','actual') AND input_tokens BETWEEN 0 AND 9007199254740991 AND output_tokens BETWEEN 0 AND 9007199254740991 AND total_tokens BETWEEN 0 AND 9007199254740991 AND total_tokens=input_tokens+output_tokens)),
+  CONSTRAINT generation_execution_attempts_artifact_format CHECK(artifact_digest IS NULL OR artifact_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT generation_execution_attempts_run_organization FOREIGN KEY(run_id,organization_id) REFERENCES public.generation_runs(id,organization_id),
+  CONSTRAINT generation_execution_attempts_execution_run FOREIGN KEY(execution_id,run_id,organization_id) REFERENCES public.generation_executions(id,run_id,organization_id)
+);
+COMMENT ON TABLE public.generation_execution_attempts IS 'Durable generation lease, dispatch and normalized provider evidence history';
+
+CREATE TABLE IF NOT EXISTS public.generation_provider_models (
+  id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  connection_id uuid NOT NULL REFERENCES public.provider_connections(id),
+  requested_model text NOT NULL,
+  accepted_actual_models text[] NOT NULL,
+  adapter_version text NOT NULL,
+  configuration_revision text NOT NULL,
+  capability text NOT NULL DEFAULT 'text.generate'::text,
+  output_profiles text[] NOT NULL,
+  execution_modes text[] NOT NULL,
+  destination text NOT NULL,
+  regions text[] NOT NULL,
+  platform_approved boolean NOT NULL DEFAULT false,
+  active boolean NOT NULL DEFAULT false,
+  health_state text NOT NULL DEFAULT 'unknown'::text,
+  health_checked_at timestamptz,
+  maximum_output_tokens integer NOT NULL,
+  maximum_context_characters integer NOT NULL,
+  model_concurrency_limit integer NOT NULL,
+  preference integer NOT NULL DEFAULT 0,
+  price_revision text NOT NULL,
+  CONSTRAINT generation_provider_models_pkey PRIMARY KEY(id),
+  CONSTRAINT generation_provider_models_connection_id_requested_model_key UNIQUE(connection_id,requested_model),
+  CONSTRAINT generation_provider_models_id_organization_id_key UNIQUE(id,organization_id),
+  CONSTRAINT generation_provider_models_model_length CHECK(length(btrim(requested_model)) BETWEEN 1 AND 200 AND requested_model=ANY(accepted_actual_models)),
+  CONSTRAINT generation_provider_models_actual_models_shape CHECK(cardinality(accepted_actual_models) BETWEEN 1 AND 20 AND requested_model=ANY(accepted_actual_models)),
+  CONSTRAINT generation_provider_models_revision_format CHECK(adapter_version ~ '^[A-Za-z0-9_./-]{1,80}$' AND configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$' AND price_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT generation_provider_models_capability_allowed CHECK(capability='text.generate'),
+  CONSTRAINT generation_provider_models_output_profiles CHECK(cardinality(output_profiles) BETWEEN 1 AND 20 AND output_profiles <@ ARRAY['knowledge/v1','instruction-spec/v1']::text[]),
+  CONSTRAINT generation_provider_models_execution_modes CHECK(cardinality(execution_modes) BETWEEN 1 AND 3 AND execution_modes <@ ARRAY['synchronous','asynchronous','streaming']::text[]),
+  CONSTRAINT generation_provider_models_destination CHECK(destination ~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'),
+  CONSTRAINT generation_provider_models_regions CHECK(cardinality(regions) BETWEEN 1 AND 50),
+  CONSTRAINT generation_provider_models_health_allowed CHECK(health_state IN ('unknown','healthy','unavailable') AND (health_state='healthy') = (health_checked_at IS NOT NULL)),
+  CONSTRAINT generation_provider_models_active_eligible CHECK(NOT active OR (platform_approved AND health_state='healthy' AND health_checked_at IS NOT NULL)),
+  CONSTRAINT generation_provider_models_limits CHECK(maximum_output_tokens BETWEEN 1 AND 1000000 AND maximum_context_characters BETWEEN 1 AND 100000000 AND model_concurrency_limit BETWEEN 1 AND 10000 AND preference BETWEEN -1000000 AND 1000000),
+  CONSTRAINT generation_provider_models_connection_organization FOREIGN KEY(connection_id,organization_id) REFERENCES public.provider_connections(id,owner_id)
+);
+COMMENT ON TABLE public.generation_provider_models IS 'Canonical organization connection model routing, capability and capacity configuration';
+
+ALTER TABLE public.production_candidates ADD COLUMN IF NOT EXISTS attempt_id uuid REFERENCES public.generation_execution_attempts(id);
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.production_candidates'::regclass AND conname='production_candidates_attempt_execution') THEN
+    ALTER TABLE public.production_candidates ADD CONSTRAINT production_candidates_attempt_execution CHECK(attempt_id IS NULL OR execution_id IS NOT NULL);
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.production_candidates'::regclass AND conname='production_candidates_attempt_execution_organization') THEN
+    ALTER TABLE public.production_candidates ADD CONSTRAINT production_candidates_attempt_execution_organization FOREIGN KEY(attempt_id,execution_id,organization_id) REFERENCES public.generation_execution_attempts(id,execution_id,organization_id);
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS ix_generation_runs_organization_id ON public.generation_runs(organization_id);
+CREATE INDEX IF NOT EXISTS ix_generation_runs_work_state ON public.generation_runs(work_state);
+CREATE INDEX IF NOT EXISTS ix_generation_runs_lease_expires_at ON public.generation_runs(lease_expires_at);
+CREATE INDEX IF NOT EXISTS ix_generation_runs_parent_run_id ON public.generation_runs(parent_run_id);
+CREATE INDEX IF NOT EXISTS ix_generation_runs_ready ON public.generation_runs(lane,priority DESC,deadline_at NULLS LAST,created_at,id) WHERE work_state='queued';
+CREATE INDEX IF NOT EXISTS ix_generation_runs_live_lease ON public.generation_runs(lease_expires_at,id) WHERE lease_owner IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_generation_run_dependencies_organization_id ON public.generation_run_dependencies(organization_id);
+CREATE INDEX IF NOT EXISTS ix_generation_run_dependencies_depends_on_run_id ON public.generation_run_dependencies(depends_on_run_id);
+CREATE INDEX IF NOT EXISTS ix_generation_executions_run_id ON public.generation_executions(run_id);
+CREATE INDEX IF NOT EXISTS ix_generation_executions_reroute_of_execution_id ON public.generation_executions(reroute_of_execution_id);
+CREATE INDEX IF NOT EXISTS ix_generation_executions_organization_state ON public.generation_executions(organization_id,state);
+CREATE INDEX IF NOT EXISTS ix_generation_execution_attempts_organization_id ON public.generation_execution_attempts(organization_id);
+CREATE INDEX IF NOT EXISTS ix_generation_execution_attempts_execution_id ON public.generation_execution_attempts(execution_id);
+CREATE INDEX IF NOT EXISTS ix_generation_execution_attempts_lease_expires_at ON public.generation_execution_attempts(lease_expires_at);
+CREATE UNIQUE INDEX IF NOT EXISTS generation_execution_attempts_one_open ON public.generation_execution_attempts(run_id) WHERE ended_at IS NULL;
+CREATE INDEX IF NOT EXISTS ix_generation_provider_models_organization_id ON public.generation_provider_models(organization_id);
+CREATE INDEX IF NOT EXISTS ix_generation_provider_models_connection_id ON public.generation_provider_models(connection_id);
+CREATE INDEX IF NOT EXISTS ix_production_candidates_attempt_id ON public.production_candidates(attempt_id);
+CREATE UNIQUE INDEX IF NOT EXISTS production_candidates_attempt_artifact_unique ON public.production_candidates(attempt_id,artifact_asset_id) WHERE attempt_id IS NOT NULL;
+
+ALTER TABLE public.generation_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.generation_run_dependencies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.generation_execution_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.generation_provider_models ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.provider_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.generation_executions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.production_candidates ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.generation_runs,public.generation_run_dependencies,public.generation_execution_attempts,public.generation_provider_models FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON public.generation_executions,public.production_candidates FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON public.provider_connections FROM PUBLIC,becomuna_generation_worker;
+
+-- Dependency rows are admitted once and never rewritten into a later graph edge.
+CREATE OR REPLACE FUNCTION becomuna_auth.generation_dependency_immutable()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  RAISE EXCEPTION 'generation dependencies are immutable' USING ERRCODE='42501';
+END $$;
+DROP TRIGGER IF EXISTS generation_run_dependencies_immutable ON public.generation_run_dependencies;
+CREATE TRIGGER generation_run_dependencies_immutable BEFORE UPDATE OR DELETE ON public.generation_run_dependencies
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.generation_dependency_immutable();
+
+-- Attempt identity/route and recorded evidence cannot be rewritten by a stale replay.
+CREATE OR REPLACE FUNCTION becomuna_auth.generation_attempt_guard()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF NEW.id<>OLD.id OR NEW.organization_id<>OLD.organization_id OR NEW.run_id<>OLD.run_id
+    OR NEW.execution_id<>OLD.execution_id OR NEW.attempt_number<>OLD.attempt_number
+    OR NEW.lease_generation<>OLD.lease_generation OR NEW.worker_id<>OLD.worker_id
+    OR NEW.started_at<>OLD.started_at OR NEW.provider_id<>OLD.provider_id
+    OR NEW.requested_model<>OLD.requested_model OR NEW.adapter_version<>OLD.adapter_version
+    OR NEW.configuration_revision<>OLD.configuration_revision THEN
+    RAISE EXCEPTION 'generation attempt identity is immutable' USING ERRCODE='23514';
+  END IF;
+  IF (OLD.provider_reference IS NOT NULL AND NEW.provider_reference IS DISTINCT FROM OLD.provider_reference)
+    OR (OLD.actual_model IS NOT NULL AND NEW.actual_model IS DISTINCT FROM OLD.actual_model)
+    OR (OLD.price_revision IS NOT NULL AND NEW.price_revision IS DISTINCT FROM OLD.price_revision)
+    OR (OLD.receipted_at IS NOT NULL AND NEW.receipted_at IS DISTINCT FROM OLD.receipted_at)
+    OR (OLD.artifact_digest IS NOT NULL AND NEW.artifact_digest IS DISTINCT FROM OLD.artifact_digest)
+    OR (OLD.usage_status<>'unknown' AND (NEW.usage_status,NEW.input_tokens,NEW.output_tokens,NEW.total_tokens) IS DISTINCT FROM (OLD.usage_status,OLD.input_tokens,OLD.output_tokens,OLD.total_tokens)) THEN
+    RAISE EXCEPTION 'generation attempt evidence is immutable' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS generation_execution_attempts_guard ON public.generation_execution_attempts;
+CREATE TRIGGER generation_execution_attempts_guard BEFORE UPDATE ON public.generation_execution_attempts
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.generation_attempt_guard();
+
+-- Compatible legacy fixture admission creates its explicit legacy run first.
+CREATE OR REPLACE FUNCTION becomuna_auth.reserve_generation_fixture(
+  p_id uuid,p_key text,p_org uuid,p_budget uuid,p_actor uuid,p_asset uuid,
+  p_source text,p_grant uuid,p_connection uuid,p_request text,p_config text,
+  p_expires timestamptz,p_amount bigint
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF p_amount IS NULL OR p_amount<0 OR p_amount>9007199254740991 THEN RETURN false; END IF;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.id=p_budget AND b.organization_id=p_org FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF EXISTS(SELECT 1 FROM public.generation_executions e WHERE e.operation_key=p_key OR e.id=p_id) THEN RETURN false; END IF;
+  UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros+p_amount
+  WHERE b.id=p_budget AND p_amount<=b.limit_micros-b.committed_micros-b.reserved_micros;
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO public.generation_runs(id,organization_id,actor_id,contract_kind,execution_mode,lane)
+  VALUES(p_id,p_org,p_actor,'legacy_fixture','synchronous','restricted');
+  INSERT INTO public.generation_executions(id,operation_key,organization_id,budget_id,actor_id,source_asset_id,source_digest,rights_grant_id,connection_id,request_digest,configuration_revision,expires_at,reserved_micros,run_id)
+  VALUES(p_id,p_key,p_org,p_budget,p_actor,p_asset,p_source,p_grant,p_connection,p_request,p_config,p_expires,p_amount,p_id);
+  IF NOT becomuna_auth.generation_fixture_eligible(p_id) THEN
+    RAISE EXCEPTION 'generation admission denied' USING ERRCODE='42501';
+  END IF;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.reserved','generation_execution',p_id,clock_timestamp(),jsonb_build_object('reservedMicros',p_amount,'requestDigest',p_request));
+  RETURN true;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.generation_fixture_eligible(p_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.generation_executions e
+    JOIN public.generation_runs r ON r.id=e.run_id AND r.contract_kind='legacy_fixture'
+    JOIN public.provider_connections c ON c.id=e.connection_id AND c.owner_id=e.organization_id
+    JOIN public.assets a ON a.id=e.source_asset_id AND a.owner_id=e.organization_id
+    JOIN public.asset_rights_grants g ON g.id=e.rights_grant_id AND g.asset_id=a.id AND g.grantee_id=e.organization_id
+    JOIN public.persons p ON p.id=e.actor_id AND p.status='active'
+    JOIN public.organizations o ON o.id=e.organization_id AND o.status='active'
+    JOIN public.role_assignments ra ON ra.person_id=e.actor_id
+    JOIN public.entity_refs scope ON scope.id=ra.scope_id AND scope.kind='organization' AND scope.organization_id=e.organization_id
+    JOIN public.role_permissions rp ON rp.role_id=ra.role_id
+    JOIN public.permissions perm ON perm.id=rp.permission_id AND perm.code='execute_generation_provider'
+    WHERE e.id=p_id AND e.revoked_at IS NULL AND e.expires_at>statement_timestamp()
+      AND c.provider='native' AND c.state='active' AND c.revoked_at IS NULL
+      AND c.scopes ? 'generation:synthetic' AND a.digest=e.source_digest
+      AND g.purpose='instruction' AND g.revoked_at IS NULL
+      AND g.valid_from<=statement_timestamp() AND (g.valid_to IS NULL OR g.valid_to>statement_timestamp())
+      AND ra.revoked_at IS NULL AND ra.valid_from<=statement_timestamp()
+      AND (ra.valid_to IS NULL OR ra.valid_to>statement_timestamp())
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_generation_execution(p_key text,p_digest text)
+RETURNS TABLE(operation_key text,request_digest text,configuration_revision text,reserved_micros bigint,revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_id uuid; v_execution public.generation_executions%ROWTYPE;
+BEGIN
+  SELECT e.id INTO v_id FROM public.generation_executions e
+  WHERE e.operation_key=p_key AND e.request_digest=p_digest AND e.state='reserved' FOR UPDATE;
+  IF NOT FOUND OR NOT becomuna_auth.generation_fixture_eligible(v_id) THEN RETURN; END IF;
+  UPDATE public.generation_executions e SET state='submitted',revision=e.revision+1
+  WHERE e.id=v_id RETURNING e.* INTO v_execution;
+  UPDATE public.generation_runs r SET work_state='submitted',revision=r.revision+1 WHERE r.id=v_id AND r.contract_kind='legacy_fixture';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.submitted','generation_execution',v_id,clock_timestamp(),jsonb_build_object('revision',v_execution.revision));
+  RETURN QUERY SELECT v_execution.operation_key,v_execution.request_digest,v_execution.configuration_revision,v_execution.reserved_micros,v_execution.revision;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_generation_execution_receipt(
+  p_key text,p_digest text,p_config text,p_revision integer,p_artifact text
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_id uuid;
+BEGIN
+  IF p_artifact IS NOT NULL AND p_artifact !~ '^[a-f0-9]{64}$' THEN RETURN false; END IF;
+  UPDATE public.generation_executions e SET
+    state=CASE WHEN p_artifact IS NULL THEN 'uncertain' ELSE 'submitted' END,
+    artifact_digest=p_artifact,revision=e.revision+1
+  WHERE e.operation_key=p_key AND e.request_digest=p_digest AND e.configuration_revision=p_config
+    AND e.revision=p_revision AND e.state='submitted' AND e.artifact_digest IS NULL
+    AND EXISTS(SELECT 1 FROM public.generation_runs r WHERE r.id=e.run_id AND r.contract_kind='legacy_fixture')
+  RETURNING e.id INTO v_id;
+  IF NOT FOUND THEN RETURN false; END IF;
+  UPDATE public.generation_runs r SET
+    work_state=CASE WHEN p_artifact IS NULL THEN 'reconciling' ELSE 'validating' END,
+    output_digest=p_artifact,revision=r.revision+1
+  WHERE r.id=v_id AND r.contract_kind='legacy_fixture';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),CASE WHEN p_artifact IS NULL THEN 'generation.uncertain' ELSE 'generation.receipt_recorded' END,
+    'generation_execution',v_id,clock_timestamp(),jsonb_build_object('artifactDigest',p_artifact,'revision',p_revision+1));
+  RETURN true;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.settle_generation_fixture(p_key text,p_revision integer,p_actual bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_budget uuid; v_execution public.generation_executions%ROWTYPE;
+BEGIN
+  IF p_actual IS NULL OR p_actual<0 THEN RETURN false; END IF;
+  SELECT e.budget_id INTO v_budget FROM public.generation_executions e
+  WHERE e.operation_key=p_key AND EXISTS(SELECT 1 FROM public.generation_runs r WHERE r.id=e.run_id AND r.contract_kind='legacy_fixture');
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.id=v_budget FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e
+  WHERE e.operation_key=p_key AND EXISTS(SELECT 1 FROM public.generation_runs r WHERE r.id=e.run_id AND r.contract_kind='legacy_fixture') FOR UPDATE;
+  IF v_execution.revision<>p_revision OR v_execution.state NOT IN ('submitted','uncertain') THEN RETURN false; END IF;
+  UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros-v_execution.reserved_micros,
+    committed_micros=b.committed_micros+p_actual WHERE b.id=v_budget;
+  UPDATE public.generation_executions e SET state='settled',actual_micros=p_actual,revision=e.revision+1 WHERE e.id=v_execution.id;
+  UPDATE public.generation_runs r SET
+    work_state=CASE WHEN r.output_digest IS NULL THEN 'failed' ELSE r.work_state END,
+    finished_at=CASE WHEN r.output_digest IS NULL THEN clock_timestamp() ELSE r.finished_at END,
+    disposition_code='legacy_settled',revision=r.revision+1
+  WHERE r.id=v_execution.id AND r.contract_kind='legacy_fixture';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.settled','generation_execution',v_execution.id,clock_timestamp(),jsonb_build_object('actualMicros',p_actual));
+  RETURN true;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.generation_dependency_immutable() FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.generation_attempt_guard() FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.generation_fixture_eligible(uuid) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.reserve_generation_fixture(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid,text,text,timestamptz,bigint) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.settle_generation_fixture(text,integer,bigint) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.claim_generation_execution(text,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.record_generation_execution_receipt(text,text,text,integer,text) FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_generation_execution(text,text) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_generation_execution_receipt(text,text,text,integer,text) TO becomuna_generation_worker;
+
+
+-- Typed execution helpers. These functions never return prompts, source text,
+-- credentials or tenant rights context to a provider worker.
+CREATE OR REPLACE FUNCTION becomuna_auth.generation_text_array_valid(
+  p_values text[],p_allowed text[],p_minimum integer,p_maximum integer
+) RETURNS boolean LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT p_values IS NOT NULL AND cardinality(p_values) BETWEEN p_minimum AND p_maximum
+    AND NOT EXISTS(SELECT 1 FROM unnest(p_values) v(value) WHERE value IS NULL OR btrim(value)='' OR length(value)>200)
+    AND (SELECT count(DISTINCT value) FROM unnest(p_values) v(value))=cardinality(p_values)
+    AND (p_allowed IS NULL OR p_values <@ p_allowed)
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.generation_route_evidence_valid(p_evidence jsonb)
+RETURNS boolean LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT p_evidence IS NOT NULL AND jsonb_typeof(p_evidence)='object'
+    AND p_evidence ?& ARRAY['selectedReason','configurationIdentity']
+    AND NOT EXISTS(SELECT 1 FROM jsonb_object_keys(p_evidence) k(key)
+      WHERE key NOT IN ('selectedReason','excludedReasons','configurationIdentity'))
+    AND p_evidence->>'selectedReason' ~ '^[a-z][a-z0-9_.-]{0,79}$'
+    AND p_evidence->>'configurationIdentity' ~ '^[a-f0-9]{64}$'
+    AND (NOT p_evidence ? 'excludedReasons' OR (
+      jsonb_typeof(p_evidence->'excludedReasons')='array'
+      AND jsonb_array_length(p_evidence->'excludedReasons') BETWEEN 0 AND 50
+      AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements_text(p_evidence->'excludedReasons') e(reason)
+        WHERE reason !~ '^[a-z][a-z0-9_.-]{0,79}$')
+      AND (SELECT count(DISTINCT reason) FROM jsonb_array_elements_text(p_evidence->'excludedReasons') e(reason))
+        =jsonb_array_length(p_evidence->'excludedReasons')))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.generation_actor_permission_valid(
+  p_actor uuid,p_organization uuid,p_permission text
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM public.role_assignments ra
+    JOIN public.entity_refs scope ON scope.id=ra.scope_id AND scope.kind='organization'
+      AND scope.organization_id=p_organization
+    JOIN public.role_permissions rp ON rp.role_id=ra.role_id
+    JOIN public.permissions perm ON perm.id=rp.permission_id AND perm.code=p_permission
+    JOIN public.persons p ON p.id=ra.person_id AND p.status='active'
+    WHERE ra.person_id=p_actor AND ra.revoked_at IS NULL
+      AND ra.valid_from<=statement_timestamp()
+      AND (ra.valid_to IS NULL OR ra.valid_to>statement_timestamp()))
+    AND EXISTS(SELECT 1 FROM public.organizations o WHERE o.id=p_organization AND o.status='active')
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.require_generation_actor(
+  p_session uuid,p_digest text,p_organization uuid
+) RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid;
+BEGIN
+  v_actor:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_organization IS NULL OR NOT becomuna_auth.generation_actor_permission_valid(
+    v_actor,p_organization,'execute_generation_provider') THEN
+    RAISE EXCEPTION 'generation command unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN v_actor;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.generation_execution_rights_valid(p_execution uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM public.generation_executions e
+    JOIN public.assets a ON a.id=e.source_asset_id AND a.owner_id=e.organization_id AND a.digest=e.source_digest
+    JOIN public.asset_rights_grants g ON g.id=e.rights_grant_id AND g.asset_id=a.id
+      AND g.grantee_id=e.organization_id AND g.purpose='instruction' AND g.revoked_at IS NULL
+      AND g.valid_from<=statement_timestamp() AND (g.valid_to IS NULL OR g.valid_to>statement_timestamp())
+    JOIN public.persons p ON p.id=e.actor_id AND p.status='active'
+    JOIN public.organizations o ON o.id=e.organization_id AND o.status='active'
+    WHERE e.id=p_execution AND e.revoked_at IS NULL AND e.expires_at>statement_timestamp()
+      AND becomuna_auth.generation_actor_permission_valid(e.actor_id,e.organization_id,'execute_generation_provider'))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.generation_dependencies_ready(p_run uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT NOT EXISTS(
+    SELECT 1 FROM public.generation_run_dependencies d
+    JOIN public.generation_runs target ON target.id=d.depends_on_run_id
+      AND target.organization_id=d.organization_id
+    WHERE d.run_id=p_run AND (target.work_state<>'accepted'
+      OR target.output_digest IS DISTINCT FROM d.required_output_digest))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.configure_generation_provider_model(
+  p_id uuid,p_connection uuid,p_requested_model text,p_actual_models text[],
+  p_adapter_version text,p_configuration_revision text,p_output_profiles text[],
+  p_execution_modes text[],p_destination text,p_regions text[],p_platform_approved boolean,
+  p_active boolean,p_health_state text,p_health_checked_at timestamptz,
+  p_maximum_output_tokens integer,p_maximum_context_characters integer,
+  p_model_concurrency_limit integer,p_preference integer,p_price_revision text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_connection public.provider_connections%ROWTYPE; v_id uuid;
+BEGIN
+  IF p_id IS NULL OR p_connection IS NULL OR p_requested_model IS NULL
+    OR length(btrim(p_requested_model)) NOT BETWEEN 1 AND 200
+    OR NOT becomuna_auth.generation_text_array_valid(p_actual_models,NULL,1,20)
+    OR NOT p_requested_model=ANY(p_actual_models)
+    OR p_adapter_version IS NULL OR p_adapter_version !~ '^[A-Za-z0-9_./-]{1,80}$'
+    OR p_configuration_revision IS NULL OR p_configuration_revision !~ '^[A-Za-z0-9_.-]{1,80}$'
+    OR p_price_revision IS NULL OR p_price_revision !~ '^[A-Za-z0-9_.-]{1,80}$'
+    OR NOT becomuna_auth.generation_text_array_valid(p_output_profiles,ARRAY['knowledge/v1','instruction-spec/v1'],1,20)
+    OR NOT becomuna_auth.generation_text_array_valid(p_execution_modes,ARRAY['synchronous','asynchronous','streaming'],1,3)
+    OR NOT becomuna_auth.generation_text_array_valid(p_regions,NULL,1,50)
+    OR EXISTS(SELECT 1 FROM unnest(p_regions) r(region) WHERE region !~ '^[A-Za-z0-9_-]{1,80}$')
+    OR p_destination IS NULL OR p_destination !~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'
+    OR NULLIF(substring(p_destination FROM ':([0-9]+)$'),'')::integer>65535
+    OR p_health_state IS NULL OR p_health_state NOT IN ('unknown','healthy','unavailable')
+    OR (p_health_state='healthy')<>(p_health_checked_at IS NOT NULL)
+    OR p_maximum_output_tokens IS NULL OR p_maximum_output_tokens NOT BETWEEN 1 AND 1000000
+    OR p_maximum_context_characters IS NULL OR p_maximum_context_characters NOT BETWEEN 1 AND 100000000
+    OR p_model_concurrency_limit IS NULL OR p_model_concurrency_limit NOT BETWEEN 1 AND 10000
+    OR p_preference IS NULL OR p_preference NOT BETWEEN -1000000 AND 1000000
+    OR p_platform_approved IS NULL OR p_active IS NULL THEN
+    RAISE EXCEPTION 'invalid generation provider policy' USING ERRCODE='23514';
+  END IF;
+  SELECT c.* INTO v_connection FROM public.provider_connections c WHERE c.id=p_connection FOR UPDATE;
+  IF NOT FOUND OR v_connection.provider NOT IN ('gloo','openai')
+    OR v_connection.generation_policy_revision IS NULL THEN
+    RAISE EXCEPTION 'generation connection unavailable' USING ERRCODE='42501';
+  END IF;
+  IF p_active AND (NOT p_platform_approved OR p_health_state<>'healthy'
+    OR p_health_checked_at<=statement_timestamp()-interval '5 minutes'
+    OR v_connection.state<>'active' OR v_connection.revoked_at IS NOT NULL
+    OR v_connection.credential_reference='fixture-only') THEN
+    RAISE EXCEPTION 'generation provider is not eligible for activation' USING ERRCODE='42501';
+  END IF;
+  INSERT INTO public.generation_provider_models(
+    id,organization_id,connection_id,requested_model,accepted_actual_models,adapter_version,
+    configuration_revision,output_profiles,execution_modes,destination,regions,platform_approved,
+    active,health_state,health_checked_at,maximum_output_tokens,maximum_context_characters,
+    model_concurrency_limit,preference,price_revision)
+  VALUES(p_id,v_connection.owner_id,p_connection,p_requested_model,p_actual_models,p_adapter_version,
+    p_configuration_revision,p_output_profiles,p_execution_modes,p_destination,p_regions,p_platform_approved,
+    p_active,p_health_state,p_health_checked_at,p_maximum_output_tokens,p_maximum_context_characters,
+    p_model_concurrency_limit,p_preference,p_price_revision)
+  ON CONFLICT(connection_id,requested_model) DO UPDATE SET
+    accepted_actual_models=EXCLUDED.accepted_actual_models,adapter_version=EXCLUDED.adapter_version,
+    configuration_revision=EXCLUDED.configuration_revision,output_profiles=EXCLUDED.output_profiles,
+    execution_modes=EXCLUDED.execution_modes,destination=EXCLUDED.destination,regions=EXCLUDED.regions,
+    platform_approved=EXCLUDED.platform_approved,active=EXCLUDED.active,health_state=EXCLUDED.health_state,
+    health_checked_at=EXCLUDED.health_checked_at,maximum_output_tokens=EXCLUDED.maximum_output_tokens,
+    maximum_context_characters=EXCLUDED.maximum_context_characters,
+    model_concurrency_limit=EXCLUDED.model_concurrency_limit,preference=EXCLUDED.preference,
+    price_revision=EXCLUDED.price_revision
+  RETURNING id INTO v_id;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.provider_model_configured','generation_provider_model',v_id,clock_timestamp(),
+    jsonb_build_object('connectionId',p_connection,'configurationRevision',p_configuration_revision,'active',p_active));
+  RETURN v_id;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.read_generation_provider_models(
+  p_session uuid,p_token_digest text,p_organization uuid
+) RETURNS TABLE(
+  provider_model_id uuid,provider_id text,connection_id uuid,account_key text,requested_model text,
+  accepted_actual_models text[],adapter_version text,configuration_revision text,destination text,regions text[],
+  platform_approved boolean,active boolean,healthy boolean,credentials_configured boolean,
+  output_profiles text[],execution_modes text[],maximum_output_tokens integer,maximum_context_characters integer,
+  preference integer,price_revision text,policy_revision text
+) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_generation_actor(p_session,p_token_digest,p_organization);
+  RETURN QUERY
+  SELECT m.id,c.provider,c.id,c.account_key,m.requested_model,m.accepted_actual_models,m.adapter_version,
+    m.configuration_revision,m.destination,m.regions,m.platform_approved,
+    m.active AND c.state='active' AND c.revoked_at IS NULL,
+    m.health_state='healthy' AND m.health_checked_at>statement_timestamp()-interval '5 minutes',
+    NULLIF(btrim(c.credential_reference),'') IS NOT NULL AND c.credential_reference<>'fixture-only',
+    m.output_profiles,m.execution_modes,m.maximum_output_tokens,m.maximum_context_characters,
+    m.preference,m.price_revision,c.generation_policy_revision
+  FROM public.generation_provider_models m
+  JOIN public.provider_connections c ON c.id=m.connection_id AND c.owner_id=m.organization_id
+  WHERE m.organization_id=p_organization
+  ORDER BY m.preference,m.id;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.admit_generation_run(
+  p_session uuid,p_token_digest text,p_run uuid,p_execution uuid,p_operation_key text,
+  p_organization uuid,p_budget uuid,p_parent_run uuid,p_job_type text,p_job_version text,
+  p_input_digest text,p_contract_digest text,p_authorization_digest text,p_policy_revision text,
+  p_output_profile text,p_maximum_output_tokens integer,p_minimum_context_characters integer,
+  p_organization_concurrency_limit integer,p_organization_backlog_limit integer,
+  p_execution_mode text,p_lane text,p_priority integer,p_ready_at timestamptz,
+  p_deadline_at timestamptz,p_maximum_attempts integer,p_source_asset uuid,p_source_digest text,
+  p_rights_grant uuid,p_provider_model uuid,p_request_digest text,p_expires_at timestamptz,
+  p_reserved_micros bigint,p_route_policy_revision text,p_route_evidence jsonb,p_dependencies jsonb
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid; v_model public.generation_provider_models%ROWTYPE;
+  v_connection public.provider_connections%ROWTYPE; v_existing public.generation_executions%ROWTYPE;
+  v_run public.generation_runs%ROWTYPE; v_dependency jsonb; v_target uuid; v_digest text;
+  v_supplied jsonb; v_recorded jsonb; v_expected_profile text;
+BEGIN
+  v_actor:=becomuna_auth.require_generation_actor(p_session,p_token_digest,p_organization);
+  IF p_job_type NOT IN ('knowledge.enrichment','instruction.design') OR p_job_version<>'v1' THEN
+    RAISE EXCEPTION 'unknown generation job' USING ERRCODE='23514';
+  END IF;
+  v_expected_profile:=CASE p_job_type WHEN 'knowledge.enrichment' THEN 'knowledge/v1' ELSE 'instruction-spec/v1' END;
+  IF p_run IS NULL OR p_execution IS NULL OR p_operation_key IS NULL
+    OR p_operation_key !~ '^[A-Za-z0-9_-]{1,128}$' OR p_budget IS NULL
+    OR p_input_digest !~ '^[a-f0-9]{64}$' OR p_contract_digest !~ '^[a-f0-9]{64}$'
+    OR p_authorization_digest !~ '^[a-f0-9]{64}$' OR p_request_digest !~ '^[a-f0-9]{64}$'
+    OR p_source_digest !~ '^[a-f0-9]{64}$' OR p_policy_revision !~ '^[A-Za-z0-9_.-]{1,80}$'
+    OR p_route_policy_revision !~ '^[A-Za-z0-9_.-]{1,80}$'
+    OR p_output_profile IS DISTINCT FROM v_expected_profile OR p_execution_mode<>'synchronous' OR p_lane<>'standard'
+    OR p_maximum_output_tokens NOT BETWEEN 1 AND 4000 OR p_minimum_context_characters<>16000
+    OR p_organization_concurrency_limit NOT BETWEEN 1 AND 10000
+    OR p_organization_backlog_limit NOT BETWEEN 1 AND 1000000
+    OR p_priority NOT BETWEEN -1000 AND 1000 OR p_ready_at IS NULL
+    OR (p_deadline_at IS NOT NULL AND p_deadline_at<=p_ready_at)
+    OR p_maximum_attempts NOT BETWEEN 1 AND 100 OR p_expires_at IS NULL OR p_expires_at<=statement_timestamp()
+    OR p_reserved_micros NOT BETWEEN 0 AND 9007199254740991
+    OR NOT becomuna_auth.generation_route_evidence_valid(p_route_evidence)
+    OR p_dependencies IS NULL OR jsonb_typeof(p_dependencies)<>'array'
+    OR jsonb_array_length(p_dependencies)>100 THEN
+    RAISE EXCEPTION 'invalid generation admission' USING ERRCODE='23514';
+  END IF;
+  FOR v_dependency IN SELECT value FROM jsonb_array_elements(p_dependencies) LOOP
+    IF jsonb_typeof(v_dependency)<>'object'
+      OR NOT (v_dependency ?& ARRAY['runId','requiredOutputDigest'])
+      OR (SELECT count(*) FROM jsonb_object_keys(v_dependency))<>2
+      OR v_dependency->>'requiredOutputDigest' !~ '^[a-f0-9]{64}$' THEN
+      RAISE EXCEPTION 'invalid generation dependency' USING ERRCODE='23514';
+    END IF;
+    BEGIN v_target:=(v_dependency->>'runId')::uuid;
+    EXCEPTION WHEN invalid_text_representation THEN RAISE EXCEPTION 'invalid generation dependency' USING ERRCODE='23514'; END;
+    IF v_target=p_run THEN RAISE EXCEPTION 'generation dependency cycle' USING ERRCODE='23514'; END IF;
+  END LOOP;
+  IF (SELECT count(*) FROM jsonb_array_elements(p_dependencies))<>
+    (SELECT count(DISTINCT value->>'runId') FROM jsonb_array_elements(p_dependencies)) THEN
+    RAISE EXCEPTION 'duplicate generation dependency' USING ERRCODE='23514';
+  END IF;
+  SELECT jsonb_agg(jsonb_build_object('runId',value->>'runId','requiredOutputDigest',value->>'requiredOutputDigest')
+    ORDER BY value->>'runId') INTO v_supplied FROM jsonb_array_elements(p_dependencies);
+
+  SELECT e.* INTO v_existing FROM public.generation_executions e
+  WHERE e.operation_key=p_operation_key OR e.id=p_execution OR e.run_id=p_run;
+  IF FOUND THEN
+    SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=v_existing.run_id;
+    SELECT m.* INTO v_model FROM public.generation_provider_models m
+    WHERE m.connection_id=v_existing.connection_id AND m.requested_model=v_existing.requested_model;
+    SELECT jsonb_agg(jsonb_build_object('runId',d.depends_on_run_id,'requiredOutputDigest',d.required_output_digest)
+      ORDER BY d.depends_on_run_id) INTO v_recorded FROM public.generation_run_dependencies d WHERE d.run_id=v_existing.run_id;
+    IF v_existing.id=p_execution AND v_existing.run_id=p_run AND v_existing.organization_id=p_organization
+      AND v_existing.budget_id=p_budget AND v_existing.actor_id=v_actor
+      AND v_existing.source_asset_id=p_source_asset AND v_existing.source_digest=p_source_digest
+      AND v_existing.rights_grant_id=p_rights_grant AND v_existing.connection_id=v_model.connection_id
+      AND v_existing.provider_id=(SELECT c.provider FROM public.provider_connections c WHERE c.id=v_model.connection_id)
+      AND v_existing.requested_model=(SELECT requested_model FROM public.generation_provider_models WHERE id=p_provider_model)
+      AND v_existing.request_digest=p_request_digest AND v_existing.expires_at=p_expires_at
+      AND v_existing.reserved_micros=p_reserved_micros AND v_existing.route_sequence=0
+      AND v_existing.route_policy_revision=p_route_policy_revision AND v_existing.route_evidence=p_route_evidence
+      AND v_run.parent_run_id IS NOT DISTINCT FROM p_parent_run AND v_run.job_type=p_job_type
+      AND v_run.job_version=p_job_version AND v_run.input_digest=p_input_digest
+      AND v_run.contract_digest=p_contract_digest AND v_run.authorization_digest=p_authorization_digest
+      AND v_run.policy_revision=p_policy_revision AND v_run.output_profile=p_output_profile
+      AND v_run.maximum_output_tokens=p_maximum_output_tokens
+      AND v_run.minimum_context_characters=p_minimum_context_characters
+      AND v_run.organization_concurrency_limit=p_organization_concurrency_limit
+      AND v_run.organization_backlog_limit=p_organization_backlog_limit
+      AND v_run.execution_mode=p_execution_mode AND v_run.lane=p_lane AND v_run.priority=p_priority
+      AND v_run.ready_at=p_ready_at AND v_run.deadline_at IS NOT DISTINCT FROM p_deadline_at
+      AND v_run.maximum_attempts=p_maximum_attempts AND v_model.id=p_provider_model
+      AND v_recorded IS NOT DISTINCT FROM v_supplied THEN RETURN p_run; END IF;
+    RAISE EXCEPTION 'generation admission conflict' USING ERRCODE='40001';
+  END IF;
+
+  SELECT m.connection_id INTO v_target FROM public.generation_provider_models m
+  WHERE m.id=p_provider_model AND m.organization_id=p_organization;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation route unavailable' USING ERRCODE='42501'; END IF;
+  IF p_parent_run IS NOT NULL THEN
+    PERFORM 1 FROM public.generation_runs r WHERE r.id=p_parent_run AND r.organization_id=p_organization FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'generation parent unavailable' USING ERRCODE='42501'; END IF;
+  END IF;
+  PERFORM 1 FROM public.generation_runs r
+  WHERE r.id IN (SELECT (value->>'runId')::uuid FROM jsonb_array_elements(p_dependencies))
+    AND r.organization_id=p_organization ORDER BY r.id FOR UPDATE;
+  IF (SELECT count(*) FROM public.generation_runs r WHERE r.id IN
+    (SELECT (value->>'runId')::uuid FROM jsonb_array_elements(p_dependencies)) AND r.organization_id=p_organization)
+    <>jsonb_array_length(p_dependencies) THEN
+    RAISE EXCEPTION 'generation dependency unavailable' USING ERRCODE='42501';
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.generation_run_dependencies d WHERE d.run_id=p_run OR d.depends_on_run_id=p_run) THEN
+    RAISE EXCEPTION 'generation dependency cycle' USING ERRCODE='23514';
+  END IF;
+
+  SELECT c.* INTO v_connection FROM public.provider_connections c WHERE c.id=v_target FOR UPDATE;
+  SELECT m.* INTO v_model FROM public.generation_provider_models m WHERE m.id=p_provider_model FOR UPDATE;
+  IF v_connection.owner_id<>p_organization OR v_connection.provider NOT IN ('gloo','openai')
+    OR v_connection.state<>'active' OR v_connection.revoked_at IS NOT NULL
+    OR v_connection.credential_reference='fixture-only'
+    OR v_connection.generation_policy_revision IS DISTINCT FROM p_policy_revision
+    OR NOT v_model.active OR NOT v_model.platform_approved OR v_model.health_state<>'healthy'
+    OR v_model.health_checked_at<=statement_timestamp()-interval '5 minutes'
+    OR NOT p_output_profile=ANY(v_model.output_profiles) OR NOT p_execution_mode=ANY(v_model.execution_modes)
+    OR p_maximum_output_tokens>v_model.maximum_output_tokens
+    OR p_minimum_context_characters>v_model.maximum_context_characters THEN
+    RAISE EXCEPTION 'generation route unavailable' USING ERRCODE='42501';
+  END IF;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=p_organization ORDER BY b.id FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.id=p_budget AND b.organization_id=p_organization FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation budget unavailable' USING ERRCODE='42501'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.assets a JOIN public.asset_rights_grants g
+    ON g.asset_id=a.id AND g.id=p_rights_grant AND g.grantee_id=p_organization AND g.purpose='instruction'
+    AND g.revoked_at IS NULL AND g.valid_from<=statement_timestamp()
+    AND (g.valid_to IS NULL OR g.valid_to>statement_timestamp())
+    WHERE a.id=p_source_asset AND a.owner_id=p_organization AND a.digest=p_source_digest) THEN
+    RAISE EXCEPTION 'generation source rights denied' USING ERRCODE='42501';
+  END IF;
+  IF (SELECT count(*) FROM public.generation_runs r WHERE r.organization_id=p_organization
+    AND r.work_state IN ('queued','leased','submitted','reconciling','validating'))>=p_organization_backlog_limit
+    OR (SELECT count(*) FROM public.generation_runs r JOIN public.generation_executions e ON e.run_id=r.id
+      AND e.route_sequence=(SELECT max(x.route_sequence) FROM public.generation_executions x WHERE x.run_id=r.id)
+      WHERE e.connection_id=v_connection.id AND r.work_state IN ('queued','leased','submitted','reconciling','validating'))
+      >=v_connection.generation_backlog_limit THEN
+    RAISE EXCEPTION 'generation backlog exhausted' USING ERRCODE='42501';
+  END IF;
+  UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros+p_reserved_micros
+  WHERE b.id=p_budget AND p_reserved_micros<=b.limit_micros-b.committed_micros-b.reserved_micros;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation budget exhausted' USING ERRCODE='42501'; END IF;
+  INSERT INTO public.generation_runs(
+    id,organization_id,actor_id,parent_run_id,contract_kind,job_type,job_version,input_digest,
+    contract_digest,authorization_digest,policy_revision,output_profile,maximum_output_tokens,
+    minimum_context_characters,organization_concurrency_limit,organization_backlog_limit,
+    execution_mode,lane,priority,ready_at,deadline_at,maximum_attempts)
+  VALUES(p_run,p_organization,v_actor,p_parent_run,'typed',p_job_type,p_job_version,p_input_digest,
+    p_contract_digest,p_authorization_digest,p_policy_revision,p_output_profile,p_maximum_output_tokens,
+    p_minimum_context_characters,p_organization_concurrency_limit,p_organization_backlog_limit,
+    p_execution_mode,p_lane,p_priority,p_ready_at,p_deadline_at,p_maximum_attempts);
+  INSERT INTO public.generation_run_dependencies(id,organization_id,run_id,depends_on_run_id,required_output_digest)
+  SELECT gen_random_uuid(),p_organization,p_run,(value->>'runId')::uuid,value->>'requiredOutputDigest'
+  FROM jsonb_array_elements(p_dependencies);
+  INSERT INTO public.generation_executions(
+    id,operation_key,organization_id,budget_id,actor_id,source_asset_id,source_digest,rights_grant_id,
+    connection_id,request_digest,configuration_revision,expires_at,reserved_micros,run_id,provider_id,
+    requested_model,adapter_version,route_policy_revision,route_evidence)
+  VALUES(p_execution,p_operation_key,p_organization,p_budget,v_actor,p_source_asset,p_source_digest,p_rights_grant,
+    v_connection.id,p_request_digest,v_model.configuration_revision,p_expires_at,p_reserved_micros,p_run,
+    v_connection.provider,v_model.requested_model,v_model.adapter_version,p_route_policy_revision,p_route_evidence);
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.run_admitted','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('executionId',p_execution,'operationKey',p_operation_key,'requestDigest',p_request_digest));
+  RETURN p_run;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.generation_text_array_valid(text[],text[],integer,integer) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.generation_route_evidence_valid(jsonb) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.generation_actor_permission_valid(uuid,uuid,text) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.require_generation_actor(uuid,text,uuid) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.generation_execution_rights_valid(uuid) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.generation_dependencies_ready(uuid) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.configure_generation_provider_model(uuid,uuid,text,text[],text,text,text[],text[],text,text[],boolean,boolean,text,timestamptz,integer,integer,integer,integer,text) FROM PUBLIC,becomuna_app,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.read_generation_provider_models(uuid,text,uuid) FROM PUBLIC,becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_generation_provider_models(uuid,text,uuid) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.admit_generation_run(uuid,text,uuid,uuid,text,uuid,uuid,uuid,text,text,text,text,text,text,text,integer,integer,integer,integer,text,text,integer,timestamptz,timestamptz,integer,uuid,text,uuid,uuid,text,timestamptz,bigint,text,jsonb,jsonb) FROM PUBLIC,becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.admit_generation_run(uuid,text,uuid,uuid,text,uuid,uuid,uuid,text,text,text,text,text,text,text,integer,integer,integer,integer,text,text,integer,timestamptz,timestamptz,integer,uuid,text,uuid,uuid,text,timestamptz,bigint,text,jsonb,jsonb) TO becomuna_app;
+
+
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_generation_run(
+  p_worker text,p_limit integer,p_lease_seconds integer,p_operation_key text DEFAULT NULL
+) RETURNS TABLE(
+  run_id uuid,attempt_id uuid,execution_id uuid,operation_key text,request_digest text,
+  configuration_revision text,lease_generation bigint,run_revision integer,reserved_micros bigint,
+  provider_id text,connection_id uuid,account_key text,requested_model text,adapter_version text,
+  destination text,job_type text,job_version text,input_digest text,contract_digest text,
+  output_profile text,execution_mode text,attempt_number integer
+) LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_candidate record; v_run public.generation_runs%ROWTYPE;
+  v_execution public.generation_executions%ROWTYPE; v_connection public.provider_connections%ROWTYPE;
+  v_model public.generation_provider_models%ROWTYPE; v_attempt uuid; v_attempt_number integer;
+  v_lease_generation bigint; v_started timestamptz; v_expires timestamptz;
+  v_claimed integer:=0; v_scanned integer:=0; v_active integer; v_capacity integer;
+  v_reason text;
+BEGIN
+  IF p_worker IS NULL OR p_worker !~ '^[A-Za-z0-9_.:-]{1,128}$'
+    OR p_limit NOT BETWEEN 1 AND 20 OR p_lease_seconds NOT BETWEEN 1 AND 900
+    OR (p_operation_key IS NOT NULL AND p_operation_key !~ '^[A-Za-z0-9_-]{1,128}$') THEN
+    RAISE EXCEPTION 'invalid generation claim' USING ERRCODE='23514';
+  END IF;
+  FOR v_candidate IN
+    SELECT r.id FROM public.generation_runs r
+    WHERE r.contract_kind='typed' AND r.work_state='queued' AND r.ready_at<=statement_timestamp()
+      AND r.cancellation_requested_at IS NULL
+      AND (p_operation_key IS NULL OR EXISTS(
+        SELECT 1 FROM public.generation_executions target
+        WHERE target.run_id=r.id AND target.operation_key=p_operation_key
+          AND target.route_sequence=(SELECT max(latest.route_sequence) FROM public.generation_executions latest WHERE latest.run_id=r.id)))
+    ORDER BY r.priority DESC,r.deadline_at NULLS LAST,r.created_at,r.id
+    FOR UPDATE SKIP LOCKED
+  LOOP
+    v_scanned:=v_scanned+1;
+    EXIT WHEN v_scanned>100;
+    SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=v_candidate.id;
+    SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=v_run.id
+      ORDER BY e.route_sequence DESC LIMIT 1;
+    IF NOT FOUND THEN CONTINUE; END IF;
+    SELECT m.id INTO v_attempt FROM public.generation_provider_models m
+    WHERE m.connection_id=v_execution.connection_id AND m.requested_model=v_execution.requested_model
+      AND m.organization_id=v_run.organization_id;
+    IF NOT FOUND THEN
+      UPDATE public.generation_runs r SET work_state='blocked',revision=r.revision+1,disposition_code='route_unavailable'
+      WHERE r.id=v_run.id;
+      CONTINUE;
+    END IF;
+    SELECT c.* INTO v_connection FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+    SELECT m.* INTO v_model FROM public.generation_provider_models m WHERE m.id=v_attempt FOR UPDATE;
+    PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+    SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+    v_attempt:=NULL;
+    v_reason:=NULL;
+    IF v_run.work_state<>'queued' OR v_run.ready_at>statement_timestamp()
+      OR v_run.cancellation_requested_at IS NOT NULL OR v_execution.state<>'reserved' THEN CONTINUE; END IF;
+    IF v_run.deadline_at IS NOT NULL AND v_run.deadline_at<=statement_timestamp() THEN
+      v_reason:='deadline_exceeded';
+    ELSIF (SELECT count(*) FROM public.generation_execution_attempts a WHERE a.run_id=v_run.id)>=v_run.maximum_attempts THEN
+      v_reason:='attempts_exhausted';
+    ELSIF NOT becomuna_auth.generation_execution_rights_valid(v_execution.id) THEN
+      v_reason:='rights_unavailable';
+    ELSIF v_connection.owner_id<>v_run.organization_id OR v_connection.provider<>v_execution.provider_id
+      OR v_connection.provider NOT IN ('gloo','openai') OR v_connection.state<>'active'
+      OR v_connection.revoked_at IS NOT NULL OR v_connection.credential_reference='fixture-only'
+      OR v_connection.generation_policy_revision IS DISTINCT FROM v_run.policy_revision
+      OR NOT v_model.active OR NOT v_model.platform_approved OR v_model.health_state<>'healthy'
+      OR v_model.health_checked_at<=statement_timestamp()-interval '5 minutes'
+      OR v_model.configuration_revision<>v_execution.configuration_revision
+      OR v_model.adapter_version<>v_execution.adapter_version
+      OR NOT v_run.output_profile=ANY(v_model.output_profiles)
+      OR NOT v_run.execution_mode=ANY(v_model.execution_modes)
+      OR v_run.maximum_output_tokens>v_model.maximum_output_tokens
+      OR v_run.minimum_context_characters>v_model.maximum_context_characters THEN
+      v_reason:='route_unavailable';
+    ELSIF NOT becomuna_auth.generation_dependencies_ready(v_run.id) THEN
+      IF EXISTS(SELECT 1 FROM public.generation_run_dependencies d
+        JOIN public.generation_runs target ON target.id=d.depends_on_run_id
+        WHERE d.run_id=v_run.id AND (target.work_state IN ('failed','cancelled','blocked')
+          OR (target.work_state='accepted' AND target.output_digest IS DISTINCT FROM d.required_output_digest))) THEN
+        v_reason:='dependency_unavailable';
+      ELSE
+        CONTINUE;
+      END IF;
+    END IF;
+    IF v_reason IS NOT NULL THEN
+      IF v_reason IN ('deadline_exceeded','attempts_exhausted') AND v_execution.state='reserved' THEN
+        UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros-v_execution.reserved_micros
+        WHERE b.id=v_execution.budget_id AND b.reserved_micros>=v_execution.reserved_micros;
+        IF NOT FOUND THEN RAISE EXCEPTION 'generation reservation readback mismatch' USING ERRCODE='40001'; END IF;
+        UPDATE public.generation_executions e SET state='cancelled',actual_micros=0,revision=e.revision+1
+        WHERE e.id=v_execution.id;
+      END IF;
+      UPDATE public.generation_runs r SET work_state=CASE WHEN v_reason IN ('deadline_exceeded','attempts_exhausted')
+        THEN 'failed' ELSE 'blocked' END,finished_at=CASE WHEN v_reason IN ('deadline_exceeded','attempts_exhausted')
+        THEN clock_timestamp() ELSE r.finished_at END,disposition_code=v_reason,revision=r.revision+1
+      WHERE r.id=v_run.id;
+      INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+      VALUES(gen_random_uuid(),'generation.run_unavailable','generation_run',v_run.id,clock_timestamp(),
+        jsonb_build_object('reason',v_reason,'revision',v_run.revision+1));
+      CONTINUE;
+    END IF;
+
+    SELECT count(*) INTO v_active FROM public.generation_runs r
+    WHERE r.organization_id=v_run.organization_id AND r.lease_owner IS NOT NULL
+      AND r.lease_expires_at>statement_timestamp();
+    IF v_active>=v_run.organization_concurrency_limit THEN CONTINUE; END IF;
+    SELECT count(DISTINCT r.id) INTO v_active FROM public.generation_runs r
+    JOIN public.generation_execution_attempts a ON a.run_id=r.id AND a.ended_at IS NULL
+    JOIN public.generation_executions e ON e.id=a.execution_id
+    WHERE e.connection_id=v_connection.id AND r.lease_owner IS NOT NULL
+      AND r.lease_expires_at>statement_timestamp();
+    v_capacity:=v_connection.generation_concurrency_limit-CASE WHEN v_run.lane='interactive'
+      THEN 0 ELSE v_connection.generation_interactive_reserved END;
+    IF v_active>=v_capacity THEN CONTINUE; END IF;
+    SELECT count(DISTINCT r.id) INTO v_active FROM public.generation_runs r
+    JOIN public.generation_execution_attempts a ON a.run_id=r.id AND a.ended_at IS NULL
+    JOIN public.generation_executions e ON e.id=a.execution_id
+    WHERE e.connection_id=v_connection.id AND e.requested_model=v_model.requested_model
+      AND r.lease_owner IS NOT NULL AND r.lease_expires_at>statement_timestamp();
+    IF v_active>=v_model.model_concurrency_limit THEN CONTINUE; END IF;
+
+    v_attempt_number:=(SELECT count(*)+1 FROM public.generation_execution_attempts a WHERE a.run_id=v_run.id);
+    v_lease_generation:=v_run.lease_generation+1;
+    v_attempt:=gen_random_uuid(); v_started:=clock_timestamp();
+    v_expires:=v_started+make_interval(secs=>p_lease_seconds);
+    INSERT INTO public.generation_execution_attempts(
+      id,organization_id,run_id,execution_id,attempt_number,lease_generation,worker_id,
+      started_at,lease_expires_at,state,provider_id,requested_model,adapter_version,configuration_revision)
+    VALUES(v_attempt,v_run.organization_id,v_run.id,v_execution.id,v_attempt_number,v_lease_generation,
+      p_worker,v_started,v_expires,'claimed',v_execution.provider_id,v_execution.requested_model,
+      v_execution.adapter_version,v_execution.configuration_revision);
+    UPDATE public.generation_runs r SET work_state='leased',lease_owner=p_worker,
+      lease_generation=v_lease_generation,lease_expires_at=v_expires,revision=r.revision+1
+    WHERE r.id=v_run.id;
+    INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'generation.run_leased','generation_run',v_run.id,clock_timestamp(),
+      jsonb_build_object('attemptId',v_attempt,'leaseGeneration',v_lease_generation,'revision',v_run.revision+1));
+
+    run_id:=v_run.id; attempt_id:=v_attempt; execution_id:=v_execution.id;
+    operation_key:=v_execution.operation_key; request_digest:=v_execution.request_digest;
+    configuration_revision:=v_execution.configuration_revision; lease_generation:=v_lease_generation;
+    run_revision:=v_run.revision+1; reserved_micros:=v_execution.reserved_micros;
+    provider_id:=v_execution.provider_id; connection_id:=v_connection.id; account_key:=v_connection.account_key;
+    requested_model:=v_execution.requested_model; adapter_version:=v_execution.adapter_version;
+    destination:=v_model.destination; job_type:=v_run.job_type; job_version:=v_run.job_version;
+    input_digest:=v_run.input_digest; contract_digest:=v_run.contract_digest;
+    output_profile:=v_run.output_profile; execution_mode:=v_run.execution_mode;
+    attempt_number:=v_attempt_number;
+    RETURN NEXT;
+    v_claimed:=v_claimed+1;
+    EXIT WHEN v_claimed>=p_limit;
+  END LOOP;
+  RETURN;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.begin_generation_attempt(
+  p_run uuid,p_attempt uuid,p_worker text,p_lease_generation bigint,p_run_revision integer
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE; v_connection public.provider_connections%ROWTYPE;
+  v_model public.generation_provider_models%ROWTYPE;
+BEGIN
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  IF NOT FOUND OR v_run.contract_kind<>'typed' THEN RAISE EXCEPTION 'generation attempt unavailable' USING ERRCODE='42501'; END IF;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=p_run
+    ORDER BY e.route_sequence DESC LIMIT 1;
+  SELECT c.* INTO v_connection FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+  SELECT m.* INTO v_model FROM public.generation_provider_models m
+  WHERE m.connection_id=v_execution.connection_id AND m.requested_model=v_execution.requested_model FOR UPDATE;
+  IF v_connection.id IS NULL OR v_model.id IS NULL THEN
+    RAISE EXCEPTION 'generation attempt route unavailable' USING ERRCODE='40001';
+  END IF;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE;
+  IF NOT FOUND OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.lease_generation IS DISTINCT FROM p_lease_generation OR v_run.lease_owner IS DISTINCT FROM p_worker
+    OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation OR v_attempt.worker_id IS DISTINCT FROM p_worker
+    OR v_attempt.ended_at IS NOT NULL OR v_attempt.state<>'claimed' OR v_run.work_state<>'leased'
+    OR v_run.lease_expires_at<=statement_timestamp() OR v_run.cancellation_requested_at IS NOT NULL
+    OR (v_run.deadline_at IS NOT NULL AND v_run.deadline_at<=statement_timestamp())
+    OR v_execution.state<>'reserved' OR v_execution.id<>v_attempt.execution_id
+    OR NOT becomuna_auth.generation_execution_rights_valid(v_execution.id)
+    OR NOT becomuna_auth.generation_dependencies_ready(p_run)
+    OR v_connection.state<>'active' OR v_connection.revoked_at IS NOT NULL
+    OR v_connection.generation_policy_revision IS DISTINCT FROM v_run.policy_revision
+    OR NOT v_model.active OR NOT v_model.platform_approved OR v_model.health_state<>'healthy'
+    OR v_model.health_checked_at<=statement_timestamp()-interval '5 minutes'
+    OR v_model.configuration_revision<>v_execution.configuration_revision
+    OR v_model.adapter_version<>v_execution.adapter_version THEN
+    RAISE EXCEPTION 'generation attempt fence rejected' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_executions e SET state='submitted',revision=e.revision+1 WHERE e.id=v_execution.id;
+  UPDATE public.generation_execution_attempts a SET state='submitted',submitted_at=clock_timestamp() WHERE a.id=p_attempt;
+  UPDATE public.generation_runs r SET work_state='submitted',revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.attempt_began','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('attemptId',p_attempt,'executionId',v_execution.id,'leaseGeneration',p_lease_generation,
+      'executionRevision',v_execution.revision+1,'runRevision',v_run.revision+1));
+  RETURN v_execution.revision+1;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.renew_generation_run_lease(
+  p_run uuid,p_attempt uuid,p_worker text,p_lease_generation bigint,p_run_revision integer,
+  p_lease_seconds integer
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_attempt public.generation_execution_attempts%ROWTYPE;
+  v_expires timestamptz;
+BEGIN
+  IF p_lease_seconds NOT BETWEEN 1 AND 900 THEN RAISE EXCEPTION 'invalid generation lease' USING ERRCODE='23514'; END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE;
+  IF NOT FOUND OR v_run.contract_kind<>'typed' OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.lease_generation IS DISTINCT FROM p_lease_generation OR v_run.lease_owner IS DISTINCT FROM p_worker
+    OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation OR v_attempt.worker_id IS DISTINCT FROM p_worker
+    OR v_attempt.ended_at IS NOT NULL OR v_attempt.state NOT IN ('claimed','submitted','receipted')
+    OR v_run.work_state NOT IN ('leased','submitted','validating')
+    OR v_run.lease_expires_at<=statement_timestamp() OR v_run.cancellation_requested_at IS NOT NULL
+    OR (v_run.deadline_at IS NOT NULL AND v_run.deadline_at<=statement_timestamp()) THEN
+    RAISE EXCEPTION 'generation lease fence rejected' USING ERRCODE='40001';
+  END IF;
+  v_expires:=clock_timestamp()+make_interval(secs=>p_lease_seconds);
+  IF v_run.deadline_at IS NOT NULL THEN v_expires:=LEAST(v_expires,v_run.deadline_at); END IF;
+  UPDATE public.generation_execution_attempts a SET lease_expires_at=v_expires WHERE a.id=p_attempt;
+  UPDATE public.generation_runs r SET lease_expires_at=v_expires,revision=r.revision+1 WHERE r.id=p_run;
+  RETURN v_run.revision+1;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.claim_generation_run(text,integer,integer,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.begin_generation_attempt(uuid,uuid,text,bigint,integer) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.renew_generation_run_lease(uuid,uuid,text,bigint,integer,integer) FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_generation_run(text,integer,integer,text) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.begin_generation_attempt(uuid,uuid,text,bigint,integer) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.renew_generation_run_lease(uuid,uuid,text,bigint,integer,integer) TO becomuna_generation_worker;
+
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_generation_attempt_receipt(
+  p_run uuid,p_attempt uuid,p_worker text,p_lease_generation bigint,p_run_revision integer,
+  p_operation_key text,p_request_digest text,p_configuration_revision text,
+  p_provider_reference text,p_actual_model text,p_price_revision text,p_usage_status text,
+  p_input_tokens bigint,p_output_tokens bigint,p_total_tokens bigint,p_artifact_digest text
+) RETURNS TABLE(run_revision integer,execution_revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE; v_model public.generation_provider_models%ROWTYPE;
+BEGIN
+  IF p_provider_reference IS NULL OR length(p_provider_reference) NOT BETWEEN 1 AND 500
+    OR p_actual_model IS NULL OR length(p_actual_model) NOT BETWEEN 1 AND 200
+    OR p_price_revision IS NULL OR p_price_revision !~ '^[A-Za-z0-9_.-]{1,80}$'
+    OR p_artifact_digest IS NULL OR p_artifact_digest !~ '^[a-f0-9]{64}$'
+    OR p_usage_status IS NULL OR p_usage_status NOT IN ('unknown','estimated','actual')
+    OR (p_usage_status='unknown' AND num_nonnulls(p_input_tokens,p_output_tokens,p_total_tokens)<>0)
+    OR (p_usage_status<>'unknown' AND (p_input_tokens NOT BETWEEN 0 AND 9007199254740991
+      OR p_output_tokens NOT BETWEEN 0 AND 9007199254740991 OR p_total_tokens NOT BETWEEN 0 AND 9007199254740991
+      OR p_total_tokens<>p_input_tokens+p_output_tokens)) THEN
+    RAISE EXCEPTION 'invalid generation receipt' USING ERRCODE='23514';
+  END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  IF NOT FOUND OR v_run.contract_kind<>'typed' THEN RAISE EXCEPTION 'generation receipt unavailable' USING ERRCODE='42501'; END IF;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=p_run ORDER BY e.route_sequence DESC LIMIT 1;
+  PERFORM 1 FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+  SELECT m.* INTO v_model FROM public.generation_provider_models m
+  WHERE m.connection_id=v_execution.connection_id AND m.requested_model=v_execution.requested_model FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE;
+  IF FOUND AND v_run.work_state='validating' AND v_run.revision=p_run_revision+1
+    AND v_run.lease_generation=p_lease_generation AND v_run.lease_owner=p_worker
+    AND v_attempt.state='receipted' AND v_attempt.lease_generation=p_lease_generation AND v_attempt.worker_id=p_worker
+    AND v_attempt.provider_reference=p_provider_reference AND v_attempt.actual_model=p_actual_model
+    AND v_attempt.price_revision=p_price_revision AND v_attempt.artifact_digest=p_artifact_digest
+    AND (v_attempt.usage_status,v_attempt.input_tokens,v_attempt.output_tokens,v_attempt.total_tokens)
+      IS NOT DISTINCT FROM (p_usage_status,p_input_tokens,p_output_tokens,p_total_tokens)
+    AND v_execution.operation_key=p_operation_key AND v_execution.request_digest=p_request_digest
+    AND v_execution.configuration_revision=p_configuration_revision AND v_execution.artifact_digest=p_artifact_digest THEN
+    run_revision:=v_run.revision; execution_revision:=v_execution.revision; RETURN NEXT; RETURN;
+  END IF;
+  IF NOT FOUND OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.lease_generation IS DISTINCT FROM p_lease_generation OR v_run.lease_owner IS DISTINCT FROM p_worker
+    OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation OR v_attempt.worker_id IS DISTINCT FROM p_worker
+    OR v_attempt.execution_id<>v_execution.id OR v_attempt.ended_at IS NOT NULL OR v_attempt.state<>'submitted'
+    OR v_run.work_state<>'submitted' OR v_run.lease_expires_at<=statement_timestamp()
+    OR v_run.cancellation_requested_at IS NOT NULL OR v_execution.state<>'submitted'
+    OR v_execution.artifact_digest IS NOT NULL OR v_execution.operation_key IS DISTINCT FROM p_operation_key
+    OR v_execution.request_digest IS DISTINCT FROM p_request_digest
+    OR v_execution.configuration_revision IS DISTINCT FROM p_configuration_revision
+    OR v_execution.provider_id<>v_attempt.provider_id OR NOT p_actual_model=ANY(v_model.accepted_actual_models)
+    OR v_model.configuration_revision<>p_configuration_revision THEN
+    RAISE EXCEPTION 'generation receipt fence rejected' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_execution_attempts a SET state='receipted',provider_reference=p_provider_reference,
+    actual_model=p_actual_model,price_revision=p_price_revision,receipted_at=clock_timestamp(),
+    usage_status=p_usage_status,input_tokens=p_input_tokens,output_tokens=p_output_tokens,
+    total_tokens=p_total_tokens,artifact_digest=p_artifact_digest WHERE a.id=p_attempt;
+  UPDATE public.generation_executions e SET artifact_digest=p_artifact_digest,revision=e.revision+1 WHERE e.id=v_execution.id;
+  UPDATE public.generation_runs r SET work_state='validating',output_digest=p_artifact_digest,revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.receipt_recorded','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('attemptId',p_attempt,'artifactDigest',p_artifact_digest,'providerReference',p_provider_reference,
+      'actualModel',p_actual_model,'priceRevision',p_price_revision,'usageStatus',p_usage_status,
+      'runRevision',v_run.revision+1,'executionRevision',v_execution.revision+1));
+  run_revision:=v_run.revision+1; execution_revision:=v_execution.revision+1; RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_generation_attempt_uncertainty(
+  p_run uuid,p_attempt uuid,p_worker text,p_lease_generation bigint,p_run_revision integer,
+  p_provider_reference text,p_failure_code text
+) RETURNS TABLE(run_revision integer,execution_revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE;
+BEGIN
+  IF p_provider_reference IS NOT NULL AND length(p_provider_reference) NOT BETWEEN 1 AND 500
+    OR p_failure_code IS NULL OR p_failure_code !~ '^[a-z][a-z0-9_.-]{0,79}$' THEN
+    RAISE EXCEPTION 'invalid generation uncertainty' USING ERRCODE='23514';
+  END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=p_run ORDER BY e.route_sequence DESC LIMIT 1;
+  PERFORM 1 FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+  PERFORM 1 FROM public.generation_provider_models m WHERE m.connection_id=v_execution.connection_id
+    AND m.requested_model=v_execution.requested_model FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE;
+  IF FOUND AND v_run.work_state='reconciling' AND v_run.revision=p_run_revision+1
+    AND v_run.lease_generation=p_lease_generation AND v_attempt.state='reconciling'
+    AND v_attempt.lease_generation=p_lease_generation AND v_attempt.worker_id=p_worker
+    AND v_attempt.provider_reference IS NOT DISTINCT FROM p_provider_reference
+    AND v_attempt.failure_code=p_failure_code AND v_execution.state='uncertain' THEN
+    run_revision:=v_run.revision; execution_revision:=v_execution.revision; RETURN NEXT; RETURN;
+  END IF;
+  IF NOT FOUND OR v_run.contract_kind<>'typed' OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.lease_generation IS DISTINCT FROM p_lease_generation OR v_run.lease_owner IS DISTINCT FROM p_worker
+    OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation OR v_attempt.worker_id IS DISTINCT FROM p_worker
+    OR v_attempt.execution_id<>v_execution.id OR v_attempt.ended_at IS NOT NULL OR v_attempt.state<>'submitted'
+    OR v_run.work_state<>'submitted' OR v_run.lease_expires_at<=statement_timestamp()
+    OR v_execution.state<>'submitted' OR v_execution.artifact_digest IS NOT NULL THEN
+    RAISE EXCEPTION 'generation uncertainty fence rejected' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_execution_attempts a SET state='reconciling',ended_at=clock_timestamp(),
+    failure_code=p_failure_code,provider_reference=COALESCE(a.provider_reference,p_provider_reference) WHERE a.id=p_attempt;
+  UPDATE public.generation_executions e SET state='uncertain',revision=e.revision+1 WHERE e.id=v_execution.id;
+  UPDATE public.generation_runs r SET work_state='reconciling',lease_owner=NULL,lease_expires_at=NULL,
+    disposition_code=p_failure_code,revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.attempt_uncertain','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('attemptId',p_attempt,'failureCode',p_failure_code,'runRevision',v_run.revision+1,
+      'executionRevision',v_execution.revision+1));
+  run_revision:=v_run.revision+1; execution_revision:=v_execution.revision+1; RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_generation_attempt_failure(
+  p_run uuid,p_attempt uuid,p_worker text,p_lease_generation bigint,p_run_revision integer,
+  p_provider_reference text,p_failure_code text
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE;
+BEGIN
+  IF p_failure_code IS NULL OR p_failure_code !~ '^[a-z][a-z0-9_.-]{0,79}$' THEN
+    RAISE EXCEPTION 'invalid generation failure' USING ERRCODE='23514';
+  END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=p_run ORDER BY e.route_sequence DESC LIMIT 1;
+  PERFORM 1 FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+  PERFORM 1 FROM public.generation_provider_models m WHERE m.connection_id=v_execution.connection_id
+    AND m.requested_model=v_execution.requested_model FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE;
+  IF FOUND AND v_run.work_state='failed' AND v_run.revision=p_run_revision+1
+    AND v_run.lease_generation=p_lease_generation AND v_attempt.state='failed'
+    AND v_attempt.lease_generation=p_lease_generation AND v_attempt.worker_id=p_worker
+    AND v_attempt.provider_reference IS NOT DISTINCT FROM p_provider_reference
+    AND v_attempt.failure_code=p_failure_code THEN RETURN v_run.revision; END IF;
+  IF NOT FOUND OR v_run.revision IS DISTINCT FROM p_run_revision OR v_run.lease_generation IS DISTINCT FROM p_lease_generation
+    OR v_run.lease_owner IS DISTINCT FROM p_worker OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation
+    OR v_attempt.worker_id IS DISTINCT FROM p_worker OR v_attempt.execution_id<>v_execution.id
+    OR v_attempt.ended_at IS NOT NULL OR v_attempt.state<>'submitted' OR v_run.work_state<>'submitted'
+    OR v_run.lease_expires_at<=statement_timestamp() OR v_execution.state<>'submitted'
+    OR v_execution.artifact_digest IS NOT NULL OR p_failure_code IN ('transport_unknown','timeout_unknown') THEN
+    RAISE EXCEPTION 'generation failure fence rejected' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_execution_attempts a SET state='failed',ended_at=clock_timestamp(),failure_code=p_failure_code,
+    provider_reference=COALESCE(a.provider_reference,p_provider_reference) WHERE a.id=p_attempt;
+  UPDATE public.generation_runs r SET work_state='failed',finished_at=clock_timestamp(),lease_owner=NULL,
+    lease_expires_at=NULL,disposition_code=p_failure_code,revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.attempt_failed','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('attemptId',p_attempt,'failureCode',p_failure_code,'runRevision',v_run.revision+1));
+  RETURN v_run.revision+1;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.accept_generation_run_output(
+  p_run uuid,p_attempt uuid,p_worker text,p_lease_generation bigint,p_run_revision integer,
+  p_output_digest text,p_validation_digest text
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE;
+BEGIN
+  IF p_output_digest !~ '^[a-f0-9]{64}$' OR p_validation_digest !~ '^[a-f0-9]{64}$' THEN
+    RAISE EXCEPTION 'invalid generation acceptance' USING ERRCODE='23514';
+  END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=p_run ORDER BY e.route_sequence DESC LIMIT 1;
+  PERFORM 1 FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+  PERFORM 1 FROM public.generation_provider_models m WHERE m.connection_id=v_execution.connection_id
+    AND m.requested_model=v_execution.requested_model FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE;
+  IF FOUND AND v_run.work_state='accepted' AND v_run.revision=p_run_revision+1
+    AND v_run.lease_generation=p_lease_generation AND v_attempt.state='accepted'
+    AND v_attempt.lease_generation=p_lease_generation AND v_attempt.worker_id=p_worker
+    AND v_run.output_digest=p_output_digest AND EXISTS(SELECT 1 FROM public.domain_events e
+      WHERE e.aggregate_type='generation_run' AND e.aggregate_id=p_run AND e.event_kind='generation.run_accepted'
+        AND e.payload->>'validationDigest'=p_validation_digest) THEN RETURN v_run.revision; END IF;
+  IF NOT FOUND OR v_run.revision IS DISTINCT FROM p_run_revision OR v_run.lease_generation IS DISTINCT FROM p_lease_generation
+    OR (v_attempt.ended_at IS NULL AND v_run.lease_owner IS DISTINCT FROM p_worker)
+    OR (v_attempt.ended_at IS NOT NULL AND v_run.lease_owner IS NOT NULL)
+    OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation
+    OR v_attempt.worker_id IS DISTINCT FROM p_worker OR v_attempt.execution_id<>v_execution.id
+    OR v_attempt.state<>'receipted' OR v_run.work_state<>'validating'
+    OR v_attempt.artifact_digest IS DISTINCT FROM p_output_digest OR v_execution.artifact_digest IS DISTINCT FROM p_output_digest
+    OR v_run.output_digest IS DISTINCT FROM p_output_digest OR v_run.cancellation_requested_at IS NOT NULL
+    OR (v_attempt.ended_at IS NULL AND v_run.lease_expires_at<=statement_timestamp()) THEN
+    RAISE EXCEPTION 'generation acceptance fence rejected' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_execution_attempts a SET state='accepted',ended_at=COALESCE(a.ended_at,clock_timestamp()) WHERE a.id=p_attempt;
+  UPDATE public.generation_runs r SET work_state='accepted',accepted_at=clock_timestamp(),finished_at=clock_timestamp(),
+    lease_owner=NULL,lease_expires_at=NULL,disposition_code='machine_accepted',revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.run_accepted','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('attemptId',p_attempt,'outputDigest',p_output_digest,'validationDigest',p_validation_digest,
+      'runRevision',v_run.revision+1,'approved',false,'readyForRelease',false));
+  RETURN v_run.revision+1;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.attach_generation_run_artifact(
+  p_session uuid,p_token_digest text,p_run uuid,p_attempt uuid,p_lease_generation bigint,
+  p_run_revision integer,p_output_digest text,p_asset uuid
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_actor uuid;
+BEGIN
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation artifact unavailable' USING ERRCODE='42501'; END IF;
+  v_actor:=becomuna_auth.require_generation_actor(p_session,p_token_digest,v_run.organization_id);
+  IF v_run.work_state='accepted' AND v_run.artifact_asset_id=p_asset
+    AND v_run.revision=p_run_revision+1 AND v_run.output_digest=p_output_digest THEN RETURN v_run.revision; END IF;
+  IF v_run.contract_kind<>'typed' OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.lease_generation IS DISTINCT FROM p_lease_generation OR v_run.work_state<>'accepted'
+    OR v_run.output_digest IS DISTINCT FROM p_output_digest OR v_run.cancellation_requested_at IS NOT NULL
+    OR v_run.artifact_asset_id IS NOT NULL OR NOT EXISTS(
+      SELECT 1 FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run
+        AND a.lease_generation=p_lease_generation AND a.state='accepted' AND a.artifact_digest=p_output_digest)
+    OR NOT EXISTS(SELECT 1 FROM public.assets a WHERE a.id=p_asset AND a.owner_id=v_run.organization_id
+      AND a.digest=p_output_digest) THEN
+    RAISE EXCEPTION 'generation artifact fence rejected' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_runs r SET artifact_asset_id=p_asset,artifact_attached_at=clock_timestamp(),revision=r.revision+1
+  WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.artifact_attached','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('attemptId',p_attempt,'assetId',p_asset,'outputDigest',p_output_digest,
+      'actorId',v_actor,'runRevision',v_run.revision+1));
+  RETURN v_run.revision+1;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.record_generation_attempt_receipt(uuid,uuid,text,bigint,integer,text,text,text,text,text,text,text,bigint,bigint,bigint,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.record_generation_attempt_uncertainty(uuid,uuid,text,bigint,integer,text,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.record_generation_attempt_failure(uuid,uuid,text,bigint,integer,text,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.accept_generation_run_output(uuid,uuid,text,bigint,integer,text,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.attach_generation_run_artifact(uuid,text,uuid,uuid,bigint,integer,text,uuid) FROM PUBLIC,becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_generation_attempt_receipt(uuid,uuid,text,bigint,integer,text,text,text,text,text,text,text,bigint,bigint,bigint,text) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_generation_attempt_uncertainty(uuid,uuid,text,bigint,integer,text,text) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_generation_attempt_failure(uuid,uuid,text,bigint,integer,text,text) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.accept_generation_run_output(uuid,uuid,text,bigint,integer,text,text) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.attach_generation_run_artifact(uuid,text,uuid,uuid,bigint,integer,text,uuid) TO becomuna_app;
+
+
+CREATE OR REPLACE FUNCTION becomuna_auth.expire_or_recover_generation_run(
+  p_run uuid,p_attempt uuid,p_worker text,p_lease_generation bigint,p_run_revision integer
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE; v_release boolean:=false;
+  v_new_state text; v_reason text;
+BEGIN
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=p_run ORDER BY e.route_sequence DESC LIMIT 1;
+  PERFORM 1 FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+  PERFORM 1 FROM public.generation_provider_models m WHERE m.connection_id=v_execution.connection_id
+    AND m.requested_model=v_execution.requested_model FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE;
+  IF NOT FOUND OR v_run.contract_kind<>'typed' OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.lease_generation IS DISTINCT FROM p_lease_generation OR v_run.lease_owner IS DISTINCT FROM p_worker
+    OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation OR v_attempt.worker_id IS DISTINCT FROM p_worker
+    OR v_attempt.execution_id<>v_execution.id OR v_attempt.ended_at IS NOT NULL
+    OR v_run.lease_expires_at IS NULL OR v_run.lease_expires_at>statement_timestamp() THEN
+    RAISE EXCEPTION 'generation recovery fence rejected' USING ERRCODE='40001';
+  END IF;
+  v_release:=v_execution.state='reserved' AND (v_run.cancellation_requested_at IS NOT NULL
+    OR (v_run.deadline_at IS NOT NULL AND v_run.deadline_at<=statement_timestamp()));
+  IF v_release THEN
+    UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros-v_execution.reserved_micros
+    WHERE b.id=v_execution.budget_id AND b.reserved_micros>=v_execution.reserved_micros;
+    IF NOT FOUND THEN RAISE EXCEPTION 'generation reservation readback mismatch' USING ERRCODE='40001'; END IF;
+    UPDATE public.generation_executions e SET state='cancelled',actual_micros=0,revision=e.revision+1 WHERE e.id=v_execution.id;
+  END IF;
+  IF v_attempt.state='claimed' THEN
+    IF v_run.cancellation_requested_at IS NOT NULL THEN
+      v_new_state:='cancelled'; v_reason:='cancellation_requested';
+    ELSIF v_run.deadline_at IS NOT NULL AND v_run.deadline_at<=statement_timestamp() THEN
+      v_new_state:='failed'; v_reason:='deadline_exceeded';
+    ELSIF (SELECT count(*) FROM public.generation_execution_attempts a WHERE a.run_id=p_run)<v_run.maximum_attempts THEN
+      v_new_state:='queued'; v_reason:='pre_dispatch_lease_expired';
+    ELSE
+      v_new_state:='failed'; v_reason:='attempts_exhausted';
+      IF v_execution.state='reserved' AND NOT v_release THEN
+        UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros-v_execution.reserved_micros
+        WHERE b.id=v_execution.budget_id AND b.reserved_micros>=v_execution.reserved_micros;
+        UPDATE public.generation_executions e SET state='cancelled',actual_micros=0,revision=e.revision+1 WHERE e.id=v_execution.id;
+      END IF;
+    END IF;
+    UPDATE public.generation_execution_attempts a SET state=CASE WHEN v_new_state='cancelled' THEN 'cancelled' ELSE 'superseded' END,
+      ended_at=clock_timestamp(),failure_code=v_reason WHERE a.id=p_attempt;
+  ELSIF v_attempt.state='submitted' THEN
+    IF v_run.cancellation_requested_at IS NOT NULL THEN
+      v_new_state:='cancelled'; v_reason:='cancellation_requested';
+      UPDATE public.generation_execution_attempts a SET state='cancelled',ended_at=clock_timestamp(),failure_code=v_reason WHERE a.id=p_attempt;
+    ELSE
+      v_new_state:='reconciling'; v_reason:='post_begin_lease_expired';
+      UPDATE public.generation_execution_attempts a SET state='reconciling',ended_at=clock_timestamp(),failure_code=v_reason WHERE a.id=p_attempt;
+      UPDATE public.generation_executions e SET state='uncertain',revision=e.revision+1 WHERE e.id=v_execution.id;
+    END IF;
+  ELSIF v_attempt.state='receipted' THEN
+    IF v_run.cancellation_requested_at IS NOT NULL THEN
+      v_new_state:='cancelled'; v_reason:='cancellation_requested';
+      UPDATE public.generation_execution_attempts a SET state='cancelled',ended_at=clock_timestamp(),failure_code=v_reason WHERE a.id=p_attempt;
+    ELSE
+      v_new_state:='validating'; v_reason:='receipt_recovery_required';
+      UPDATE public.generation_execution_attempts a SET ended_at=clock_timestamp(),failure_code=v_reason WHERE a.id=p_attempt;
+    END IF;
+  ELSE
+    RAISE EXCEPTION 'generation recovery state rejected' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_runs r SET work_state=v_new_state,lease_owner=NULL,lease_expires_at=NULL,
+    cancelled_at=CASE WHEN v_new_state='cancelled' THEN clock_timestamp() ELSE r.cancelled_at END,
+    finished_at=CASE WHEN v_new_state IN ('cancelled','failed') THEN clock_timestamp() ELSE NULL END,
+    disposition_code=v_reason,revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.run_recovered','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('attemptId',p_attempt,'state',v_new_state,'reason',v_reason,'runRevision',v_run.revision+1));
+  RETURN v_run.revision+1;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.reconcile_generation_attempt(
+  p_run uuid,p_attempt uuid,p_lease_generation bigint,p_run_revision integer,p_execution_revision integer,
+  p_outcome text,p_provider_reference text,p_actual_model text,p_price_revision text,p_usage_status text,
+  p_input_tokens bigint,p_output_tokens bigint,p_total_tokens bigint,p_artifact_digest text,p_failure_code text
+) RETURNS TABLE(run_revision integer,execution_revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE; v_model public.generation_provider_models%ROWTYPE;
+BEGIN
+  IF p_outcome IS NULL OR p_outcome NOT IN ('receipted','failed','unknown') THEN
+    RAISE EXCEPTION 'invalid reconciliation outcome' USING ERRCODE='23514';
+  END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=p_run ORDER BY e.route_sequence DESC LIMIT 1;
+  PERFORM 1 FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+  SELECT m.* INTO v_model FROM public.generation_provider_models m WHERE m.connection_id=v_execution.connection_id
+    AND m.requested_model=v_execution.requested_model FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE;
+  IF NOT FOUND OR v_run.contract_kind<>'typed' OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.lease_generation IS DISTINCT FROM p_lease_generation OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation
+    OR v_attempt.execution_id<>v_execution.id OR v_execution.revision IS DISTINCT FROM p_execution_revision
+    OR v_run.work_state NOT IN ('reconciling','blocked') OR v_run.lease_owner IS NOT NULL
+    OR v_attempt.state NOT IN ('reconciling','submitted') OR v_attempt.ended_at IS NULL THEN
+    RAISE EXCEPTION 'generation reconciliation fence rejected' USING ERRCODE='40001';
+  END IF;
+  IF p_outcome='unknown' THEN
+    run_revision:=v_run.revision; execution_revision:=v_execution.revision; RETURN NEXT; RETURN;
+  END IF;
+  IF p_outcome='receipted' THEN
+    IF p_provider_reference IS NULL OR length(p_provider_reference) NOT BETWEEN 1 AND 500
+      OR p_actual_model IS NULL OR NOT p_actual_model=ANY(v_model.accepted_actual_models)
+      OR p_price_revision !~ '^[A-Za-z0-9_.-]{1,80}$' OR p_artifact_digest !~ '^[a-f0-9]{64}$'
+      OR p_usage_status NOT IN ('unknown','estimated','actual')
+      OR (p_usage_status='unknown' AND num_nonnulls(p_input_tokens,p_output_tokens,p_total_tokens)<>0)
+      OR (p_usage_status<>'unknown' AND (p_input_tokens NOT BETWEEN 0 AND 9007199254740991
+        OR p_output_tokens NOT BETWEEN 0 AND 9007199254740991 OR p_total_tokens NOT BETWEEN 0 AND 9007199254740991
+        OR p_total_tokens<>p_input_tokens+p_output_tokens))
+      OR (v_attempt.provider_reference IS NOT NULL AND v_attempt.provider_reference<>p_provider_reference) THEN
+      RAISE EXCEPTION 'invalid reconciliation receipt' USING ERRCODE='23514';
+    END IF;
+    UPDATE public.generation_execution_attempts a SET state='receipted',provider_reference=p_provider_reference,
+      actual_model=p_actual_model,price_revision=p_price_revision,receipted_at=clock_timestamp(),usage_status=p_usage_status,
+      input_tokens=p_input_tokens,output_tokens=p_output_tokens,total_tokens=p_total_tokens,
+      artifact_digest=p_artifact_digest,ended_at=clock_timestamp() WHERE a.id=p_attempt;
+    UPDATE public.generation_executions e SET state='submitted',artifact_digest=p_artifact_digest,revision=e.revision+1 WHERE e.id=v_execution.id;
+    UPDATE public.generation_runs r SET work_state='validating',output_digest=p_artifact_digest,disposition_code='provider_receipt_reconciled',
+      revision=r.revision+1 WHERE r.id=p_run;
+  ELSE
+    IF p_failure_code IS NULL OR p_failure_code !~ '^[a-z][a-z0-9_.-]{0,79}$'
+      OR p_artifact_digest IS NOT NULL OR (v_attempt.provider_reference IS NOT NULL AND p_provider_reference IS NOT NULL
+      AND v_attempt.provider_reference<>p_provider_reference) THEN
+      RAISE EXCEPTION 'invalid reconciliation failure' USING ERRCODE='23514';
+    END IF;
+    UPDATE public.generation_execution_attempts a SET state='failed',ended_at=clock_timestamp(),failure_code=p_failure_code,
+      provider_reference=COALESCE(a.provider_reference,p_provider_reference) WHERE a.id=p_attempt;
+    UPDATE public.generation_runs r SET work_state='failed',finished_at=clock_timestamp(),disposition_code=p_failure_code,
+      revision=r.revision+1 WHERE r.id=p_run;
+  END IF;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.attempt_reconciled','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('attemptId',p_attempt,'outcome',p_outcome,'runRevision',v_run.revision+1,
+      'executionRevision',v_execution.revision+CASE p_outcome WHEN 'receipted' THEN 1 ELSE 0 END));
+  run_revision:=v_run.revision+1;
+  execution_revision:=v_execution.revision+CASE p_outcome WHEN 'receipted' THEN 1 ELSE 0 END;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.request_generation_run_cancellation(
+  p_session uuid,p_token_digest text,p_run uuid,p_run_revision integer,p_reason text
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_actor uuid;
+BEGIN
+  IF p_reason IS NULL OR p_reason !~ '^[a-z][a-z0-9_.-]{0,79}$' THEN RAISE EXCEPTION 'invalid cancellation reason' USING ERRCODE='23514'; END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation cancellation unavailable' USING ERRCODE='42501'; END IF;
+  v_actor:=becomuna_auth.require_generation_actor(p_session,p_token_digest,v_run.organization_id);
+  IF v_run.cancellation_requested_at IS NOT NULL AND v_run.revision=p_run_revision+1
+    AND v_run.cancellation_requested_by=v_actor AND v_run.cancellation_reason=p_reason THEN RETURN v_run.revision; END IF;
+  IF v_run.contract_kind<>'typed' OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.work_state IN ('accepted','failed','cancelled') OR v_run.cancellation_requested_at IS NOT NULL THEN
+    RAISE EXCEPTION 'generation cancellation conflict' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_runs r SET cancellation_requested_at=clock_timestamp(),cancellation_requested_by=v_actor,
+    cancellation_reason=p_reason,revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.cancellation_requested','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('actorId',v_actor,'reason',p_reason,'runRevision',v_run.revision+1,'remoteCancelled',false));
+  RETURN v_run.revision+1;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.complete_generation_run_cancellation(
+  p_session uuid,p_token_digest text,p_run uuid,p_run_revision integer,p_attempt uuid,p_lease_generation bigint
+) RETURNS TABLE(run_revision integer,execution_revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE; v_actor uuid;
+BEGIN
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation cancellation unavailable' USING ERRCODE='42501'; END IF;
+  v_actor:=becomuna_auth.require_generation_actor(p_session,p_token_digest,v_run.organization_id);
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.run_id=p_run ORDER BY e.route_sequence DESC LIMIT 1;
+  PERFORM 1 FROM public.provider_connections c WHERE c.id=v_execution.connection_id FOR UPDATE;
+  PERFORM 1 FROM public.generation_provider_models m WHERE m.connection_id=v_execution.connection_id
+    AND m.requested_model=v_execution.requested_model FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  IF p_attempt IS NOT NULL THEN SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a
+    WHERE a.id=p_attempt AND a.run_id=p_run FOR UPDATE; END IF;
+  IF v_run.work_state='cancelled' AND v_run.revision=p_run_revision THEN
+    run_revision:=v_run.revision; execution_revision:=v_execution.revision; RETURN NEXT; RETURN;
+  END IF;
+  IF v_run.contract_kind<>'typed' OR v_run.revision IS DISTINCT FROM p_run_revision
+    OR v_run.cancellation_requested_at IS NULL OR v_run.work_state IN ('accepted','failed','cancelled')
+    OR (v_run.lease_owner IS NOT NULL AND (p_attempt IS NULL OR p_lease_generation IS DISTINCT FROM v_run.lease_generation
+      OR v_attempt.id IS NULL OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation
+      OR v_attempt.ended_at IS NOT NULL)) THEN
+    RAISE EXCEPTION 'generation cancellation fence rejected' USING ERRCODE='40001';
+  END IF;
+  IF v_execution.state='reserved' THEN
+    UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros-v_execution.reserved_micros
+    WHERE b.id=v_execution.budget_id AND b.reserved_micros>=v_execution.reserved_micros;
+    IF NOT FOUND THEN RAISE EXCEPTION 'generation reservation readback mismatch' USING ERRCODE='40001'; END IF;
+    UPDATE public.generation_executions e SET state='cancelled',actual_micros=0,revision=e.revision+1 WHERE e.id=v_execution.id;
+  END IF;
+  IF v_attempt.id IS NOT NULL AND v_attempt.ended_at IS NULL THEN
+    UPDATE public.generation_execution_attempts a SET state='cancelled',ended_at=clock_timestamp(),failure_code='cancellation_requested'
+    WHERE a.id=v_attempt.id;
+  END IF;
+  UPDATE public.generation_runs r SET work_state='cancelled',cancelled_at=clock_timestamp(),finished_at=clock_timestamp(),
+    lease_owner=NULL,lease_expires_at=NULL,disposition_code='cancelled_locally',revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.cancellation_completed','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('actorId',v_actor,'attemptId',p_attempt,'runRevision',v_run.revision+1,
+      'executionRevision',v_execution.revision+CASE WHEN v_execution.state='reserved' THEN 1 ELSE 0 END,
+      'reservationReleased',v_execution.state='reserved','remoteCancelled',false));
+  run_revision:=v_run.revision+1;
+  execution_revision:=v_execution.revision+CASE WHEN v_execution.state='reserved' THEN 1 ELSE 0 END;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.settle_generation_execution(
+  p_run uuid,p_attempt uuid,p_lease_generation bigint,p_execution_revision integer,p_actual_micros bigint,
+  p_price_revision text,p_usage_status text,p_input_tokens bigint,p_output_tokens bigint,p_total_tokens bigint
+) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_execution public.generation_executions%ROWTYPE;
+  v_attempt public.generation_execution_attempts%ROWTYPE;
+BEGIN
+  IF p_actual_micros NOT BETWEEN 0 AND 9007199254740991 OR p_price_revision !~ '^[A-Za-z0-9_.-]{1,80}$'
+    OR p_usage_status NOT IN ('unknown','estimated','actual')
+    OR (p_usage_status='unknown' AND num_nonnulls(p_input_tokens,p_output_tokens,p_total_tokens)<>0)
+    OR (p_usage_status<>'unknown' AND (p_input_tokens NOT BETWEEN 0 AND 9007199254740991
+      OR p_output_tokens NOT BETWEEN 0 AND 9007199254740991 OR p_total_tokens NOT BETWEEN 0 AND 9007199254740991
+      OR p_total_tokens<>p_input_tokens+p_output_tokens)) THEN
+    RAISE EXCEPTION 'invalid generation settlement' USING ERRCODE='23514';
+  END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt AND a.run_id=p_run;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_attempt.execution_id;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.id=v_execution.budget_id FOR UPDATE;
+  SELECT e.* INTO v_execution FROM public.generation_executions e WHERE e.id=v_execution.id FOR UPDATE;
+  SELECT a.* INTO v_attempt FROM public.generation_execution_attempts a WHERE a.id=p_attempt FOR UPDATE;
+  IF NOT FOUND OR v_run.contract_kind<>'typed' OR v_run.lease_generation IS DISTINCT FROM p_lease_generation
+    OR v_attempt.lease_generation IS DISTINCT FROM p_lease_generation OR v_attempt.run_id<>p_run
+    OR v_run.lease_owner IS NOT NULL OR v_run.work_state NOT IN ('accepted','failed','cancelled','reconciling','validating')
+    OR v_attempt.state NOT IN ('receipted','accepted','failed','cancelled','reconciling')
+    OR (v_attempt.price_revision IS NOT NULL AND v_attempt.price_revision<>p_price_revision)
+    OR (v_attempt.usage_status<>'unknown' AND (v_attempt.usage_status,v_attempt.input_tokens,v_attempt.output_tokens,v_attempt.total_tokens)
+      IS DISTINCT FROM (p_usage_status,p_input_tokens,p_output_tokens,p_total_tokens)) THEN
+    RAISE EXCEPTION 'generation settlement fence rejected' USING ERRCODE='40001';
+  END IF;
+  IF v_execution.state='settled' AND v_execution.revision=p_execution_revision+1
+    AND v_execution.actual_micros=p_actual_micros THEN RETURN v_execution.revision; END IF;
+  IF v_execution.revision IS DISTINCT FROM p_execution_revision OR v_execution.state NOT IN ('submitted','uncertain') THEN
+    RAISE EXCEPTION 'generation settlement conflict' USING ERRCODE='40001';
+  END IF;
+  UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros-v_execution.reserved_micros,
+    committed_micros=b.committed_micros+p_actual_micros
+  WHERE b.id=v_execution.budget_id AND b.reserved_micros>=v_execution.reserved_micros;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation reservation readback mismatch' USING ERRCODE='40001'; END IF;
+  UPDATE public.generation_executions e SET state='settled',actual_micros=p_actual_micros,revision=e.revision+1 WHERE e.id=v_execution.id;
+  UPDATE public.generation_execution_attempts a SET price_revision=p_price_revision,usage_status=p_usage_status,
+    input_tokens=p_input_tokens,output_tokens=p_output_tokens,total_tokens=p_total_tokens WHERE a.id=p_attempt;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.settled','generation_execution',v_execution.id,clock_timestamp(),
+    jsonb_build_object('runId',p_run,'attemptId',p_attempt,'actualMicros',p_actual_micros,
+      'priceRevision',p_price_revision,'executionRevision',v_execution.revision+1));
+  RETURN v_execution.revision+1;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.expire_or_recover_generation_run(uuid,uuid,text,bigint,integer) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.reconcile_generation_attempt(uuid,uuid,bigint,integer,integer,text,text,text,text,text,bigint,bigint,bigint,text,text) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.request_generation_run_cancellation(uuid,text,uuid,integer,text) FROM PUBLIC,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.complete_generation_run_cancellation(uuid,text,uuid,integer,uuid,bigint) FROM PUBLIC,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.settle_generation_execution(uuid,uuid,bigint,integer,bigint,text,text,bigint,bigint,bigint) FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.expire_or_recover_generation_run(uuid,uuid,text,bigint,integer) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reconcile_generation_attempt(uuid,uuid,bigint,integer,integer,text,text,text,text,text,bigint,bigint,bigint,text,text) TO becomuna_generation_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.request_generation_run_cancellation(uuid,text,uuid,integer,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.complete_generation_run_cancellation(uuid,text,uuid,integer,uuid,bigint) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.settle_generation_execution(uuid,uuid,bigint,integer,bigint,text,text,bigint,bigint,bigint) TO becomuna_generation_worker;
+
+
+CREATE OR REPLACE FUNCTION becomuna_auth.reroute_generation_run(
+  p_session uuid,p_token_digest text,p_run uuid,p_run_revision integer,p_new_execution uuid,
+  p_operation_key text,p_budget uuid,p_provider_model uuid,p_request_digest text,p_expires_at timestamptz,
+  p_reserved_micros bigint,p_route_policy_revision text,p_route_evidence jsonb,p_reroute_reason text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_prior public.generation_executions%ROWTYPE;
+  v_connection public.provider_connections%ROWTYPE; v_model public.generation_provider_models%ROWTYPE;
+  v_actor uuid; v_connection_id uuid;
+BEGIN
+  IF p_new_execution IS NULL OR p_operation_key !~ '^[A-Za-z0-9_-]{1,128}$'
+    OR p_request_digest !~ '^[a-f0-9]{64}$' OR p_expires_at IS NULL OR p_expires_at<=statement_timestamp()
+    OR p_reserved_micros NOT BETWEEN 0 AND 9007199254740991
+    OR p_route_policy_revision !~ '^[A-Za-z0-9_.-]{1,80}$'
+    OR p_reroute_reason !~ '^[a-z][a-z0-9_.-]{0,79}$'
+    OR NOT becomuna_auth.generation_route_evidence_valid(p_route_evidence) THEN
+    RAISE EXCEPTION 'invalid generation reroute' USING ERRCODE='23514';
+  END IF;
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation reroute unavailable' USING ERRCODE='42501'; END IF;
+  v_actor:=becomuna_auth.require_generation_actor(p_session,p_token_digest,v_run.organization_id);
+  SELECT e.* INTO v_prior FROM public.generation_executions e WHERE e.run_id=p_run ORDER BY e.route_sequence DESC LIMIT 1;
+  SELECT m.connection_id INTO v_connection_id FROM public.generation_provider_models m
+  WHERE m.id=p_provider_model AND m.organization_id=v_run.organization_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation route unavailable' USING ERRCODE='42501'; END IF;
+  SELECT c.* INTO v_connection FROM public.provider_connections c WHERE c.id=v_connection_id FOR UPDATE;
+  SELECT m.* INTO v_model FROM public.generation_provider_models m WHERE m.id=p_provider_model FOR UPDATE;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.organization_id=v_run.organization_id ORDER BY b.id FOR UPDATE;
+  SELECT e.* INTO v_prior FROM public.generation_executions e WHERE e.id=v_prior.id FOR UPDATE;
+  IF v_run.contract_kind<>'typed' OR v_run.revision IS DISTINCT FROM p_run_revision OR v_run.work_state<>'failed'
+    OR v_run.cancellation_requested_at IS NOT NULL OR v_run.lease_owner IS NOT NULL
+    OR v_prior.state<>'settled' OR v_prior.route_sequence>=100
+    OR v_actor<>v_run.actor_id OR v_prior.budget_id IS NULL
+    OR (v_run.deadline_at IS NOT NULL AND v_run.deadline_at<=statement_timestamp())
+    OR (SELECT count(*) FROM public.generation_execution_attempts a WHERE a.run_id=p_run)>=v_run.maximum_attempts
+    OR NOT EXISTS(SELECT 1 FROM public.generation_execution_attempts a WHERE a.run_id=p_run
+      AND a.execution_id=v_prior.id AND a.state='failed')
+    OR EXISTS(SELECT 1 FROM public.generation_execution_attempts a WHERE a.run_id=p_run AND a.ended_at IS NULL)
+    OR EXISTS(SELECT 1 FROM public.generation_executions e WHERE e.id=p_new_execution OR e.operation_key=p_operation_key)
+    OR v_connection.provider NOT IN ('gloo','openai') OR v_connection.state<>'active'
+    OR v_connection.revoked_at IS NOT NULL OR v_connection.credential_reference='fixture-only'
+    OR v_connection.generation_policy_revision IS DISTINCT FROM v_run.policy_revision
+    OR NOT v_model.active OR NOT v_model.platform_approved OR v_model.health_state<>'healthy'
+    OR v_model.health_checked_at<=statement_timestamp()-interval '5 minutes'
+    OR NOT v_run.output_profile=ANY(v_model.output_profiles) OR NOT v_run.execution_mode=ANY(v_model.execution_modes)
+    OR v_run.maximum_output_tokens>v_model.maximum_output_tokens
+    OR v_run.minimum_context_characters>v_model.maximum_context_characters THEN
+    RAISE EXCEPTION 'generation reroute fence rejected' USING ERRCODE='40001';
+  END IF;
+  PERFORM 1 FROM public.generation_budgets b WHERE b.id=p_budget AND b.organization_id=v_run.organization_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation budget unavailable' USING ERRCODE='42501'; END IF;
+  IF (SELECT count(*) FROM public.generation_runs r JOIN public.generation_executions e ON e.run_id=r.id
+    AND e.route_sequence=(SELECT max(x.route_sequence) FROM public.generation_executions x WHERE x.run_id=r.id)
+    WHERE e.connection_id=v_connection.id AND r.work_state IN ('queued','leased','submitted','reconciling','validating'))
+    >=v_connection.generation_backlog_limit THEN RAISE EXCEPTION 'generation backlog exhausted' USING ERRCODE='42501'; END IF;
+  UPDATE public.generation_budgets b SET reserved_micros=b.reserved_micros+p_reserved_micros
+  WHERE b.id=p_budget AND p_reserved_micros<=b.limit_micros-b.committed_micros-b.reserved_micros;
+  IF NOT FOUND THEN RAISE EXCEPTION 'generation budget exhausted' USING ERRCODE='42501'; END IF;
+  INSERT INTO public.generation_executions(
+    id,operation_key,organization_id,budget_id,actor_id,source_asset_id,source_digest,rights_grant_id,
+    connection_id,request_digest,configuration_revision,expires_at,reserved_micros,run_id,route_sequence,
+    reroute_of_execution_id,reroute_reason,provider_id,requested_model,adapter_version,route_policy_revision,route_evidence)
+  VALUES(p_new_execution,p_operation_key,v_run.organization_id,p_budget,v_run.actor_id,v_prior.source_asset_id,
+    v_prior.source_digest,v_prior.rights_grant_id,v_connection.id,p_request_digest,v_model.configuration_revision,
+    p_expires_at,p_reserved_micros,p_run,v_prior.route_sequence+1,v_prior.id,p_reroute_reason,
+    v_connection.provider,v_model.requested_model,v_model.adapter_version,p_route_policy_revision,p_route_evidence);
+  IF NOT becomuna_auth.generation_execution_rights_valid(p_new_execution) THEN
+    RAISE EXCEPTION 'generation source rights denied' USING ERRCODE='42501';
+  END IF;
+  UPDATE public.generation_runs r SET work_state='queued',ready_at=clock_timestamp(),lease_owner=NULL,lease_expires_at=NULL,
+    output_digest=NULL,artifact_asset_id=NULL,artifact_attached_at=NULL,accepted_at=NULL,finished_at=NULL,
+    disposition_code='rerouted',revision=r.revision+1 WHERE r.id=p_run;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'generation.run_rerouted','generation_run',p_run,clock_timestamp(),
+    jsonb_build_object('priorExecutionId',v_prior.id,'executionId',p_new_execution,'operationKey',p_operation_key,
+      'reason',p_reroute_reason,'runRevision',v_run.revision+1));
+  RETURN p_new_execution;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.read_generation_run(
+  p_session uuid,p_token_digest text,p_run uuid
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_run public.generation_runs%ROWTYPE; v_result jsonb;
+BEGIN
+  SELECT r.* INTO v_run FROM public.generation_runs r WHERE r.id=p_run;
+  PERFORM becomuna_auth.require_generation_actor(p_session,p_token_digest,v_run.organization_id);
+  SELECT jsonb_build_object('id',r.id,'organizationId',r.organization_id,'jobType',r.job_type,'jobVersion',r.job_version,
+    'inputDigest',r.input_digest,'contractDigest',r.contract_digest,'workState',r.work_state,'revision',r.revision,
+    'leaseGeneration',r.lease_generation,'outputDigest',r.output_digest,'artifactAssetId',r.artifact_asset_id,
+    'acceptedAt',r.accepted_at,'approved',false,'readyForRelease',false,
+    'attempts',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',a.id,'executionId',a.execution_id,
+      'attemptNumber',a.attempt_number,'leaseGeneration',a.lease_generation,'state',a.state,
+      'provider',a.provider_id,'requestedModel',a.requested_model,'actualModel',a.actual_model,
+      'providerReference',a.provider_reference,'artifactDigest',a.artifact_digest,'usageStatus',a.usage_status,
+      'inputTokens',a.input_tokens,'outputTokens',a.output_tokens,'totalTokens',a.total_tokens) ORDER BY a.attempt_number)
+      FROM public.generation_execution_attempts a WHERE a.run_id=r.id),'[]'::jsonb)) INTO v_result
+  FROM public.generation_runs r WHERE r.id=p_run;
+  RETURN v_result;
+END $$;
+
+-- Preserve the original command signature. Typed executions derive their sole
+-- accepted attempt; authored and legacy fixture candidates keep a null attempt.
+CREATE OR REPLACE FUNCTION becomuna_auth.record_production_candidate(
+  p_session uuid,p_digest text,p_id uuid,p_requirement uuid,p_execution uuid,p_artifact_asset uuid,
+  p_artifact_digest text,p_evaluation_digest text,p_findings_asset uuid,p_measured jsonb,
+  p_blocking boolean,p_repair_of uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; org uuid; existing public.production_candidates%ROWTYPE;
+  v_attempt uuid; v_contract text;
+BEGIN
+  SELECT organization_id INTO org FROM public.production_requirement_revisions WHERE id=p_requirement;
+  actor_id:=becomuna_auth.require_knowledge_actor(p_session,p_digest,org,'evaluate_production_candidate');
+  IF p_execution IS NOT NULL THEN
+    SELECT r.contract_kind INTO v_contract FROM public.generation_executions e
+    JOIN public.generation_runs r ON r.id=e.run_id WHERE e.id=p_execution AND e.organization_id=org;
+    IF v_contract='typed' THEN
+      SELECT a.id INTO v_attempt FROM public.generation_execution_attempts a
+      JOIN public.generation_runs r ON r.id=a.run_id
+      WHERE a.execution_id=p_execution AND a.organization_id=org AND a.state='accepted'
+        AND r.work_state='accepted' AND r.output_digest=p_artifact_digest
+        AND r.artifact_asset_id=p_artifact_asset;
+      IF NOT FOUND THEN RAISE EXCEPTION 'typed generation attempt lineage mismatch' USING ERRCODE='23514'; END IF;
+    ELSIF v_contract IS NULL THEN
+      RAISE EXCEPTION 'generation execution lineage mismatch' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  SELECT * INTO existing FROM public.production_candidates WHERE id=p_id;
+  IF FOUND THEN
+    IF existing.requirement_revision_id=p_requirement AND existing.execution_id IS NOT DISTINCT FROM p_execution
+      AND existing.attempt_id IS NOT DISTINCT FROM v_attempt AND existing.artifact_asset_id=p_artifact_asset
+      AND existing.artifact_digest=p_artifact_digest AND existing.evaluation_digest=p_evaluation_digest
+      AND existing.findings_asset_id=p_findings_asset AND existing.measured=p_measured
+      AND existing.blocking=p_blocking AND existing.repair_of_id IS NOT DISTINCT FROM p_repair_of THEN RETURN p_id; END IF;
+    RAISE EXCEPTION 'production candidate conflict' USING ERRCODE='40001';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.assets WHERE id=p_artifact_asset AND owner_id=org AND digest=p_artifact_digest)
+    OR NOT EXISTS(SELECT 1 FROM public.assets WHERE id=p_findings_asset AND owner_id=org) THEN
+    RAISE EXCEPTION 'production artifact unavailable' USING ERRCODE='23514';
+  END IF;
+  IF p_execution IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM public.generation_executions x
+    JOIN public.production_requirement_revisions q ON q.id=p_requirement
+    JOIN public.knowledge_package_revision_sources s ON s.revision_id=q.package_revision_id AND s.role='primary'
+    WHERE x.id=p_execution AND x.organization_id=org AND x.state IN ('submitted','settled')
+      AND x.artifact_digest=p_artifact_digest AND x.source_asset_id=s.asset_id AND x.source_digest=s.source_digest) THEN
+    RAISE EXCEPTION 'generation execution lineage mismatch' USING ERRCODE='23514';
+  END IF;
+  IF p_repair_of IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM public.production_candidates p WHERE p.id=p_repair_of
+      AND p.requirement_revision_id=p_requirement AND p.state<>'accepted_for_draft') THEN
+    RAISE EXCEPTION 'production repair lineage mismatch' USING ERRCODE='23514';
+  END IF;
+  INSERT INTO public.production_candidates(id,requirement_revision_id,organization_id,execution_id,attempt_id,
+    artifact_asset_id,artifact_digest,evaluation_digest,findings_asset_id,measured,blocking,repair_of_id,created_by)
+  VALUES(p_id,p_requirement,org,p_execution,v_attempt,p_artifact_asset,p_artifact_digest,p_evaluation_digest,
+    p_findings_asset,p_measured,p_blocking,p_repair_of,actor_id);
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'production_candidate.recorded','production_candidate',p_id,clock_timestamp(),
+    jsonb_build_object('actorId',actor_id,'requirementId',p_requirement,'artifactDigest',p_artifact_digest,
+      'attemptId',v_attempt,'blocking',p_blocking,'repairOfId',p_repair_of));
+  RETURN p_id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.reroute_generation_run(uuid,text,uuid,integer,uuid,text,uuid,uuid,text,timestamptz,bigint,text,jsonb,text) FROM PUBLIC,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.read_generation_run(uuid,text,uuid) FROM PUBLIC,becomuna_generation_worker;
+REVOKE ALL ON FUNCTION becomuna_auth.record_production_candidate(uuid,text,uuid,uuid,uuid,uuid,text,text,uuid,jsonb,boolean,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reroute_generation_run(uuid,text,uuid,integer,uuid,text,uuid,uuid,text,timestamptz,bigint,text,jsonb,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_generation_run(uuid,text,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_production_candidate(uuid,text,uuid,uuid,uuid,uuid,text,text,uuid,jsonb,boolean,uuid) TO becomuna_app;
 
 COMMIT;

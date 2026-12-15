@@ -1,0 +1,1009 @@
+{
+  "status": "Transient Stage 0 lexical locators, not acceptance",
+  "baselines": {
+    "brentwood": "8903b771d15bbb5659163be6e902616bc9aaa98d",
+    "becomuna": "a133052343d1aa98ce0ce8b66469cb55fd83eabf"
+  },
+  "summary": {
+    "files": 6,
+    "functions": 121,
+    "literalPaths": 118
+  },
+  "limitations": "Selected state modules, exported function declarations only; excludes dynamic paths and indirect handlers; no semantic or authorization disposition implied.",
+  "sources": [
+    {
+      "path": "apps/reference/routes.ts",
+      "blob": "3c0708f1b430b11d651acb9e114284cd6b61b103",
+      "functions": [
+        {
+          "line": 548,
+          "name": "siteTabPath"
+        },
+        {
+          "line": 553,
+          "name": "recordTabPath"
+        },
+        {
+          "line": 563,
+          "name": "classPath"
+        },
+        {
+          "line": 572,
+          "name": "classWorkPath"
+        },
+        {
+          "line": 576,
+          "name": "personRecordPath"
+        },
+        {
+          "line": 596,
+          "name": "myLearningSectionPath"
+        },
+        {
+          "line": 604,
+          "name": "learnerRecordPath"
+        },
+        {
+          "line": 614,
+          "name": "messageThreadPath"
+        },
+        {
+          "line": 641,
+          "name": "accountSectionPath"
+        },
+        {
+          "line": 648,
+          "name": "calendarPath"
+        },
+        {
+          "line": 656,
+          "name": "publicEventPath"
+        },
+        {
+          "line": 660,
+          "name": "communityEventPath"
+        },
+        {
+          "line": 664,
+          "name": "calendarRecordPath"
+        },
+        {
+          "line": 668,
+          "name": "assignmentPath"
+        },
+        {
+          "line": 672,
+          "name": "liveRoomPath"
+        },
+        {
+          "line": 678,
+          "name": "teacherAssignmentPath"
+        },
+        {
+          "line": 684,
+          "name": "enrollmentPath"
+        },
+        {
+          "line": 694,
+          "name": "resolveRoute"
+        },
+        {
+          "line": 1115,
+          "name": "staffClassPath"
+        },
+        {
+          "line": 1127,
+          "name": "campaignPath"
+        },
+        {
+          "line": 1131,
+          "name": "curriculumPath"
+        },
+        {
+          "line": 1135,
+          "name": "educatorCoursePath"
+        },
+        {
+          "line": 1139,
+          "name": "educatorClassPath"
+        },
+        {
+          "line": 1144,
+          "name": "curriculumListingPath"
+        },
+        {
+          "line": 1148,
+          "name": "curriculumPurchasePath"
+        },
+        {
+          "line": 1152,
+          "name": "opportunityPath"
+        },
+        {
+          "line": 1156,
+          "name": "serviceEngagementPath"
+        }
+      ],
+      "routeLiterals": [
+        {
+          "line": 5,
+          "path": "/teaching/practice"
+        },
+        {
+          "line": 11,
+          "path": "/account/profile/practice"
+        },
+        {
+          "line": 17,
+          "path": "/people/independent-educator"
+        },
+        {
+          "line": 23,
+          "path": "/account/organizations/affiliations"
+        },
+        {
+          "line": 29,
+          "path": "/teaching/curriculum"
+        },
+        {
+          "line": 35,
+          "path": "/teaching/offerings"
+        },
+        {
+          "line": 41,
+          "path": "/organizations/community/sites/center/faculty"
+        },
+        {
+          "line": 47,
+          "path": "/organizations/community/sites/center/class-review"
+        },
+        {
+          "line": 53,
+          "path": "/classes/ai-business"
+        },
+        {
+          "line": 59,
+          "path": "/teaching/practice/classes/ai-business"
+        },
+        {
+          "line": 65,
+          "path": "/register/ai-business"
+        },
+        {
+          "line": 71,
+          "path": "/teaching/practice/agreements"
+        },
+        {
+          "line": 77,
+          "path": "/organizations/community/sites/center/faculty-agreements"
+        },
+        {
+          "line": 83,
+          "path": "/marketplace/curriculum"
+        },
+        {
+          "line": 89,
+          "path": "/teaching/practice/licensing"
+        },
+        {
+          "line": 95,
+          "path": "/operations/curriculum/licenses"
+        },
+        {
+          "line": 101,
+          "path": "/intelligence/opportunities"
+        },
+        {
+          "line": 107,
+          "path": "/operations/opportunities"
+        },
+        {
+          "line": 113,
+          "path": "/teaching/practice/opportunities"
+        },
+        {
+          "line": 119,
+          "path": "/teaching/practice/services"
+        },
+        {
+          "line": 125,
+          "path": "/marketplace/educators/services"
+        },
+        {
+          "line": 131,
+          "path": "/teaching/earnings"
+        },
+        {
+          "line": 137,
+          "path": "/operations/field-trips"
+        },
+        {
+          "line": 143,
+          "path": "/operations/school-years"
+        },
+        {
+          "line": 149,
+          "path": "/organizations/community/sites/center/go-links"
+        },
+        {
+          "line": 155,
+          "path": "/operations/enrichment"
+        },
+        {
+          "line": 161,
+          "path": "/operations/workflows"
+        },
+        {
+          "line": 168,
+          "path": "/catalog"
+        },
+        {
+          "line": 174,
+          "path": "/completion"
+        },
+        {
+          "line": 180,
+          "path": "/account/activity"
+        },
+        {
+          "line": 186,
+          "path": "/discover"
+        },
+        {
+          "line": 193,
+          "path": "/student-services"
+        },
+        {
+          "line": 199,
+          "path": "/safeguarding"
+        },
+        {
+          "line": 205,
+          "path": "/learning/student-care"
+        },
+        {
+          "line": 212,
+          "path": "/family/study-groups"
+        },
+        {
+          "line": 218,
+          "path": "/surveys"
+        },
+        {
+          "line": 224,
+          "path": "/surveys/pilot/respond"
+        },
+        {
+          "line": 231,
+          "path": "/organizations/community/settings"
+        },
+        {
+          "line": 237,
+          "path": "/organizations/community/relationships"
+        },
+        {
+          "line": 243,
+          "path": "/organizations/community/classification"
+        },
+        {
+          "line": 249,
+          "path": "/meetings/digital-skills"
+        },
+        {
+          "line": 254,
+          "path": "/learning/room-help"
+        },
+        {
+          "line": 255,
+          "path": "/facilitation/room"
+        },
+        {
+          "line": 257,
+          "path": "/facilitation/session"
+        },
+        {
+          "line": 263,
+          "path": "/facilitation/display"
+        },
+        {
+          "line": 269,
+          "path": "/marketplace/purchase"
+        },
+        {
+          "line": 275,
+          "path": "/marketplace/procurement"
+        },
+        {
+          "line": 280,
+          "path": "/billing"
+        },
+        {
+          "line": 282,
+          "path": "/teaching/attendance"
+        },
+        {
+          "line": 287,
+          "path": "/account"
+        },
+        {
+          "line": 289,
+          "path": "/account/security/access"
+        },
+        {
+          "line": 295,
+          "path": "/organizations/community/sites/center/website"
+        },
+        {
+          "line": 301,
+          "path": "/website-preview/center"
+        },
+        {
+          "line": 307,
+          "path": "/executive/shcu"
+        },
+        {
+          "line": 313,
+          "path": "/intelligence"
+        },
+        {
+          "line": 319,
+          "path": "/intelligence/geography"
+        },
+        {
+          "line": 325,
+          "path": "/intelligence/funding"
+        },
+        {
+          "line": 331,
+          "path": "/intelligence/impact"
+        },
+        {
+          "line": 337,
+          "path": "/workspace/reporting"
+        },
+        {
+          "line": 342,
+          "path": "/reports"
+        },
+        {
+          "line": 344,
+          "path": "/reports/participation"
+        },
+        {
+          "line": 350,
+          "path": "/platform/accounts"
+        },
+        {
+          "line": 356,
+          "path": "/organizations/community/campaigns"
+        },
+        {
+          "line": 362,
+          "path": "/organizations/community/professional-services"
+        },
+        {
+          "line": 367,
+          "path": "/assistant"
+        },
+        {
+          "line": 369,
+          "path": "/curriculum"
+        },
+        {
+          "line": 375,
+          "path": "/learning/classroom-connect"
+        },
+        {
+          "line": 381,
+          "path": "/learning/assessments/pilot"
+        },
+        {
+          "line": 387,
+          "path": "/assessment-scoring/pilot"
+        },
+        {
+          "line": 393,
+          "path": "/courses/digital"
+        },
+        {
+          "line": 399,
+          "path": "/learning/study-groups/digital"
+        },
+        {
+          "line": 405,
+          "path": "/account/profile/professional"
+        },
+        {
+          "line": 410,
+          "path": "/conferences"
+        },
+        {
+          "line": 411,
+          "path": "/study-groups"
+        },
+        {
+          "line": 412,
+          "path": "/events"
+        },
+        {
+          "line": 414,
+          "path": "/community/events"
+        },
+        {
+          "line": 419,
+          "path": "/registrar"
+        },
+        {
+          "line": 421,
+          "path": "/site-overview"
+        },
+        {
+          "line": 427,
+          "path": "/organizations"
+        },
+        {
+          "line": 433,
+          "path": "/organizations/community"
+        },
+        {
+          "line": 439,
+          "path": "/organizations/community/people"
+        },
+        {
+          "line": 445,
+          "path": "/organizations/community/sites/center"
+        },
+        {
+          "line": 450,
+          "path": "/programs"
+        },
+        {
+          "line": 452,
+          "path": "/programs/digital"
+        },
+        {
+          "line": 457,
+          "path": "/deployments"
+        },
+        {
+          "line": 459,
+          "path": "/deployments/pilot"
+        },
+        {
+          "line": 464,
+          "path": "/classes"
+        },
+        {
+          "line": 466,
+          "path": "/classes/digital"
+        },
+        {
+          "line": 471,
+          "path": "/enrollments"
+        },
+        {
+          "line": 472,
+          "path": "/register/digital"
+        },
+        {
+          "line": 473,
+          "path": "/learning/assignments"
+        },
+        {
+          "line": 474,
+          "path": "/learning/grades"
+        },
+        {
+          "line": 475,
+          "path": "/learning/attendance"
+        },
+        {
+          "line": 476,
+          "path": "/learning/records"
+        },
+        {
+          "line": 478,
+          "path": "/learning/report-cards"
+        },
+        {
+          "line": 483,
+          "path": "/learning/credentials"
+        },
+        {
+          "line": 484,
+          "path": "/family/attendance"
+        },
+        {
+          "line": 485,
+          "path": "/messages"
+        },
+        {
+          "line": 487,
+          "path": "/notifications"
+        },
+        {
+          "line": 492,
+          "path": "/calendar"
+        },
+        {
+          "line": 494,
+          "path": "/calendar/session/m3"
+        },
+        {
+          "line": 500,
+          "path": "/organizations/community/sites/center/launch"
+        },
+        {
+          "line": 505,
+          "path": "/"
+        },
+        {
+          "line": 506,
+          "path": "/adult"
+        },
+        {
+          "line": 507,
+          "path": "/older-adult"
+        },
+        {
+          "line": 508,
+          "path": "/learning"
+        },
+        {
+          "line": 509,
+          "path": "/family"
+        },
+        {
+          "line": 510,
+          "path": "/family/learners"
+        },
+        {
+          "line": 511,
+          "path": "/teaching"
+        },
+        {
+          "line": 512,
+          "path": "/teaching/portfolio"
+        },
+        {
+          "line": 513,
+          "path": "/teaching/work"
+        },
+        {
+          "line": 515,
+          "path": "/teaching/practice/portfolio"
+        },
+        {
+          "line": 521,
+          "path": "/teaching/practice/work"
+        },
+        {
+          "line": 527,
+          "path": "/teaching/assignments"
+        },
+        {
+          "line": 532,
+          "path": "/facilitation"
+        },
+        {
+          "line": 533,
+          "path": "/teaching/classes/:classId"
+        },
+        {
+          "line": 534,
+          "path": "/people/:personId"
+        },
+        {
+          "line": 535,
+          "path": "/learning/classes/:classId"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/state.ts",
+      "blob": "ed8bfdef09f21afea2c1a3d4b4f06abd9b152fe3",
+      "functions": [
+        {
+          "line": 158,
+          "name": "restoreLocalDeploymentPlan"
+        },
+        {
+          "line": 316,
+          "name": "initialState"
+        },
+        {
+          "line": 407,
+          "name": "restoreState"
+        },
+        {
+          "line": 608,
+          "name": "completeActivity"
+        },
+        {
+          "line": 613,
+          "name": "saveNote"
+        },
+        {
+          "line": 618,
+          "name": "progress"
+        },
+        {
+          "line": 637,
+          "name": "attendanceFor"
+        },
+        {
+          "line": 646,
+          "name": "pilotSessionCoverage"
+        },
+        {
+          "line": 661,
+          "name": "enrolledPeople"
+        },
+        {
+          "line": 689,
+          "name": "saveProfile"
+        },
+        {
+          "line": 693,
+          "name": "publishProfile"
+        },
+        {
+          "line": 697,
+          "name": "saveEducatorProfile"
+        },
+        {
+          "line": 705,
+          "name": "publishEducatorProfile"
+        },
+        {
+          "line": 709,
+          "name": "instructorFor"
+        },
+        {
+          "line": 715,
+          "name": "websiteProgramProjection"
+        },
+        {
+          "line": 756,
+          "name": "launchTeamProjection"
+        },
+        {
+          "line": 768,
+          "name": "siteProjection"
+        },
+        {
+          "line": 787,
+          "name": "leadershipEvidence"
+        },
+        {
+          "line": 793,
+          "name": "leadershipConfirmed"
+        },
+        {
+          "line": 797,
+          "name": "registerPilotApplicant"
+        },
+        {
+          "line": 811,
+          "name": "holdPilotSeat"
+        },
+        {
+          "line": 825,
+          "name": "releasePilotSeat"
+        },
+        {
+          "line": 832,
+          "name": "restoreOfferingCompletions"
+        },
+        {
+          "line": 849,
+          "name": "offeringCompletion"
+        },
+        {
+          "line": 859,
+          "name": "credentialProjection"
+        },
+        {
+          "line": 916,
+          "name": "updateCompletion"
+        },
+        {
+          "line": 928,
+          "name": "launchPreparationEvidence"
+        },
+        {
+          "line": 1066,
+          "name": "recordLaunchPreparation"
+        },
+        {
+          "line": 1075,
+          "name": "reconcileLaunchReadiness"
+        },
+        {
+          "line": 1127,
+          "name": "saveLocalDeploymentPlan"
+        },
+        {
+          "line": 1142,
+          "name": "adoptCurriculum"
+        },
+        {
+          "line": 1149,
+          "name": "pinClassCurriculum"
+        },
+        {
+          "line": 1170,
+          "name": "sendPilotMessage"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/ecosystem-state.ts",
+      "blob": "7478eb16044028146f39ede709689301b0b9b192",
+      "functions": [
+        {
+          "line": 189,
+          "name": "restoreEcosystem"
+        },
+        {
+          "line": 211,
+          "name": "restoreAcademicAdmissions"
+        },
+        {
+          "line": 224,
+          "name": "submitAcademicAdmission"
+        },
+        {
+          "line": 230,
+          "name": "approveAcademicAdmission"
+        },
+        {
+          "line": 238,
+          "name": "restoreAfterSchoolAdmission"
+        },
+        {
+          "line": 242,
+          "name": "consentAfterSchool"
+        },
+        {
+          "line": 246,
+          "name": "approveAfterSchool"
+        },
+        {
+          "line": 251,
+          "name": "enrollDemo"
+        },
+        {
+          "line": 261,
+          "name": "completeDemoLesson"
+        },
+        {
+          "line": 274,
+          "name": "demoLessonId"
+        },
+        {
+          "line": 281,
+          "name": "demoRegistrationPath"
+        },
+        {
+          "line": 285,
+          "name": "demoEnrollmentCount"
+        },
+        {
+          "line": 289,
+          "name": "demoCompletionCount"
+        },
+        {
+          "line": 305,
+          "name": "restoreNetworkDistribution"
+        },
+        {
+          "line": 321,
+          "name": "distributeCurriculum"
+        },
+        {
+          "line": 341,
+          "name": "networkOffering"
+        },
+        {
+          "line": 370,
+          "name": "ecosystemOfferings"
+        },
+        {
+          "line": 393,
+          "name": "initialPersonalLearning"
+        },
+        {
+          "line": 409,
+          "name": "restorePersonalLearning"
+        },
+        {
+          "line": 421,
+          "name": "personalLearningPath"
+        },
+        {
+          "line": 462,
+          "name": "personalCredentialProjection"
+        },
+        {
+          "line": 502,
+          "name": "personalProgramProjection"
+        },
+        {
+          "line": 519,
+          "name": "personalSkillEvidence"
+        },
+        {
+          "line": 560,
+          "name": "personalLearningRecommendations"
+        },
+        {
+          "line": 582,
+          "name": "learningRecommendationReason"
+        },
+        {
+          "line": 606,
+          "name": "nextLearningAfterClass"
+        },
+        {
+          "line": 617,
+          "name": "publicLearningPath"
+        },
+        {
+          "line": 621,
+          "name": "publicLearningOffering"
+        },
+        {
+          "line": 627,
+          "name": "publicInstitution"
+        },
+        {
+          "line": 640,
+          "name": "publicInstitutionHref"
+        },
+        {
+          "line": 655,
+          "name": "publicLearningSite"
+        },
+        {
+          "line": 664,
+          "name": "publicLearningSiteHref"
+        },
+        {
+          "line": 671,
+          "name": "publicInstitutions"
+        },
+        {
+          "line": 694,
+          "name": "restoreInstitutionFollows"
+        },
+        {
+          "line": 709,
+          "name": "updateInstitutionFollow"
+        },
+        {
+          "line": 730,
+          "name": "restoreSavedLearning"
+        },
+        {
+          "line": 748,
+          "name": "toggleSavedLearning"
+        },
+        {
+          "line": 772,
+          "name": "restoreLearningShares"
+        },
+        {
+          "line": 803,
+          "name": "sendLearningShare"
+        },
+        {
+          "line": 816,
+          "name": "receivedLearningShares"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/calendar-state.ts",
+      "blob": "bc39a4f5de3a41f2cda67414c9b61cac1a7fd117",
+      "functions": [
+        {
+          "line": 23,
+          "name": "validCalendarDate"
+        },
+        {
+          "line": 29,
+          "name": "restoreCalendarEvents"
+        },
+        {
+          "line": 96,
+          "name": "visiblePersonalEvents"
+        },
+        {
+          "line": 110,
+          "name": "calendarOccurrences"
+        },
+        {
+          "line": 124,
+          "name": "respondToCalendarEvent"
+        },
+        {
+          "line": 129,
+          "name": "exportCalendarIcs"
+        },
+        {
+          "line": 221,
+          "name": "commonAvailability"
+        },
+        {
+          "line": 250,
+          "name": "calendarBusyInterval"
+        },
+        {
+          "line": 265,
+          "name": "overlappingCalendarEntries"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/event-state.ts",
+      "blob": "0497250b4a7a6c7a415afefb03940fa44a764414",
+      "functions": [
+        {
+          "line": 62,
+          "name": "blankEvent"
+        },
+        {
+          "line": 76,
+          "name": "initialEvents"
+        },
+        {
+          "line": 138,
+          "name": "restoreEvents"
+        },
+        {
+          "line": 197,
+          "name": "eventCounts"
+        },
+        {
+          "line": 212,
+          "name": "changeEvent"
+        },
+        {
+          "line": 373,
+          "name": "publicEvents"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/message-state.ts",
+      "blob": "df414be104d35ea03fd520d2548fdb7b7e9c8159",
+      "functions": [
+        {
+          "line": 14,
+          "name": "createThread"
+        },
+        {
+          "line": 51,
+          "name": "postThread"
+        },
+        {
+          "line": 65,
+          "name": "markThreadRead"
+        },
+        {
+          "line": 86,
+          "name": "lockDiscussion"
+        },
+        {
+          "line": 97,
+          "name": "hideDiscussionPost"
+        },
+        {
+          "line": 126,
+          "name": "restoreMessageWorkspace"
+        }
+      ]
+    }
+  ]
+}

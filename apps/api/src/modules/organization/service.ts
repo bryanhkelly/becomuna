@@ -244,6 +244,83 @@ export function createOrganizationService(
       );
     },
 
+    getSite(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = one(
+            (await repository.getSite(sql, organizationId, siteId)).rows,
+          );
+          return {
+            id: row.id,
+            organizationId: row.organization_id,
+            operationId: row.operation_id,
+            name: row.name,
+            kind: row.kind,
+            timezone: row.timezone,
+            status: row.status,
+            entityRefId: row.entity_ref_id,
+            revision: row.revision,
+          };
+        },
+      );
+    },
+
+    transitionSite(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      header: string | undefined,
+      body: {
+        id: string;
+        expectedRevision: number;
+        action: 'close' | 'reopen';
+      },
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = one(
+            (
+              await repository.transitionSite(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                siteId,
+                eventId: body.id,
+                expectedRevision: body.expectedRevision,
+                action: body.action,
+              })
+            ).rows,
+          );
+          return {
+            id: row.id,
+            organizationId: row.organization_id,
+            operationId: row.operation_id,
+            name: row.name,
+            kind: row.kind,
+            timezone: row.timezone,
+            status: row.status,
+            entityRefId: row.entity_ref_id,
+            revision: row.revision,
+          };
+        },
+      );
+    },
+
     claimFriendlySiteIdentity(
       credential: string,
       organizationId: string,
@@ -443,6 +520,7 @@ export function createOrganizationService(
             sessionId: principal.sessionId,
             digest: principal.digest,
             invitationId,
+            assignmentId: row.assignment_id,
             organizationId,
             personId: row.person_id,
             email: row.email,
@@ -451,6 +529,7 @@ export function createOrganizationService(
           });
           const invitation = one(issued.rows);
           return {
+            invitationId: invitation.invitation_id,
             assignmentId: row.assignment_id,
             personId: row.person_id,
             accountId: row.account_id,
@@ -462,6 +541,86 @@ export function createOrganizationService(
             state: row.state,
             invitationCode,
             invitationExpiresAt: instant(invitation.expires_at),
+          };
+        },
+      );
+    },
+
+    listInvitations(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: { limit?: number; cursor?: string },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageQuery(query);
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.listStaffInvitations(
+            sql,
+            organizationId,
+            paging.limit,
+            paging.after,
+          );
+          const page = pageOf(
+            rows.rows,
+            paging.pageLimit,
+            (row) => row.invitation_id,
+          );
+          return {
+            items: page.items.map((row) => ({
+              invitationId: row.invitation_id,
+              assignmentId: row.assignment_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              email: row.email,
+              roleCode: row.role_code,
+              scopeKind: row.scope_kind,
+              scopeId: row.scope_id,
+              state: row.state,
+              createdAt: instant(row.created_at),
+              expiresAt: instant(row.expires_at),
+              acceptedAt: instant(row.accepted_at),
+              withdrawnAt: instant(row.withdrawn_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    async withdrawInvitation(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      invitationId: string,
+      body: { assignmentId: string },
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const withdrawn = await repository.withdrawNativeInvitation(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            invitationId,
+            assignmentId: body.assignmentId,
+          });
+          const row = one(withdrawn.rows);
+          return {
+            invitationId: row.invitation_id,
+            assignmentId: row.assignment_id,
+            state: row.state,
+            withdrawnAt: instant(row.withdrawn_at),
           };
         },
       );

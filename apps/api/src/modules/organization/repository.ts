@@ -29,6 +29,10 @@ export interface SiteRow extends QueryResultRow {
   entity_ref_id: string;
 }
 
+export interface SiteOperationalRow extends SiteRow {
+  revision: number;
+}
+
 export interface ListedSiteRow extends QueryResultRow {
   id: string;
   organization_id: string;
@@ -58,6 +62,23 @@ export interface InvitationRow extends QueryResultRow {
   scope_id: string;
   email: string;
   state: string;
+}
+
+export interface StaffInvitationRow extends QueryResultRow {
+  invitation_id: string;
+  assignment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  email: string;
+  role_code: string;
+  scope_kind: string;
+  scope_id: string;
+  state: 'invited' | 'accepted' | 'withdrawn' | 'superseded' | 'expired';
+  created_at: Date;
+  expires_at: Date;
+  accepted_at: Date | null;
+  withdrawn_at: Date | null;
 }
 
 export interface AssignmentRow extends QueryResultRow {
@@ -309,6 +330,7 @@ export function issueNativeInvitation(
     sessionId: string;
     digest: string;
     invitationId: string;
+    assignmentId: string;
     organizationId: string;
     personId: string;
     email: string;
@@ -324,16 +346,59 @@ export function issueNativeInvitation(
     expires_at: Date;
   }>(
     `SELECT invitation_id, account_id, person_id, email, expires_at
-     FROM becomuna_auth.issue_native_access_invitation($1, $2, $3, $4, $5, $6, $7, $8)`,
+     FROM becomuna_auth.issue_native_access_invitation($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       ...sessionArgs(input.sessionId, input.digest),
       input.invitationId,
+      input.assignmentId,
       input.organizationId,
       input.personId,
       input.email,
       input.tokenDigest,
       input.expiresAt,
     ],
+  );
+}
+
+export function withdrawNativeInvitation(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    invitationId: string;
+    assignmentId: string;
+  },
+) {
+  return sql.query<{
+    invitation_id: string;
+    assignment_id: string;
+    state: 'withdrawn';
+    withdrawn_at: Date;
+  }>(
+    `SELECT invitation_id, assignment_id, state, withdrawn_at
+       FROM becomuna_auth.withdraw_native_access_invitation($1, $2, $3, $4, $5)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.invitationId,
+      input.assignmentId,
+    ],
+  );
+}
+
+export function listStaffInvitations(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<StaffInvitationRow>(
+    `SELECT invitation_id, assignment_id, person_id, given_name, family_name,
+            email, role_code, scope_kind, scope_id, state, created_at,
+            expires_at, accepted_at, withdrawn_at
+       FROM becomuna_auth.list_staff_invitations($1, $2, $3)`,
+    [organizationId, limit, after],
   );
 }
 
@@ -450,6 +515,42 @@ export function listOperations(
     `SELECT id, organization_id, name, kind, status, entity_ref_id
      FROM becomuna_auth.list_operations($1, $2, $3)`,
     [organizationId, limit, after],
+  );
+}
+
+export function getSite(sql: Sql, organizationId: string, siteId: string) {
+  return sql.query<SiteOperationalRow>(
+    `SELECT id, organization_id, operation_id, name, kind, timezone, status,
+            entity_ref_id, revision
+     FROM becomuna_auth.get_site($1, $2)`,
+    [organizationId, siteId],
+  );
+}
+
+export function transitionSite(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    siteId: string;
+    eventId: string;
+    expectedRevision: number;
+    action: 'close' | 'reopen';
+  },
+) {
+  return sql.query<SiteOperationalRow>(
+    `SELECT id, organization_id, operation_id, name, kind, timezone, status,
+            entity_ref_id, revision
+     FROM becomuna_auth.transition_site($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.siteId,
+      input.eventId,
+      input.expectedRevision,
+      input.action,
+    ],
   );
 }
 

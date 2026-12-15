@@ -271,26 +271,36 @@ export function publishOffering(
     description: string;
     revision: number;
     creditEligible: boolean;
+    courseVersionIds?: readonly string[];
   },
 ) {
+  const values = [
+    input.sessionId,
+    input.digest,
+    input.operationId,
+    input.programId,
+    input.programVersionId,
+    input.offeringId,
+    input.offeringVersionId,
+    input.programTitle,
+    input.offeringTitle,
+    input.description,
+    input.revision,
+    input.creditEligible,
+  ];
+  if (input.courseVersionIds !== undefined) {
+    return sql.query(
+      `SELECT program_id, program_version_id, offering_id, offering_version_id, offering_status,
+              version_state, credit_eligible, registration_open
+       FROM becomuna_auth.publish_offering($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::uuid[])`,
+      [...values, input.courseVersionIds],
+    );
+  }
   return sql.query(
     `SELECT program_id, program_version_id, offering_id, offering_version_id, offering_status,
             version_state, credit_eligible, registration_open
      FROM becomuna_auth.publish_offering($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-    [
-      input.sessionId,
-      input.digest,
-      input.operationId,
-      input.programId,
-      input.programVersionId,
-      input.offeringId,
-      input.offeringVersionId,
-      input.programTitle,
-      input.offeringTitle,
-      input.description,
-      input.revision,
-      input.creditEligible,
-    ],
+    values,
   );
 }
 
