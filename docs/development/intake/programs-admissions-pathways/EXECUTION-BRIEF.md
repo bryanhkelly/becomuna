@@ -23,16 +23,16 @@ For each PAP case record current revision, actor, existing table/command/query/S
 
 ## 3. Domain contracts (requirements, not prescribed new table names)
 
-| Concept | Required behavior |
-| --- | --- |
-| Program / version | Institution owns a versioned pathway; published content includes audience, outcomes, duration, modality, curriculum, prerequisites, application policy and recognition. Preserve approved versions for existing participants. |
-| Offering / deployment | Reuse existing deployment and operating authorization for concrete location/cohort/window/capacity; distinguish a published program from open admission and open Class registration. No duplicate catalog or invented Section. |
-| Admission policy | Independently configure open/direct, application-review, eligibility-gated, competitive, invitation, prerequisite and rolling admission. Separate policy axes: review, eligibility, invitation, window, capacity, selection and start rules. No single mutually exclusive enum if combinations are legitimate. |
-| Requirements | Typed, versioned requirements with stage, applicability, evidence, evaluator, dependencies, valid dates and exception policy; reusable templates may be adopted with pinned version and explicit scope. |
-| Application | Applicant and acting person distinct; authorized self/dependent/staff assistance as policy permits. Draft, save/resume, submit immutable snapshot, review, request evidence, amend/resubmit, withdraw; decisions/offers are separate audited records. |
-| Program enrollment | Accepted offer and program placement are distinct; direct enrollment allowed under policy. Admission alone does not claim a Class seat. Preserve shared capacity, waitlist, transfers, repeat, consent and entitlement checks. |
-| Progress | Required courses/classes, electives, choose-N, prerequisites, approved equivalency, competency and verified hours; use existing learning evidence, not duplicated progress. Multi-program participation must not conflate records or double-count evidence contrary to policy. |
-| Completion | Governed evaluation against pinned program requirements; missing, pending, not met and met distinct; authorized review, correction/reopen and recognition issuance/revocation with lineage. No automatic academic credit or professional qualification from participation. |
+| Concept               | Required behavior                                                                                                                                                                                                                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Program / version     | Institution owns a versioned pathway; published content includes audience, outcomes, duration, modality, curriculum, prerequisites, application policy and recognition. Preserve approved versions for existing participants.                                                                                  |
+| Offering / deployment | Reuse existing deployment and operating authorization for concrete location/cohort/window/capacity; distinguish a published program from open admission and open Class registration. No duplicate catalog or invented Section.                                                                                 |
+| Admission policy      | Independently configure open/direct, application-review, eligibility-gated, competitive, invitation, prerequisite and rolling admission. Separate policy axes: review, eligibility, invitation, window, capacity, selection and start rules. No single mutually exclusive enum if combinations are legitimate. |
+| Requirements          | Typed, versioned requirements with stage, applicability, evidence, evaluator, dependencies, valid dates and exception policy; reusable templates may be adopted with pinned version and explicit scope.                                                                                                        |
+| Application           | Applicant and acting person distinct; authorized self/dependent/staff assistance as policy permits. Draft, save/resume, submit immutable snapshot, review, request evidence, amend/resubmit, withdraw; decisions/offers are separate audited records.                                                          |
+| Program enrollment    | Accepted offer and program placement are distinct; direct enrollment allowed under policy. Admission alone does not claim a Class seat. Preserve shared capacity, waitlist, transfers, repeat, consent and entitlement checks.                                                                                 |
+| Progress              | Required courses/classes, electives, choose-N, prerequisites, approved equivalency, competency and verified hours; use existing learning evidence, not duplicated progress. Multi-program participation must not conflate records or double-count evidence contrary to policy.                                 |
+| Completion            | Governed evaluation against pinned program requirements; missing, pending, not met and met distinct; authorized review, correction/reopen and recognition issuance/revocation with lineage. No automatic academic credit or professional qualification from participation.                                     |
 
 ### Requirements lifecycle
 
@@ -57,23 +57,23 @@ Offer acceptance, program enrollment, Class selection/registration and commencem
 
 Use stable synthetic identities and existing ecosystem (SC-03 SHCU plus contrasting ministry/independent institution); no actual institutional promises, schedules, sponsor, employment, personal data or outreach. Test isolated resets and deterministic clocks. Proposed digital workforce certificate: application-review, readiness assessment, document, optional interview, conditional orientation, required courses and elective, practical observation, completion certificate. Contrasting direct-entry AI workshop/series: no application or recognition required. Ministry leadership certificate: application, reference, human review, approved equivalence and capstone. Rolling vocational-style program: mastery and supervised experience, nonregulated. Include authorized dependent where existing policy permits, assisted adult, two simultaneous applicants, two enrollments, reviewer, registrar, instructor, advisor, supervisor, employer/partner and unrelated actor.
 
-| ID | Required business outcome |
-| --- | --- |
-| PAP-01 | Admin authors, validates, publishes program + requirements; invalid dependency/cycle rejected; version 2 cannot silently rewrite version 1 application/enrollment. |
-| PAP-02 | Public visitor discovers actual eligibility, curriculum, deadlines and recognition; direct-entry participant enrolls without application; closed/ineligible paths cannot bypass gate. |
-| PAP-03 | Applicant saves draft, reloads/reopens, provides evidence and submits pinned revision; duplicate submit replays; missing required input blocks only correct stage; optional evidence does not block. |
-| PAP-04 | Scoped registrar reviews application, requests evidence, applicant resubmits, reviewer decides; private notes remain private; denied applicant cannot bypass admission. |
-| PAP-05 | Conditional offer, satisfied condition, acceptance, expiry/decline/supersession and authorized correction; stale offer cannot claim seat. |
-| PAP-06 | Program enrollment and Class placement distinct; capacity conflict/waitlist/transfer/shared consent rules preserved; two concurrent claims cannot overbook or duplicate enrollment. |
-| PAP-07 | Learner sees program plan across required courses, choose-N electives, prerequisites, competency and existing verified evidence; two programs remain correctly scoped; approved equivalence is audited. |
-| PAP-08 | Incomplete program cannot complete; correct evidence yields authorized completion and recognition; correction/reopen preserves history and handles credential revocation; no academic/professional claim. |
-| PAP-09 | Requirements reused with authorization, validity/expiration and waiver; foreign, expired, unauthorized or wrong-person evidence rejected; cross-institution privacy preserved. |
-| PAP-10 | Assisted/dependent flow where policy permits, consent and actor/subject distinction; revoked authority denied; no fake email or bypass. |
-| PAP-11 (P1) | Learner and advisor create/revise plan and schedule follow-up; unauthorized staff cannot view restricted advising records. |
-| PAP-12 (P1) | Employer opportunity/referral with explicit consent, interview/placement outcome; employer cannot read grades, private evidence or other applicants. |
-| PAP-13 (P1) | Supervisor reviews practical hours and competency; correction and duplicate evidence checks; insufficient verified hours block requirement completion. |
-| PAP-14 (P1) | Optional alumni outcome with source, date and consent; withdrawal stops further contact; aggregate access is scoped, missing is not zero. |
-| PAP-15 | Regression: existing SHCU V2/open workshop, distributed Classes, formal SIS, standard paid/free registration, enrollment and credentials continue to work without activating new complexity. |
+| ID          | Required business outcome                                                                                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PAP-01      | Admin authors, validates, publishes program + requirements; invalid dependency/cycle rejected; version 2 cannot silently rewrite version 1 application/enrollment.                                        |
+| PAP-02      | Public visitor discovers actual eligibility, curriculum, deadlines and recognition; direct-entry participant enrolls without application; closed/ineligible paths cannot bypass gate.                     |
+| PAP-03      | Applicant saves draft, reloads/reopens, provides evidence and submits pinned revision; duplicate submit replays; missing required input blocks only correct stage; optional evidence does not block.      |
+| PAP-04      | Scoped registrar reviews application, requests evidence, applicant resubmits, reviewer decides; private notes remain private; denied applicant cannot bypass admission.                                   |
+| PAP-05      | Conditional offer, satisfied condition, acceptance, expiry/decline/supersession and authorized correction; stale offer cannot claim seat.                                                                 |
+| PAP-06      | Program enrollment and Class placement distinct; capacity conflict/waitlist/transfer/shared consent rules preserved; two concurrent claims cannot overbook or duplicate enrollment.                       |
+| PAP-07      | Learner sees program plan across required courses, choose-N electives, prerequisites, competency and existing verified evidence; two programs remain correctly scoped; approved equivalence is audited.   |
+| PAP-08      | Incomplete program cannot complete; correct evidence yields authorized completion and recognition; correction/reopen preserves history and handles credential revocation; no academic/professional claim. |
+| PAP-09      | Requirements reused with authorization, validity/expiration and waiver; foreign, expired, unauthorized or wrong-person evidence rejected; cross-institution privacy preserved.                            |
+| PAP-10      | Assisted/dependent flow where policy permits, consent and actor/subject distinction; revoked authority denied; no fake email or bypass.                                                                   |
+| PAP-11 (P1) | Learner and advisor create/revise plan and schedule follow-up; unauthorized staff cannot view restricted advising records.                                                                                |
+| PAP-12 (P1) | Employer opportunity/referral with explicit consent, interview/placement outcome; employer cannot read grades, private evidence or other applicants.                                                      |
+| PAP-13 (P1) | Supervisor reviews practical hours and competency; correction and duplicate evidence checks; insufficient verified hours block requirement completion.                                                    |
+| PAP-14 (P1) | Optional alumni outcome with source, date and consent; withdrawal stops further contact; aggregate access is scoped, missing is not zero.                                                                 |
+| PAP-15      | Regression: existing SHCU V2/open workshop, distributed Classes, formal SIS, standard paid/free registration, enrollment and credentials continue to work without activating new complexity.              |
 
 ## 5. Implementation order and repository boundaries
 
