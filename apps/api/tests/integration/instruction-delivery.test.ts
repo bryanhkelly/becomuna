@@ -1485,3 +1485,235 @@ void test(
     }
   },
 );
+
+void test(
+  'checkOutRoomPresence records onsite departure over HTTP',
+  {
+    skip:
+      process.env['BECOMUNA_DISPOSABLE'] === '1'
+        ? false
+        : 'disposable database not requested',
+  },
+  async () => {
+    resetDatabase();
+    const { publicKey, privateKey } = await generateKeyPair('RS256', {
+      extractable: true,
+    });
+    const jwk = await exportJWK(publicKey);
+    const published: JWK = {
+      ...jwk,
+      alg: 'RS256',
+      use: 'sig',
+      kid: 'ws03-presence-checkout',
+    };
+    const jwks = createServer((request, response) => {
+      if (request.url === '/jwks') {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify({ keys: [published] }));
+        return;
+      }
+      response.statusCode = 404;
+      response.end();
+    });
+    const jwksPort = await listen(jwks);
+    const app = await createApp(
+      loadConfig({
+        NODE_ENV: 'test',
+        HOST: '127.0.0.1',
+        PORT: '3000',
+        LOG_LEVEL: 'fatal',
+        DATABASE_URL: runtimeUrl,
+        DATABASE_NAME: DATABASE,
+        DB_POOL_MAX: '3',
+        OIDC_ISSUER: ISSUER,
+        OIDC_AUDIENCE: AUDIENCE,
+        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
+      }),
+    );
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const bound = app.server.address();
+    if (!bound || typeof bound === 'string') {
+      throw new Error('API did not bind a TCP port.');
+    }
+    const credentials = credentialStore();
+    let workspaceOrganization: string | undefined;
+    const client = createBecomunaClient({
+      baseUrl: `http://127.0.0.1:${bound.port}`,
+      accessToken: credentials.accessToken,
+    });
+    client.use({
+      onRequest({ request }) {
+        if (
+          workspaceOrganization &&
+          !request.headers.has('x-becomuna-organization')
+        ) {
+          request.headers.set('x-becomuna-organization', workspaceOrganization);
+        }
+        return request;
+      },
+    });
+    const sign = (subject: string) =>
+      new SignJWT({ sub: subject })
+        .setProtectedHeader({ alg: 'RS256', kid: 'ws03-presence-checkout' })
+        .setIssuer(ISSUER)
+        .setAudience(AUDIENCE)
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(privateKey);
+    const signIn = async (subject: string, workspace = false) => {
+      workspaceOrganization = undefined;
+      const result = await client.POST('/api/v1/auth/sessions', {
+        body: { idToken: await sign(subject) },
+      });
+      assert.equal(result.response.status, 201);
+      credentials.replace(result.data?.credential ?? '');
+      if (workspace) workspaceOrganization = IDS.organization;
+    };
+
+    const occurrenceId = 'f4000000-0000-4000-8000-000000000007';
+    const eventId = 'f4000000-0000-4000-8000-000000000002';
+    const reservationId = 'f4000000-0000-4000-8000-000000000008';
+    const blockId = 'f4000000-0000-4000-8000-000000000001';
+    const primaryId = 'f4000000-0000-4000-8000-000000000003';
+    const presenceId = 'f4000000-0000-4000-8000-000000000004';
+    const start = new Date(Date.now() - 5 * 60_000).toISOString();
+    const end = new Date(Date.now() + 55 * 60_000).toISOString();
+
+    try {
+      await signIn('teacher-a', true);
+      const scheduled = await client.POST(
+        '/api/v1/classes/{classId}/sessions',
+        {
+          params: { path: { classId: IDS.class } },
+          body: {
+            occurrenceId,
+            eventId,
+            calendarId: IDS.calendar,
+            title: 'Presence checkout HTTP journey',
+            startsAt: start,
+            endsAt: end,
+          },
+        },
+      );
+      assert.equal(
+        scheduled.response.status,
+        200,
+        JSON.stringify(scheduled.error),
+      );
+      const reserved = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/room-reservations',
+        {
+          params: { path: { occurrenceId } },
+          body: { spaceId: IDS.space, reservationId },
+        },
+      );
+      assert.equal(
+        reserved.response.status,
+        200,
+        JSON.stringify(reserved.error),
+      );
+      const supervisionBlock = await client.POST('/api/v1/supervision-blocks', {
+        body: { blockId, eventId, spaceId: IDS.space },
+      });
+      assert.equal(
+        supervisionBlock.response.status,
+        200,
+        JSON.stringify(supervisionBlock.error),
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/supervision-blocks/{blockId}/staff-assignments',
+            {
+              params: { path: { blockId } },
+              body: {
+                assignmentId: IDS.teacherStaffAssignment,
+                personId: IDS.teacher,
+                supervisionStaffId: primaryId,
+                role: 'primary',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
+            {
+              params: { path: { supervisionStaffId: primaryId } },
+              body: {
+                eventId: 'f4000000-0000-4000-8000-000000000005',
+                requestId: 'f4000000-0000-4000-8000-000000000006',
+                action: 'check_in',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      const checkedIn = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/presence/check-in',
+        {
+          params: { path: { blockId } },
+          body: { enrollmentId: IDS.enrollment, presenceId },
+        },
+      );
+      assert.equal(checkedIn.response.status, 200);
+      assert.equal(checkedIn.data?.state, 'present');
+      const checkedOut = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/presence/check-out',
+        {
+          params: { path: { blockId } },
+          body: { enrollmentId: IDS.enrollment, presenceId },
+        },
+      );
+      assert.equal(
+        checkedOut.response.status,
+        200,
+        JSON.stringify(checkedOut.error),
+      );
+      assert.deepEqual(checkedOut.data, {
+        presenceId,
+        blockId,
+        enrollmentId: IDS.enrollment,
+        state: 'departed',
+      });
+      const replay = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/presence/check-out',
+        {
+          params: { path: { blockId } },
+          body: { enrollmentId: IDS.enrollment, presenceId },
+        },
+      );
+      assert.equal(replay.response.status, 200);
+      assert.deepEqual(replay.data, checkedOut.data);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT departed_at IS NOT NULL FROM physical_presence WHERE id='${presenceId}'`,
+        ).trim(),
+        't',
+      );
+
+      await signIn('outsider');
+      const denied = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/presence/check-out',
+        {
+          params: { path: { blockId } },
+          body: {
+            enrollmentId: IDS.enrollment,
+            presenceId: 'f4000000-0000-4000-8000-000000000099',
+          },
+        },
+      );
+      assert.equal(denied.response.status, 404);
+    } finally {
+      await app.close();
+      await new Promise<void>((resolve, reject) => {
+        jwks.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  },
+);
