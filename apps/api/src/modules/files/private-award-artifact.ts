@@ -2,12 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import {
   classInWorkspace,
-  requireWorkspaceSelection,
-  withPrincipal,
+  withWorkspacePrincipal,
   type Principal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import {
   escapeDocumentText,
   type DocumentContent,
@@ -205,12 +204,11 @@ export function createPrivateAwardArtifactService(
       args: readonly (string | null)[],
     ) => Promise<T>,
   ): Promise<T> {
-    return withPrincipal(
+    return withWorkspacePrincipal(
       database,
       credential,
       readOnly,
       async (sql, principal) => {
-        requireWorkspaceSelection(principal);
         const dependent =
           principal.representedPersonId !== principal.actorPersonId;
         if (
@@ -265,14 +263,14 @@ export function createPrivateAwardArtifactService(
          WHERE status='current' AND award_kind IN ('completion_certificate','digital_badge')`,
           [issuerId, issuanceId, principal.representedPersonId, args[5]],
         );
-        const row = result.rows[0];
-        if (!row)
-          throw new ApiError(
+        return requireVisibleResult(
+          result.rows,
+          new ApiError(
             404,
             'not_found',
             'The current credential was not found.',
-          );
-        return row;
+          ),
+        );
       },
     );
   }

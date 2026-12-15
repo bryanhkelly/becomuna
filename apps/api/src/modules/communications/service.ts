@@ -1,15 +1,6 @@
 import type { Database } from '../../foundation/database.js';
-import {
-  ApiError,
-  requireMutationReceipt,
-  requireMutationRowReceipt,
-} from '../../foundation/errors.js';
-import {
-  requireCommandAttribution,
-  requireWorkspaceSelection,
-  withAttributedPrincipal,
-  withPrincipal,
-} from '../../foundation/context.js';
+import { ApiError, requireMutationReceipt, requireMutationRowReceipt, requireVisibleResult } from '../../foundation/errors.js';
+import { withAttributedPrincipal } from '../../foundation/context.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -22,7 +13,7 @@ export function createCommunicationsService(database: Database) {
   return {
     list(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withAttributedPrincipal(database, credential, true, async (sql) => {
         const result = await repository.listNotifications(
           sql,
           fetchLimit,
@@ -42,12 +33,11 @@ export function createCommunicationsService(database: Database) {
       });
     },
     markRead(credential: string, notificationId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.markRead(sql, notificationId);
           requireMutationReceipt(result.rows[0]?.id, notificationId, {
             failure: new ApiError(
@@ -67,12 +57,11 @@ export function createCommunicationsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const result = await repository.listCampaigns(
             sql,
             organizationId,
@@ -101,21 +90,17 @@ export function createCommunicationsService(database: Database) {
       organizationId: string,
       campaignId: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const result = await repository.campaignDetail(
             sql,
             organizationId,
             campaignId,
           );
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(result.rows);
           return {
             id: row.id,
             organizationId: row.owner_id,
@@ -211,10 +196,7 @@ export function createCommunicationsService(database: Database) {
             organizationId,
             campaignId,
           );
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(result.rows);
           return campaignMessage(row);
         },
         organizationId,

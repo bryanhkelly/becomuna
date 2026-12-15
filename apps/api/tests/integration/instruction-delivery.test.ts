@@ -97,6 +97,12 @@ function resetDatabase(): void {
   const fixture = fileURLToPath(
     new URL('./fixtures/instruction_delivery.sql', import.meta.url),
   );
+  const classroomMediaFixture = fileURLToPath(
+    new URL(
+      './fixtures/instruction_delivery_classroom_media.sql',
+      import.meta.url,
+    ),
+  );
   const migrationUrl = new URL(adminUrl ?? `postgresql:///${DATABASE}`);
   migrationUrl.pathname = `/${DATABASE}`;
   execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
@@ -121,6 +127,7 @@ function resetDatabase(): void {
   );
   psql(DATABASE, '', seed);
   psql(DATABASE, '', fixture);
+  psql(DATABASE, '', classroomMediaFixture);
 }
 
 async function listen(server: Server): Promise<number> {
@@ -229,6 +236,10 @@ void test(
       const backupId = 'f3000000-0000-4000-8000-000000000006';
       const runId = 'f3000000-0000-4000-8000-000000000007';
       const releaseId = 'f3000000-0000-4000-8000-000000000008';
+      const classroomVideoAssetId =
+        'f3b00000-0000-4000-8000-000000000006';
+      const classroomVideoActivityId =
+        'f3b00000-0000-4000-8000-000000000005';
       const start = new Date(Date.now() - 5 * 60_000).toISOString();
       const end = new Date(Date.now() + 55 * 60_000).toISOString();
 
@@ -265,6 +276,15 @@ void test(
         },
       );
       assert.equal(scheduled.response.status, 200);
+      psql(
+        DATABASE,
+        `INSERT INTO session_activities(id,session_id,activity_id,position) VALUES (
+           'f3b00000-0000-4000-8000-000000000010',
+           '${occurrenceId}',
+           '${classroomVideoActivityId}',
+           1
+         )`,
+      );
       assert.equal(
         (
           await client.POST('/api/v1/classes/{classId}/sessions', {
@@ -446,6 +466,24 @@ void test(
           })
         ).response.status,
         200,
+      );
+      const classroomPlay = await client.POST(
+        '/api/v1/class-runs/{runId}/media-control',
+        {
+          params: { path: { runId } },
+          body: {
+            assetId: classroomVideoAssetId,
+            command: 'play',
+            positionSeconds: 0,
+            eventId: 'f3b00000-0000-4000-8000-000000000011',
+            requestId: 'f3b00000-0000-4000-8000-000000000012',
+          },
+        },
+      );
+      assert.equal(
+        classroomPlay.response.status,
+        200,
+        JSON.stringify(classroomPlay.error),
       );
       const checkedIn = await client.POST(
         '/api/v1/supervision-blocks/{blockId}/presence/check-in',
@@ -856,6 +894,15 @@ void test(
       );
       assert.deepEqual(voteReplay.data, vote.data);
       assert.equal(voteReplay.response.status, 200);
+      const liveLearnerPoll = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.deepEqual(
+        liveLearnerPoll.data?.activities.find((item) => item.id === pollId)
+          ?.pollResults,
+        [],
+      );
       const duplicateVote = await client.POST(
         '/api/v1/activity-releases/{releaseId}/responses',
         {
@@ -882,6 +929,59 @@ void test(
           { option: 'Phone', count: 0 },
         ],
       );
+      credentials.replace('');
+      const publicClient = createBecomunaClient({
+        baseUrl: sdkOptions.baseUrl,
+        accessToken: credentials.accessToken,
+      });
+      const presentation = await publicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        { params: { path: { runId } }, body: { pairingToken: token } },
+      );
+      assert.equal(presentation.response.status, 200);
+      assert.equal(presentation.data?.role, 'presentation');
+      assert.deepEqual(presentation.data?.connections, []);
+      assert.equal(presentation.data?.participantId, null);
+      assert.equal(presentation.data?.playback?.assetId, classroomVideoAssetId);
+      const presentationMedia = await publicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/media/{assetId}/download',
+        {
+          params: { path: { runId, assetId: classroomVideoAssetId } },
+          body: { pairingToken: token },
+        },
+      );
+      assert.equal(presentationMedia.response.status, 200);
+      assert.equal(presentationMedia.data?.assetId, classroomVideoAssetId);
+      assert.equal(presentationMedia.data?.expiresInSeconds, 60);
+      assert.equal(
+        new URL(presentationMedia.data?.url ?? '').protocol,
+        'https:',
+      );
+      const deniedPresentationMedia = await publicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/media/{assetId}/download',
+        {
+          params: { path: { runId, assetId: classroomVideoAssetId } },
+          body: { pairingToken: 'INVALIDPAIRING0001' },
+        },
+      );
+      assert.equal(deniedPresentationMedia.response.status, 404);
+      assert.deepEqual(
+        presentation.data?.activities.find((item) => item.id === pollId)
+          ?.pollResults,
+        [
+          { option: 'Tablet', count: 1 },
+          { option: 'Phone', count: 0 },
+        ],
+      );
+      const badPairing = await publicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        {
+          params: { path: { runId } },
+          body: { pairingToken: 'INVALIDPAIRING0001' },
+        },
+      );
+      assert.equal(badPairing.response.status, 404);
+      await signIn('teacher-a', true);
       assert.equal(
         psql(
           DATABASE,
@@ -1251,6 +1351,24 @@ void test(
         ).trim(),
         '1',
       );
+      credentials.replace('');
+      const endedPublicClient = createBecomunaClient({
+        baseUrl: sdkOptions.baseUrl,
+        accessToken: credentials.accessToken,
+      });
+      const endedPresentation = await endedPublicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        {
+          params: { path: { runId } },
+          body: { pairingToken: token },
+        },
+      );
+      assert.equal(endedPresentation.response.status, 200);
+      assert.equal(endedPresentation.data?.state, 'ended');
+      assert.equal(endedPresentation.data?.role, 'presentation');
+      assert.deepEqual(endedPresentation.data?.activities, []);
+      assert.equal(endedPresentation.data?.playback, null);
+      await signIn('teacher-a', true);
       // Historical reporting reads the same authorized run after closure.
       const historical = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
@@ -1303,7 +1421,9 @@ void test(
       assert.ok(
         historicalLearner.data?.activities.every(
           (item) =>
-            item.responseCount === null && item.pollResults.length === 0,
+            item.responseCount === null &&
+            (item.pollResults.length === 0 ||
+              (item.closedAt !== null && item.options.length > 0)),
         ),
       );
       await signIn('outsider');

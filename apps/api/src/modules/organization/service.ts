@@ -1,8 +1,8 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
-  requireOrganizationCommand,
   type RequestSelection,
+  withAttributedPrincipal,
+  withOrganizationCommand,
   withPrincipal,
 } from '../../foundation/context.js';
 import {
@@ -37,12 +37,11 @@ export function createOrganizationService(
       body: { id: string; name: string; legalName?: string | null },
     ) {
       assertOrganization(header, body.id);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.establishOrganization(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -67,12 +66,11 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listOrganizations(
             sql,
             paging.fetchLimit,
@@ -98,12 +96,11 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.getOrganization(sql, organizationId);
           const row = one(rows.rows);
           return {
@@ -124,12 +121,11 @@ export function createOrganizationService(
       body: { id: string; name: string; kind: string },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.establishOperation(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -159,12 +155,11 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listOperations(
             sql,
             organizationId,
@@ -200,12 +195,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.establishSite(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -238,12 +232,11 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const row = one(
             (await repository.getSite(sql, organizationId, siteId)).rows,
           );
@@ -274,12 +267,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const row = one(
             (
               await repository.transitionSite(sql, {
@@ -314,12 +306,12 @@ export function createOrganizationService(
       siteId: string,
       body: { organizationSlug: string; siteSlug: string },
     ) {
-      return withPrincipal(
+      return withOrganizationCommand(
         database,
         credential,
+        organizationId,
         false,
-        async (sql, principal) => {
-          const command = requireOrganizationCommand(principal, organizationId);
+        async (sql, command) => {
           const row = one(
             (
               await repository.claimFriendlySiteIdentity(sql, {
@@ -345,12 +337,11 @@ export function createOrganizationService(
       siteSlug: string,
       selection: RequestSelection,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const row = one(
             (
               await repository.resolveFriendlySiteIdentity(sql, {
@@ -382,12 +373,11 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listSites(
             sql,
             organizationId,
@@ -424,12 +414,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.establishSpace(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -477,12 +466,11 @@ export function createOrganizationService(
       const invitationExpiresAt = new Date(
         Date.now() + 7 * 24 * 60 * 60 * 1000,
       );
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.inviteStaff(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -538,12 +526,11 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listStaffInvitations(
             sql,
             organizationId,
@@ -586,12 +573,11 @@ export function createOrganizationService(
       body: { assignmentId: string },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const withdrawn = await repository.withdrawNativeInvitation(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -625,12 +611,11 @@ export function createOrganizationService(
       }
       assertOrganization(header, organizationId);
       const identity = await verifier.verify(body.idToken);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const bound = await repository.bindIdentity(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -655,12 +640,11 @@ export function createOrganizationService(
     },
 
     async acceptRole(credential: string, assignmentId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const accepted = await repository.acceptRole(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -681,12 +665,11 @@ export function createOrganizationService(
       assignmentId: string,
       header: string | undefined,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           if (header) {
             // The directory is keyset-paginated by assignment UUID. Check
             // subsequent pages rather than treating the first page as complete.
@@ -750,12 +733,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const assigned = await repository.assignRole(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -793,12 +775,11 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listPeople(
             sql,
             organizationId,
@@ -838,12 +819,11 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listRoleAssignments(
             sql,
             organizationId,
@@ -882,12 +862,11 @@ export function createOrganizationService(
       body: { id: string; name: string },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.establishNetwork(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -919,12 +898,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, body.sourceOrganizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.proposeAffiliation(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -941,12 +919,11 @@ export function createOrganizationService(
     },
 
     async acceptAffiliation(credential: string, relationshipId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const accepted = await repository.acceptAffiliation(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -964,12 +941,11 @@ export function createOrganizationService(
     },
 
     async revokeAffiliation(credential: string, relationshipId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const revoked = await repository.revokeAffiliation(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -993,12 +969,11 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listAffiliations(
             sql,
             organizationId,
@@ -1021,12 +996,11 @@ export function createOrganizationService(
       body: { id: string; label: string },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.establishTag(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1051,12 +1025,11 @@ export function createOrganizationService(
       body: { id: string; tagId: string; kind: string; entityId: string },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const created = await repository.assignTag(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1085,12 +1058,11 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const removed = await repository.removeTag(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1110,12 +1082,11 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listRecords(
             sql,
             organizationId,
@@ -1145,12 +1116,11 @@ export function createOrganizationService(
       credential: string,
       body: { id: string; channel: string; purpose: string; state: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const saved = await repository.setChannelChoice(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1175,12 +1145,11 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       const paging = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listChannelChoices(
             sql,
             paging.fetchLimit,
@@ -1207,12 +1176,11 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.organizationAccount(
             sql,
             organizationId,
@@ -1235,12 +1203,11 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.suspendOrganizationAccess(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1265,12 +1232,11 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.restoreOrganizationAccess(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1292,12 +1258,11 @@ export function createOrganizationService(
       personId: string,
       status: 'active' | 'disabled',
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.setAccountStatus(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1327,12 +1292,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.establishGuardianAuthority(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1367,12 +1331,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.upsertPersonOperationProfile(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,

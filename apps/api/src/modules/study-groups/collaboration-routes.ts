@@ -1,8 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
-  requireWorkspaceSelection,
+  requireAttributedWorkspace,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -157,8 +156,7 @@ function withActor<T>(
     credential,
     readOnly,
     async (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireWorkspaceSelection(principal);
+      requireAttributedWorkspace(principal);
       return work(sql, principal);
     },
   );

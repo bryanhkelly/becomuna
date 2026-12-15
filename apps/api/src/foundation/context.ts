@@ -597,6 +597,40 @@ export function requireOrganizationCommand(
   };
 }
 
+/** Organization-wide work that still needs the full principal projection. */
+export function withOrganizationLevelPrincipal<T>(
+  database: Database,
+  credential: string,
+  organizationId: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) => {
+      requireOrganizationCommand(principal, organizationId);
+      return work(sql, principal);
+    },
+    organizationId,
+    isolation,
+  );
+}
+
+/** Organization-wide work that also requires manage_organization capability. */
+export function requireManageOrganizationCommand(
+  principal: Principal,
+  organizationId: string,
+): OrganizationCommand {
+  const command = requireOrganizationCommand(principal, organizationId);
+  if (!principal.workspace.capabilities.includes('manage_organization')) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  return command;
+}
+
 /** Organization-wide reads and commands with attribution enforced up front. */
 export function withOrganizationCommand<T>(
   database: Database,
@@ -613,6 +647,48 @@ export function withOrganizationCommand<T>(
     async (sql, principal) =>
       work(sql, requireOrganizationCommand(principal, organizationId)),
     organizationId,
+    isolation,
+  );
+}
+
+/** Organization-wide work with manage_organization enforced up front. */
+export function withManageOrganizationCommand<T>(
+  database: Database,
+  credential: string,
+  organizationId: string,
+  readOnly: boolean,
+  work: (sql: Sql, command: OrganizationCommand) => Promise<T>,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) =>
+      work(sql, requireManageOrganizationCommand(principal, organizationId)),
+    organizationId,
+    isolation,
+  );
+}
+
+/** Organization-wide work needing the full principal and manage_organization. */
+export function withManageOrganizationPrincipal<T>(
+  database: Database,
+  credential: string,
+  organizationId: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withOrganizationLevelPrincipal(
+    database,
+    credential,
+    organizationId,
+    readOnly,
+    async (sql, principal) => {
+      requireManageOrganizationCommand(principal, organizationId);
+      return work(sql, principal);
+    },
     isolation,
   );
 }
@@ -673,6 +749,36 @@ export function requireAttributedWorkspace(principal: Principal): void {
   requireWorkspaceSelection(principal);
 }
 
+/** Organization managers acting on operation-scoped class authority. */
+export function requireOrganizationStaffInOperationClass(
+  principal: Principal,
+  path: { organizationId: string; operationId: string },
+  forbiddenMessage: string,
+): {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+  operationId: string;
+} {
+  requireAttributedWorkspace(principal);
+  if (
+    principal.workspace.state !== 'resolved' ||
+    !classInWorkspace(principal, {
+      organization_id: path.organizationId,
+      operation_id: path.operationId,
+    }) ||
+    !principal.workspace.capabilities.includes('manage_organization')
+  ) {
+    throw new ApiError(403, 'forbidden', forbiddenMessage);
+  }
+  return {
+    sessionId: principal.sessionId,
+    digest: principal.digest,
+    organizationId: path.organizationId,
+    operationId: path.operationId,
+  };
+}
+
 /** Mutations that require an attributed actor without resolving workspace. */
 export function withCommandAttributionBoundary<T>(
   database: Database,
@@ -692,7 +798,7 @@ export function withCommandAttributionBoundary<T>(
   );
 }
 
-/** Shared self-attributed command boundary. Domain permissions remain in services. */
+/** Self-attributed commands with workspace selection enforced up front. */
 export function withAttributedPrincipal<T>(
   database: Database,
   credential: string,
@@ -707,6 +813,28 @@ export function withAttributedPrincipal<T>(
     readOnly,
     async (sql, principal) => {
       requireAttributedWorkspace(principal);
+      return work(sql, principal);
+    },
+    organizationId,
+    isolation,
+  );
+}
+
+/** Workspace selection without requiring self-attribution (delegation reads). */
+export function withWorkspacePrincipal<T>(
+  database: Database,
+  credential: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+  organizationId?: string,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) => {
+      requireWorkspaceSelection(principal);
       return work(sql, principal);
     },
     organizationId,

@@ -1,4 +1,9 @@
 import type { Database } from '../../foundation/database.js';
+import {
+  optionalWorkerRow,
+  requireWorkerEqual,
+  requireWorkerTrue,
+} from '../../foundation/errors.js';
 import type {
   GenerationDispatchStore,
   GenerationReceipt,
@@ -26,20 +31,21 @@ export function createGenerationDispatchRepository(
           'SELECT * FROM becomuna_auth.claim_generation_execution($1,$2)',
           [operationKey, requestDigest],
         );
-        const row = result.rows[0];
+        const row = optionalWorkerRow(result.rows);
         if (!row) return null;
         const reservedMicros = Number(row.reserved_micros);
-        if (
-          row.operation_key !== operationKey ||
-          row.request_digest !== requestDigest ||
-          !row.configuration_revision ||
-          !Number.isSafeInteger(reservedMicros) ||
-          reservedMicros < 0 ||
-          !Number.isSafeInteger(row.revision) ||
-          row.revision < 1
-        ) {
-          throw new Error('Invalid generation claim');
-        }
+        const invalidClaim = 'Invalid generation claim';
+        requireWorkerEqual(row.operation_key, operationKey, invalidClaim);
+        requireWorkerEqual(row.request_digest, requestDigest, invalidClaim);
+        requireWorkerTrue(Boolean(row.configuration_revision), invalidClaim);
+        requireWorkerTrue(
+          Number.isSafeInteger(reservedMicros) && reservedMicros >= 0,
+          invalidClaim,
+        );
+        requireWorkerTrue(
+          Number.isSafeInteger(row.revision) && row.revision >= 1,
+          invalidClaim,
+        );
         return {
           operationKey,
           requestDigest,
@@ -77,8 +83,9 @@ async function record(
         receipt?.artifactDigest ?? null,
       ],
     );
-    if (result.rows[0]?.recorded !== true) {
-      throw new Error('Generation receipt not recorded');
-    }
+    requireWorkerTrue(
+      result.rows[0]?.recorded,
+      'Generation receipt not recorded',
+    );
   });
 }

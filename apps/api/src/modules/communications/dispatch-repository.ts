@@ -1,4 +1,8 @@
 import type { Database } from '../../foundation/database.js';
+import {
+  optionalWorkerRow,
+  workerRecorded,
+} from '../../foundation/errors.js';
 import type { CampaignReceiptRepository } from './dispatch-receipts.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
 
@@ -18,7 +22,7 @@ export function createCampaignDispatchRepository(
           claim_id: string;
           expires_at: Date;
         }>(claimSql, [claimId, provider]);
-        const row = result.rows[0];
+        const row = optionalWorkerRow(result.rows);
         return row
           ? {
               deliveryId: row.delivery_id,
@@ -39,7 +43,7 @@ export function createCampaignDispatchRepository(
           body_text: string;
           idempotency_key: string;
         }>(beginSql, [claim.deliveryId, claim.claimId, provider]);
-        const row = result.rows[0];
+        const row = optionalWorkerRow(result.rows);
         return row
           ? {
               attemptId: row.attempt_id,
@@ -69,7 +73,7 @@ export function createCampaignDispatchRepository(
             event.state,
           ],
         );
-        return result.rows[0]?.recorded === true;
+        return workerRecorded(result.rows[0]?.recorded);
       });
     },
     recordOutcome(claim, attemptId, outcome) {
@@ -86,7 +90,7 @@ export function createCampaignDispatchRepository(
             outcome.state === 'rejected' && outcome.retryable,
           ],
         );
-        return result.rows[0]?.recorded === true;
+        return workerRecorded(result.rows[0]?.recorded);
       });
     },
   };

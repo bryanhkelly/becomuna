@@ -1,12 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
-  requireWorkspaceSelection,
+  requireAttributedWorkspace,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt, requireVisibleResult } from '../../foundation/errors.js';
 import {
   bearerCredential,
   deterministicId,
@@ -181,8 +180,7 @@ function withActor<T>(
     credential,
     readOnly,
     async (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireWorkspaceSelection(principal);
+      requireAttributedWorkspace(principal);
       return work(sql, principal);
     },
   );
@@ -264,10 +262,7 @@ export function createStudyGroupProposalService(database: Database) {
           'SELECT * FROM becomuna_auth.get_study_group_creation_request($1,$2,$3,$4)',
           [...args(principal, path.classId), path.requestId],
         );
-        const row = request.rows[0];
-        if (!row) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
+        const row = requireVisibleResult(request.rows);
         const event = deterministicId([
           'study-group-proposal-decision',
           principal.actorPersonId,
@@ -313,10 +308,7 @@ export function createStudyGroupProposalService(database: Database) {
           'SELECT * FROM becomuna_auth.get_study_group_detail($1,$2,$3,$4)',
           [...args(principal, path.classId), path.groupId],
         );
-        const row = result.rows[0];
-        if (!row) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
+        const row = requireVisibleResult(result.rows);
         return {
           groupId: row.group_id,
           classId: row.class_id,

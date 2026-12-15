@@ -1,8 +1,9 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireOrganizationCommand,
+  requireManageOrganizationCommand,
   withAttributedPrincipal,
-  withPrincipal,
+  withManageOrganizationCommand,
+  withManageOrganizationPrincipal,
   type Principal,
   requireResourceInWorkspace,
 } from '../../foundation/context.js';
@@ -23,11 +24,7 @@ import { resolveResourceUrl } from '../../foundation/resource-resolution.js';
 import * as repository from './repository.js';
 
 function command(principal: Principal, organizationId: string) {
-  const scope = requireOrganizationCommand(principal, organizationId);
-  if (!principal.workspace.capabilities.includes('manage_organization')) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-  return scope;
+  return requireManageOrganizationCommand(principal, organizationId);
 }
 
 export function prepareResourceRegistration(
@@ -115,9 +112,10 @@ export function createResourceService(
       organizationId: string,
       body: { url: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withManageOrganizationPrincipal(
         database,
         credential,
+        organizationId,
         false,
         async (sql, principal) => {
           const context = command(principal, organizationId);
@@ -155,12 +153,12 @@ export function createResourceService(
       organizationId: string,
       resourceId: string,
     ) {
-      return withPrincipal(
+      return withManageOrganizationCommand(
         database,
         credential,
+        organizationId,
         true,
-        async (sql, principal) => {
-          const context = command(principal, organizationId);
+        async (sql, context) => {
           const result = await repository.readResource(
             sql,
             context,
@@ -187,9 +185,10 @@ export function createResourceService(
       resourceId: string,
       idempotencyKey: string,
     ) {
-      return withPrincipal(
+      return withManageOrganizationPrincipal(
         database,
         credential,
+        organizationId,
         false,
         async (sql, principal) => {
           const context = command(principal, organizationId);
@@ -221,12 +220,12 @@ export function createResourceService(
       },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withManageOrganizationCommand(
         database,
         credential,
+        organizationId,
         true,
-        async (sql, principal) => {
-          const context = command(principal, organizationId);
+        async (sql, context) => {
           const result = await repository.listGrants(
             sql,
             context,
@@ -264,9 +263,10 @@ export function createResourceService(
       resourceId: string,
       body: repository.ResourceGrantInput & { idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withManageOrganizationPrincipal(
         database,
         credential,
+        organizationId,
         false,
         async (sql, principal) => {
           const context = command(principal, organizationId);
@@ -295,12 +295,12 @@ export function createResourceService(
       resourceId: string,
       grantId: string,
     ) {
-      return withPrincipal(
+      return withManageOrganizationCommand(
         database,
         credential,
+        organizationId,
         false,
-        async (sql, principal) => {
-          const context = command(principal, organizationId);
+        async (sql, context) => {
           const result = await repository.revokeGrant(
             sql,
             context,
@@ -361,9 +361,10 @@ export function createResourceService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withManageOrganizationPrincipal(
         database,
         credential,
+        organizationId,
         false,
         async (sql, principal) => {
           const context = command(principal, organizationId);

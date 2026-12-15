@@ -15,6 +15,16 @@ export interface OpenedSession extends QueryResultRow {
   expires_at: Date;
 }
 
+export interface SelectedContextSession extends QueryResultRow {
+  session_id: string;
+  person_id: string;
+  grant_id: string;
+  grant_kind: string;
+  purpose: string | null;
+  given_name: string;
+  family_name: string;
+}
+
 export interface ContextRow extends QueryResultRow {
   grant_id: string;
   person_id: string;
@@ -155,8 +165,8 @@ export function selectContext(
     nextDigest: string;
     contextId: string;
   },
-): Promise<{ rows: OpenedSession[] }> {
-  return sql.query(
+): Promise<{ rows: SelectedContextSession[] }> {
+  return sql.query<SelectedContextSession>(
     `SELECT session_id, represented_person_id AS person_id, grant_id, grant_kind, purpose,
             given_name, family_name
      FROM becomuna_auth.select_context($1, $2, $3, $4, $5)`,

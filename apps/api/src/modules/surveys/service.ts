@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
-  requireCommandAttribution,
   withAttributedPrincipal,
-  withPrincipal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
@@ -286,12 +284,11 @@ export function createSurveyService(database: Database) {
         confidentialConsentId: string | null;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.submitResponse(sql, {
             campaignId,
             invitationId,
@@ -325,7 +322,7 @@ export function createSurveyService(database: Database) {
     },
 
     myInvitationForm(credential: string, invitationId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withAttributedPrincipal(database, credential, true, async (sql) => {
         const result = await repository.myInvitationForm(sql, invitationId);
         const row = surveyReceipt(
           result,

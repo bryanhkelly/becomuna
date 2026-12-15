@@ -1,17 +1,20 @@
+import { createHash } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import {
   classInWorkspace,
   type Principal,
   type RequestSelection,
-  requireCommandAttribution,
   requireOperationWorkspace,
   requireTeacherWorkspace,
-  requireWorkspaceSelection,
-  withPrincipal,
+  withAttributedPrincipal,
   requireResourceInWorkspace,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireFound,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { requireCleanObject, type FileScanner } from './quarantine.js';
 import type { FileStorage, StoredObject } from './storage.js';
@@ -100,8 +103,7 @@ export function createFileUploadService(
   }
 
   function inspect(credential: string, operationId: string, uploadId: string) {
-    return withPrincipal(database, credential, true, async (sql, principal) => {
-      requireCommandAttribution(principal);
+    return withAttributedPrincipal(database, credential, true, async (sql, principal) => {
       const result = await sql.query<IntentRow>(
         'SELECT * FROM becomuna_auth.read_file_upload($1,$2,$3,$4)',
         [principal.sessionId, principal.digest, operationId, uploadId],
@@ -133,13 +135,12 @@ export function createFileUploadService(
         'Invalid upload declarations.',
       );
     }
-    const rows = await withPrincipal(
+    const rows = await withAttributedPrincipal(
       database,
       credential,
       false,
       async (sql, principal) => {
-        requireCommandAttribution(principal);
-        if (
+          if (
           files.some((file) => !file.recipientId && !file.assignmentRevisionId)
         ) {
           requireOperationWorkspace(principal, operation);
@@ -228,19 +229,19 @@ export function createFileUploadService(
     occurrenceId: string,
     assetId?: string,
   ) {
-    return withPrincipal(database, credential, true, async (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireWorkspaceSelection(principal);
-      const scope = (
-        await sql.query<{
-          organization_id: string;
-          operation_id: string;
-          site_id: string | null;
-        }>(
-          "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
-          [occurrenceId],
-        )
-      ).rows[0];
+    return withAttributedPrincipal(database, credential, true, async (sql, principal) => {
+      const scope = requireVisibleResult(
+        (
+          await sql.query<{
+            organization_id: string;
+            operation_id: string;
+            site_id: string | null;
+          }>(
+            "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
+            [occurrenceId],
+          )
+        ).rows,
+      );
       requireResourceInWorkspace(principal, scope);
       const allowed = (
         await sql.query<{ allowed: boolean }>(
@@ -306,12 +307,11 @@ export function createFileUploadService(
       }
       // Reauthorize after the external read. The database checks expiry and
       // serializes concurrent completion, never relying on stale session state.
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<IntentRow>(
             'SELECT * FROM becomuna_auth.verify_file_upload($1,$2,$3,$4)',
@@ -324,12 +324,11 @@ export function createFileUploadService(
 
     async cancel(credential: string, operationId: string, uploadId: string) {
       const row = await inspect(credential, operationId, uploadId);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<IntentRow>(
             'SELECT * FROM becomuna_auth.cancel_file_upload($1,$2,$3,$4)',
@@ -365,12 +364,11 @@ export function createFileUploadService(
           'File quarantine clearance is unavailable.',
         );
       });
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<{ asset_id: string }>(
             'SELECT * FROM becomuna_auth.activate_file_upload($1,$2,$3,$4,$5,$6,$7)',
@@ -407,12 +405,11 @@ export function createFileUploadService(
       revisionId: string,
       assetId: string,
     ) {
-      const row = await withPrincipal(
+      const row = await withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           const result = await sql.query<IntentRow>(
             `SELECT * FROM becomuna_auth.read_teacher_submission_file(
@@ -449,12 +446,11 @@ export function createFileUploadService(
         uploadIds: string[];
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           const result = await sql.query<{
             asset_id: string;
@@ -489,12 +485,11 @@ export function createFileUploadService(
       assignmentId: string,
       assetId?: string,
     ) {
-      const rows = await withPrincipal(
+      const rows = await withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await sql.query<{
             asset_id: string;
             position: number;
@@ -522,10 +517,7 @@ export function createFileUploadService(
           })),
         };
       }
-      const row = rows.find((item) => item.asset_id === assetId);
-      if (!row) {
-        throw new ApiError(404, 'not_found', 'The resource was not found.');
-      }
+      const row = requireFound(rows.find((item) => item.asset_id === assetId));
       const url = requireStorage().createDownload(
         {
           organizationId: row.organization_id,
@@ -578,28 +570,63 @@ export function createFileUploadService(
       return { assetId: row.asset_id, url, expiresInSeconds: 60 };
     },
 
+    async downloadClassroomPresentationMedia(
+      runId: string,
+      assetId: string,
+      pairingToken: string,
+    ) {
+      const pairingDigest = createHash('sha256')
+        .update(pairingToken)
+        .digest('hex');
+      const row = await database.run({ readOnly: true }, async (sql) => {
+        const result = await sql.query<{
+          asset_id: string;
+          upload_id: string;
+          content_type: string;
+          byte_size: number;
+          organization_id: string;
+          sha256: string;
+        }>(
+          'SELECT * FROM becomuna_auth.instruction_classroom_presentation_media($1,$2,$3)',
+          [runId, pairingDigest, assetId],
+        );
+        return requireVisibleResult(result.rows);
+      });
+      const url = requireStorage().createDownload(
+        {
+          organizationId: row.organization_id,
+          assetId: row.upload_id,
+          contentType: row.content_type,
+          size: row.byte_size,
+          sha256: row.sha256,
+        },
+        60,
+      );
+      return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
     async downloadClassroomMedia(
       credential: string,
       runId: string,
       assetId: string,
     ) {
-      const row = await withPrincipal(
+      const row = await withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
-          const scope = (
-            await sql.query<{
-              organization_id: string;
-              operation_id: string;
-              site_id: string | null;
-            }>(
-              "SELECT * FROM becomuna_auth.instruction_resource_scope('run',$1)",
-              [runId],
-            )
-          ).rows[0];
+          const scope = requireVisibleResult(
+            (
+              await sql.query<{
+                organization_id: string;
+                operation_id: string;
+                site_id: string | null;
+              }>(
+                "SELECT * FROM becomuna_auth.instruction_resource_scope('run',$1)",
+                [runId],
+              )
+            ).rows,
+          );
           requireResourceInWorkspace(principal, scope);
           const result = await sql.query<{
             asset_id: string;
@@ -635,12 +662,11 @@ export function createFileUploadService(
       assetId: string,
       selection: RequestSelection,
     ) {
-      const row = await withPrincipal(
+      const row = await withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await sql.query<{
             asset_id: string;
             content_type: string;
@@ -705,12 +731,11 @@ export function createFileUploadService(
       },
     ) {
       const operation = operationId.toLowerCase();
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperationWorkspace(principal, operation);
           if (
             !/^[A-Za-z0-9._:-]{8,128}$/.test(input.idempotencyKey) ||

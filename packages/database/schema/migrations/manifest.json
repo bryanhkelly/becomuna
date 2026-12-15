@@ -788,6 +788,76 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0079-enrollment-lifecycle-readback and recorded its artifact checksum",
       "skippedMessage": "skipped 0079-enrollment-lifecycle-readback; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0080-admission-application-review",
+      "sql": "0080-admission-application-review.sql",
+      "modelSha256": "c236c60c970443bb76edc5cc7bd5e0e8816ca97ae2716f7de14b11f573e12b15",
+      "schemaSha256": "7585e8f078f159d0379be8b72f17fa02caf894d37d3b3e735d3d5f1bf61c10c8",
+      "artifact": "../forward/0080-admission-application-review.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0080-admission-application-review and recorded its artifact checksum",
+      "skippedMessage": "skipped 0080-admission-application-review; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0081-learning-requirements-lifecycle",
+      "sql": "0081-learning-requirements-lifecycle.sql",
+      "modelSha256": "c236c60c970443bb76edc5cc7bd5e0e8816ca97ae2716f7de14b11f573e12b15",
+      "schemaSha256": "ea8c89fe0e82f6b7a37068b1b945d1d7c72f87a861d6cb17f73cc57aee018e08",
+      "artifact": "../forward/0081-learning-requirements-lifecycle.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0081-learning-requirements-lifecycle and recorded its artifact checksum",
+      "skippedMessage": "skipped 0081-learning-requirements-lifecycle; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0082-classroom-learner-poll-aggregates",
+      "sql": "0082-classroom-learner-poll-aggregates.sql",
+      "modelSha256": "c236c60c970443bb76edc5cc7bd5e0e8816ca97ae2716f7de14b11f573e12b15",
+      "schemaSha256": "39de476dc6f6ac1f92b94a778289841d26bceb1ababbe9cf1ddd9c8c9685b3b4",
+      "artifact": "../forward/0082-classroom-learner-poll-aggregates.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0082-classroom-learner-poll-aggregates and recorded its artifact checksum",
+      "skippedMessage": "skipped 0082-classroom-learner-poll-aggregates; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0083-admission-offer-conditions",
+      "sql": "0083-admission-offer-conditions.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "683720ea2e0b5aab3c04dbb29b551b463fe61ae1ed1ebda32f8801de583020c9",
+      "artifact": "../forward/0083-admission-offer-conditions.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0083-admission-offer-conditions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0083-admission-offer-conditions; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0084-enrollment-learning-requirement-provision",
+      "sql": "0084-enrollment-learning-requirement-provision.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "4d6ae0583e6deee51d0ff0e1d39c2742ed1afb40348cd45a6678b04dbdf40ada",
+      "artifact": "../forward/0084-enrollment-learning-requirement-provision.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0084-enrollment-learning-requirement-provision and recorded its artifact checksum",
+      "skippedMessage": "skipped 0084-enrollment-learning-requirement-provision; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0085-learner-outcome-and-admission-cancel",
+      "sql": "0085-learner-outcome-and-admission-cancel.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "f47cbe9fc456a050507b26d19541131450bcd49feeb9148bd5b81d6e5a4b18b0",
+      "artifact": "../forward/0085-learner-outcome-and-admission-cancel.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0085-learner-outcome-and-admission-cancel and recorded its artifact checksum",
+      "skippedMessage": "skipped 0085-learner-outcome-and-admission-cancel; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0086-classroom-presentation-pairing",
+      "sql": "0086-classroom-presentation-pairing.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "fa6c4e3a9d08cdf2ee7fbff6a7f3942513b976e9ded285205dba01320ab5cfce",
+      "artifact": "../forward/0086-classroom-presentation-pairing.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0086-classroom-presentation-pairing and recorded its artifact checksum",
+      "skippedMessage": "skipped 0086-classroom-presentation-pairing; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1,6 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
+  withAttributedPrincipal,
+  withManageOrganizationCommand,
   withPrincipal,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -18,12 +19,11 @@ export function createCommerceService(database: Database) {
       credential: string,
       body: { deploymentId: string; priceId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-purchase',
             principal.actorPersonId,
@@ -69,12 +69,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-guardian-purchase',
             principal.actorPersonId,
@@ -122,12 +121,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-institutional-purchase',
             principal.actorPersonId,
@@ -171,12 +169,11 @@ export function createCommerceService(database: Database) {
       orderId: string,
       idempotencyKey: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-free-fulfillment',
             principal.actorPersonId,
@@ -215,12 +212,11 @@ export function createCommerceService(database: Database) {
       orderId: string,
       idempotencyKey: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-paid-fulfillment',
             principal.actorPersonId,
@@ -255,12 +251,11 @@ export function createCommerceService(database: Database) {
       );
     },
     invoicePersonalPurchase(credential: string, orderId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.invoicePersonalPurchase(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -287,12 +282,11 @@ export function createCommerceService(database: Database) {
       orderId: string,
       body: { paymentId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-payment-allocation',
             principal.actorPersonId,
@@ -327,12 +321,11 @@ export function createCommerceService(database: Database) {
       orderId: string,
       body: { refundId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-refund-allocation',
             principal.actorPersonId,
@@ -372,12 +365,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-benefit-entry',
             principal.actorPersonId,
@@ -502,13 +494,18 @@ export function createCommerceService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.organizationInvoices(
-          sql,
-          organizationId,
-          fetchLimit,
-          after,
-        );
+      return withManageOrganizationCommand(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql) => {
+          const rows = await repository.organizationInvoices(
+            sql,
+            organizationId,
+            fetchLimit,
+            after,
+          );
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -526,7 +523,8 @@ export function createCommerceService(database: Database) {
           })),
           nextCursor: page.nextCursor,
         };
-      });
+        },
+      );
     },
     publishFundingOpportunity(
       credential: string,
@@ -539,12 +537,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-funding-opportunity',
             principal.actorPersonId,
@@ -584,12 +581,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.submitFundingApplication(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -624,12 +620,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-funding-award',
             principal.actorPersonId,
@@ -666,12 +661,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-funding-claim',
             principal.actorPersonId,
@@ -705,12 +699,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.reconcileFundingDisbursement(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -743,12 +736,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-pro-request',
             principal.actorPersonId,
@@ -784,12 +776,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const key = deterministicId([
             'ws08-pro-match',
             principal.actorPersonId,
@@ -826,12 +817,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.completeProfessionalEngagement(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -864,12 +854,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.issueSubscription(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -893,12 +882,11 @@ export function createCommerceService(database: Database) {
       );
     },
     cancelSubscription(credential: string, subscriptionId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.cancelSubscription(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -923,12 +911,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.issueContentLicense(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -964,12 +951,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.publishCompletionPolicy(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1001,12 +987,11 @@ export function createCommerceService(database: Database) {
       classId: string,
       body: { policyId: string; idempotencyKey: string; validFrom?: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.adoptClassCompletionPolicy(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1040,12 +1025,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.recordClassCompletion(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,

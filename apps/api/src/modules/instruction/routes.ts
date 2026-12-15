@@ -2000,6 +2000,44 @@ export function registerInstructionDeliveryRoutes(
     },
   );
 
+  app.post<{ Params: { runId: string } }>(
+    '/api/v1/class-runs/:runId/presentation/read',
+    {
+      schema: {
+        operationId: 'readClassroomPresentation',
+        tags: ['Instruction'],
+        security: [],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId'],
+          properties: { runId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['pairingToken'],
+          properties: {
+            pairingToken: { type: 'string', minLength: 16, maxLength: 1024 },
+          },
+        },
+        response: {
+          200: classroomStateSchema,
+          400: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { runId } = request.params;
+      reply.header('Cache-Control', 'no-store');
+      const body = request.body as { pairingToken: string };
+      return service.classroomPresentationState(runId, body.pairingToken);
+    },
+  );
+
   app.post(
     '/api/v1/class-runs/:runId/personal-device-connections',
     {

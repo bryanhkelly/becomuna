@@ -2,6 +2,7 @@ import {
   type Principal,
   requireCommandAttribution,
   requireOperationWorkspace,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
@@ -193,12 +194,11 @@ export function createSafeguardingIntakeService(database: Database) {
       );
     },
     receipt(credential: string, reportId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await sql.query<ReceiptRow>(
             `SELECT * FROM becomuna_auth.my_safeguarding_receipt($1,$2,$3)`,
             [principal.sessionId, principal.digest, reportId],
@@ -321,7 +321,11 @@ export function createSafeguardingIntakeService(database: Database) {
             ],
           );
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState, stateReceiptFailure);
+          requireMatchingField(
+            row.state,
+            body.nextState,
+            new ApiError(409, 'conflict', 'The safeguarding case state did not match.'),
+          );
           return { caseId, eventId, state: body.nextState };
         },
       );

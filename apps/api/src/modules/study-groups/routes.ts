@@ -3,8 +3,7 @@ import type { Database, Sql } from '../../foundation/database.js';
 import {
   classInWorkspace,
   classScope,
-  requireCommandAttribution,
-  requireWorkspaceSelection,
+  requireAttributedWorkspace,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -111,8 +110,7 @@ async function assertClassContext(
   classId: string,
   write: boolean,
 ): Promise<void> {
-  requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
+  requireAttributedWorkspace(principal);
   const scope = await classScope(sql, classId);
   if (
     !scope ||

@@ -822,6 +822,17 @@ export function classroomState(sql: Sql, runId: string) {
   );
 }
 
+export function classroomPresentationState(
+  sql: Sql,
+  runId: string,
+  pairingDigest: string,
+) {
+  return sql.query<{ state: ClassroomState | null }>(
+    'SELECT becomuna_auth.instruction_classroom_presentation_state($1,$2) AS state',
+    [runId, pairingDigest],
+  );
+}
+
 export interface PersonalPairingInput {
   participantId: string;
   connectionId: string;
