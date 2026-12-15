@@ -1,8 +1,8 @@
 import {
   type SessionPrincipal,
   requireOperationWorkspace,
-  requireWorkspaceSelection,
   withPrincipal,
+  withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
@@ -272,15 +272,13 @@ export function createWorkspaceService(database: Database) {
       );
     },
     workspace(credential: string, operationId?: string) {
-      return withPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
           if (operationId) {
             requireOperationWorkspace(principal, operationId);
-          } else {
-            requireWorkspaceSelection(principal);
           }
           const rows = await repository.workspaceItems(
             sql,

@@ -1208,17 +1208,22 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "scripts/check-architecture.mjs",
-      "public_contracts": ["compiler API import rules and fixtures"],
+      "public_contracts": [
+        "compiler API import rules and module boundary analysis"
+      ],
       "dependency_ids": ["CORE-04"],
       "consumers": [".github/workflows/ci.yml"],
-      "test_refs": ["scripts/check-architecture.mjs"],
+      "test_refs": [
+        "scripts/check-architecture.mjs",
+        "scripts/check-architecture.test.mjs"
+      ],
       "evidence_ref": "scripts/check-architecture.mjs",
       "verification_mode": "local",
       "promoted_from_tier": null,
       "promotion_reason": null,
       "limitations": null,
       "evidence": {
-        "contains": "@architecture-fixture"
+        "contains": "architectureViolations"
       }
     },
     {
