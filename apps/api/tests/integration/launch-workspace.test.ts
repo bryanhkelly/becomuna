@@ -853,7 +853,9 @@ void test(
           body: { reason: 'Deletion request' },
         },
       );
+      assert.equal(redacted.data?.label, 'Redacted source');
       assert.equal(redacted.data?.content, null);
+      assert.equal(redacted.data?.sourceUri, null);
       assert.equal(redacted.data?.digest, note.data?.digest);
       assert.ok(redacted.data?.redactedAt);
       assert.equal(

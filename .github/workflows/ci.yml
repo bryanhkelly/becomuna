@@ -108,6 +108,8 @@ jobs:
         run: npm run status:repo
       - run: npm run db:apply
       - run: npm run db:scenarios
+      - name: Rehearse Launch source redaction on disposable catalog
+        run: psql -v ON_ERROR_STOP=1 -X -d becomuna_test_core -f packages/database/schema/closure/launch-source-redaction-rehearsal.sql
       - name: Reporting candidate fresh and upgrade acceptance
         run: python packages/database/schema/reporting/run_reporting_scenarios.py
       - name: Apply and verify the initial migration
