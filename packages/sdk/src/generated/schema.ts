@@ -57757,6 +57757,7 @@ export interface operations {
                             createdBy: string;
                             createdAt: string;
                             satisfiedAt: string | null;
+                            learningRequirementId: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -57836,6 +57837,7 @@ export interface operations {
                 "application/json": {
                     description: string;
                     dueAt?: string;
+                    learningRequirementId?: string;
                     idempotencyKey: string;
                 };
             };

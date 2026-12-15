@@ -1394,6 +1394,7 @@ export function registerProgramsRoutes(
           properties: {
             description: text,
             dueAt: text,
+            learningRequirementId: uuidSchema,
             idempotencyKey: key,
           },
         },
@@ -1421,6 +1422,7 @@ export function registerProgramsRoutes(
         request.body as {
           description: string;
           dueAt?: string;
+          learningRequirementId?: string;
           idempotencyKey: string;
         },
       );

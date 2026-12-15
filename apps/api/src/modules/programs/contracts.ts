@@ -397,6 +397,7 @@ export const programResponses = {
       createdBy: uuidSchema,
       createdAt: string,
       satisfiedAt: nullable(string),
+      learningRequirementId: nullable(uuidSchema),
     }),
   ),
   recordAdmissionOfferCondition: record({

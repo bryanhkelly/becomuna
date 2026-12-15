@@ -7,6 +7,7 @@ import {
   requireTeacherWorkspace,
   withAttributedPrincipal,
   withSessionPrincipal,
+  withSessionSql,
   withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import {

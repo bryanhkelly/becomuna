@@ -1027,6 +1027,7 @@ export function createProgramsService(database: Database) {
             createdBy: item.created_by,
             createdAt: item.created_at.toISOString(),
             satisfiedAt: item.satisfied_at?.toISOString() ?? null,
+            learningRequirementId: item.learning_requirement_id,
           })),
           nextCursor: page.nextCursor,
         };
@@ -1035,7 +1036,12 @@ export function createProgramsService(database: Database) {
     recordAdmissionOfferCondition(
       credential: string,
       offerId: string,
-      body: { description: string; dueAt?: string; idempotencyKey: string },
+      body: {
+        description: string;
+        dueAt?: string;
+        learningRequirementId?: string;
+        idempotencyKey: string;
+      },
     ) {
       return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const conditionId = idFor(
@@ -1051,6 +1057,7 @@ export function createProgramsService(database: Database) {
             conditionId,
             description: body.description,
             dueAt: body.dueAt ?? null,
+            learningRequirementId: body.learningRequirementId ?? null,
           }),
         );
         return {

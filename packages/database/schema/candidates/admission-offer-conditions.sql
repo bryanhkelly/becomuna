@@ -10,11 +10,14 @@ CREATE TABLE IF NOT EXISTS public.admission_offer_conditions (
   state text NOT NULL,
   created_by uuid NOT NULL,
   satisfied_at timestamptz,
+  learning_requirement_id uuid,
   CONSTRAINT admission_offer_conditions_pkey PRIMARY KEY (id),
   CONSTRAINT admission_offer_conditions_offer_id_fkey
     FOREIGN KEY (offer_id) REFERENCES public.admission_offers (id),
   CONSTRAINT admission_offer_conditions_created_by_fkey
     FOREIGN KEY (created_by) REFERENCES public.persons (id),
+  CONSTRAINT admission_offer_conditions_learning_requirement_id_fkey
+    FOREIGN KEY (learning_requirement_id) REFERENCES public.learning_requirements (id),
   CONSTRAINT admission_offer_conditions_state_allowed
     CHECK (state IN ('open', 'satisfied', 'waived', 'expired', 'cancelled')),
   CONSTRAINT admission_offer_conditions_description_len
@@ -65,11 +68,12 @@ CREATE OR REPLACE FUNCTION becomuna_auth.admission_offer_conditions_readback(
   p_offer uuid, p_limit integer, p_after uuid
 ) RETURNS TABLE (
   condition_id uuid, offer_id uuid, description text, due_at timestamptz,
-  state text, created_by uuid, created_at timestamptz, satisfied_at timestamptz
+  state text, created_by uuid, created_at timestamptz, satisfied_at timestamptz,
+  learning_requirement_id uuid
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT c.id, c.offer_id, c.description, c.due_at, c.state,
-         c.created_by, c.created_at, c.satisfied_at
+         c.created_by, c.created_at, c.satisfied_at, c.learning_requirement_id
   FROM public.admission_offer_conditions c
   WHERE c.offer_id = p_offer
     AND becomuna_auth.admission_offer_conditions_may_read(p_offer)
@@ -84,7 +88,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.admission_offer_conditions_readback(
 
 CREATE OR REPLACE FUNCTION becomuna_auth.record_admission_offer_condition(
   p_session uuid, p_digest text, p_offer uuid, p_condition_id uuid,
-  p_description text, p_due_at timestamptz
+  p_description text, p_due_at timestamptz, p_learning_requirement uuid
 ) RETURNS TABLE (offer_id uuid, condition_id uuid, state text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
@@ -96,6 +100,7 @@ DECLARE
   ctx_person uuid;
   ctx_operation uuid;
   ctx_deployment uuid;
+  dep deployments%ROWTYPE;
   trimmed text;
   prior admission_offer_conditions%ROWTYPE;
 BEGIN
@@ -104,22 +109,29 @@ BEGIN
   SELECT application_id, person_id, operation_id, deployment_id
   INTO ctx_application, ctx_person, ctx_operation, ctx_deployment
   FROM becomuna_auth.admission_offer_actor_context(p_offer);
+  SELECT * INTO dep FROM deployments WHERE id = ctx_deployment;
   IF offer_row.id IS NULL OR offer_row.state <> 'pending' OR ctx_application IS NULL
     OR char_length(trimmed) NOT BETWEEN 1 AND 4000
+    OR (p_learning_requirement IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM learning_requirements lr
+      WHERE lr.id = p_learning_requirement
+        AND lr.offering_version_id = dep.offering_version_id
+    ))
   THEN
     RAISE EXCEPTION 'admission offer condition is unavailable' USING ERRCODE = 'check_violation';
   END IF;
   actor_id := becomuna_auth.require_operation_actor(
     p_session, p_digest, ctx_operation, ctx_deployment, NULL, 'write_enrollment');
   INSERT INTO admission_offer_conditions(
-    id, offer_id, description, due_at, state, created_by)
-  VALUES (p_condition_id, p_offer, trimmed, p_due_at, 'open', actor_id)
+    id, offer_id, description, due_at, state, created_by, learning_requirement_id)
+  VALUES (p_condition_id, p_offer, trimmed, p_due_at, 'open', actor_id, p_learning_requirement)
   ON CONFLICT (id) DO NOTHING;
   SELECT * INTO prior FROM admission_offer_conditions WHERE id = p_condition_id;
   IF prior.offer_id IS DISTINCT FROM p_offer
     OR prior.description IS DISTINCT FROM trimmed
     OR prior.due_at IS DISTINCT FROM p_due_at
     OR prior.created_by IS DISTINCT FROM actor_id
+    OR prior.learning_requirement_id IS DISTINCT FROM p_learning_requirement
   THEN
     RAISE EXCEPTION 'admission offer condition replay mismatch' USING ERRCODE = 'unique_violation';
   END IF;
@@ -251,9 +263,9 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.record_admission_offer_condition(
-  uuid,text,uuid,uuid,text,timestamptz) FROM PUBLIC;
+  uuid,text,uuid,uuid,text,timestamptz,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_admission_offer_condition(
-  uuid,text,uuid,uuid,text,timestamptz) TO becomuna_app;
+  uuid,text,uuid,uuid,text,timestamptz,uuid) TO becomuna_app;
 REVOKE ALL ON FUNCTION becomuna_auth.transition_admission_offer_condition(
   uuid,text,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.transition_admission_offer_condition(

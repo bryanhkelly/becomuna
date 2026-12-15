@@ -888,6 +888,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0089-instruction-session-activity-plan and recorded its artifact checksum",
       "skippedMessage": "skipped 0089-instruction-session-activity-plan; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0090-offer-learning-grade-integration",
+      "sql": "0090-offer-learning-grade-integration.sql",
+      "modelSha256": "864e778d1e69ce3684a64f2ab884ad2e004c7b2f8bfeb014f6988a27de0b476d",
+      "schemaSha256": "e8434e534be4e08378d4a18cf104602ec62ef0994a7ac96a9d31bbdf58dab5d5",
+      "artifact": "../forward/0090-offer-learning-grade-integration.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0090-offer-learning-grade-integration and recorded its artifact checksum",
+      "skippedMessage": "skipped 0090-offer-learning-grade-integration; recorded checksum matches the forward artifact"
     }
   ]
 }

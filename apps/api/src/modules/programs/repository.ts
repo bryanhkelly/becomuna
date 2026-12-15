@@ -544,6 +544,7 @@ export interface AdmissionOfferConditionRow extends QueryResultRow {
   created_by: string;
   created_at: Date;
   satisfied_at: Date | null;
+  learning_requirement_id: string | null;
 }
 
 export function admissionOfferConditions(
@@ -554,7 +555,7 @@ export function admissionOfferConditions(
 ) {
   return sql.query<AdmissionOfferConditionRow>(
     `SELECT condition_id, offer_id, description, due_at, state,
-            created_by, created_at, satisfied_at
+            created_by, created_at, satisfied_at, learning_requirement_id
      FROM becomuna_auth.admission_offer_conditions_readback($1,$2,$3)`,
     [offerId, limit, after],
   );
@@ -567,11 +568,12 @@ export function recordAdmissionOfferCondition(
     conditionId: string;
     description: string;
     dueAt: string | null;
+    learningRequirementId: string | null;
   },
 ) {
   return sql.query(
     `SELECT offer_id, condition_id, state
-     FROM becomuna_auth.record_admission_offer_condition($1,$2,$3,$4,$5,$6)`,
+     FROM becomuna_auth.record_admission_offer_condition($1,$2,$3,$4,$5,$6,$7)`,
     [
       input.sessionId,
       input.digest,
@@ -579,6 +581,7 @@ export function recordAdmissionOfferCondition(
       input.conditionId,
       input.description,
       input.dueAt,
+      input.learningRequirementId,
     ],
   );
 }

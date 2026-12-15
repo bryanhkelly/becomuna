@@ -252,6 +252,8 @@ BEGIN
     UPDATE learner_requirement_assignments
     SET state = 'satisfied', outcome_id = p_outcome
     WHERE id = row_a.id AND state = p_expected_state;
+    PERFORM becomuna_auth.satisfy_admission_offer_conditions_for_learning_requirement(
+      en.person_id, dep.offering_version_id, row_a.requirement_id);
   ELSE
     IF NOT staff THEN
       RAISE EXCEPTION 'learner requirement transition unavailable'

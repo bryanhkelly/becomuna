@@ -2,6 +2,7 @@ import {
   type SessionPrincipal,
   requireOperationWorkspace,
   withSessionPrincipal,
+  withSessionSql,
   withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';

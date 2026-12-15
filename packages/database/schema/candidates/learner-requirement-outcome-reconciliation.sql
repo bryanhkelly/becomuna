@@ -53,6 +53,11 @@ BEGIN
         AND outcome_row.result ? 'competencyVersionId'
         AND (outcome_row.result->>'competencyVersionId')::uuid = r.competency_version_id)
     );
+  PERFORM becomuna_auth.satisfy_admission_offer_conditions_for_learning_requirement(
+    ce.person_id, dep.offering_version_id, satisfied.requirement_id)
+  FROM learner_requirement_assignments AS satisfied
+  WHERE satisfied.outcome_id = p_outcome
+    AND satisfied.state = 'satisfied';
 END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.apply_outcome_to_learner_requirements(uuid) FROM PUBLIC;

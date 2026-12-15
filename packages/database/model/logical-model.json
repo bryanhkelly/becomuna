@@ -4710,14 +4710,22 @@
           "name": "satisfied_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "learning_requirement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "learning_requirements.id"
         }
       ],
       "constraints": [
-        "Open conditions block applicant acceptance until satisfied or waived."
+        "Open conditions block applicant acceptance until satisfied or waived.",
+        "When learning_requirement_id is set, satisfaction may follow automatically from learner requirement evidence on the same offering."
       ],
       "index_candidates": [
         "offer_id",
-        "created_by"
+        "created_by",
+        "learning_requirement_id"
       ],
       "verbs": "record, satisfy, waive, cancel",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
