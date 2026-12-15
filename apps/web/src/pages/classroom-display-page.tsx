@@ -1,10 +1,4 @@
-import {
-  Button,
-  PageFrame,
-  PageHeader,
-  Notice,
-  Panel,
-} from '@becomuna/brentwood';
+import { Button, Notice, PageFrame } from '@becomuna/brentwood';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useClassroomState } from '../lib/classroom-state.js';
@@ -70,53 +64,73 @@ function ClassroomDisplay({ runId }: { runId: string | undefined }) {
 
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        title="Classroom presentation"
-        subtitle="Independent, read-only display of the current classroom activity."
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => void fullscreen()}
-          >
-            Fullscreen
-          </Button>
-        }
-      />
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          marginBottom: '0.75rem',
+        }}
+      >
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => void fullscreen()}
+        >
+          Fullscreen
+        </Button>
+      </div>
       {fullscreenError && (
         <Notice tone="attention">
           Fullscreen is unavailable in this browser.
         </Notice>
       )}
-      <Panel title="Shared screen">
-        <section
-          ref={displayRef}
-          aria-label="Classroom presentation"
-          style={{
-            padding: 'clamp(1rem, 5vw, 4rem)',
-            overflow: 'auto',
-          }}
-        >
-          {classroom.error || (!classroom.loading && !state) ? (
-            <p>
+      <section
+        ref={displayRef}
+        aria-label="Classroom presentation"
+        style={{
+          minHeight: '70vh',
+          padding: 'clamp(1.25rem, 5vw, 4rem)',
+          overflow: 'auto',
+        }}
+      >
+        {classroom.error || (!classroom.loading && !state) ? (
+          <div>
+            <p style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
               Classroom display unavailable. Check the authorized workspace.
             </p>
-          ) : !state ? (
-            <p>Checking classroom…</p>
-          ) : state.state !== 'running' ? (
-            <h2>This instructional session has ended.</h2>
-          ) : (
-            <ClassroomPresentationContent state={state} />
-          )}
-          {showPairing && (
-            <div>
-              <ClassroomJoinQr code={pairing.code} />
-              <p>Pairing code: {pairingCode.pairingToken}</p>
-              <p>Ask the facilitator for a new code if pairing expires.</p>
-            </div>
-          )}
-        </section>
-      </Panel>
+            <Button type="button" onClick={() => void classroom.refetch()}>
+              Retry connection
+            </Button>
+          </div>
+        ) : !state ? (
+          <p style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
+            Checking classroom…
+          </p>
+        ) : state.state !== 'running' ? (
+          <h2 style={{ fontSize: 'clamp(1.5rem, 4vw, 2.75rem)' }}>
+            This instructional session has ended.
+          </h2>
+        ) : (
+          <ClassroomPresentationContent state={state} presentation />
+        )}
+        {showPairing && pairingCode && (
+          <div
+            style={{
+              marginTop: 'clamp(2rem, 6vw, 4rem)',
+              textAlign: 'center',
+            }}
+          >
+            <h3 style={{ fontSize: 'clamp(1.25rem, 3vw, 2rem)' }}>
+              Join on your device
+            </h3>
+            <ClassroomJoinQr code={pairing.code} />
+            <p style={{ fontSize: 'clamp(1rem, 2vw, 1.35rem)' }}>
+              Scan to join Classroom Connect. Ask the facilitator for a new code
+              if pairing expires.
+            </p>
+          </div>
+        )}
+      </section>
     </PageFrame>
   );
 }

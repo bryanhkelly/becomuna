@@ -35,6 +35,7 @@ import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
+import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
@@ -731,20 +732,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                           {activity.closedAt ? 'Closed' : 'Open'}
                         </p>
                         {activity.pollResults.length > 0 && (
-                          <ul className="workspace-list">
-                            {activity.pollResults.map((result) => (
-                              <li key={result.option}>
-                                <span>
-                                  {result.option}: {result.count}
-                                </span>
-                                <meter
-                                  min={0}
-                                  max={Math.max(1, activity.responseCount ?? 0)}
-                                  value={result.count}
-                                />
-                              </li>
-                            ))}
-                          </ul>
+                          <ClassroomPollResults
+                            results={activity.pollResults}
+                            total={Math.max(1, activity.responseCount ?? 0)}
+                          />
                         )}
                         {!activity.closedAt && (
                           <Button

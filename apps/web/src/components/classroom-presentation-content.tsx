@@ -1,12 +1,15 @@
 import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 import type { ClassroomState } from '../lib/classroom-state.js';
+import { ClassroomPollResults } from './classroom-poll-results.js';
 import { ClassroomVideo } from './classroom-video.js';
 
 /** Presentation content deliberately excludes roster, response and staff data. */
 export function ClassroomPresentationContent({
   state,
+  presentation = false,
 }: {
   state: ClassroomState;
+  presentation?: boolean;
 }) {
   if (state.state !== 'running' || state.role !== 'facilitator') {
     return <p>The session is not currently verified as running.</p>;
@@ -18,43 +21,48 @@ export function ClassroomPresentationContent({
         key={state.playback.assetId}
         runId={state.runId}
         playback={state.playback}
+        presentation={presentation}
       />
     );
   }
-  if (!activity) return <p>Ready for the next activity.</p>;
+  if (!activity) {
+    return (
+      <p
+        style={
+          presentation
+            ? { fontSize: 'clamp(1.25rem, 3vw, 2rem)' }
+            : undefined
+        }
+      >
+        Ready for the next activity.
+      </p>
+    );
+  }
   const pollResults = activity.pollResults ?? [];
   const showPollAggregate =
     pollResults.length > 0 && activity.options.length > 0;
-  const pollTotal = showPollAggregate
-    ? Math.max(
-        1,
-        pollResults.reduce((sum, item) => sum + item.count, 0),
-      )
-    : 0;
+  const titleStyle = presentation
+    ? { fontSize: 'clamp(1.5rem, 4vw, 2.75rem)', marginBottom: '0.75rem' }
+    : undefined;
+  const bodyStyle = {
+    whiteSpace: 'pre-wrap' as const,
+    overflowWrap: 'anywhere' as const,
+    ...(presentation ? { fontSize: 'clamp(1.1rem, 2.5vw, 1.75rem)' } : {}),
+  };
+  const listStyle = presentation
+    ? { fontSize: 'clamp(1.1rem, 2.5vw, 1.75rem)' }
+    : undefined;
   return (
     <div>
-      <h3>{activity.title}</h3>
-      <p
-        style={{
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-        }}
-      >
-        {activity.body}
-      </p>
+      <h3 style={titleStyle}>{activity.title}</h3>
+      <p style={bodyStyle}>{activity.body}</p>
       {showPollAggregate ? (
-        <ul className="workspace-list" aria-label="Poll results">
-          {pollResults.map((result) => (
-            <li key={result.option}>
-              <span>
-                {result.option}: {result.count}
-              </span>
-              <meter min={0} max={pollTotal} value={result.count} />
-            </li>
-          ))}
-        </ul>
+        <ClassroomPollResults
+          results={pollResults}
+          presentation={presentation}
+        />
       ) : activity.options.length > 0 ? (
-        <ol>
+        <ol style={listStyle}>
           {activity.options.map((option) => (
             <li key={option}>{option}</li>
           ))}

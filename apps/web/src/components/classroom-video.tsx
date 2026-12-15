@@ -9,9 +9,11 @@ import { type Playback, projectedPosition } from '../lib/classroom-playback.js';
 export function ClassroomVideo({
   runId,
   playback,
+  presentation = false,
 }: {
   runId: string;
   playback: Playback;
+  presentation?: boolean;
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
@@ -84,8 +86,8 @@ export function ClassroomVideo({
     return () => window.clearTimeout(timer);
   }, [error, loading, mediaError, refetch, retries]);
 
-  return (
-    <Panel title={playback.title}>
+  const video = (
+    <>
       {source.error || mediaError ? (
         <Notice tone="attention">
           Video unavailable. Request a fresh authorized video link.
@@ -102,7 +104,10 @@ export function ClassroomVideo({
           onLoadedMetadata={synchronize}
           onPlaying={() => setRetries(0)}
           onError={() => setMediaError(true)}
-          style={{ width: '100%', maxHeight: '70vh' }}
+          style={{
+            width: '100%',
+            maxHeight: presentation ? 'min(85vh, 56rem)' : '70vh',
+          }}
         />
       ) : null}
       <div className="action-row">
@@ -132,11 +137,31 @@ export function ClassroomVideo({
           </Button>
         )}
       </div>
-      <p>
-        {playback.playing
-          ? 'Following classroom playback'
-          : 'Paused by facilitator'}
-      </p>
-    </Panel>
+      {!presentation ? (
+        <p>
+          {playback.playing
+            ? 'Following classroom playback'
+            : 'Paused by facilitator'}
+        </p>
+      ) : null}
+    </>
   );
+
+  if (presentation) {
+    return (
+      <div>
+        <h3
+          style={{
+            fontSize: 'clamp(1.25rem, 3vw, 2rem)',
+            marginBottom: '0.75rem',
+          }}
+        >
+          {playback.title}
+        </h3>
+        {video}
+      </div>
+    );
+  }
+
+  return <Panel title={playback.title}>{video}</Panel>;
 }
