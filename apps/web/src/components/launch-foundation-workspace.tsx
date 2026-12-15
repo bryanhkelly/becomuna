@@ -10,8 +10,10 @@ import { LaunchBriefEditor } from './launch-brief-editor.js';
 const launch =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
 const workspacePath = `${launch}/workspace` as const;
-export type LaunchTarget = paths[typeof workspacePath]['get']['parameters']['path'];
-export type LaunchStreamKey = paths[`${typeof launch}/workstreams/{workstream}`]['get']['parameters']['path']['workstream'];
+export type LaunchTarget =
+  paths[typeof workspacePath]['get']['parameters']['path'];
+export type LaunchStreamKey =
+  paths[`${typeof launch}/workstreams/{workstream}`]['get']['parameters']['path']['workstream'];
 
 const labels: Record<LaunchStreamKey, string> = {
   website_brand: 'Website & Brand',
@@ -24,7 +26,11 @@ const labels: Record<LaunchStreamKey, string> = {
   site_operations_transition: 'Transition to Site Operations',
 };
 
-export function LaunchFoundationWorkspace({ target }: { target: LaunchTarget }) {
+export function LaunchFoundationWorkspace({
+  target,
+}: {
+  target: LaunchTarget;
+}) {
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': target.organizationId };
   const key = JSON.stringify([scopeKey, 'launch-foundation', target]);
@@ -43,7 +49,9 @@ export function LaunchFoundationWorkspace({ target }: { target: LaunchTarget }) 
     <Panel title="Launch Studio">
       <QueryState
         loading={workspace.loading ? 'Loading the workspace.' : undefined}
-        error={workspace.error instanceof Error ? workspace.error.message : undefined}
+        error={
+          workspace.error instanceof Error ? workspace.error.message : undefined
+        }
         onRetry={() => void workspace.refetch()}
       >
         {current && !current.opened ? (
@@ -51,7 +59,12 @@ export function LaunchFoundationWorkspace({ target }: { target: LaunchTarget }) 
             fields={[]}
             submitLabel="Open Launch Studio"
             onSubmit={async () =>
-              unwrap(await client.POST(workspacePath, { headers, params: { path: target } }))
+              unwrap(
+                await client.POST(workspacePath, {
+                  headers,
+                  params: { path: target },
+                }),
+              )
             }
             refresh={[workspace.refetch]}
           />
@@ -80,12 +93,23 @@ export function LaunchFoundationWorkspace({ target }: { target: LaunchTarget }) 
               </ul>
             </Panel>
             <Panel title="Readiness">
-              <p>Private generation: {current.readiness.generate.ready ? 'Ready' : 'Not ready'}</p>
-              <p>Published: {current.readiness.published.ready ? 'Ready' : 'Not ready'}</p>
-              <p>Operation: {current.readiness.operate.ready ? 'Ready' : 'Not ready'}</p>
+              <p>
+                Private generation:{' '}
+                {current.readiness.generate.ready ? 'Ready' : 'Not ready'}
+              </p>
+              <p>
+                Published:{' '}
+                {current.readiness.published.ready ? 'Ready' : 'Not ready'}
+              </p>
+              <p>
+                Operation:{' '}
+                {current.readiness.operate.ready ? 'Ready' : 'Not ready'}
+              </p>
               <ul>
                 {current.readiness.operate.blockers.map((blocker, index) => (
-                  <li key={`${blocker}:${index}`}>{blocker.replaceAll('_', ' ')}</li>
+                  <li key={`${blocker}:${index}`}>
+                    {blocker.replaceAll('_', ' ')}
+                  </li>
                 ))}
               </ul>
             </Panel>
@@ -120,7 +144,10 @@ function LaunchInputs({
         await client.GET(`${launch}/inputs`, {
           headers,
           signal,
-          params: { path: target, query: { limit: 20, ...(cursor ? { cursor } : {}) } },
+          params: {
+            path: target,
+            query: { limit: 20, ...(cursor ? { cursor } : {}) },
+          },
         }),
       ),
   );
@@ -130,7 +157,12 @@ function LaunchInputs({
         draftKey={selected}
         fields={[
           { name: 'label', label: 'Source title', required: true },
-          { name: 'content', label: 'Notes or source text', type: 'textarea', required: true },
+          {
+            name: 'content',
+            label: 'Notes or source text',
+            type: 'textarea',
+            required: true,
+          },
           {
             name: 'rights',
             label: 'Rights basis',
@@ -157,7 +189,12 @@ function LaunchInputs({
                 workstream: selected,
                 label: formText(values['label']),
                 content: formText(values['content']),
-                rightsBasis: formText(values['rights']) as 'owned' | 'licensed' | 'permission' | 'public_reference' | 'unknown',
+                rightsBasis: formText(values['rights']) as
+                  | 'owned'
+                  | 'licensed'
+                  | 'permission'
+                  | 'public_reference'
+                  | 'unknown',
                 idempotencyKey: values.idempotencyKey,
               },
             }),
@@ -174,15 +211,36 @@ function LaunchInputs({
         <ul className="workspace-list">
           {inputs.data?.items.map((input) => (
             <li key={input.id}>
-              <strong>{input.redactedAt ? 'Redacted source' : input.label}</strong>
-              <small>{input.workstream ? labels[input.workstream as LaunchStreamKey] : 'Launch-wide'} · {input.kind}</small>
-              {input.content && !input.redactedAt ? <p>{input.content}</p> : null}
+              <strong>
+                {input.redactedAt ? 'Redacted source' : input.label}
+              </strong>
+              <small>
+                {input.workstream
+                  ? labels[input.workstream as LaunchStreamKey]
+                  : 'Launch-wide'}{' '}
+                · {input.kind}
+              </small>
+              {input.content && !input.redactedAt ? (
+                <p>{input.content}</p>
+              ) : null}
             </li>
           ))}
         </ul>
         <div className="action-row">
-          <Button variant="outline" disabled={!cursor || inputs.loading} onClick={() => setCursor(undefined)}>First page</Button>
-          <Button variant="outline" disabled={!inputs.data?.nextCursor || inputs.loading} onClick={() => setCursor(inputs.data?.nextCursor || undefined)}>Next page</Button>
+          <Button
+            variant="outline"
+            disabled={!cursor || inputs.loading}
+            onClick={() => setCursor(undefined)}
+          >
+            First page
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!inputs.data?.nextCursor || inputs.loading}
+            onClick={() => setCursor(inputs.data?.nextCursor || undefined)}
+          >
+            Next page
+          </Button>
         </div>
       </QueryState>
     </Panel>

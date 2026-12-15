@@ -4,36 +4,56 @@ import type { paths } from '@becomuna/sdk';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkQuery } from '../lib/query.js';
-import { OperationForm, formText, type OperationField } from './operation-form.js';
-import { LaunchDecisionReview, LaunchProposalReview } from './launch-workstream-review.js';
+import {
+  OperationForm,
+  formText,
+  type OperationField,
+} from './operation-form.js';
+import {
+  LaunchDecisionReview,
+  LaunchProposalReview,
+} from './launch-workstream-review.js';
 import { LaunchWorkstreamHistory } from './launch-workstream-history.js';
 
 const streamPath =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}' as const;
 type Target = paths[typeof streamPath]['get']['parameters']['path'];
-type Detail = paths[typeof streamPath]['get']['responses'][200]['content']['application/json'];
+type Detail =
+  paths[typeof streamPath]['get']['responses'][200]['content']['application/json'];
 type Definition = Detail['definitions'][number];
 type BriefField = Detail['fields'][string];
 
 function displayValue(value: unknown): string {
   if (Array.isArray(value)) return value.map(String).join('\n');
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  return typeof value === 'string' || typeof value === 'number'
+    ? String(value)
+    : '';
 }
 
 function manualValue(definition: Definition, value: unknown) {
   const text = formText(value);
   if (definition.type === 'text_list') {
-    return text.split('\n').map((item) => item.trim()).filter(Boolean);
+    return text
+      .split('\n')
+      .map((item) => item.trim())
+      .filter(Boolean);
   }
   if (definition.type === 'count') return Number(text);
   return text.trim();
 }
 
-function control(definition: Definition, field: BriefField | undefined): OperationField {
+function control(
+  definition: Definition,
+  field: BriefField | undefined,
+): OperationField {
   const type =
-    definition.type === 'choice' ? 'select' :
-    definition.type === 'text_list' || definition.type === 'long_text' ? 'textarea' :
-    definition.type === 'count' ? 'number' : 'text';
+    definition.type === 'choice'
+      ? 'select'
+      : definition.type === 'text_list' || definition.type === 'long_text'
+        ? 'textarea'
+        : definition.type === 'count'
+          ? 'number'
+          : 'text';
   return {
     name: 'value',
     label: definition.label,
@@ -41,11 +61,20 @@ function control(definition: Definition, field: BriefField | undefined): Operati
     type,
     initialValue: field?.state === 'known' ? displayValue(field.value) : '',
     ...(definition.type === 'choice'
-      ? { options: definition.options.map((option) => ({ label: option.replaceAll('_', ' '), value: option })) }
+      ? {
+          options: definition.options.map((option) => ({
+            label: option.replaceAll('_', ' '),
+            value: option,
+          })),
+        }
       : {}),
-    ...(definition.type === 'text_list' ? { description: 'Enter one item per line.' } : {}),
+    ...(definition.type === 'text_list'
+      ? { description: 'Enter one item per line.' }
+      : {}),
     ...(definition.type === 'date' ? { description: 'Use YYYY-MM-DD.' } : {}),
-    ...(definition.type === 'color' ? { description: 'Use a lowercase hex color, such as #1a2b3c.' } : {}),
+    ...(definition.type === 'color'
+      ? { description: 'Use a lowercase hex color, such as #1a2b3c.' }
+      : {}),
   };
 }
 
@@ -78,11 +107,20 @@ export function LaunchBriefEditor({
       >
         {data ? (
           <Stack>
-            <p>Brief revision {data.briefRevision} · {data.state.replaceAll('_', ' ')}</p>
+            <p>
+              Brief revision {data.briefRevision} ·{' '}
+              {data.state.replaceAll('_', ' ')}
+            </p>
             {data.generation.ready ? (
-              <Notice tone="success">Required choices are complete and decided.</Notice>
+              <Notice tone="success">
+                Required choices are complete and decided.
+              </Notice>
             ) : (
-              <p>{data.generation.missing.length} required missing · {data.generation.unresolved.length} unresolved · {data.generation.undecided.length} awaiting decisions</p>
+              <p>
+                {data.generation.missing.length} required missing ·{' '}
+                {data.generation.unresolved.length} unresolved ·{' '}
+                {data.generation.undecided.length} awaiting decisions
+              </p>
             )}
             <ul className="workspace-list">
               {data.definitions.map((item) => {
@@ -90,8 +128,17 @@ export function LaunchBriefEditor({
                 const approved = data.decidedPaths.includes(item.path);
                 return (
                   <li key={item.path}>
-                    <strong>{item.label}{item.required ? ' (required)' : ''}</strong>
-                    <span>{field?.state === 'known' ? displayValue(field.value) : field?.state === 'conflicted' ? 'Conflicting information' : 'Not established'}</span>
+                    <strong>
+                      {item.label}
+                      {item.required ? ' (required)' : ''}
+                    </strong>
+                    <span>
+                      {field?.state === 'known'
+                        ? displayValue(field.value)
+                        : field?.state === 'conflicted'
+                          ? 'Conflicting information'
+                          : 'Not established'}
+                    </span>
                     {field?.state === 'conflicted' ? (
                       <ul>
                         {field.alternatives?.map((alternative, index) => (
@@ -100,8 +147,20 @@ export function LaunchBriefEditor({
                       </ul>
                     ) : null}
                     {field?.note ? <p>{field.note}</p> : null}
-                    <small>{approved ? 'Approved decision' : field?.basis?.replaceAll('_', ' ') ?? 'Not approved'}</small>
-                    <Button variant="outline" size="sm" onClick={() => setSelected(item.path)} aria-pressed={selected === item.path}>Review field</Button>
+                    <small>
+                      {approved
+                        ? 'Approved decision'
+                        : (field?.basis?.replaceAll('_', ' ') ??
+                          'Not approved')}
+                    </small>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSelected(item.path)}
+                      aria-pressed={selected === item.path}
+                    >
+                      Review field
+                    </Button>
                   </li>
                 );
               })}
@@ -119,7 +178,9 @@ export function LaunchBriefEditor({
                   <>
                     <OperationForm
                       draftKey={`${definition.path}:${data.revision}`}
-                      fields={[control(definition, data.fields[definition.path])]}
+                      fields={[
+                        control(definition, data.fields[definition.path]),
+                      ]}
                       submitLabel="Save confirmed value"
                       successLabel="Brief updated."
                       onSubmit={async (values) => {
@@ -135,7 +196,10 @@ export function LaunchBriefEditor({
                             body: {
                               expectedRevision: data.revision,
                               idempotencyKey: values.idempotencyKey,
-                              changes: { set: { [definition.path]: field }, clear: [] },
+                              changes: {
+                                set: { [definition.path]: field },
+                                clear: [],
+                              },
                             },
                           }),
                         );
@@ -177,21 +241,26 @@ export function LaunchBriefEditor({
                       }
                       refresh={refresh}
                     />
-                    {data.fields[definition.path]?.state === 'known' && ['in_progress', 'blocked', 'ready_for_review'].includes(data.state) ? (
+                    {data.fields[definition.path]?.state === 'known' &&
+                    ['in_progress', 'blocked', 'ready_for_review'].includes(
+                      data.state,
+                    ) ? (
                       <OperationForm
                         draftKey={`approve:${definition.path}:${data.revision}`}
                         fields={[]}
                         submitLabel="Approve this choice"
                         onSubmit={async (values) =>
-                          unwrap(await client.POST(`${streamPath}/decisions`, {
-                            headers,
-                            params,
-                            body: {
-                              paths: [definition.path],
-                              expectedRevision: data.revision,
-                              idempotencyKey: values.idempotencyKey,
-                            },
-                          }))
+                          unwrap(
+                            await client.POST(`${streamPath}/decisions`, {
+                              headers,
+                              params,
+                              body: {
+                                paths: [definition.path],
+                                expectedRevision: data.revision,
+                                idempotencyKey: values.idempotencyKey,
+                              },
+                            }),
+                          )
                         }
                         refresh={refresh}
                       />
@@ -236,19 +305,32 @@ function LaunchBriefTransition({
   refresh: (() => Promise<void>)[];
 }) {
   const { client } = useScopedSdk();
-  const state = data.state === 'not_started' || data.state === 'blocked' || data.state === 'approved'
-    ? 'in_progress' : data.state === 'in_progress' ? 'ready_for_review' : 'approved';
-  const label = state === 'in_progress' ? 'Start or reopen brief' : state === 'ready_for_review' ? 'Submit for review' : 'Approve brief';
+  const state =
+    data.state === 'not_started' ||
+    data.state === 'blocked' ||
+    data.state === 'approved'
+      ? 'in_progress'
+      : data.state === 'in_progress'
+        ? 'ready_for_review'
+        : 'approved';
+  const label =
+    state === 'in_progress'
+      ? 'Start or reopen brief'
+      : state === 'ready_for_review'
+        ? 'Submit for review'
+        : 'Approve brief';
   return (
     <OperationForm
       fields={[]}
       submitLabel={label}
       onSubmit={async () =>
-        unwrap(await client.POST(`${streamPath}/transitions`, {
-          headers: { 'x-becomuna-organization': target.organizationId },
-          params: { path: target },
-          body: { state, expectedRevision: data.revision },
-        }))
+        unwrap(
+          await client.POST(`${streamPath}/transitions`, {
+            headers: { 'x-becomuna-organization': target.organizationId },
+            params: { path: target },
+            body: { state, expectedRevision: data.revision },
+          }),
+        )
       }
       refresh={refresh}
     />

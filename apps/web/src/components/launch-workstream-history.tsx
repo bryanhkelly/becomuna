@@ -32,18 +32,33 @@ export function LaunchWorkstreamHistory({
         await client.GET(`${streamPath}/brief-revisions`, {
           headers,
           signal,
-          params: { path: target, query: { limit: 20, ...(cursor ? { cursor } : {}) } },
+          params: {
+            path: target,
+            query: { limit: 20, ...(cursor ? { cursor } : {}) },
+          },
         }),
       ),
   );
   const outputs = useSdkQuery(
-    JSON.stringify([scopeKey, 'launch-outputs', target, revision, outputCursor]),
+    JSON.stringify([
+      scopeKey,
+      'launch-outputs',
+      target,
+      revision,
+      outputCursor,
+    ]),
     async (signal) =>
       unwrap(
         await client.GET(`${streamPath}/outputs`, {
           headers,
           signal,
-          params: { path: target, query: { limit: 20, ...(outputCursor ? { cursor: outputCursor } : {}) } },
+          params: {
+            path: target,
+            query: {
+              limit: 20,
+              ...(outputCursor ? { cursor: outputCursor } : {}),
+            },
+          },
         }),
       ),
   );
@@ -54,7 +69,9 @@ export function LaunchWorkstreamHistory({
       <Panel title="Brief revision history">
         <QueryState
           loading={history.loading ? 'Loading revisions.' : undefined}
-          error={history.error instanceof Error ? history.error.message : undefined}
+          error={
+            history.error instanceof Error ? history.error.message : undefined
+          }
           onRetry={() => void history.refetch()}
         >
           {history.data?.items.length === 0 ? <p>No saved revisions.</p> : null}
@@ -63,25 +80,49 @@ export function LaunchWorkstreamHistory({
               <li key={item.id}>
                 <strong>Revision {item.revision}</strong>
                 <small>{formatDateTime(item.createdAt)}</small>
-                <span>{item.proposalId ? 'Applied proposal' : 'Manual revision'}</span>
-                <p>Changed: {Object.keys(item.changes.set).map(label).join(', ') || 'None'}</p>
-                {item.changes.clear.length ? <p>Cleared: {item.changes.clear.map(label).join(', ')}</p> : null}
+                <span>
+                  {item.proposalId ? 'Applied proposal' : 'Manual revision'}
+                </span>
+                <p>
+                  Changed:{' '}
+                  {Object.keys(item.changes.set).map(label).join(', ') ||
+                    'None'}
+                </p>
+                {item.changes.clear.length ? (
+                  <p>Cleared: {item.changes.clear.map(label).join(', ')}</p>
+                ) : null}
               </li>
             ))}
           </ul>
           <div className="action-row">
-            <Button variant="outline" disabled={!cursor || history.loading} onClick={() => setCursor(undefined)}>First page</Button>
-            <Button variant="outline" disabled={!history.data?.nextCursor || history.loading} onClick={() => setCursor(history.data?.nextCursor || undefined)}>Next page</Button>
+            <Button
+              variant="outline"
+              disabled={!cursor || history.loading}
+              onClick={() => setCursor(undefined)}
+            >
+              First page
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!history.data?.nextCursor || history.loading}
+              onClick={() => setCursor(history.data?.nextCursor || undefined)}
+            >
+              Next page
+            </Button>
           </div>
         </QueryState>
       </Panel>
       <Panel title="Linked deliverables">
         <QueryState
           loading={outputs.loading ? 'Loading outputs.' : undefined}
-          error={outputs.error instanceof Error ? outputs.error.message : undefined}
+          error={
+            outputs.error instanceof Error ? outputs.error.message : undefined
+          }
           onRetry={() => void outputs.refetch()}
         >
-          {outputs.data?.items.length === 0 ? <p>No canonical deliverables have been linked yet.</p> : null}
+          {outputs.data?.items.length === 0 ? (
+            <p>No canonical deliverables have been linked yet.</p>
+          ) : null}
           <ul className="workspace-list">
             {outputs.data?.items.map((item) => (
               <li key={item.id}>
@@ -92,8 +133,22 @@ export function LaunchWorkstreamHistory({
             ))}
           </ul>
           <div className="action-row">
-            <Button variant="outline" disabled={!outputCursor || outputs.loading} onClick={() => setOutputCursor(undefined)}>First page</Button>
-            <Button variant="outline" disabled={!outputs.data?.nextCursor || outputs.loading} onClick={() => setOutputCursor(outputs.data?.nextCursor || undefined)}>Next page</Button>
+            <Button
+              variant="outline"
+              disabled={!outputCursor || outputs.loading}
+              onClick={() => setOutputCursor(undefined)}
+            >
+              First page
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!outputs.data?.nextCursor || outputs.loading}
+              onClick={() =>
+                setOutputCursor(outputs.data?.nextCursor || undefined)
+              }
+            >
+              Next page
+            </Button>
           </div>
         </QueryState>
       </Panel>
