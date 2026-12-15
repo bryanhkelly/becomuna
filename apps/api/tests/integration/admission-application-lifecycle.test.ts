@@ -25,7 +25,6 @@ const runtimeUrl = suppliedRuntimeUrl
     })()
   : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 
-const HARBOR_OPERATION = 'f1000000-0000-4000-8000-000000000006';
 const HARBOR_DEPLOYMENT = 'f1000000-0000-4000-8000-000000000010';
 const OUTSIDER_PERSON = 'f1000000-0000-4000-8000-000000000027';
 const HARBOR_ORG = 'f1000000-0000-4000-8000-000000000001';
@@ -129,12 +128,15 @@ function resetDatabase(): void {
   );
 }
 
-function text(data: Record<string, unknown> | undefined, key: string): string {
-  const value = data?.[key];
+function text(data: unknown, key: string): string {
+  if (!data || typeof data !== 'object') {
+    throw new Error(`Expected ${key} on ${JSON.stringify(data)}`);
+  }
+  const value = (data as { [key: string]: unknown })[key];
   if (typeof value === 'string' || typeof value === 'number') {
     return String(value);
   }
-  throw new Error(`Expected ${key}`);
+  throw new Error(`Expected ${key} on ${JSON.stringify(data)}`);
 }
 
 if (
@@ -205,7 +207,7 @@ void test(
         body: { idToken: await idTokenFor(subject) },
       });
       assert.equal(session.response.status, 201);
-      credentials.replace(text(session.data as Record<string, unknown>, 'credential'));
+      credentials.replace(text(session.data, 'credential'));
       client.use({
         onRequest({ request }) {
           request.headers.set('X-Becomuna-Organization', organizationId);
@@ -223,8 +225,8 @@ void test(
         },
       });
       assert.equal(draft.response.status, 200);
-      assert.equal(text(draft.data as Record<string, unknown>, 'state'), 'draft');
-      const applicationId = text(draft.data as Record<string, unknown>, 'applicationId');
+      assert.equal(text(draft.data, 'state'), 'draft');
+      const applicationId = text(draft.data, 'applicationId');
       const submitted = await client.POST('/api/v1/applications', {
         body: {
           deploymentId: HARBOR_DEPLOYMENT,
@@ -234,25 +236,22 @@ void test(
       });
       assert.equal(submitted.response.status, 200);
       assert.equal(
-        text(submitted.data as Record<string, unknown>, 'state'),
+        text(submitted.data, 'state'),
         'submitted',
       );
-      assert.equal(
-        text(submitted.data as Record<string, unknown>, 'applicationId'),
-        applicationId,
-      );
+      assert.equal(text(submitted.data, 'applicationId'), applicationId);
       const detail = await client.GET('/api/v1/applications/{applicationId}', {
         params: { path: { applicationId } },
       });
       assert.equal(detail.response.status, 200);
-      assert.equal(text(detail.data as Record<string, unknown>, 'state'), 'submitted');
+      assert.equal(text(detail.data, 'state'), 'submitted');
       await signIn('staff-a', HARBOR_ORG);
       const review = await client.POST(
         '/api/v1/applications/{applicationId}/reviews',
         { params: { path: { applicationId } } },
       );
       assert.equal(review.response.status, 200);
-      assert.equal(text(review.data as Record<string, unknown>, 'state'), 'under_review');
+      assert.equal(text(review.data, 'state'), 'under_review');
       const decision = await client.POST(
         '/api/v1/applications/{applicationId}/decisions',
         {
@@ -265,7 +264,7 @@ void test(
         },
       );
       assert.equal(decision.response.status, 200);
-      const offerId = text(decision.data as Record<string, unknown>, 'offerId');
+      const offerId = text(decision.data, 'offerId');
       await signIn('outsider', HARBOR_ORG);
       const accepted = await client.POST(
         '/api/v1/admission-offers/{offerId}/responses',
@@ -279,11 +278,8 @@ void test(
         params: { path: { applicationId } },
       });
       assert.equal(readback.response.status, 200);
-      assert.equal(text(readback.data as Record<string, unknown>, 'offerId'), offerId);
-      assert.equal(
-        text(readback.data as Record<string, unknown>, 'offerState'),
-        'accepted',
-      );
+      assert.equal(text(readback.data, 'offerId'), offerId);
+      assert.equal(text(readback.data, 'offerState'), 'accepted');
       await signIn('outsider', HARBOR_ORG);
       const withdrawnDraft = await client.POST('/api/v1/application-drafts', {
         body: {
@@ -293,17 +289,14 @@ void test(
         },
       });
       assert.equal(withdrawnDraft.response.status, 200);
-      const withdrawId = text(
-        withdrawnDraft.data as Record<string, unknown>,
-        'applicationId',
-      );
+      const withdrawId = text(withdrawnDraft.data, 'applicationId');
       const withdrawn = await client.POST(
         '/api/v1/applications/{applicationId}/withdrawal',
         { params: { path: { applicationId: withdrawId } } },
       );
       assert.equal(withdrawn.response.status, 200);
       assert.equal(
-        text(withdrawn.data as Record<string, unknown>, 'state'),
+        text(withdrawn.data, 'state'),
         'withdrawn',
       );
     } finally {
