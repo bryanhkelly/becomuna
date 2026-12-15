@@ -136,8 +136,8 @@ export function assertWebsiteBrandReady(
             ...readiness.missing.map((path) => [path, ['is required']]),
             ...readiness.unresolved.map((path) => [path, ['is unresolved']]),
             ...readiness.undecided.map((path) => [path, ['needs a decision']]),
-          ] as const,
-        ),
+          ],
+        ) as Record<string, string[]>,
       },
     );
   }

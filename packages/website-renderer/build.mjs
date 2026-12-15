@@ -18,6 +18,7 @@ for (const name of [
   'schema.json',
   'renderer.mjs',
   'identity.mjs',
+  'identity.d.mts',
   'snapshot.mjs',
   'snapshot.d.mts',
   'release.mjs',

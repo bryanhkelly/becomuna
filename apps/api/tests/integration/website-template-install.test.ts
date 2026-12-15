@@ -21,6 +21,7 @@ import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { rendererIdentity, sha256 } from '../../../../packages/website-renderer/identity.mjs';
 import { validateTemplateRelease } from '../../../../packages/website-renderer/release.mjs';
+import type { TemplateReleasePlan } from '../../../../packages/website-renderer/release.d.mts';
 
 const DATABASE = 'becomuna_test_template_install';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -38,12 +39,15 @@ const scope = {
 const installPath =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/website-template-releases' as const;
 
+type FixturePack = Record<string, unknown> & { id: string; version: string };
+type RendererFixtures = { packs: FixturePack[] };
+
 const fixture = JSON.parse(
   readFileSync(
     new URL('../../../../packages/website-renderer/fixtures.json', import.meta.url),
     'utf8',
   ),
-);
+) as RendererFixtures;
 const revision = 'c'.repeat(40);
 
 function psql(database: string, sql: string, file?: string): string {
@@ -118,14 +122,19 @@ function resetDatabase(): string {
 }
 
 function prepareRelease(directory: string) {
-  const entries = fixture.packs.map((pack: { id: string; version: string }) => {
+  const entries = fixture.packs.map((pack) => {
     const file = `${pack.id}.json`;
     const bytes = JSON.stringify(pack);
     writeFileSync(join(directory, file), bytes);
-    return { id: pack.id, version: pack.version, file, sha256: sha256(bytes) };
+    return {
+      id: pack.id,
+      version: pack.version,
+      file,
+      sha256: sha256(bytes),
+    };
   });
   const manifest = {
-    format: 'becomuna-template-release/v1',
+    format: 'becomuna-template-release/v1' as const,
     releaseId: 'candidate-portfolio',
     version: '0.1.0',
     sourceRevision: revision,
@@ -134,7 +143,10 @@ function prepareRelease(directory: string) {
   };
   const bytes = JSON.stringify(manifest);
   writeFileSync(join(directory, 'manifest.json'), bytes);
-  return { manifestSha256: sha256(bytes), sourceRevision: revision };
+  return {
+    manifestSha256: sha256(bytes),
+    sourceRevision: revision,
+  };
 }
 
 function packDisplayName(pack: Record<string, unknown>, code: string): string {
@@ -152,11 +164,14 @@ void test(
     const runtimeUrl = resetDatabase();
     const directory = mkdtempSync(join(tmpdir(), 'becomuna-template-release-'));
     const approval = prepareRelease(directory);
-    const plan = validateTemplateRelease(directory, approval);
+    const plan: TemplateReleasePlan = validateTemplateRelease(
+      directory,
+      approval,
+    );
     const packs = plan.packs.map((pack) => ({
       code: pack.id,
       displayName: packDisplayName(
-        pack.contract.pack as Record<string, unknown>,
+        pack.contract['pack'] as Record<string, unknown>,
         pack.id,
       ),
       contract: pack.contract,
