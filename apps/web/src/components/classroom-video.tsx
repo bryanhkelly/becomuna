@@ -1,9 +1,7 @@
 import { Button, Notice, Panel } from '@becomuna/brentwood';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createBecomunaClient } from '@becomuna/sdk';
-import { createApi, unwrap } from '../lib/api.js';
+import { createApi, createPublicApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
-import { webConfiguration } from '../lib/config.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { type Playback, projectedPosition } from '../lib/classroom-playback.js';
@@ -21,13 +19,7 @@ export function ClassroomVideo({
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
-  const publicClient = useMemo(
-    () =>
-      createBecomunaClient({
-        baseUrl: webConfiguration.apiBaseUrl.replace(/\/$/, ''),
-      }),
-    [],
-  );
+  const publicClient = useMemo(() => createPublicApi(), []);
   const client = useMemo(() => createApi(context), [context]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [blocked, setBlocked] = useState(false);
