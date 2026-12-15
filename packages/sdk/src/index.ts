@@ -29,6 +29,8 @@ export interface BecomunaClientOptions {
   baseUrl: string;
   accessToken?: () => string | undefined;
   fetch?: typeof globalThis.fetch;
+  /** Optional caller-owned scope identity for composite reads. */
+  scopeKey?: () => string;
 }
 
 export function createBecomunaClient(
@@ -155,23 +157,19 @@ export async function iterateCollection<T>(
   return { items, complete: false, nextCursor: cursor };
 }
 
-/** Learner workspace over the canonical authenticated learning APIs. */
-export async function loadMyLearning(
+/** Composite reads use one credential and stop after identity changes. */
+function createCredentialReadSession(
   options: BecomunaClientOptions,
-  workspace: Readonly<{ organizationId: string; operationId?: string }>,
+  unavailable: string,
+  changed: string,
 ) {
   const token = options.accessToken?.();
-  if (!token) throw new Error('Learning workspace unavailable');
+  if (!token) throw new Error(unavailable);
+  const scope = options.scopeKey?.();
   const client = createBecomunaClient({ ...options, accessToken: () => token });
-  const header = {
-    'x-becomuna-organization': workspace.organizationId,
-    ...(workspace.operationId
-      ? { 'x-becomuna-operation': workspace.operationId }
-      : {}),
-  };
   function requireCurrentCredential() {
-    if (options.accessToken?.() !== token) {
-      throw new Error('Learning workspace changed');
+    if (options.accessToken?.() !== token || options.scopeKey?.() !== scope) {
+      throw new Error(changed);
     }
   }
   async function read<T>(request: () => Promise<T>): Promise<T> {
@@ -185,6 +183,26 @@ export async function loadMyLearning(
       throw error;
     }
   }
+  return { client, read, requireCurrentCredential };
+}
+
+/** Learner workspace over the canonical authenticated learning APIs. */
+export async function loadMyLearning(
+  options: BecomunaClientOptions,
+  workspace: Readonly<{ organizationId: string; operationId?: string }>,
+) {
+  const { client, read, requireCurrentCredential } =
+    createCredentialReadSession(
+      options,
+      'Learning workspace unavailable',
+      'Learning workspace changed',
+    );
+  const header = {
+    'x-becomuna-organization': workspace.organizationId,
+    ...(workspace.operationId
+      ? { 'x-becomuna-operation': workspace.operationId }
+      : {}),
+  };
   const classes = await iterateCollection(async (cursor) => {
     const result = await read(() =>
       client.GET('/api/v1/learning-classes', {
@@ -271,9 +289,12 @@ export async function loadPersonalCalendar(
   workspace: Readonly<{ organizationId: string; operationId?: string }>,
   sources: readonly PersonalCalendarSource[],
 ) {
-  const token = options.accessToken?.();
-  if (!token) throw new Error('Calendar unavailable');
-  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const { client, read, requireCurrentCredential } =
+    createCredentialReadSession(
+      options,
+      'Calendar unavailable',
+      'Calendar workspace changed',
+    );
   const header = {
     'x-becomuna-organization': workspace.organizationId,
     ...(workspace.operationId
@@ -334,23 +355,27 @@ export async function loadPersonalCalendar(
           source === 'learning'
             ? '/api/v1/learning-classes'
             : '/api/v1/teaching-classes';
-        const result = await client.GET(endpoint, { params });
+        const result = await read(() => client.GET(endpoint, { params }));
         if (!result.data) throw new Error('Calendar unavailable');
         for (const row of result.data.items) classIds.add(row.id);
         return { items: [], nextCursor: result.data.nextCursor };
       }
       if (source === 'conference') {
-        const response = await client.GET('/api/v1/conference-bookings', {
-          params,
-        });
+        const response = await read(() =>
+          client.GET('/api/v1/conference-bookings', {
+            params,
+          }),
+        );
         if (!response.data) throw new Error('Calendar unavailable');
         for (const row of response.data.items) add(source, row);
         return { items: [], nextCursor: response.data.nextCursor };
       }
       if (source === 'supervision') {
-        const result = await client.GET('/api/v1/supervision-assignments', {
-          params,
-        });
+        const result = await read(() =>
+          client.GET('/api/v1/supervision-assignments', {
+            params,
+          }),
+        );
         if (!result.data) throw new Error('Calendar unavailable');
         for (const row of result.data.items) {
           add(source, {
@@ -361,9 +386,11 @@ export async function loadPersonalCalendar(
         }
         return { items: [], nextCursor: result.data.nextCursor };
       }
-      const result = await client.GET('/api/v1/facilitated-sessions', {
-        params,
-      });
+      const result = await read(() =>
+        client.GET('/api/v1/facilitated-sessions', {
+          params,
+        }),
+      );
       if (!result.data) throw new Error('Calendar unavailable');
       for (const row of result.data.items) add(source, row, row.classId);
       return { items: [], nextCursor: result.data.nextCursor };
@@ -373,13 +400,15 @@ export async function loadPersonalCalendar(
       for (const classId of classIds) {
         const schedule = await iterateCollection(async (cursor) => {
           const endpoint = '/api/v1/classes/{classId}/schedule';
-          const result = await client.GET(endpoint, {
-            params: {
-              header,
-              path: { classId },
-              query: { limit: 50, ...(cursor ? { cursor } : {}) },
-            },
-          });
+          const result = await read(() =>
+            client.GET(endpoint, {
+              params: {
+                header,
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          );
           if (!result.data) throw new Error('Calendar unavailable');
           return result.data;
         });
@@ -391,9 +420,7 @@ export async function loadPersonalCalendar(
       classIds.clear();
     }
   }
-  if (options.accessToken?.() !== token) {
-    throw new Error('Calendar workspace changed');
-  }
+  requireCurrentCredential();
   return {
     items: [...events.values()].sort(
       (a, b) =>
@@ -409,36 +436,41 @@ export async function loadLearnerClasswork(
   options: BecomunaClientOptions,
   input: Readonly<{ organizationId: string; classId: string }>,
 ) {
-  const token = options.accessToken?.();
-  if (!token) throw new Error('Classwork unavailable');
-  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const { client, read, requireCurrentCredential } =
+    createCredentialReadSession(
+      options,
+      'Classwork unavailable',
+      'Classwork workspace changed',
+    );
   const header = { 'x-becomuna-organization': input.organizationId };
   const path = { classId: input.classId };
   const assignments = await iterateCollection(async (cursor) => {
-    const result = await client.GET('/api/v1/classes/{classId}/assignments', {
-      params: {
-        header,
-        path,
-        query: { limit: 50, ...(cursor ? { cursor } : {}) },
-      },
-    });
+    const result = await read(() =>
+      client.GET('/api/v1/classes/{classId}/assignments', {
+        params: {
+          header,
+          path,
+          query: { limit: 50, ...(cursor ? { cursor } : {}) },
+        },
+      }),
+    );
     if (!result.data) throw new Error('Assignments unavailable');
     return result.data;
   });
   const grades = await iterateCollection(async (cursor) => {
-    const result = await client.GET('/api/v1/classes/{classId}/gradebook', {
-      params: {
-        header,
-        path,
-        query: { limit: 50, ...(cursor ? { cursor } : {}) },
-      },
-    });
+    const result = await read(() =>
+      client.GET('/api/v1/classes/{classId}/gradebook', {
+        params: {
+          header,
+          path,
+          query: { limit: 50, ...(cursor ? { cursor } : {}) },
+        },
+      }),
+    );
     if (!result.data) throw new Error('Grades unavailable');
     return result.data;
   });
-  if (options.accessToken?.() !== token) {
-    throw new Error('Classwork workspace changed');
-  }
+  requireCurrentCredential();
   return {
     assignments: assignments.items,
     grades: grades.items,
@@ -451,25 +483,28 @@ export async function loadTeacherReviewQueue(
   options: BecomunaClientOptions,
   input: Readonly<{ organizationId: string; classId: string }>,
 ) {
-  const token = options.accessToken?.();
-  if (!token) throw new Error('Review queue unavailable');
-  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const { client, read, requireCurrentCredential } =
+    createCredentialReadSession(
+      options,
+      'Review queue unavailable',
+      'Review workspace changed',
+    );
   const header = { 'x-becomuna-organization': input.organizationId };
   const path = { classId: input.classId };
   const submissions = await iterateCollection(async (cursor) => {
-    const result = await client.GET('/api/v1/classes/{classId}/submissions', {
-      params: {
-        header,
-        path,
-        query: { limit: 50, ...(cursor ? { cursor } : {}) },
-      },
-    });
+    const result = await read(() =>
+      client.GET('/api/v1/classes/{classId}/submissions', {
+        params: {
+          header,
+          path,
+          query: { limit: 50, ...(cursor ? { cursor } : {}) },
+        },
+      }),
+    );
     if (!result.data) throw new Error('Submissions unavailable');
     return result.data;
   });
-  if (options.accessToken?.() !== token) {
-    throw new Error('Review workspace changed');
-  }
+  requireCurrentCredential();
   return {
     ...submissions,
     awaitingGrade: submissions.items.filter(
@@ -486,27 +521,32 @@ export async function loadGuardianWorkspace(
   options: BecomunaClientOptions,
   organizationId: string,
 ) {
-  const token = options.accessToken?.();
-  if (!token) throw new Error('Family workspace unavailable');
-  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const { client, read, requireCurrentCredential } =
+    createCredentialReadSession(
+      options,
+      'Family workspace unavailable',
+      'Family workspace changed',
+    );
   const header = { 'x-becomuna-organization': organizationId };
   const dependents = await iterateCollection(async (cursor) => {
-    const result = await client.GET('/api/v1/dependents', {
-      params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-    });
+    const result = await read(() =>
+      client.GET('/api/v1/dependents', {
+        params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+      }),
+    );
     if (!result.data) throw new Error('Dependents unavailable');
     return result.data;
   });
   const bookings = await iterateCollection(async (cursor) => {
-    const result = await client.GET('/api/v1/conference-bookings', {
-      params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-    });
+    const result = await read(() =>
+      client.GET('/api/v1/conference-bookings', {
+        params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+      }),
+    );
     if (!result.data) throw new Error('Conferences unavailable');
     return result.data;
   });
-  if (options.accessToken?.() !== token) {
-    throw new Error('Family workspace changed');
-  }
+  requireCurrentCredential();
   return {
     items: dependents.items.map((dependent) => ({
       dependent,
@@ -527,28 +567,28 @@ export async function loadDependentGrades(
     classId: string;
   }>,
 ) {
-  const token = options.accessToken?.();
-  if (!token) throw new Error('Dependent grades unavailable');
-  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const { client, read, requireCurrentCredential } =
+    createCredentialReadSession(
+      options,
+      'Dependent grades unavailable',
+      'Family workspace changed',
+    );
   const header = { 'x-becomuna-organization': input.organizationId };
   const path = { learnerId: input.learnerId, classId: input.classId };
   const grades = await iterateCollection(async (cursor) => {
-    const result = await client.GET(
-      '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
-      {
+    const result = await read(() =>
+      client.GET('/api/v1/learners/{learnerId}/classes/{classId}/gradebook', {
         params: {
           header,
           path,
           query: { limit: 50, ...(cursor ? { cursor } : {}) },
         },
-      },
+      }),
     );
     if (!result.data) throw new Error('Dependent grades unavailable');
     return result.data;
   });
-  if (options.accessToken?.() !== token) {
-    throw new Error('Family workspace changed');
-  }
+  requireCurrentCredential();
   return grades;
 }
 
@@ -557,20 +597,23 @@ export async function loadClassroomConnect(
   options: BecomunaClientOptions,
   organizationId: string,
 ) {
-  const token = options.accessToken?.();
-  if (!token) throw new Error('Classroom unavailable');
-  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const { client, read, requireCurrentCredential } =
+    createCredentialReadSession(
+      options,
+      'Classroom unavailable',
+      'Classroom workspace changed',
+    );
   const header = { 'x-becomuna-organization': organizationId };
   const sessions = await iterateCollection(async (cursor) => {
-    const result = await client.GET('/api/v1/facilitated-sessions', {
-      params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-    });
+    const result = await read(() =>
+      client.GET('/api/v1/facilitated-sessions', {
+        params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+      }),
+    );
     if (!result.data) throw new Error('Sessions unavailable');
     return result.data;
   });
-  if (options.accessToken?.() !== token) {
-    throw new Error('Classroom workspace changed');
-  }
+  requireCurrentCredential();
   return {
     ...sessions,
     active: sessions.items.filter(

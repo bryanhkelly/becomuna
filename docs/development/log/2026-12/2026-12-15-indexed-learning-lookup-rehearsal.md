@@ -20,14 +20,17 @@ application execution and PUBLIC denial checks to the rehearsal.
 
 ## Verification
 
-Source baseline: `5479986ba722258c380a9cc8c13fae8becaa4255`. Neither the candidate nor its rehearsal has
+Source baseline: `5479986ba722258c380a9cc8c13fae8becaa4255`.
+Integration baseline: `522a87833838748b7f95a29d72c79660d346eb7d` (accepted PR #160). Neither the candidate nor its rehearsal has
 been executed. Run the standalone runner with an approved local PostgreSQL
 18 instance:
 
 ```bash
 BECOMUNA_DISPOSABLE=1 PGHOST=127.0.0.1 \
   python packages/database/schema/closure/rehearse_indexed_learning_lookups.py
-``` The files do not change the canonical schema, migration ledger or API
+```
+
+The files do not change the canonical schema, migration ledger or API
 behavior. The proposed verification candidate invokes the rollback-only
 rehearsal immediately after the existing grade-release scenario; no existing
 scenario is skipped or reordered.
