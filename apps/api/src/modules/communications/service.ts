@@ -1,5 +1,9 @@
 import type { Database } from '../../foundation/database.js';
-import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationReceipt,
+  requireMutationRowReceipt,
+} from '../../foundation/errors.js';
 import {
   requireCommandAttribution,
   requireWorkspaceSelection,
@@ -141,14 +145,16 @@ export function createCommunicationsService(database: Database) {
             senderId: body.senderId,
             title: body.title,
           });
-          const row = result.rows[0];
-          if (!row || row.campaign_id !== body.id) {
-            throw new ApiError(
+          const row = requireMutationRowReceipt(
+            result.rows,
+            body.id,
+            (item) => item.campaign_id,
+            new ApiError(
               503,
               'unavailable',
               'The campaign draft could not be verified.',
-            );
-          }
+            ),
+          );
           return {
             campaignId: row.campaign_id,
             state: row.campaign_state,
@@ -174,14 +180,16 @@ export function createCommunicationsService(database: Database) {
             campaignId,
             ...body,
           });
-          const row = result.rows[0];
-          if (!row || row.id !== body.id) {
-            throw new ApiError(
+          const row = requireMutationRowReceipt(
+            result.rows,
+            body.id,
+            (item) => item.id,
+            new ApiError(
               503,
               'unavailable',
               'The campaign message could not be verified.',
-            );
-          }
+            ),
+          );
           return campaignMessage(row);
         },
         organizationId,
@@ -230,14 +238,16 @@ export function createCommunicationsService(database: Database) {
             listId: body.listId,
             scheduledAt: body.scheduledAt,
           });
-          const row = result.rows[0];
-          if (!row || row.campaign_id !== campaignId) {
-            throw new ApiError(
+          const row = requireMutationRowReceipt(
+            result.rows,
+            campaignId,
+            (item) => item.campaign_id,
+            new ApiError(
               503,
               'unavailable',
               'The campaign schedule could not be verified.',
-            );
-          }
+            ),
+          );
           return {
             campaignId: row.campaign_id,
             state: row.campaign_state,
@@ -262,14 +272,16 @@ export function createCommunicationsService(database: Database) {
             organizationId,
             campaignId,
           );
-          const row = result.rows[0];
-          if (!row || row.campaign_id !== campaignId) {
-            throw new ApiError(
+          const row = requireMutationRowReceipt(
+            result.rows,
+            campaignId,
+            (item) => item.campaign_id,
+            new ApiError(
               503,
               'unavailable',
               'The campaign cancellation could not be verified.',
-            );
-          }
+            ),
+          );
           return { campaignId: row.campaign_id, state: row.campaign_state };
         },
         organizationId,
@@ -293,17 +305,19 @@ export function createCommunicationsService(database: Database) {
             recipientId: body.recipientId,
             deliveryId: body.deliveryId,
           });
-          const row = result.rows[0];
-          if (
-            !row ||
-            row.delivery_id !== body.deliveryId ||
-            !['queued', 'suppressed'].includes(row.delivery_state)
-          ) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'The campaign delivery decision could not be verified.',
-            );
+          const deliveryFailure = new ApiError(
+            503,
+            'unavailable',
+            'The campaign delivery decision could not be verified.',
+          );
+          const row = requireMutationRowReceipt(
+            result.rows,
+            body.deliveryId,
+            (item) => item.delivery_id,
+            deliveryFailure,
+          );
+          if (!['queued', 'suppressed'].includes(row.delivery_state)) {
+            throw deliveryFailure;
           }
           return {
             deliveryId: row.delivery_id,

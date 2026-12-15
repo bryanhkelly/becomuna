@@ -1,7 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
-  requireOrganizationLevelSelection,
+  requireOrganizationCommand,
   type RequestSelection,
   withPrincipal,
 } from '../../foundation/context.js';
@@ -319,14 +319,11 @@ export function createOrganizationService(
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireOrganizationLevelSelection(principal, organizationId);
+          const command = requireOrganizationCommand(principal, organizationId);
           const row = one(
             (
               await repository.claimFriendlySiteIdentity(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                organizationId,
+                ...command,
                 siteId,
                 ...body,
               })

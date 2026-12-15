@@ -1,7 +1,6 @@
 import type { Database, Sql } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
-  requireOrganizationLevelSelection,
+  requireOrganizationCommand,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -303,8 +302,7 @@ export function createCurriculumCommerceService(database: Database) {
       credential,
       readOnly,
       async (sql, principal) => {
-        requireCommandAttribution(principal);
-        requireOrganizationLevelSelection(principal, organizationId);
+        requireOrganizationCommand(principal, organizationId);
         return work(sql, principal);
       },
       organizationId,

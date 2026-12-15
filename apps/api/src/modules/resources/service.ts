@@ -1,7 +1,6 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
-  requireOrganizationLevelSelection,
+  requireOrganizationCommand,
   withAttributedPrincipal,
   withPrincipal,
   type Principal,
@@ -24,16 +23,11 @@ import { resolveResourceUrl } from '../../foundation/resource-resolution.js';
 import * as repository from './repository.js';
 
 function command(principal: Principal, organizationId: string) {
-  requireCommandAttribution(principal);
-  requireOrganizationLevelSelection(principal, organizationId);
+  const scope = requireOrganizationCommand(principal, organizationId);
   if (!principal.workspace.capabilities.includes('manage_organization')) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
-  return {
-    sessionId: principal.sessionId,
-    digest: principal.digest,
-    organizationId,
-  };
+  return scope;
 }
 
 export function prepareResourceRegistration(

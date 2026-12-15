@@ -32,6 +32,18 @@ const instructionReceiptFailure = new ApiError(
   'Instruction command receipt unavailable.',
 );
 
+const attendanceReceiptFailure = new ApiError(
+  503,
+  'unavailable',
+  'Attendance receipt unavailable.',
+);
+
+const presenceReceiptFailure = new ApiError(
+  503,
+  'unavailable',
+  'Presence receipt unavailable.',
+);
+
 function instructionReceipt(actual: string | undefined, expected: string) {
   return requireMutationReceipt(actual, expected, {
     failure: instructionReceiptFailure,
@@ -1035,15 +1047,12 @@ export function createInstructionService(database: Database) {
             explanation: body.explanation ?? null,
             siteId: principal.workspace.selectedSiteId,
           });
-          const receipt = row.rows[0];
-          if (receipt?.id !== body.revisionId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Attendance receipt unavailable.',
-            );
-          }
-          return { participantId, revisionId: receipt.id, state: body.state };
+          const receiptId = requireMutationReceipt(
+            row.rows[0]?.id,
+            body.revisionId,
+            { failure: attendanceReceiptFailure },
+          );
+          return { participantId, revisionId: receiptId, state: body.state };
         },
       );
     },
@@ -1073,15 +1082,12 @@ export function createInstructionService(database: Database) {
             presenceId: body.presenceId,
             depart,
           });
-          const receipt = row.rows[0];
-          if (receipt?.id !== body.presenceId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Presence receipt unavailable.',
-            );
-          }
-          const persisted = (await repository.presenceState(sql, receipt.id))
+          const receiptId = requireMutationReceipt(
+            row.rows[0]?.id,
+            body.presenceId,
+            { failure: presenceReceiptFailure },
+          );
+          const persisted = (await repository.presenceState(sql, receiptId))
             .rows[0];
           if (!persisted) {
             throw new ApiError(

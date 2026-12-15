@@ -577,6 +577,46 @@ export function requireOrganizationLevelSelection(
   }
 }
 
+export interface OrganizationCommand {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+}
+
+/** Shared organization-wide command preconditions with a stable actor projection. */
+export function requireOrganizationCommand(
+  principal: Principal,
+  organizationId: string,
+): OrganizationCommand {
+  requireCommandAttribution(principal);
+  requireOrganizationLevelSelection(principal, organizationId);
+  return {
+    sessionId: principal.sessionId,
+    digest: principal.digest,
+    organizationId,
+  };
+}
+
+/** Organization-wide reads and commands with attribution enforced up front. */
+export function withOrganizationCommand<T>(
+  database: Database,
+  credential: string,
+  organizationId: string,
+  readOnly: boolean,
+  work: (sql: Sql, command: OrganizationCommand) => Promise<T>,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) =>
+      work(sql, requireOrganizationCommand(principal, organizationId)),
+    organizationId,
+    isolation,
+  );
+}
+
 /** The site rule shared by every workspace resource check and list filter.
  * An explicitly selected site must match exactly. A site-scoped workspace
  * excludes other sites but not work without a site (an online session),

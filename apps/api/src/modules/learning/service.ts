@@ -1753,15 +1753,8 @@ export function createLearningService(database: Database) {
             studyId,
             clientId: body.clientId,
           });
-          const id = result.rows[0]?.id;
-          if (id !== studyId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { studyId: id };
+          requireMutationReceipt(result.rows[0]?.id, studyId);
+          return { studyId };
         },
       );
     },
@@ -1796,15 +1789,11 @@ export function createLearningService(database: Database) {
             eventId,
             ...body,
           });
-          const id = result.rows[0]?.id;
-          if (id !== eventId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { studyId, eventId: id };
+          const persistedEventId = requireMutationReceipt(
+            result.rows[0]?.id,
+            eventId,
+          );
+          return { studyId, eventId: persistedEventId };
         },
       );
     },
@@ -2560,15 +2549,11 @@ export function createLearningService(database: Database) {
             attemptId,
             grantId: body.grantId ?? null,
           });
-          const id = result.rows[0]?.id;
-          if (!id) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { attemptId: id };
+          const persistedAttemptId = requireMutationReceipt(
+            result.rows[0]?.id,
+            attemptId,
+          );
+          return { attemptId: persistedAttemptId };
         },
       );
     },
@@ -2605,15 +2590,15 @@ export function createLearningService(database: Database) {
             expectedRevision: body.expectedRevision,
             response: body.response,
           });
-          const id = result.rows[0]?.id;
-          if (!id) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { responseId: id, attemptId, itemId };
+          const persistedResponseId = requireMutationReceipt(
+            result.rows[0]?.id,
+            responseId,
+          );
+          return {
+            responseId: persistedResponseId,
+            attemptId,
+            itemId,
+          };
         },
       );
     },
@@ -2630,15 +2615,11 @@ export function createLearningService(database: Database) {
             digest: principal.digest,
             attemptId,
           });
-          const id = result.rows[0]?.id;
-          if (!id) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { attemptId: id, state: 'submitted' as const };
+          const persistedAttemptId = requireMutationReceipt(
+            result.rows[0]?.id,
+            attemptId,
+          );
+          return { attemptId: persistedAttemptId, state: 'submitted' as const };
         },
       );
     },

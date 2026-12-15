@@ -1,7 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
-  requireOrganizationLevelSelection,
+  requireOrganizationCommand,
   requireResourceInWorkspace,
   requireWorkspaceSelection,
   withPrincipal,
@@ -1143,8 +1143,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireOrganizationLevelSelection(principal, organizationId);
+          const command = requireOrganizationCommand(principal, organizationId);
           const id = deterministicId([
             'managed-go-link',
             principal.actorPersonId,
@@ -1155,11 +1154,7 @@ export function createLaunchService(
             (
               await repository.createManagedGoLink(
                 sql,
-                {
-                  sessionId: principal.sessionId,
-                  digest: principal.digest,
-                  organizationId,
-                },
+                command,
                 id,
                 body,
               )
@@ -1179,17 +1174,12 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireOrganizationLevelSelection(principal, organizationId);
+          const command = requireOrganizationCommand(principal, organizationId);
           const row = one(
             (
               await repository.transitionManagedGoLink(
                 sql,
-                {
-                  sessionId: principal.sessionId,
-                  digest: principal.digest,
-                  organizationId,
-                },
+                command,
                 id,
                 action,
               )
@@ -1209,16 +1199,11 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireOrganizationLevelSelection(principal, organizationId);
+          const command = requireOrganizationCommand(principal, organizationId);
           const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listManagedGoLinks(
             sql,
-            {
-              sessionId: principal.sessionId,
-              digest: principal.digest,
-              organizationId,
-            },
+            command,
             fetchLimit,
             after,
             query.search ?? null,
