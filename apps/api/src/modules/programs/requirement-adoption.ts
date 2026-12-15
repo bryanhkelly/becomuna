@@ -45,6 +45,7 @@ export interface AuthorizedRequirementVersion {
 export interface AdoptionProblem {
   code:
     | 'duplicate_id'
+    | 'duplicate_adoption'
     | 'unavailable_version'
     | 'invalid_stage'
     | 'invalid_participation'
@@ -55,8 +56,7 @@ export interface AdoptionProblem {
   nodeId: string;
 }
 
-const stageIndex = (stage: RequirementStage) =>
-  requirementStages.indexOf(stage);
+const stageIndex = (stage: RequirementStage) => requirementStages.indexOf(stage);
 
 const hasDuplicates = (ids: readonly string[]) =>
   new Set(ids).size !== ids.length;
@@ -94,6 +94,7 @@ export function validateRequirementAdoption(
     }
   >();
   const memberships = new Set<string>();
+  const stageVersions = new Set<string>();
   const insert = (
     id: string,
     stage: RequirementStage,
@@ -117,6 +118,15 @@ export function validateRequirementAdoption(
       add('invalid_participation', requirement.id);
     if (!versions.has(requirement.requirementVersionId))
       add('unavailable_version', requirement.id);
+    // Do not count the same version twice at one stage, including across groups.
+    // Reusing a version at a different stage remains possible.
+    const stageVersion = JSON.stringify([
+      requirement.stage,
+      requirement.requirementVersionId,
+    ]);
+    if (stageVersions.has(stageVersion))
+      add('duplicate_adoption', requirement.id);
+    stageVersions.add(stageVersion);
   }
 
   for (const group of draft.groups) {

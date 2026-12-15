@@ -151,3 +151,56 @@ void test('PAP-01 rejects indirect cycles including group membership edges', () 
     ),
   );
 });
+
+void test('PAP-01 prevents double counting the same requirement version at one stage', () => {
+  const candidate = {
+    ...draft,
+    requirements: [
+      ...draft.requirements,
+      {
+        ...draft.requirements[0]!,
+        id: 'readiness-again',
+      },
+    ],
+  };
+  assert.deepEqual(validateRequirementAdoption(candidate, catalog), [
+    { code: 'duplicate_adoption', nodeId: 'readiness-again' },
+  ]);
+  const later = {
+    ...candidate,
+    requirements: candidate.requirements.map((item) =>
+      item.id === 'readiness-again'
+        ? { ...item, stage: 'completion' as const }
+        : item,
+    ),
+  };
+  assert.deepEqual(validateRequirementAdoption(later, catalog), []);
+});
+
+void test('PAP-01 accepts all/any groups and rejects extraneous minimums', () => {
+  const group = draft.groups[0]!;
+  for (const mode of ['all', 'any'] as const) {
+    assert.deepEqual(
+      validateRequirementAdoption(
+        {
+          ...draft,
+          groups: [{
+            id: group.id,
+            stage: group.stage,
+            members: group.members,
+            dependsOn: group.dependsOn,
+            mode,
+          }],
+        },
+        catalog,
+      ),
+      [],
+    );
+    assert.ok(
+      validateRequirementAdoption(
+        { ...draft, groups: [{ ...group, mode, minimum: 1 }] },
+        catalog,
+      ).some((problem) => problem.code === 'invalid_group'),
+    );
+  }
+});
