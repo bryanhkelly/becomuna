@@ -20,6 +20,7 @@ const batchSchema = z.strictObject({
         kind: z.string().min(1).max(64),
         assetId: z.uuid(),
         digest,
+        rightsGrantId: z.uuid(),
       }),
     )
     .min(1)
