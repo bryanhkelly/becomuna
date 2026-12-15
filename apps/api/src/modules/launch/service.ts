@@ -672,8 +672,10 @@ export function createLaunchService(
         false,
         async (sql, principal) => {
           requireLaunchScope(principal, target);
-          const { rows: workstreams } =
-            await workspaceRepository.readWorkspace(sql, target);
+          const { rows: workstreams } = await workspaceRepository.readWorkspace(
+            sql,
+            target,
+          );
           const websiteBrand = workstreams.find(
             (row) => row.key === 'website_brand',
           );

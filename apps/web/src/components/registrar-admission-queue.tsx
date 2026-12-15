@@ -193,7 +193,9 @@ export function RegistrarAdmissionQueue({
         columns={columns}
         rowKey={(row) => row.applicationId}
         loading={queue.loading ? 'Loading admission applications.' : false}
-        {...(queue.error instanceof Error ? { error: queue.error.message } : {})}
+        {...(queue.error instanceof Error
+          ? { error: queue.error.message }
+          : {})}
         onRetry={() => void queue.refetch()}
         empty={
           <EmptyState
@@ -292,9 +294,7 @@ export function RegistrarAdmissionQueue({
           {selected.decision ? (
             <Notice tone="info">
               Current decision: {selected.decision}
-              {selected.decisionReason
-                ? ` — ${selected.decisionReason}`
-                : null}
+              {selected.decisionReason ? ` — ${selected.decisionReason}` : null}
               {selected.decidedAt
                 ? ` (${formatDateTime(selected.decidedAt)})`
                 : null}
@@ -343,10 +343,7 @@ export function RegistrarAdmissionQueue({
                     },
                     body: {
                       decision: formText(values['decision']) as
-                        | 'admit'
-                        | 'deny'
-                        | 'waitlist'
-                        | 'defer',
+                        'admit' | 'deny' | 'waitlist' | 'defer',
                       reason: formText(values['reason']).trim(),
                       idempotencyKey: formText(values['idempotencyKey']),
                     },
