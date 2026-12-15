@@ -1,0 +1,27 @@
+{
+  "format": "becomuna-template-release/v1",
+  "releaseId": "candidate-portfolio",
+  "version": "0.1.0",
+  "sourceRevision": "c0ffee0000000000000000000000000000000000",
+  "renderer": {
+    "version": "0.1.0",
+    "schemaSha256": "7be9dad276d5b56a16be8ebe0a4c8ebee4024d9d6f608d4f21e286740fda4f90",
+    "rendererSha256": "931b40cf502b95caa27eeb8dd26640e72badcdba2f2e0b4cf3c176ca52818c41",
+    "bindingSha256": "e21b3a15d2b177de6598235c6540066ea674ed50a24d89496c7436eb10efd9b6",
+    "identitySha256": "a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"
+  },
+  "packs": [
+    {
+      "id": "editorial-study",
+      "version": "0.1.0",
+      "file": "editorial-study.json",
+      "sha256": "4b29fb533f5a40ce371b3eaea1d0d2b2c4f5916f757b0de27349fe4ab97f8979"
+    },
+    {
+      "id": "compact-study",
+      "version": "0.1.0",
+      "file": "compact-study.json",
+      "sha256": "806e77be9ba9a3e50f8d9def7b78349c5718e3a34e0ca3a62d4f240db408ebb5"
+    }
+  ]
+}

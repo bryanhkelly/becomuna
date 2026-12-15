@@ -15,7 +15,7 @@
 
 - `python3 packages/database/schema/compile_schema.py --check`
 - `apps/api/tests/foundation.test.ts` (frozen migration digests)
-- Disposable: `apps/api/tests/integration/website-template-install.test.ts` (platform success, denial without platform grant)
+- Disposable: `website-template-install.test.ts` against pinned `releases/candidate-portfolio-v0.1.0` (platform success, denial without platform grant)
 - Contract inventory disposition for `installWebsiteTemplateRelease`
 - `npm run contracts:generate` and `npm run sdk:generate` (on integration branch)
 

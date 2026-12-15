@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// Usage with committed approval record:
+// node scripts/website-template-install.mjs \
+//   packages/website-renderer/releases/candidate-portfolio-v0.1.0 \
+//   "$(jq -r .manifestSha256 packages/website-renderer/releases/candidate-portfolio-v0.1.0.approval.json)" \
+//   "$(jq -r .sourceRevision packages/website-renderer/releases/candidate-portfolio-v0.1.0.approval.json)"
 import process from 'node:process';
 import { resolve } from 'node:path';
 import { validateTemplateRelease } from '../packages/website-renderer/release.mjs';

@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { URL } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import { rendererIdentity, sha256 } from './identity.mjs';
 import { bindWebsiteSnapshot, renderWebsiteSnapshot } from './snapshot.mjs';
 import { validateTemplateRelease } from './release.mjs';
@@ -146,4 +146,25 @@ test('release dry run rejects unapproved, incompatible, modified, unexpected and
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('committed candidate portfolio matches operator approval record', () => {
+  const directory = fileURLToPath(
+    new URL('./releases/candidate-portfolio-v0.1.0', import.meta.url),
+  );
+  const record = JSON.parse(
+    readFileSync(
+      fileURLToPath(
+        new URL('./releases/candidate-portfolio-v0.1.0.approval.json', import.meta.url),
+      ),
+      'utf8',
+    ),
+  );
+  const approval = {
+    manifestSha256: record.manifestSha256,
+    sourceRevision: record.sourceRevision,
+  };
+  const result = validateTemplateRelease(directory, approval);
+  assert.equal(result.packs.length, 2);
+  assert.deepEqual(validateTemplateRelease(directory, approval), result);
 });
