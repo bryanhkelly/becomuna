@@ -1290,6 +1290,24 @@ void test(
         ).trim(),
         '1',
       );
+      credentials.replace('');
+      const endedPublicClient = createBecomunaClient({
+        baseUrl: sdkOptions.baseUrl,
+        accessToken: credentials.accessToken,
+      });
+      const endedPresentation = await endedPublicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        {
+          params: { path: { runId } },
+          body: { pairingToken: token },
+        },
+      );
+      assert.equal(endedPresentation.response.status, 200);
+      assert.equal(endedPresentation.data?.state, 'ended');
+      assert.equal(endedPresentation.data?.role, 'presentation');
+      assert.deepEqual(endedPresentation.data?.activities, []);
+      assert.equal(endedPresentation.data?.playback, null);
+      await signIn('teacher-a', true);
       // Historical reporting reads the same authorized run after closure.
       const historical = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',

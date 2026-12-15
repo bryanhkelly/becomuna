@@ -301,6 +301,25 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     }
   }
 
+  async function copyPresentationLink() {
+    if (!activeRunId || !joinCode || !pairingExpiry) return;
+    try {
+      await navigator.clipboard.writeText(
+        new URL(
+          classroomDisplayPath(activeRunId, joinCode, pairingExpiry),
+          window.location.origin,
+        ).toString(),
+      );
+      setNotice(
+        'Presentation display link copied. Open it on the projector without signing in.',
+      );
+    } catch {
+      setError(
+        'The presentation link could not be copied. Use Open presentation window instead.',
+      );
+    }
+  }
+
   async function openSession() {
     if (pending || activeRunId) return;
     if (!(await confirmation.ask('Open this scheduled instructional run?')))
@@ -884,21 +903,30 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   >
                     Fullscreen display
                   </Button>
-                  {running && activeRunId && (
-                    <Button asChild variant="secondary">
-                      <Link
-                        to={classroomDisplayPath(
-                          activeRunId,
-                          joinCode,
-                          pairingExpiry,
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                  {running && activeRunId && joinCode && pairingExpiry ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => void copyPresentationLink()}
                       >
-                        Open presentation window
-                      </Link>
-                    </Button>
-                  )}
+                        Copy presentation link
+                      </Button>
+                      <Button asChild variant="secondary">
+                        <Link
+                          to={classroomDisplayPath(
+                            activeRunId,
+                            joinCode,
+                            pairingExpiry,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open presentation window
+                        </Link>
+                      </Button>
+                    </>
+                  ) : null}
                 </div>
               }
             >
