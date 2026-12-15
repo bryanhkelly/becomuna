@@ -3210,9 +3210,15 @@ void test(
       );
       assert.equal(cancelled.data?.state, 'cancelled');
       assert.equal(Number(cancelled.data?.amount), 0);
-      // Keep the original learner session for historical event replay.
+      // Revocation removes licensed content, not the learner's Class
+      // membership or historical evidence. Preserve the original session.
       credentials.replace(text(paidLearnerSession, 'credential'));
-      assert.equal((await readPaidActivities()).response.status, 404);
+      const revokedActivities = await readPaidActivities();
+      assert.equal(revokedActivities.response.status, 200);
+      assert.deepEqual(revokedActivities.data, {
+        items: [],
+        nextCursor: null,
+      });
       assert.equal((await downloadPaidReading()).response.status, 404);
       assert.deepEqual((await recordPaidActivity()).data, paidEvent.data);
       assert.deepEqual(
