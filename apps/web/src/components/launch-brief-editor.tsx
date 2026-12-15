@@ -5,6 +5,8 @@ import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkQuery } from '../lib/query.js';
 import { OperationForm, formText, type OperationField } from './operation-form.js';
+import { LaunchDecisionReview, LaunchProposalReview } from './launch-workstream-review.js';
+import { LaunchWorkstreamHistory } from './launch-workstream-history.js';
 
 const streamPath =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}' as const;
@@ -90,6 +92,14 @@ export function LaunchBriefEditor({
                   <li key={item.path}>
                     <strong>{item.label}{item.required ? ' (required)' : ''}</strong>
                     <span>{field?.state === 'known' ? displayValue(field.value) : field?.state === 'conflicted' ? 'Conflicting information' : 'Not established'}</span>
+                    {field?.state === 'conflicted' ? (
+                      <ul>
+                        {field.alternatives?.map((alternative, index) => (
+                          <li key={index}>{displayValue(alternative.value)}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {field?.note ? <p>{field.note}</p> : null}
                     <small>{approved ? 'Approved decision' : field?.basis?.replaceAll('_', ' ') ?? 'Not approved'}</small>
                     <Button variant="outline" size="sm" onClick={() => setSelected(item.path)} aria-pressed={selected === item.path}>Review field</Button>
                   </li>
@@ -99,7 +109,12 @@ export function LaunchBriefEditor({
             {definition ? (
               <Panel title={definition.label}>
                 {data.decidedPaths.includes(definition.path) ? (
-                  <Notice tone="info">This choice is protected. Reconsider the decision before editing it.</Notice>
+                  <LaunchDecisionReview
+                    target={target}
+                    path={definition.path}
+                    revision={data.revision}
+                    refresh={refresh}
+                  />
                 ) : (
                   <>
                     <OperationForm
@@ -127,6 +142,41 @@ export function LaunchBriefEditor({
                       }}
                       refresh={refresh}
                     />
+                    <OperationForm
+                      draftKey={`unknown:${definition.path}:${data.revision}`}
+                      fields={[
+                        {
+                          name: 'note',
+                          label: 'What needs to be confirmed?',
+                          type: 'textarea',
+                          required: true,
+                        },
+                      ]}
+                      submitLabel="Mark as unresolved"
+                      successLabel="Question saved."
+                      onSubmit={async (values) =>
+                        unwrap(
+                          await client.POST(`${streamPath}/brief-revisions`, {
+                            headers,
+                            params,
+                            body: {
+                              expectedRevision: data.revision,
+                              idempotencyKey: values.idempotencyKey,
+                              changes: {
+                                set: {
+                                  [definition.path]: {
+                                    state: 'unknown',
+                                    note: formText(values['note']),
+                                  },
+                                },
+                                clear: [],
+                              },
+                            },
+                          }),
+                        )
+                      }
+                      refresh={refresh}
+                    />
                     {data.fields[definition.path]?.state === 'known' && ['in_progress', 'blocked', 'ready_for_review'].includes(data.state) ? (
                       <OperationForm
                         draftKey={`approve:${definition.path}:${data.revision}`}
@@ -150,6 +200,19 @@ export function LaunchBriefEditor({
                 )}
               </Panel>
             ) : null}
+            <LaunchProposalReview
+              target={target}
+              revision={data.revision}
+              briefRevision={data.briefRevision}
+              definitions={data.definitions}
+              decidedPaths={data.decidedPaths}
+              refresh={refresh}
+            />
+            <LaunchWorkstreamHistory
+              target={target}
+              revision={data.revision}
+              definitions={data.definitions}
+            />
             <LaunchBriefTransition
               key={`transition:${data.revision}`}
               target={target}
