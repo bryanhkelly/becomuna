@@ -133,10 +133,16 @@ export function assertWebsiteBrandReady(
       {
         fields: Object.fromEntries(
           [
-            ...readiness.missing.map((path) => [path, ['is required']]),
-            ...readiness.unresolved.map((path) => [path, ['is unresolved']]),
-            ...readiness.undecided.map((path) => [path, ['needs a decision']]),
-          ] as const,
+            ...readiness.missing.map(
+              (path): [string, string[]] => [path, ['is required']],
+            ),
+            ...readiness.unresolved.map(
+              (path): [string, string[]] => [path, ['is unresolved']],
+            ),
+            ...readiness.undecided.map(
+              (path): [string, string[]] => [path, ['needs a decision']],
+            ),
+          ],
         ),
       },
     );
