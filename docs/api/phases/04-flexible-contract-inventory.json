@@ -256,6 +256,14 @@
     "status": "candidate"
   },
   {
+    "operationId": "installWebsiteTemplateRelease",
+    "fields": ["body.packs[].contract"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Validated design-pack contract pinned by release provenance; install re-validates before registry persistence.",
+    "status": "candidate"
+  },
+  {
     "operationId": "createWebsiteRevision",
     "fields": ["body.content"],
     "disposition": "versioned",
