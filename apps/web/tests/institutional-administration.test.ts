@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
-const app = readFileSync(new URL('src/app.tsx', root), 'utf8');
+const routes = readFileSync(
+  new URL('src/workspace-routes.tsx', root),
+  'utf8',
+);
 const overview = readFileSync(
   new URL('src/pages/organization-page.tsx', root),
   'utf8',
@@ -33,7 +36,7 @@ void test('institutional administration routes resolve through the shared app sh
     '/organizations/:organizationId/classification',
     '/organizations/:organizationId/settings',
   ]) {
-    assert.match(app, new RegExp(`path="${route.replaceAll('/', '\\/')}"`));
+    assert.ok(routes.includes(`path: '${route}'`), route);
   }
 });
 

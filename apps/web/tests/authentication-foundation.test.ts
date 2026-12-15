@@ -4,6 +4,10 @@ import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
 const app = readFileSync(new URL('src/app.tsx', root), 'utf8');
+const routes = readFileSync(
+  new URL('src/workspace-routes.tsx', root),
+  'utf8',
+);
 const session = readFileSync(new URL('src/lib/session.tsx', root), 'utf8');
 const pages = readdirSync(new URL('src/pages', root), { withFileTypes: true })
   .filter((entry) => entry.isFile() && entry.name.endsWith('.tsx'))
@@ -51,15 +55,15 @@ void test('application pages do not acquire external identity credentials', () =
 });
 
 void test('a signed-in actor can accept a pre-issued role without an institutional workspace', () => {
-  const page = app.slice(
-    app.indexOf('function RoleInvitationPage()'),
-    app.indexOf('function RouteFocus()'),
+  const page = routes.slice(
+    routes.indexOf('function RoleInvitationPage()'),
+    routes.indexOf('export function RoleWorkspaceRoute('),
   );
   assert.match(page, /isPersonalContext\(session\)/);
   assert.ok(
     page.includes('/api/v1/role-assignments/{assignmentId}/acceptance'),
   );
   assert.ok(page.includes('await reload()'));
-  assert.ok(app.includes('path="/me/role-invitation"'));
+  assert.ok(routes.includes("path: '/me/role-invitation'"));
   assert.doesNotMatch(page, /roleCode|platform_operator|identity-bindings/);
 });

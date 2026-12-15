@@ -52,8 +52,11 @@ The SDK owns pure session-scope identity, query-state isolation and refresh
 completion primitives. Web adapters retain their existing import paths and own
 React subscriptions, browser storage and presentation. Other clients may reuse
 the pure SDK primitives without importing web components. Lazy page loaders
-live in the web route-page catalog; route authorization and navigation behavior
-remain in the existing application composition until independently reconciled.
+live in the web route-page catalog. Authenticated route definitions are owned by
+`workspace-routes.tsx`, including existing workspace presentation guards and
+legacy redirects. `workspace-navigation.tsx` composes Brentwood navigation
+from the current session and pathname. Public and authentication routes remain
+in the root application shell. Source inventory reads both route sources.
 
 The SDK command-attempt primitives retain a stable retry key for an unchanged
 intent and rotate it on acceptance or explicit reset. Clients supply key

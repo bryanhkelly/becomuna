@@ -30,3 +30,19 @@ test('environment inventory emits keys only', () => {
     ['API_SECRET', 'PORT'],
   );
 });
+
+test('inventory includes registered workspace routes and counts dynamic entries', () => {
+  const shell = '<Route path="/public" />';
+  const registry = `
+    export const workspaceRoutes = [
+      { path: '/workspace', element: <Workspace /> },
+      { path: '/workspace/:id', element: <Record /> },
+      { path: computedPath, element: <Other /> },
+      { path: '/public', element: <Public /> },
+    ];
+  `;
+  assert.deepEqual(declaredRoutePaths(shell, registry), {
+    paths: ['/public', '/workspace', '/workspace/:id'],
+    dynamicPathCount: 1,
+  });
+});
