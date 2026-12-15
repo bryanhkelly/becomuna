@@ -68,6 +68,9 @@ void test('unknown or denied records remain indistinguishable', async () => {
   const { sql, calls } = fixture([]);
   assert.equal(await findRecipient(sql, id(1)), undefined);
   assert.equal(await findTeacherSubmission(sql, id(1)), undefined);
-  assert.equal(await findTeacherSubmissionInClass(sql, id(2), id(1)), undefined);
+  assert.equal(
+    await findTeacherSubmissionInClass(sql, id(2), id(1)),
+    undefined,
+  );
   assert.equal(calls.length, 3);
 });
