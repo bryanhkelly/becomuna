@@ -22,11 +22,11 @@ import {
 } from '../../foundation/native-access.js';
 import {
   projectWorkspace,
-  withAttributedPrincipal,
   withSessionPrincipal,
   type OrganizationChoice,
   type Principal,
   type Workspace,
+  withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import * as repository from './repository.js';
 
@@ -408,7 +408,7 @@ export function createIdentityService(
     },
 
     professionalProfile(credential) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -432,7 +432,7 @@ export function createIdentityService(
     },
 
     saveProfessionalProfile(credential, input) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -457,7 +457,7 @@ export function createIdentityService(
     },
 
     grantProfessionalProfilePublication(credential, input) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -493,7 +493,7 @@ export function createIdentityService(
       consentId,
       idempotencyKey,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -522,7 +522,7 @@ export function createIdentityService(
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -551,7 +551,7 @@ export function createIdentityService(
     },
 
     async revokeGuardian(credential: string, authorityId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,

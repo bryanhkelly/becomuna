@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
-import { withAttributedPrincipal } from '../../foundation/context.js';
+import {
+  withAttributedPrincipal,
+  withCommandAttributionBoundary,
+} from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
   ApiError,
@@ -283,7 +286,7 @@ export function createSurveyService(database: Database) {
         confidentialConsentId: string | null;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,

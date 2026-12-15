@@ -1,8 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  withAttributedPrincipal,
-  withManageOrganizationCommand,
   withSessionSql,
+  withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
@@ -28,7 +27,7 @@ export function createCommerceService(database: Database) {
       credential: string,
       body: { deploymentId: string; priceId: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -78,7 +77,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -130,7 +129,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -178,7 +177,7 @@ export function createCommerceService(database: Database) {
       orderId: string,
       idempotencyKey: string,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -221,7 +220,7 @@ export function createCommerceService(database: Database) {
       orderId: string,
       idempotencyKey: string,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -260,7 +259,7 @@ export function createCommerceService(database: Database) {
       );
     },
     invoicePersonalPurchase(credential: string, orderId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -291,7 +290,7 @@ export function createCommerceService(database: Database) {
       orderId: string,
       body: { paymentId: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -330,7 +329,7 @@ export function createCommerceService(database: Database) {
       orderId: string,
       body: { refundId: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -374,7 +373,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -503,37 +502,32 @@ export function createCommerceService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withManageOrganizationCommand(
-        database,
-        credential,
-        organizationId,
-        true,
-        async (sql) => {
-          const rows = await repository.organizationInvoices(
-            sql,
-            organizationId,
-            fetchLimit,
-            after,
-          );
-          const page = pageOf(rows.rows, limit, (row) => row.id);
-          return {
-            items: page.items.map((row) => ({
-              id: row.id,
-              issuerId: row.issuer_id,
-              issuerName: row.issuer_name,
-              payerOrganizationId: row.payer_organization_id,
-              payerName: row.payer_name,
-              currency: row.currency,
-              state: row.state,
-              issuedAt: instant(row.issued_at),
-              total: money(row.total),
-              allocated: money(row.allocated),
-              outstanding: money(row.outstanding),
-            })),
-            nextCursor: page.nextCursor,
-          };
-        },
-      );
+      // Visibility is enforced by the database: non-finance staff see none.
+      return withSessionSql(database, credential, true, async (sql) => {
+        const rows = await repository.organizationInvoices(
+          sql,
+          organizationId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.id,
+            issuerId: row.issuer_id,
+            issuerName: row.issuer_name,
+            payerOrganizationId: row.payer_organization_id,
+            payerName: row.payer_name,
+            currency: row.currency,
+            state: row.state,
+            issuedAt: instant(row.issued_at),
+            total: money(row.total),
+            allocated: money(row.allocated),
+            outstanding: money(row.outstanding),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
     },
     publishFundingOpportunity(
       credential: string,
@@ -546,7 +540,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -590,7 +584,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -629,7 +623,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -670,7 +664,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -708,7 +702,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -745,7 +739,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -785,7 +779,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -826,7 +820,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -863,7 +857,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -891,7 +885,7 @@ export function createCommerceService(database: Database) {
       );
     },
     cancelSubscription(credential: string, subscriptionId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -920,7 +914,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -960,7 +954,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -996,7 +990,7 @@ export function createCommerceService(database: Database) {
       classId: string,
       body: { policyId: string; idempotencyKey: string; validFrom?: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1034,7 +1028,7 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,

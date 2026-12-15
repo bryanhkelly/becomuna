@@ -55330,7 +55330,8 @@ BEGIN
  SELECT * INTO e FROM calendar_events WHERE id=s.event_id;
  SELECT * INTO c FROM classes WHERE id=s.class_id;
  SELECT * INTO d FROM deployments WHERE id=c.deployment_id;
- at_time:=e.starts_at;
+ -- Curriculum in effect at delivery: the start, or now once the window opened.
+ at_time:=greatest(e.starts_at,clock_timestamp());
  IF s.id IS NULL OR s.state<>'scheduled' OR e.state<>'scheduled'
   OR p_activity_ids IS NULL OR cardinality(p_activity_ids)<1 THEN
   RAISE EXCEPTION 'session activity plan unavailable' USING ERRCODE='check_violation';
@@ -55396,8 +55397,9 @@ BEGIN
  END IF;
  PERFORM becomuna_auth.require_operation_actor(
   p_session,p_digest,d.operation_id,d.id,c.id,'write_catalog');
+ -- Curriculum in effect at delivery: the start, or now once the window opened.
  PERFORM becomuna_auth.instruction_materialize_session_activities(
-  s.id,c.id,d.operation_id,e.starts_at
+  s.id,c.id,d.operation_id,greatest(e.starts_at,clock_timestamp())
  );
  RETURN s.id;
 END $$;

@@ -9,6 +9,7 @@ import {
   withSessionPrincipal,
   withSessionSql,
   withWorkspacePrincipal,
+  withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import {
   ApiError,
@@ -904,7 +905,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -938,7 +939,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -986,7 +987,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1159,7 +1160,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1224,7 +1225,7 @@ export function createLearningService(database: Database) {
         dueAt?: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1274,7 +1275,7 @@ export function createLearningService(database: Database) {
           { fields: { maxPoints: ['must be a decimal string'] } },
         );
       }
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1428,7 +1429,7 @@ export function createLearningService(database: Database) {
       lessonId: string,
       body: { expectedRevision: number; body: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1465,7 +1466,7 @@ export function createLearningService(database: Database) {
       activityId: string,
       body: { idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1536,7 +1537,7 @@ export function createLearningService(database: Database) {
         uploadIds?: string[];
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1687,7 +1688,7 @@ export function createLearningService(database: Database) {
     },
 
     async release(credential: string, revisionId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1707,7 +1708,7 @@ export function createLearningService(database: Database) {
       enrollmentId: string,
       body: { clientId: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1742,7 +1743,7 @@ export function createLearningService(database: Database) {
         payload: Record<string, unknown>;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1770,7 +1771,7 @@ export function createLearningService(database: Database) {
     },
 
     endStudy(credential: string, studyId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1792,7 +1793,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1870,7 +1871,7 @@ export function createLearningService(database: Database) {
           { fields: { points: ['must be a decimal string'] } },
         );
       }
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1911,7 +1912,7 @@ export function createLearningService(database: Database) {
       attemptId: string,
       body: { expectedRevision: number; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1958,7 +1959,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2004,7 +2005,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2081,7 +2082,7 @@ export function createLearningService(database: Database) {
           { fields: { maxPoints: ['must be a decimal string'] } },
         );
       }
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2132,7 +2133,7 @@ export function createLearningService(database: Database) {
     },
 
     publishAssessmentItem(credential: string, versionId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2163,7 +2164,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2216,7 +2217,7 @@ export function createLearningService(database: Database) {
     },
 
     publishAssessmentForm(credential: string, versionId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2250,7 +2251,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2292,7 +2293,7 @@ export function createLearningService(database: Database) {
     },
 
     openAssessmentAdministration(credential: string, administrationId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2333,7 +2334,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2391,7 +2392,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2447,7 +2448,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2486,7 +2487,7 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -2521,7 +2522,7 @@ export function createLearningService(database: Database) {
     },
 
     submitAssessment(credential: string, attemptId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,

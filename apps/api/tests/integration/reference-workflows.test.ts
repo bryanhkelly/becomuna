@@ -735,18 +735,16 @@ void test(
            FROM class_staff_assignments a WHERE a.class_id='${classId}'
             AND a.role IN ('teacher','instructor')
             AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now());
-           WITH cv AS (
-             SELECT cv.id AS course_version_id
-             FROM classes c
-             JOIN deployments d ON d.id=c.deployment_id
-             JOIN course_adoptions ca ON ca.operation_id=d.operation_id
-             JOIN course_versions cv ON cv.id=ca.course_version_id
-             WHERE c.id='${classId}'
-             ORDER BY ca.valid_from DESC,ca.id DESC
-             LIMIT 1
-           ), u AS (
+           -- The suite adopts no curriculum, so the plan uses a synthetic published version.
+           INSERT INTO courses(id,publisher_id,title,code)
+           VALUES('f1000000-0000-4000-8000-0000000000ef','${IDS.harbor}','Synthetic chat course','SYN-CHAT')
+           ON CONFLICT (id) DO NOTHING;
+           INSERT INTO course_versions(id,course_id,revision,title,state,published_at)
+           VALUES('f1000000-0000-4000-8000-0000000000f0','f1000000-0000-4000-8000-0000000000ef',1,'Synthetic chat course','published',now())
+           ON CONFLICT (id) DO NOTHING;
+           WITH u AS (
              INSERT INTO course_units(id,course_version_id,title,position)
-             SELECT 'f1000000-0000-4000-8000-0000000000f1',cv.course_version_id,'Synthetic chat plan',1 FROM cv
+             VALUES('f1000000-0000-4000-8000-0000000000f1','f1000000-0000-4000-8000-0000000000f0','Synthetic chat plan',1)
              ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title
              RETURNING id
            ), l AS (

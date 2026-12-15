@@ -4,6 +4,7 @@ import {
   withSessionPrincipal,
   withSessionSql,
   withWorkspacePrincipal,
+  withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import type { Principal } from '../../foundation/context.js';
@@ -36,7 +37,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -107,7 +108,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -299,7 +300,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -472,7 +473,7 @@ export function createSisService(database: Database) {
         };
       };
       if (!personal) {
-        return withAttributedPrincipal(
+        return withCommandAttributionBoundary(
           database,
           credential,
           true,
@@ -519,7 +520,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -551,7 +552,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -594,7 +595,7 @@ export function createSisService(database: Database) {
       credential: string,
       query: { operationId: string; from: string; to: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -633,7 +634,7 @@ export function createSisService(database: Database) {
       attendanceId: string,
       body: { reason: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -665,7 +666,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -748,7 +749,7 @@ export function createSisService(database: Database) {
         };
       };
       if (!personal) {
-        return withAttributedPrincipal(
+        return withCommandAttributionBoundary(
           database,
           credential,
           true,
@@ -845,7 +846,7 @@ export function createSisService(database: Database) {
         cursor?: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -897,7 +898,7 @@ export function createSisService(database: Database) {
         entries: Omit<repository.AttendanceBatchEntry, 'attendanceId'>[];
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -962,7 +963,7 @@ export function createSisService(database: Database) {
       },
       selectedSiteId?: string,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1045,7 +1046,7 @@ export function createSisService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1107,7 +1108,7 @@ export function createSisService(database: Database) {
       classId: string,
       body: repository.ClassPeriodPolicyInput,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1158,7 +1159,7 @@ export function createSisService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1203,7 +1204,7 @@ export function createSisService(database: Database) {
       credential: string,
       body: repository.GradingPeriodInput & { operationId: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1241,7 +1242,7 @@ export function createSisService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1287,7 +1288,7 @@ export function createSisService(database: Database) {
       classId: string,
       body: repository.GradeCheckpointInput & { operationId: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1326,7 +1327,7 @@ export function createSisService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1376,7 +1377,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1551,7 +1552,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1587,7 +1588,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1621,7 +1622,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1654,7 +1655,7 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,

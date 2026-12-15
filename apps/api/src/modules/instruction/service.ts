@@ -13,6 +13,7 @@ import {
   requireOrganizationStaffInOperationClass,
   requireResourceInWorkspace,
   siteInWorkspace,
+  withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import {
   ApiError,
@@ -253,7 +254,7 @@ export function createInstructionService(database: Database) {
       supervisionStaffId: string,
       body: { eventId: string; requestId: string; action: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -292,7 +293,7 @@ export function createInstructionService(database: Database) {
         prompt: unknown;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -327,7 +328,7 @@ export function createInstructionService(database: Database) {
         assisted: boolean;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -355,7 +356,7 @@ export function createInstructionService(database: Database) {
       participantId: string,
       body: { evidenceId: string; kind: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -434,7 +435,7 @@ export function createInstructionService(database: Database) {
       runId: string,
       body: { pairingToken: string; ttlSeconds?: number },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -472,7 +473,7 @@ export function createInstructionService(database: Database) {
         pairingToken: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -506,7 +507,7 @@ export function createInstructionService(database: Database) {
       runId: string,
       body: repository.ClassroomPlaybackInput,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -530,7 +531,7 @@ export function createInstructionService(database: Database) {
       );
     },
     classroomState(credential: string, runId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -569,7 +570,7 @@ export function createInstructionService(database: Database) {
       runId: string,
       body: repository.PersonalPairingInput,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -613,7 +614,7 @@ export function createInstructionService(database: Database) {
       releaseId: string,
       body: { eventId: string; requestId: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -637,7 +638,7 @@ export function createInstructionService(database: Database) {
       );
     },
     heartbeatDevice(credential: string, connectionId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -660,7 +661,7 @@ export function createInstructionService(database: Database) {
       );
     },
     disconnectDevice(credential: string, connectionId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -692,7 +693,7 @@ export function createInstructionService(database: Database) {
         eventId: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -836,7 +837,7 @@ export function createInstructionService(database: Database) {
       );
     },
     openDelivery(credential: string, occurrenceId: string, runId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -863,7 +864,7 @@ export function createInstructionService(database: Database) {
       occurrenceId: string,
       body: { runId: string; eventId: string; requestId: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -896,7 +897,7 @@ export function createInstructionService(database: Database) {
         reason: string;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -921,7 +922,7 @@ export function createInstructionService(database: Database) {
       );
     },
     attendanceVerificationContext(credential: string, occurrenceId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1059,7 +1060,7 @@ export function createInstructionService(database: Database) {
         explanation?: string | null;
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1096,7 +1097,7 @@ export function createInstructionService(database: Database) {
       body: { enrollmentId: string; presenceId: string },
       depart: boolean,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,

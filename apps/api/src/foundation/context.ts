@@ -820,22 +820,29 @@ export function requireOrganizationStaffInOperationClass(
   };
 }
 
-/** Mutations that require an attributed actor without resolving workspace. */
+/**
+ * Self-attributed work whose authorization the database function or a module
+ * scope helper owns, so it does not require workspace selection up front
+ * (for example establishing an organization, or acting on a path-named one).
+ */
 export function withCommandAttributionBoundary<T>(
   database: Database,
   credential: string,
+  readOnly: boolean,
   work: (sql: Sql, principal: Principal) => Promise<T>,
   organizationId?: string,
+  isolation?: 'serializable',
 ): Promise<T> {
   return withPrincipal(
     database,
     credential,
-    false,
+    readOnly,
     async (sql, principal) => {
       requireCommandAttribution(principal);
       return work(sql, principal);
     },
     organizationId,
+    isolation,
   );
 }
 

@@ -2,8 +2,8 @@ import {
   type Principal,
   requireCommandAttribution,
   requireOperationWorkspace,
-  withAttributedPrincipal,
   withSessionPrincipal,
+  withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
@@ -188,7 +188,7 @@ export function createSafeguardingIntakeService(database: Database) {
       );
     },
     receipt(credential: string, reportId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,

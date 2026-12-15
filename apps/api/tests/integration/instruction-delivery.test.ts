@@ -14,6 +14,7 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws03_http';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -165,6 +166,26 @@ void test(
       response.end();
     });
     const jwksPort = await listen(jwks);
+    // Controlled private-storage provider for the classroom video upload.
+    const classroomVideoBytes = Buffer.alloc(128);
+    const fileStorage = createR2Storage(
+      {
+        accountId: 'a'.repeat(32),
+        bucket: 'test-private',
+        accessKeyId: 'test-key',
+        secretAccessKey: 'test-secret',
+        namespace: 'isolated-test',
+      },
+      () =>
+        Promise.resolve(
+          new Response(new Uint8Array(classroomVideoBytes), {
+            headers: {
+              'Content-Length': String(classroomVideoBytes.length),
+              'Content-Type': 'video/mp4',
+            },
+          }),
+        ),
+    );
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -178,6 +199,18 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
+      {
+        fileStorage,
+        fileScanner: {
+          scan: (object) =>
+            Promise.resolve({
+              provider: 'fixture-scanner',
+              reference: 'fixture-classroom-video-receipt',
+              sha256: object.sha256,
+              verdict: 'clean',
+            }),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -251,7 +284,6 @@ void test(
         200,
         JSON.stringify(staffing.error),
       );
-      const classroomVideoBytes = Buffer.alloc(128);
       const classroomVideoDigest = createHash('sha256')
         .update(classroomVideoBytes)
         .digest('hex');
@@ -392,15 +424,6 @@ void test(
       assert.equal(rehearsalBeforePlan.data?.items.length, 0);
       assert.equal(
         (
-          await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {
-            params: { path: { occurrenceId } },
-            body: { runId: 'f3000000-0000-4000-8000-000000000028' },
-          })
-        ).response.status,
-        422,
-      );
-      assert.equal(
-        (
           await client.POST('/api/v1/classes/{classId}/sessions', {
             params: { path: { classId: IDS.class } },
             body: {
@@ -492,6 +515,16 @@ void test(
           )
         ).response.status,
         200,
+      );
+      // Checked-in staff still cannot open a session without an activity plan.
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {
+            params: { path: { occurrenceId } },
+            body: { runId: 'f3000000-0000-4000-8000-000000000028' },
+          })
+        ).response.status,
+        422,
       );
       const planned = await client.POST(
         '/api/v1/class-sessions/{occurrenceId}/activity-plan/sync',
@@ -615,6 +648,25 @@ void test(
           })
         ).response.status,
         200,
+      );
+      // Facilitators select a video (pause at the start) before playing it.
+      const classroomSelect = await client.POST(
+        '/api/v1/class-runs/{runId}/media-control',
+        {
+          params: { path: { runId } },
+          body: {
+            assetId: classroomVideoAssetId,
+            command: 'pause',
+            positionSeconds: 0,
+            eventId: 'f3b00000-0000-4000-8000-000000000013',
+            requestId: 'f3b00000-0000-4000-8000-000000000014',
+          },
+        },
+      );
+      assert.equal(
+        classroomSelect.response.status,
+        200,
+        JSON.stringify(classroomSelect.error),
       );
       const classroomPlay = await client.POST(
         '/api/v1/class-runs/{runId}/media-control',
@@ -995,7 +1047,12 @@ void test(
           (item) => item.assetId === classroomVideoAssetId,
         ),
       );
-      assert.equal(staffConnections.data?.playback, null);
+      // The run already played the selected video earlier in this journey.
+      assert.equal(
+        staffConnections.data?.playback?.assetId,
+        classroomVideoAssetId,
+      );
+      assert.equal(staffConnections.data?.playback?.playing, true);
       const unauthorizedVideo = await client.POST(
         '/api/v1/class-runs/{runId}/media-control',
         {

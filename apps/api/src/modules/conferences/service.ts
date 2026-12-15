@@ -4,6 +4,7 @@ import {
   withAttributedPrincipal,
   withSessionSql,
   withWorkspacePrincipal,
+  withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import { requireMutationReceipt as requireReceipt } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -84,7 +85,7 @@ export function createConferenceService(database: Database) {
       credential: string,
       body: { slotId: string; learnerId: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -116,7 +117,7 @@ export function createConferenceService(database: Database) {
       bookingId: string,
       body: { slotId: string; learnerId: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -145,7 +146,7 @@ export function createConferenceService(database: Database) {
       );
     },
     cancel(credential: string, bookingId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -164,7 +165,7 @@ export function createConferenceService(database: Database) {
       credential: string,
       body: { operationId: string; title: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,

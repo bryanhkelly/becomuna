@@ -12,7 +12,7 @@ Tier D records initial demand-driven classification, not a permanent prohibition
 
 AUTH-01 is verified with `verification_mode: test-issuer`. The verifier is `jose` `jwtVerify` with the configured issuer, audience, and JWKS URI. The test issuer is not a second verification path and is not a production issuer.
 
-The shared principal in `apps/api/src/foundation/context.ts` carries the authenticated actor, the represented subject, and the resolved workspace: organization, operation, site, effective roles, and capabilities. Business services enter protected work through the exported session wrappers (`withSessionSql`, `withSessionPrincipal`, `withAttributedPrincipal`, or `withWorkspacePrincipal`); `withPrincipal` stays foundation-internal. Unactivated demand-driven components stay deferred until a business API has a consumption requirement.
+The shared principal in `apps/api/src/foundation/context.ts` carries the authenticated actor, the represented subject, and the resolved workspace: organization, operation, site, effective roles, and capabilities. Business services enter protected work through the exported session wrappers (`withSessionSql`, `withSessionPrincipal`, `withCommandAttributionBoundary`, `withAttributedPrincipal`, or `withWorkspacePrincipal`); `withPrincipal` stays foundation-internal. Unactivated demand-driven components stay deferred until a business API has a consumption requirement.
 
 WS-01 organization, role, network, tag, and guardian routes live in `apps/api/src/modules/organization` and the identity module. Channel choices use `/api/v1/me/channel-choices`; this is the existing preferences contract, not a second store. DATA-05 and PLAT-06 stay deferred.
 

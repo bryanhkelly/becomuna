@@ -1,7 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   type RequestSelection,
-  withAttributedPrincipal,
+  withCommandAttributionBoundary,
   withOrganizationCommand,
   withSessionSql,
 } from '../../foundation/context.js';
@@ -37,7 +37,8 @@ export function createOrganizationService(
       body: { id: string; name: string; legalName?: string | null },
     ) {
       assertOrganization(header, body.id);
-      return withAttributedPrincipal(
+      // Establishing an organization precedes any workspace selection.
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -66,7 +67,7 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -96,7 +97,7 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -121,7 +122,7 @@ export function createOrganizationService(
       body: { id: string; name: string; kind: string },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -155,7 +156,7 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -195,7 +196,7 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -232,7 +233,7 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -267,7 +268,7 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -337,7 +338,7 @@ export function createOrganizationService(
       siteSlug: string,
       selection: RequestSelection,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -373,7 +374,7 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -414,7 +415,7 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -466,7 +467,7 @@ export function createOrganizationService(
       const invitationExpiresAt = new Date(
         Date.now() + 7 * 24 * 60 * 60 * 1000,
       );
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -526,7 +527,7 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -539,7 +540,7 @@ export function createOrganizationService(
           );
           const page = pageOf(
             rows.rows,
-            paging.fetchLimit,
+            paging.limit,
             (row) => row.invitation_id,
           );
           return {
@@ -573,7 +574,7 @@ export function createOrganizationService(
       body: { assignmentId: string },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -611,7 +612,7 @@ export function createOrganizationService(
       }
       assertOrganization(header, organizationId);
       const identity = await verifier.verify(body.idToken);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -640,7 +641,7 @@ export function createOrganizationService(
     },
 
     async acceptRole(credential: string, assignmentId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -665,7 +666,7 @@ export function createOrganizationService(
       assignmentId: string,
       header: string | undefined,
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -733,7 +734,7 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -775,7 +776,7 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -790,7 +791,7 @@ export function createOrganizationService(
           );
           const page = pageOf(
             rows.rows,
-            paging.fetchLimit,
+            paging.limit,
             (row) => row.assignment_id,
           );
           return {
@@ -819,7 +820,7 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -832,7 +833,7 @@ export function createOrganizationService(
           );
           const page = pageOf(
             rows.rows,
-            paging.fetchLimit,
+            paging.limit,
             (row) => row.assignment_id,
           );
           return {
@@ -862,7 +863,7 @@ export function createOrganizationService(
       body: { id: string; name: string },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -898,7 +899,7 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, body.sourceOrganizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -919,7 +920,7 @@ export function createOrganizationService(
     },
 
     async acceptAffiliation(credential: string, relationshipId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -941,7 +942,7 @@ export function createOrganizationService(
     },
 
     async revokeAffiliation(credential: string, relationshipId: string) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -969,7 +970,7 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -996,7 +997,7 @@ export function createOrganizationService(
       body: { id: string; label: string },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1025,7 +1026,7 @@ export function createOrganizationService(
       body: { id: string; tagId: string; kind: string; entityId: string },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1058,7 +1059,7 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1082,7 +1083,7 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1096,7 +1097,7 @@ export function createOrganizationService(
           );
           const page = pageOf(
             rows.rows,
-            paging.fetchLimit,
+            paging.limit,
             (row) => row.entity_ref_id,
           );
           return {
@@ -1116,7 +1117,7 @@ export function createOrganizationService(
       credential: string,
       body: { id: string; channel: string; purpose: string; state: string },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1145,7 +1146,7 @@ export function createOrganizationService(
       query: { limit?: number; cursor?: string },
     ) {
       const paging = pageInput(query);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1176,7 +1177,7 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -1203,7 +1204,7 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1232,7 +1233,7 @@ export function createOrganizationService(
       header: string | undefined,
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1258,7 +1259,7 @@ export function createOrganizationService(
       personId: string,
       status: 'active' | 'disabled',
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1292,7 +1293,7 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1331,7 +1332,7 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,

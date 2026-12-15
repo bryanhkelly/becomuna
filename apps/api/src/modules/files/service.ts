@@ -8,6 +8,7 @@ import {
   requireTeacherWorkspace,
   withAttributedPrincipal,
   requireResourceInWorkspace,
+  withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
@@ -103,7 +104,7 @@ export function createFileUploadService(
   }
 
   function inspect(credential: string, operationId: string, uploadId: string) {
-    return withAttributedPrincipal(
+    return withCommandAttributionBoundary(
       database,
       credential,
       true,
@@ -317,7 +318,7 @@ export function createFileUploadService(
       }
       // Reauthorize after the external read. The database checks expiry and
       // serializes concurrent completion, never relying on stale session state.
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -334,7 +335,7 @@ export function createFileUploadService(
 
     async cancel(credential: string, operationId: string, uploadId: string) {
       const row = await inspect(credential, operationId, uploadId);
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -374,7 +375,7 @@ export function createFileUploadService(
           'File quarantine clearance is unavailable.',
         );
       });
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -415,7 +416,7 @@ export function createFileUploadService(
       revisionId: string,
       assetId: string,
     ) {
-      const row = await withAttributedPrincipal(
+      const row = await withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -456,7 +457,7 @@ export function createFileUploadService(
         uploadIds: string[];
       },
     ) {
-      return withAttributedPrincipal(
+      return withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -495,7 +496,7 @@ export function createFileUploadService(
       assignmentId: string,
       assetId?: string,
     ) {
-      const rows = await withAttributedPrincipal(
+      const rows = await withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -672,7 +673,7 @@ export function createFileUploadService(
       assetId: string,
       selection: RequestSelection,
     ) {
-      const row = await withAttributedPrincipal(
+      const row = await withCommandAttributionBoundary(
         database,
         credential,
         true,
