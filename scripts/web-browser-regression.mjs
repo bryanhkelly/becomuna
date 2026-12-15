@@ -527,6 +527,101 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
       }
+      if (persona.key === 'site-leader') {
+        // Native authorized site leader, actual API, production-built UI.
+        const scope = {
+          organizationId: persona.organizationId,
+          operationId: '10000000-0000-4000-8000-000000003001',
+          siteId: '10000000-0000-4000-8000-000000002001',
+        };
+        const headers = { 'x-becomuna-organization': scope.organizationId };
+        const created = await opened.client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
+          {
+            headers,
+            params: { path: scope },
+            body: { idempotencyKey: 'browser-launch-workspace' },
+          },
+        );
+        assert.equal(created.response.status, 200);
+        assert.ok(created.data?.id);
+        const path = { ...scope, launchId: created.data.id };
+        const destination = `/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/launches/${path.launchId}`;
+        await page.goto(new URL(destination, webUrl).toString());
+        await assertWorkspace(page);
+        const openWorkspace = page.getByRole('button', {
+          name: 'Open Launch Studio',
+          exact: true,
+        });
+        await openWorkspace.waitFor();
+        const opening = page.waitForResponse((response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/' + path.launchId + '/workspace'),
+        );
+        await openWorkspace.click();
+        assert.equal((await opening).status(), 200);
+        const name = page.locator('li').filter({
+          has: page.getByText('Institution name (required)', { exact: true }),
+        });
+        await name.getByRole('button', { name: 'Review field', exact: true }).click();
+        await page.getByLabel('Institution name (required)', { exact: true }).fill('Harbor evening academy');
+        const save = page.waitForResponse((response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/website_brand/brief-revisions'),
+        );
+        await page.getByRole('button', { name: 'Save confirmed value', exact: true }).click();
+        assert.equal((await save).status(), 200);
+        await name.getByText('Harbor evening academy', { exact: true }).waitFor();
+
+        const sourceTitle = 'Browser website reference';
+        const sourceUri = 'https://example.invalid/harbor';
+        await page.getByRole('button', { name: 'Website reference', exact: true }).click();
+        await page.getByLabel('Source title (required)', { exact: true }).fill(sourceTitle);
+        await page.getByLabel('Website address (required)', { exact: true }).fill(sourceUri);
+        await page.getByLabel('Rights basis (required)', { exact: true }).selectOption('public_reference');
+        const added = page.waitForResponse((response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/' + path.launchId + '/inputs'),
+        );
+        await page.getByRole('button', { name: 'Save source to selected workstream', exact: true }).click();
+        assert.equal((await added).status(), 200);
+        const reference = page.locator('li').filter({
+          has: page.getByText(sourceTitle, { exact: true }),
+        });
+        await reference.getByText(sourceUri, { exact: true }).waitFor();
+        // Reload rather than rely on local component state.
+        await page.reload();
+        await assertWorkspace(page);
+        await name.getByText('Harbor evening academy', { exact: true }).waitFor();
+        await reference.getByText(sourceUri, { exact: true }).waitFor();
+        for (const width of [390, 1440]) {
+          await inspect(page, 'Launch Studio site leader', width);
+          await page.screenshot({
+            path: evidence + '/site-leader-launch-' + width + '.png',
+            fullPage: true,
+          });
+        }
+        const saved = await opened.client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}',
+          { headers, params: { path: { ...path, workstream: 'website_brand' } } },
+        );
+        assert.equal(saved.response.status, 200);
+        assert.equal(saved.data?.fields['institution.name']?.value, 'Harbor evening academy');
+        const sources = await opened.client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/inputs',
+          { headers, params: { path } },
+        );
+        assert.equal(sources.response.status, 200);
+        assert.equal(sources.data?.items.filter((item) => item.sourceUri === sourceUri).length, 1);
+        const readiness = await opened.client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workspace',
+          { headers, params: { path } },
+        );
+        assert.equal(readiness.data?.readiness.published.ready, false);
+        assert.equal(readiness.data?.readiness.operate.ready, false);
+        coverage.push({ persona: persona.key, destination });
+        visited.add(destination);
+      }
       const destinations = await page
         .locator('nav[aria-label="Primary navigation"] a[href]')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')));

@@ -6,11 +6,11 @@ Added canonical text, URL and existing document-version reference intake, explic
 
 ## Verification
 
-Previous manual-consumer head a9562fd passed verify and browser-regression (run 49447216310); this new exact revision requires CI. Dedicated authenticated source/proposal browser acceptance remains outstanding. No primary or external-provider operation.
+Previous manual-consumer head a9562fd passed verify and browser-regression (run 49447216310); this new exact revision requires CI. Added a dedicated native site-leader browser scenario for workspace creation, brief editing, URL-reference intake, reload, SDK readback, no publication and responsive screenshots. Execution of the new scenario and dedicated proposal/evidence browser acceptance remain outstanding. No primary or external-provider operation.
 
 ## Remaining work
 
-Connect native Files selection and ingestion, authorized website retrieval and document extraction, durable AI execution and dedicated authenticated launch browser acceptance. Redaction of retained labels and derived content remains governed by issue #149. The current source-reference UI does not grant external processing rights or create deliverables.
+Connect native Files selection and ingestion, authorized website retrieval and document extraction, durable AI execution and dedicated authenticated proposal/evidence browser acceptance. Redaction of retained labels and derived content remains governed by issue #149. The current source-reference UI does not grant external processing rights or create deliverables.
 
 ## References
 
