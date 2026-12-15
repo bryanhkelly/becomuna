@@ -126,6 +126,8 @@ jobs:
       - name: Build and check generated artifacts
         run: npm run build
       - run: npm test
+      - name: Verify public renderer contract and reproducible distribution
+        run: node --test packages/website-renderer/renderer.test.mjs packages/website-renderer/artifact.test.mjs
       - name: Install Chromium, PDF inspection and OCR tools
         run: |
           npx --no-install playwright install --with-deps chromium
@@ -211,6 +213,8 @@ jobs:
           npm run db:migrate
           psql -v ON_ERROR_STOP=1 -X -d becomuna_test_migration \
             -f packages/database/schema/seed_synthetic_ecosystem.sql
+      - name: Inspect exported public renderer pages and navigation
+        run: node --test packages/website-renderer/renderer-browser.test.mjs
       - name: Authenticated Brentwood browser regression
         run: npm run test:browser
       - uses: actions/upload-artifact@v7
