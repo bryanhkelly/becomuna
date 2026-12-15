@@ -1,14 +1,14 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
   requireOperationWorkspace,
+  withCommandAttributionBoundary,
+  withAttributedPrincipal,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant, pageOf, pageInput, parseInstant } from '../../foundation/http.js';
-import type { Sql } from '../../foundation/database.js';
 import * as repository from './repository.js';
 
 function idFor(kind: string, key: string, ...parts: string[]): string {
@@ -17,17 +17,6 @@ function idFor(kind: string, key: string, ...parts: string[]): string {
 
 function row<T>(result: { rows: T[] }): T {
   return requireVisibleResult(result.rows);
-}
-
-function command(
-  database: Database,
-  credential: string,
-  work: (sql: Sql, principal: Principal) => Promise<Record<string, unknown>>,
-) {
-  return withPrincipal(database, credential, false, async (sql, principal) => {
-    requireCommandAttribution(principal);
-    return work(sql, principal);
-  });
 }
 
 function admissionProjection(item: repository.AdmissionApplicationRow) {
@@ -223,13 +212,281 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    classEnrollmentLifecycle(
+      credential: string,
+      classEnrollmentId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.classEnrollmentLifecycle(
+          sql,
+          classEnrollmentId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.event_id);
+        return {
+          items: page.items.map((item) => ({
+            eventId: item.event_id,
+            revision: item.revision,
+            eventKind: item.event_kind,
+            state: item.state,
+            creditMode: item.credit_mode,
+            startsAt: item.starts_at.toISOString(),
+            endsAt: item.ends_at?.toISOString() ?? null,
+            recordedAt: item.recorded_at.toISOString(),
+            actorContextId: item.actor_context_id,
+            previousClassEnrollmentId: item.previous_class_enrollment_id,
+            consentId: item.consent_id,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    programEnrollmentLifecycle(
+      credential: string,
+      enrollmentId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.programEnrollmentLifecycle(
+          sql,
+          enrollmentId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.event_id);
+        return {
+          items: page.items.map((item) => ({
+            eventId: item.event_id,
+            revision: item.revision,
+            eventKind: item.event_kind,
+            state: item.state,
+            startsAt: item.starts_at.toISOString(),
+            endsAt: item.ends_at?.toISOString() ?? null,
+            recordedAt: item.recorded_at.toISOString(),
+            actorContextId: item.actor_context_id,
+            previousEnrollmentId: item.previous_enrollment_id,
+            admissionOfferId: item.admission_offer_id,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    listLearningRequirements(
+      credential: string,
+      offeringVersionId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.learningRequirements(
+          sql,
+          offeringVersionId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.requirement_id);
+        return {
+          items: page.items.map((item) => ({
+            requirementId: item.requirement_id,
+            offeringVersionId: item.offering_version_id,
+            courseVersionId: item.course_version_id,
+            competencyVersionId: item.competency_version_id,
+            requiredCourseVersionId: item.required_course_version_id,
+            refreshAfterDays: item.refresh_after_days,
+            rule: item.rule,
+            createdAt: item.created_at.toISOString(),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    defineLearningRequirement(
+      credential: string,
+      body: {
+        operationId: string;
+        offeringVersionId: string;
+        courseVersionId?: string;
+        competencyVersionId?: string;
+        requiredCourseVersionId?: string;
+        refreshAfterDays?: number;
+        rule: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const requirementId = idFor(
+          'learning-requirement',
+          body.idempotencyKey,
+          body.offeringVersionId,
+        );
+        const defined = row(
+          await repository.defineLearningRequirement(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            requirementId,
+            offeringVersionId: body.offeringVersionId,
+            courseVersionId: body.courseVersionId ?? null,
+            competencyVersionId: body.competencyVersionId ?? null,
+            requiredCourseVersionId: body.requiredCourseVersionId ?? null,
+            refreshAfterDays: body.refreshAfterDays ?? null,
+            rule: body.rule,
+          }),
+        );
+        return {
+          requirementId: defined['requirement_id'],
+          offeringVersionId: defined['offering_version_id'],
+        };
+      });
+    },
+    listLearnerRequirementAssignments(
+      credential: string,
+      enrollmentId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.learnerRequirementAssignments(
+          sql,
+          enrollmentId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.assignment_id);
+        return {
+          items: page.items.map((item) => ({
+            assignmentId: item.assignment_id,
+            enrollmentId: item.enrollment_id,
+            requirementId: item.requirement_id,
+            assignedBy: item.assigned_by,
+            dueAt: item.due_at?.toISOString() ?? null,
+            state: item.state,
+            outcomeId: item.outcome_id,
+            createdAt: item.created_at.toISOString(),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    assignLearnerRequirement(
+      credential: string,
+      enrollmentId: string,
+      body: { requirementId: string; dueAt?: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const assignmentId = idFor(
+          'learner-requirement-assignment',
+          body.idempotencyKey,
+          enrollmentId,
+          body.requirementId,
+        );
+        const assigned = row(
+          await repository.assignLearnerRequirement(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            assignmentId,
+            enrollmentId,
+            requirementId: body.requirementId,
+            dueAt: body.dueAt ?? null,
+          }),
+        );
+        return {
+          assignmentId: assigned['assignment_id'],
+          enrollmentId: assigned['enrollment_id'],
+          requirementId: assigned['requirement_id'],
+          state: assigned['state'],
+        };
+      });
+    },
+    transitionLearnerRequirementAssignment(
+      credential: string,
+      assignmentId: string,
+      body: { expectedState: string; nextState: string; outcomeId?: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const updated = row(
+          await repository.transitionLearnerRequirementAssignment(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            assignmentId,
+            expectedState: body.expectedState,
+            nextState: body.nextState,
+            outcomeId: body.outcomeId ?? null,
+          }),
+        );
+        return {
+          assignmentId: updated['assignment_id'],
+          state: updated['state'],
+        };
+      });
+    },
+    provisionEnrollmentLearningRequirements(
+      credential: string,
+      enrollmentId: string,
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const rows = await repository.provisionEnrollmentLearningRequirements(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          enrollmentId,
+        });
+        return {
+          items: rows.rows.map((item) => ({
+            assignmentId: item.assignment_id,
+            requirementId: item.requirement_id,
+            state: item.state,
+          })),
+        };
+      });
+    },
+    reconcileLearnerRequirementsForOutcome(
+      credential: string,
+      outcomeId: string,
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const rows = await repository.reconcileLearnerRequirementsForOutcome(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          outcomeId,
+        });
+        return {
+          items: rows.rows.map((item) => ({
+            assignmentId: item.assignment_id,
+            requirementId: item.requirement_id,
+            state: item.state,
+          })),
+        };
+      });
+    },
+    cancelAdmissionApplicationInformationRequest(
+      credential: string,
+      requestId: string,
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const cancelled = row(
+          await repository.cancelAdmissionApplicationInformationRequest(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            requestId,
+          }),
+        );
+        return {
+          applicationId: cancelled['application_id'],
+          requestId: cancelled['request_id'],
+          state: cancelled['application_state'],
+        };
+      });
+    },
     admissionApplication(credential: string, applicationId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.admissionApplicationDetail(
             sql,
             applicationId,
@@ -245,12 +502,11 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.admissionApplications(
             sql,
             deploymentId,
@@ -272,12 +528,11 @@ export function createProgramsService(database: Database) {
       query: { deploymentId?: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperationWorkspace(principal, operationId);
           if (!principal.workspace.capabilities.includes('write_enrollment')) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -316,7 +571,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const published = row(
           await repository.publishOffering(sql, {
@@ -361,7 +616,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const deployed = row(
           await repository.deployOffering(sql, {
@@ -403,7 +658,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const sessionIds = Array.from(
           { length: body.sessionCount },
@@ -444,7 +699,7 @@ export function createProgramsService(database: Database) {
       classId: string,
       body: { open: boolean; audience: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const updated = row(
           await repository.setRegistration(sql, {
             sessionId: principal.sessionId,
@@ -480,7 +735,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const published = row(
           await repository.publishRegistrationConsentPolicy(sql, {
             sessionId: principal.sessionId,
@@ -517,7 +772,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const accepted = row(
           await repository.acceptEnrollmentConsent(sql, {
             sessionId: principal.sessionId,
@@ -556,7 +811,7 @@ export function createProgramsService(database: Database) {
       priorConsentId: string,
       body: { idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const revoked = row(
           await repository.revokeEnrollmentConsent(sql, {
             sessionId: principal.sessionId,
@@ -582,7 +837,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { deploymentId: string; personId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const saved = row(
           await repository.saveApplicationDraft(sql, {
             sessionId: principal.sessionId,
@@ -609,7 +864,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { deploymentId: string; personId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const submitted = row(
           await repository.submitApplication(sql, {
             sessionId: principal.sessionId,
@@ -633,7 +888,7 @@ export function createProgramsService(database: Database) {
       });
     },
     withdrawApplication(credential: string, applicationId: string) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const withdrawn = row(
           await repository.withdrawApplication(sql, {
             sessionId: principal.sessionId,
@@ -650,7 +905,7 @@ export function createProgramsService(database: Database) {
       });
     },
     markApplicationUnderReview(credential: string, applicationId: string) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const updated = row(
           await repository.markApplicationUnderReview(sql, {
             sessionId: principal.sessionId,
@@ -666,12 +921,193 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    listAdmissionApplicationReviewItems(
+      credential: string,
+      applicationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.admissionApplicationReviewItems(
+          sql,
+          applicationId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.item_id);
+        return {
+          items: page.items.map((item) => ({
+            itemId: item.item_id,
+            itemKind: item.item_kind,
+            audience: item.audience,
+            body: item.body,
+            state: item.state,
+            createdAt: item.created_at.toISOString(),
+            createdBy: item.created_by,
+            satisfiedAt: item.satisfied_at?.toISOString() ?? null,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    requestAdmissionApplicationInformation(
+      credential: string,
+      applicationId: string,
+      body: { message: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const result = row(
+          await repository.requestAdmissionApplicationInformation(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            applicationId,
+            requestId: idFor(
+              'admission-information-request',
+              body.idempotencyKey,
+              applicationId,
+            ),
+            message: body.message,
+          }),
+        );
+        return {
+          applicationId: result['application_id'],
+          requestId: result['request_id'],
+          state: result['application_state'],
+        };
+      });
+    },
+    recordAdmissionApplicationReviewNote(
+      credential: string,
+      applicationId: string,
+      body: { audience: string; body: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const result = row(
+          await repository.recordAdmissionApplicationReviewNote(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            applicationId,
+            noteId: idFor(
+              'admission-review-note',
+              body.idempotencyKey,
+              applicationId,
+              body.audience,
+            ),
+            audience: body.audience,
+            body: body.body,
+          }),
+        );
+        return {
+          applicationId: result['application_id'],
+          noteId: result['note_id'],
+        };
+      });
+    },
+    listAdmissionOfferConditions(
+      credential: string,
+      offerId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.admissionOfferConditions(
+          sql,
+          offerId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.condition_id);
+        return {
+          items: page.items.map((item) => ({
+            conditionId: item.condition_id,
+            offerId: item.offer_id,
+            description: item.description,
+            dueAt: item.due_at?.toISOString() ?? null,
+            state: item.state,
+            createdBy: item.created_by,
+            createdAt: item.created_at.toISOString(),
+            satisfiedAt: item.satisfied_at?.toISOString() ?? null,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    recordAdmissionOfferCondition(
+      credential: string,
+      offerId: string,
+      body: { description: string; dueAt?: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const conditionId = idFor(
+          'admission-offer-condition',
+          body.idempotencyKey,
+          offerId,
+        );
+        const recorded = row(
+          await repository.recordAdmissionOfferCondition(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            offerId,
+            conditionId,
+            description: body.description,
+            dueAt: body.dueAt ?? null,
+          }),
+        );
+        return {
+          offerId: recorded['offer_id'],
+          conditionId: recorded['condition_id'],
+          state: recorded['state'],
+        };
+      });
+    },
+    transitionAdmissionOfferCondition(
+      credential: string,
+      conditionId: string,
+      body: { expectedState: string; nextState: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const updated = row(
+          await repository.transitionAdmissionOfferCondition(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            conditionId,
+            expectedState: body.expectedState,
+            nextState: body.nextState,
+          }),
+        );
+        return {
+          conditionId: updated['condition_id'],
+          state: updated['state'],
+        };
+      });
+    },
+    extendAdmissionOfferExpiry(
+      credential: string,
+      offerId: string,
+      body: { expiresAt: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const extended = row(
+          await repository.extendAdmissionOfferExpiry(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            offerId,
+            expiresAt: body.expiresAt,
+          }),
+        );
+        return {
+          offerId: extended['offer_id'],
+          offerState: extended['offer_state'],
+          expiresAt: (extended['expires_at'] as Date).toISOString(),
+        };
+      });
+    },
     respondAdmissionOffer(
       credential: string,
       offerId: string,
       body: { response: 'accept' | 'decline' },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const responded = row(
           await repository.respondAdmissionOffer(sql, {
             sessionId: principal.sessionId,
@@ -692,7 +1128,7 @@ export function createProgramsService(database: Database) {
       applicationId: string,
       body: { decision: string; reason: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const decided = row(
           await repository.decideApplication(sql, {
             sessionId: principal.sessionId,
@@ -731,7 +1167,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const enrolled = row(
           await repository.enrollClass(sql, {
             sessionId: principal.sessionId,
@@ -777,7 +1213,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const held = row(
           await repository.holdSeat(sql, {
             sessionId: principal.sessionId,
@@ -822,7 +1258,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const joined = row(
           await repository.joinWaitlist(sql, {
             sessionId: principal.sessionId,
@@ -859,7 +1295,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const claimed = row(
           await repository.claimSeat(sql, {
             sessionId: principal.sessionId,
@@ -892,7 +1328,7 @@ export function createProgramsService(database: Database) {
       });
     },
     releaseSeat(credential: string, reservationId: string) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const released = row(
           await repository.releaseSeat(sql, {
             sessionId: principal.sessionId,
@@ -909,7 +1345,7 @@ export function createProgramsService(database: Database) {
       });
     },
     withdraw(credential: string, classEnrollmentId: string) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const withdrawn = row(
           await repository.withdrawEnrollment(sql, {
             sessionId: principal.sessionId,
@@ -933,7 +1369,7 @@ export function createProgramsService(database: Database) {
       classEnrollmentId: string,
       body: { targetClassId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const transferred = row(
           await repository.transferClass(sql, {
             sessionId: principal.sessionId,
@@ -960,7 +1396,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { priorClassEnrollmentId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const authorized = row(
           await repository.authorizeRepeat(sql, {
             sessionId: principal.sessionId,
@@ -991,7 +1427,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const opened = row(
           await repository.openCohort(sql, {
             sessionId: principal.sessionId,
@@ -1015,7 +1451,7 @@ export function createProgramsService(database: Database) {
       cohortId: string,
       body: { enrollmentId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const joined = row(
           await repository.joinCohort(sql, {
             sessionId: principal.sessionId,
@@ -1043,7 +1479,7 @@ export function createProgramsService(database: Database) {
       cohortId: string,
       body: { classId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const linked = row(
           await repository.associateCohortClass(sql, {
             sessionId: principal.sessionId,
@@ -1075,7 +1511,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const recorded = row(
           await repository.registerContentAsset(sql, {
             sessionId: principal.sessionId,
@@ -1098,7 +1534,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { operationId: string; assetId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const granted = row(
           await repository.grantContentRights(sql, {
             sessionId: principal.sessionId,
@@ -1141,7 +1577,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const structure = body.units.map((unit, unitIndex) => ({
           id: idFor('unit', key, String(unitIndex)),
@@ -1202,7 +1638,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const reviewed = row(
           await repository.reviewCurriculum(sql, {
             sessionId: principal.sessionId,
@@ -1233,7 +1669,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const published = row(
           await repository.publishCurriculum(sql, {
             sessionId: principal.sessionId,
@@ -1260,7 +1696,7 @@ export function createProgramsService(database: Database) {
       classId: string,
       body: { courseVersionId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const adopted = row(
           await repository.adoptCurriculum(sql, {
             sessionId: principal.sessionId,
@@ -1293,7 +1729,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: { courseVersionId: string; reason: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const withdrawn = row(
           await repository.withdrawCurriculum(sql, {
             sessionId: principal.sessionId,
@@ -1324,7 +1760,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
         const published = row(
           await repository.publishTrack(sql, {
@@ -1370,7 +1806,7 @@ export function createProgramsService(database: Database) {
       classEnrollmentId: string,
       body: { trackAdoptionId: string; idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const chosen = row(
           await repository.chooseTrack(sql, {
             sessionId: principal.sessionId,
@@ -1401,7 +1837,7 @@ export function createProgramsService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const published = row(
           await repository.publishSupplement(sql, {
             sessionId: principal.sessionId,
@@ -1436,7 +1872,7 @@ export function createProgramsService(database: Database) {
       classEnrollmentId: string,
       body: { idempotencyKey: string },
     ) {
-      return command(database, credential, async (sql, principal) => {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
         const started = row(
           await repository.startCourseAttempt(sql, {
             sessionId: principal.sessionId,

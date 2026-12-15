@@ -1,4 +1,10 @@
 import type { Database } from '../../foundation/database.js';
+import {
+  optionalWorkerRow,
+  requireWorkerMatch,
+  requireWorkerRow,
+  requireWorkerTrue,
+} from '../../foundation/errors.js';
 import type {
   DurableGenerationClaim,
   DurableGenerationDispatchStore,
@@ -200,9 +206,11 @@ export function createDurableGenerationDispatchRepository(options: {
               JSON.stringify(input.dependencies),
             ],
           );
-          if (result.rows[0]?.run_id !== input.runId) {
-            throw new Error('Durable generation admission was not recorded');
-          }
+          requireWorkerMatch(
+            result.rows[0]?.run_id,
+            input.runId,
+            'Durable generation admission was not recorded',
+          );
           return { runId: input.runId, executionId: input.executionId };
         },
       );
@@ -214,7 +222,7 @@ export function createDurableGenerationDispatchRepository(options: {
           'SELECT * FROM becomuna_auth.claim_generation_run($1,1,$2,$3)',
           [options.workerId, leaseSeconds, operationKey],
         );
-        const row = claimed.rows[0];
+        const row = optionalWorkerRow(claimed.rows);
         if (!row) return null;
         const begun = await sql.query<{ revision: number }>(
           'SELECT becomuna_auth.begin_generation_attempt($1,$2,$3,$4,$5) AS revision',
@@ -283,8 +291,10 @@ export function createDurableGenerationDispatchRepository(options: {
             receipt.artifactDigest,
           ],
         );
-        const row = result.rows[0];
-        if (!row) throw new Error('Generation receipt was not recorded');
+        const row = requireWorkerRow(
+          result.rows,
+          'Generation receipt was not recorded',
+        );
         return {
           ...claim,
           runRevision: safeInteger(row.run_revision, 1),
@@ -323,12 +333,11 @@ export function createDurableGenerationDispatchRepository(options: {
             receipt.validationDigest,
           ],
         );
-        if (
-          safeInteger(result.rows[0]?.revision ?? -1, 1) !==
-          claim.runRevision + 1
-        ) {
-          throw new Error('Generation acceptance was not recorded');
-        }
+        requireWorkerTrue(
+          safeInteger(result.rows[0]?.revision ?? -1, 1) ===
+            claim.runRevision + 1,
+          'Generation acceptance was not recorded',
+        );
       });
     },
   };

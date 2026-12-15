@@ -142,6 +142,63 @@ function architectureViolations(filePath, text) {
       problems.push(`${filePath} imports Brentwood ${specifier}`);
     }
   }
+  const moduleService =
+    /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?service\.ts$/.test(filePath);
+  if (moduleService && !foundation) {
+    if (/function\s+pageInput\s*\(/.test(text)) {
+      problems.push(
+        `${filePath} defines local pageInput; use foundation pageInput from http.js`,
+      );
+    }
+    if (
+      /limitOf\s*\(\s*query\.limit\s*\)/.test(text) ||
+      /decodeCursor\s*\(\s*query\.cursor\s*\)/.test(text)
+    ) {
+      problems.push(
+        `${filePath} duplicates foundation pagination; use pageInput from http.js`,
+      );
+    }
+    if (
+      /withPrincipal\([^)]+\)[\s\S]{0,400}?requireCommandAttribution\(principal\)/.test(
+        text,
+      )
+    ) {
+      problems.push(
+        `${filePath} should use withAttributedPrincipal instead of withPrincipal + requireCommandAttribution`,
+      );
+    }
+    if (
+      /withAttributedPrincipal\([^)]+\)[\s\S]{0,400}?requireWorkspaceSelection\(principal\)/.test(
+        text,
+      )
+    ) {
+      problems.push(
+        `${filePath} should not repeat requireWorkspaceSelection inside withAttributedPrincipal`,
+      );
+    }
+    if (
+      /withPrincipal\([^)]+\)[\s\S]{0,400}?requireWorkspaceSelection\(principal\)/.test(
+        text,
+      )
+    ) {
+      problems.push(
+        `${filePath} should use withWorkspacePrincipal or withAttributedPrincipal instead of withPrincipal + requireWorkspaceSelection`,
+      );
+    }
+  }
+  const moduleRoutes =
+    /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?routes\.ts$/.test(filePath);
+  if (moduleRoutes && !foundation) {
+    if (
+      /requireCommandAttribution\(principal\);\s*requireWorkspaceSelection\(principal\)/.test(
+        text,
+      )
+    ) {
+      problems.push(
+        `${filePath} should use requireAttributedWorkspace instead of paired attribution checks`,
+      );
+    }
+  }
   return problems;
 }
 

@@ -1,7 +1,9 @@
 import { Button, Notice, Panel } from '@becomuna/brentwood';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createBecomunaClient } from '@becomuna/sdk';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { webConfiguration } from '../lib/config.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { type Playback, projectedPosition } from '../lib/classroom-playback.js';
@@ -9,12 +11,23 @@ import { type Playback, projectedPosition } from '../lib/classroom-playback.js';
 export function ClassroomVideo({
   runId,
   playback,
+  presentation = false,
+  pairingToken,
 }: {
   runId: string;
   playback: Playback;
+  presentation?: boolean;
+  pairingToken?: string;
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
+  const publicClient = useMemo(
+    () =>
+      createBecomunaClient({
+        baseUrl: webConfiguration.apiBaseUrl.replace(/\/$/, ''),
+      }),
+    [],
+  );
   const client = useMemo(() => createApi(context), [context]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [blocked, setBlocked] = useState(false);
@@ -24,17 +37,28 @@ export function ClassroomVideo({
   const observed = useMemo(() => performance.now(), [playback]);
   const assetId = playback.assetId;
   const source = useSdkQuery(
-    `${scopeKey}:classroom-media:${runId}:${assetId}`,
+    pairingToken
+      ? `presentation-media:${runId}:${assetId}`
+      : `${scopeKey}:classroom-media:${runId}:${assetId}`,
     async (signal) => {
       const result = unwrap(
-        await client.POST(
-          '/api/v1/class-runs/{runId}/media/{assetId}/download',
-          {
-            headers,
-            signal,
-            params: { path: { runId, assetId } },
-          },
-        ),
+        pairingToken
+          ? await publicClient.POST(
+              '/api/v1/class-runs/{runId}/presentation/media/{assetId}/download',
+              {
+                signal,
+                params: { path: { runId, assetId } },
+                body: { pairingToken },
+              },
+            )
+          : await client.POST(
+              '/api/v1/class-runs/{runId}/media/{assetId}/download',
+              {
+                headers,
+                signal,
+                params: { path: { runId, assetId } },
+              },
+            ),
       );
       if (
         result.assetId !== assetId ||
@@ -84,8 +108,8 @@ export function ClassroomVideo({
     return () => window.clearTimeout(timer);
   }, [error, loading, mediaError, refetch, retries]);
 
-  return (
-    <Panel title={playback.title}>
+  const video = (
+    <>
       {source.error || mediaError ? (
         <Notice tone="attention">
           Video unavailable. Request a fresh authorized video link.
@@ -102,7 +126,10 @@ export function ClassroomVideo({
           onLoadedMetadata={synchronize}
           onPlaying={() => setRetries(0)}
           onError={() => setMediaError(true)}
-          style={{ width: '100%', maxHeight: '70vh' }}
+          style={{
+            width: '100%',
+            maxHeight: presentation ? 'min(85vh, 56rem)' : '70vh',
+          }}
         />
       ) : null}
       <div className="action-row">
@@ -132,11 +159,31 @@ export function ClassroomVideo({
           </Button>
         )}
       </div>
-      <p>
-        {playback.playing
-          ? 'Following classroom playback'
-          : 'Paused by facilitator'}
-      </p>
-    </Panel>
+      {!presentation ? (
+        <p>
+          {playback.playing
+            ? 'Following classroom playback'
+            : 'Paused by facilitator'}
+        </p>
+      ) : null}
+    </>
   );
+
+  if (presentation) {
+    return (
+      <div>
+        <h3
+          style={{
+            fontSize: 'clamp(1.25rem, 3vw, 2rem)',
+            marginBottom: '0.75rem',
+          }}
+        >
+          {playback.title}
+        </h3>
+        {video}
+      </div>
+    );
+  }
+
+  return <Panel title={playback.title}>{video}</Panel>;
 }

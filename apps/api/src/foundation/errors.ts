@@ -152,18 +152,155 @@ export function requireMutationRowReceipt<T>(
   return row;
 }
 
-export function requireVisibleResult<T>(rows: T[]): T {
+/** Verify a mutation returned every expected identifier exactly once. */
+export function requireMutationIdSet(
+  actualIds: readonly string[],
+  expectedIds: readonly string[],
+  failure?: ApiError,
+): void {
+  if (
+    actualIds.length !== expectedIds.length ||
+    expectedIds.some((id) => !actualIds.includes(id))
+  ) {
+    throw (
+      failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
+  }
+}
+
+/** Require a persisted field to equal an expected submitted value. */
+export function requireMatchingField<V>(
+  actual: V,
+  expected: V,
+  failure: ApiError,
+): void {
+  if (actual !== expected) {
+    throw failure;
+  }
+}
+
+/** Require a verified command value such as a persisted identifier. */
+export function requireVerifiedValue(
+  value: string | null | undefined,
+  failure: ApiError,
+): string {
+  if (!value) {
+    throw failure;
+  }
+  return value;
+}
+
+/** Require a mutation that returns exactly one row. */
+export function requireSingleMutationRow<T>(
+  rows: readonly T[],
+  failure?: ApiError,
+): T {
   const row = rows[0];
-  if (!row) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  if (rows.length !== 1 || !row) {
+    throw (
+      failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
   }
   return row;
 }
 
-export function requireMutationResult<T>(rows: T[]): T {
+/** Verify returned rows cover each expected entry under `matches`. */
+export function requireMutationRowSet<T, E>(
+  actual: readonly T[],
+  expected: readonly E[],
+  matches: (row: T, entry: E) => boolean,
+  failure?: ApiError,
+): void {
+  if (
+    actual.length !== expected.length ||
+    expected.some((entry) => !actual.some((row) => matches(row, entry)))
+  ) {
+    throw (
+      failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
+  }
+}
+
+export function requireVisibleResult<T>(rows: T[], failure?: ApiError): T {
   const row = rows[0];
   if (!row) {
-    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+    throw (
+      failure ??
+      new ApiError(404, 'not_found', 'The resource was not found.')
+    );
   }
   return row;
+}
+
+export function requireMutationResult<T>(rows: T[], failure?: ApiError): T {
+  const row = rows[0];
+  if (!row) {
+    throw (
+      failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
+  }
+  return row;
+}
+
+/** Infrastructure receipts use Error so worker callers stay outside HTTP error mapping. */
+export function requireWorkerRow<T>(rows: readonly T[], message: string): T {
+  const row = rows[0];
+  if (!row) {
+    throw new Error(message);
+  }
+  return row;
+}
+
+export function requireWorkerMatch(
+  actual: string | undefined,
+  expected: string,
+  message: string,
+): void {
+  if (actual?.toLowerCase() !== expected.toLowerCase()) {
+    throw new Error(message);
+  }
+}
+
+export function requireWorkerTrue(
+  value: boolean | null | undefined,
+  message: string,
+): void {
+  if (value !== true) {
+    throw new Error(message);
+  }
+}
+
+export function requireWorkerEqual(
+  actual: string | undefined,
+  expected: string,
+  message: string,
+): void {
+  if (actual !== expected) {
+    throw new Error(message);
+  }
+}
+
+/** Optional worker read when absence is a normal outcome. */
+export function optionalWorkerRow<T>(rows: readonly T[]): T | undefined {
+  return rows[0];
+}
+
+/** Boolean worker receipts that return success/failure instead of throwing. */
+export function workerRecorded(value: boolean | null | undefined): boolean {
+  return value === true;
+}
+
+/** Require an optional value resolved from a collection or lookup. */
+export function requireFound<T>(value: T | undefined, failure?: ApiError): T {
+  if (value === undefined) {
+    throw (
+      failure ??
+      new ApiError(404, 'not_found', 'The resource was not found.')
+    );
+  }
+  return value;
 }

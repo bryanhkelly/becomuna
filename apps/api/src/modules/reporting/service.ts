@@ -1,52 +1,20 @@
-import {
-  requireCommandAttribution,
-  requireOrganizationLevelSelection,
-  withPrincipal,
-} from '../../foundation/context.js';
+import { withOrganizationCommand } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireSingleMutationRow,
+  requireVerifiedValue,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import { pageInputAfter, pageOfUuid } from '../../foundation/http.js';
 import * as repository from './repository.js';
-import type {
-  CaptureInput,
-  CoverageInput,
-  ReportingActor,
-} from './repository.js';
+import type { CaptureInput, CoverageInput } from './repository.js';
 
-function execute<T>(
-  database: Database,
-  credential: string,
-  organizationId: string,
-  readOnly: boolean,
-  work: (sql: Sql, actor: ReportingActor) => Promise<T>,
-): Promise<T> {
-  return withPrincipal(
-    database,
-    credential,
-    readOnly,
-    (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireOrganizationLevelSelection(principal, organizationId);
-      return work(sql, {
-        sessionId: principal.sessionId,
-        digest: principal.digest,
-        organizationId,
-      });
-    },
-    organizationId,
-  );
-}
-
-function requireId(value: string | null | undefined): string {
-  if (!value) {
-    throw new ApiError(
-      503,
-      'unavailable',
-      'The reporting command could not be verified.',
-    );
-  }
-  return value;
-}
+const reportingCommandFailure = new ApiError(
+  503,
+  'unavailable',
+  'The reporting command could not be verified.',
+);
 
 const reviewStates = [
   'ineligible',
@@ -76,7 +44,7 @@ export function createReportingService(database: Database) {
       end: string,
       currency: string,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -124,7 +92,7 @@ export function createReportingService(database: Database) {
       organizationId: string,
       observationId: string,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -135,10 +103,7 @@ export function createReportingService(database: Database) {
             actor,
             observationId,
           );
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(result.rows);
           if (
             row.disclosure_state !== 'withheld' ||
             (row.review_state !== 'not_prepared' &&
@@ -165,7 +130,7 @@ export function createReportingService(database: Database) {
       );
     },
     metricCatalog(credential: string, organizationId: string) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -196,7 +161,7 @@ export function createReportingService(database: Database) {
       after: string | null,
       limit: number,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -224,14 +189,19 @@ export function createReportingService(database: Database) {
       );
     },
     capture(credential: string, organizationId: string, input: CaptureInput) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
         false,
         async (sql, actor) => {
           const result = await repository.capture(sql, actor, input);
-          return { observationId: requireId(result.rows[0]?.id) };
+          return {
+            observationId: requireVerifiedValue(
+              result.rows[0]?.id,
+              reportingCommandFailure,
+            ),
+          };
         },
       );
     },
@@ -240,14 +210,19 @@ export function createReportingService(database: Database) {
       organizationId: string,
       input: CoverageInput,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
         false,
         async (sql, actor) => {
           const result = await repository.proposeCoverage(sql, actor, input);
-          return { proposalId: requireId(result.rows[0]?.id) };
+          return {
+            proposalId: requireVerifiedValue(
+              result.rows[0]?.id,
+              reportingCommandFailure,
+            ),
+          };
         },
       );
     },
@@ -257,7 +232,7 @@ export function createReportingService(database: Database) {
       id: string,
       decision: 'approved' | 'rejected',
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -269,21 +244,22 @@ export function createReportingService(database: Database) {
             id,
             decision,
           );
-          if (
-            result.rows.length !== 1 ||
-            (decision === 'rejected' && result.rows[0]?.id !== null)
-          ) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'The coverage decision could not be verified.',
-            );
+          const coverageFailure = new ApiError(
+            503,
+            'unavailable',
+            'The coverage decision could not be verified.',
+          );
+          const row = requireSingleMutationRow(result.rows, coverageFailure);
+          if (decision === 'rejected' && row.id !== null) {
+            throw coverageFailure;
           }
           return {
             proposalId: id,
             decision,
             attestationId:
-              decision === 'approved' ? requireId(result.rows[0]?.id) : null,
+              decision === 'approved'
+                ? requireVerifiedValue(row.id, coverageFailure)
+                : null,
           };
         },
       );
@@ -293,7 +269,7 @@ export function createReportingService(database: Database) {
       organizationId: string,
       observationId: string,
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -304,7 +280,12 @@ export function createReportingService(database: Database) {
             actor,
             observationId,
           );
-          return { reviewId: requireId(result.rows[0]?.id) };
+          return {
+            reviewId: requireVerifiedValue(
+              result.rows[0]?.id,
+              reportingCommandFailure,
+            ),
+          };
         },
       );
     },
@@ -314,7 +295,7 @@ export function createReportingService(database: Database) {
       id: string,
       decision: 'approved' | 'rejected',
     ) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -326,7 +307,7 @@ export function createReportingService(database: Database) {
       );
     },
     revokeReview(credential: string, organizationId: string, id: string) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,
@@ -338,7 +319,7 @@ export function createReportingService(database: Database) {
       );
     },
     reviewStatus(credential: string, organizationId: string, id: string) {
-      return execute(
+      return withOrganizationCommand(
         database,
         credential,
         organizationId,

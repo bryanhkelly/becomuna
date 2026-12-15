@@ -1,12 +1,14 @@
 import {
-  requireCommandAttribution,
   requireOperationWorkspace as requireOperation,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
   ApiError,
+  requireMatchingField,
   requireMutationReceipt as receipt,
+  requireMutationResult,
 } from '../../foundation/errors.js';
 import { pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -56,12 +58,11 @@ export interface PlanTransitionInput {
 export function createStudentSupportLifecycleService(database: Database) {
   return {
     submitReferral(credential: string, body: SubmitReferralInput) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const referralId = commandId(
             principal.actorPersonId,
@@ -87,12 +88,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           const rows = await repository.mySupportReferrals(
             sql,
@@ -124,12 +124,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       referralId: string,
       body: ReferralTransitionInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const eventId = commandId(
             principal.actorPersonId,
@@ -146,15 +145,13 @@ export function createStudentSupportLifecycleService(database: Database) {
             nextState: body.nextState,
             supportPlanId: body.supportPlanId ?? null,
           });
-          const state = result.rows[0]?.state;
-          if (state !== body.nextState) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { referralId, eventId, state };
+          const row = requireMutationResult(result.rows);
+          requireMatchingField(
+            row.state,
+            body.nextState,
+            new ApiError(409, 'conflict', 'The support referral state did not match.'),
+          );
+          return { referralId, eventId, state: row.state };
         },
       );
     },
@@ -163,12 +160,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       planId: string,
       body: CreateActionInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const actionId = commandId(
             principal.actorPersonId,
@@ -195,12 +191,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           const rows = await repository.mySupportActions(
             sql,
@@ -232,12 +227,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       actionId: string,
       body: ActionTransitionInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const eventId = commandId(
             principal.actorPersonId,
@@ -254,15 +248,13 @@ export function createStudentSupportLifecycleService(database: Database) {
             expectedState: body.expectedState,
             nextState: body.nextState,
           });
-          const state = result.rows[0]?.state;
-          if (state !== body.nextState) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { actionId, eventId, state };
+          const row = requireMutationResult(result.rows);
+          requireMatchingField(
+            row.state,
+            body.nextState,
+            new ApiError(409, 'conflict', 'The support action state did not match.'),
+          );
+          return { actionId, eventId, state: row.state };
         },
       );
     },
@@ -271,12 +263,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       planId: string,
       body: PlanTransitionInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const eventId = commandId(
             principal.actorPersonId,
@@ -292,15 +283,13 @@ export function createStudentSupportLifecycleService(database: Database) {
             expectedState: body.expectedState,
             nextState: body.nextState,
           });
-          const state = result.rows[0]?.state;
-          if (state !== body.nextState) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { supportPlanId: planId, eventId, state };
+          const row = requireMutationResult(result.rows);
+          requireMatchingField(
+            row.state,
+            body.nextState,
+            new ApiError(409, 'conflict', 'The support plan state did not match.'),
+          );
+          return { supportPlanId: planId, eventId, state: row.state };
         },
       );
     },

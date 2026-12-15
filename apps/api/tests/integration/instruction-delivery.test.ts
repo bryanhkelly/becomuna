@@ -856,6 +856,15 @@ void test(
       );
       assert.deepEqual(voteReplay.data, vote.data);
       assert.equal(voteReplay.response.status, 200);
+      const liveLearnerPoll = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.deepEqual(
+        liveLearnerPoll.data?.activities.find((item) => item.id === pollId)
+          ?.pollResults,
+        [],
+      );
       const duplicateVote = await client.POST(
         '/api/v1/activity-releases/{releaseId}/responses',
         {
@@ -882,6 +891,36 @@ void test(
           { option: 'Phone', count: 0 },
         ],
       );
+      credentials.replace('');
+      const publicClient = createBecomunaClient({
+        baseUrl: sdkOptions.baseUrl,
+        accessToken: credentials.accessToken,
+      });
+      const presentation = await publicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        { params: { path: { runId } }, body: { pairingToken: token } },
+      );
+      assert.equal(presentation.response.status, 200);
+      assert.equal(presentation.data?.role, 'presentation');
+      assert.deepEqual(presentation.data?.connections, []);
+      assert.equal(presentation.data?.participantId, null);
+      assert.deepEqual(
+        presentation.data?.activities.find((item) => item.id === pollId)
+          ?.pollResults,
+        [
+          { option: 'Tablet', count: 1 },
+          { option: 'Phone', count: 0 },
+        ],
+      );
+      const badPairing = await publicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        {
+          params: { path: { runId } },
+          body: { pairingToken: 'INVALIDPAIRING0001' },
+        },
+      );
+      assert.equal(badPairing.response.status, 404);
+      await signIn('teacher-a', true);
       assert.equal(
         psql(
           DATABASE,
@@ -1251,6 +1290,24 @@ void test(
         ).trim(),
         '1',
       );
+      credentials.replace('');
+      const endedPublicClient = createBecomunaClient({
+        baseUrl: sdkOptions.baseUrl,
+        accessToken: credentials.accessToken,
+      });
+      const endedPresentation = await endedPublicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        {
+          params: { path: { runId } },
+          body: { pairingToken: token },
+        },
+      );
+      assert.equal(endedPresentation.response.status, 200);
+      assert.equal(endedPresentation.data?.state, 'ended');
+      assert.equal(endedPresentation.data?.role, 'presentation');
+      assert.deepEqual(endedPresentation.data?.activities, []);
+      assert.equal(endedPresentation.data?.playback, null);
+      await signIn('teacher-a', true);
       // Historical reporting reads the same authorized run after closure.
       const historical = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
@@ -1303,7 +1360,9 @@ void test(
       assert.ok(
         historicalLearner.data?.activities.every(
           (item) =>
-            item.responseCount === null && item.pollResults.length === 0,
+            item.responseCount === null &&
+            (item.pollResults.length === 0 ||
+              (item.closedAt !== null && item.options.length > 0)),
         ),
       );
       await signIn('outsider');

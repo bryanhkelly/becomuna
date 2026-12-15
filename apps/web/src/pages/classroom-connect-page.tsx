@@ -15,6 +15,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { requestId, unwrap } from '../lib/api.js';
 import { useSession } from '../lib/session.js';
+import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomVideo } from '../components/classroom-video.js';
 import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 import {
@@ -100,7 +101,12 @@ function LearnerActivity({
       {activity.responseId || accepted ? (
         <Notice tone="success">Response recorded.</Notice>
       ) : activity.closedAt ? (
-        <Notice tone="info">This activity has closed.</Notice>
+        <>
+          <Notice tone="info">This activity has closed.</Notice>
+          {activity.pollResults.length > 0 && activity.options.length > 0 ? (
+            <ClassroomPollResults results={activity.pollResults} />
+          ) : null}
+        </>
       ) : (
         <form
           className="form-stack"

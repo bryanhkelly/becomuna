@@ -1,10 +1,11 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
+  withAttributedPrincipal,
+  withManageOrganizationCommand,
   withPrincipal,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireMutationResult, requireVisibleResult } from '../../foundation/errors.js';
 import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -18,12 +19,11 @@ export function createCommerceService(database: Database) {
       credential: string,
       body: { deploymentId: string; priceId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-purchase',
             principal.actorPersonId,
@@ -46,14 +46,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -76,12 +69,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-guardian-purchase',
             principal.actorPersonId,
@@ -105,14 +97,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -136,12 +121,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-institutional-purchase',
             principal.actorPersonId,
@@ -166,14 +150,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -192,12 +169,11 @@ export function createCommerceService(database: Database) {
       orderId: string,
       idempotencyKey: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-free-fulfillment',
             principal.actorPersonId,
@@ -219,14 +195,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -243,12 +212,11 @@ export function createCommerceService(database: Database) {
       orderId: string,
       idempotencyKey: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-paid-fulfillment',
             principal.actorPersonId,
@@ -270,14 +238,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -290,12 +251,11 @@ export function createCommerceService(database: Database) {
       );
     },
     invoicePersonalPurchase(credential: string, orderId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.invoicePersonalPurchase(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -304,14 +264,7 @@ export function createCommerceService(database: Database) {
             invoiceLineId: deterministicId(['ws08-invoice-line', orderId]),
             obligationId: deterministicId(['ws08-obligation', orderId]),
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             invoiceId: row.invoice_id,
@@ -329,12 +282,11 @@ export function createCommerceService(database: Database) {
       orderId: string,
       body: { paymentId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-payment-allocation',
             principal.actorPersonId,
@@ -352,14 +304,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             allocationId: row.allocation_id,
             invoiceLineId: row.invoice_line_id,
@@ -376,12 +321,11 @@ export function createCommerceService(database: Database) {
       orderId: string,
       body: { refundId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-refund-allocation',
             principal.actorPersonId,
@@ -399,14 +343,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             allocationId: row.allocation_id,
             invoiceLineId: row.invoice_line_id,
@@ -428,12 +365,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-benefit-entry',
             principal.actorPersonId,
@@ -450,14 +386,7 @@ export function createCommerceService(database: Database) {
             entryId: deterministicId(['ws08-benefit-entry-id', requestId]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             entryId: row.entry_id,
             benefitId: row.benefit_id,
@@ -492,10 +421,7 @@ export function createCommerceService(database: Database) {
     benefitBalance(credential: string, benefitId: string) {
       return withPrincipal(database, credential, true, async (sql) => {
         const result = await repository.myBenefitBalance(sql, benefitId);
-        const row = result.rows[0];
-        if (!row) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
+        const row = requireVisibleResult(result.rows)
         return {
           id: row.benefit_id,
           unit: row.unit,
@@ -568,13 +494,18 @@ export function createCommerceService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.organizationInvoices(
-          sql,
-          organizationId,
-          fetchLimit,
-          after,
-        );
+      return withManageOrganizationCommand(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql) => {
+          const rows = await repository.organizationInvoices(
+            sql,
+            organizationId,
+            fetchLimit,
+            after,
+          );
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -592,7 +523,8 @@ export function createCommerceService(database: Database) {
           })),
           nextCursor: page.nextCursor,
         };
-      });
+        },
+      );
     },
     publishFundingOpportunity(
       credential: string,
@@ -605,12 +537,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-funding-opportunity',
             principal.actorPersonId,
@@ -631,14 +562,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             currency: body.currency,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             opportunityId: row.opportunity_id,
             programVersionId: row.program_version_id,
@@ -657,12 +581,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.submitFundingApplication(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -676,14 +599,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             currency: body.currency,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             applicationId: row.application_id,
             opportunityId: row.opportunity_id,
@@ -704,12 +620,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-funding-award',
             principal.actorPersonId,
@@ -728,14 +643,7 @@ export function createCommerceService(database: Database) {
             quantity: body.quantity,
             unit: body.unit,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             awardId: row.award_id,
             allocationId: row.allocation_id,
@@ -753,12 +661,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-funding-claim',
             principal.actorPersonId,
@@ -773,14 +680,7 @@ export function createCommerceService(database: Database) {
             budgetId: deterministicId(['ws08-budget', requestId]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             claimId: row.claim_id,
             allocationId: row.allocation_id,
@@ -799,12 +699,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.reconcileFundingDisbursement(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -817,14 +716,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             reference: body.reference,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             disbursementId: row.disbursement_id,
             claimId: row.claim_id,
@@ -844,12 +736,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = deterministicId([
             'ws08-pro-request',
             principal.actorPersonId,
@@ -865,14 +756,7 @@ export function createCommerceService(database: Database) {
             capabilityId: deterministicId(['ws08-capability', requestId]),
             summary: body.summary,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             requestId: row.request_id,
             operationId: row.operation_id,
@@ -892,12 +776,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const key = deterministicId([
             'ws08-pro-match',
             principal.actorPersonId,
@@ -915,14 +798,7 @@ export function createCommerceService(database: Database) {
             rate: body.rate,
             currency: body.currency,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             engagementId: row.engagement_id,
             requestId: row.request_id,
@@ -941,12 +817,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.completeProfessionalEngagement(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -960,14 +835,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             evidenceId: body.evidenceId ?? null,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             engagementId: row.engagement_id,
             earningId: row.earning_id,
@@ -986,12 +854,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.issueSubscription(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1005,14 +872,7 @@ export function createCommerceService(database: Database) {
             startsAt: new Date(body.startsAt),
             endsAt: new Date(body.endsAt),
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             subscriptionId: row.subscription_id,
             state: row.state,
@@ -1022,25 +882,17 @@ export function createCommerceService(database: Database) {
       );
     },
     cancelSubscription(credential: string, subscriptionId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.cancelSubscription(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             subscriptionId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             subscriptionId: row.subscription_id,
             state: row.state,
@@ -1059,12 +911,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.issueContentLicense(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1078,14 +929,7 @@ export function createCommerceService(database: Database) {
             validFrom: new Date(body.validFrom),
             validTo: body.validTo ? new Date(body.validTo) : null,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             licenseId: row.license_id,
             status: row.status,
@@ -1107,12 +951,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.publishCompletionPolicy(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1129,14 +972,7 @@ export function createCommerceService(database: Database) {
             minimumMinutes: body.minimumVerifiedMinutes ?? null,
             rules: body.rules ?? {},
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             policyId: row.policy_id,
             code: row.code,
@@ -1151,12 +987,11 @@ export function createCommerceService(database: Database) {
       classId: string,
       body: { policyId: string; idempotencyKey: string; validFrom?: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.adoptClassCompletionPolicy(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1171,14 +1006,7 @@ export function createCommerceService(database: Database) {
               ? new Date(body.validFrom)
               : new Date(Date.now() - 60_000),
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             adoptionId: row.adoption_id,
             classId: row.class_id,
@@ -1197,12 +1025,11 @@ export function createCommerceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.recordClassCompletion(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1215,14 +1042,7 @@ export function createCommerceService(database: Database) {
             policyId: body.policyId,
             result: body.result ?? {},
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             outcomeId: row.outcome_id,
             classEnrollmentId: row.class_enrollment_id,

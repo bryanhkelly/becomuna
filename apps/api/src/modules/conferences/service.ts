@@ -1,6 +1,5 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
   requireOperationWorkspace as requireOperation,
   withAttributedPrincipal,
   withPrincipal,
@@ -84,12 +83,11 @@ export function createConferenceService(database: Database) {
       credential: string,
       body: { slotId: string; learnerId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const bookingId = bookingCommandId(
             principal.actorPersonId,
             body.idempotencyKey,
@@ -117,12 +115,11 @@ export function createConferenceService(database: Database) {
       bookingId: string,
       body: { slotId: string; learnerId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const nextId = bookingCommandId(
             principal.actorPersonId,
             body.idempotencyKey,
@@ -147,12 +144,11 @@ export function createConferenceService(database: Database) {
       );
     },
     cancel(credential: string, bookingId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const receipt = await repository.cancel(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -167,12 +163,11 @@ export function createConferenceService(database: Database) {
       credential: string,
       body: { operationId: string; title: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const seriesId = deterministicId([
             'conference-series',

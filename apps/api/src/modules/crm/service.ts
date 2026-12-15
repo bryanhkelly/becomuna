@@ -1,10 +1,6 @@
-import {
-  requireWorkspaceSelection,
-  withAttributedPrincipal,
-  withPrincipal,
-} from '../../foundation/context.js';
+import { withAttributedPrincipal } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireMutationRowReceipt } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -30,14 +26,16 @@ export function createCrmService(database: Database) {
             prospectId: body.id,
             ...body,
           });
-          const row = result.rows[0];
-          if (row?.prospect_id !== body.id) {
-            throw new ApiError(
+          const row = requireMutationRowReceipt(
+            result.rows,
+            body.id,
+            (item) => item.prospect_id,
+            new ApiError(
               503,
               'unavailable',
               'The CRM prospect could not be verified.',
-            );
-          }
+            ),
+          );
           return { prospectId: row.prospect_id, status: row.prospect_status };
         },
         organizationId,
@@ -49,12 +47,11 @@ export function createCrmService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const result = await repository.listProspects(
             sql,
             organizationId,
@@ -94,14 +91,16 @@ export function createCrmService(database: Database) {
             body.id,
             body.name,
           );
-          const row = result.rows[0];
-          if (row?.list_id !== body.id) {
-            throw new ApiError(
+          const row = requireMutationRowReceipt(
+            result.rows,
+            body.id,
+            (item) => item.list_id,
+            new ApiError(
               503,
               'unavailable',
               'The CRM list could not be verified.',
-            );
-          }
+            ),
+          );
           return { listId: row.list_id, name: row.list_name };
         },
         organizationId,
@@ -124,14 +123,16 @@ export function createCrmService(database: Database) {
             prospectId: body.prospectId,
             membershipId: body.id,
           });
-          const row = result.rows[0];
-          if (row?.membership_id !== body.id) {
-            throw new ApiError(
+          const row = requireMutationRowReceipt(
+            result.rows,
+            body.id,
+            (item) => item.membership_id,
+            new ApiError(
               503,
               'unavailable',
               'The CRM list membership could not be verified.',
-            );
-          }
+            ),
+          );
           return {
             membershipId: row.membership_id,
             state: row.membership_state,

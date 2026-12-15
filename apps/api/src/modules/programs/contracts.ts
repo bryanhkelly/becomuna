@@ -161,6 +161,137 @@ export const programResponses = {
       creditMode: string,
     }),
   ),
+  listClassEnrollmentLifecycleEvents: page(
+    record({
+      eventId: uuidSchema,
+      revision: integer,
+      eventKind: { type: 'string', enum: ['baseline', 'created', 'changed'] },
+      state: {
+        type: 'string',
+        enum: [
+          'pending',
+          'active',
+          'withdrawn',
+          'transferred',
+          'completed',
+          'cancelled',
+        ],
+      },
+      creditMode: nullable({ type: 'string', enum: ['credit', 'noncredit', 'audit'] }),
+      startsAt: string,
+      endsAt: nullable(string),
+      recordedAt: string,
+      actorContextId: nullable(uuidSchema),
+      previousClassEnrollmentId: nullable(uuidSchema),
+      consentId: nullable(uuidSchema),
+    }),
+  ),
+  listProgramEnrollmentLifecycleEvents: page(
+    record({
+      eventId: uuidSchema,
+      revision: integer,
+      eventKind: { type: 'string', enum: ['baseline', 'created', 'changed'] },
+      state: {
+        type: 'string',
+        enum: [
+          'pending',
+          'active',
+          'withdrawn',
+          'transferred',
+          'completed',
+          'cancelled',
+        ],
+      },
+      startsAt: string,
+      endsAt: nullable(string),
+      recordedAt: string,
+      actorContextId: nullable(uuidSchema),
+      previousEnrollmentId: nullable(uuidSchema),
+      admissionOfferId: nullable(uuidSchema),
+    }),
+  ),
+  listLearningRequirements: page(
+    record({
+      requirementId: uuidSchema,
+      offeringVersionId: uuidSchema,
+      courseVersionId: nullable(uuidSchema),
+      competencyVersionId: nullable(uuidSchema),
+      requiredCourseVersionId: nullable(uuidSchema),
+      refreshAfterDays: nullable(integer),
+      rule: { type: 'object', additionalProperties: true },
+      createdAt: string,
+    }),
+  ),
+  defineLearningRequirement: record({
+    requirementId: uuidSchema,
+    offeringVersionId: uuidSchema,
+  }),
+  listLearnerRequirementAssignments: page(
+    record({
+      assignmentId: uuidSchema,
+      enrollmentId: uuidSchema,
+      requirementId: uuidSchema,
+      assignedBy: nullable(uuidSchema),
+      dueAt: nullable(string),
+      state: {
+        type: 'string',
+        enum: ['assigned', 'satisfied', 'waived', 'expired', 'cancelled'],
+      },
+      outcomeId: nullable(uuidSchema),
+      createdAt: string,
+    }),
+  ),
+  assignLearnerRequirement: record({
+    assignmentId: uuidSchema,
+    enrollmentId: uuidSchema,
+    requirementId: uuidSchema,
+    state: string,
+  }),
+  transitionLearnerRequirementAssignment: record({
+    assignmentId: uuidSchema,
+    state: string,
+  }),
+  provisionEnrollmentLearningRequirements: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        items: record({
+          assignmentId: uuidSchema,
+          requirementId: uuidSchema,
+          state: {
+            type: 'string',
+            enum: ['assigned', 'satisfied', 'waived', 'expired', 'cancelled'],
+          },
+        }),
+      },
+    },
+  },
+  reconcileLearnerRequirementsForOutcome: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        items: record({
+          assignmentId: uuidSchema,
+          requirementId: uuidSchema,
+          state: {
+            type: 'string',
+            enum: ['assigned', 'satisfied', 'waived', 'expired', 'cancelled'],
+          },
+        }),
+      },
+    },
+  },
+  cancelAdmissionApplicationInformationRequest: record({
+    applicationId: uuidSchema,
+    requestId: uuidSchema,
+    state: string,
+  }),
   publishOffering: record({
     programId: uuidSchema,
     programVersionId: uuidSchema,
@@ -228,6 +359,59 @@ export const programResponses = {
     deploymentId: uuidSchema,
     personId: uuidSchema,
     state: string,
+  }),
+  listAdmissionApplicationReviewItems: page(
+    record({
+      itemId: uuidSchema,
+      itemKind: { type: 'string', enum: ['information_request', 'review_note'] },
+      audience: { type: 'string', enum: ['applicant', 'registrar_internal'] },
+      body: string,
+      state: {
+        type: 'string',
+        enum: ['open', 'satisfied', 'cancelled', 'recorded'],
+      },
+      createdAt: string,
+      createdBy: uuidSchema,
+      satisfiedAt: nullable(string),
+    }),
+  ),
+  requestAdmissionApplicationInformation: record({
+    applicationId: uuidSchema,
+    requestId: uuidSchema,
+    state: string,
+  }),
+  recordAdmissionApplicationReviewNote: record({
+    applicationId: uuidSchema,
+    noteId: uuidSchema,
+  }),
+  listAdmissionOfferConditions: page(
+    record({
+      conditionId: uuidSchema,
+      offerId: uuidSchema,
+      description: string,
+      dueAt: nullable(string),
+      state: {
+        type: 'string',
+        enum: ['open', 'satisfied', 'waived', 'expired', 'cancelled'],
+      },
+      createdBy: uuidSchema,
+      createdAt: string,
+      satisfiedAt: nullable(string),
+    }),
+  ),
+  recordAdmissionOfferCondition: record({
+    offerId: uuidSchema,
+    conditionId: uuidSchema,
+    state: string,
+  }),
+  transitionAdmissionOfferCondition: record({
+    conditionId: uuidSchema,
+    state: string,
+  }),
+  extendAdmissionOfferExpiry: record({
+    offerId: uuidSchema,
+    offerState: string,
+    expiresAt: string,
   }),
   respondAdmissionOffer: record({
     offerId: uuidSchema,

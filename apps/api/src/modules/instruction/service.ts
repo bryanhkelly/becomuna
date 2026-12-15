@@ -5,13 +5,14 @@ import {
   classInWorkspace,
   classScope,
   requireTeacherWorkspace,
-  requireWorkspaceSelection,
+  withAttributedPrincipal,
   withPrincipal,
-  requireCommandAttribution,
+  requireAttributedWorkspace,
+  requireOrganizationStaffInOperationClass,
   requireResourceInWorkspace,
   siteInWorkspace,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt, requireVisibleResult } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -30,6 +31,18 @@ const instructionReceiptFailure = new ApiError(
   503,
   'unavailable',
   'Instruction command receipt unavailable.',
+);
+
+const attendanceReceiptFailure = new ApiError(
+  503,
+  'unavailable',
+  'Attendance receipt unavailable.',
+);
+
+const presenceReceiptFailure = new ApiError(
+  503,
+  'unavailable',
+  'Presence receipt unavailable.',
 );
 
 function instructionReceipt(actual: string | undefined, expected: string) {
@@ -57,8 +70,7 @@ function requireAdministrativeScope(principal: Principal) {
 }
 
 function requireOperationScope(principal: Principal, permission: string) {
-  requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
+  requireAttributedWorkspace(principal);
   const workspace = principal.workspace;
   if (
     workspace.state !== 'resolved' ||
@@ -85,23 +97,11 @@ function requirePlacementScope(
   principal: Principal,
   path: { organizationId: string; operationId: string },
 ) {
-  requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
-  if (
-    principal.workspace.state !== 'resolved' ||
-    !classInWorkspace(principal, {
-      organization_id: path.organizationId,
-      operation_id: path.operationId,
-    }) ||
-    !principal.workspace.capabilities.includes('manage_organization')
-  ) {
-    throw new ApiError(403, 'forbidden', 'Staff management is not authorized.');
-  }
-  return {
-    sessionId: principal.sessionId,
-    digest: principal.digest,
-    ...path,
-  };
+  return requireOrganizationStaffInOperationClass(
+    principal,
+    path,
+    'Staff management is not authorized.',
+  );
 }
 
 export function createInstructionService(database: Database) {
@@ -217,12 +217,11 @@ export function createInstructionService(database: Database) {
       supervisionStaffId: string,
       body: { eventId: string; requestId: string; action: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -257,12 +256,11 @@ export function createInstructionService(database: Database) {
         prompt: unknown;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -293,12 +291,11 @@ export function createInstructionService(database: Database) {
         assisted: boolean;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.recordActivityResponse(
             sql,
             releaseId,
@@ -322,12 +319,11 @@ export function createInstructionService(database: Database) {
       participantId: string,
       body: { evidenceId: string; kind: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -402,12 +398,11 @@ export function createInstructionService(database: Database) {
       runId: string,
       body: { pairingToken: string; ttlSeconds?: number },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -441,12 +436,11 @@ export function createInstructionService(database: Database) {
         pairingToken: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.pairDevice(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -473,12 +467,11 @@ export function createInstructionService(database: Database) {
       runId: string,
       body: repository.ClassroomPlaybackInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -496,12 +489,11 @@ export function createInstructionService(database: Database) {
       );
     },
     classroomState(credential: string, runId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -517,17 +509,30 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    classroomPresentationState(runId: string, pairingToken: string) {
+      const pairingDigest = createHash('sha256')
+        .update(pairingToken)
+        .digest('hex');
+      return database.run({ readOnly: true }, async (sql) => {
+        const state = (
+          await repository.classroomPresentationState(sql, runId, pairingDigest)
+        ).rows[0]?.state;
+        if (!state) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return state;
+      });
+    },
     pairPersonalDevice(
       credential: string,
       runId: string,
       body: repository.PersonalPairingInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const scope = (await repository.resourceScope(sql, 'run', runId))
             .rows[0];
           // The device pairs at the site it reports; an explicitly selected
@@ -564,12 +569,11 @@ export function createInstructionService(database: Database) {
       releaseId: string,
       body: { eventId: string; requestId: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -587,12 +591,11 @@ export function createInstructionService(database: Database) {
       );
     },
     heartbeatDevice(credential: string, connectionId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -611,12 +614,11 @@ export function createInstructionService(database: Database) {
       );
     },
     disconnectDevice(credential: string, connectionId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -644,12 +646,11 @@ export function createInstructionService(database: Database) {
         eventId: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -783,12 +784,11 @@ export function createInstructionService(database: Database) {
       );
     },
     openDelivery(credential: string, occurrenceId: string, runId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const scope = (
             await repository.deliveryScope(sql, occurrenceId, null)
           ).rows[0];
@@ -811,12 +811,11 @@ export function createInstructionService(database: Database) {
       occurrenceId: string,
       body: { runId: string; eventId: string; requestId: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const scope = (
             await repository.deliveryScope(sql, occurrenceId, body.runId)
           ).rows[0];
@@ -845,12 +844,11 @@ export function createInstructionService(database: Database) {
         reason: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const scope = (await repository.supervisionScope(sql, blockId))
             .rows[0];
           requireResourceInWorkspace(principal, scope, { participants: true });
@@ -871,12 +869,11 @@ export function createInstructionService(database: Database) {
       );
     },
     attendanceVerificationContext(credential: string, occurrenceId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -903,13 +900,11 @@ export function createInstructionService(database: Database) {
       query: { date: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
           if (
             principal.workspace.state !== 'resolved' ||
             !principal.workspace.operationIds.includes(path.operationId) ||
@@ -1012,12 +1007,11 @@ export function createInstructionService(database: Database) {
         explanation?: string | null;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -1035,15 +1029,12 @@ export function createInstructionService(database: Database) {
             explanation: body.explanation ?? null,
             siteId: principal.workspace.selectedSiteId,
           });
-          const receipt = row.rows[0];
-          if (receipt?.id !== body.revisionId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Attendance receipt unavailable.',
-            );
-          }
-          return { participantId, revisionId: receipt.id, state: body.state };
+          const receiptId = requireMutationReceipt(
+            row.rows[0]?.id,
+            body.revisionId,
+            { failure: attendanceReceiptFailure },
+          );
+          return { participantId, revisionId: receiptId, state: body.state };
         },
       );
     },
@@ -1053,12 +1044,11 @@ export function createInstructionService(database: Database) {
       body: { enrollmentId: string; presenceId: string },
       depart: boolean,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireInstructionResourceWorkspace(
             sql,
             principal,
@@ -1073,15 +1063,12 @@ export function createInstructionService(database: Database) {
             presenceId: body.presenceId,
             depart,
           });
-          const receipt = row.rows[0];
-          if (receipt?.id !== body.presenceId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Presence receipt unavailable.',
-            );
-          }
-          const persisted = (await repository.presenceState(sql, receipt.id))
+          const receiptId = requireMutationReceipt(
+            row.rows[0]?.id,
+            body.presenceId,
+            { failure: presenceReceiptFailure },
+          );
+          const persisted = (await repository.presenceState(sql, receiptId))
             .rows[0];
           if (!persisted) {
             throw new ApiError(
@@ -1098,7 +1085,7 @@ export function createInstructionService(database: Database) {
             );
           }
           return {
-            presenceId: receipt.id,
+            presenceId: receiptId,
             blockId,
             enrollmentId: body.enrollmentId,
             state: depart ? ('departed' as const) : ('present' as const),
@@ -1108,12 +1095,11 @@ export function createInstructionService(database: Database) {
     },
     teaching(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const visible: Array<repository.ClassRow & { operation_id: string }> =
             [];
           let cursor = after;
@@ -1186,12 +1172,11 @@ export function createInstructionService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const visible: repository.FacilitatedSessionRow[] = [];
           let cursor = after;
           while (visible.length <= limit) {
@@ -1286,10 +1271,7 @@ export function createInstructionService(database: Database) {
         true,
         async (sql, principal) => {
           const access = await repository.classAccess(sql, classId);
-          const row = access.rows[0];
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(access.rows);
           if (!row.as_learner) {
             await requireTeacherWorkspace(sql, principal, classId);
           }
@@ -1321,12 +1303,11 @@ export function createInstructionService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const workspace = principal.workspace;
           const visible: repository.SupervisionRow[] = [];
           let cursor = after;

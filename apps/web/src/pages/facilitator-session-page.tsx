@@ -35,7 +35,9 @@ import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
+import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
+import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -296,6 +298,25 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setNotice('Classroom join code copied.');
     } catch {
       setError('Copy was not available. Select and copy the code manually.');
+    }
+  }
+
+  async function copyPresentationLink() {
+    if (!activeRunId || !joinCode || !pairingExpiry) return;
+    try {
+      await navigator.clipboard.writeText(
+        new URL(
+          classroomDisplayPath(activeRunId, joinCode, pairingExpiry),
+          window.location.origin,
+        ).toString(),
+      );
+      setNotice(
+        'Presentation display link copied. Open it on the projector without signing in.',
+      );
+    } catch {
+      setError(
+        'The presentation link could not be copied. Use Open presentation window instead.',
+      );
     }
   }
 
@@ -661,6 +682,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 { label: 'Run', value: activeRunId || 'Not open' },
               ]}
             />
+            <ClassroomRehearsalPanel
+              occurrenceId={occurrenceId}
+              enabled={
+                !activeRunId &&
+                session?.state === 'scheduled' &&
+                !finished
+              }
+            />
             <ClassroomRunControls
               hasRun={Boolean(activeRunId)}
               running={running}
@@ -722,20 +751,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                           {activity.closedAt ? 'Closed' : 'Open'}
                         </p>
                         {activity.pollResults.length > 0 && (
-                          <ul className="workspace-list">
-                            {activity.pollResults.map((result) => (
-                              <li key={result.option}>
-                                <span>
-                                  {result.option}: {result.count}
-                                </span>
-                                <meter
-                                  min={0}
-                                  max={Math.max(1, activity.responseCount ?? 0)}
-                                  value={result.count}
-                                />
-                              </li>
-                            ))}
-                          </ul>
+                          <ClassroomPollResults
+                            results={activity.pollResults}
+                            total={Math.max(1, activity.responseCount ?? 0)}
+                          />
                         )}
                         {!activity.closedAt && (
                           <Button
@@ -940,21 +959,30 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   >
                     Fullscreen display
                   </Button>
-                  {running && activeRunId && (
-                    <Button asChild variant="secondary">
-                      <Link
-                        to={classroomDisplayPath(
-                          activeRunId,
-                          joinCode,
-                          pairingExpiry,
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                  {running && activeRunId && joinCode && pairingExpiry ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => void copyPresentationLink()}
                       >
-                        Open presentation window
-                      </Link>
-                    </Button>
-                  )}
+                        Copy presentation link
+                      </Button>
+                      <Button asChild variant="secondary">
+                        <Link
+                          to={classroomDisplayPath(
+                            activeRunId,
+                            joinCode,
+                            pairingExpiry,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open presentation window
+                        </Link>
+                      </Button>
+                    </>
+                  ) : null}
                 </div>
               }
             >

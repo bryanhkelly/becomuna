@@ -1,14 +1,12 @@
 import {
   requireAttributedWorkspace,
-  requireCommandAttribution,
   requireOperationWorkspace as requireOperation,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
-import type { Database } from '../../foundation/database.js';
-import {
-  ApiError,
-  requireMutationReceipt as receipt,
-} from '../../foundation/errors.js';
+import type { Database, Sql } from '../../foundation/database.js';
+import type { Principal } from '../../foundation/context.js';
+import { ApiError, requireMutationIdSet, requireMutationReceipt as receipt, requireMutationRowReceipt, requireMutationRowSet, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -30,12 +28,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const yearId = commandId(
             principal.actorPersonId,
@@ -103,12 +100,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const studentRecordId = commandId(
             principal.actorPersonId,
@@ -300,12 +296,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const issuanceId = commandId(
             principal.actorPersonId,
@@ -446,13 +441,42 @@ export function createSisService(database: Database) {
       },
       personal: boolean,
     ) {
-      return withPrincipal(
-        database,
-        credential,
-        true,
-        async (sql, principal) => {
-          if (!personal) {
-            requireCommandAttribution(principal);
+      const list = async (sql: Sql, principal: Principal) => {
+        const { limit, fetchLimit, after } = pageInput(query);
+        const rows = await repository.absenceNotices(
+          sql,
+          personal
+            ? (query.learnerId ?? principal.representedPersonId)
+            : null,
+          query.operationId ?? null,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.notice_id);
+        return {
+          items: page.items.map((row) => ({
+            noticeId: row.notice_id,
+            enrollmentId: row.enrollment_id,
+            learnerId: row.learner_id,
+            operationId: row.operation_id,
+            programName: row.program_name,
+            attendanceDate: row.attendance_date,
+            reportedBy: row.reported_by,
+            reason: row.reason,
+            state: row.state,
+            resolvedBy: row.resolved_by,
+            resolvedAt: instant(row.resolved_at),
+            createdAt: row.created_at.toISOString(),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      };
+      if (!personal) {
+        return withAttributedPrincipal(
+          database,
+          credential,
+          true,
+          async (sql, principal) => {
             if (!query.operationId)
               throw new ApiError(
                 400,
@@ -466,43 +490,20 @@ export function createSisService(database: Database) {
                 'forbidden',
                 'Operation-wide attendance authority is required.',
               );
-          } else if (
-            query.learnerId &&
-            principal.grantKind !== 'self' &&
-            query.learnerId !== principal.representedPersonId
-          ) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
-          const { limit, fetchLimit, after } = pageInput(query);
-          const rows = await repository.absenceNotices(
-            sql,
-            personal
-              ? (query.learnerId ?? principal.representedPersonId)
-              : null,
-            query.operationId ?? null,
-            fetchLimit,
-            after,
-          );
-          const page = pageOf(rows.rows, limit, (row) => row.notice_id);
-          return {
-            items: page.items.map((row) => ({
-              noticeId: row.notice_id,
-              enrollmentId: row.enrollment_id,
-              learnerId: row.learner_id,
-              operationId: row.operation_id,
-              programName: row.program_name,
-              attendanceDate: row.attendance_date,
-              reportedBy: row.reported_by,
-              reason: row.reason,
-              state: row.state,
-              resolvedBy: row.resolved_by,
-              resolvedAt: instant(row.resolved_at),
-              createdAt: row.created_at.toISOString(),
-            })),
-            nextCursor: page.nextCursor,
-          };
-        },
-      );
+            return list(sql, principal);
+          },
+        );
+      }
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        if (
+          query.learnerId &&
+          principal.grantKind !== 'self' &&
+          query.learnerId !== principal.representedPersonId
+        ) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return list(sql, principal);
+      });
     },
     submitAbsenceNotice(
       credential: string,
@@ -513,12 +514,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const noticeId = commandId(
             principal.actorPersonId,
             'absence-notice',
@@ -546,12 +546,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           if (body.state === 'acknowledged') {
             if (!body.operationId)
               throw new ApiError(
@@ -590,12 +589,11 @@ export function createSisService(database: Database) {
       credential: string,
       query: { operationId: string; from: string; to: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (principal.workspace.siteScoped)
             throw new ApiError(
@@ -630,12 +628,11 @@ export function createSisService(database: Database) {
       attendanceId: string,
       body: { reason: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const requestId = commandId(
             principal.actorPersonId,
             'attendance-excuse',
@@ -663,12 +660,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (principal.workspace.siteScoped) {
             throw new ApiError(
@@ -715,14 +711,45 @@ export function createSisService(database: Database) {
       },
       personal: boolean,
     ) {
-      const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
-        database,
-        credential,
-        true,
-        async (sql, principal) => {
-          if (!personal) {
-            requireCommandAttribution(principal);
+      const list = async (sql: Sql, principal: Principal) => {
+        const { limit, fetchLimit, after } = pageInput(query);
+        const rows = await repository.attendanceExcuses(
+          sql,
+          personal
+            ? (query.learnerId ?? principal.representedPersonId)
+            : null,
+          query.operationId ?? null,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.request_id);
+        return {
+          items: page.items.map((row) => ({
+            requestId: row.request_id,
+            attendanceId: row.attendance_id,
+            enrollmentId: row.enrollment_id,
+            learnerId: row.learner_id,
+            operationId: row.operation_id,
+            attendanceDate: row.attendance_date,
+            requestActorId: row.request_actor_id,
+            requestReason: row.request_reason,
+            reviewId: row.review_id,
+            decision: row.review_decision,
+            reviewReason: row.review_reason,
+            reviewActorId: row.review_actor_id,
+            reviewable: row.reviewable,
+            requestedAt: row.requested_at.toISOString(),
+            reviewedAt: instant(row.reviewed_at),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      };
+      if (!personal) {
+        return withAttributedPrincipal(
+          database,
+          credential,
+          true,
+          async (sql, principal) => {
             if (!query.operationId) {
               throw new ApiError(
                 400,
@@ -738,47 +765,20 @@ export function createSisService(database: Database) {
                 'An operation-wide attendance workspace is required.',
               );
             }
-          }
-          if (
-            personal &&
-            query.learnerId &&
-            principal.grantKind !== 'self' &&
-            query.learnerId !== principal.representedPersonId
-          ) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
-          const rows = await repository.attendanceExcuses(
-            sql,
-            personal
-              ? (query.learnerId ?? principal.representedPersonId)
-              : null,
-            query.operationId ?? null,
-            fetchLimit,
-            after,
-          );
-          const page = pageOf(rows.rows, limit, (row) => row.request_id);
-          return {
-            items: page.items.map((row) => ({
-              requestId: row.request_id,
-              attendanceId: row.attendance_id,
-              enrollmentId: row.enrollment_id,
-              learnerId: row.learner_id,
-              operationId: row.operation_id,
-              attendanceDate: row.attendance_date,
-              requestActorId: row.request_actor_id,
-              requestReason: row.request_reason,
-              reviewId: row.review_id,
-              decision: row.review_decision,
-              reviewReason: row.review_reason,
-              reviewActorId: row.review_actor_id,
-              reviewable: row.reviewable,
-              requestedAt: row.requested_at.toISOString(),
-              reviewedAt: instant(row.reviewed_at),
-            })),
-            nextCursor: page.nextCursor,
-          };
-        },
-      );
+            return list(sql, principal);
+          },
+        );
+      }
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        if (
+          query.learnerId &&
+          principal.grantKind !== 'self' &&
+          query.learnerId !== principal.representedPersonId
+        ) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return list(sql, principal);
+      });
     },
     personalAttendance(
       credential: string,
@@ -837,12 +837,11 @@ export function createSisService(database: Database) {
         cursor?: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -890,12 +889,11 @@ export function createSisService(database: Database) {
         entries: Omit<repository.AttendanceBatchEntry, 'attendanceId'>[];
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (principal.workspace.siteScoped) {
             throw new ApiError(
@@ -926,16 +924,15 @@ export function createSisService(database: Database) {
             entries,
           });
           const ids = rows.rows[0]?.ids ?? [];
-          if (
-            ids.length !== entries.length ||
-            entries.some((entry) => !ids.includes(entry.attendanceId))
-          ) {
-            throw new ApiError(
+          requireMutationIdSet(
+            ids,
+            entries.map((entry) => entry.attendanceId),
+            new ApiError(
               503,
               'unavailable',
               'Attendance batch receipt unavailable.',
-            );
-          }
+            ),
+          );
           return {
             batchId,
             items: entries.map((entry) => ({
@@ -957,12 +954,11 @@ export function createSisService(database: Database) {
       },
       selectedSiteId?: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
             selectedSiteId ||
@@ -1041,12 +1037,11 @@ export function createSisService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -1104,12 +1099,11 @@ export function createSisService(database: Database) {
       classId: string,
       body: repository.ClassPeriodPolicyInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -1156,12 +1150,11 @@ export function createSisService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -1202,12 +1195,11 @@ export function createSisService(database: Database) {
       credential: string,
       body: repository.GradingPeriodInput & { operationId: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -1241,12 +1233,11 @@ export function createSisService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -1288,12 +1279,11 @@ export function createSisService(database: Database) {
       classId: string,
       body: repository.GradeCheckpointInput & { operationId: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -1328,12 +1318,11 @@ export function createSisService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -1379,12 +1368,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (
             principal.workspace.siteScoped ||
@@ -1415,23 +1403,18 @@ export function createSisService(database: Database) {
             },
             rows,
           );
-          if (
-            result.rows.length !== rows.length ||
-            rows.some(
-              (row) =>
-                !result.rows.some(
-                  (stored) =>
-                    stored.grade_id === row.gradeId &&
-                    stored.enrollment_id === row.enrollmentId,
-                ),
-            )
-          ) {
-            throw new ApiError(
+          requireMutationRowSet(
+            result.rows,
+            rows,
+            (stored, row) =>
+              stored.grade_id === row.gradeId &&
+              stored.enrollment_id === row.enrollmentId,
+            new ApiError(
               503,
               'unavailable',
               'Report card publication receipt unavailable.',
-            );
-          }
+            ),
+          );
           return {
             published: result.rows.map((row) => ({
               gradeId: row.grade_id,
@@ -1539,10 +1522,7 @@ export function createSisService(database: Database) {
           studentRecordId,
           requirementId,
         );
-        const row = result.rows[0];
-        if (!row) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
+        const row = requireVisibleResult(result.rows);
         return {
           studentRecordId: row.student_record_id,
           requirementId: row.requirement_id,
@@ -1563,12 +1543,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const holdId = commandId(
             principal.actorPersonId,
@@ -1600,12 +1579,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const visitId = commandId(
             principal.actorPersonId,
@@ -1635,12 +1613,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const planId = commandId(
             principal.actorPersonId,
@@ -1669,12 +1646,11 @@ export function createSisService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const caseId = commandId(
             principal.actorPersonId,
@@ -1726,14 +1702,11 @@ export function createSisService(database: Database) {
             presenceId: body.presenceId,
             collectorId: body.collectorId,
           });
-          const row = result.rows[0];
-          if (!row || row.pickup_id.toLowerCase() !== pickupId.toLowerCase()) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationRowReceipt(
+            result.rows,
+            pickupId,
+            (item) => item.pickup_id,
+          );
           return { pickupId: row.pickup_id, decision: row.decision };
         },
       );
