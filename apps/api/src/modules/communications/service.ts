@@ -1,9 +1,6 @@
 import type { Database } from '../../foundation/database.js';
 import { ApiError, requireMutationReceipt, requireMutationRowReceipt, requireVisibleResult } from '../../foundation/errors.js';
-import {
-  requireWorkspaceSelection,
-  withAttributedPrincipal,
-} from '../../foundation/context.js';
+import { withAttributedPrincipal } from '../../foundation/context.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -65,7 +62,6 @@ export function createCommunicationsService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const result = await repository.listCampaigns(
             sql,
             organizationId,
@@ -99,7 +95,6 @@ export function createCommunicationsService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const result = await repository.campaignDetail(
             sql,
             organizationId,

@@ -167,6 +167,28 @@ function architectureViolations(filePath, text) {
         `${filePath} should use withAttributedPrincipal instead of withPrincipal + requireCommandAttribution`,
       );
     }
+    if (
+      /withAttributedPrincipal\([^)]+\)[\s\S]{0,400}?requireWorkspaceSelection\(principal\)/.test(
+        text,
+      )
+    ) {
+      problems.push(
+        `${filePath} should not repeat requireWorkspaceSelection inside withAttributedPrincipal`,
+      );
+    }
+  }
+  const moduleRoutes =
+    /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?routes\.ts$/.test(filePath);
+  if (moduleRoutes && !foundation) {
+    if (
+      /requireCommandAttribution\(principal\);\s*requireWorkspaceSelection\(principal\)/.test(
+        text,
+      )
+    ) {
+      problems.push(
+        `${filePath} should use requireAttributedWorkspace instead of paired attribution checks`,
+      );
+    }
   }
   return problems;
 }

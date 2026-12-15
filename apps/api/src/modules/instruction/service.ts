@@ -892,7 +892,6 @@ export function createInstructionService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           if (
             principal.workspace.state !== 'resolved' ||
             !principal.workspace.operationIds.includes(path.operationId) ||

@@ -5,7 +5,6 @@ import {
   type RequestSelection,
   requireOperationWorkspace,
   requireTeacherWorkspace,
-  requireWorkspaceSelection,
   withAttributedPrincipal,
   requireResourceInWorkspace,
 } from '../../foundation/context.js';
@@ -230,7 +229,6 @@ export function createFileUploadService(
     assetId?: string,
   ) {
     return withAttributedPrincipal(database, credential, true, async (sql, principal) => {
-      requireWorkspaceSelection(principal);
       const scope = requireVisibleResult(
         (
           await sql.query<{
@@ -581,7 +579,6 @@ export function createFileUploadService(
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const scope = requireVisibleResult(
             (
               await sql.query<{

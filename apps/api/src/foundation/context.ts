@@ -798,7 +798,7 @@ export function withCommandAttributionBoundary<T>(
   );
 }
 
-/** Shared self-attributed command boundary. Domain permissions remain in services. */
+/** Self-attributed commands with workspace selection enforced up front. */
 export function withAttributedPrincipal<T>(
   database: Database,
   credential: string,

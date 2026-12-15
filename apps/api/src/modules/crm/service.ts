@@ -1,8 +1,4 @@
-import {
-  requireWorkspaceSelection,
-  withAttributedPrincipal,
-  withPrincipal,
-} from '../../foundation/context.js';
+import { withAttributedPrincipal } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import { ApiError, requireMutationRowReceipt } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
@@ -51,12 +47,11 @@ export function createCrmService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const result = await repository.listProspects(
             sql,
             organizationId,
