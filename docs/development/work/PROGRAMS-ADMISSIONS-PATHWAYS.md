@@ -10,12 +10,12 @@ Execute PAP-01 through PAP-15 per the execution brief. Complete P0 (PAP-01–10,
 
 ## Overlap and coordination
 
-| Active work | Disjoint delta owned by PAP |
-| ----------- | --------------------------- |
-| WS-API-RECONCILIATION | Site lifecycle WS01–WS10 bindings and reference adapter drift; PAP owns program/admission HTTP read routes, applicant/registrar UX and program journey contracts. |
-| WS-CURRICULUM-MARKETPLACE | Marketplace purchase and 0071 publication extensions; PAP consumes `publishOffering` without duplicating commerce activation. |
-| SHCU V2 / REFERENCE-ACCEPTANCE | Noncredit workshop fixtures; PAP-15 regression only unless explicitly transferred. |
-| WS-REGISTRATION / WS-ATTENDANCE | Class registration and session attendance; PAP links offers to enrollment without replacing consent or attendance slices. |
+| Active work                     | Disjoint delta owned by PAP                                                                                                                                       |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WS-API-RECONCILIATION           | Site lifecycle WS01–WS10 bindings and reference adapter drift; PAP owns program/admission HTTP read routes, applicant/registrar UX and program journey contracts. |
+| WS-CURRICULUM-MARKETPLACE       | Marketplace purchase and 0071 publication extensions; PAP consumes `publishOffering` without duplicating commerce activation.                                     |
+| SHCU V2 / REFERENCE-ACCEPTANCE  | Noncredit workshop fixtures; PAP-15 regression only unless explicitly transferred.                                                                                |
+| WS-REGISTRATION / WS-ATTENDANCE | Class registration and session attendance; PAP links offers to enrollment without replacing consent or attendance slices.                                         |
 
 Migration **0076-admission-offer-integrity** is allocated to this workstream for stale-offer enrollment integrity. Admission read routes (`listAdmissionApplications`, `listRegistrarAdmissionQueue`) activate with 0058 readback already on main. No primary migration or deployment without separate owner authorization.
 

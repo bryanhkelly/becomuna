@@ -713,7 +713,11 @@ function AdmissionQueuePanel({
       title="Admission queue"
       description="Scoped deployment applications for this operation workspace."
       actions={
-        <Button type="button" variant="secondary" onClick={() => void queue.refetch()}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => void queue.refetch()}
+        >
           Refresh queue
         </Button>
       }

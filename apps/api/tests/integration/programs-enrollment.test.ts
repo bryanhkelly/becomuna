@@ -457,7 +457,10 @@ void test(
         text(applicantReadback.data?.items[0], 'applicationId'),
         applicationId,
       );
-      assert.equal(prop(applicantReadback.data?.items[0], 'state'), 'submitted');
+      assert.equal(
+        prop(applicantReadback.data?.items[0], 'state'),
+        'submitted',
+      );
       await signIn('staff-a');
       const registrarQueue = await client.GET(
         '/api/v1/operations/{operationId}/applications',
