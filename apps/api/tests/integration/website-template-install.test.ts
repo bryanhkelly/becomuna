@@ -258,8 +258,16 @@ void test(
       assert.ok(replay.data?.installed.every((row) => row.replayed));
       const listed = await client.GET('/api/v1/website-templates');
       assert.equal(listed.response.status, 200);
-      assert.equal(listed.data?.length, 2);
-      assert.ok(listed.data?.some((row) => row.code === 'editorial-study'));
+      const codes = (listed.data ?? []).map((row) => row.code);
+      assert.ok(codes.includes('editorial-study'));
+      assert.ok(codes.includes('compact-study'));
+      const editorial = listed.data?.find(
+        (row) => row.code === 'editorial-study',
+      );
+      assert.equal(
+        (editorial?.contract as { kind?: string } | undefined)?.kind,
+        'becomuna-website-pack/v1',
+      );
     } finally {
       rmSync(directory, { recursive: true, force: true });
       await app.close();
