@@ -13,7 +13,10 @@ import { createApp } from '../../src/app.js';
 import { createDatabase } from '../../src/foundation/database.js';
 import { withPrincipal } from '../../src/foundation/context.js';
 import { resolvePrivateLaunchSource } from '../../src/modules/launch/intelligence-source.js';
-import { prepareLaunchIntelligenceTask, validateLaunchIntelligenceOutput } from '../../src/modules/launch/intelligence-task.js';
+import {
+  prepareLaunchIntelligenceTask,
+  validateLaunchIntelligenceOutput,
+} from '../../src/modules/launch/intelligence-task.js';
 import { submitProposal } from '../../src/modules/launch/workspace-repository.js';
 import { loadConfig } from '../../src/config.js';
 
@@ -697,51 +700,64 @@ void test(
           },
         );
         const task = prepareLaunchIntelligenceTask(projection.context);
-        const validated = validateLaunchIntelligenceOutput(task, JSON.stringify({
-          schema: 'launch-intelligence-proposal/v1',
-          taskDigest: task.taskDigest,
-          changes: {
-            set: {
-              'message.core': {
-                state: 'known',
-                basis: 'source',
-                value: sourceText,
-                evidence: [{ inputId: sourceId, start: 0, end: sourceText.length }],
+        const validated = validateLaunchIntelligenceOutput(
+          task,
+          JSON.stringify({
+            schema: 'launch-intelligence-proposal/v1',
+            taskDigest: task.taskDigest,
+            changes: {
+              set: {
+                'message.core': {
+                  state: 'known',
+                  basis: 'source',
+                  value: sourceText,
+                  evidence: [
+                    { inputId: sourceId, start: 0, end: sourceText.length },
+                  ],
+                },
               },
+              clear: [],
             },
-            clear: [],
-          },
-          findings: [],
-        }));
+            findings: [],
+          }),
+        );
         assert.equal(validated.kind, 'proposal');
         if (validated.kind !== 'proposal') throw new Error('Proposal required');
-        const submitFixture = () => withPrincipal(
-          application,
-          staffCredential,
-          false,
-          (sql, principal) => submitProposal(
-            sql,
-            { ...outreach, sessionId: principal.sessionId, digest: principal.digest },
-            outreach.workstream,
-            {
-              id: assistantId,
-              baseBriefRevision: 0,
-              origin: 'assistant',
-              changes: validated.changes,
-              findings: validated.findings,
-              generator: {
-                provider: 'fixture',
-                model: 'deterministic',
-                task: 'launch.proposal/v1',
-                inputDigest: task.taskDigest,
-              },
-            },
-          ),
-          ORGANIZATION,
-        );
+        const submitFixture = () =>
+          withPrincipal(
+            application,
+            staffCredential,
+            false,
+            (sql, principal) =>
+              submitProposal(
+                sql,
+                {
+                  ...outreach,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                outreach.workstream,
+                {
+                  id: assistantId,
+                  baseBriefRevision: 0,
+                  origin: 'assistant',
+                  changes: validated.changes,
+                  findings: validated.findings,
+                  generator: {
+                    provider: 'fixture',
+                    model: 'deterministic',
+                    task: 'launch.proposal/v1',
+                    inputDigest: task.taskDigest,
+                  },
+                },
+              ),
+            ORGANIZATION,
+          );
         await submitFixture();
         await submitFixture();
-        const before = await resumed.GET(stream, { params: { path: outreach } });
+        const before = await resumed.GET(stream, {
+          params: { path: outreach },
+        });
         assert.equal(before.data?.briefRevision, 0);
         const proposals = await resumed.GET(`${stream}/proposals`, {
           params: { path: outreach },
@@ -749,10 +765,13 @@ void test(
         assert.equal(proposals.data?.items.length, 1);
         assert.equal(proposals.data.items[0]?.origin, 'assistant');
         assert.deepEqual(proposals.data.items[0]?.changes, validated.changes);
-        const accepted = await resumed.POST(`${stream}/proposals/{proposalId}/decision`, {
-          params: { path: { ...outreach, proposalId: assistantId } },
-          body: { decision: 'applied', expectedRevision: 0 },
-        });
+        const accepted = await resumed.POST(
+          `${stream}/proposals/{proposalId}/decision`,
+          {
+            params: { path: { ...outreach, proposalId: assistantId } },
+            body: { decision: 'applied', expectedRevision: 0 },
+          },
+        );
         assert.equal(accepted.response.status, 200);
         assert.equal(accepted.data?.appliedBriefRevision, 1);
         await submitFixture();
@@ -760,13 +779,19 @@ void test(
         api = await startApi();
         resumed = await signIn('staff-a');
         const saved = await resumed.GET(stream, { params: { path: outreach } });
-        assert.deepEqual(saved.data?.fields['message.core'], validated.changes.set['message.core']);
+        assert.deepEqual(
+          saved.data?.fields['message.core'],
+          validated.changes.set['message.core'],
+        );
         const proposalsAfter = await resumed.GET(`${stream}/proposals`, {
           params: { path: outreach },
         });
         assert.equal(proposalsAfter.data?.items.length, 1);
         assert.equal(proposalsAfter.data.items[0]?.state, 'applied');
-        assert.equal(psql(DATABASE, 'SELECT count(*) FROM website_publications'), '0');
+        assert.equal(
+          psql(DATABASE, 'SELECT count(*) FROM website_publications'),
+          '0',
+        );
       } finally {
         await application.close();
       }

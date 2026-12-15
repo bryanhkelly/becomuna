@@ -1,13 +1,19 @@
 import { z } from 'zod';
 import { semanticDigest, sha256 } from './foundation/semantic-identity.js';
-import { requireRights, rightsSchema } from './modules/content-intelligence/knowledge.js';
+import {
+  requireRights,
+  rightsSchema,
+} from './modules/content-intelligence/knowledge.js';
 import { defineAiJob } from './modules/ai/job-registry.js';
 import {
   prepareLaunchIntelligenceTask,
   validateLaunchIntelligenceOutput,
   type LaunchIntelligenceContext,
 } from './modules/launch/intelligence-task.js';
-import { workstreamKeys, type BriefField } from './modules/launch/workspace-contracts.js';
+import {
+  workstreamKeys,
+  type BriefField,
+} from './modules/launch/workspace-contracts.js';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const inputSchema = z.strictObject({
@@ -38,18 +44,28 @@ const domainSchema = z.strictObject({
     launchId: z.uuid(),
     workstream: z.enum(workstreamKeys),
     baseBriefRevision: z.number().int().nonnegative(),
-    fields: z.record(z.string(), z.custom<BriefField>((value) => {
-      if (typeof value !== 'object' || value === null) return false;
-      const state = (value as { state?: unknown }).state;
-      return state === 'known' || state === 'unknown' || state === 'conflicted';
-    })),
+    fields: z.record(
+      z.string(),
+      z.custom<BriefField>((value) => {
+        if (typeof value !== 'object' || value === null) return false;
+        const state = (value as { state?: unknown }).state;
+        return (
+          state === 'known' || state === 'unknown' || state === 'conflicted'
+        );
+      }),
+    ),
     decidedPaths: z.array(z.string()).max(60),
     intent: z.string().min(1).max(4000),
-    passages: z.array(z.strictObject({
-      inputId: z.uuid(),
-      start: z.number().int().nonnegative(),
-      text: z.string().min(1).max(12000),
-    })).min(1).max(20),
+    passages: z
+      .array(
+        z.strictObject({
+          inputId: z.uuid(),
+          start: z.number().int().nonnegative(),
+          text: z.string().min(1).max(12000),
+        }),
+      )
+      .min(1)
+      .max(20),
   }),
 });
 
@@ -120,7 +136,9 @@ export const launchIntelligenceJob = defineAiJob({
       if (
         passage.inputId !== domain.source.inputId ||
         passage.start + [...passage.text].length > characters.length ||
-        characters.slice(passage.start, passage.start + [...passage.text].length).join('') !== passage.text
+        characters
+          .slice(passage.start, passage.start + [...passage.text].length)
+          .join('') !== passage.text
       ) {
         throw new Error('Launch source passage mismatch');
       }

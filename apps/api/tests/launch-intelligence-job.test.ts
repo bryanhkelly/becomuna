@@ -75,11 +75,19 @@ function fixture(workstream: LaunchIntelligenceContext['workstream']) {
     },
     domain,
   };
-  return { context, domain, authority, input: launchIntelligenceSubmission(context) };
+  return {
+    context,
+    domain,
+    authority,
+    input: launchIntelligenceSubmission(context),
+  };
 }
 
 void test('canonical registry prepares one evidence-bound task for website and programs', async () => {
-  const definition = createCanonicalAiJobRegistry().resolve('launch.proposal', 'v1');
+  const definition = createCanonicalAiJobRegistry().resolve(
+    'launch.proposal',
+    'v1',
+  );
   for (const workstream of ['website_brand', 'programs_curriculum'] as const) {
     const { input, authority } = fixture(workstream);
     const job = await definition.prepare(definition.parseInput(input), {
@@ -87,34 +95,91 @@ void test('canonical registry prepares one evidence-bound task for website and p
       destination,
     });
     assert.equal(job.requestDigest, input.taskDigest);
-    const path = workstream === 'website_brand' ? 'institution.name' : 'program.title';
-    const value = workstream === 'website_brand' ? 'Harbor Institute' : 'bookkeeping';
+    const path =
+      workstream === 'website_brand' ? 'institution.name' : 'program.title';
+    const value =
+      workstream === 'website_brand' ? 'Harbor Institute' : 'bookkeeping';
     const start = workstream === 'website_brand' ? 2 : 26;
-    const result = await job.validate(JSON.stringify({
-      schema: 'launch-intelligence-proposal/v1',
-      taskDigest: input.taskDigest,
-      changes: { set: { [path]: { state: 'known', basis: 'source', value, evidence: [{ inputId: source, start, end: start + value.length }] } }, clear: [] },
-      findings: [],
-    }));
+    const result = await job.validate(
+      JSON.stringify({
+        schema: 'launch-intelligence-proposal/v1',
+        taskDigest: input.taskDigest,
+        changes: {
+          set: {
+            [path]: {
+              state: 'known',
+              basis: 'source',
+              value,
+              evidence: [{ inputId: source, start, end: start + value.length }],
+            },
+          },
+          clear: [],
+        },
+        findings: [],
+      }),
+    );
     assert.equal((result as { kind: string }).kind, 'proposal');
   }
 });
 
 void test('launch job rejects changed scope, source, rights and snapshot before execution', async () => {
-  const definition = createCanonicalAiJobRegistry().resolve('launch.proposal', 'v1');
+  const definition = createCanonicalAiJobRegistry().resolve(
+    'launch.proposal',
+    'v1',
+  );
   const { input, authority, domain } = fixture('website_brand');
   const parsed = definition.parseInput(input);
   const altered = [
     { ...authority, organizationId: actor },
-    { ...authority, domain: { ...domain, source: { ...domain.source, text: 'changed' } } },
-    { ...authority, domain: { ...domain, source: { ...domain.source, grant: { ...domain.source.grant, status: 'revoked' } } } },
-    { ...authority, domain: { ...domain, context: { ...domain.context, baseBriefRevision: 2 } } },
-    { ...authority, domain: { ...domain, context: { ...domain.context, passages: [{ inputId: source, start: 1, text }] } } },
-    { ...authority, domain: { ...domain, context: { ...domain.context, intent: 'different request' } } },
+    {
+      ...authority,
+      domain: { ...domain, source: { ...domain.source, text: 'changed' } },
+    },
+    {
+      ...authority,
+      domain: {
+        ...domain,
+        source: {
+          ...domain.source,
+          grant: { ...domain.source.grant, status: 'revoked' },
+        },
+      },
+    },
+    {
+      ...authority,
+      domain: {
+        ...domain,
+        context: { ...domain.context, baseBriefRevision: 2 },
+      },
+    },
+    {
+      ...authority,
+      domain: {
+        ...domain,
+        context: {
+          ...domain.context,
+          passages: [{ inputId: source, start: 1, text }],
+        },
+      },
+    },
+    {
+      ...authority,
+      domain: {
+        ...domain,
+        context: { ...domain.context, intent: 'different request' },
+      },
+    },
   ];
   for (const candidate of altered) {
-    await assert.rejects(async () => definition.prepare(parsed, { authority: candidate, destination }));
+    await assert.rejects(async () =>
+      definition.prepare(parsed, { authority: candidate, destination }),
+    );
   }
-  await assert.rejects(async () => definition.prepare(parsed, { authority, destination: 'https://other.example' }));
+  await assert.rejects(async () =>
+    definition.prepare(parsed, {
+      authority,
+      destination: 'https://other.example',
+    }),
+  );
   assert.throws(() => definition.parseInput({ ...input, passages: [] }));
 });

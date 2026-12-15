@@ -19,7 +19,11 @@ export interface LaunchSourceSelection {
 }
 
 function invalidSource(): never {
-  throw new ApiError(422, 'invalid_precondition', 'The source is not available for this launch workstream.');
+  throw new ApiError(
+    422,
+    'invalid_precondition',
+    'The source is not available for this launch workstream.',
+  );
 }
 
 /** Private retained text only. A stored rights basis is NOT an egress grant. */
@@ -33,8 +37,15 @@ export function projectLaunchSource(
     selection: LaunchSourceSelection;
   },
 ) {
-  if (stream.key !== scope.workstream || stream.brief_revision !== request.expectedBriefRevision) {
-    throw new ApiError(409, 'conflict_revision', 'The brief changed. Refresh before requesting assistance.');
+  if (
+    stream.key !== scope.workstream ||
+    stream.brief_revision !== request.expectedBriefRevision
+  ) {
+    throw new ApiError(
+      409,
+      'conflict_revision',
+      'The brief changed. Refresh before requesting assistance.',
+    );
   }
   const { selection } = request;
   if (
@@ -66,11 +77,13 @@ export function projectLaunchSource(
     fields: stream.fields,
     decidedPaths: stream.decided_paths,
     intent: request.intent,
-    passages: [{
-      inputId: source.id,
-      start: selection.start,
-      text: characters.slice(selection.start, selection.end).join(''),
-    }],
+    passages: [
+      {
+        inputId: source.id,
+        start: selection.start,
+        text: characters.slice(selection.start, selection.end).join(''),
+      },
+    ],
   };
   return {
     context,
@@ -98,14 +111,28 @@ export function resolvePrivateLaunchSource(
     selection: LaunchSourceSelection;
   },
 ) {
-  return withPrincipal(database, credential, true, async (sql, principal) => {
-    requireLaunchScope(principal, scope);
-    const stream = requireVisibleResult(
-      (await readWorkspace(sql, scope)).rows.filter((row) => row.key === scope.workstream),
-    );
-    const source = requireVisibleResult(
-      (await listInputs(sql, scope, request.selection.inputId, { limit: 1, after: null })).rows,
-    );
-    return projectLaunchSource(stream, source, scope, request);
-  }, scope.organizationId, 'serializable');
+  return withPrincipal(
+    database,
+    credential,
+    true,
+    async (sql, principal) => {
+      requireLaunchScope(principal, scope);
+      const stream = requireVisibleResult(
+        (await readWorkspace(sql, scope)).rows.filter(
+          (row) => row.key === scope.workstream,
+        ),
+      );
+      const source = requireVisibleResult(
+        (
+          await listInputs(sql, scope, request.selection.inputId, {
+            limit: 1,
+            after: null,
+          })
+        ).rows,
+      );
+      return projectLaunchSource(stream, source, scope, request);
+    },
+    scope.organizationId,
+    'serializable',
+  );
 }

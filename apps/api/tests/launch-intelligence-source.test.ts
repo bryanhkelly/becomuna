@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sha256 } from '../src/foundation/semantic-identity.js';
 import { projectLaunchSource } from '../src/modules/launch/intelligence-source.js';
-import type { InputRow, WorkstreamRow } from '../src/modules/launch/workspace-repository.js';
+import type {
+  InputRow,
+  WorkstreamRow,
+} from '../src/modules/launch/workspace-repository.js';
 import type { StreamTarget } from '../src/modules/launch/workspace-service.js';
 
 const scope: StreamTarget = {
@@ -22,7 +25,13 @@ const stream: WorkstreamRow = {
   brief_revision: 2,
   blocker: null,
   updated_at: now,
-  fields: { 'institution.name': { state: 'known', basis: 'user_confirmed', value: 'Harbor Institute' } },
+  fields: {
+    'institution.name': {
+      state: 'known',
+      basis: 'user_confirmed',
+      value: 'Harbor Institute',
+    },
+  },
   decided_paths: ['institution.name'],
   open_proposals: 0,
 };
@@ -56,7 +65,15 @@ void test('projects exact retained Unicode passage and current protected brief',
   assert.equal(result.context.baseBriefRevision, 2);
   assert.equal(result.source.digest, sha256(content));
   assert.ok(!('authority' in result));
-  assert.deepEqual(projectLaunchSource(stream, { ...source, workstream: null }, scope, request), result);
+  assert.deepEqual(
+    projectLaunchSource(
+      stream,
+      { ...source, workstream: null },
+      scope,
+      request,
+    ),
+    result,
+  );
 });
 
 void test('refuses redacted, unrelated, unresolved or untrusted source data', () => {
@@ -70,8 +87,26 @@ void test('refuses redacted, unrelated, unresolved or untrusted source data', ()
     { kind: 'url' },
     { id: 'another-source' },
   ]) {
-    assert.throws(() => projectLaunchSource(stream, { ...source, ...change }, scope, request), { statusCode: 422 });
+    assert.throws(
+      () =>
+        projectLaunchSource(stream, { ...source, ...change }, scope, request),
+      { statusCode: 422 },
+    );
   }
-  assert.throws(() => projectLaunchSource(stream, source, scope, { ...request, expectedBriefRevision: 1 }), { statusCode: 409 });
-  assert.throws(() => projectLaunchSource(stream, source, scope, { ...request, selection: { ...request.selection, end: 19 } }), { statusCode: 422 });
+  assert.throws(
+    () =>
+      projectLaunchSource(stream, source, scope, {
+        ...request,
+        expectedBriefRevision: 1,
+      }),
+    { statusCode: 409 },
+  );
+  assert.throws(
+    () =>
+      projectLaunchSource(stream, source, scope, {
+        ...request,
+        selection: { ...request.selection, end: 19 },
+      }),
+    { statusCode: 422 },
+  );
 });
