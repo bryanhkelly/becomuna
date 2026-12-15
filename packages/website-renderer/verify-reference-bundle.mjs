@@ -100,24 +100,38 @@ export function verifyReferenceBundle(root, manifestPath, approvedDigest) {
     throw new Error('Reference inventory digest mismatch');
   }
   const found = new Set();
+  const directories = new Set();
+  for (const path of expected) {
+    const parts = path.split('/');
+    for (let i = 1; i < parts.length; i += 1) {
+      directories.add(parts.slice(0, i).join('/'));
+    }
+  }
   function walk(directory, prefix = '') {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = prefix + entry.name;
-      if (entry.isDirectory()) walk(join(directory, entry.name), path + '/');
-      else {
+      if (entry.isDirectory()) {
+        if (!directories.has(path))
+          throw new Error('Unexpected reference directory: ' + path);
+        walk(join(directory, entry.name), path + '/');
+      } else {
         regularFile(root, path);
-        if (!expected.has(path)) throw new Error('Unexpected reference file: ' + path);
+        if (!expected.has(path))
+          throw new Error('Unexpected reference file: ' + path);
         found.add(path);
       }
     }
   }
   walk(root);
-  if (found.size !== expected.size) throw new Error('Reference inventory incomplete');
+  if (found.size !== expected.size)
+    throw new Error('Reference inventory incomplete');
   const contractPath = 'contracts/reference-contract.json';
   if (!expected.has(contractPath) || !expected.has('registry/manifest.json')) {
     throw new Error('Reference contract or registry missing');
   }
-  const contract = JSON.parse(readFileSync(regularFile(root, contractPath), 'utf8'));
+  const contract = JSON.parse(
+    readFileSync(regularFile(root, contractPath), 'utf8'),
+  );
   const registry = JSON.parse(
     readFileSync(regularFile(root, 'registry/manifest.json'), 'utf8'),
   );
@@ -138,10 +152,15 @@ export function verifyReferenceBundle(root, manifestPath, approvedDigest) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
   const [, , root, manifestPath, approvedDigest] = process.argv;
   if (!root || !manifestPath || !approvedDigest) {
-    throw new Error('Usage: node verify-reference-bundle.mjs ROOT MANIFEST_PATH APPROVED_SHA256');
+    throw new Error(
+      'Usage: node verify-reference-bundle.mjs ROOT MANIFEST_PATH APPROVED_SHA256',
+    );
   }
   const result = verifyReferenceBundle(root, manifestPath, approvedDigest);
   process.stdout.write(

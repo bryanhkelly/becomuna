@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -36,7 +43,9 @@ function fixture(run) {
       inventory,
       inventoryDigest: digest(JSON.stringify(inventory)),
       rendererDigest: digest(
-        JSON.stringify(inventory.filter((item) => item.path.startsWith('reference/'))),
+        JSON.stringify(
+          inventory.filter((item) => item.path.startsWith('reference/')),
+        ),
       ),
     };
     mkdirSync(dirname(join(root, manifestPath)), { recursive: true });
@@ -54,9 +63,15 @@ test('consumer validates a pinned isolated reference release without installing 
     assert.equal(result.manifest.version, 'reference-1.6.0');
     assert.equal(result.manifestSha256, pin);
     assert.equal(result.rendererEntry, join(root, 'reference/render.mjs'));
-    assert.throws(() => verifyReferenceBundle(root, path, 'a'.repeat(64)), /digest mismatch/);
+    assert.throws(
+      () => verifyReferenceBundle(root, path, 'a'.repeat(64)),
+      /digest mismatch/,
+    );
     writeFileSync(join(root, 'reference/render.mjs'), 'tampered');
-    assert.throws(() => verifyReferenceBundle(root, path, pin), /file digest mismatch/);
+    assert.throws(
+      () => verifyReferenceBundle(root, path, pin),
+      /file digest mismatch/,
+    );
   });
 });
 
@@ -64,7 +79,10 @@ test('consumer rejects unmanifested executable files and symlinks', () => {
   fixture((root, path, pin) => {
     const extra = join(root, 'reference/extra.mjs');
     writeFileSync(extra, 'export const extra = true;');
-    assert.throws(() => verifyReferenceBundle(root, path, pin), /Unexpected reference file/);
+    assert.throws(
+      () => verifyReferenceBundle(root, path, pin),
+      /Unexpected reference file/,
+    );
     rmSync(extra);
     const original = join(root, 'reference/render.mjs');
     rmSync(original);

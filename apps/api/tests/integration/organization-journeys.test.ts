@@ -436,7 +436,11 @@ void test(
           body,
           headers: { 'Idempotency-Key': organizationId },
         });
-        assert.equal(created.response.status, 201, JSON.stringify(created.error));
+        assert.equal(
+          created.response.status,
+          201,
+          JSON.stringify(created.error),
+        );
         const replay = await client.POST('/api/v1/organizations', {
           body,
           headers: { 'Idempotency-Key': organizationId },
@@ -450,10 +454,18 @@ void test(
           '/api/v1/organizations/{organizationId}/operations',
           {
             params: { path: { organizationId } },
-            body: { id: operationId, name: 'Community education', kind: 'community_learning' },
+            body: {
+              id: operationId,
+              name: 'Community education',
+              kind: 'community_learning',
+            },
           },
         );
-        assert.equal(operation.response.status, 201, JSON.stringify(operation.error));
+        assert.equal(
+          operation.response.status,
+          201,
+          JSON.stringify(operation.error),
+        );
         const site = await client.POST(
           '/api/v1/organizations/{organizationId}/sites',
           {
