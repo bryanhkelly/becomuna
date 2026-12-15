@@ -68,18 +68,15 @@
     },
     {
       "id": "WS-LAUNCH-STUDIO",
-      "status": "blocked",
-      "title": "Integrate Launch Studio website authoring, preview and publication",
-      "dependsOn": [
-        "WS-LAUNCH-FOUNDATION",
-        "WS-WEBSITE-RENDERER",
-        "WS-TEMPLATE-INSTALL"
-      ],
-      "pullRequests": [114],
+      "status": "in_progress",
+      "title": "End-to-end Launch Studio recovery, integration and completion",
+      "dependsOn": ["WS-LAUNCH-FOUNDATION"],
+      "pullRequests": [114, 163, 164, 165],
       "spec": "work/LAUNCH-STUDIO.md",
-      "blocker": "Website-dependent implementation remains paused at draft PR #114 pending accepted renderer, approved portfolio and installed template artifact, foundation acceptance, and explicit owner dispatch for website scope. Intelligence integration is separately gated; independent Foundation and Intelligence assignments may proceed.",
+      "owner": "WS-LAUNCH-STUDIO integration owner (Cursor dispatch 2026-12-15)",
       "intake": "intake/launch-studio/README.md",
-      "note": "PR #113 was intake introduction, not implementation evidence. Draft #114 remains paused; existing website gate unchanged."
+      "note": "Revision 5 owner dispatch active on main. M1: consolidate #163/#164; follow MILESTONES for renderer, manual website, intelligence and parity. #114 remains source evidence only. Live provider, production publication and independent acceptance remain separately gated.",
+      "evidence": "log/2026-12/2026-12-15-launch-studio-revision5-dispatch.md"
     },
     {
       "id": "WS-WEBSITE-RENDERER",
