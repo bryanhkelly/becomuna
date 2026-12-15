@@ -343,6 +343,36 @@ const participantCollection = {
   },
 } as const;
 
+const sessionActivityPlanSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['occurrenceId', 'items'],
+  properties: {
+    occurrenceId: uuidSchema,
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'sessionActivityId',
+          'activityId',
+          'title',
+          'kind',
+          'position',
+        ],
+        properties: {
+          sessionActivityId: uuidSchema,
+          activityId: uuidSchema,
+          title: { type: 'string' },
+          kind: { type: 'string' },
+          position: { type: 'integer', minimum: 1 },
+        },
+      },
+    },
+  },
+} as const;
+
 const facilitatedSessionCollection = {
   ...collection,
   properties: {
@@ -1938,6 +1968,118 @@ export function registerInstructionDeliveryRoutes(
         bearerCredential(request.headers.authorization),
         occurrenceId,
         request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/class-sessions/:occurrenceId/activity-plan',
+    {
+      schema: {
+        operationId: 'getSessionActivityPlan',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        response: {
+          200: sessionActivityPlanSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      return service.sessionActivityPlan(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/class-sessions/:occurrenceId/activity-plan',
+    {
+      schema: {
+        operationId: 'setSessionActivityPlan',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['activityIds'],
+          properties: {
+            activityIds: {
+              type: 'array',
+              minItems: 1,
+              items: uuidSchema,
+            },
+          },
+        },
+        response: {
+          200: sessionActivityPlanSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      const body = request.body as { activityIds: string[] };
+      return service.setSessionActivityPlan(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
+        body.activityIds,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-sessions/:occurrenceId/activity-plan/sync',
+    {
+      schema: {
+        operationId: 'syncSessionActivityPlan',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        response: {
+          200: sessionActivityPlanSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      return service.syncSessionActivityPlan(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
       );
     },
   );

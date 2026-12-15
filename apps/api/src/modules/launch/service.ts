@@ -1,10 +1,10 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
   requireResourceInWorkspace,
+  withAttributedPrincipal,
   withOrganizationCommand,
   withOrganizationLevelPrincipal,
-  withPrincipal,
+  withSessionSql,
   type Principal,
 } from '../../foundation/context.js';
 import {
@@ -35,7 +35,6 @@ import {
 } from './website-authoring.js';
 
 export function requireLaunchScope(principal: Principal, scope: LaunchScope) {
-  requireCommandAttribution(principal);
   requireResourceInWorkspace(principal, {
     organization_id: scope.organizationId,
     operation_id: scope.operationId,
@@ -93,7 +92,7 @@ export function createLaunchService(
       scope: LaunchScope,
       idempotencyKey: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -124,7 +123,7 @@ export function createLaunchService(
       launchId: string,
       body: { title: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -158,7 +157,7 @@ export function createLaunchService(
       taskId: string,
       body: { prerequisiteId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -197,7 +196,7 @@ export function createLaunchService(
       launchId: string,
       taskId: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -224,7 +223,7 @@ export function createLaunchService(
       taskId: string,
       body: { assigneeId: string | null; expectedAssigneeId: string | null },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -299,7 +298,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -335,7 +334,7 @@ export function createLaunchService(
       );
     },
     launchReadiness(credential: string, scope: LaunchScope, launchId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -361,7 +360,7 @@ export function createLaunchService(
       versionId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -396,7 +395,7 @@ export function createLaunchService(
       launchId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -420,7 +419,7 @@ export function createLaunchService(
       launchId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -450,7 +449,7 @@ export function createLaunchService(
       );
     },
     launchOverview(credential: string, scope: LaunchScope, launchId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -480,7 +479,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -519,7 +518,7 @@ export function createLaunchService(
       );
     },
     listWebsiteTemplates(credential: string) {
-      return withPrincipal(database, credential, true, async (sql) =>
+      return withSessionSql(database, credential, true, async (sql) =>
         (await repository.listWebsiteTemplates(sql)).rows.map((row) => ({
           id: row.id,
           code: row.code,
@@ -534,7 +533,7 @@ export function createLaunchService(
       scope: LaunchScope,
       body: { name: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -571,7 +570,7 @@ export function createLaunchService(
       websiteId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -614,7 +613,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -655,7 +654,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -749,7 +748,7 @@ export function createLaunchService(
       revisionId: string,
       body: { expiresAt: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -798,7 +797,7 @@ export function createLaunchService(
       websiteId: string,
       grantId: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -833,7 +832,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -909,7 +908,7 @@ export function createLaunchService(
       revisionId: string,
       body: { evidenceId: string | null; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -951,7 +950,7 @@ export function createLaunchService(
       revisionId: string,
       body: { idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -986,7 +985,7 @@ export function createLaunchService(
       );
     },
     withdrawWebsite(credential: string, scope: LaunchScope, websiteId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1015,7 +1014,7 @@ export function createLaunchService(
       websiteId: string,
       body: { hostname: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1056,7 +1055,7 @@ export function createLaunchService(
       websiteId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
@@ -1252,7 +1251,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1293,7 +1292,7 @@ export function createLaunchService(
       websiteId: string,
       linkId: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1339,7 +1338,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1390,7 +1389,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1424,7 +1423,7 @@ export function createLaunchService(
       scope: LaunchScope,
       applicationId: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1461,7 +1460,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1506,7 +1505,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1551,7 +1550,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1597,7 +1596,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1640,7 +1639,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1685,7 +1684,7 @@ export function createLaunchService(
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,

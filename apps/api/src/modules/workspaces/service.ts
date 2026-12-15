@@ -1,7 +1,7 @@
 import {
   type SessionPrincipal,
   requireOperationWorkspace,
-  withPrincipal,
+  withSessionPrincipal,
   withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
@@ -91,7 +91,7 @@ export function createWorkspaceService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -131,7 +131,7 @@ export function createWorkspaceService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -170,7 +170,7 @@ export function createWorkspaceService(database: Database) {
     ) {
       validatePersonalCalendarRange(query.startsAt, query.endsAt);
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -209,7 +209,7 @@ export function createWorkspaceService(database: Database) {
       );
     },
     personalCalendarEvent(credential: string, eventId: string) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -233,7 +233,7 @@ export function createWorkspaceService(database: Database) {
       },
     ) {
       validatePersonalCalendarEvent(body.startsAt, body.endsAt);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -255,7 +255,7 @@ export function createWorkspaceService(database: Database) {
       eventId: string,
       response: 'accepted' | 'declined' | 'tentative',
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -318,7 +318,7 @@ export function createWorkspaceService(database: Database) {
       );
     },
     highlights(credential: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.dashboardHighlights(sql);
         return {
           items: rows.rows.map((row) => ({

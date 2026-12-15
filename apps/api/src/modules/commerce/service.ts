@@ -2,7 +2,7 @@ import type { Database } from '../../foundation/database.js';
 import {
   withAttributedPrincipal,
   withManageOrganizationCommand,
-  withPrincipal,
+  withSessionSql,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { ApiError, requireMutationResult, requireVisibleResult } from '../../foundation/errors.js';
@@ -402,7 +402,7 @@ export function createCommerceService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.myEntitlements(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.entitlement_id);
         return {
@@ -419,7 +419,7 @@ export function createCommerceService(database: Database) {
       });
     },
     benefitBalance(credential: string, benefitId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const result = await repository.myBenefitBalance(sql, benefitId);
         const row = requireVisibleResult(result.rows)
         return {
@@ -435,7 +435,7 @@ export function createCommerceService(database: Database) {
     },
     invoices(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.myInvoices(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
@@ -454,7 +454,7 @@ export function createCommerceService(database: Database) {
       });
     },
     async invoice(credential: string, invoiceId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.invoiceDetail(sql, invoiceId);
         const first = rows.rows[0];
         if (!first) {

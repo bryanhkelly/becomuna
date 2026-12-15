@@ -3,7 +3,7 @@ import {
   requireOperationWorkspace,
   withCommandAttributionBoundary,
   withAttributedPrincipal,
-  withPrincipal,
+  withSessionSql,
   type Principal,
 } from '../../foundation/context.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
@@ -38,7 +38,7 @@ export function createProgramsService(database: Database) {
   return {
     programs(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.programs(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (item) => item.id);
         return {
@@ -54,7 +54,7 @@ export function createProgramsService(database: Database) {
     },
     offerings(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.offerings(sql, fetchLimit, after);
         const page = pageOf(
           rows.rows,
@@ -81,7 +81,7 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.deployments(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (item) => item.id);
         return {
@@ -97,7 +97,7 @@ export function createProgramsService(database: Database) {
       });
     },
     deployment(credential: string, deploymentId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const detail = (await repository.deployment(sql, deploymentId)).rows[0];
         if (!detail) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -128,7 +128,7 @@ export function createProgramsService(database: Database) {
       });
     },
     registration(credential: string, classId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const item = (await repository.registration(sql, classId)).rows[0];
         if (!item) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -156,7 +156,7 @@ export function createProgramsService(database: Database) {
       classId: string,
       personId: string,
     ) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const item = requireVisibleResult(
           (await repository.registrationReadback(sql, classId, personId)).rows,
         );
@@ -174,7 +174,7 @@ export function createProgramsService(database: Database) {
       });
     },
     curriculum(credential: string, classId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const item = (await repository.curriculum(sql, classId)).rows[0];
         if (!item) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -192,7 +192,7 @@ export function createProgramsService(database: Database) {
     },
     placements(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.placements(sql, fetchLimit, after);
         const page = pageOf(
           rows.rows,
@@ -218,7 +218,7 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.classEnrollmentLifecycle(
           sql,
           classEnrollmentId,
@@ -250,7 +250,7 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.programEnrollmentLifecycle(
           sql,
           enrollmentId,
@@ -281,7 +281,7 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.learningRequirements(
           sql,
           offeringVersionId,
@@ -349,7 +349,7 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.learnerRequirementAssignments(
           sql,
           enrollmentId,
@@ -927,7 +927,7 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.admissionApplicationReviewItems(
           sql,
           applicationId,
@@ -1009,7 +1009,7 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.admissionOfferConditions(
           sql,
           offerId,
@@ -1787,7 +1787,7 @@ export function createProgramsService(database: Database) {
       });
     },
     listTracks(credential: string, classId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const result = await repository.listTracks(sql, classId);
         return {
           items: result.rows.map((item) => ({

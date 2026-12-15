@@ -35,6 +35,39 @@ function specifierText(node) {
   return node.moduleSpecifier.text;
 }
 
+function contextImportPath(specifier) {
+  return (
+    specifier.endsWith('/foundation/context.js') ||
+    specifier.endsWith('/foundation/context') ||
+    specifier === '../../foundation/context.js' ||
+    specifier === '../foundation/context.js' ||
+    specifier === '../src/foundation/context.js' ||
+    specifier === '../../src/foundation/context.js'
+  );
+}
+
+function namedImportsFromContext(filePath, text) {
+  const source = createSourceFile(filePath, text);
+  const names = [];
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) && node.importClause?.namedBindings) {
+      const specifier = specifierText(node);
+      if (!specifier || !contextImportPath(specifier)) {
+        ts.forEachChild(node, visit);
+        return;
+      }
+      if (ts.isNamedImports(node.importClause.namedBindings)) {
+        for (const element of node.importClause.namedBindings.elements) {
+          names.push(element.name.text);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return names;
+}
+
 function importSpecifiers(filePath, text) {
   const source = createSourceFile(filePath, text);
   const specifiers = [];
@@ -184,26 +217,28 @@ function isModuleServiceFile(filePath) {
   );
 }
 
+const SESSION_PRINCIPAL_REDUNDANT = [
+  {
+    helper: 'requireCommandAttribution',
+    message:
+      'should use withAttributedPrincipal instead of withSessionPrincipal + requireCommandAttribution',
+  },
+  {
+    helper: 'requireWorkspaceSelection',
+    message:
+      'should use withWorkspacePrincipal or withAttributedPrincipal instead of withSessionPrincipal + requireWorkspaceSelection',
+  },
+  {
+    helper: 'requireAttributedWorkspace',
+    message:
+      'should use withAttributedPrincipal instead of withSessionPrincipal + requireAttributedWorkspace',
+  },
+];
+
 const PRINCIPAL_BOUNDARY_RULES = [
   {
-    wrapper: 'withPrincipal',
-    redundant: [
-      {
-        helper: 'requireCommandAttribution',
-        message:
-          'should use withAttributedPrincipal instead of withPrincipal + requireCommandAttribution',
-      },
-      {
-        helper: 'requireWorkspaceSelection',
-        message:
-          'should use withWorkspacePrincipal or withAttributedPrincipal instead of withPrincipal + requireWorkspaceSelection',
-      },
-      {
-        helper: 'requireAttributedWorkspace',
-        message:
-          'should use withAttributedPrincipal instead of withPrincipal + requireAttributedWorkspace',
-      },
-    ],
+    wrapper: 'withSessionPrincipal',
+    redundant: SESSION_PRINCIPAL_REDUNDANT,
   },
   {
     wrapper: 'withAttributedPrincipal',
@@ -331,6 +366,15 @@ export function architectureViolations(filePath, text) {
   const currentModule = moduleName(filePath);
   const foundation = filePath.includes('/apps/api/src/foundation/');
   const route = /\/(?:routes|[^/]+-routes)\.tsx?$/.test(filePath);
+  if (filePath.includes('/apps/api/src/modules/')) {
+    for (const name of namedImportsFromContext(filePath, text)) {
+      if (name === 'withPrincipal') {
+        problems.push(
+          `${filePath} must not import withPrincipal; use withSessionSql, withSessionPrincipal, withAttributedPrincipal, or withWorkspacePrincipal`,
+        );
+      }
+    }
+  }
   for (const specifier of specifiers) {
     const resolved = resolveSpecifier(filePath, specifier);
     const importedModule = moduleName(resolved);

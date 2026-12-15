@@ -355,6 +355,45 @@ export function assignClassStaff(
   );
 }
 
+export interface SessionActivityPlanRow extends QueryResultRow {
+  session_activity_id: string;
+  activity_id: string;
+  title: string;
+  kind: string;
+  position: number;
+}
+
+export function sessionActivityPlan(sql: Sql, occurrenceId: string) {
+  return sql.query<SessionActivityPlanRow>(
+    `SELECT session_activity_id, activity_id, title, kind, position
+     FROM becomuna_auth.instruction_read_session_activity_plan($1)`,
+    [occurrenceId],
+  );
+}
+
+export function syncSessionActivityPlan(
+  sql: Sql,
+  scope: CommandScope,
+  occurrenceId: string,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_sync_session_activity_plan($1,$2,$3) AS id`,
+    [scope.sessionId, scope.digest, occurrenceId],
+  );
+}
+
+export function setSessionActivityPlan(
+  sql: Sql,
+  scope: CommandScope,
+  occurrenceId: string,
+  activityIds: readonly string[],
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_set_session_activity_plan($1,$2,$3,$4) AS id`,
+    [scope.sessionId, scope.digest, occurrenceId, activityIds],
+  );
+}
+
 export function scheduleOccurrence(
   sql: Sql,
   scope: CommandScope,

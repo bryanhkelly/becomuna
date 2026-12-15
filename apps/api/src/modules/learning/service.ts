@@ -6,7 +6,7 @@ import {
   requireOrganizationStaffInOperationClass,
   requireTeacherWorkspace,
   withAttributedPrincipal,
-  withPrincipal,
+  withSessionPrincipal,
   withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import {
@@ -168,7 +168,7 @@ export function createLearningService(database: Database) {
       },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -211,7 +211,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -253,7 +253,7 @@ export function createLearningService(database: Database) {
       },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -297,7 +297,7 @@ export function createLearningService(database: Database) {
       classId: string,
       body: repository.AwardDraftInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -346,7 +346,7 @@ export function createLearningService(database: Database) {
       versionId: string,
       state: 'published' | 'retired',
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -379,7 +379,7 @@ export function createLearningService(database: Database) {
       classId: string,
       body: repository.AwardIssueInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -418,7 +418,7 @@ export function createLearningService(database: Database) {
       issuanceId: string,
       reason: string,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -455,7 +455,7 @@ export function createLearningService(database: Database) {
       },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -504,7 +504,7 @@ export function createLearningService(database: Database) {
       },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -541,7 +541,7 @@ export function createLearningService(database: Database) {
       query: { versionId: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -583,7 +583,7 @@ export function createLearningService(database: Database) {
       },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -627,7 +627,7 @@ export function createLearningService(database: Database) {
       deploymentId: string,
       body: repository.DeploymentAwardDraftInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -676,7 +676,7 @@ export function createLearningService(database: Database) {
       versionId: string,
       state: 'published' | 'retired',
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -709,7 +709,7 @@ export function createLearningService(database: Database) {
       deploymentId: string,
       body: repository.DeploymentAwardIssueInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -748,7 +748,7 @@ export function createLearningService(database: Database) {
       issuanceId: string,
       reason: string,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -848,7 +848,7 @@ export function createLearningService(database: Database) {
       path: { organizationId: string; operationId: string },
       body: repository.LearnerGradebookGrantInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -878,7 +878,7 @@ export function createLearningService(database: Database) {
       path: { organizationId: string; operationId: string; grantId: string },
       body: { reason: string },
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -1040,7 +1040,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -1087,7 +1087,7 @@ export function createLearningService(database: Database) {
       path: { organizationId: string; operationId: string },
       body: repository.LearnerCredentialGrantInput,
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -1123,7 +1123,7 @@ export function createLearningService(database: Database) {
       path: { organizationId: string; operationId: string; grantId: string },
       body: { reason: string },
     ) {
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         false,
@@ -1342,7 +1342,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner && !access.rows[0]?.as_teacher) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -1375,7 +1375,7 @@ export function createLearningService(database: Database) {
     },
 
     progress(credential: string, classId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const row = requireVisibleResult(
           (await repository.learningProgress(sql, classId)).rows,
         );
@@ -1395,7 +1395,7 @@ export function createLearningService(database: Database) {
       query: { lessonId?: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.notes(
           sql,
           classId,
@@ -1496,7 +1496,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -1578,7 +1578,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -1821,7 +1821,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.scoringResponses(
           sql,
           scoringAssignmentId,
@@ -2533,7 +2533,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -2559,7 +2559,7 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
+      return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.guardianGradebook(
           sql,
           learnerId,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { withPrincipal } from './foundation/context.js';
+import { withSessionPrincipal } from './foundation/context.js';
 import type { Database } from './foundation/database.js';
 import { ApiError, requireVisibleResult } from './foundation/errors.js';
 import { deterministicId } from './foundation/identity.js';
@@ -125,7 +125,7 @@ export function persistAcceptedLaunchOutput(
   ) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
-  return withPrincipal(
+  return withSessionPrincipal(
     database,
     credential,
     false,

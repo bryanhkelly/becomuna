@@ -79,7 +79,7 @@ test('module services must use attributed principal wrappers', () => {
   const path = '/apps/api/src/modules/example/service.ts';
   const source = `
 export function example(database: Database, credential: string) {
-  return withPrincipal(database, credential, false, async (sql, principal) => {
+  return withSessionPrincipal(database, credential, false, async (sql, principal) => {
     requireCommandAttribution(principal);
     return sql.query('SELECT 1');
   });
@@ -109,7 +109,7 @@ test('module services must use workspace principal wrappers', () => {
   const path = '/apps/api/src/modules/example/service.ts';
   const source = `
 export function example(database: Database, credential: string) {
-  return withPrincipal(database, credential, true, async (sql, principal) => {
+  return withSessionPrincipal(database, credential, true, async (sql, principal) => {
     requireWorkspaceSelection(principal);
     return sql.query('SELECT 1');
   });
@@ -133,11 +133,11 @@ export async function assertContext(principal: Principal) {
   assert.match(result[0], /requireAttributedWorkspace/);
 });
 
-test('module sources must not pair withPrincipal and requireAttributedWorkspace', () => {
+test('module sources must not pair withSessionPrincipal and requireAttributedWorkspace', () => {
   const path = '/apps/api/src/modules/example/private-award-artifact.ts';
   const source = `
 export function example(database: Database, credential: string) {
-  return withPrincipal(database, credential, true, async (sql, principal) => {
+  return withSessionPrincipal(database, credential, true, async (sql, principal) => {
     requireAttributedWorkspace(principal);
     return sql.query('SELECT 1');
   });
@@ -146,6 +146,14 @@ export function example(database: Database, credential: string) {
   const result = problems(path, source);
   assert.equal(result.length, 1);
   assert.match(result[0], /withAttributedPrincipal/);
+});
+
+test('modules must not import withPrincipal from foundation context', () => {
+  const path = '/apps/api/src/modules/example/service.ts';
+  const source = `import { withPrincipal } from '../../foundation/context.js';\nexport const x = withPrincipal;\n`;
+  const result = problems(path, source);
+  assert.equal(result.length, 1);
+  assert.match(result[0], /must not import withPrincipal/);
 });
 
 test('module services must not repeat attributed workspace inside wrapper', () => {
