@@ -140,9 +140,7 @@ void test('PAP-01 rejects indirect cycles including group membership edges', () 
   const candidate = {
     ...draft,
     requirements: draft.requirements.map((item) =>
-      item.id === 'elective-a'
-        ? { ...item, dependsOn: ['electives'] }
-        : item,
+      item.id === 'elective-a' ? { ...item, dependsOn: ['electives'] } : item,
     ),
   };
   assert.ok(
@@ -184,13 +182,15 @@ void test('PAP-01 accepts all/any groups and rejects extraneous minimums', () =>
       validateRequirementAdoption(
         {
           ...draft,
-          groups: [{
-            id: group.id,
-            stage: group.stage,
-            members: group.members,
-            dependsOn: group.dependsOn,
-            mode,
-          }],
+          groups: [
+            {
+              id: group.id,
+              stage: group.stage,
+              members: group.members,
+              dependsOn: group.dependsOn,
+              mode,
+            },
+          ],
         },
         catalog,
       ),

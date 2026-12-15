@@ -24,13 +24,7 @@ export interface RequirementFinding extends RequirementContext {
 }
 
 export type RequirementProgress =
-  | 'missing'
-  | 'pending'
-  | 'not_met'
-  | 'met'
-  | 'waived'
-  | 'expired'
-  | 'blocked';
+  'missing' | 'pending' | 'not_met' | 'met' | 'waived' | 'expired' | 'blocked';
 
 export interface RequirementStageResult {
   ready: boolean;
@@ -55,7 +49,8 @@ function sameContext(a: RequirementContext, b: RequirementContext) {
   );
 }
 
-const instantPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
+const instantPattern =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /** Project one pinned definition at a server-selected transition.
  * This does not evaluate raw evidence or authorize a waiver. All previous

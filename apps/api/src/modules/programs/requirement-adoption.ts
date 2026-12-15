@@ -56,7 +56,8 @@ export interface AdoptionProblem {
   nodeId: string;
 }
 
-const stageIndex = (stage: RequirementStage) => requirementStages.indexOf(stage);
+const stageIndex = (stage: RequirementStage) =>
+  requirementStages.indexOf(stage);
 
 const hasDuplicates = (ids: readonly string[]) =>
   new Set(ids).size !== ids.length;
@@ -128,7 +129,8 @@ export function validateRequirementGraph(
     if (!['required', 'optional', 'choice'].includes(requirement.participation))
       add('invalid_participation', requirement.id);
     if (
-      availableVersions && !availableVersions.has(requirement.requirementVersionId)
+      availableVersions &&
+      !availableVersions.has(requirement.requirementVersionId)
     )
       add('unavailable_version', requirement.id);
     // Do not count the same version twice at one stage, including across groups.
@@ -177,7 +179,10 @@ export function validateRequirementGraph(
   }
 
   for (const requirement of draft.requirements) {
-    if (requirement.participation === 'choice' && !memberships.has(requirement.id))
+    if (
+      requirement.participation === 'choice' &&
+      !memberships.has(requirement.id)
+    )
       add('invalid_group', requirement.id);
   }
 
