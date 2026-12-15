@@ -231,7 +231,7 @@ function renderDocument(definition, pageId, options, embedded) {
   if (!page) throw new Error('Unknown page');
   const link = (id, label) =>
     '<a href="' +
-    escape(embedded ? '#site-page-' + id : pages.get(id).slug) +
+    escape(embedded ? 'about:srcdoc#site-page-' + id : pages.get(id).slug) +
     '"' +
     (!embedded && id === pageId ? ' aria-current="page"' : '') +
     '>' +
@@ -321,7 +321,9 @@ function renderDocument(definition, pageId, options, embedded) {
     escape(page.title + ' | ' + website.name) +
     '</title><style>' +
     css + embeddedCss +
-    '</style></head><body><a class="skip" href="#main">Skip to content</a><header><strong>' +
+    '</style></head><body><a class="skip" href="' +
+    (embedded ? 'about:srcdoc#main' : '#main') +
+    '">Skip to content</a><header><strong>' +
     link(website.home, website.name) +
     '</strong><nav aria-label="Main navigation">' +
     website.navigation.map((id) => link(id, pages.get(id).title)).join('') +

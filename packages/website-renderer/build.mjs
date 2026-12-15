@@ -19,6 +19,7 @@ for (const name of [
   'renderer.mjs',
   'identity.mjs',
   'snapshot.mjs',
+  'snapshot.d.mts',
   'release.mjs',
   'validate-release.mjs',
   'release.test.mjs',

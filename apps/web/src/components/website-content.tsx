@@ -1,10 +1,11 @@
-import { Panel } from '@becomuna/brentwood';
+import { Notice, Panel } from '@becomuna/brentwood';
 import { FeaturedPeople } from './featured-people.js';
 import { parseFeaturedPeople } from '../lib/featured-people.js';
 
 type WebsiteContentProps = {
   content: Record<string, unknown>;
   brandTokens: Record<string, unknown>;
+  templateContract?: Record<string, unknown>;
   media: { purpose: string; url: string; contentType: string }[];
 };
 
@@ -26,7 +27,33 @@ function httpsImage(url: string): boolean {
   }
 }
 
-export function WebsiteContent({ content, media }: WebsiteContentProps) {
+export function WebsiteContent({ content, media, templateContract }: WebsiteContentProps) {
+  if (templateContract?.['kind'] === 'becomuna-website-pack/v1') {
+    const rendered = content['renderedWebsite'];
+    if (!rendered || typeof rendered !== 'object' || Array.isArray(rendered)) {
+      return <Notice tone="danger">Website preview unavailable.</Notice>;
+    }
+    const result = rendered as Record<string, unknown>;
+    if (typeof result['html'] !== 'string' || result['html'].length > 1500000 ||
+        typeof result['title'] !== 'string' || !result['title'].trim() ||
+        typeof result['definitionDigest'] !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(result['definitionDigest'])) {
+      return <Notice tone="danger">Website preview unavailable.</Notice>;
+    }
+    // This is the public partner document, not authenticated app styling.
+    // No scripts, same-origin access, forms, popups or top-level navigation.
+    return (
+      <iframe
+        key={result['definitionDigest']}
+        title={result['title']}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        srcDoc={result['html']}
+        style={{ width: '100%', minHeight: '75vh' }}
+      />
+    );
+  }
+
   const identity = plainText(content['identity']);
   const about = plainText(content['about']);
   const contact = plainText(content['contact']);

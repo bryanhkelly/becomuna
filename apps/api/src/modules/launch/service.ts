@@ -25,6 +25,7 @@ import type {
   SiteMediaSigner,
 } from './contracts.js';
 import * as repository from './repository.js';
+import { projectRenderedWebsite } from './website-rendering.js';
 
 export function requireLaunchScope(principal: Principal, scope: LaunchScope) {
   requireCommandAttribution(principal);
@@ -41,6 +42,8 @@ export function requireLaunchScope(principal: Principal, scope: LaunchScope) {
 function publicWebsiteContent(content: Record<string, unknown>) {
   const safeContent = { ...content };
   delete safeContent['featuredProfileSelections'];
+  // Reserved server-generated projection; never trust authored HTML.
+  delete safeContent['renderedWebsite'];
   const story = safeContent['siteStory'];
   if (!story || typeof story !== 'object' || Array.isArray(story)) {
     return safeContent;
@@ -998,32 +1001,34 @@ export function createLaunchService(
             .rows,
         ),
       );
+      const media = deliverMedia(row.media, row.expires_at);
       return {
         grantId: row.grant_id,
         websiteId: row.website_id,
         revisionId: row.revision_id,
         revision: row.revision,
-        content: publicWebsiteContent(row.content),
+        content: projectRenderedWebsite(row, media) ?? publicWebsiteContent(row.content),
         templateContract: row.template_contract,
         brandTokens: row.brand_tokens,
         expiresAt: row.expires_at.toISOString(),
-        media: deliverMedia(row.media, row.expires_at),
+        media,
       };
     },
     async resolvePublicWebsite(hostname: string) {
       const row = await database.run({ readOnly: true }, async (sql) =>
         onePublic((await repository.resolvePublicWebsite(sql, hostname)).rows),
       );
+      const media = deliverMedia(row.media);
       return {
         websiteId: row.website_id,
         publicationId: row.publication_id,
         revisionId: row.revision_id,
         revision: row.revision,
-        content: publicWebsiteContent(row.content),
+        content: projectRenderedWebsite(row, media) ?? publicWebsiteContent(row.content),
         templateContract: row.template_contract,
         brandTokens: row.brand_tokens,
         publishedAt: row.published_at.toISOString(),
-        media: deliverMedia(row.media),
+        media,
       };
     },
     createManagedGoLink(
