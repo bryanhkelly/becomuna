@@ -21,17 +21,17 @@ The recovery amount is the excess of original settled compensation over current 
 
 ### Acceptance matrix for coordinator approval
 
-| Case | Required result |
-| --- | --- |
-| Approved but unpaid | No settlement fact or paid status; existing reconcile path stays available |
-| Verified outgoing receipt | Exact payable, currency, payee, provider/account identity; one accepted settlement |
-| Duplicate external event or retry | Same immutable effect; mismatched replay rejected |
-| Pending, failed or ambiguous transfer | No paid status; reconcile evidence before retry |
-| Partial refund after paid | Original 70 remains paid; 28 recovery separately tracked |
-| Full refund after paid | Original 70 remains paid; cumulative 70 recovery less previously applied recovery |
-| Recovery receipt replay/over-recovery | No duplicate credit; cap at outstanding; retain audit lineage |
-| Concurrent refund and settlement | Serialize with existing order/invoice/payment/payable locks, reevaluate eligibility |
-| Wrong seller, supplier, buyer, site or operation | Deny unauthorized mutation/read; no cross-tenant disclosure |
-| Multiple currencies or split-payment rounding | Do not aggregate or invent rounding policy; explicitly approve before implementation |
+| Case                                             | Required result                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Approved but unpaid                              | No settlement fact or paid status; existing reconcile path stays available           |
+| Verified outgoing receipt                        | Exact payable, currency, payee, provider/account identity; one accepted settlement   |
+| Duplicate external event or retry                | Same immutable effect; mismatched replay rejected                                    |
+| Pending, failed or ambiguous transfer            | No paid status; reconcile evidence before retry                                      |
+| Partial refund after paid                        | Original 70 remains paid; 28 recovery separately tracked                             |
+| Full refund after paid                           | Original 70 remains paid; cumulative 70 recovery less previously applied recovery    |
+| Recovery receipt replay/over-recovery            | No duplicate credit; cap at outstanding; retain audit lineage                        |
+| Concurrent refund and settlement                 | Serialize with existing order/invoice/payment/payable locks, reevaluate eligibility  |
+| Wrong seller, supplier, buyer, site or operation | Deny unauthorized mutation/read; no cross-tenant disclosure                          |
+| Multiple currencies or split-payment rounding    | Do not aggregate or invent rounding policy; explicitly approve before implementation |
 
 The new paid-state rollback regression is a guard against destructive corrections, not proof that outgoing transfers or recovery commands exist. The proposed ledger shape, rounding and recovery/credit policy require coordination before registering additional financial writers. No live provider execution or primary mutation is authorized by this handoff.
