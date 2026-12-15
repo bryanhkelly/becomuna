@@ -1,7 +1,6 @@
 import {
   requireOperationWorkspace as requireOperation,
   withAttributedPrincipal,
-  withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
@@ -17,12 +16,6 @@ import * as repository from './repository.js';
 function commandId(actorId: string, kind: string, key: string): string {
   return deterministicId(['ws05-sis', kind, actorId, key]);
 }
-
-const stateReceiptFailure = new ApiError(
-  500,
-  'internal_error',
-  'An unexpected error occurred.',
-);
 
 export interface SubmitReferralInput {
   operationId: string;

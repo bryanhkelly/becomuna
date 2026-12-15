@@ -16,12 +16,6 @@ import {
 import { pageOf, pageInput } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 
-const stateReceiptFailure = new ApiError(
-  500,
-  'internal_error',
-  'An unexpected error occurred.',
-);
-
 export interface ObservationInput {
   operationId: string;
   personId: string;
