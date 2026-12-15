@@ -8,10 +8,7 @@ import { validateCurriculumPlan } from './curriculum-plan.js';
  * The publisher ID must be resolved by the eventual restricted service, not
  * trusted from a package. This function performs no authorization or writes.
  */
-export function compileCurriculumScaffold(
-  input: unknown,
-  publisherId: string,
-) {
+export function compileCurriculumScaffold(input: unknown, publisherId: string) {
   const plan = validateCurriculumPlan(input);
   const publisher = z.uuid().parse(publisherId).toLowerCase();
   const preview = previewCurriculumImport(plan);
@@ -70,12 +67,43 @@ export function compileCurriculumScaffold(
       units,
     };
   });
+  const externalRefs = candidates.flatMap((course) => {
+    const courseKey = `course/${course.externalKey}`;
+    return [
+      {
+        externalKey: courseKey,
+        courseVersionId: course.courseVersionId,
+        lessonId: null,
+        activityId: null,
+      },
+      ...course.units.flatMap((unit) =>
+        unit.lessons.flatMap((lesson) => {
+          const lessonKey = `${courseKey}/module/${unit.externalKey}/lesson/${lesson.externalKey}`;
+          return [
+            {
+              externalKey: lessonKey,
+              courseVersionId: null,
+              lessonId: lesson.id,
+              activityId: null,
+            },
+            ...lesson.activities.map((activity) => ({
+              externalKey: `${lessonKey}/activity/${activity.externalKey}`,
+              courseVersionId: null,
+              lessonId: null,
+              activityId: activity.id,
+            })),
+          ];
+        }),
+      ),
+    ];
+  });
   return {
     packageKey: plan.packageKey,
     revision: plan.revision,
     planDigest: preview.planDigest,
     candidates,
     plannedAssets: plan.assets,
+    externalRefs,
     blockers,
     structurallyComplete: blockers.length === 0,
     persisted: false as const,
