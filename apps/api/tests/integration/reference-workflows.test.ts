@@ -677,46 +677,10 @@ void test(
         );
       });
       await test('COM-02 live classroom chat follows the canonical delivery run', async () => {
-        // A dedicated live Class and learner, derived from the seeded Harbor
-        // writing Class, so this scenario changes no record another
-        // scenario reads (the writing schedule or Ada's enrollments).
-        const classId = 'e2000000-0000-4000-8000-000000000001';
-        const classRef = 'e2000000-0000-4000-8000-000000000002';
-        const learnerId = 'e2000000-0000-4000-8000-000000000003';
-        const account = 'e2000000-0000-4000-8000-000000000004';
-        const enrollment = 'e2000000-0000-4000-8000-000000000005';
-        psql(
-          DATABASE,
-          `INSERT INTO persons(id,given_name,family_name,status)
-           VALUES('${learnerId}','Cora','Chat','active');
-           INSERT INTO accounts(id,status) VALUES('${account}','active');
-           INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,purpose,valid_from,valid_to)
-           VALUES('e2000000-0000-4000-8000-000000000006','${account}','${learnerId}','self',NULL,now()-interval '1 day',NULL);
-           INSERT INTO auth_identities(id,account_id,issuer,subject)
-           SELECT 'e2000000-0000-4000-8000-000000000007','${account}',issuer,'learner-chat'
-           FROM auth_identities WHERE subject='learner-a';
-           INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at)
-           SELECT '${classId}',deployment_id,'Synthetic live chat Class',state,'online_live',starts_at,ends_at
-           FROM classes WHERE id='${IDS.writing}';
-           INSERT INTO entity_refs(id,class_id,kind) VALUES('${classRef}','${classId}','class');
-           INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at)
-           SELECT '${enrollment}','${learnerId}',deployment_id,'active',now()-interval '1 day'
-           FROM classes WHERE id='${IDS.writing}';
-           INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
-           SELECT 'e2000000-0000-4000-8000-000000000008','${classId}','${enrollment}','${learnerId}','active','noncredit',
-                  now()-interval '1 day',c.deployment_id,d.operation_id
-           FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id='${IDS.writing}';
-           INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
-           SELECT gen_random_uuid(),'${classId}',person_id,role,valid_from
-           FROM class_staff_assignments WHERE class_id='${IDS.writing}'
-            AND role IN ('teacher','instructor')
-            AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now());
-           INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-           SELECT gen_random_uuid(),ra.person_id,ra.role_id,'${classRef}',ra.valid_from
-           FROM role_assignments ra JOIN entity_refs er ON er.id=ra.scope_id
-           WHERE er.class_id='${IDS.writing}' AND ra.revoked_at IS NULL
-            AND (ra.valid_to IS NULL OR ra.valid_to>now());`,
-        );
+        // The seeded Harbor reading studio, its teacher and Ada. Curriculum,
+        // adoption, the session and its activity plan come from the API.
+        const classId = IDS.reading;
+        const learnerId = IDS.ada;
         const occurrenceId = 'f1000000-0000-4000-8000-0000000000e1';
         const runId = 'f1000000-0000-4000-8000-0000000000e2';
         const eventId = 'f1000000-0000-4000-8000-0000000000e3';
@@ -724,45 +688,152 @@ void test(
           'x-becomuna-organization': IDS.harbor,
           'x-becomuna-operation': IDS.harborOperation,
         };
-        psql(
-          DATABASE,
-          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
-           VALUES('${eventId}','${IDS.harborCalendar}','Synthetic chat session','instruction',now()-interval '5 minutes',now()+interval '30 minutes','scheduled');
-           INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
-           VALUES('${occurrenceId}','${classId}','online_live','${eventId}','scheduled');
-           INSERT INTO session_staff(id,session_id,person_id,role)
-           SELECT gen_random_uuid(),'${occurrenceId}',a.person_id,'teacher'
-           FROM class_staff_assignments a WHERE a.class_id='${classId}'
-            AND a.role IN ('teacher','instructor')
-            AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now());
-           -- The suite adopts no curriculum, so the plan uses a synthetic published version.
-           INSERT INTO courses(id,publisher_id,title,code)
-           VALUES('f1000000-0000-4000-8000-0000000000ef','${IDS.harbor}','Synthetic chat course','SYN-CHAT')
-           ON CONFLICT (id) DO NOTHING;
-           INSERT INTO course_versions(id,course_id,revision,title,state,published_at)
-           VALUES('f1000000-0000-4000-8000-0000000000f0','f1000000-0000-4000-8000-0000000000ef',1,'Synthetic chat course','published',now())
-           ON CONFLICT (id) DO NOTHING;
-           WITH u AS (
-             INSERT INTO course_units(id,course_version_id,title,position)
-             VALUES('f1000000-0000-4000-8000-0000000000f1','f1000000-0000-4000-8000-0000000000f0','Synthetic chat plan',1)
-             ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title
-             RETURNING id
-           ), l AS (
-             INSERT INTO lessons(id,unit_id,title,position)
-             SELECT 'f1000000-0000-4000-8000-0000000000f2',u.id,'Chat placeholder',1 FROM u
-             ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title
-             RETURNING id
-           ), a AS (
-             INSERT INTO activities(id,lesson_id,title,kind,position,configuration)
-             SELECT 'f1000000-0000-4000-8000-0000000000f3',l.id,'Placeholder','reading',1,'{}' FROM l
-             ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title
-             RETURNING id
-           )
-           INSERT INTO session_activities(id,session_id,activity_id,position)
-           SELECT gen_random_uuid(),'${occurrenceId}',a.id,1 FROM a
-           ON CONFLICT DO NOTHING;`,
-        );
+        // Catalog and delivery authority for the teacher, granted by the
+        // organization administrator and accepted through the API.
+        const grants = [
+          {
+            assignmentId: 'f1000000-0000-4000-8000-0000000000e7',
+            roleCode: 'registrar' as const,
+            scopeKind: 'operation' as const,
+            scopeId: IDS.harborOperation,
+          },
+          {
+            assignmentId: 'f1000000-0000-4000-8000-0000000000ea',
+            roleCode: 'teacher' as const,
+            scopeKind: 'operation' as const,
+            scopeId: IDS.harborOperation,
+          },
+        ];
+        await signIn('staff-a');
+        for (const grant of grants) {
+          const granted = await client.POST(
+            '/api/v1/organizations/{organizationId}/role-assignments',
+            {
+              headers,
+              params: { path: { organizationId: IDS.harbor } },
+              body: {
+                ...grant,
+                personId: 'f1000000-0000-4000-8000-000000000021',
+              },
+            },
+          );
+          assert.equal(
+            granted.response.status,
+            201,
+            JSON.stringify(granted.error),
+          );
+        }
         await signIn('teacher-a');
+        for (const grant of grants) {
+          const accepted = await client.POST(
+            '/api/v1/role-assignments/{assignmentId}/acceptance',
+            { headers, params: { path: { assignmentId: grant.assignmentId } } },
+          );
+          assert.equal(
+            accepted.response.status,
+            200,
+            JSON.stringify(accepted.error),
+          );
+        }
+        const draft = await client.POST('/api/v1/curriculum/drafts', {
+          headers,
+          body: {
+            operationId: IDS.harborOperation,
+            title: 'COM-02 live discussion',
+            code: 'COM02-CHAT',
+            revision: 1,
+            units: [
+              {
+                title: 'Discussion',
+                lessons: [
+                  {
+                    title: 'Live prompt',
+                    activities: [
+                      { title: 'Discussion prompt', kind: 'reading' },
+                    ],
+                  },
+                ],
+              },
+            ],
+            idempotencyKey: 'com-02-curriculum-draft',
+          },
+        });
+        assert.equal(draft.response.status, 200, JSON.stringify(draft.error));
+        const courseVersionId = draft.data?.courseVersionId;
+        assert.ok(courseVersionId);
+        const reviewed = await client.POST('/api/v1/curriculum/reviews', {
+          headers,
+          body: {
+            operationId: IDS.harborOperation,
+            courseVersionId,
+            decision: 'approved',
+            idempotencyKey: 'com-02-curriculum-review',
+          },
+        });
+        assert.equal(
+          reviewed.response.status,
+          200,
+          JSON.stringify(reviewed.error),
+        );
+        const published = await client.POST('/api/v1/curriculum/publications', {
+          headers,
+          body: {
+            operationId: IDS.harborOperation,
+            courseVersionId,
+            idempotencyKey: 'com-02-curriculum-publish',
+          },
+        });
+        assert.equal(
+          published.response.status,
+          200,
+          JSON.stringify(published.error),
+        );
+        const adopted = await client.POST(
+          '/api/v1/classes/{classId}/curriculum-adoptions',
+          {
+            headers,
+            params: { path: { classId } },
+            body: {
+              courseVersionId,
+              idempotencyKey: 'com-02-curriculum-adopt',
+            },
+          },
+        );
+        assert.equal(
+          adopted.response.status,
+          200,
+          JSON.stringify(adopted.error),
+        );
+        const scheduled = await client.POST(
+          '/api/v1/classes/{classId}/sessions',
+          {
+            headers,
+            params: { path: { classId } },
+            body: {
+              occurrenceId,
+              eventId,
+              calendarId: IDS.harborCalendar,
+              title: 'Live chat session',
+              startsAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+              endsAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+            },
+          },
+        );
+        assert.equal(
+          scheduled.response.status,
+          200,
+          JSON.stringify(scheduled.error),
+        );
+        const planned = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/activity-plan/sync',
+          { headers, params: { path: { occurrenceId } } },
+        );
+        assert.equal(
+          planned.response.status,
+          200,
+          JSON.stringify(planned.error),
+        );
+        assert.equal(planned.data?.items.length, 1);
         const opened = await client.POST(
           '/api/v1/class-sessions/{occurrenceId}/open',
           {
@@ -805,7 +876,7 @@ void test(
         assert.equal(prompt.response.status, 200);
         const promptId = prompt.data?.messageId;
         assert.ok(promptId);
-        await signIn('learner-chat');
+        await signIn('learner-a');
         const unjoined = await client.GET(
           '/api/v1/me/communication-threads',
           inboxRequest,

@@ -77,6 +77,8 @@ BEGIN
  VALUES('d3000000-0000-4000-8000-000000000072','d3000000-0000-4000-8000-000000000071','Practice unit',1);
  INSERT INTO lessons(id,unit_id,title,position)
  VALUES('d3000000-0000-4000-8000-000000000073','d3000000-0000-4000-8000-000000000072','Discussion lesson',1);
+ INSERT INTO activities(id,lesson_id,title,kind,position,configuration)
+ VALUES('d3000000-0000-4000-8000-000000000077','d3000000-0000-4000-8000-000000000073','Discussion prompt','reading',1,'{}');
  INSERT INTO content_manifests(id,course_version_id,digest,approved_by,published_at)
  VALUES('d3000000-0000-4000-8000-000000000074','d3000000-0000-4000-8000-000000000071','e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',teacher,now()-interval '1 day');
  INSERT INTO course_adoptions(id,operation_id,course_version_id,approved_by,valid_from)
@@ -170,6 +172,10 @@ DECLARE f record;
 BEGIN
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ -- 0089: the live session's plan is synced from the adopted curriculum.
+ PERFORM becomuna_auth.instruction_sync_session_activity_plan(f.session_id,f.digest,'d3000000-0000-4000-8000-000000000081');
+ IF (SELECT count(*) FROM becomuna_auth.instruction_read_session_activity_plan('d3000000-0000-4000-8000-000000000081'))<>1
+ THEN RAISE EXCEPTION 'live session plan not synced from adopted curriculum'; END IF;
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.class_message_contacts(f.session_id,f.digest,cls) WHERE person_id=learner)
  THEN RAISE EXCEPTION 'teacher contact absent'; END IF;
  PERFORM becomuna_auth.start_private_class_thread(f.session_id,f.digest,cls,learner,thread,first_message,author_member,peer_member,event,'Practice','Instructor prompt');
