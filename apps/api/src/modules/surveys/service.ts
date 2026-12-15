@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
   withAttributedPrincipal,
-  withPrincipal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
