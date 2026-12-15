@@ -5,6 +5,7 @@ import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
+import { LaunchEvidence } from './launch-evidence.js';
 
 const streamPath =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}' as const;
@@ -200,10 +201,14 @@ export function LaunchProposalReview({
                         <small> ({field.basis.replaceAll('_', ' ')})</small>
                       ) : null}
                       {field.note ? <p>{field.note}</p> : null}
+                      <LaunchEvidence target={target} anchors={field.evidence} />
                       {field.state === 'conflicted' ? (
                         <ul>
                           {field.alternatives?.map((alternative, index) => (
-                            <li key={index}>{display(alternative.value)}</li>
+                            <li key={index}>
+                              {display(alternative.value)}
+                              <LaunchEvidence target={target} anchors={alternative.evidence} />
+                            </li>
                           ))}
                         </ul>
                       ) : null}
@@ -214,11 +219,12 @@ export function LaunchProposalReview({
                   ))}
                 </ul>
                 {proposal.findings.map((finding, index) => (
-                  <p key={index}>
-                    <strong>{finding.kind.replaceAll('_', ' ')}: </strong>
+                  <div key={index}>
+                    <p><strong>{finding.kind.replaceAll('_', ' ')}: </strong>
                     {finding.path ? `${label(finding.path)} — ` : ''}
-                    {finding.message}
-                  </p>
+                    {finding.message}</p>
+                    <LaunchEvidence target={target} anchors={finding.evidence} />
+                  </div>
                 ))}
                 {proposal.state === 'submitted' ? (
                   <>

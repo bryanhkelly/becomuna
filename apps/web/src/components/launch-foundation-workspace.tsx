@@ -4,7 +4,8 @@ import type { paths } from '@becomuna/sdk';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkQuery } from '../lib/query.js';
-import { OperationForm, formText } from './operation-form.js';
+import { OperationForm } from './operation-form.js';
+import { LaunchInputs } from './launch-inputs.js';
 import { LaunchBriefEditor } from './launch-brief-editor.js';
 
 const launch =
@@ -119,7 +120,7 @@ export function LaunchFoundationWorkspace({
               title={labels[selected]}
               refreshWorkspace={workspace.refetch}
             />
-            <LaunchInputs key={key} target={target} selected={selected} />
+            <LaunchInputs key={key} target={target} selected={selected} labels={labels} />
           </Stack>
         ) : null}
       </QueryState>
@@ -127,122 +128,3 @@ export function LaunchFoundationWorkspace({
   );
 }
 
-function LaunchInputs({
-  target,
-  selected,
-}: {
-  target: LaunchTarget;
-  selected: LaunchStreamKey;
-}) {
-  const { client, scopeKey } = useScopedSdk();
-  const headers = { 'x-becomuna-organization': target.organizationId };
-  const [cursor, setCursor] = useState<string>();
-  const inputs = useSdkQuery(
-    JSON.stringify([scopeKey, 'launch-inputs', target, cursor]),
-    async (signal) =>
-      unwrap(
-        await client.GET(`${launch}/inputs`, {
-          headers,
-          signal,
-          params: {
-            path: target,
-            query: { limit: 20, ...(cursor ? { cursor } : {}) },
-          },
-        }),
-      ),
-  );
-  return (
-    <Panel title="Private source material">
-      <OperationForm
-        draftKey={selected}
-        fields={[
-          { name: 'label', label: 'Source title', required: true },
-          {
-            name: 'content',
-            label: 'Notes or source text',
-            type: 'textarea',
-            required: true,
-          },
-          {
-            name: 'rights',
-            label: 'Rights basis',
-            type: 'select',
-            required: true,
-            options: [
-              { value: 'owned', label: 'Owned' },
-              { value: 'licensed', label: 'Licensed' },
-              { value: 'permission', label: 'Permission' },
-              { value: 'public_reference', label: 'Public reference' },
-              { value: 'unknown', label: 'Unknown' },
-            ],
-            initialValue: 'unknown',
-          },
-        ]}
-        submitLabel="Save source to selected workstream"
-        onSubmit={async (values) =>
-          unwrap(
-            await client.POST(`${launch}/inputs`, {
-              headers,
-              params: { path: target },
-              body: {
-                kind: 'text',
-                workstream: selected,
-                label: formText(values['label']),
-                content: formText(values['content']),
-                rightsBasis: formText(values['rights']) as
-                  | 'owned'
-                  | 'licensed'
-                  | 'permission'
-                  | 'public_reference'
-                  | 'unknown',
-                idempotencyKey: values.idempotencyKey,
-              },
-            }),
-          )
-        }
-        refresh={[inputs.refetch]}
-        successLabel="Source saved."
-      />
-      <QueryState
-        loading={inputs.loading ? 'Loading saved sources.' : undefined}
-        error={inputs.error instanceof Error ? inputs.error.message : undefined}
-        onRetry={() => void inputs.refetch()}
-      >
-        <ul className="workspace-list">
-          {inputs.data?.items.map((input) => (
-            <li key={input.id}>
-              <strong>
-                {input.redactedAt ? 'Redacted source' : input.label}
-              </strong>
-              <small>
-                {input.workstream
-                  ? labels[input.workstream as LaunchStreamKey]
-                  : 'Launch-wide'}{' '}
-                · {input.kind}
-              </small>
-              {input.content && !input.redactedAt ? (
-                <p>{input.content}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        <div className="action-row">
-          <Button
-            variant="outline"
-            disabled={!cursor || inputs.loading}
-            onClick={() => setCursor(undefined)}
-          >
-            First page
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!inputs.data?.nextCursor || inputs.loading}
-            onClick={() => setCursor(inputs.data?.nextCursor || undefined)}
-          >
-            Next page
-          </Button>
-        </div>
-      </QueryState>
-    </Panel>
-  );
-}

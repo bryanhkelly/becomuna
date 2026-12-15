@@ -1,0 +1,15 @@
+# December 14, 2026 — Launch source intake and proposal evidence
+
+## Meaningful changes
+
+Added canonical text, URL and existing document-version reference intake, explicit source redaction, and on-demand scoped evidence inspection for proposal changes, alternatives and findings. Display exact Unicode character slices from retained text; redact views never render original labels or text. Uses existing SDK, shared operation forms and public Brentwood controls. A stored rights basis does not confer provider egress permission. No URL fetch, extraction, file upload or AI dispatch is implied. The current Files API does not expose a browsable document-version collection; the document reference must identify an existing version. No new route, design override or schema change.
+
+## Verification
+
+Previous manual-consumer head a9562fd passed verify and browser-regression (run 49447216310); this new exact revision requires CI. Dedicated authenticated source/proposal browser acceptance remains outstanding. No primary or external-provider operation.
+
+## References
+
+- [Launch consumer PR #151](https://github.com/bryanhkelly/becomuna/pull/151)
+- [Source authorization issue #154](https://github.com/bryanhkelly/becomuna/issues/154)
+- [Redaction correction issue #149](https://github.com/bryanhkelly/becomuna/issues/149)
