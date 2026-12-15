@@ -29,9 +29,11 @@ function check(rule, value, path = '$') {
   if (
     rule.type === 'string' &&
     (typeof value !== 'string' ||
-      value.length < (rule.minLength ?? 0) ||
-      value.length > (rule.maxLength ?? 10000) ||
-      (rule.pattern && !new RegExp(rule.pattern).test(value)))
+      !value.isWellFormed() ||
+      value.includes('\0') ||
+      [...value].length < (rule.minLength ?? 0) ||
+      [...value].length > (rule.maxLength ?? 10000) ||
+      (rule.pattern && new RegExp(rule.pattern).exec(value)?.[0] !== value))
   )
     fail();
   if (rule.type === 'array') {
@@ -51,6 +53,8 @@ function check(rule, value, path = '$') {
       if (!Object.hasOwn(rule.properties, key)) fail();
     for (const key of rule.required) {
       if (!Object.hasOwn(value, key)) fail();
+    }
+    for (const key of Object.keys(value)) {
       check(rule.properties[key], value[key], path + '.' + key);
     }
   }
@@ -144,10 +148,73 @@ const escape = (value) =>
       ],
   );
 
-export function renderPage(definition, pageId) {
+const imageTypes = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+]);
+const mediaKey = (item) =>
+  JSON.stringify([item.source, item.purpose, item.assetId]);
+
+/**
+ * The definition carries immutable media identity, never a URL. Only the
+ * already authorized SiteMediaObject projection and its signed URL, supplied
+ * by the trusted delivery adapter, can resolve a reference. The renderer
+ * does not issue requests, grant access, or independently verify stored bytes.
+ */
+function resolveMedia(content, options) {
+  const references = content.flatMap((record) => record.media ?? []);
+  const resolved = new Map();
+  if (!references.length) return resolved;
+  const origins = options.mediaOrigins ?? [];
+  const bindings = options.media ?? [];
+  if (!Array.isArray(origins) || !origins.length || !Array.isArray(bindings)) {
+    throw new Error('Authorized media bindings required');
+  }
+  for (const reference of references) {
+    if (!reference.alt.trim()) throw new Error('Media alternative text required');
+    const key = mediaKey(reference);
+    const matches = bindings.filter((binding) => mediaKey(binding) === key);
+    if (matches.length !== 1) throw new Error('Unresolved or ambiguous media');
+    const binding = matches[0];
+    if (
+      binding.sha256 !== reference.sha256 ||
+      !imageTypes.has(binding.contentType) ||
+      !Number.isSafeInteger(binding.size) ||
+      binding.size <= 0
+    ) {
+      throw new Error('Media identity or type mismatch');
+    }
+    let url;
+    try {
+      if (typeof binding.url !== 'string' || binding.url.length > 8192) {
+        throw new Error('Invalid URL');
+      }
+      url = new URL(binding.url);
+    } catch {
+      throw new Error('Invalid media URL');
+    }
+    if (
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      !origins.includes(url.origin)
+    ) {
+      throw new Error('Unapproved media destination');
+    }
+    resolved.set(key, url.href);
+  }
+  return resolved;
+}
+
+export function renderPage(definition, pageId, options = {}) {
   const coverage = validate(definition);
   if (coverage.unusedContent.length) throw new Error('Unplaced content');
   const { website, pack, brand, content } = definition;
+  const media = resolveMedia(content, options);
   const pages = new Map(website.pages.map((p) => [p.id, p]));
   const records = new Map(content.map((c) => [c.id, c]));
   const page = pages.get(pageId);
@@ -168,7 +235,14 @@ export function renderPage(definition, pageId) {
         escape(record.title) +
         '</h2><p>' +
         escape(record.body) +
-        '</p>';
+        '</p>' +
+        (record.media ?? [])
+          .map((reference) =>
+            '<figure><img src="' + escape(media.get(mediaKey(reference))) +
+            '" alt="' + escape(reference.alt) +
+            '" referrerpolicy="no-referrer" loading="lazy" decoding="async"></figure>',
+          )
+          .join('');
       if (section.kind !== 'collection')
         return (
           '<section class="' + section.kind + '">' + heading + '</section>'
@@ -209,7 +283,7 @@ export function renderPage(definition, pageId) {
     (pack.masthead === 'centered'
       ? 'header{flex-direction:column;text-align:center}'
       : 'header{justify-content:space-between}') +
-    'nav{display:flex;gap:1rem;flex-wrap:wrap}h1{font-size:clamp(2rem,5vw,4rem);line-height:1.15}h2{line-height:1.25}section{margin-block:2rem}.hero{border-block:1px solid var(--accent);padding-block:' +
+    'nav{display:flex;gap:1rem;flex-wrap:wrap}h1{font-size:clamp(2rem,5vw,4rem);line-height:1.15}h2{line-height:1.25}section{margin-block:2rem}figure{margin:1rem 0}figure img{display:block;max-width:100%;height:auto}.hero{border-block:1px solid var(--accent);padding-block:' +
     (pack.hero === 'editorial' ? '4rem' : '1rem') +
     '}.collection{padding:0;list-style:none;display:grid;gap:1rem;grid-template-columns:' +
     (pack.collection === 'grid'

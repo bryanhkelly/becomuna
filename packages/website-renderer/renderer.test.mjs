@@ -55,3 +55,75 @@ test('text is escaped', () => {
   assert.ok(renderPage(d, 'home').includes('&lt;script&gt;'));
   assert.ok(!renderPage(d, 'home').includes('<script>'));
 });
+
+const imageReference = {
+  source: 'website',
+  purpose: 'hero',
+  assetId: '10000000-0000-4000-8000-000000000001',
+  sha256: 'a'.repeat(64),
+  alt: 'Learning & working together',
+};
+const mediaBinding = {
+  source: imageReference.source,
+  purpose: imageReference.purpose,
+  assetId: imageReference.assetId,
+  sha256: imageReference.sha256,
+  size: 120,
+  contentType: 'image/png',
+  url: 'https://media.example.invalid/private.png?signature=fixture&expires=60',
+};
+const mediaOptions = {
+  mediaOrigins: ['https://media.example.invalid'],
+  media: [mediaBinding],
+};
+
+function mediaFixture() {
+  const definition = JSON.parse(JSON.stringify(fixtures[0]));
+  definition.content[0].media = [imageReference];
+  return definition;
+}
+
+test('authorized media requires exact immutable reference and renders escaped accessible image', () => {
+  const html = renderPage(mediaFixture(), 'home', mediaOptions);
+  assert.ok(html.includes('alt="Learning &amp; working together"'));
+  assert.ok(html.includes('signature=fixture&amp;expires=60'));
+  assert.ok(html.includes('referrerpolicy="no-referrer"'));
+  assert.ok(!html.includes(imageReference.assetId));
+  assert.ok(!html.includes(imageReference.sha256));
+});
+
+test('media rejects unresolved, ambiguous, substituted, unsafe or non-image bindings', () => {
+  for (const options of [
+    {},
+    { ...mediaOptions, media: [mediaBinding, mediaBinding] },
+    ...[
+      { assetId: '10000000-0000-4000-8000-000000000002' },
+      { sha256: 'b'.repeat(64) },
+      { purpose: 'logo' },
+      { source: 'brand' },
+      { contentType: 'image/svg+xml' },
+      { size: 0 },
+      { url: 'javascript:alert(1)' },
+      { url: 'http://media.example.invalid/private.png' },
+      { url: 'https://media.example.invalid@attacker.invalid/private.png' },
+      { url: 'https://user:pass@media.example.invalid/private.png' },
+      { url: 'https://attacker.invalid/private.png' },
+    ].map((change) => ({ ...mediaOptions, media: [{ ...mediaBinding, ...change }] })),
+  ]) {
+    assert.throws(() => renderPage(mediaFixture(), 'home', options));
+  }
+});
+
+test('definition cannot carry media URLs, unknown keys or malformed identifiers', () => {
+  for (const change of [
+    { url: 'https://attacker.invalid/image.png' },
+    { purpose: 'hero\n' },
+    { sha256: 'a'.repeat(64) + '\n' },
+    { alt: '\0' },
+    { alt: '   ' },
+  ]) {
+    const definition = mediaFixture();
+    definition.content[0].media = [{ ...imageReference, ...change }];
+    assert.throws(() => renderPage(definition, 'home', mediaOptions));
+  }
+});
