@@ -13,6 +13,8 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
+import { VersionedBrandForm, VersionedWebsiteDraftForm, type VersionedTemplateOption } from '../components/versioned-website-authoring.js';
+import { isVersionedWebsiteTemplate } from '../lib/versioned-website-draft.js';
 import {
   ReleasedContributorPicker,
   websiteContributorReferences,
@@ -52,6 +54,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const [websiteId, setWebsiteId] = useState('');
   const [brandVersionId, setBrandVersionId] = useState('');
+  const [versionedBrandId, setVersionedBrandId] = useState('');
   const templates = useSdkQuery(
     `${scopeKey}:website-brand:templates`,
     async (signal) =>
@@ -60,6 +63,10 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
       ),
   );
 
+  const available = templates.data ?? [];
+  const versionedTemplates = available
+    .filter((template) => isVersionedWebsiteTemplate(template.contract))
+    .map((template) => ({ value: template.versionId, label: template.name, contract: template.contract }));
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
@@ -143,6 +150,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
           }}
         />
       </Panel>
+      {versionedTemplates.length ? <VersionedBrandForm scope={scope} onCreated={setVersionedBrandId} /> : null}
       <Panel title="Create website">
         <OperationForm
           fields={[{ name: 'name', label: 'Website name', required: true }]}
@@ -200,7 +208,9 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
           scope={scope}
           websiteId={websiteId}
           brandVersionId={brandVersionId}
-          templates={(templates.data || []).map((template) => ({
+          versionedBrandId={versionedBrandId}
+          versionedTemplates={versionedTemplates}
+          templates={available.filter((template) => !isVersionedWebsiteTemplate(template.contract)).map((template) => ({
             value: template.versionId,
             label: template.name,
           }))}
@@ -227,11 +237,15 @@ function WebsiteRevision({
   scope,
   websiteId,
   brandVersionId,
+  versionedBrandId,
+  versionedTemplates,
   templates,
 }: {
   scope: SiteScope;
   websiteId: string;
   brandVersionId: string;
+  versionedBrandId: string;
+  versionedTemplates: VersionedTemplateOption[];
   templates: { value: string; label: string }[];
 }) {
   const { client, scopeKey } = useScopedSdk();
@@ -336,9 +350,10 @@ function WebsiteRevision({
             }}
           />
         ) : (
-          <p>A published template is required to create a draft.</p>
+          <p>No legacy templates are available.</p>
         )}
       </Panel>
+      {versionedTemplates.length ? <VersionedWebsiteDraftForm scope={scope} websiteId={websiteId} brandVersionId={versionedBrandId} templates={versionedTemplates} onCreated={setRevisionId} /> : null}
       <WebsitePreview
         key={revisionId}
         scope={scope}
