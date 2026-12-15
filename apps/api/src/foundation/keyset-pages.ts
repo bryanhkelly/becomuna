@@ -17,8 +17,9 @@ export async function* keysetPages<T>(
       return;
     }
     const next = cursorOf(rows[rows.length - 1]!);
-    if (!next || seen.has(next))
+    if (!next || seen.has(next)) {
       throw new Error('Keyset cursor did not advance.');
+    }
     seen.add(next);
     yield rows;
     after = next;

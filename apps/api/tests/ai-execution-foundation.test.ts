@@ -7,7 +7,12 @@ import {
   createCanonicalTextProviderRegistry,
 } from '../src/ai-execution.js';
 import type { AiJobExecutionEnvironment } from '../src/modules/ai/job-gateway.js';
-import { executeAiJob, rerouteAiJob } from '../src/modules/ai/job-gateway.js';
+import {
+  executeAdmittedAiJob,
+  executeAiJob,
+  prepareAiJobAdmission,
+  rerouteAiJob,
+} from '../src/modules/ai/job-gateway.js';
 import {
   AiJobError,
   type VerifiedAiJobAuthority,
@@ -465,4 +470,46 @@ void test('AEF-05 provider failure does not fall back to the other eligible prov
   assert.equal(glooCalls, 1);
   assert.equal(fixtureEnvironment.calls.get('openai') ?? 0, 0);
   assert.equal(fixtureEnvironment.store.uncertain, 1);
+});
+
+void test('durable jobs cannot fall back to non-durable dispatch', async () => {
+  const lesson = buildSyntheticLesson();
+  const { environment, calls, store } = createEnvironment({
+    gloo: lesson.knowledge.candidate,
+    openai: lesson.knowledge.candidate,
+  });
+  const submission = knowledgeSubmission(lesson);
+  const durable = {
+    sessionId: 'session',
+    tokenDigest: 'a'.repeat(64),
+    budgetId: 'budget',
+    sourceAssetId: 'asset',
+    sourceDigest: lesson.extraction.sourceDigest,
+    rightsGrantId: 'grant',
+    reservedMicros: 25,
+    organizationConcurrencyLimit: 1,
+    organizationBacklogLimit: 1,
+  };
+  await assert.rejects(
+    prepareAiJobAdmission(
+      environment,
+      submission,
+      authority(lesson, { durable }),
+    ),
+    { code: 'invalid_submission' },
+  );
+  const admission = await prepareAiJobAdmission(
+    environment,
+    submission,
+    authority(lesson),
+  );
+  await assert.rejects(
+    executeAdmittedAiJob(environment, {
+      ...admission,
+      durable: { runId: 'run', executionId: 'execution' },
+    }),
+    { code: 'invalid_submission' },
+  );
+  assert.equal(calls.size, 0);
+  assert.equal(store.executions.size, 0);
 });

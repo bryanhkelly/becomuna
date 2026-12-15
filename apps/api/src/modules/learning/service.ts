@@ -74,9 +74,7 @@ export async function findTeacherSubmissionInClass(
     (after) => repository.submissions(sql, classId, 100, after),
     (row) => row.submission_id,
   )) {
-    const match = submissions.find(
-      (row) => row.submission_id === submissionId,
-    );
+    const match = submissions.find((row) => row.submission_id === submissionId);
     if (match) return match;
   }
   return undefined;

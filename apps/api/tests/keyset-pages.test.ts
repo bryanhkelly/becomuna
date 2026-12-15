@@ -3,11 +3,8 @@ import test from 'node:test';
 import { keysetPages } from '../src/foundation/keyset-pages.js';
 
 void test('keyset traversal rejects a repeated full-page cursor', async () => {
-  const pages = keysetPages(
-    async () => ({ rows: ['same'] }),
-    (row) => row,
-    1,
-  );
+  const load = async () => ({ rows: ['same'] });
+  const pages = keysetPages(load, (row) => row, 1);
   assert.deepEqual((await pages.next()).value, ['same']);
   await assert.rejects(pages.next(), /cursor did not advance/);
 });

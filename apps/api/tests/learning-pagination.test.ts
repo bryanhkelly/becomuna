@@ -82,11 +82,7 @@ void test('teacher lookup traverses submission pages', async () => {
 void test('known class readback does not scan teaching classes', async () => {
   const classId = id(1);
   const target = id(2);
-  const sql = pagedSql(
-    [],
-    [{ id: target, submission_id: target }],
-    classId,
-  );
+  const sql = pagedSql([], [{ id: target, submission_id: target }], classId);
   assert.equal(
     (await findTeacherSubmissionInClass(sql, classId, target))?.submission_id,
     target,

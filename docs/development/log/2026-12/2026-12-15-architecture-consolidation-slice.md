@@ -18,7 +18,7 @@
 ## Verification
 
 Source baseline: `ed80464f3e5b43a383cee53f824d207b43e3b40a`.
-Added keyset and architecture rule regression fixtures. Existing web query and
+Added keyset, workspace traversal, durable fallback and architecture rule regression coverage. Existing web query and
 scope tests exercise the extracted SDK functions through compatibility exports.
 Canonical CI and independent acceptance are pending on the exact candidate.
 No production database or provider was accessed.

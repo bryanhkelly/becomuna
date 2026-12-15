@@ -1,3 +1,4 @@
+import { keysetPages } from './keyset-pages.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { QueryResultRow } from 'pg';
 import type { Database, Sql } from './database.js';
@@ -360,22 +361,18 @@ async function listAllOperations(
   sql: Sql,
   organizationId: string,
 ): Promise<{ id: string; name: string }[]> {
-  const pageSize = 100;
   const operations: { id: string; name: string }[] = [];
-  let after: string | null = null;
-  for (;;) {
-    const page: { rows: { id: string; name: string }[] } = await sql.query<{
-      id: string;
-      name: string;
-    }>(`SELECT id, name FROM becomuna_auth.list_operations($1, $2, $3)`, [
-      organizationId,
-      pageSize,
-      after,
-    ]);
-    operations.push(...page.rows);
-    if (page.rows.length < pageSize) return operations;
-    after = page.rows[page.rows.length - 1]?.id ?? null;
+  for await (const page of keysetPages(
+    (after) =>
+      sql.query<{ id: string; name: string }>(
+        `SELECT id, name FROM becomuna_auth.list_operations($1, $2, $3)`,
+        [organizationId, 100, after],
+      ),
+    (row) => row.id,
+  )) {
+    operations.push(...page);
   }
+  return operations;
 }
 
 /** The actor's workspace rows. Organization-wide roles that carry an
