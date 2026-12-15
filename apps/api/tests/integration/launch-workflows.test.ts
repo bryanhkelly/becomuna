@@ -14,6 +14,7 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
+import { registerCurriculumPurchaseReadbackRoutes } from '../../src/modules/commerce/curriculum-routes.js';
 import { createAbandonedUploadRepository } from '../../src/modules/files/maintenance-repository.js';
 import { reconcileAbandonedUploads } from '../../src/modules/files/reconciliation.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
@@ -195,6 +196,18 @@ void test(
   },
   async () => {
     resetDatabase();
+    // Candidate-only installation on the freshly migrated disposable database.
+    // Production route registration and the migration manifest are untouched.
+    psql(
+      DATABASE,
+      '',
+      fileURLToPath(
+        new URL(
+          '../../../../packages/database/schema/closure/curriculum-purchase-readback-candidate.sql',
+          import.meta.url,
+        ),
+      ),
+    );
     const digest = createHash('sha256')
       .update('synthetic launch evidence')
       .digest('hex');
@@ -287,6 +300,14 @@ void test(
           }),
         ),
     );
+    const readbackDatabase = createDatabase({
+      connectionString: runtimeUrl,
+      runtimeRole: 'becomuna_api_runtime',
+      appRole: 'becomuna_app',
+      databaseName: DATABASE,
+      poolMax: 2,
+      allowOidcReadiness: true,
+    });
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -301,6 +322,7 @@ void test(
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
       {
+        database: readbackDatabase,
         fileStorage,
         fileScanner: {
           scan: (object) =>
@@ -313,6 +335,7 @@ void test(
         },
       },
     );
+    registerCurriculumPurchaseReadbackRoutes(app, readbackDatabase);
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
     if (!bound || typeof bound === 'string') {
@@ -2732,6 +2755,76 @@ void test(
       const paidOrderId = text(paidPurchase.data, 'orderId');
       const paidLineId = text(paidPurchase.data, 'lineId');
       const paidOrderPath = { orderId: paidOrderId };
+      // Candidate routes are not in the generated SDK until registration.
+      // Use the existing authenticated session over real HTTP for rehearsal.
+      const readback = async (
+        organizationId: string,
+        suffix: string,
+        status = 200,
+      ) => {
+        const response = await fetch(
+          `http://127.0.0.1:${bound.port}/api/v1/organizations/${organizationId}/curriculum-purchases${suffix}`,
+          {
+            headers: {
+              Authorization: `Bearer ${credentials.accessToken() ?? ''}`,
+              'X-Becomuna-Organization': organizationId,
+            },
+          },
+        );
+        const body = (await response.json()) as Record<string, unknown>;
+        assert.equal(response.status, status, JSON.stringify(body));
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+        return body;
+      };
+      const readPaidOrder = (organizationId: string, status = 200) =>
+        readback(organizationId, `/${paidOrderId}`, status);
+      await signIn('outsider');
+      const submittedRead = await readPaidOrder(IDS.otherOrganization);
+      assert.equal(submittedRead['orderId'], paidOrderId);
+      assert.equal(submittedRead['orderState'], 'submitted');
+      assert.equal(submittedRead['lineState'], 'open');
+      assert.equal(submittedRead['courseVersionId'], paidVersion);
+      assert.equal(submittedRead['priceId'], paidPriceId);
+      assert.equal(submittedRead['currency'], 'USD');
+      assert.equal(typeof submittedRead['unitAmount'], 'string');
+      assert.equal(Number(submittedRead['unitAmount']), 100);
+      assert.equal(submittedRead['invoiceId'], null);
+      assert.equal(submittedRead['netAllocated'], null);
+      assert.equal(submittedRead['licenseId'], null);
+      assert.equal(submittedRead['paymentReady'], false);
+      const freeRead = await readback(IDS.otherOrganization, `/${orderId}`);
+      assert.equal(freeRead['lineState'], 'fulfilled');
+      assert.equal(Number(freeRead['unitAmount']), 0);
+      assert.equal(freeRead['licenseEffective'], true);
+      assert.equal(freeRead['invoiceId'], null);
+      await signIn('finance-a');
+      assert.deepEqual(await readPaidOrder(distributor), submittedRead);
+      const pageOne = await readback(distributor, '?limit=1');
+      assert.ok(Array.isArray(pageOne['items']));
+      assert.equal(pageOne['items'].length, 1);
+      assert.equal(typeof pageOne['nextCursor'], 'string');
+      const pageTwo = await readback(
+        distributor,
+        `?limit=100&cursor=${encodeURIComponent(String(pageOne['nextCursor']))}`,
+      );
+      assert.ok(Array.isArray(pageTwo['items']));
+      const orders = [...pageOne['items'], ...pageTwo['items']] as Record<
+        string,
+        unknown
+      >[];
+      assert.equal(
+        orders.filter((item) => item['orderId'] === paidOrderId).length,
+        1,
+      );
+      assert.equal(
+        orders.filter((item) => item['orderId'] === orderId).length,
+        1,
+      );
+      assert.equal(pageTwo['nextCursor'], null);
+      await readback(distributor, `/${randomUUID()}`, 404);
+      await signIn('teacher-a');
+      await readPaidOrder(IDS.organization, 404);
+      await signIn('outsider');
       const paidReplay = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-purchases',
         {
@@ -2765,6 +2858,13 @@ void test(
       const paidInvoiceId = text(paidInvoice.data, 'invoiceId');
       const paidInvoiceLineId = text(paidInvoice.data, 'invoiceLineId');
       assert.equal(Number(paidInvoice.data?.total), 100);
+      const invoiceRead = await readPaidOrder(distributor);
+      assert.equal(invoiceRead['orderState'], 'accepted');
+      assert.equal(invoiceRead['invoiceId'], paidInvoiceId);
+      assert.equal(invoiceRead['invoiceLineId'], paidInvoiceLineId);
+      assert.equal(Number(invoiceRead['grossAllocated']), 0);
+      assert.equal(Number(invoiceRead['invoiceOutstanding']), 100);
+      assert.equal(invoiceRead['paymentReady'], false);
       const paidInvoiceReplay = await client.POST(
         '/api/v1/purchases/{orderId}/invoice',
         {
@@ -2826,6 +2926,12 @@ void test(
       assert.equal(Number(allocation.data?.allocated), 100);
       assert.equal(Number(allocation.data?.outstanding), 0);
       assert.deepEqual((await allocate()).data, allocation.data);
+      const settledRead = await readPaidOrder(distributor);
+      assert.equal(Number(settledRead['grossAllocated']), 100);
+      assert.equal(Number(settledRead['netAllocated']), 100);
+      assert.equal(Number(settledRead['invoiceOutstanding']), 0);
+      assert.equal(settledRead['paymentReady'], true);
+      assert.equal(settledRead['licenseId'], null);
       const paidFulfilled = await paidFulfillment();
       assert.equal(
         paidFulfilled.response.status,
@@ -2833,6 +2939,12 @@ void test(
         JSON.stringify(paidFulfilled.error),
       );
       const paidLicenseId = text(paidFulfilled.data, 'licenseId');
+      const fulfilledRead = await readPaidOrder(distributor);
+      assert.equal(fulfilledRead['orderState'], 'completed');
+      assert.equal(fulfilledRead['lineState'], 'fulfilled');
+      assert.equal(fulfilledRead['licenseId'], paidLicenseId);
+      assert.equal(fulfilledRead['licenseEffective'], true);
+      assert.equal(fulfilledRead['paymentReady'], false);
       assert.equal(paidFulfilled.data?.courseVersionId, paidVersion);
       assert.deepEqual((await paidFulfillment()).data, paidFulfilled.data);
       await signIn('outsider');
@@ -3172,6 +3284,12 @@ void test(
       };
       const partialRefund = await refund(40, 'ws06-paid-partial-refund');
       assert.equal(Number(partialRefund?.allocated), 60);
+      const partialRead = await readPaidOrder(distributor);
+      assert.equal(Number(partialRead['grossAllocated']), 100);
+      assert.equal(Number(partialRead['refunded']), 40);
+      assert.equal(Number(partialRead['netAllocated']), 60);
+      assert.equal(Number(partialRead['invoiceOutstanding']), 40);
+      assert.equal(partialRead['licenseEffective'], true);
       // Partial refunds must not remove the still-effective license.
       credentials.replace(text(paidLearnerSession, 'credential'));
       assert.equal((await readPaidActivities()).response.status, 200);
@@ -3244,6 +3362,17 @@ void test(
         '1|1',
       );
       await signIn('outsider');
+      const refundedRead = await readPaidOrder(IDS.otherOrganization);
+      assert.equal(refundedRead['orderState'], 'completed');
+      assert.equal(refundedRead['lineState'], 'refunded');
+      assert.equal(Number(refundedRead['grossAllocated']), 100);
+      assert.equal(Number(refundedRead['refunded']), 100);
+      assert.equal(Number(refundedRead['netAllocated']), 0);
+      assert.equal(Number(refundedRead['invoiceOutstanding']), 100);
+      assert.equal(refundedRead['licenseId'], paidLicenseId);
+      assert.equal(refundedRead['licenseStatus'], 'revoked');
+      assert.equal(refundedRead['licenseEffective'], false);
+      assert.equal(refundedRead['paymentReady'], false);
       const refundedLibrary = await client.GET(
         '/api/v1/organizations/{organizationId}/acquired-curriculum',
         { params: { path: buyerPath }, headers: buyerHeaders },
