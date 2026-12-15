@@ -184,6 +184,18 @@
       "intake": "intake/ai-execution-foundation/README.md",
       "note": "0074 durable runs/attempts/dependencies/provider projection and typed restricted dispatch are implemented, reviewed and integrated to main with both canonical jobs green on the integration head. Primary 0074 application, live providers, native readback, remaining lifecycle commands and the PR #145 amendment remain open; deployment and worker activation are not performed.",
       "evidence": "log/2026-12/2026-12-15-ai-execution-foundation-handoff.md"
+    },
+    {
+      "id": "WS-PROGRAMS-ADMISSIONS-PATHWAYS",
+      "status": "in_progress",
+      "title": "Programs, admissions and pathways (joint Becomuna and Brentwood)",
+      "dependsOn": [],
+      "pullRequests": [167],
+      "spec": "work/PROGRAMS-ADMISSIONS-PATHWAYS.md",
+      "owner": "WS-PROGRAMS-ADMISSIONS-PATHWAYS implementing owner (cursor dispatch)",
+      "intake": "intake/programs-admissions-pathways/README.md",
+      "note": "Dispatched on main baseline. Slice 1 (#167): admission read route activation and applicant/registrar consumers without conflicting migration; 0077-admission-offer-integrity reserved after 0076-website-template-release-install (#166). Reconcile draft #147/#152/#155 before duplicate work. Brentwood reference and full PAP acceptance remain open.",
+      "evidence": "log/2026-12/2026-12-15-programs-admissions-pathways-slice1.md"
     }
   ],
   "deferred": [

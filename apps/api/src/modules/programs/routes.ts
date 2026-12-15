@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
+import { ApiError } from '../../foundation/errors.js';
 import { bearerCredential } from '../../foundation/identity.js';
+import { registerAdmissionReadRoutes } from './admission-routes.js';
 import {
   errorSchema,
   idempotencyKeySchema as key,
@@ -618,6 +620,43 @@ export function registerProgramsRoutes(
   );
 
   app.post(
+    '/api/v1/application-drafts',
+    {
+      schema: {
+        operationId: 'saveApplicationDraft',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['deploymentId', 'personId', 'idempotencyKey'],
+          properties: {
+            deploymentId: uuidSchema,
+            personId: uuidSchema,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: programResponses.saveApplicationDraft,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.saveApplicationDraft(
+        credential(request.headers.authorization),
+        request.body as {
+          deploymentId: string;
+          personId: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
     '/api/v1/applications',
     {
       schema: {
@@ -699,6 +738,115 @@ export function registerProgramsRoutes(
           reason: string;
           idempotencyKey: string;
         },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/applications/:applicationId/withdrawal',
+    {
+      schema: {
+        operationId: 'withdrawApplication',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        response: {
+          200: programResponses.withdrawApplication,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { applicationId: string };
+      return service.withdrawApplication(
+        credential(request.headers.authorization),
+        params.applicationId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/applications/:applicationId/reviews',
+    {
+      schema: {
+        operationId: 'markApplicationUnderReview',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        response: {
+          200: programResponses.markApplicationUnderReview,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to review deployment-level applications.',
+        );
+      }
+      const params = request.params as { applicationId: string };
+      return service.markApplicationUnderReview(
+        credential(request.headers.authorization),
+        params.applicationId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/admission-offers/:offerId/responses',
+    {
+      schema: {
+        operationId: 'respondAdmissionOffer',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['offerId'],
+          properties: { offerId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['response'],
+          properties: {
+            response: { type: 'string', enum: ['accept', 'decline'] },
+          },
+        },
+        response: {
+          200: programResponses.respondAdmissionOffer,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { offerId: string };
+      return service.respondAdmissionOffer(
+        credential(request.headers.authorization),
+        params.offerId,
+        request.body as { response: 'accept' | 'decline' },
       );
     },
   );
@@ -1626,4 +1774,6 @@ export function registerProgramsRoutes(
       );
     },
   );
+
+  registerAdmissionReadRoutes(app, database);
 }

@@ -53408,4 +53408,465 @@ $$;
 REVOKE ALL ON FUNCTION becomuna_auth.teacher_submission_by_id(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.teacher_submission_by_id(uuid) TO becomuna_app;
 
+-- forward/0076-website-template-release-install.sql
+-- Register validated versioned website design packs into the canonical global template registry.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_register_installed_template_pack(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_template_id uuid,
+  p_version_id uuid,
+  p_code text,
+  p_display_name text,
+  p_contract jsonb
+) RETURNS TABLE(
+  template_id uuid,
+  version_id uuid,
+  revision integer,
+  state text,
+  replayed boolean
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE
+  tmpl website_templates%ROWTYPE;
+  ver website_template_versions%ROWTYPE;
+  next_revision integer;
+  pack_code text := btrim(p_code);
+  label text := btrim(p_display_name);
+  org_scope uuid;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  PERFORM becomuna_auth.require_manager(p_organization);
+  SELECT id INTO org_scope
+  FROM entity_refs
+  WHERE organization_id = p_organization AND kind = 'organization';
+  IF org_scope IS NULL THEN
+    RAISE EXCEPTION 'organization scope missing' USING ERRCODE = '23514';
+  END IF;
+  IF pack_code = '' OR label = '' OR coalesce(p_contract, 'null'::jsonb) = 'null'::jsonb THEN
+    RAISE EXCEPTION 'invalid template pack' USING ERRCODE = '23514';
+  END IF;
+  IF p_contract->>'kind' IS DISTINCT FROM 'becomuna-website-pack/v1' THEN
+    RAISE EXCEPTION 'unsupported template contract' USING ERRCODE = '23514';
+  END IF;
+  IF (p_contract->'pack'->>'id') IS DISTINCT FROM pack_code THEN
+    RAISE EXCEPTION 'pack code mismatch' USING ERRCODE = '23514';
+  END IF;
+  IF (p_contract->'release'->>'fileSha256') IS NULL
+    OR (p_contract->>'packSha256') IS NULL THEN
+    RAISE EXCEPTION 'missing release provenance' USING ERRCODE = '23514';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws06:template:' || pack_code, 0));
+
+  SELECT * INTO ver FROM website_template_versions WHERE id = p_version_id;
+  IF FOUND THEN
+    IF ver.template_id IS DISTINCT FROM p_template_id
+      OR ver.contract IS DISTINCT FROM p_contract THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN QUERY
+      SELECT p_template_id, ver.id, ver.revision, ver.state, true;
+    RETURN;
+  END IF;
+
+  SELECT v.* INTO ver
+  FROM website_template_versions v
+  JOIN website_templates t ON t.id = v.template_id
+  WHERE t.code = pack_code
+    AND v.state = 'published'
+    AND v.contract->'release'->>'fileSha256' = p_contract->'release'->>'fileSha256';
+  IF FOUND THEN
+    RETURN QUERY
+      SELECT ver.template_id, ver.id, ver.revision, ver.state, true;
+    RETURN;
+  END IF;
+
+  SELECT * INTO tmpl FROM website_templates WHERE website_templates.code = pack_code;
+  IF NOT FOUND THEN
+    INSERT INTO website_templates(id, code, name)
+    VALUES (p_template_id, pack_code, label);
+    tmpl.id := p_template_id;
+  ELSIF tmpl.id IS DISTINCT FROM p_template_id THEN
+    RAISE EXCEPTION 'template identity conflict' USING ERRCODE = '23505';
+  END IF;
+
+  SELECT coalesce(max(v.revision), 0) + 1 INTO next_revision
+  FROM website_template_versions v
+  WHERE v.template_id = tmpl.id;
+
+  INSERT INTO website_template_versions(
+    id, template_id, revision, contract, state
+  ) VALUES (
+    p_version_id, tmpl.id, next_revision, p_contract, 'published'
+  ) RETURNING * INTO ver;
+
+  PERFORM becomuna_auth.ws06_record_event(
+    p_session,
+    org_scope,
+    'website_template_version.published',
+    'website_template_version',
+    ver.id,
+    jsonb_build_object(
+      'templateCode', pack_code,
+      'revision', ver.revision,
+      'fileSha256', p_contract->'release'->>'fileSha256',
+      'releaseId', p_contract->'release'->>'id'
+    )
+  );
+
+  RETURN QUERY
+    SELECT tmpl.id, ver.id, ver.revision, ver.state, false;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_register_installed_template_pack(
+  uuid, text, uuid, uuid, uuid, text, text, jsonb
+) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_register_installed_template_pack(
+  uuid, text, uuid, uuid, uuid, text, text, jsonb
+) TO becomuna_app;
+
+-- forward/0077-admission-offer-integrity.sql
+-- Admission offer enrollment integrity; allocate through WS-00.
+-- inlined ../candidates/current-admission-offer-integrity.sql
+-- Enrollment eligibility integrity candidate; allocate through WS-00.
+-- Replaces the shared private eligibility helper from 0007, not the callers.
+-- Preserve the historical accepted admission; deny superseded pending offers.
+CREATE OR REPLACE FUNCTION becomuna_auth.assert_class_enrollment_eligible(
+  p_actor uuid, p_person uuid, p_class uuid, p_credit_mode text, p_offer uuid, p_repeat uuid,
+  p_class_enrollment uuid, p_purpose text
+) RETURNS TABLE (prior_enrollment_id uuid, local_identifier text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  op operations%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  credit_ok boolean;
+  price_amount numeric;
+  prior_id uuid;
+  authz class_repeat_authorizations%ROWTYPE;
+  offer_person uuid;
+  offer_application uuid;
+  offer_application_state text;
+  offer_decision_id uuid;
+  offer_deployment uuid;
+  offer_decision text;
+  offer_state text;
+  offer_expires timestamptz;
+  profile_identifier text;
+BEGIN
+  SELECT * INTO cls FROM classes WHERE id = p_class;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  SELECT * INTO op FROM operations WHERE id = dep.operation_id;
+  IF cls.id IS NULL OR dep.state <> 'active' OR cls.state <> 'active' OR op.id IS NULL THEN
+    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.enrollment_actor_may_represent(p_actor, p_person, dep.operation_id, dep.id, cls.id) THEN
+    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF op.status <> 'active' OR (cls.ends_at IS NOT NULL AND cls.ends_at <= now())
+     OR (dep.ends_at IS NOT NULL AND dep.ends_at <= now()) THEN
+    RAISE EXCEPTION 'class or enrollment is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_credit_mode NOT IN ('credit', 'noncredit', 'audit') THEN
+    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT (ov.configuration->>'creditEligible')::boolean INTO credit_ok
+  FROM offering_versions ov WHERE ov.id = dep.offering_version_id;
+  IF p_credit_mode = 'credit' AND (credit_ok IS DISTINCT FROM true OR op.kind <> 'school') THEN
+    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT profile.local_identifier INTO profile_identifier
+  FROM person_operation_profiles profile
+  WHERE profile.person_id = p_person AND profile.operation_id = dep.operation_id;
+  IF p_credit_mode = 'credit' AND profile_identifier IS NULL AND NOT EXISTS (
+    SELECT 1 FROM person_operation_profiles profile
+    WHERE profile.person_id = p_person AND profile.operation_id = dep.operation_id
+  ) THEN
+    RAISE EXCEPTION 'learner profile is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_purpose IS DISTINCT FROM 'transfer' THEN
+    SELECT * INTO win FROM registration_windows
+    WHERE class_id = cls.id AND state = 'open' AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
+    ORDER BY opens_at DESC LIMIT 1;
+    IF win.id IS NULL THEN
+      RAISE EXCEPTION 'registration is closed' USING ERRCODE = 'check_violation';
+    END IF;
+    IF win.audience = 'enrolled' AND NOT EXISTS (
+      SELECT 1 FROM enrollments enrolled
+      WHERE enrolled.person_id = p_person AND enrolled.deployment_id = dep.id
+        AND enrolled.state IN ('pending', 'active')
+        AND enrolled.starts_at <= now() AND (enrolled.ends_at IS NULL OR enrolled.ends_at > now())
+    ) THEN
+      RAISE EXCEPTION 'registration audience is not eligible' USING ERRCODE = 'check_violation';
+    END IF;
+    IF win.audience = 'invited' AND NOT EXISTS (
+      SELECT 1 FROM admission_offers ao
+      JOIN admission_decisions ad ON ad.id = ao.decision_id
+      JOIN applications ap ON ap.id = ad.application_id
+      WHERE ao.id = p_offer AND ap.person_id = p_person AND ap.deployment_id = dep.id
+        AND ad.decision = 'admit' AND ao.state IN ('pending','accepted')
+        AND (ao.state = 'accepted' OR ao.expires_at IS NULL OR ao.expires_at > now())
+    ) THEN
+      RAISE EXCEPTION 'registration audience is not eligible' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF p_credit_mode = 'credit' AND p_offer IS NULL THEN
+    RAISE EXCEPTION 'admission offer is required' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT amount INTO price_amount FROM prices
+  WHERE offering_version_id = dep.offering_version_id
+    AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now())
+  ORDER BY amount DESC LIMIT 1;
+  IF price_amount IS NOT NULL AND price_amount > 0 AND NOT EXISTS (
+    SELECT 1 FROM entitlements entitlement
+    WHERE entitlement.offering_version_id = dep.offering_version_id AND entitlement.state = 'active'
+      AND entitlement.valid_from <= now() AND (entitlement.valid_to IS NULL OR entitlement.valid_to > now())
+      AND (entitlement.person_id = p_person OR entitlement.organization_id = op.operator_id)
+  ) THEN
+    RAISE EXCEPTION 'entitlement required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_offer IS NOT NULL THEN
+    SELECT ap.person_id, ap.deployment_id, ad.decision, ao.state, ao.expires_at,
+           ap.id, ap.state, ad.id
+      INTO offer_person, offer_deployment, offer_decision, offer_state, offer_expires,
+           offer_application, offer_application_state, offer_decision_id
+    FROM admission_offers ao
+    JOIN admission_decisions ad ON ad.id = ao.decision_id
+    JOIN applications ap ON ap.id = ad.application_id
+    WHERE ao.id = p_offer
+    FOR SHARE OF ap;
+    IF offer_person IS DISTINCT FROM p_person OR offer_deployment IS DISTINCT FROM dep.id
+       OR offer_decision <> 'admit' OR offer_state NOT IN ('pending', 'accepted') THEN
+      RAISE EXCEPTION 'admission offer is not available' USING ERRCODE = 'check_violation';
+    END IF;
+    -- Pending invitations must reflect the latest application decision. Lock
+    -- the application against decide_application's FOR UPDATE before checking.
+    -- Accepted admission is preserved; withdrawing it requires its lifecycle.
+    IF offer_state = 'pending' AND (
+      offer_application_state IS DISTINCT FROM 'decided'
+      OR offer_decision_id IS DISTINCT FROM (
+        SELECT d.id FROM admission_decisions d
+        WHERE d.application_id = offer_application
+        ORDER BY d.decided_at DESC, d.id DESC LIMIT 1
+      )
+    ) THEN
+      RAISE EXCEPTION 'admission offer is not current' USING ERRCODE = 'check_violation';
+    END IF;
+    IF offer_state = 'pending' AND offer_expires IS NOT NULL AND offer_expires <= now() THEN
+      RAISE EXCEPTION 'admission offer is expired' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF p_purpose IS DISTINCT FROM 'transfer' THEN
+    SELECT id INTO prior_id FROM class_enrollments
+    WHERE class_id = cls.id AND person_id = p_person AND state NOT IN ('pending', 'active')
+    ORDER BY created_at DESC LIMIT 1;
+    IF prior_id IS NOT NULL THEN
+      IF p_repeat IS NULL THEN
+        RAISE EXCEPTION 'repeat authorization required' USING ERRCODE = 'check_violation';
+      END IF;
+      SELECT * INTO authz FROM class_repeat_authorizations WHERE id = p_repeat;
+      IF authz.id IS NULL OR authz.person_id <> p_person OR authz.prior_enrollment_id <> prior_id
+         OR authz.revoked_at IS NOT NULL OR (authz.expires_at IS NOT NULL AND authz.expires_at <= now())
+         OR (authz.consumed_by_enrollment_id IS NOT NULL AND authz.consumed_by_enrollment_id IS DISTINCT FROM p_class_enrollment) THEN
+        RAISE EXCEPTION 'repeat authorization belongs to another learner' USING ERRCODE = 'insufficient_privilege';
+      END IF;
+    ELSIF p_repeat IS NOT NULL THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  END IF;
+  prior_enrollment_id := prior_id;
+  local_identifier := profile_identifier;
+  RETURN NEXT;
+END $$;
+
+-- forward/0078-admission-application-lifecycle.sql
+-- Admission application lifecycle; allocate after 0077-admission-offer-integrity.
+-- inlined ../candidates/admission-application-lifecycle.sql
+-- Admission application lifecycle candidate; allocate after 0077-admission-offer-integrity.
+-- Draft save/resume, withdraw, offer response, registrar review, and detail readback.
+
+CREATE FUNCTION becomuna_auth.admission_application_detail(p_application uuid)
+RETURNS TABLE (
+  application_id uuid, deployment_id uuid, person_id uuid,
+  application_state text, submitted_at timestamptz,
+  decision text, decided_at timestamptz,
+  offer_id uuid, offer_state text, offer_expires_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id, a.deployment_id, a.person_id, a.state, a.submitted_at,
+         decision.decision, decision.decided_at,
+         offer.id, offer.state, offer.expires_at
+  FROM public.applications a
+  JOIN public.deployments dep ON dep.id = a.deployment_id
+  JOIN public.entity_refs scope ON scope.kind = 'operation' AND scope.operation_id = dep.operation_id
+  LEFT JOIN LATERAL (
+    SELECT d.decision, d.decided_at
+    FROM public.admission_decisions d
+    WHERE d.application_id = a.id
+    ORDER BY d.decided_at DESC, d.id DESC
+    LIMIT 1
+  ) decision ON true
+  LEFT JOIN LATERAL (
+    SELECT o.id, o.state, o.expires_at
+    FROM public.admission_offers o
+    WHERE o.decision_id = (
+      SELECT d.id FROM public.admission_decisions d
+      WHERE d.application_id = a.id AND d.decision = 'admit'
+      ORDER BY d.decided_at DESC, d.id DESC
+      LIMIT 1
+    )
+    ORDER BY o.created_at DESC, o.id DESC
+    LIMIT 1
+  ) offer ON true
+  WHERE a.id = p_application
+    AND becomuna_auth.actor() IS NOT NULL
+    AND (
+      becomuna_auth.enrollment_actor_may_represent(
+        becomuna_auth.actor(), a.person_id, dep.operation_id, dep.id, NULL)
+      OR becomuna_auth.actor_covers(scope.id, 'write_enrollment')
+    );
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.admission_application_detail(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.admission_application_detail(uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.save_application_draft(
+  p_session uuid, p_digest text, p_deployment uuid, p_application uuid, p_person uuid
+) RETURNS TABLE (application_id uuid, deployment_id uuid, person_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE actor_id uuid; dep deployments%ROWTYPE; existing applications%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment AND state = 'active';
+  IF dep.id IS NULL OR NOT becomuna_auth.enrollment_actor_may_represent(actor_id, p_person, dep.operation_id, dep.id, NULL) THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM applications WHERE id = p_application FOR UPDATE;
+  IF NOT FOUND THEN
+    INSERT INTO applications (id, deployment_id, person_id, submitted_at, state)
+    VALUES (p_application, dep.id, p_person, NULL, 'draft');
+  ELSIF existing.deployment_id <> dep.id OR existing.person_id <> p_person THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  ELSIF existing.state <> 'draft' THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN QUERY SELECT p_application, dep.id, p_person, (SELECT state FROM applications WHERE id = p_application);
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_application(
+  p_session uuid, p_digest text, p_deployment uuid, p_application uuid, p_person uuid
+) RETURNS TABLE (application_id uuid, deployment_id uuid, person_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE actor_id uuid; dep deployments%ROWTYPE; existing applications%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment AND state = 'active';
+  IF dep.id IS NULL OR NOT becomuna_auth.enrollment_actor_may_represent(actor_id, p_person, dep.operation_id, dep.id, NULL) THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM applications WHERE id = p_application FOR UPDATE;
+  IF NOT FOUND THEN
+    INSERT INTO applications (id, deployment_id, person_id, submitted_at, state)
+    VALUES (p_application, dep.id, p_person, now(), 'submitted');
+  ELSIF existing.deployment_id <> dep.id OR existing.person_id <> p_person THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  ELSIF existing.state = 'draft' THEN
+    UPDATE applications SET state = 'submitted', submitted_at = now()
+    WHERE id = p_application AND state = 'draft';
+  ELSIF existing.state NOT IN ('submitted', 'under_review', 'decided') THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN QUERY SELECT p_application, dep.id, p_person, (SELECT state FROM applications WHERE id = p_application);
+END $$;
+
+CREATE FUNCTION becomuna_auth.withdraw_application(
+  p_session uuid, p_digest text, p_application uuid
+) RETURNS TABLE (application_id uuid, deployment_id uuid, person_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE actor_id uuid; app applications%ROWTYPE; dep deployments%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO app FROM applications WHERE id = p_application FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = app.deployment_id;
+  IF app.id IS NULL OR dep.id IS NULL
+     OR NOT becomuna_auth.enrollment_actor_may_represent(actor_id, app.person_id, dep.operation_id, dep.id, NULL) THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF app.state NOT IN ('draft', 'submitted', 'under_review') THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  UPDATE applications SET state = 'withdrawn' WHERE id = app.id AND state IN ('draft', 'submitted', 'under_review');
+  RETURN QUERY SELECT app.id, app.deployment_id, app.person_id, (SELECT state FROM applications WHERE id = app.id);
+END $$;
+
+CREATE FUNCTION becomuna_auth.mark_application_under_review(
+  p_session uuid, p_digest text, p_application uuid
+) RETURNS TABLE (application_id uuid, deployment_id uuid, person_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE actor_id uuid; app applications%ROWTYPE; dep deployments%ROWTYPE;
+BEGIN
+  SELECT * INTO app FROM applications WHERE id = p_application FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = app.deployment_id;
+  IF app.id IS NULL OR app.state <> 'submitted' THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  UPDATE applications SET state = 'under_review' WHERE id = app.id AND state = 'submitted';
+  RETURN QUERY SELECT app.id, app.deployment_id, app.person_id, (SELECT state FROM applications WHERE id = app.id);
+END $$;
+
+CREATE FUNCTION becomuna_auth.respond_admission_offer(
+  p_session uuid, p_digest text, p_offer uuid, p_response text
+) RETURNS TABLE (offer_id uuid, offer_state text, application_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  offer_row admission_offers%ROWTYPE;
+  decision_row admission_decisions%ROWTYPE;
+  app applications%ROWTYPE;
+  dep deployments%ROWTYPE;
+  next_state text;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_response NOT IN ('accept', 'decline') THEN
+    RAISE EXCEPTION 'admission offer response is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO offer_row FROM admission_offers WHERE id = p_offer FOR UPDATE;
+  SELECT * INTO decision_row FROM admission_decisions WHERE id = offer_row.decision_id;
+  SELECT * INTO app FROM applications WHERE id = decision_row.application_id;
+  SELECT * INTO dep FROM deployments WHERE id = app.deployment_id;
+  IF offer_row.id IS NULL OR decision_row.decision <> 'admit' OR offer_row.state <> 'pending'
+     OR (offer_row.expires_at IS NOT NULL AND offer_row.expires_at <= now())
+     OR NOT becomuna_auth.enrollment_actor_may_represent(actor_id, app.person_id, dep.operation_id, dep.id, NULL) THEN
+    RAISE EXCEPTION 'admission offer is not available' USING ERRCODE = 'check_violation';
+  END IF;
+  next_state := CASE WHEN p_response = 'accept' THEN 'accepted' ELSE 'declined' END;
+  UPDATE admission_offers SET state = next_state WHERE id = offer_row.id AND state = 'pending';
+  RETURN QUERY SELECT offer_row.id, (SELECT state FROM admission_offers WHERE id = offer_row.id), app.id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.save_application_draft(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.save_application_draft(uuid,text,uuid,uuid,uuid) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.withdraw_application(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.withdraw_application(uuid,text,uuid) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.mark_application_under_review(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.mark_application_under_review(uuid,text,uuid) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.respond_admission_offer(uuid,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.respond_admission_offer(uuid,text,uuid,text) TO becomuna_app;
+
 COMMIT;
