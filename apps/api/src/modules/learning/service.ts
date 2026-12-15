@@ -6,6 +6,7 @@ import {
   requireCommandAttribution,
   requireTeacherWorkspace,
   requireWorkspaceSelection,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
 import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
@@ -18,6 +19,7 @@ import {
   pageOf,
   pageInput,
 } from '../../foundation/http.js';
+import { keysetPages } from '../../foundation/keyset-pages.js';
 import * as repository from './repository.js';
 
 const POINTS = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
@@ -42,47 +44,58 @@ function releasedGradeItem(row: repository.GradebookRow) {
   };
 }
 
-// Each backing projection is capped at 100 rows. Search every authorized page,
-// keeping its own stable cursor rather than treating the first page as exhaustive.
+// Preserve restricted projections and complete keyset traversal.
 export async function findRecipient(sql: Sql, assignmentId: string) {
-  let classAfter: string | null = null;
-  do {
-    const classes = await repository.learningClasses(sql, classAfter);
-    for (const klass of classes.rows) {
-      let after: string | null = null;
-      do {
-        const page = await repository.assignments(sql, klass.id, 100, after);
-        const match = page.rows.find(
+  for await (const classes of keysetPages(
+    (after) => repository.learningClasses(sql, after),
+    (row) => row.cursor_id,
+  )) {
+    for (const klass of classes) {
+      for await (const assignments of keysetPages(
+        (after) => repository.assignments(sql, klass.id, 100, after),
+        (row) => row.id,
+      )) {
+        const match = assignments.find(
           (row) => row.assignment_id === assignmentId,
         );
         if (match) return match;
-        after = page.rows.length === 100 ? page.rows[99]!.id : null;
-      } while (after);
+      }
     }
-    classAfter =
-      classes.rows.length === 100 ? classes.rows[99]!.cursor_id : null;
-  } while (classAfter);
+  }
+  return undefined;
+}
+
+export async function findTeacherSubmissionInClass(
+  sql: Sql,
+  classId: string,
+  submissionId: string,
+) {
+  for await (const submissions of keysetPages(
+    (after) => repository.submissions(sql, classId, 100, after),
+    (row) => row.submission_id,
+  )) {
+    const match = submissions.find(
+      (row) => row.submission_id === submissionId,
+    );
+    if (match) return match;
+  }
   return undefined;
 }
 
 export async function findTeacherSubmission(sql: Sql, submissionId: string) {
-  let classAfter: string | null = null;
-  do {
-    const classes = await repository.teachingClasses(sql, classAfter);
-    for (const klass of classes.rows) {
-      let after: string | null = null;
-      do {
-        const page = await repository.submissions(sql, klass.id, 100, after);
-        const row = page.rows.find(
-          (item) => item.submission_id === submissionId,
-        );
-        if (row) return { row, classId: klass.id };
-        after = page.rows.length === 100 ? page.rows[99]!.submission_id : null;
-      } while (after);
+  for await (const classes of keysetPages(
+    (after) => repository.teachingClasses(sql, after),
+    (row) => row.cursor_id,
+  )) {
+    for (const klass of classes) {
+      const row = await findTeacherSubmissionInClass(
+        sql,
+        klass.id,
+        submissionId,
+      );
+      if (row) return { row, classId: klass.id };
     }
-    classAfter =
-      classes.rows.length === 100 ? classes.rows[99]!.cursor_id : null;
-  } while (classAfter);
+  }
   return undefined;
 }
 
@@ -1707,12 +1720,11 @@ export function createLearningService(database: Database) {
           },
         );
       }
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireAttributedWorkspace(principal);
           const match = await findTeacherSubmission(sql, submissionId);
           const found = match?.row;
           if (!found?.evaluation_id || !match) {
@@ -1738,7 +1750,8 @@ export function createLearningService(database: Database) {
             reason: body.reason ?? null,
           });
           const current =
-            (await findTeacherSubmission(sql, submissionId))?.row ?? found;
+            (await findTeacherSubmissionInClass(sql, classId, submissionId)) ??
+            found;
           return {
             revisionId,
             evaluationId: found.evaluation_id,

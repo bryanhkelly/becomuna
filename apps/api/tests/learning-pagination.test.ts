@@ -5,6 +5,7 @@ import type { Sql } from '../src/foundation/database.js';
 import {
   findRecipient,
   findTeacherSubmission,
+  findTeacherSubmissionInClass,
 } from '../src/modules/learning/service.js';
 
 const id = (n: number) =>
@@ -76,4 +77,18 @@ void test('teacher lookup traverses submission pages', async () => {
   );
   assert.equal(found?.classId, classes[0]?.id);
   assert.equal(found?.row.submission_id, target.submission_id);
+});
+
+void test('known class readback does not scan teaching classes', async () => {
+  const classId = id(1);
+  const target = id(2);
+  const sql = pagedSql(
+    [],
+    [{ id: target, submission_id: target }],
+    classId,
+  );
+  assert.equal(
+    (await findTeacherSubmissionInClass(sql, classId, target))?.submission_id,
+    target,
+  );
 });
