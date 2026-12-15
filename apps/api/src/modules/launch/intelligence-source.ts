@@ -107,5 +107,5 @@ export function resolvePrivateLaunchSource(
       (await listInputs(sql, scope, request.selection.inputId, { limit: 1, after: null })).rows,
     );
     return projectLaunchSource(stream, source, scope, request);
-  });
+  }, scope.organizationId, 'serializable');
 }

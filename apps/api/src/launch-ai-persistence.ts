@@ -12,7 +12,9 @@ import {
 } from './modules/launch/intelligence-task.js';
 import { requireLaunchScope } from './modules/launch/service.js';
 import {
+  listInputs,
   listProposals,
+  readWorkspace,
   submitProposal,
 } from './modules/launch/workspace-repository.js';
 import type { StreamTarget } from './modules/launch/workspace-service.js';
@@ -120,6 +122,36 @@ export function persistAcceptedLaunchOutput(
   }
   return withPrincipal(database, credential, false, async (sql, principal) => {
     requireLaunchScope(principal, scope);
+    requireVisibleResult(
+      (await readWorkspace(sql, scope)).rows.filter(
+        (item) => item.key === scope.workstream,
+      ),
+    );
+    for (const passage of input.context.passages) {
+      const source = requireVisibleResult(
+        (await listInputs(sql, scope, passage.inputId, {
+          limit: 1,
+          after: null,
+        })).rows,
+      );
+      if (
+        source.redacted_at !== null ||
+        source.kind !== 'text' ||
+        source.content === null ||
+        (source.workstream !== null && source.workstream !== scope.workstream) ||
+        sha256(source.content) !== source.digest ||
+        !['owned', 'licensed', 'permission'].includes(source.rights_basis) ||
+        [...source.content]
+          .slice(passage.start, passage.start + [...passage.text].length)
+          .join('') !== passage.text
+      ) {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The original launch source is no longer available.',
+        );
+      }
+    }
     const row = requireVisibleResult(
       (await sql.query<{ run: unknown }>(
         'SELECT becomuna_auth.read_generation_run($1,$2,$3) AS run',
@@ -162,5 +194,5 @@ export function persistAcceptedLaunchOutput(
       (await listProposals(sql, scope, scope.workstream, id, { limit: 1, after: null })).rows,
     );
     return { kind: 'proposal' as const, proposal };
-  });
+  }, scope.organizationId, 'serializable');
 }

@@ -10,7 +10,7 @@ The prior integrated head failed architectural module-boundary checks; the job r
 
 ## Remaining work
 
-The shared gateway accepts an output digest but does not yet supply a durable private artifact writer and recovery reader for Launch. Wire the actual canonical artifact storage/attachment and authorized source-to-asset binding before dispatch; the original task snapshot also needs durable authorized recovery. The internal handoff is not an HTTP operation and not a completed fixture-provider-to-database acceptance journey. Full source-rights, replay, restart and human apply acceptance remain required. Do not enable external provider spend or alter primary.
+The shared gateway accepts an output digest but does not yet supply a durable private artifact writer and recovery reader for Launch. Wire the actual canonical artifact storage/attachment and authorized source-to-asset binding before dispatch; the original task snapshot also needs durable authorized recovery. The internal handoff is not an HTTP operation and not a completed fixture-provider-to-database acceptance journey. Full source-rights, replay, restart and human apply acceptance remain required. Migration 0074 explicitly limits admission to two existing job types and provider profiles, with instruction-purpose source grants; issue #154 requests coordinated forward extension. The bridge re-reads retained source passages and launch scope under a serializable restricted transaction, denying redacted sources. Do not enable external provider spend or alter primary.
 
 ## References
 
