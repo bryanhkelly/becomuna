@@ -5,6 +5,7 @@ import {
   previewCurriculumImport,
 } from '../src/modules/programs/curriculum-import-preview.js';
 import { validateCurriculumPlan } from '../src/modules/programs/curriculum-plan.js';
+import { compileCurriculumScaffold } from '../src/modules/programs/curriculum-scaffold.js';
 
 function fixture() {
   const delivery = {
@@ -219,4 +220,55 @@ void test('supports a full portfolio of shared lessons and course-specific asset
   assert.equal(preview.changes.assets.added.length, 486);
   courses[1]!.deliveryPlans[0]!.requiredAssetKeys.push('m1-l2-a0');
   assert.throws(() => validateCurriculumPlan(plan), /Unknown reference/);
+});
+
+void test('compiles scoped draft identities and separates activities from assets', () => {
+  const base = fixture();
+  const plan = {
+    ...base,
+    lessons: base.lessons.map((lesson) => ({
+      ...lesson,
+      activities: [
+        {
+          key: 'watch',
+          title: 'Watch instructional video',
+          kind: 'video',
+          assetKeys: ['video'],
+        },
+      ],
+    })),
+  };
+  const publisher = '12345678-1234-4234-8234-123456789abc';
+  const first = compileCurriculumScaffold(plan, publisher);
+  assert.equal(first.structurallyComplete, true);
+  assert.equal(first.persisted, false);
+  assert.equal(first.publicationAuthorized, false);
+  assert.deepEqual(compileCurriculumScaffold(plan, publisher), first);
+  const c1 = first.candidates[0]!;
+  const c2 = first.candidates[1]!;
+  const lesson = c1.units[0]!.lessons[0]!;
+  assert.equal(lesson.activities.length, 1);
+  assert.equal(lesson.activities[0]!.assetId, null);
+  assert.deepEqual(lesson.plannedAssetKeys, ['slides', 'video']);
+  assert.notEqual(lesson.id, c2.units[0]!.lessons[0]!.id);
+  const next = compileCurriculumScaffold({ ...plan, revision: 2 }, publisher);
+  assert.equal(next.candidates[0]!.courseId, c1.courseId);
+  assert.notEqual(next.candidates[0]!.courseVersionId, c1.courseVersionId);
+  const other = compileCurriculumScaffold(
+    plan,
+    '22345678-1234-4234-8234-123456789abc',
+  );
+  assert.notEqual(other.candidates[0]!.courseId, c1.courseId);
+  const incomplete = compileCurriculumScaffold(base, publisher);
+  assert.equal(incomplete.structurallyComplete, false);
+  assert.equal(incomplete.blockers.length, 2);
+  assert.equal(
+    incomplete.candidates[0]!.units[0]!.lessons[0]!.activities.length,
+    0,
+  );
+  plan.lessons[0]!.activities[0]!.assetKeys.push('unknown');
+  assert.throws(
+    () => compileCurriculumScaffold(plan, publisher),
+    /Unknown reference/,
+  );
 });
