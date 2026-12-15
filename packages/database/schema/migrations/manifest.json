@@ -848,6 +848,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0085-learner-outcome-and-admission-cancel and recorded its artifact checksum",
       "skippedMessage": "skipped 0085-learner-outcome-and-admission-cancel; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0086-classroom-presentation-pairing",
+      "sql": "0086-classroom-presentation-pairing.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "fa6c4e3a9d08cdf2ee7fbff6a7f3942513b976e9ded285205dba01320ab5cfce",
+      "artifact": "../forward/0086-classroom-presentation-pairing.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0086-classroom-presentation-pairing and recorded its artifact checksum",
+      "skippedMessage": "skipped 0086-classroom-presentation-pairing; recorded checksum matches the forward artifact"
     }
   ]
 }

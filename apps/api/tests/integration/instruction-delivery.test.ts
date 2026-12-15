@@ -891,6 +891,36 @@ void test(
           { option: 'Phone', count: 0 },
         ],
       );
+      credentials.replace('');
+      const publicClient = createBecomunaClient({
+        baseUrl: sdkOptions.baseUrl,
+        accessToken: credentials.accessToken,
+      });
+      const presentation = await publicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        { params: { path: { runId } }, body: { pairingToken: token } },
+      );
+      assert.equal(presentation.response.status, 200);
+      assert.equal(presentation.data?.role, 'presentation');
+      assert.deepEqual(presentation.data?.connections, []);
+      assert.equal(presentation.data?.participantId, null);
+      assert.deepEqual(
+        presentation.data?.activities.find((item) => item.id === pollId)
+          ?.pollResults,
+        [
+          { option: 'Tablet', count: 1 },
+          { option: 'Phone', count: 0 },
+        ],
+      );
+      const badPairing = await publicClient.POST(
+        '/api/v1/class-runs/{runId}/presentation/read',
+        {
+          params: { path: { runId } },
+          body: { pairingToken: 'INVALIDPAIRING0001' },
+        },
+      );
+      assert.equal(badPairing.response.status, 404);
+      await signIn('teacher-a', true);
       assert.equal(
         psql(
           DATABASE,

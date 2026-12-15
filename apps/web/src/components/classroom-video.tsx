@@ -1,7 +1,9 @@
 import { Button, Notice, Panel } from '@becomuna/brentwood';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createBecomunaClient } from '@becomuna/sdk';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { webConfiguration } from '../lib/config.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { type Playback, projectedPosition } from '../lib/classroom-playback.js';
@@ -10,13 +12,22 @@ export function ClassroomVideo({
   runId,
   playback,
   presentation = false,
+  pairingToken,
 }: {
   runId: string;
   playback: Playback;
   presentation?: boolean;
+  pairingToken?: string;
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
+  const publicClient = useMemo(
+    () =>
+      createBecomunaClient({
+        baseUrl: webConfiguration.apiBaseUrl.replace(/\/$/, ''),
+      }),
+    [],
+  );
   const client = useMemo(() => createApi(context), [context]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [blocked, setBlocked] = useState(false);
@@ -26,17 +37,28 @@ export function ClassroomVideo({
   const observed = useMemo(() => performance.now(), [playback]);
   const assetId = playback.assetId;
   const source = useSdkQuery(
-    `${scopeKey}:classroom-media:${runId}:${assetId}`,
+    pairingToken
+      ? `presentation-media:${runId}:${assetId}`
+      : `${scopeKey}:classroom-media:${runId}:${assetId}`,
     async (signal) => {
       const result = unwrap(
-        await client.POST(
-          '/api/v1/class-runs/{runId}/media/{assetId}/download',
-          {
-            headers,
-            signal,
-            params: { path: { runId, assetId } },
-          },
-        ),
+        pairingToken
+          ? await publicClient.POST(
+              '/api/v1/class-runs/{runId}/presentation/media/{assetId}/download',
+              {
+                signal,
+                params: { path: { runId, assetId } },
+                body: { pairingToken },
+              },
+            )
+          : await client.POST(
+              '/api/v1/class-runs/{runId}/media/{assetId}/download',
+              {
+                headers,
+                signal,
+                params: { path: { runId, assetId } },
+              },
+            ),
       );
       if (
         result.assetId !== assetId ||

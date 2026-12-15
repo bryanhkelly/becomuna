@@ -711,4 +711,51 @@ export function registerFileUploadRoutes(
   );
 
   registerClassroomRehearsalRoutes(app, service);
+
+  app.post<{ Params: { runId: string; assetId: string } }>(
+    '/api/v1/class-runs/:runId/presentation/media/:assetId/download',
+    {
+      schema: {
+        operationId: 'createClassroomPresentationMediaDownload',
+        tags: ['Files'],
+        security: [],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId', 'assetId'],
+          properties: { runId: uuidSchema, assetId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['pairingToken'],
+          properties: {
+            pairingToken: { type: 'string', minLength: 16, maxLength: 1024 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const body = request.body as { pairingToken: string };
+      return service.downloadClassroomPresentationMedia(
+        request.params.runId,
+        request.params.assetId,
+        body.pairingToken,
+      );
+    },
+  );
 }

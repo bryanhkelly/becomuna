@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import {
   classInWorkspace,
@@ -556,6 +557,41 @@ export function createFileUploadService(
         assetId,
       );
       const row = requireVisibleResult(rows);
+      const url = requireStorage().createDownload(
+        {
+          organizationId: row.organization_id,
+          assetId: row.upload_id,
+          contentType: row.content_type,
+          size: row.byte_size,
+          sha256: row.sha256,
+        },
+        60,
+      );
+      return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
+    async downloadClassroomPresentationMedia(
+      runId: string,
+      assetId: string,
+      pairingToken: string,
+    ) {
+      const pairingDigest = createHash('sha256')
+        .update(pairingToken)
+        .digest('hex');
+      const row = await database.run({ readOnly: true }, async (sql) => {
+        const result = await sql.query<{
+          asset_id: string;
+          upload_id: string;
+          content_type: string;
+          byte_size: number;
+          organization_id: string;
+          sha256: string;
+        }>(
+          'SELECT * FROM becomuna_auth.instruction_classroom_presentation_media($1,$2,$3)',
+          [runId, pairingDigest, assetId],
+        );
+        return requireVisibleResult(result.rows);
+      });
       const url = requireStorage().createDownload(
         {
           organizationId: row.organization_id,

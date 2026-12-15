@@ -7,11 +7,16 @@ import { ClassroomVideo } from './classroom-video.js';
 export function ClassroomPresentationContent({
   state,
   presentation = false,
+  pairingToken,
 }: {
   state: ClassroomState;
   presentation?: boolean;
+  pairingToken?: string;
 }) {
-  if (state.state !== 'running' || state.role !== 'facilitator') {
+  if (
+    state.state !== 'running' ||
+    (state.role !== 'facilitator' && state.role !== 'presentation')
+  ) {
     return <p>The session is not currently verified as running.</p>;
   }
   const activity = state.activities.find((item) => !item.closedAt);
@@ -22,6 +27,7 @@ export function ClassroomPresentationContent({
         runId={state.runId}
         playback={state.playback}
         presentation={presentation}
+        {...(pairingToken ? { pairingToken } : {})}
       />
     );
   }

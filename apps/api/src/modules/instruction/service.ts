@@ -509,6 +509,20 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    classroomPresentationState(runId: string, pairingToken: string) {
+      const pairingDigest = createHash('sha256')
+        .update(pairingToken)
+        .digest('hex');
+      return database.run({ readOnly: true }, async (sql) => {
+        const state = (
+          await repository.classroomPresentationState(sql, runId, pairingDigest)
+        ).rows[0]?.state;
+        if (!state) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return state;
+      });
+    },
     pairPersonalDevice(
       credential: string,
       runId: string,

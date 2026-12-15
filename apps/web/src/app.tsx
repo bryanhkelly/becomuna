@@ -29,7 +29,10 @@ import {
 } from 'react-router-dom';
 import { useAuthentication, useSession } from './lib/session.js';
 
-import { classroomFragmentAfterSignIn } from './lib/classroom-code.js';
+import {
+  classroomDisplayPairing,
+  classroomFragmentAfterSignIn,
+} from './lib/classroom-code.js';
 
 import { isPersonalContext } from './lib/personal-context.js';
 
@@ -365,6 +368,14 @@ export function App() {
     );
   }
 
+  const displayMatch = matchPath(
+    '/classroom/display/:runId',
+    location.pathname,
+  );
+  const displayPairing =
+    displayMatch?.params.runId &&
+    classroomDisplayPairing(location.hash, displayMatch.params.runId);
+
   if (restoring) {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
@@ -374,6 +385,16 @@ export function App() {
     );
   }
   if (!session) {
+    if (displayMatch && displayPairing) {
+      return (
+        <Routes>
+          <Route
+            path="/classroom/display/:runId"
+            element={<ClassroomDisplayPage />}
+          />
+        </Routes>
+      );
+    }
     return (
       <Routes>
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
@@ -382,7 +403,7 @@ export function App() {
     );
   }
 
-  if (matchPath('/classroom/display/:runId', location.pathname)) {
+  if (displayMatch) {
     return (
       <Routes key={scopeKey}>
         <Route
