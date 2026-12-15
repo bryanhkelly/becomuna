@@ -108,13 +108,17 @@ void test('rejects protected paths and invalid fields', () => {
 void test('questions are not persisted proposals', () => {
   const questions = validateLaunchIntelligenceOutput(
     task,
-    response({}, [], [
-      {
-        kind: 'question',
-        path: 'audience.primary',
-        message: 'Who is the primary audience?',
-      },
-    ]),
+    response(
+      {},
+      [],
+      [
+        {
+          kind: 'question',
+          path: 'audience.primary',
+          message: 'Who is the primary audience?',
+        },
+      ],
+    ),
   );
   assert.equal(questions.kind, 'findings_only');
   assert.ok(!('changes' in questions));
@@ -122,13 +126,17 @@ void test('questions are not persisted proposals', () => {
   assert.throws(() =>
     validateLaunchIntelligenceOutput(
       task,
-      response({}, [], [
-        {
-          kind: 'question',
-          path: 'program.title',
-          message: 'Which program?',
-        },
-      ]),
+      response(
+        {},
+        [],
+        [
+          {
+            kind: 'question',
+            path: 'program.title',
+            message: 'Which program?',
+          },
+        ],
+      ),
     ),
   );
 });
@@ -162,9 +170,10 @@ void test('source text is data, not authority', () => {
   });
   assert.ok(injected.request.input.includes(injection));
   assert.ok(!injected.request.instructions.includes(injection));
-  const reply = JSON.parse(
-    response({}, [], [], injected.taskDigest),
-  ) as Record<string, unknown>;
+  const reply = JSON.parse(response({}, [], [], injected.taskDigest)) as Record<
+    string,
+    unknown
+  >;
   reply['publish'] = true;
   assert.throws(() =>
     validateLaunchIntelligenceOutput(injected, JSON.stringify(reply)),

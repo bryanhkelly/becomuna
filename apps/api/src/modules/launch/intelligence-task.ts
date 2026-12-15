@@ -25,10 +25,12 @@ const instructions = [
 ].join(' ');
 
 const boundedText = (max: number) =>
-  z.string().refine(
-    (value) =>
-      !!value.trim() && [...value].length <= max && isStorableText(value),
-  );
+  z
+    .string()
+    .refine(
+      (value) =>
+        !!value.trim() && [...value].length <= max && isStorableText(value),
+    );
 const path = boundedText(122);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const offset = z.number().int().min(0).max(2147483646);
@@ -58,10 +60,7 @@ const field = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('conflicted'),
     note: boundedText(1000).optional(),
-    alternatives: z
-      .array(z.strictObject({ value, evidence }))
-      .min(2)
-      .max(5),
+    alternatives: z.array(z.strictObject({ value, evidence })).min(2).max(5),
   }),
 ]);
 const finding = z.strictObject({
