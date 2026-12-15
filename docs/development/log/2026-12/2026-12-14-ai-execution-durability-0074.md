@@ -159,6 +159,8 @@ The model was normalized to the repository's `.gitattributes` LF contract withou
 
 ## Remaining work
 
+Update, December 15: both canonical jobs passed on `24bacee9` (run `49423116281`). See the [handoff entry](2026-12-15-ai-execution-foundation-handoff.md) for the current stopping point.
+
 Both canonical CI jobs must pass on the exact final proposed head. After that gate, evaluate the owner's conditional primary-migration and merge authorization separately, verify primary readback, and update the integration record. Live-provider calls, actual native product readback, deployment and worker activation remain open and require their own authorization and evidence.
 
 ## References
