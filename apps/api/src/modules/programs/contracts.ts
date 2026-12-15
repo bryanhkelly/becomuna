@@ -269,6 +269,29 @@ export const programResponses = {
       },
     },
   },
+  reconcileLearnerRequirementsForOutcome: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        items: record({
+          assignmentId: uuidSchema,
+          requirementId: uuidSchema,
+          state: {
+            type: 'string',
+            enum: ['assigned', 'satisfied', 'waived', 'expired', 'cancelled'],
+          },
+        }),
+      },
+    },
+  },
+  cancelAdmissionApplicationInformationRequest: record({
+    applicationId: uuidSchema,
+    requestId: uuidSchema,
+    state: string,
+  }),
   publishOffering: record({
     programId: uuidSchema,
     programVersionId: uuidSchema,

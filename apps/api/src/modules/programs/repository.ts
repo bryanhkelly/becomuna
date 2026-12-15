@@ -1404,3 +1404,29 @@ export function provisionEnrollmentLearningRequirements(
     [input.sessionId, input.digest, input.enrollmentId],
   );
 }
+
+export function reconcileLearnerRequirementsForOutcome(
+  sql: Sql,
+  input: Command & { outcomeId: string },
+) {
+  return sql.query<{
+    assignment_id: string;
+    requirement_id: string;
+    state: string;
+  }>(
+    `SELECT assignment_id, requirement_id, state
+     FROM becomuna_auth.reconcile_learner_requirements_for_outcome($1,$2,$3)`,
+    [input.sessionId, input.digest, input.outcomeId],
+  );
+}
+
+export function cancelAdmissionApplicationInformationRequest(
+  sql: Sql,
+  input: Command & { requestId: string },
+) {
+  return sql.query(
+    `SELECT application_id, request_id, application_state
+     FROM becomuna_auth.cancel_admission_application_information_request($1,$2,$3)`,
+    [input.sessionId, input.digest, input.requestId],
+  );
+}

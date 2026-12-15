@@ -531,6 +531,37 @@ export function registerProgramsRoutes(
   );
 
   app.post(
+    '/api/v1/class-outcomes/:outcomeId/learner-requirement-reconciliations',
+    {
+      schema: {
+        operationId: 'reconcileLearnerRequirementsForOutcome',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['outcomeId'],
+          properties: { outcomeId: uuidSchema },
+        },
+        response: {
+          200: programResponses.reconcileLearnerRequirementsForOutcome,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { outcomeId: string };
+      return service.reconcileLearnerRequirementsForOutcome(
+        credential(request.headers.authorization),
+        params.outcomeId,
+      );
+    },
+  );
+
+  app.post(
     '/api/v1/offerings/publications',
     {
       schema: {
@@ -1213,6 +1244,44 @@ export function registerProgramsRoutes(
         credential(request.headers.authorization),
         params.applicationId,
         request.body as { message: string; idempotencyKey: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/admission-application-review-items/:requestId/cancellation',
+    {
+      schema: {
+        operationId: 'cancelAdmissionApplicationInformationRequest',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['requestId'],
+          properties: { requestId: uuidSchema },
+        },
+        response: {
+          200: programResponses.cancelAdmissionApplicationInformationRequest,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to cancel an admission information request.',
+        );
+      }
+      const params = request.params as { requestId: string };
+      return service.cancelAdmissionApplicationInformationRequest(
+        credential(request.headers.authorization),
+        params.requestId,
       );
     },
   );

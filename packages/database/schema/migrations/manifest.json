@@ -838,6 +838,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0084-enrollment-learning-requirement-provision and recorded its artifact checksum",
       "skippedMessage": "skipped 0084-enrollment-learning-requirement-provision; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0085-learner-outcome-and-admission-cancel",
+      "sql": "0085-learner-outcome-and-admission-cancel.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "f47cbe9fc456a050507b26d19541131450bcd49feeb9148bd5b81d6e5a4b18b0",
+      "artifact": "../forward/0085-learner-outcome-and-admission-cancel.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0085-learner-outcome-and-admission-cancel and recorded its artifact checksum",
+      "skippedMessage": "skipped 0085-learner-outcome-and-admission-cancel; recorded checksum matches the forward artifact"
     }
   ]
 }

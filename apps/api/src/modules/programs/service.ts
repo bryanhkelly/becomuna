@@ -443,6 +443,44 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    reconcileLearnerRequirementsForOutcome(
+      credential: string,
+      outcomeId: string,
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const rows = await repository.reconcileLearnerRequirementsForOutcome(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          outcomeId,
+        });
+        return {
+          items: rows.rows.map((item) => ({
+            assignmentId: item.assignment_id,
+            requirementId: item.requirement_id,
+            state: item.state,
+          })),
+        };
+      });
+    },
+    cancelAdmissionApplicationInformationRequest(
+      credential: string,
+      requestId: string,
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const cancelled = row(
+          await repository.cancelAdmissionApplicationInformationRequest(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            requestId,
+          }),
+        );
+        return {
+          applicationId: cancelled['application_id'],
+          requestId: cancelled['request_id'],
+          state: cancelled['application_state'],
+        };
+      });
+    },
     admissionApplication(credential: string, applicationId: string) {
       return withAttributedPrincipal(
         database,
