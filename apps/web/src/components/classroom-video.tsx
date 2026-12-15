@@ -1,11 +1,8 @@
 import { Button, Notice, Panel } from '@becomuna/brentwood';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createBecomunaClient } from '@becomuna/sdk';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { webConfiguration } from '../lib/config.js';
+import { createPublicApi, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { type Playback, projectedPosition } from '../lib/classroom-playback.js';
 
 export function ClassroomVideo({
@@ -19,16 +16,7 @@ export function ClassroomVideo({
   presentation?: boolean;
   pairingToken?: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const publicClient = useMemo(
-    () =>
-      createBecomunaClient({
-        baseUrl: webConfiguration.apiBaseUrl.replace(/\/$/, ''),
-      }),
-    [],
-  );
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [blocked, setBlocked] = useState(false);
   const [mediaError, setMediaError] = useState(false);
@@ -43,7 +31,7 @@ export function ClassroomVideo({
     async (signal) => {
       const result = unwrap(
         pairingToken
-          ? await publicClient.POST(
+          ? await createPublicApi().POST(
               '/api/v1/class-runs/{runId}/presentation/media/{assetId}/download',
               {
                 signal,

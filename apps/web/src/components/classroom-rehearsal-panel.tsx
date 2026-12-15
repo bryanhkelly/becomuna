@@ -5,11 +5,10 @@ import {
   Panel,
   QueryState,
 } from '@becomuna/brentwood';
-import { useMemo, useRef, useState } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useRef, useState } from 'react';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -26,9 +25,7 @@ export function ClassroomRehearsalPanel({
   occurrenceId: string;
   enabled: boolean;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [previewAssetId, setPreviewAssetId] = useState<string>();
   const [previewError, setPreviewError] = useState('');

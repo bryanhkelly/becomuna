@@ -22,6 +22,19 @@ const scopedClients = new WeakMap<
   { baseUrl: string; client: ReturnType<typeof createBecomunaClient> }
 >();
 
+let publicClient: ReturnType<typeof createBecomunaClient> | undefined;
+let publicClientBaseUrl = '';
+
+/** Unauthenticated SDK client for pairing-scoped presentation endpoints. */
+export function createPublicApi() {
+  const baseUrl = webConfiguration.apiBaseUrl.replace(/\/$/, '');
+  if (!publicClient || publicClientBaseUrl !== baseUrl) {
+    publicClient = createBecomunaClient({ baseUrl });
+    publicClientBaseUrl = baseUrl;
+  }
+  return publicClient;
+}
+
 /** Reuse one canonical SDK client for the same context, including legacy callers. */
 export function createApi(context: ApiContextValue) {
   const baseUrl = context.baseUrl.replace(/\/$/, '');
