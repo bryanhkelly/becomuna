@@ -121,9 +121,13 @@ def verify(destination: Path, entry: dict) -> None:
         ]
         if fixture:
             command.extend(["-f", str(scenario)])
-        return subprocess.run(
-            command, check=True, text=True, capture_output=True
-        ).stdout.strip()
+        result = subprocess.run(command, text=True, capture_output=True)
+        if result.returncode:
+            raise SystemExit(
+                f"purchase readback verification failed on {database}:\n"
+                f"{result.stdout}\n{result.stderr}"
+            )
+        return result.stdout.strip()
 
     acl = f"""
 SELECT count(*) FROM pg_proc p
@@ -166,7 +170,7 @@ WHERE has_table_privilege('becomuna_app','public.'||t.name,'INSERT,UPDATE,DELETE
         )
         if recorded != expected:
             raise SystemExit("temporary successor ledger mismatch")
-    print("Installed readback lifecycle, exact grant and temporary ledger verified.")
+    print("Installed readback lifecycle, exact grant and temporary ledger verified.", flush=True)
 
 
 if __name__ == "__main__":
