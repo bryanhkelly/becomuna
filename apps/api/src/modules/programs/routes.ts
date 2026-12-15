@@ -9,6 +9,7 @@ import {
 } from '../../foundation/http.js';
 import { createProgramsService } from './service.js';
 import { programResponses } from './contracts.js';
+import { registerAdmissionReadRoutes } from './admission-routes.js';
 
 const text = { type: 'string', minLength: 1, maxLength: 200 } as const;
 const instant = { type: 'string', minLength: 1, maxLength: 64 } as const;
@@ -26,6 +27,8 @@ export function registerProgramsRoutes(
 ): void {
   const service = createProgramsService(database);
   const credential = (header: string | undefined) => bearerCredential(header);
+
+  registerAdmissionReadRoutes(app, database);
 
   app.get(
     '/api/v1/programs',

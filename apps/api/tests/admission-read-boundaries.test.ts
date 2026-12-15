@@ -4,7 +4,7 @@ import Fastify from 'fastify';
 import type { Database } from '../src/foundation/database.js';
 import { ApiError } from '../src/foundation/errors.js';
 import { sendError } from '../src/foundation/http.js';
-import { registerAdmissionReadRoutes } from '../src/modules/programs/admission-routes.js';
+import { registerProgramsRoutes } from '../src/modules/programs/routes.js';
 
 const deploymentId = '10000000-0000-4000-8000-000000000001';
 const personId = '10000000-0000-4000-8000-000000000002';
@@ -14,8 +14,8 @@ const applicantPath = `/api/v1/deployments/${deploymentId}/applications/people/$
 const queuePath = `/api/v1/operations/${operationId}/applications`;
 const authorization = 'Bearer ' + 'x'.repeat(32);
 
-// Pre-activation boundary proof only. The full restricted-role database,
-// generated SDK and production-route tests remain required for PAP acceptance.
+// Exercise the owning Programs route registration rather than a test-only
+// endpoint. Authenticated, persisted behavior is covered by the WS-02 journey.
 void test('PAP-04/09/10 admission read boundaries reject invalid requests before database access', async () => {
   let databaseCalls = 0;
   const database: Database = {
@@ -35,7 +35,7 @@ void test('PAP-04/09/10 admission read boundaries reject invalid requests before
     if (error instanceof ApiError) return sendError(reply, request, error);
     return reply.status(error.statusCode ?? 500).send();
   });
-  registerAdmissionReadRoutes(app, database);
+  registerProgramsRoutes(app, database);
   try {
     await app.ready();
     for (const url of [applicantPath, queuePath]) {

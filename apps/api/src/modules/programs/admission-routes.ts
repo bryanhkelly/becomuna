@@ -10,8 +10,8 @@ import { bearerCredential } from '../../foundation/identity.js';
 import { programResponses } from './contracts.js';
 import { createProgramsService } from './service.js';
 
-// Activate from registerProgramsRoutes only with the coordinated migration
-// and regenerated canonical OpenAPI/SDK. No alternate endpoint or raw SQL.
+// Canonical admission reads backed by migration 0058. The Programs module
+// registers these alongside submission and decision commands.
 export function registerAdmissionReadRoutes(
   app: FastifyInstance,
   database: Database,
