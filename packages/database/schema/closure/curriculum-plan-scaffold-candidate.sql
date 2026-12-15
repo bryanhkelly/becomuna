@@ -175,6 +175,15 @@ BEGIN
     'releaseBlocked',true,'replayed',false);
 END $fn$;
 REVOKE ALL ON FUNCTION becomuna_auth.guard_curriculum_plan_scaffold_release()
-  FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+  FROM PUBLIC,becomuna_app;
 REVOKE ALL ON FUNCTION becomuna_auth.scaffold_curriculum_plan_candidate(uuid,text,uuid,uuid,uuid,text,uuid,jsonb,jsonb)
-  FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+  FROM PUBLIC,becomuna_app;
+DO $acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_curriculum_plan_scaffold_release()
+      FROM becomuna_api_runtime;
+    REVOKE ALL ON FUNCTION becomuna_auth.scaffold_curriculum_plan_candidate(uuid,text,uuid,uuid,uuid,text,uuid,jsonb,jsonb)
+      FROM becomuna_api_runtime;
+  END IF;
+END $acl$;
