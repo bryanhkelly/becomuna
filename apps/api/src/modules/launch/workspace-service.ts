@@ -4,6 +4,7 @@ import type { Database, Sql } from '../../foundation/database.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { decodeCursor, limitOf, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
+import type { LaunchTarget } from './contracts.js';
 import { launchOverview } from './repository.js';
 import { requireLaunchScope } from './service.js';
 import {
@@ -17,7 +18,6 @@ import {
 } from './workspace-contracts.js';
 import * as repository from './workspace-repository.js';
 import type {
-  LaunchTarget,
   Page,
   WorkspaceCommand,
   WorkstreamRow,

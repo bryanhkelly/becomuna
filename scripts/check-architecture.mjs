@@ -45,7 +45,11 @@ function importSpecifiers(filePath, text) {
     text,
     ts.ScriptTarget.Latest,
     true,
-    filePath.endsWith('.mjs') ? ts.ScriptKind.JS : ts.ScriptKind.TS,
+    filePath.endsWith('.mjs')
+      ? ts.ScriptKind.JS
+      : filePath.endsWith('.tsx')
+        ? ts.ScriptKind.TSX
+        : ts.ScriptKind.TS,
   );
   const specifiers = [];
   const visit = (node) => {
@@ -57,6 +61,23 @@ function importSpecifiers(filePath, text) {
       if (value) {
         specifiers.push(value);
       }
+    }
+    if (ts.isCallExpression(node)) {
+      const isImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+      const isRequire =
+        ts.isIdentifier(node.expression) && node.expression.text === 'require';
+      const argument = node.arguments[0];
+      if ((isImport || isRequire) && argument && ts.isStringLiteral(argument)) {
+        specifiers.push(argument.text);
+      }
+    }
+    if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference) &&
+      node.moduleReference.expression &&
+      ts.isStringLiteral(node.moduleReference.expression)
+    ) {
+      specifiers.push(node.moduleReference.expression.text);
     }
     ts.forEachChild(node, visit);
   };
@@ -81,7 +102,7 @@ function architectureViolations(filePath, text) {
   const problems = [];
   const currentModule = moduleName(filePath);
   const foundation = filePath.includes('/apps/api/src/foundation/');
-  const route = filePath.endsWith('/routes.ts');
+  const route = /\/(?:routes|[^/]+-routes)\.tsx?$/.test(filePath);
   for (const specifier of specifiers) {
     const resolved = resolveSpecifier(filePath, specifier);
     const importedModule = moduleName(resolved);
@@ -104,6 +125,14 @@ function architectureViolations(filePath, text) {
         specifier.startsWith('pg/'))
     ) {
       problems.push(`${filePath} route imports persistence ${specifier}`);
+    }
+    if (
+      filePath.includes('/packages/sdk/') &&
+      /^(?:react|react-dom|react-native|react-router-dom)(?:\/|$)/.test(
+        specifier,
+      )
+    ) {
+      problems.push(`${filePath} SDK imports platform UI ${specifier}`);
     }
     if (
       (filePath.includes('/apps/api/') ||

@@ -15,7 +15,6 @@ import {
   Typography,
 } from '@becomuna/brentwood';
 import {
-  lazy,
   Suspense,
   useEffect,
   useMemo,
@@ -32,7 +31,11 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
-import { decodeUuidPathParam } from '@becomuna/sdk';
+import {
+  decodeUuidPathParam,
+  hasWorkspaceExperience,
+  type WorkspaceExperience,
+} from '@becomuna/sdk';
 import { useAuthentication, useSession } from './lib/session.js';
 import { useScopedSdk } from './lib/use-scoped-sdk.js';
 import { unwrap } from './lib/api.js';
@@ -45,365 +48,79 @@ import { NotFoundPage } from './pages/not-found-page.js';
 
 import { isPersonalContext } from './lib/personal-context.js';
 
-const CalendarPage = lazy(() =>
-  import('./pages/calendar-page.js').then((module) => ({
-    default: module.CalendarPage,
-  })),
-);
-const CalendarEventPage = lazy(() =>
-  import('./pages/calendar-page.js').then((module) => ({
-    default: module.CalendarEventPage,
-  })),
-);
-const DashboardPage = lazy(() =>
-  import('./pages/dashboard-page.js').then((module) => ({
-    default: module.DashboardPage,
-  })),
-);
-const ClassroomDisplayPage = lazy(() =>
-  import('./pages/classroom-display-page.js').then((module) => ({
-    default: module.ClassroomDisplayPage,
-  })),
-);
-const GoLinkPage = lazy(() =>
-  import('./pages/go-link-page.js').then((module) => ({
-    default: module.GoLinkPage,
-  })),
-);
-const PublicWebsitePage = lazy(() =>
-  import('./pages/public-website-page.js').then((module) => ({
-    default: module.PublicWebsitePage,
-  })),
-);
-const AuthCallbackPage = lazy(() =>
-  import('./pages/auth-callback-page.js').then((module) => ({
-    default: module.AuthCallbackPage,
-  })),
-);
-
-const IntelligencePage = lazy(() =>
-  import('./pages/intelligence-page.js').then((module) => ({
-    default: module.IntelligencePage,
-  })),
-);
-const ReportCenterPage = lazy(() =>
-  import('./pages/intelligence-page.js').then((module) => ({
-    default: module.ReportCenterPage,
-  })),
-);
-const StandardReportPage = lazy(() =>
-  import('./pages/intelligence-page.js').then((module) => ({
-    default: module.StandardReportPage,
-  })),
-);
-const LaunchEntryPage = lazy(() =>
-  import('./pages/launch-page.js').then((module) => ({
-    default: module.LaunchEntryPage,
-  })),
-);
-const LaunchWorkspacePage = lazy(() =>
-  import('./pages/launch-page.js').then((module) => ({
-    default: module.LaunchWorkspacePage,
-  })),
-);
-const CampaignsPage = lazy(() =>
-  import('./pages/campaigns-page.js').then((module) => ({
-    default: module.CampaignsPage,
-  })),
-);
-const CampaignDetailPage = lazy(() =>
-  import('./pages/campaigns-page.js').then((module) => ({
-    default: module.CampaignDetailPage,
-  })),
-);
-const WebsiteBrandPage = lazy(() =>
-  import('./pages/website-brand-page.js').then((module) => ({
-    default: module.WebsiteBrandPage,
-  })),
-);
-const WebsiteTemplatesPage = lazy(() =>
-  import('./pages/website-templates-page.js').then((module) => ({
-    default: module.WebsiteTemplatesPage,
-  })),
-);
-const ProfessionalServicesPage = lazy(() =>
-  import('./pages/professional-services-page.js').then((module) => ({
-    default: module.ProfessionalServicesPage,
-  })),
-);
-const FundingWorkspacePage = lazy(() =>
-  import('./pages/funding-workspace-page.js').then((module) => ({
-    default: module.FundingWorkspacePage,
-  })),
-);
-const InstitutionalPurchasingPage = lazy(() =>
-  import('./pages/institutional-purchasing-page.js').then((module) => ({
-    default: module.InstitutionalPurchasingPage,
-  })),
-);
-const OrganizationBillingPage = lazy(() =>
-  import('./pages/organization-billing-page.js').then((module) => ({
-    default: module.OrganizationBillingPage,
-  })),
-);
-const OrganizationInvoicePage = lazy(() =>
-  import('./pages/organization-billing-page.js').then((module) => ({
-    default: module.OrganizationInvoicePage,
-  })),
-);
-
-const AttendancePage = lazy(() =>
-  import('./pages/attendance-page.js').then((module) => ({
-    default: module.AttendancePage,
-  })),
-);
-const AssessmentScoringPage = lazy(() =>
-  import('./pages/assessment-scoring-page.js').then((module) => ({
-    default: module.AssessmentScoringPage,
-  })),
-);
-const CatalogPage = lazy(() =>
-  import('./pages/catalog.js').then((module) => ({
-    default: module.CatalogPage,
-  })),
-);
-const ClassDetailPage = lazy(() =>
-  import('./pages/class-detail.js').then((module) => ({
-    default: module.ClassDetailPage,
-  })),
-);
-const StudyGroupGuardianPage = lazy(() =>
-  import('./pages/study-group-guardian-page.js').then((module) => ({
-    default: module.StudyGroupGuardianPage,
-  })),
-);
-const ClassWorkspacePage = lazy(() =>
-  import('./pages/class-workspace-page.js').then((module) => ({
-    default: module.ClassWorkspacePage,
-  })),
-);
-const ClassesPage = lazy(() =>
-  import('./pages/classes.js').then((module) => ({
-    default: module.ClassesPage,
-  })),
-);
-const CompletionPage = lazy(() =>
-  import('./pages/completion.js').then((module) => ({
-    default: module.CompletionPage,
-  })),
-);
-const ConferencesPage = lazy(() =>
-  import('./pages/conferences-page.js').then((module) => ({
-    default: module.ConferencesPage,
-  })),
-);
-const CurriculumPage = lazy(() =>
-  import('./pages/curriculum.js').then((module) => ({
-    default: module.CurriculumPage,
-  })),
-);
-const DeploymentDetailPage = lazy(() =>
-  import('./pages/deployment-detail.js').then((module) => ({
-    default: module.DeploymentDetailPage,
-  })),
-);
-const DeploymentsPage = lazy(() =>
-  import('./pages/deployments.js').then((module) => ({
-    default: module.DeploymentsPage,
-  })),
-);
-const DiscoveryPage = lazy(() =>
-  import('./pages/discovery-page.js').then((module) => ({
-    default: module.DiscoveryPage,
-  })),
-);
-const DiscoveryDetailPage = lazy(() =>
-  import('./pages/discovery-detail-page.js').then((module) => ({
-    default: module.DiscoveryDetailPage,
-  })),
-);
-const EnrollmentsPage = lazy(() =>
-  import('./pages/enrollments.js').then((module) => ({
-    default: module.EnrollmentsPage,
-  })),
-);
-const FacilitatorSessionPage = lazy(() =>
-  import('./pages/facilitator-session-page.js').then((module) => ({
-    default: module.FacilitatorSessionPage,
-  })),
-);
-const FamilyPage = lazy(() =>
-  import('./pages/family-page.js').then((module) => ({
-    default: module.FamilyPage,
-  })),
-);
-const InstitutionalPeoplePage = lazy(() =>
-  import('./pages/institutional-people-page.js').then((module) => ({
-    default: module.InstitutionalPeoplePage,
-  })),
-);
-const InstitutionalRelationshipsPage = lazy(() =>
-  import('./pages/institutional-relationships-page.js').then((module) => ({
-    default: module.InstitutionalRelationshipsPage,
-  })),
-);
-const InstitutionalSettingsPage = lazy(() =>
-  import('./pages/institutional-settings-page.js').then((module) => ({
-    default: module.InstitutionalSettingsPage,
-  })),
-);
-const InstitutionalTagsPage = lazy(() =>
-  import('./pages/institutional-tags-page.js').then((module) => ({
-    default: module.InstitutionalTagsPage,
-  })),
-);
-const MyLearningPage = lazy(() =>
-  import('./pages/my-learning-page.js').then((module) => ({
-    default: module.MyLearningPage,
-  })),
-);
-const ClassroomConnectPage = lazy(() =>
-  import('./pages/classroom-connect-page.js').then((module) => ({
-    default: module.ClassroomConnectPage,
-  })),
-);
-const ReportCardsPage = lazy(() =>
-  import('./pages/award-records-page.js').then((module) => ({
-    default: module.ReportCardsPage,
-  })),
-);
-const DeploymentCredentialAdministrationPage = lazy(() =>
-  import('./pages/deployment-credential-administration-page.js').then(
-    (module) => ({
-      default: module.DeploymentCredentialAdministrationPage,
-    }),
-  ),
-);
-const ClassCredentialAdministrationPage = lazy(() =>
-  import('./pages/class-credential-administration-page.js').then((module) => ({
-    default: module.ClassCredentialAdministrationPage,
-  })),
-);
-const CredentialWalletPage = lazy(() =>
-  import('./pages/award-records-page.js').then((module) => ({
-    default: module.CredentialWalletPage,
-  })),
-);
-const LearnerRecordsPage = lazy(() =>
-  import('./pages/learner-records-page.js').then((module) => ({
-    default: module.LearnerRecordsPage,
-  })),
-);
-const SurveyInvitationPage = lazy(() =>
-  import('./pages/survey-invitation-page.js').then((module) => ({
-    default: module.SurveyInvitationPage,
-  })),
-);
-const LearnerWorkPage = lazy(() =>
-  import('./pages/learner-work-page.js').then((module) => ({
-    default: module.LearnerWorkPage,
-  })),
-);
-const FamilyClassGradesPage = lazy(() =>
-  import('./pages/learner-work-page.js').then((module) => ({
-    default: module.FamilyClassGradesPage,
-  })),
-);
-const InternalMessagesPage = lazy(() =>
-  import('./pages/internal-messages-page.js').then((module) => ({
-    default: module.InternalMessagesPage,
-  })),
-);
-const NotificationsPage = lazy(() =>
-  import('./pages/notifications-page.js').then((module) => ({
-    default: module.NotificationsPage,
-  })),
-);
-const SurveyAdministrationPage = lazy(() =>
-  import('./pages/survey-administration-page.js').then((module) => ({
-    default: module.SurveyAdministrationPage,
-  })),
-);
-const OrganizationPage = lazy(() =>
-  import('./pages/organization-page.js').then((module) => ({
-    default: module.OrganizationPage,
-  })),
-);
-const OrganizationsPage = lazy(() =>
-  import('./pages/organizations-page.js').then((module) => ({
-    default: module.OrganizationsPage,
-  })),
-);
-const OverviewPage = lazy(() =>
-  import('./pages/overview.js').then((module) => ({
-    default: module.OverviewPage,
-  })),
-);
-const PlatformAccountsPage = lazy(() =>
-  import('./pages/platform-accounts-page.js').then((module) => ({
-    default: module.PlatformAccountsPage,
-  })),
-);
-const RegistrationPage = lazy(() =>
-  import('./pages/registration-page.js').then((module) => ({
-    default: module.RegistrationPage,
-  })),
-);
-const RegistrarPage = lazy(() =>
-  import('./pages/registrar-page.js').then((module) => ({
-    default: module.RegistrarPage,
-  })),
-);
-const StaffClassWorkspacePage = lazy(() =>
-  import('./pages/staff-class-workspace-page.js').then((module) => ({
-    default: module.StaffClassWorkspacePage,
-  })),
-);
-const StudentServicesPage = lazy(() =>
-  import('./pages/student-services-page.js').then((module) => ({
-    default: module.StudentServicesPage,
-  })),
-);
-const SafeguardingWorkspacePage = lazy(() =>
-  import('./pages/safeguarding-workspace-page.js').then((module) => ({
-    default: module.SafeguardingWorkspacePage,
-  })),
-);
-const PersonalStudentCarePage = lazy(() =>
-  import('./pages/student-care-page.js').then((module) => ({
-    default: module.PersonalStudentCarePage,
-  })),
-);
-const StaffStudentCarePage = lazy(() =>
-  import('./pages/student-care-page.js').then((module) => ({
-    default: module.StaffStudentCarePage,
-  })),
-);
-const TeachingDashboardPage = lazy(() =>
-  import('./pages/teaching-dashboard-page.js').then((module) => ({
-    default: module.TeachingDashboardPage,
-  })),
-);
-const PersonalActivityPage = lazy(() =>
-  import('./pages/personal-activity-page.js').then((module) => ({
-    default: module.PersonalActivityPage,
-  })),
-);
-const PersonalEventsPage = lazy(() =>
-  import('./pages/personal-events-page.js').then((module) => ({
-    default: module.PersonalEventsPage,
-  })),
-);
-const PersonalCalendarPage = lazy(() =>
-  import('./pages/personal-calendar-page.js').then((module) => ({
-    default: module.PersonalCalendarPage,
-  })),
-);
-const ProfessionalProfilePage = lazy(() =>
-  import('./pages/professional-profile-page.js').then((module) => ({
-    default: module.ProfessionalProfilePage,
-  })),
-);
+import {
+  CalendarPage,
+  CalendarEventPage,
+  DashboardPage,
+  ClassroomDisplayPage,
+  GoLinkPage,
+  PublicWebsitePage,
+  AuthCallbackPage,
+  IntelligencePage,
+  ReportCenterPage,
+  StandardReportPage,
+  LaunchEntryPage,
+  LaunchWorkspacePage,
+  CampaignsPage,
+  CampaignDetailPage,
+  WebsiteBrandPage,
+  WebsiteTemplatesPage,
+  ProfessionalServicesPage,
+  FundingWorkspacePage,
+  InstitutionalPurchasingPage,
+  OrganizationBillingPage,
+  OrganizationInvoicePage,
+  AttendancePage,
+  AssessmentScoringPage,
+  CatalogPage,
+  ClassDetailPage,
+  StudyGroupGuardianPage,
+  ClassWorkspacePage,
+  ClassesPage,
+  CompletionPage,
+  ConferencesPage,
+  CurriculumPage,
+  DeploymentDetailPage,
+  DeploymentsPage,
+  DiscoveryPage,
+  DiscoveryDetailPage,
+  EnrollmentsPage,
+  FacilitatorSessionPage,
+  FamilyPage,
+  InstitutionalPeoplePage,
+  InstitutionalRelationshipsPage,
+  InstitutionalSettingsPage,
+  InstitutionalTagsPage,
+  MyLearningPage,
+  ClassroomConnectPage,
+  ReportCardsPage,
+  DeploymentCredentialAdministrationPage,
+  ClassCredentialAdministrationPage,
+  CredentialWalletPage,
+  LearnerRecordsPage,
+  SurveyInvitationPage,
+  LearnerWorkPage,
+  FamilyClassGradesPage,
+  InternalMessagesPage,
+  NotificationsPage,
+  SurveyAdministrationPage,
+  OrganizationPage,
+  OrganizationsPage,
+  OverviewPage,
+  PlatformAccountsPage,
+  RegistrationPage,
+  RegistrarPage,
+  StaffClassWorkspacePage,
+  StudentServicesPage,
+  SafeguardingWorkspacePage,
+  PersonalStudentCarePage,
+  StaffStudentCarePage,
+  TeachingDashboardPage,
+  PersonalActivityPage,
+  PersonalEventsPage,
+  PersonalCalendarPage,
+  ProfessionalProfilePage,
+} from './route-pages.js';
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -722,22 +439,15 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const canAdministerAccounts = session.workspace.capabilities.includes(
     'administer_accounts',
   );
-  const canLearn = session.workspace.capabilities.includes('read_learner');
+  const canLearn = hasWorkspaceExperience(session.workspace, 'learner');
   const canViewPersonalActivity = isPersonalContext(session);
-  const canTeach = session.workspace.roles.some((role) =>
-    /teacher|instructor|educator/i.test(role),
+  const canTeach = hasWorkspaceExperience(session.workspace, 'teacher');
+  const canScore = hasWorkspaceExperience(session.workspace, 'scorer');
+  const instructional = hasWorkspaceExperience(
+    session.workspace,
+    'instructional',
   );
-  const canScore = session.workspace.roles.some((role) =>
-    /teacher|scorer|assessor/i.test(role),
-  );
-  const instructional = session.workspace.roles.some((role) =>
-    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-      role,
-    ),
-  );
-  const canUseFamily = session.workspace.capabilities.includes(
-    'guardian_relationship',
-  );
+  const canUseFamily = hasWorkspaceExperience(session.workspace, 'family');
   const canAdministerPrograms =
     session.workspace.capabilities.includes('write_catalog') ||
     session.workspace.capabilities.includes('write_enrollment');
@@ -1224,26 +934,11 @@ function RoleWorkspaceRoute({
   kind,
   children,
 }: {
-  kind: 'learner' | 'family' | 'instructional' | 'teacher' | 'scorer';
+  kind: Exclude<WorkspaceExperience, 'administrative'>;
   children: ReactNode;
 }) {
   const { session } = useSession();
-  const roles = session?.workspace.roles ?? [];
-  const capabilities = session?.workspace.capabilities ?? [];
-  const allowed =
-    kind === 'learner'
-      ? capabilities.includes('read_learner')
-      : kind === 'family'
-        ? capabilities.includes('guardian_relationship')
-        : kind === 'teacher'
-          ? roles.some((role) => /teacher|instructor|educator/i.test(role))
-          : kind === 'scorer'
-            ? roles.some((role) => /teacher|scorer|assessor/i.test(role))
-            : roles.some((role) =>
-                /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-                  role,
-                ),
-              );
+  const allowed = hasWorkspaceExperience(session?.workspace, kind);
   return allowed ? (
     <>{children}</>
   ) : (
@@ -1258,10 +953,9 @@ function RoleWorkspaceRoute({
 
 function DashboardRoute() {
   const { session } = useSession();
-  const instructional = session?.workspace.roles.some((role) =>
-    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-      role,
-    ),
+  const instructional = hasWorkspaceExperience(
+    session?.workspace,
+    'instructional',
   );
   return instructional ? <TeachingDashboardPage /> : <DashboardPage />;
 }
@@ -1275,13 +969,13 @@ function LegacyClassLink() {
 
 function SharedClassPage() {
   const { session } = useSession();
-  const administrative = session?.workspace.roles.some((role) =>
-    /admin|registrar|operator/i.test(role),
+  const administrative = hasWorkspaceExperience(
+    session?.workspace,
+    'administrative',
   );
-  const instructional = session?.workspace.roles.some((role) =>
-    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-      role,
-    ),
+  const instructional = hasWorkspaceExperience(
+    session?.workspace,
+    'instructional',
   );
   if (administrative) return <ClassDetailPage />;
   return instructional ? <StaffClassWorkspacePage /> : <ClassWorkspacePage />;

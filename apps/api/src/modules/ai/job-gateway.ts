@@ -119,6 +119,8 @@ export async function prepareAiJobAdmission(
   authority: Readonly<VerifiedAiJobAuthority>,
   internal: { operationKey?: string } = {},
 ): Promise<AiJobAdmission> {
+  if (authority.durable && !environment.durableStore)
+    throw new AiJobError('invalid_submission');
   const submission = parseAiJobSubmission(untrustedSubmission);
   const definition = environment.jobs.resolve(
     submission.type,
@@ -179,6 +181,8 @@ export async function executeAdmittedAiJob<Output = unknown>(
   internal: { attempt?: number } = {},
 ): Promise<AiJobResult<Output>> {
   const { definition, authority, prepared, operationKey } = admission;
+  if ((authority.durable || admission.durable) && !environment.durableStore)
+    throw new AiJobError('invalid_submission');
   const provider = environment.providers
     .list()
     .find(

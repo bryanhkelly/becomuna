@@ -45,3 +45,18 @@ Own SDK resource definitions in shared resource hooks. A typed definition serial
 Preserve explicit workspace selection separately from the server's resolved operation and site display metadata. Session and SDK request infrastructure own that distinction; feature components must not silently turn a displayed site into a request header. See the [API development standards](../api/foundation/DEVELOPMENT-STANDARDS.md) and [consolidation checkpoint](CONSOLIDATION-CHECKPOINT.md).
 
 For bounded collections, use `CollectionState` where its completeness contract applies. It adapts data to canonical Brentwood feedback and must not claim an incomplete result is empty. See the [Brentwood integration audit](BRENTWOOD-INTEGRATION-AUDIT.md) for presentation-pattern evidence.
+
+## Platform-neutral client lifecycle
+
+The SDK owns pure session-scope identity, query-state isolation and refresh
+completion primitives. Web adapters retain their existing import paths and own
+React subscriptions, browser storage and presentation. Other clients may reuse
+the pure SDK primitives without importing web components. Lazy page loaders
+live in the web route-page catalog; route authorization and navigation behavior
+remain in the existing application composition until independently reconciled.
+
+The SDK command-attempt primitives retain a stable retry key for an unchanged
+intent and rotate it on acceptance or explicit reset. Clients supply key
+generation and own scope cancellation, in-flight state and feedback. Shared
+workspace-experience predicates are presentation eligibility only, never
+substitutes for server authorization.

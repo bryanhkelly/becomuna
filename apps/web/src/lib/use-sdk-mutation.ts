@@ -1,4 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  acceptCommandAttempt,
+  createCommandAttempt,
+  resetCommandAttempt,
+  setCommandIntent,
+  type CommandAttempt,
+} from '@becomuna/sdk';
 import { isQueryEpochCurrent, useQueryEpoch } from './query.js';
 
 interface MutationOptions<TResult> {
@@ -8,12 +15,10 @@ interface MutationOptions<TResult> {
   intent?: string;
 }
 
-interface Attempt {
+interface Attempt extends CommandAttempt {
   epoch: number;
   active: boolean;
   busy: boolean;
-  key: string;
-  intent?: string | undefined;
 }
 
 interface MutationState<TResult> {
@@ -36,8 +41,10 @@ function emptyState<TResult>(epoch: number): MutationState<TResult> {
   };
 }
 
+const newKey = () => crypto.randomUUID();
+
 function createAttempt(epoch: number): Attempt {
-  return { epoch, active: true, busy: false, key: crypto.randomUUID() };
+  return { epoch, active: true, busy: false, ...createCommandAttempt(newKey) };
 }
 
 /** One logical draft retains its key until acceptance or explicit edit.
@@ -78,8 +85,7 @@ export function useSdkMutation<TResult>() {
       !isCurrent(attempt)
     )
       return;
-    attempt.key = crypto.randomUUID();
-    attempt.intent = undefined;
+    resetCommandAttempt(attempt, newKey);
     setState(emptyState(epoch));
   }
 
@@ -95,10 +101,7 @@ export function useSdkMutation<TResult>() {
       !isCurrent(attempt)
     )
       return undefined;
-    if (options.intent !== undefined && attempt.intent !== options.intent) {
-      attempt.key = crypto.randomUUID();
-      attempt.intent = options.intent;
-    }
+    setCommandIntent(attempt, options.intent, newKey);
     attempt.busy = true;
     setState({ ...emptyState<TResult>(epoch), pending: true });
     try {
@@ -111,7 +114,7 @@ export function useSdkMutation<TResult>() {
         return undefined;
       }
       if (!isCurrent(attempt)) return undefined;
-      attempt.key = crypto.randomUUID();
+      acceptCommandAttempt(attempt, newKey);
       setState({
         ...emptyState<TResult>(epoch),
         pending: true,

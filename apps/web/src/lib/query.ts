@@ -1,4 +1,11 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import {
+  createQueryRefreshQueue,
+  queryStateForKey,
+  type QueryState,
+} from '@becomuna/sdk';
+
+export { createQueryRefreshQueue, queryStateForKey } from '@becomuna/sdk';
 
 export interface QueryResult<T> {
   data: T | undefined;
@@ -6,13 +13,6 @@ export interface QueryResult<T> {
   loading: boolean;
   refetch: () => Promise<void>;
   setData: (next: T | undefined) => void;
-}
-
-interface QueryState<T> {
-  key: string;
-  data: T | undefined;
-  error: unknown;
-  loading: boolean;
 }
 
 let cacheEpoch = 0;
@@ -47,50 +47,6 @@ export function clearQueryCache(): void {
 
 export function queryKey(scope: string, resource: string, detail = ''): string {
   return `${scope}:${resource}:${detail}`;
-}
-
-export function queryStateForKey<T>(
-  key: string,
-  current?: QueryState<T>,
-): QueryState<T> {
-  if (current?.key === key) return current;
-  return { key, data: undefined, error: undefined, loading: true };
-}
-
-/** Wait for the requested refresh (or a newer one), including a failed read.
- * Cancellation settles callers without publishing results across scopes.
- */
-export function createQueryRefreshQueue() {
-  let generation = 0;
-  const pending = new Map<
-    number,
-    { resolve: () => void; reject: (error: unknown) => void }
-  >();
-  return {
-    request() {
-      const id = ++generation;
-      const done = new Promise<void>((resolve, reject) =>
-        pending.set(id, { resolve, reject }),
-      );
-      // UI retry handlers may intentionally ignore the result. Awaiting callers
-      // still receive the rejection and can distinguish failed readback.
-      void done.catch(() => undefined);
-      return { id, done };
-    },
-    settle(id: number, failure?: { error: unknown }) {
-      for (const [generationId, waiter] of pending) {
-        if (generationId <= id) {
-          pending.delete(generationId);
-          if (failure) waiter.reject(failure.error);
-          else waiter.resolve();
-        }
-      }
-    },
-    cancel() {
-      for (const waiter of pending.values()) waiter.resolve();
-      pending.clear();
-    },
-  };
 }
 
 type Loader<T> = (signal: AbortSignal) => Promise<T>;
