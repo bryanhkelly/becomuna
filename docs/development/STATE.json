@@ -194,7 +194,7 @@
       "spec": "work/PROGRAMS-ADMISSIONS-PATHWAYS.md",
       "owner": "WS-PROGRAMS-ADMISSIONS-PATHWAYS implementing owner (cursor dispatch)",
       "intake": "intake/programs-admissions-pathways/README.md",
-      "note": "Dispatched on main baseline. Slice 1: migration 0076 offer integrity, admission read route activation, applicant/registrar consumers, integration coverage. Overlap matrix recorded in work spec; SHCU V2 and API reconciliation boundaries preserved. Brentwood reference slices and full PAP acceptance remain open.",
+      "note": "Dispatched on main baseline. Slice 1 (#167): admission read route activation and applicant/registrar consumers without conflicting migration; 0077-admission-offer-integrity reserved after 0076-website-template-release-install (#166). Reconcile draft #147/#152/#155 before duplicate work. Brentwood reference and full PAP acceptance remain open.",
       "evidence": "log/2026-12/2026-12-15-programs-admissions-pathways-slice1.md"
     }
   ],

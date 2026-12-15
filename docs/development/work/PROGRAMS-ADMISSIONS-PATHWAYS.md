@@ -17,7 +17,12 @@ Execute PAP-01 through PAP-15 per the execution brief. Complete P0 (PAP-01–10,
 | SHCU V2 / REFERENCE-ACCEPTANCE  | Noncredit workshop fixtures; PAP-15 regression only unless explicitly transferred.                                                                                |
 | WS-REGISTRATION / WS-ATTENDANCE | Class registration and session attendance; PAP links offers to enrollment without replacing consent or attendance slices.                                         |
 
-Migration **0076-admission-offer-integrity** is allocated to this workstream for stale-offer enrollment integrity. Admission read routes (`listAdmissionApplications`, `listRegistrarAdmissionQueue`) activate with 0058 readback already on main. No primary migration or deployment without separate owner authorization.
+Migration **0077-admission-offer-integrity** is reserved for this workstream (stale-offer enrollment integrity) and must land **after** **0076-website-template-release-install** from [PR #166](https://github.com/bryanhkelly/becomuna/pull/166) integrates on main. Candidate SQL remains at `packages/database/schema/candidates/current-admission-offer-integrity.sql`. Admission read routes (`listAdmissionApplications`, `listRegistrarAdmissionQueue`) activate with 0058 readback already on main and require no new migration in slice 1. No primary migration or deployment without separate owner authorization.
+
+| Related PR                                                                                                         | Disposition                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| [#147](https://github.com/bryanhkelly/becomuna/pull/147)                                                           | Recover applicant history, registrar queue UI and integration assertions; close draft after #167 equivalents merge |
+| [#152](https://github.com/bryanhkelly/becomuna/pull/152), [#155](https://github.com/bryanhkelly/becomuna/pull/155) | Recover requirements graph and stage-evaluation rehearsal; extend, do not duplicate                                |
 
 ## Acceptance
 
@@ -25,7 +30,7 @@ Named PAP cases with disposable-database integration and production-build browse
 
 ## Current slice (in progress)
 
-- Migration 0076 promotes admission offer integrity candidate.
+- Migration 0077 (post-0076) will promote admission offer integrity candidate.
 - Programs module registers admission read routes; OpenAPI and SDK regenerated.
 - Becomuna discovery applicant panel and enrollment operations admission queue consume read APIs.
 - Integration and SQL scenario coverage for applicant readback, registrar queue and superseded-offer rejection.
