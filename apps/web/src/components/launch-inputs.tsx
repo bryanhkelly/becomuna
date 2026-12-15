@@ -4,13 +4,18 @@ import type { paths } from '@becomuna/sdk';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { OperationForm, formText, type OperationField } from './operation-form.js';
+import {
+  OperationForm,
+  formText,
+  type OperationField,
+} from './operation-form.js';
 
 const launch =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
 const inputPath = `${launch}/inputs` as const;
 type Target = paths[typeof inputPath]['get']['parameters']['path'];
-type InputBody = paths[typeof inputPath]['post']['requestBody']['content']['application/json'];
+type InputBody =
+  paths[typeof inputPath]['post']['requestBody']['content']['application/json'];
 type Kind = InputBody['kind'];
 type Workstream = NonNullable<InputBody['workstream']>;
 const kindLabels: Record<Kind, string> = {
@@ -46,11 +51,16 @@ function sourceField(kind: Kind): OperationField {
       name: 'sourceUri',
       label: 'Website address',
       required: true,
-      description: 'Reference only. Saving does not fetch or extract the website.',
+      description:
+        'Reference only. Saving does not fetch or extract the website.',
       validate(value) {
         try {
           const url = new URL(formText(value));
-          if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
+          if (
+            !['http:', 'https:'].includes(url.protocol) ||
+            url.username ||
+            url.password
+          )
             return 'Enter a public web address without credentials.';
         } catch {
           return 'Enter a complete HTTP or HTTPS address.';
@@ -62,10 +72,13 @@ function sourceField(kind: Kind): OperationField {
   return {
     name: 'documentVersionId',
     label: 'Existing document version ID',
-    description: 'Reference an existing organization-owned Files document version. This does not upload a file or extract its text.',
+    description:
+      'Reference an existing organization-owned Files document version. This does not upload a file or extract its text.',
     required: true,
     validate: (value) =>
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(formText(value))
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        formText(value),
+      )
         ? undefined
         : 'Enter a valid document version ID.',
   };
@@ -131,57 +144,110 @@ export function LaunchInputs({
               kind,
               workstream: selected,
               label: formText(values['label']),
-              rightsBasis: formText(values['rights']) as InputBody['rightsBasis'],
+              rightsBasis: formText(
+                values['rights'],
+              ) as InputBody['rightsBasis'],
               idempotencyKey: values.idempotencyKey,
-              ...(kind === 'text' ? { content: formText(values['content']) } : {}),
-              ...(kind === 'url' ? { sourceUri: formText(values['sourceUri']).trim() } : {}),
-              ...(kind === 'document' ? { documentVersionId: formText(values['documentVersionId']).trim() } : {}),
+              ...(kind === 'text'
+                ? { content: formText(values['content']) }
+                : {}),
+              ...(kind === 'url'
+                ? { sourceUri: formText(values['sourceUri']).trim() }
+                : {}),
+              ...(kind === 'document'
+                ? {
+                    documentVersionId: formText(
+                      values['documentVersionId'],
+                    ).trim(),
+                  }
+                : {}),
             };
-            return unwrap(await client.POST(inputPath, { headers, params: { path: target }, body }));
+            return unwrap(
+              await client.POST(inputPath, {
+                headers,
+                params: { path: target },
+                body,
+              }),
+            );
           }}
           refresh={[inputs.refetch]}
           successLabel="Source reference saved."
         />
         <QueryState
           loading={inputs.loading ? 'Loading saved sources.' : undefined}
-          error={inputs.error instanceof Error ? inputs.error.message : undefined}
+          error={
+            inputs.error instanceof Error ? inputs.error.message : undefined
+          }
           onRetry={() => void inputs.refetch()}
         >
-          {inputs.data?.items.length === 0 ? <p>No sources saved on this page.</p> : null}
+          {inputs.data?.items.length === 0 ? (
+            <p>No sources saved on this page.</p>
+          ) : null}
           <ul className="workspace-list">
             {inputs.data?.items.map((input) => (
               <li key={input.id}>
-                <strong>{input.redactedAt ? 'Redacted source' : input.label}</strong>
+                <strong>
+                  {input.redactedAt ? 'Redacted source' : input.label}
+                </strong>
                 <small>
-                  {input.workstream ? labels[input.workstream as Workstream] : 'Launch-wide'} · {kindLabels[input.kind]}
+                  {input.workstream
+                    ? labels[input.workstream as Workstream]
+                    : 'Launch-wide'}{' '}
+                  · {kindLabels[input.kind]}
                 </small>
                 {input.redactedAt ? (
-                  <p>Source removed; lineage retained. Prior derived content may require separate review.</p>
+                  <p>
+                    Source removed; lineage retained. Prior derived content may
+                    require separate review.
+                  </p>
                 ) : (
                   <>
-                    <small>Rights: {input.rightsBasis.replaceAll('_', ' ')}</small>
+                    <small>
+                      Rights: {input.rightsBasis.replaceAll('_', ' ')}
+                    </small>
                     {input.content ? <p>{input.content}</p> : null}
                     {input.sourceUri ? <p>{input.sourceUri}</p> : null}
-                    {input.documentVersionId ? <p>Document version: {input.documentVersionId}</p> : null}
+                    {input.documentVersionId ? (
+                      <p>Document version: {input.documentVersionId}</p>
+                    ) : null}
                     {redact === input.id ? (
                       <OperationForm
                         draftKey={input.id}
-                        fields={[{ name: 'reason', label: 'Reason for removing source', type: 'textarea', required: true }]}
+                        fields={[
+                          {
+                            name: 'reason',
+                            label: 'Reason for removing source',
+                            type: 'textarea',
+                            required: true,
+                          },
+                        ]}
                         submitLabel="Remove source text or address"
                         submitTone="danger"
                         successLabel="Source redaction recorded."
                         onSubmit={async (values) =>
-                          unwrap(await client.POST(`${inputPath}/{inputId}/redaction`, {
-                            headers,
-                            params: { path: { ...target, inputId: input.id } },
-                            body: { reason: formText(values['reason']) },
-                          }))
+                          unwrap(
+                            await client.POST(
+                              `${inputPath}/{inputId}/redaction`,
+                              {
+                                headers,
+                                params: {
+                                  path: { ...target, inputId: input.id },
+                                },
+                                body: { reason: formText(values['reason']) },
+                              },
+                            ),
+                          )
                         }
                         refresh={[inputs.refetch]}
                         onSuccess={() => setRedact(undefined)}
                       />
                     ) : (
-                      <Button variant="outline" onClick={() => setRedact(input.id)}>Review removal</Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => setRedact(input.id)}
+                      >
+                        Review removal
+                      </Button>
                     )}
                   </>
                 )}
@@ -189,8 +255,20 @@ export function LaunchInputs({
             ))}
           </ul>
           <div className="action-row">
-            <Button variant="outline" disabled={!cursor || inputs.loading} onClick={() => setCursor(undefined)}>First page</Button>
-            <Button variant="outline" disabled={!inputs.data?.nextCursor || inputs.loading} onClick={() => setCursor(inputs.data?.nextCursor || undefined)}>Next page</Button>
+            <Button
+              variant="outline"
+              disabled={!cursor || inputs.loading}
+              onClick={() => setCursor(undefined)}
+            >
+              First page
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!inputs.data?.nextCursor || inputs.loading}
+              onClick={() => setCursor(inputs.data?.nextCursor || undefined)}
+            >
+              Next page
+            </Button>
           </div>
         </QueryState>
       </Stack>

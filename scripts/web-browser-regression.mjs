@@ -554,36 +554,60 @@ try {
           exact: true,
         });
         await openWorkspace.waitFor();
-        const opening = page.waitForResponse((response) =>
-          response.request().method() === 'POST' &&
-          response.url().endsWith('/' + path.launchId + '/workspace'),
+        const opening = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/' + path.launchId + '/workspace'),
         );
         await openWorkspace.click();
         assert.equal((await opening).status(), 200);
         const name = page.locator('li').filter({
           has: page.getByText('Institution name (required)', { exact: true }),
         });
-        await name.getByRole('button', { name: 'Review field', exact: true }).click();
-        await page.getByLabel('Institution name (required)', { exact: true }).fill('Harbor evening academy');
-        const save = page.waitForResponse((response) =>
-          response.request().method() === 'POST' &&
-          response.url().endsWith('/website_brand/brief-revisions'),
+        await name
+          .getByRole('button', { name: 'Review field', exact: true })
+          .click();
+        await page
+          .getByLabel('Institution name (required)', { exact: true })
+          .fill('Harbor evening academy');
+        const save = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/website_brand/brief-revisions'),
         );
-        await page.getByRole('button', { name: 'Save confirmed value', exact: true }).click();
+        await page
+          .getByRole('button', { name: 'Save confirmed value', exact: true })
+          .click();
         assert.equal((await save).status(), 200);
-        await name.getByText('Harbor evening academy', { exact: true }).waitFor();
+        await name
+          .getByText('Harbor evening academy', { exact: true })
+          .waitFor();
 
         const sourceTitle = 'Browser website reference';
         const sourceUri = 'https://example.invalid/harbor';
-        await page.getByRole('button', { name: 'Website reference', exact: true }).click();
-        await page.getByLabel('Source title (required)', { exact: true }).fill(sourceTitle);
-        await page.getByLabel('Website address (required)', { exact: true }).fill(sourceUri);
-        await page.getByLabel('Rights basis (required)', { exact: true }).selectOption('public_reference');
-        const added = page.waitForResponse((response) =>
-          response.request().method() === 'POST' &&
-          response.url().endsWith('/' + path.launchId + '/inputs'),
+        await page
+          .getByRole('button', { name: 'Website reference', exact: true })
+          .click();
+        await page
+          .getByLabel('Source title (required)', { exact: true })
+          .fill(sourceTitle);
+        await page
+          .getByLabel('Website address (required)', { exact: true })
+          .fill(sourceUri);
+        await page
+          .getByLabel('Rights basis (required)', { exact: true })
+          .selectOption('public_reference');
+        const added = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/' + path.launchId + '/inputs'),
         );
-        await page.getByRole('button', { name: 'Save source to selected workstream', exact: true }).click();
+        await page
+          .getByRole('button', {
+            name: 'Save source to selected workstream',
+            exact: true,
+          })
+          .click();
         assert.equal((await added).status(), 200);
         const reference = page.locator('li').filter({
           has: page.getByText(sourceTitle, { exact: true }),
@@ -592,15 +616,29 @@ try {
         // Use a retained text source and the canonical manual proposal command
         // to exercise the same evidence and approval interface as AI proposals.
         const sourceText = 'Working adults seeking evening education';
-        await page.getByRole('button', { name: 'Notes or pasted text', exact: true }).click();
-        await page.getByLabel('Source title (required)', { exact: true }).fill('Browser audience evidence');
-        await page.getByLabel('Notes or source text (required)', { exact: true }).fill(sourceText);
-        await page.getByLabel('Rights basis (required)', { exact: true }).selectOption('owned');
-        const textSaved = page.waitForResponse((response) =>
-          response.request().method() === 'POST' &&
-          response.url().endsWith('/' + path.launchId + '/inputs'),
+        await page
+          .getByRole('button', { name: 'Notes or pasted text', exact: true })
+          .click();
+        await page
+          .getByLabel('Source title (required)', { exact: true })
+          .fill('Browser audience evidence');
+        await page
+          .getByLabel('Notes or source text (required)', { exact: true })
+          .fill(sourceText);
+        await page
+          .getByLabel('Rights basis (required)', { exact: true })
+          .selectOption('owned');
+        const textSaved = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/' + path.launchId + '/inputs'),
         );
-        await page.getByRole('button', { name: 'Save source to selected workstream', exact: true }).click();
+        await page
+          .getByRole('button', {
+            name: 'Save source to selected workstream',
+            exact: true,
+          })
+          .click();
         const textResponse = await textSaved;
         assert.equal(textResponse.status(), 200);
         const textInput = await textResponse.json();
@@ -620,7 +658,13 @@ try {
                     state: 'known',
                     basis: 'source',
                     value: sourceText,
-                    evidence: [{ inputId: textInput.id, start: 0, end: sourceText.length }],
+                    evidence: [
+                      {
+                        inputId: textInput.id,
+                        start: 0,
+                        end: sourceText.length,
+                      },
+                    ],
                   },
                 },
                 clear: [],
@@ -632,13 +676,21 @@ try {
         assert.ok(manual.data?.id);
         await page.reload();
         await assertWorkspace(page);
-        await page.getByRole('button', { name: 'Inspect evidence (1)', exact: true }).click();
-        await page.locator('blockquote').filter({ hasText: sourceText }).waitFor();
-        const applied = page.waitForResponse((response) =>
-          response.request().method() === 'POST' &&
-          response.url().endsWith('/' + manual.data.id + '/decision'),
+        await page
+          .getByRole('button', { name: 'Inspect evidence (1)', exact: true })
+          .click();
+        await page
+          .locator('blockquote')
+          .filter({ hasText: sourceText })
+          .waitFor();
+        const applied = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/' + manual.data.id + '/decision'),
         );
-        await page.getByRole('button', { name: 'Apply proposed changes', exact: true }).click();
+        await page
+          .getByRole('button', { name: 'Apply proposed changes', exact: true })
+          .click();
         assert.equal((await applied).status(), 200);
         const audience = page.locator('li').filter({
           has: page.getByText('Primary audience (required)', { exact: true }),
@@ -647,7 +699,9 @@ try {
         // Reload rather than rely on local component state.
         await page.reload();
         await assertWorkspace(page);
-        await name.getByText('Harbor evening academy', { exact: true }).waitFor();
+        await name
+          .getByText('Harbor evening academy', { exact: true })
+          .waitFor();
         await reference.getByText(sourceUri, { exact: true }).waitFor();
         for (const width of [390, 1440]) {
           await inspect(page, 'Launch Studio site leader', width);
@@ -658,23 +712,37 @@ try {
         }
         const saved = await opened.client.GET(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}',
-          { headers, params: { path: { ...path, workstream: 'website_brand' } } },
+          {
+            headers,
+            params: { path: { ...path, workstream: 'website_brand' } },
+          },
         );
         assert.equal(saved.response.status, 200);
-        assert.equal(saved.data?.fields['institution.name']?.value, 'Harbor evening academy');
+        assert.equal(
+          saved.data?.fields['institution.name']?.value,
+          'Harbor evening academy',
+        );
         assert.equal(saved.data?.fields['audience.primary']?.value, sourceText);
         assert.equal(saved.data?.briefRevision, 2);
         const reviewed = await opened.client.GET(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}/proposals',
           { headers, params: { path: workstreamPath } },
         );
-        assert.equal(reviewed.data?.items.find((item) => item.id === manual.data.id)?.state, 'applied');
+        assert.equal(
+          reviewed.data?.items.find((item) => item.id === manual.data.id)
+            ?.state,
+          'applied',
+        );
         const sources = await opened.client.GET(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/inputs',
           { headers, params: { path } },
         );
         assert.equal(sources.response.status, 200);
-        assert.equal(sources.data?.items.filter((item) => item.sourceUri === sourceUri).length, 1);
+        assert.equal(
+          sources.data?.items.filter((item) => item.sourceUri === sourceUri)
+            .length,
+          1,
+        );
         const readiness = await opened.client.GET(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workspace',
           { headers, params: { path } },

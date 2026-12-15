@@ -201,13 +201,19 @@ export function LaunchProposalReview({
                         <small> ({field.basis.replaceAll('_', ' ')})</small>
                       ) : null}
                       {field.note ? <p>{field.note}</p> : null}
-                      <LaunchEvidence target={target} anchors={field.evidence} />
+                      <LaunchEvidence
+                        target={target}
+                        anchors={field.evidence}
+                      />
                       {field.state === 'conflicted' ? (
                         <ul>
                           {field.alternatives?.map((alternative, index) => (
                             <li key={index}>
                               {display(alternative.value)}
-                              <LaunchEvidence target={target} anchors={alternative.evidence} />
+                              <LaunchEvidence
+                                target={target}
+                                anchors={alternative.evidence}
+                              />
                             </li>
                           ))}
                         </ul>
@@ -220,10 +226,15 @@ export function LaunchProposalReview({
                 </ul>
                 {proposal.findings.map((finding, index) => (
                   <div key={index}>
-                    <p><strong>{finding.kind.replaceAll('_', ' ')}: </strong>
-                    {finding.path ? `${label(finding.path)} — ` : ''}
-                    {finding.message}</p>
-                    <LaunchEvidence target={target} anchors={finding.evidence} />
+                    <p>
+                      <strong>{finding.kind.replaceAll('_', ' ')}: </strong>
+                      {finding.path ? `${label(finding.path)} — ` : ''}
+                      {finding.message}
+                    </p>
+                    <LaunchEvidence
+                      target={target}
+                      anchors={finding.evidence}
+                    />
                   </div>
                 ))}
                 {proposal.state === 'submitted' ? (

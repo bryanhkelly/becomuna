@@ -120,11 +120,15 @@ export function LaunchFoundationWorkspace({
               title={labels[selected]}
               refreshWorkspace={workspace.refetch}
             />
-            <LaunchInputs key={key} target={target} selected={selected} labels={labels} />
+            <LaunchInputs
+              key={key}
+              target={target}
+              selected={selected}
+              labels={labels}
+            />
           </Stack>
         ) : null}
       </QueryState>
     </Panel>
   );
 }
-
