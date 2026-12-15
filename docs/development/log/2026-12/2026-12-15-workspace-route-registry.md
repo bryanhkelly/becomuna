@@ -21,6 +21,14 @@ representative matching, guard and deep-link tests.
 Verification of this slice is pending on its own exact revision. No API,
 database, Brentwood artifact, production deployment or migration changes.
 
+Prior revision `b4523d52` passed authenticated browser regression,
+architecture, formatting, type checking, database scenarios and migration
+equivalence. The new route test failed during module evaluation because
+production configuration requires VITE_API_BASE_URL. The correction reads
+the actual literal route registry using the TypeScript AST and exercises
+React Router matching without evaluating application configuration. Existing
+assertions and production configuration checks remain intact.
+
 ## Remaining work
 
 Indexed learning lookup work remains coordinated in issue #158.

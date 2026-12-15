@@ -639,6 +639,8 @@ export function withAttributedPrincipal<T>(
   credential: string,
   readOnly: boolean,
   work: (sql: Sql, principal: Principal) => Promise<T>,
+  organizationId?: string,
+  isolation?: 'serializable',
 ): Promise<T> {
   return withPrincipal(
     database,
@@ -648,5 +650,7 @@ export function withAttributedPrincipal<T>(
       requireAttributedWorkspace(principal);
       return work(sql, principal);
     },
+    organizationId,
+    isolation,
   );
 }

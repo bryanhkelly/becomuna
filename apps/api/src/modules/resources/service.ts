@@ -2,7 +2,7 @@ import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
   requireOrganizationLevelSelection,
-  requireWorkspaceSelection,
+  withAttributedPrincipal,
   withPrincipal,
   type Principal,
   requireResourceInWorkspace,
@@ -326,13 +326,11 @@ export function createResourceService(
     },
 
     launchMeeting(credential: string, occurrenceId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
           const scope = (await repository.occurrenceScope(sql, occurrenceId))
             .rows[0];
           // A learner without a workspace joins through enrollment; the

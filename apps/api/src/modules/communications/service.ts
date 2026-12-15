@@ -3,6 +3,7 @@ import { ApiError } from '../../foundation/errors.js';
 import {
   requireCommandAttribution,
   requireWorkspaceSelection,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
 import {
@@ -136,13 +137,11 @@ export function createCommunicationsService(database: Database) {
       organizationId: string,
       body: { id: string; senderId: string; title: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.createDraftCampaign(sql, {
             organizationId,
             campaignId: body.id,
@@ -172,13 +171,11 @@ export function createCommunicationsService(database: Database) {
       campaignId: string,
       body: { id: string; revision: number; subject: string; bodyText: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.appendCampaignMessage(sql, {
             organizationId,
             campaignId,
@@ -203,13 +200,11 @@ export function createCommunicationsService(database: Database) {
       organizationId: string,
       campaignId: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.readCampaignMessage(
             sql,
             organizationId,
@@ -231,13 +226,11 @@ export function createCommunicationsService(database: Database) {
       campaignId: string,
       body: { listId: string; scheduledAt: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.scheduleCampaignFromList(sql, {
             organizationId,
             campaignId,
@@ -266,13 +259,11 @@ export function createCommunicationsService(database: Database) {
       organizationId: string,
       campaignId: string,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.cancelCampaign(
             sql,
             organizationId,
@@ -298,13 +289,11 @@ export function createCommunicationsService(database: Database) {
       campaignId: string,
       body: { recipientId: string; deliveryId: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.prepareCampaignDelivery(sql, {
             organizationId,
             campaignId,

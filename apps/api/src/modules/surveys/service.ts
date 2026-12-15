@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   requireCommandAttribution,
-  requireWorkspaceSelection,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
@@ -32,15 +32,11 @@ function authenticatedOrganizationCommand<T>(
   organizationId: string,
   work: (sql: Sql) => Promise<T>,
 ): Promise<T> {
-  return withPrincipal(
+  return withAttributedPrincipal(
     database,
     credential,
     false,
-    async (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireWorkspaceSelection(principal);
-      return work(sql);
-    },
+    work,
     organizationId,
   );
 }

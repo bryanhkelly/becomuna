@@ -1,6 +1,6 @@
 import {
-  requireCommandAttribution,
   requireWorkspaceSelection,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
@@ -25,13 +25,11 @@ export function createCrmService(database: Database) {
         contactValue: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.createConsentedProspect(sql, {
             organizationId,
             prospectId: body.id,
@@ -91,13 +89,11 @@ export function createCrmService(database: Database) {
       organizationId: string,
       body: { id: string; name: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.createRecruitmentList(
             sql,
             organizationId,
@@ -123,13 +119,11 @@ export function createCrmService(database: Database) {
       listId: string,
       body: { id: string; prospectId: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+        async (sql) => {
           const result = await repository.addRecruitmentListMember(sql, {
             organizationId,
             listId,

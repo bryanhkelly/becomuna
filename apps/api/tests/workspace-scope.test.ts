@@ -6,6 +6,7 @@ import {
   type WorkspaceRow,
   listActorWorkspaces,
   projectWorkspace,
+  requireAttributedWorkspace,
   requireResourceInWorkspace,
 } from '../src/foundation/context.js';
 
@@ -255,4 +256,26 @@ void test('workspace expansion reads every page of a large network', async () =>
   );
   assert.equal(expanded.size, operationIds.length);
   assert.equal(calls.length, 3);
+});
+
+void test('attributed commands require self context before workspace selection', () => {
+  const actor = principal([row('administrator')]);
+  assert.doesNotThrow(() => requireAttributedWorkspace(actor));
+  const selectionRequired: Principal = {
+    ...actor,
+    workspace: { ...actor.workspace, state: 'selection_required' },
+  };
+  const delegated: Principal = {
+    ...selectionRequired,
+    representedPersonId: 'another-person',
+  };
+  assert.throws(
+    () => requireAttributedWorkspace(delegated),
+    /Restore that person’s own context/,
+  );
+  assert.throws(
+    () => requireAttributedWorkspace(selectionRequired),
+    /Choose an organization workspace/,
+  );
+  assert.doesNotThrow(() => requireAttributedWorkspace(principal([])));
 });
