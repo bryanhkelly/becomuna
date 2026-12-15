@@ -22,18 +22,18 @@ DECLARE
   tmpl website_templates%ROWTYPE;
   ver website_template_versions%ROWTYPE;
   next_revision integer;
-  code text := btrim(p_code);
+  pack_code text := btrim(p_code);
   label text := btrim(p_display_name);
 BEGIN
   PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
   PERFORM becomuna_auth.require_manager(p_organization);
-  IF code = '' OR label = '' OR coalesce(p_contract, 'null'::jsonb) = 'null'::jsonb THEN
+  IF pack_code = '' OR label = '' OR coalesce(p_contract, 'null'::jsonb) = 'null'::jsonb THEN
     RAISE EXCEPTION 'invalid template pack' USING ERRCODE = '23514';
   END IF;
   IF p_contract->>'kind' IS DISTINCT FROM 'becomuna-website-pack/v1' THEN
     RAISE EXCEPTION 'unsupported template contract' USING ERRCODE = '23514';
   END IF;
-  IF (p_contract->'pack'->>'id') IS DISTINCT FROM code THEN
+  IF (p_contract->'pack'->>'id') IS DISTINCT FROM pack_code THEN
     RAISE EXCEPTION 'pack code mismatch' USING ERRCODE = '23514';
   END IF;
   IF (p_contract->'release'->>'fileSha256') IS NULL
@@ -41,7 +41,7 @@ BEGIN
     RAISE EXCEPTION 'missing release provenance' USING ERRCODE = '23514';
   END IF;
 
-  PERFORM pg_advisory_xact_lock(hashtextextended('ws06:template:' || code, 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws06:template:' || pack_code, 0));
 
   SELECT * INTO ver FROM website_template_versions WHERE id = p_version_id;
   IF FOUND THEN
@@ -57,7 +57,7 @@ BEGIN
   SELECT v.* INTO ver
   FROM website_template_versions v
   JOIN website_templates t ON t.id = v.template_id
-  WHERE t.code = code
+  WHERE t.code = pack_code
     AND v.state = 'published'
     AND v.contract->'release'->>'fileSha256' = p_contract->'release'->>'fileSha256';
   IF FOUND THEN
@@ -66,10 +66,10 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT * INTO tmpl FROM website_templates WHERE code = code;
+  SELECT * INTO tmpl FROM website_templates WHERE website_templates.code = pack_code;
   IF NOT FOUND THEN
     INSERT INTO website_templates(id, code, name)
-    VALUES (p_template_id, code, label);
+    VALUES (p_template_id, pack_code, label);
     tmpl.id := p_template_id;
   ELSIF tmpl.id IS DISTINCT FROM p_template_id THEN
     RAISE EXCEPTION 'template identity conflict' USING ERRCODE = '23505';
@@ -92,7 +92,7 @@ BEGIN
     'website_template_version',
     ver.id,
     jsonb_build_object(
-      'templateCode', code,
+      'templateCode', pack_code,
       'revision', ver.revision,
       'fileSha256', p_contract->'release'->>'fileSha256',
       'releaseId', p_contract->'release'->>'id'

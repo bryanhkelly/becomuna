@@ -753,7 +753,7 @@
       "version": "0076-website-template-release-install",
       "sql": "0076-website-template-release-install.sql",
       "modelSha256": "be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a",
-      "schemaSha256": "6e9b27216c07b3e6f8ccfa31e89a4676aa8a3404df89c717503144ae4ad6cca4",
+      "schemaSha256": "f268274b66bd73e83a81d42495b2ff01f010e5537ad11b2f1685ce50f7c02b6f",
       "artifact": "../forward/0076-website-template-release-install.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0076-website-template-release-install and recorded its artifact checksum",
