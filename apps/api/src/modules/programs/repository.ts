@@ -1181,3 +1181,131 @@ export function programEnrollmentLifecycle(
     [enrollmentId, limit, after],
   );
 }
+
+export interface LearningRequirementRow extends QueryResultRow {
+  requirement_id: string;
+  offering_version_id: string;
+  course_version_id: string | null;
+  competency_version_id: string | null;
+  required_course_version_id: string | null;
+  refresh_after_days: number | null;
+  rule: unknown;
+  created_at: Date;
+}
+
+export interface LearnerRequirementAssignmentRow extends QueryResultRow {
+  assignment_id: string;
+  enrollment_id: string;
+  requirement_id: string;
+  assigned_by: string | null;
+  due_at: Date | null;
+  state: string;
+  outcome_id: string | null;
+  created_at: Date;
+}
+
+export function learningRequirements(
+  sql: Sql,
+  offeringVersionId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<LearningRequirementRow>(
+    `SELECT requirement_id, offering_version_id, course_version_id,
+            competency_version_id, required_course_version_id,
+            refresh_after_days, rule, created_at
+     FROM becomuna_auth.learning_requirements_readback($1,$2,$3)`,
+    [offeringVersionId, limit, after],
+  );
+}
+
+export function defineLearningRequirement(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    requirementId: string;
+    offeringVersionId: string;
+    courseVersionId: string | null;
+    competencyVersionId: string | null;
+    requiredCourseVersionId: string | null;
+    refreshAfterDays: number | null;
+    rule: unknown;
+  },
+) {
+  return sql.query(
+    `SELECT requirement_id, offering_version_id
+     FROM becomuna_auth.define_learning_requirement($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.requirementId,
+      input.offeringVersionId,
+      input.courseVersionId,
+      input.competencyVersionId,
+      input.requiredCourseVersionId,
+      input.refreshAfterDays,
+      JSON.stringify(input.rule),
+    ],
+  );
+}
+
+export function learnerRequirementAssignments(
+  sql: Sql,
+  enrollmentId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<LearnerRequirementAssignmentRow>(
+    `SELECT assignment_id, enrollment_id, requirement_id, assigned_by,
+            due_at, state, outcome_id, created_at
+     FROM becomuna_auth.learner_requirement_assignments_readback($1,$2,$3)`,
+    [enrollmentId, limit, after],
+  );
+}
+
+export function assignLearnerRequirement(
+  sql: Sql,
+  input: Command & {
+    assignmentId: string;
+    enrollmentId: string;
+    requirementId: string;
+    dueAt: string | null;
+  },
+) {
+  return sql.query(
+    `SELECT assignment_id, enrollment_id, requirement_id, state
+     FROM becomuna_auth.assign_learner_requirement($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.assignmentId,
+      input.enrollmentId,
+      input.requirementId,
+      input.dueAt,
+    ],
+  );
+}
+
+export function transitionLearnerRequirementAssignment(
+  sql: Sql,
+  input: Command & {
+    assignmentId: string;
+    expectedState: string;
+    nextState: string;
+    outcomeId: string | null;
+  },
+) {
+  return sql.query(
+    `SELECT assignment_id, state
+     FROM becomuna_auth.transition_learner_requirement_assignment($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.assignmentId,
+      input.expectedState,
+      input.nextState,
+      input.outcomeId,
+    ],
+  );
+}

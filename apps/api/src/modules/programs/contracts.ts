@@ -210,6 +210,47 @@ export const programResponses = {
       admissionOfferId: nullable(uuidSchema),
     }),
   ),
+  listLearningRequirements: page(
+    record({
+      requirementId: uuidSchema,
+      offeringVersionId: uuidSchema,
+      courseVersionId: nullable(uuidSchema),
+      competencyVersionId: nullable(uuidSchema),
+      requiredCourseVersionId: nullable(uuidSchema),
+      refreshAfterDays: nullable(integer),
+      rule: { type: 'object', additionalProperties: true },
+      createdAt: string,
+    }),
+  ),
+  defineLearningRequirement: record({
+    requirementId: uuidSchema,
+    offeringVersionId: uuidSchema,
+  }),
+  listLearnerRequirementAssignments: page(
+    record({
+      assignmentId: uuidSchema,
+      enrollmentId: uuidSchema,
+      requirementId: uuidSchema,
+      assignedBy: nullable(uuidSchema),
+      dueAt: nullable(string),
+      state: {
+        type: 'string',
+        enum: ['assigned', 'satisfied', 'waived', 'expired', 'cancelled'],
+      },
+      outcomeId: nullable(uuidSchema),
+      createdAt: string,
+    }),
+  ),
+  assignLearnerRequirement: record({
+    assignmentId: uuidSchema,
+    enrollmentId: uuidSchema,
+    requirementId: uuidSchema,
+    state: string,
+  }),
+  transitionLearnerRequirementAssignment: record({
+    assignmentId: uuidSchema,
+    state: string,
+  }),
   publishOffering: record({
     programId: uuidSchema,
     programVersionId: uuidSchema,

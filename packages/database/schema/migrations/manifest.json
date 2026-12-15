@@ -798,6 +798,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0080-admission-application-review and recorded its artifact checksum",
       "skippedMessage": "skipped 0080-admission-application-review; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0081-learning-requirements-lifecycle",
+      "sql": "0081-learning-requirements-lifecycle.sql",
+      "modelSha256": "c236c60c970443bb76edc5cc7bd5e0e8816ca97ae2716f7de14b11f573e12b15",
+      "schemaSha256": "ea8c89fe0e82f6b7a37068b1b945d1d7c72f87a861d6cb17f73cc57aee018e08",
+      "artifact": "../forward/0081-learning-requirements-lifecycle.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0081-learning-requirements-lifecycle and recorded its artifact checksum",
+      "skippedMessage": "skipped 0081-learning-requirements-lifecycle; recorded checksum matches the forward artifact"
     }
   ]
 }

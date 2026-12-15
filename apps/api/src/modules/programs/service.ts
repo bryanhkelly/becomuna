@@ -275,6 +275,155 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    listLearningRequirements(
+      credential: string,
+      offeringVersionId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.learningRequirements(
+          sql,
+          offeringVersionId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.requirement_id);
+        return {
+          items: page.items.map((item) => ({
+            requirementId: item.requirement_id,
+            offeringVersionId: item.offering_version_id,
+            courseVersionId: item.course_version_id,
+            competencyVersionId: item.competency_version_id,
+            requiredCourseVersionId: item.required_course_version_id,
+            refreshAfterDays: item.refresh_after_days,
+            rule: item.rule,
+            createdAt: item.created_at.toISOString(),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    defineLearningRequirement(
+      credential: string,
+      body: {
+        operationId: string;
+        offeringVersionId: string;
+        courseVersionId?: string;
+        competencyVersionId?: string;
+        requiredCourseVersionId?: string;
+        refreshAfterDays?: number;
+        rule: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const requirementId = idFor(
+          'learning-requirement',
+          body.idempotencyKey,
+          body.offeringVersionId,
+        );
+        const defined = row(
+          await repository.defineLearningRequirement(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            requirementId,
+            offeringVersionId: body.offeringVersionId,
+            courseVersionId: body.courseVersionId ?? null,
+            competencyVersionId: body.competencyVersionId ?? null,
+            requiredCourseVersionId: body.requiredCourseVersionId ?? null,
+            refreshAfterDays: body.refreshAfterDays ?? null,
+            rule: body.rule,
+          }),
+        );
+        return {
+          requirementId: defined['requirement_id'],
+          offeringVersionId: defined['offering_version_id'],
+        };
+      });
+    },
+    listLearnerRequirementAssignments(
+      credential: string,
+      enrollmentId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.learnerRequirementAssignments(
+          sql,
+          enrollmentId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.assignment_id);
+        return {
+          items: page.items.map((item) => ({
+            assignmentId: item.assignment_id,
+            enrollmentId: item.enrollment_id,
+            requirementId: item.requirement_id,
+            assignedBy: item.assigned_by,
+            dueAt: item.due_at?.toISOString() ?? null,
+            state: item.state,
+            outcomeId: item.outcome_id,
+            createdAt: item.created_at.toISOString(),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    assignLearnerRequirement(
+      credential: string,
+      enrollmentId: string,
+      body: { requirementId: string; dueAt?: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const assignmentId = idFor(
+          'learner-requirement-assignment',
+          body.idempotencyKey,
+          enrollmentId,
+          body.requirementId,
+        );
+        const assigned = row(
+          await repository.assignLearnerRequirement(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            assignmentId,
+            enrollmentId,
+            requirementId: body.requirementId,
+            dueAt: body.dueAt ?? null,
+          }),
+        );
+        return {
+          assignmentId: assigned['assignment_id'],
+          enrollmentId: assigned['enrollment_id'],
+          requirementId: assigned['requirement_id'],
+          state: assigned['state'],
+        };
+      });
+    },
+    transitionLearnerRequirementAssignment(
+      credential: string,
+      assignmentId: string,
+      body: { expectedState: string; nextState: string; outcomeId?: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const updated = row(
+          await repository.transitionLearnerRequirementAssignment(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            assignmentId,
+            expectedState: body.expectedState,
+            nextState: body.nextState,
+            outcomeId: body.outcomeId ?? null,
+          }),
+        );
+        return {
+          assignmentId: updated['assignment_id'],
+          state: updated['state'],
+        };
+      });
+    },
     admissionApplication(credential: string, applicationId: string) {
       return withPrincipal(
         database,

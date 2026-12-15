@@ -268,6 +268,230 @@ export function registerProgramsRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/offering-versions/:offeringVersionId/learning-requirements',
+    {
+      schema: {
+        operationId: 'listLearningRequirements',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['offeringVersionId'],
+          properties: { offeringVersionId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listLearningRequirements,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { offeringVersionId: string };
+      return service.listLearningRequirements(
+        credential(request.headers.authorization),
+        params.offeringVersionId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/learning-requirements',
+    {
+      schema: {
+        operationId: 'defineLearningRequirement',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'offeringVersionId', 'rule', 'idempotencyKey'],
+          properties: {
+            operationId: uuidSchema,
+            offeringVersionId: uuidSchema,
+            courseVersionId: uuidSchema,
+            competencyVersionId: uuidSchema,
+            requiredCourseVersionId: uuidSchema,
+            refreshAfterDays: { type: 'integer', minimum: 1, maximum: 36500 },
+            rule: { type: 'object', additionalProperties: true },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: programResponses.defineLearningRequirement,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to define learning requirements.',
+        );
+      }
+      return service.defineLearningRequirement(
+        credential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          offeringVersionId: string;
+          courseVersionId?: string;
+          competencyVersionId?: string;
+          requiredCourseVersionId?: string;
+          refreshAfterDays?: number;
+          rule: Record<string, unknown>;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/enrollments/:enrollmentId/learner-requirement-assignments',
+    {
+      schema: {
+        operationId: 'listLearnerRequirementAssignments',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId'],
+          properties: { enrollmentId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listLearnerRequirementAssignments,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { enrollmentId: string };
+      return service.listLearnerRequirementAssignments(
+        credential(request.headers.authorization),
+        params.enrollmentId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/enrollments/:enrollmentId/learner-requirement-assignments',
+    {
+      schema: {
+        operationId: 'assignLearnerRequirement',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId'],
+          properties: { enrollmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['requirementId', 'idempotencyKey'],
+          properties: {
+            requirementId: uuidSchema,
+            dueAt: text,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: programResponses.assignLearnerRequirement,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to assign learner requirements.',
+        );
+      }
+      const params = request.params as { enrollmentId: string };
+      return service.assignLearnerRequirement(
+        credential(request.headers.authorization),
+        params.enrollmentId,
+        request.body as {
+          requirementId: string;
+          dueAt?: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/learner-requirement-assignments/:assignmentId/transitions',
+    {
+      schema: {
+        operationId: 'transitionLearnerRequirementAssignment',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['assignmentId'],
+          properties: { assignmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedState', 'nextState'],
+          properties: {
+            expectedState: {
+              type: 'string',
+              enum: ['assigned', 'satisfied', 'waived', 'expired', 'cancelled'],
+            },
+            nextState: {
+              type: 'string',
+              enum: ['assigned', 'satisfied', 'waived', 'expired', 'cancelled'],
+            },
+            outcomeId: uuidSchema,
+          },
+        },
+        response: {
+          200: programResponses.transitionLearnerRequirementAssignment,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { assignmentId: string };
+      return service.transitionLearnerRequirementAssignment(
+        credential(request.headers.authorization),
+        params.assignmentId,
+        request.body as {
+          expectedState: string;
+          nextState: string;
+          outcomeId?: string;
+        },
+      );
+    },
+  );
+
   app.post(
     '/api/v1/offerings/publications',
     {
