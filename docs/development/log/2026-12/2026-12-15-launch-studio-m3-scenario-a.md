@@ -21,7 +21,7 @@ Not claimed: W-A01 multi-tenant parity, W-A07 stale/concurrent denial matrix, W-
 
 ## Verification
 
-- Intended: `BECOMUNA_DISPOSABLE=1` CI job including `launch-studio-scenario-a.test.ts` (requires disposable Postgres admin URL).
+- Intended: `BECOMUNA_DISPOSABLE=1` on the canonical `verify` job, including `launch-studio-scenario-a.test.ts` (disposable Postgres admin URL).
 
 ## Remaining work
 
