@@ -293,9 +293,11 @@ def signature(text: str) -> tuple[str, ...]:
     folded = []
     index = 0
     while index < len(tokens):
-        if tokens[index:index + 3] == ["=", "any", "array["]:
+        # PostgreSQL stores IN / NOT IN lists as = ANY / <> ALL arrays.
+        membership = {("=", "any"): ["in"], ("<>", "all"): ["not", "in"]}.get(tuple(tokens[index:index + 2]))
+        if membership and tokens[index + 2:index + 3] == ["array["]:
             index += 3
-            folded.append("in")
+            folded.extend(membership)
             while index < len(tokens) and tokens[index] != "]":
                 folded.append(tokens[index])
                 index += 1
