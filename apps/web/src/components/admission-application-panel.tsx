@@ -11,8 +11,10 @@ import {
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
+import { formatDateTime } from '../lib/format.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { isPersonalContext } from '../lib/personal-context.js';
+import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 
@@ -59,7 +61,7 @@ export function AdmissionApplicationPanel({
 }
 
 function ApplicationForm({ deploymentId }: { deploymentId: string }) {
-  const { client, session, headers } = useScopedSdk();
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const { authorities, dependents, canRepresent, canSelect } =
     useEnrollmentApplicants();
   const [selectedPerson, setSelectedPerson] = useState('');
@@ -72,6 +74,23 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
   const personId = selectedPerson || session?.actor.personId || '';
   const allowed = canSelect(personId);
   const receipt = allowed ? receipts.get(personId) : undefined;
+  const readback = useSdkQuery(
+    `${scopeKey}:admission-applications:${deploymentId}:${personId}:${String(allowed)}`,
+    async (signal) => {
+      if (!personId || !allowed) return null;
+      return unwrap(
+        await client.GET(
+          '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
+          {
+            headers,
+            signal,
+            params: { path: { deploymentId, personId }, query: { limit: 20 } },
+          },
+        ),
+      );
+    },
+  );
+  const latest = readback.data?.items[0];
 
   async function submit() {
     if (
@@ -92,8 +111,10 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
           }),
         ),
       {
-        onAccepted: (result) =>
-          setReceipts((current) => new Map(current).set(personId, result)),
+        onAccepted: (result) => {
+          setReceipts((current) => new Map(current).set(personId, result));
+          void readback.refetch();
+        },
       },
     );
   }
@@ -138,7 +159,52 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
             ) : null}
           </>
         ) : null}
-        {receipt ? (
+        {readback.loading ? <p>Loading admission readback.</p> : null}
+        {readback.error ? (
+          <Notice tone="attention">
+            Admission status could not be loaded.
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void readback.refetch()}
+            >
+              Retry
+            </Button>
+          </Notice>
+        ) : null}
+        {latest ? (
+          <>
+            <Notice tone="info">
+              Authoritative readback for this deployment and person. Registrar
+              decisions and offers update on the server independently of this
+              view.
+            </Notice>
+            <RecordFacts
+              columns={2}
+              items={[
+                { label: 'Application', value: latest.applicationId },
+                { label: 'State', value: latest.state },
+                {
+                  label: 'Submitted',
+                  value: latest.submittedAt
+                    ? formatDateTime(latest.submittedAt)
+                    : 'Not recorded',
+                },
+                {
+                  label: 'Decision',
+                  value: latest.decision ?? 'Awaiting review',
+                },
+                {
+                  label: 'Offer',
+                  value: latest.offerState
+                    ? `${latest.offerState}${latest.offerExpiresAt ? ` · ${formatDateTime(latest.offerExpiresAt)}` : ''}`
+                    : 'No offer',
+                },
+              ]}
+            />
+          </>
+        ) : null}
+        {receipt && !latest ? (
           <>
             <Notice tone="success">
               The application command returned a receipt. An authorized
@@ -154,12 +220,9 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
                 { label: 'Returned state', value: receipt.state },
               ]}
             />
-            <p>
-              Keep this reference for the registrar. This receipt reflects the
-              submission response, not live admissions status.
-            </p>
           </>
-        ) : (
+        ) : null}
+        {!latest && !receipt ? (
           <Button
             type="button"
             disabled={!allowed || pending}
@@ -168,7 +231,7 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
           >
             Submit application
           </Button>
-        )}
+        ) : null}
         <MutationNotice
           error={mutation.error}
           refreshError={mutation.refreshError}

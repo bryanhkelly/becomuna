@@ -7,6 +7,7 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
+import { registerAdmissionReadRoutes } from './admission-routes.js';
 import { createProgramsService } from './service.js';
 import { programResponses } from './contracts.js';
 
@@ -1626,4 +1627,6 @@ export function registerProgramsRoutes(
       );
     },
   );
+
+  registerAdmissionReadRoutes(app, database);
 }
