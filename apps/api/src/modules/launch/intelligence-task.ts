@@ -25,7 +25,10 @@ const instructions = [
 ].join(' ');
 
 const boundedText = (max: number) =>
-  z.string().min(1).max(max).refine((value) => !!value.trim() && isStorableText(value));
+  z.string().refine(
+    (value) =>
+      !!value.trim() && [...value].length <= max && isStorableText(value),
+  );
 const path = boundedText(122);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const offset = z.number().int().min(0).max(2147483646);
@@ -102,8 +105,10 @@ export function prepareLaunchIntelligenceTask(context: LaunchIntelligenceContext
   offset.parse(context.baseBriefRevision);
   const sources = z.array(passage).max(20).parse(context.passages);
   const intent = boundedText(4000).parse(context.intent);
+  if (!Object.hasOwn(briefFields, context.workstream)) {
+    throw new Error('Unknown launch workstream');
+  }
   const definitions = briefFields[context.workstream];
-  if (!definitions) throw new Error('Unknown launch workstream');
   const protectedPaths = [...new Set(context.decidedPaths)].sort();
   if (protectedPaths.some((key) => !Object.hasOwn(definitions, key))) {
     throw new Error('Unknown approved launch path');
@@ -163,7 +168,9 @@ function requireEvidence(
 
 /** Validate before handing the proposal to the authorized Foundation command. */
 export function validateLaunchIntelligenceOutput(task: Task, text: string) {
-  if (text.length > 64000) throw new Error('Launch intelligence output exceeds bounds');
+  if (text.length > 64000) {
+    throw new Error('Launch intelligence output exceeds bounds');
+  }
   const result = output.parse(JSON.parse(text) as unknown);
   if (result.taskDigest !== task.taskDigest) {
     throw new Error('Launch intelligence task mismatch');

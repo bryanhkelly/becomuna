@@ -20,7 +20,12 @@ const context: LaunchIntelligenceContext = {
 };
 const task = prepareLaunchIntelligenceTask(context);
 const anchor = { inputId, start: 12, end: 28 };
-const claim = { state: 'known', basis: 'source', value: 'Harbor Institute', evidence: [anchor] };
+const claim = {
+  state: 'known',
+  basis: 'source',
+  value: 'Harbor Institute',
+  evidence: [anchor],
+};
 function response(
   set: Record<string, unknown> = {},
   clear: string[] = [],
@@ -94,7 +99,7 @@ void test('rejects approved edits, foreign fields, duplicates and invented confi
     response({ 'institution.name': { ...claim, value: 42 } }),
     response({ 'institution.name': { ...claim, basis: 'inferred' } }),
     response({ 'institution.name': { ...claim, publish: true } }),
-    response({ 'constructor': claim }),
+    response({ constructor: claim }),
   ]) {
     assert.throws(() => validateLaunchIntelligenceOutput(task, invalid));
   }
@@ -104,7 +109,11 @@ void test('question-only output cannot be confused with a persisted proposal', (
   const questions = validateLaunchIntelligenceOutput(
     task,
     response({}, [], [
-      { kind: 'question', path: 'audience.primary', message: 'Who is the primary audience?' },
+      {
+        kind: 'question',
+        path: 'audience.primary',
+        message: 'Who is the primary audience?',
+      },
     ]),
   );
   assert.equal(questions.kind, 'findings_only');
@@ -113,14 +122,26 @@ void test('question-only output cannot be confused with a persisted proposal', (
   assert.throws(() =>
     validateLaunchIntelligenceOutput(
       task,
-      response({}, [], [{ kind: 'question', path: 'program.title', message: 'Which program?' }]),
+      response({}, [], [
+        {
+          kind: 'question',
+          path: 'program.title',
+          message: 'Which program?',
+        },
+      ]),
     ),
   );
 });
 
 void test('task identity binds revision and authorized launch scope', () => {
-  const next = prepareLaunchIntelligenceTask({ ...context, baseBriefRevision: 4 });
-  const foreign = prepareLaunchIntelligenceTask({ ...context, launchId: inputId });
+  const next = prepareLaunchIntelligenceTask({
+    ...context,
+    baseBriefRevision: 4,
+  });
+  const foreign = prepareLaunchIntelligenceTask({
+    ...context,
+    launchId: inputId,
+  });
   const reply = response({ 'institution.name': claim });
   assert.throws(() => validateLaunchIntelligenceOutput(next, reply));
   assert.throws(() => validateLaunchIntelligenceOutput(foreign, reply));
@@ -139,7 +160,11 @@ void test('source text is separated from instructions and grants no tool authori
   });
   assert.ok(injected.request.input.includes(injection));
   assert.ok(!injected.request.instructions.includes(injection));
-  const reply = JSON.parse(response({}, [], [], injected.taskDigest)) as Record<string, unknown>;
+  const reply = JSON.parse(
+    response({}, [], [], injected.taskDigest),
+  ) as Record<string, unknown>;
   reply['publish'] = true;
-  assert.throws(() => validateLaunchIntelligenceOutput(injected, JSON.stringify(reply)));
+  assert.throws(() =>
+    validateLaunchIntelligenceOutput(injected, JSON.stringify(reply)),
+  );
 });
