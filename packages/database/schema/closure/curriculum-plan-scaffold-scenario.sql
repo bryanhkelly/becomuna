@@ -3,6 +3,7 @@
 \set ON_ERROR_STOP on
 BEGIN;
 \ir curriculum-plan-scaffold-candidate.sql
+\ir curriculum-content-fulfillment-candidate.sql
 DO $scenario$
 DECLARE
   publisher uuid:=gen_random_uuid();
@@ -27,6 +28,12 @@ DECLARE
   course_two uuid:=gen_random_uuid();
   version_one uuid:=gen_random_uuid();
   version_two uuid:=gen_random_uuid();
+  batch_asset uuid:=gen_random_uuid();
+  batch_grant uuid:=gen_random_uuid();
+  reading_asset uuid:=gen_random_uuid();
+  reading_grant uuid:=gen_random_uuid();
+  batch_import uuid:=gen_random_uuid();
+  batch jsonb;
   plan jsonb;
   compiled jsonb;
   candidate jsonb;
@@ -39,6 +46,12 @@ BEGIN
     RAISE EXCEPTION 'unaccepted curriculum scaffold exposed';
   END IF;
   GRANT EXECUTE ON FUNCTION becomuna_auth.scaffold_curriculum_plan_candidate(uuid,text,uuid,uuid,uuid,text,uuid,jsonb,jsonb)
+    TO becomuna_app;
+  IF has_function_privilege('becomuna_app',
+    'becomuna_auth.fulfill_curriculum_content_candidate(uuid,text,uuid,uuid,uuid,uuid,text,uuid,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'unaccepted curriculum fulfillment exposed';
+  END IF;
+  GRANT EXECUTE ON FUNCTION becomuna_auth.fulfill_curriculum_content_candidate(uuid,text,uuid,uuid,uuid,uuid,text,uuid,jsonb)
     TO becomuna_app;
   INSERT INTO organizations(id,name,status) VALUES
     (publisher,'Synthetic curriculum publisher','active'),
@@ -74,7 +87,13 @@ BEGIN
     VALUES(source_asset,publisher,'synthetic/scaffold-plan/'||source_asset::text,'application/json',source_digest,'restricted');
   INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from)
     VALUES(rights_grant,source_asset,publisher,'instruction',now()-interval '1 minute');
-  plan:='{"schemaVersion":"curriculum-plan/v1","packageKey":"synthetic","revision":1,"title":"Synthetic plan","courses":[{"key":"one","title":"First"},{"key":"two","title":"Second"}]}'::jsonb;
+  INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state) VALUES
+    (batch_asset,publisher,'synthetic/batch/'||batch_asset::text,'application/json',repeat('e',64),'restricted'),
+    (reading_asset,publisher,'synthetic/reading/'||reading_asset::text,'application/pdf',repeat('f',64),'restricted');
+  INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from) VALUES
+    (batch_grant,batch_asset,publisher,'instruction',now()-interval '1 minute'),
+    (reading_grant,reading_asset,publisher,'instruction',now()-interval '1 minute');
+  plan:='{"schemaVersion":"curriculum-plan/v1","packageKey":"synthetic","revision":1,"title":"Synthetic plan","assets":[{"key":"reading","title":"Reading","kind":"reading"},{"key":"video","title":"Video","kind":"video"}],"courses":[{"key":"one","title":"First"},{"key":"two","title":"Second"}]}'::jsonb;
   compiled:=jsonb_build_object('packageKey','synthetic','revision',1,
     'planDigest',repeat('d',64),'structurallyComplete',true,'persisted',false,
     'publicationAuthorized',false,'candidates','[]'::jsonb);
@@ -91,7 +110,7 @@ BEGIN
           'externalKey','lesson','id',gen_random_uuid(),'title','Lesson',
           'activities',jsonb_build_array(jsonb_build_object(
             'externalKey','read','id',gen_random_uuid(),'title','Reading','kind','reading',
-            'assetId',NULL::uuid,'linkId',NULL::uuid)))))));
+            'assetId',NULL::uuid,'linkId',NULL::uuid,'plannedAssetKeys',jsonb_build_array('reading')))))));
     compiled:=jsonb_set(compiled,'{candidates}',(compiled->'candidates')||jsonb_build_array(candidate));
   END LOOP;
   SET LOCAL ROLE becomuna_app;
@@ -151,6 +170,54 @@ BEGIN
     UPDATE course_versions SET state='published',published_at=now() WHERE id=version_one;
     RAISE EXCEPTION 'unfulfilled import published';
   EXCEPTION WHEN check_violation THEN NULL; END;
+  batch:=jsonb_build_object('schemaVersion','curriculum-content-batch/v1',
+    'packageKey','synthetic','planRevision',1,'planDigest',repeat('d',64),'batchKey','first',
+    'assets',jsonb_build_array(jsonb_build_object('assetKey','reading','kind','reading',
+      'assetId',reading_asset,'digest',repeat('f',64),'rightsGrantId',reading_grant)));
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,
+      jsonb_set(batch,'{assets,0,kind}','"video"'));
+    RAISE EXCEPTION 'mismatched planned kind accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  result:=becomuna_auth.fulfill_curriculum_content_candidate(
+    sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
+  IF result->>'linkedCount' IS DISTINCT FROM '2' OR result->>'replayed' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'shared asset fulfillment did not link both placements';
+  END IF;
+  result:=becomuna_auth.fulfill_curriculum_content_candidate(
+    sess,repeat('b',64),operation_id_new,import_id_new,gen_random_uuid(),batch_asset,repeat('e',64),batch_grant,batch);
+  IF result->>'importId' IS DISTINCT FROM batch_import::text OR result->>'replayed' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'batch replay did not recover original receipt';
+  END IF;
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,gen_random_uuid(),batch_asset,repeat('e',64),batch_grant,
+      jsonb_set(batch,'{batchKey}','"replacement"'));
+    RAISE EXCEPTION 'already fulfilled requirement overwritten';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  -- Original plan receipt is unchanged and still replayable.
+  result:=becomuna_auth.scaffold_curriculum_plan_candidate(
+    sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,source_digest,rights_grant,plan,compiled);
+  IF result->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'original plan receipt changed'; END IF;
+  RESET ROLE;
+  IF (SELECT count(*) FROM activity_assets WHERE asset_id=reading_asset)<>2
+    OR (SELECT count(*) FROM curriculum_imports WHERE id=batch_import AND state='imported')<>1
+    OR (SELECT count(*) FROM curriculum_external_refs WHERE import_id=import_id_new)<>6
+    OR (SELECT count(*) FROM course_versions WHERE id IN(version_one,version_two) AND state='draft')<>2 THEN
+    RAISE EXCEPTION 'incremental batch changed structure or duplicated links';
+  END IF;
+  UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor WHERE id=reading_grant;
+  SET LOCAL ROLE becomuna_app;
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
+    RAISE EXCEPTION 'revoked content replay accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE;
   UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor WHERE id=rights_grant;
   SET LOCAL ROLE becomuna_app;
   PERFORM set_config('becomuna.actor_person_id',actor::text,true);
