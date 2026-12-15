@@ -261,7 +261,7 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
                 This status is loaded from the server and updates when you
                 reload the page or after registrar review.
               </p>
-              <div className="form-actions">
+              <div className="form-stack">
                 {active.state === 'draft' ? (
                   <Button
                     type="button"
@@ -306,7 +306,7 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
               </div>
             </>
           ) : (
-            <div className="form-actions">
+            <div className="form-stack">
               <Button
                 type="button"
                 variant="secondary"

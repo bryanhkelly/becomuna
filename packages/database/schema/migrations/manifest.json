@@ -748,6 +748,36 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0075-indexed-learning-lookups and recorded its artifact checksum",
       "skippedMessage": "skipped 0075-indexed-learning-lookups; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0076-website-template-release-install",
+      "sql": "0076-website-template-release-install.sql",
+      "modelSha256": "be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a",
+      "schemaSha256": "9e35cacc62bb7f8af632ba496391b414b12cbdc69f1964384ec4eb2112399ea9",
+      "artifact": "../forward/0076-website-template-release-install.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0076-website-template-release-install and recorded its artifact checksum",
+      "skippedMessage": "skipped 0076-website-template-release-install; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0077-admission-offer-integrity",
+      "sql": "0077-admission-offer-integrity.sql",
+      "modelSha256": "be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a",
+      "schemaSha256": "e910021d977961489117c071a77dd64489978ad7fcd508dec3249bae562e36a5",
+      "artifact": "../forward/0077-admission-offer-integrity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0077-admission-offer-integrity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0077-admission-offer-integrity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0078-admission-application-lifecycle",
+      "sql": "0078-admission-application-lifecycle.sql",
+      "modelSha256": "be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a",
+      "schemaSha256": "f0e8cad6a2f4629aa0351e3948f8a3425092b15b3f0300edc0b81de2c623e4a8",
+      "artifact": "../forward/0078-admission-application-lifecycle.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0078-admission-application-lifecycle and recorded its artifact checksum",
+      "skippedMessage": "skipped 0078-admission-application-lifecycle; recorded checksum matches the forward artifact"
     }
   ]
 }
