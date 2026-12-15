@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9
+-- SHA256: 256fa65b1ec04a79cb3c2c34c0a4f03ed5dd6e5729f7e109504f664c0307089b
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -8616,6 +8616,7 @@ CREATE UNIQUE INDEX "institution_lifecycle_organization_revision" ON "institutio
 CREATE UNIQUE INDEX "institution_lifecycle_site_revision" ON "institution_lifecycle_events" ("site_id", "revision") WHERE (site_id IS NOT NULL);
 CREATE UNIQUE INDEX "launch_brief_revisions_one_per_proposal" ON "launch_brief_revisions" ("proposal_id") WHERE (proposal_id IS NOT NULL);
 CREATE UNIQUE INDEX "launch_decisions_one_approved" ON "launch_decisions" ("workstream_id", "path") WHERE (state = 'approved');
+CREATE UNIQUE INDEX "learner_requirement_assignments_enrollment_requirement_live" ON "learner_requirement_assignments" ("enrollment_id", "requirement_id") WHERE (state NOT IN ('cancelled', 'expired'));
 CREATE UNIQUE INDEX "learning_correction_one_open" ON "learning_outcome_correction_requests" ("expected_outcome_id") WHERE (state IN ('submitted', 'approved'));
 CREATE UNIQUE INDEX "ws09a_one_union_aware_capture_root" ON "metric_observations" ("capture_owner_id", "scope_id", "metric_version_id", "period_start", "period_end", "capture_currency", "capture_filters", "capture_grant_ids") NULLS NOT DISTINCT WHERE (capture_contract='ws09a-v1' AND supersedes_id IS NULL);
 CREATE UNIQUE INDEX "official_academic_grades_one_root" ON "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id") WHERE (supersedes_id IS NULL);
@@ -54386,6 +54387,28 @@ BEGIN
   END IF;
   actor_id := becomuna_auth.require_operation_actor(
     p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  SELECT * INTO prior FROM learner_requirement_assignments
+  WHERE enrollment_id = en.id
+    AND requirement_id = lr.id
+    AND state NOT IN ('cancelled', 'expired')
+  ORDER BY created_at DESC, id DESC
+  LIMIT 1
+  FOR UPDATE;
+  IF FOUND THEN
+    IF prior.id <> p_assignment THEN
+      RAISE EXCEPTION 'learner requirement already assigned for enrollment'
+        USING ERRCODE = 'unique_violation';
+    END IF;
+    IF prior.assigned_by IS DISTINCT FROM actor_id
+      OR prior.due_at IS DISTINCT FROM p_due_at
+    THEN
+      RAISE EXCEPTION 'learner requirement assignment replay mismatch'
+        USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY
+      SELECT prior.id, prior.enrollment_id, prior.requirement_id, prior.state;
+    RETURN;
+  END IF;
   INSERT INTO learner_requirement_assignments(
     id, enrollment_id, requirement_id, assigned_by, due_at, state)
   VALUES (p_assignment, en.id, lr.id, actor_id, p_due_at, 'assigned')
@@ -54852,23 +54875,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.extend_admission_offer_expiry(
 -- forward/0084-enrollment-learning-requirement-provision.sql
 -- Sync offering learning requirements to a program enrollment.
 -- inlined ../candidates/enrollment-learning-requirement-provision.sql
--- Provision offering learning requirements onto a program enrollment.
--- Allocate after 0083-admission-offer-conditions.
-
-CREATE OR REPLACE FUNCTION becomuna_auth.stable_enrollment_requirement_assignment_id(
-  p_enrollment uuid, p_requirement uuid
-) RETURNS uuid
-LANGUAGE sql IMMUTABLE AS $$
-  SELECT (
-    substr(h, 1, 8) || '-' || substr(h, 9, 4) || '-4' || substr(h, 13, 3) || '-' ||
-    substr(h, 17, 4) || '-' || substr(h, 21, 12)
-  )::uuid
-  FROM (
-    SELECT md5(p_enrollment::text || '/' || p_requirement::text) AS h
-  ) digest;
-$$;
-REVOKE ALL ON FUNCTION becomuna_auth.stable_enrollment_requirement_assignment_id(
-  uuid,uuid) FROM PUBLIC;
+-- Provision offering learning requirements onto a program enrollment (authorized).
 
 CREATE OR REPLACE FUNCTION becomuna_auth.provision_enrollment_learning_requirements(
   p_session uuid, p_digest text, p_enrollment uuid
@@ -54879,39 +54886,19 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
   en enrollments%ROWTYPE;
   dep deployments%ROWTYPE;
-  req_id uuid;
-  stable_id uuid;
-  prior learner_requirement_assignments%ROWTYPE;
+  actor_id uuid;
 BEGIN
   SELECT * INTO en FROM enrollments WHERE id = p_enrollment FOR UPDATE;
   SELECT * INTO dep FROM deployments WHERE id = en.deployment_id;
   IF en.id IS NULL OR en.state NOT IN ('pending', 'active') THEN
     RAISE EXCEPTION 'enrollment is unavailable' USING ERRCODE = 'check_violation';
   END IF;
-  PERFORM becomuna_auth.require_operation_actor(
+  actor_id := becomuna_auth.require_operation_actor(
     p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
-  FOR req_id IN
-    SELECT lr.id FROM learning_requirements lr
-    WHERE lr.offering_version_id = dep.offering_version_id
-    ORDER BY lr.id
-  LOOP
-    SELECT * INTO prior FROM learner_requirement_assignments
-    WHERE enrollment_id = en.id
-      AND requirement_id = req_id
-      AND state NOT IN ('cancelled', 'expired')
-    ORDER BY created_at DESC, id DESC
-    LIMIT 1;
-    IF FOUND THEN
-      RETURN QUERY SELECT prior.id, prior.requirement_id, prior.state;
-      CONTINUE;
-    END IF;
-    stable_id := becomuna_auth.stable_enrollment_requirement_assignment_id(
-      en.id, req_id);
-    RETURN QUERY
-      SELECT assigned.assignment_id, assigned.requirement_id, assigned.state
-      FROM becomuna_auth.assign_learner_requirement(
-        p_session, p_digest, stable_id, en.id, req_id, NULL) AS assigned;
-  END LOOP;
+  RETURN QUERY
+  SELECT provisioned.assignment_id, provisioned.requirement_id, provisioned.state
+  FROM becomuna_auth.provision_learning_requirements_for_enrollment(
+    p_enrollment, actor_id) AS provisioned;
 END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.provision_enrollment_learning_requirements(
@@ -54919,15 +54906,15 @@ REVOKE ALL ON FUNCTION becomuna_auth.provision_enrollment_learning_requirements(
 GRANT EXECUTE ON FUNCTION becomuna_auth.provision_enrollment_learning_requirements(
   uuid,text,uuid) TO becomuna_app;
 
+DROP FUNCTION IF EXISTS becomuna_auth.stable_enrollment_requirement_assignment_id(uuid, uuid);
+
 -- forward/0085-learner-outcome-and-admission-cancel.sql
 -- Learner requirement outcome reconciliation and admission request cancel.
 -- inlined ../candidates/learner-requirement-outcome-reconciliation.sql
 -- Satisfy assigned learner requirements when class outcome evidence matches.
--- Allocate after 0084-enrollment-learning-requirement-provision.
 
-CREATE OR REPLACE FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
-  p_session uuid, p_digest text, p_outcome uuid
-) RETURNS TABLE (assignment_id uuid, requirement_id uuid, state text)
+CREATE OR REPLACE FUNCTION becomuna_auth.apply_outcome_to_learner_requirements(p_outcome uuid)
+RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
@@ -54939,21 +54926,13 @@ DECLARE
   course_version uuid;
   program_enrollment uuid;
 BEGIN
-  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
   SELECT * INTO outcome_row FROM class_outcomes WHERE id = p_outcome;
   IF outcome_row.id IS NULL OR NOT outcome_row.is_current THEN
-    RAISE EXCEPTION 'outcome is unavailable' USING ERRCODE = 'check_violation';
+    RETURN;
   END IF;
   SELECT * INTO ce FROM class_enrollments WHERE id = outcome_row.class_enrollment_id;
   SELECT * INTO cls FROM classes WHERE id = ce.class_id;
   SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
-  IF NOT becomuna_auth.has_role_permission(
-      dep.operation_id, dep.id, ce.class_id, 'write_enrollment')
-    AND NOT becomuna_auth.has_role_permission(
-      dep.operation_id, dep.id, ce.class_id, 'write_gradebook')
-  THEN
-    RAISE EXCEPTION 'outcome reconciliation unavailable' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   SELECT ca.course_version_id INTO course_version
   FROM class_curriculum_adoptions cca
   JOIN course_adoptions ca ON ca.id = cca.adoption_id
@@ -54972,7 +54951,6 @@ BEGIN
   IF program_enrollment IS NULL THEN
     RETURN;
   END IF;
-  RETURN QUERY
   UPDATE learner_requirement_assignments AS a
   SET state = 'satisfied', outcome_id = p_outcome
   FROM learning_requirements AS r
@@ -54987,8 +54965,44 @@ BEGIN
       OR (r.competency_version_id IS NOT NULL
         AND outcome_row.result ? 'competencyVersionId'
         AND (outcome_row.result->>'competencyVersionId')::uuid = r.competency_version_id)
-    )
-  RETURNING a.id, a.requirement_id, a.state;
+    );
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.apply_outcome_to_learner_requirements(uuid) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
+  p_session uuid, p_digest text, p_outcome uuid
+) RETURNS TABLE (assignment_id uuid, requirement_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  outcome_row class_outcomes%ROWTYPE;
+  ce class_enrollments%ROWTYPE;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO outcome_row FROM class_outcomes WHERE id = p_outcome;
+  IF outcome_row.id IS NULL OR NOT outcome_row.is_current THEN
+    RAISE EXCEPTION 'outcome is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO ce FROM class_enrollments WHERE id = outcome_row.class_enrollment_id;
+  SELECT * INTO cls FROM classes WHERE id = ce.class_id;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  IF NOT becomuna_auth.has_role_permission(
+      dep.operation_id, dep.id, ce.class_id, 'write_enrollment')
+    AND NOT becomuna_auth.has_role_permission(
+      dep.operation_id, dep.id, ce.class_id, 'write_gradebook')
+  THEN
+    RAISE EXCEPTION 'outcome reconciliation unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.apply_outcome_to_learner_requirements(p_outcome);
+  RETURN QUERY
+  SELECT a.id, a.requirement_id, a.state
+  FROM learner_requirement_assignments a
+  WHERE a.outcome_id = p_outcome
+  ORDER BY a.id;
 END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
@@ -55031,8 +55045,6 @@ REVOKE ALL ON FUNCTION becomuna_auth.cancel_admission_application_information_re
   uuid,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_admission_application_information_request(
   uuid,text,uuid) TO becomuna_app;
-
-COMMIT;
 
 -- forward/0086-classroom-presentation-pairing.sql
 -- Classroom Connect: pairing-scoped presentation readback for shared displays.
@@ -55124,3 +55136,632 @@ BEGIN
 END $presentation$;
 REVOKE ALL ON FUNCTION becomuna_auth.instruction_classroom_presentation_media(uuid,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_classroom_presentation_media(uuid,text,uuid) TO becomuna_app;
+
+-- forward/0087-learning-requirement-lifecycle-integration.sql
+\echo 'Becomuna forward migration 0087-learning-requirement-lifecycle-integration'
+\set ON_ERROR_STOP on
+
+BEGIN;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.becomuna_migration_history
+    WHERE version='0086-classroom-presentation-pairing'
+      AND model_sha256='525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9'
+      AND schema_sha256='fa6c4e3a9d08cdf2ee7fbff6a7f3942513b976e9ded285205dba01320ab5cfce'
+  ) THEN
+    RAISE EXCEPTION '0087-learning-requirement-lifecycle-integration requires the frozen 0086-classroom-presentation-pairing ledger row';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.becomuna_migration_history WHERE version='0087-learning-requirement-lifecycle-integration'
+  ) THEN
+    RAISE EXCEPTION '0087-learning-requirement-lifecycle-integration is already recorded; refusing to execute it again';
+  END IF;
+END $$;
+
+-- inlined ../candidates/learning-requirement-provision-core.sql
+-- Shared enrollment learning-requirement provisioning (no session gate).
+-- Called from ensure_program_enrollment and provision_enrollment_learning_requirements.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.provision_learning_requirements_for_enrollment(
+  p_enrollment uuid, p_assigned_by uuid
+) RETURNS TABLE (assignment_id uuid, requirement_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  en enrollments%ROWTYPE;
+  dep deployments%ROWTYPE;
+  req_id uuid;
+  prior learner_requirement_assignments%ROWTYPE;
+  new_id uuid;
+BEGIN
+  SELECT * INTO en FROM enrollments WHERE id = p_enrollment FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = en.deployment_id;
+  IF en.id IS NULL OR en.state NOT IN ('pending', 'active') THEN
+  RETURN;
+  END IF;
+  FOR req_id IN
+    SELECT lr.id FROM learning_requirements lr
+    WHERE lr.offering_version_id = dep.offering_version_id
+    ORDER BY lr.id
+  LOOP
+    SELECT * INTO prior FROM learner_requirement_assignments
+    WHERE enrollment_id = en.id
+      AND requirement_id = req_id
+      AND state NOT IN ('cancelled', 'expired')
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1;
+    IF FOUND THEN
+      RETURN QUERY SELECT prior.id, prior.requirement_id, prior.state;
+      CONTINUE;
+    END IF;
+    new_id := gen_random_uuid();
+    INSERT INTO learner_requirement_assignments(
+      id, enrollment_id, requirement_id, assigned_by, due_at, state)
+    VALUES (new_id, en.id, req_id, p_assigned_by, NULL, 'assigned');
+    RETURN QUERY SELECT new_id, req_id, 'assigned'::text;
+  END LOOP;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.provision_learning_requirements_for_enrollment(
+  uuid,uuid) FROM PUBLIC;
+-- inlined ../candidates/learning-requirements-lifecycle.sql
+-- Learning requirement definition and learner assignment lifecycle.
+-- Tables learning_requirements and learner_requirement_assignments are canonical.
+-- Allocate after 0080-admission-application-review.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.offering_version_catalog_visible(
+  p_offering_version uuid, p_permission text
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.offering_versions ov
+    JOIN public.offerings off ON off.id = ov.offering_id
+    JOIN public.programs prog ON prog.id = off.program_id
+    WHERE ov.id = p_offering_version
+      AND becomuna_auth.actor() IS NOT NULL
+      AND (
+        becomuna_auth.actor_has_organization_permission(prog.publisher_id, p_permission)
+        OR EXISTS (
+          SELECT 1
+          FROM public.deployments dep
+          WHERE dep.offering_version_id = ov.id
+            AND becomuna_auth.has_role_permission(
+              dep.operation_id, dep.id, NULL, p_permission)
+        )
+      )
+  );
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.offering_version_catalog_visible(uuid,text) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.learning_requirements_readback(
+  p_offering_version uuid, p_limit integer, p_after uuid
+) RETURNS TABLE (
+  requirement_id uuid, offering_version_id uuid,
+  course_version_id uuid, competency_version_id uuid,
+  required_course_version_id uuid, refresh_after_days integer,
+  rule jsonb, created_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT lr.id, lr.offering_version_id, lr.course_version_id,
+         lr.competency_version_id, lr.required_course_version_id,
+         lr.refresh_after_days, lr.rule, lr.created_at
+  FROM public.learning_requirements lr
+  WHERE lr.offering_version_id = p_offering_version
+    AND becomuna_auth.actor() IS NOT NULL
+    AND becomuna_auth.offering_version_catalog_visible(p_offering_version, 'read_catalog')
+    AND (p_after IS NULL OR lr.id > p_after)
+  ORDER BY lr.id
+  LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 101);
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.learning_requirements_readback(
+  uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.learning_requirements_readback(
+  uuid,integer,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.define_learning_requirement(
+  p_session uuid, p_digest text, p_operation uuid,
+  p_requirement uuid, p_offering_version uuid,
+  p_course_version uuid, p_competency_version uuid,
+  p_required_course_version uuid, p_refresh_after_days integer,
+  p_rule jsonb
+) RETURNS TABLE (requirement_id uuid, offering_version_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  ov offering_versions%ROWTYPE;
+  operator uuid;
+  prior learning_requirements%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  SELECT * INTO ov FROM offering_versions WHERE id = p_offering_version;
+  IF ov.id IS NULL OR ov.state = 'retired' OR p_rule IS NULL OR operator IS NULL
+    OR (p_required_course_version IS NULL) = (p_competency_version IS NULL)
+    OR (p_refresh_after_days IS NOT NULL AND p_refresh_after_days < 1)
+    OR (p_required_course_version IS NOT NULL AND p_required_course_version = p_course_version)
+  THEN
+    RAISE EXCEPTION 'learning requirement payload is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM offerings off
+    JOIN programs prog ON prog.id = off.program_id
+    WHERE off.id = ov.offering_id AND prog.publisher_id = operator
+  ) THEN
+    RAISE EXCEPTION 'offering version is unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  INSERT INTO learning_requirements(
+    id, offering_version_id, course_version_id, competency_version_id,
+    required_course_version_id, refresh_after_days, rule)
+  VALUES (
+    p_requirement, p_offering_version, p_course_version, p_competency_version,
+    p_required_course_version, p_refresh_after_days, p_rule)
+  ON CONFLICT (id) DO NOTHING;
+  SELECT * INTO prior FROM learning_requirements WHERE id = p_requirement;
+  IF prior.offering_version_id IS DISTINCT FROM p_offering_version
+    OR prior.course_version_id IS DISTINCT FROM p_course_version
+    OR prior.competency_version_id IS DISTINCT FROM p_competency_version
+    OR prior.required_course_version_id IS DISTINCT FROM p_required_course_version
+    OR prior.refresh_after_days IS DISTINCT FROM p_refresh_after_days
+    OR prior.rule IS DISTINCT FROM p_rule
+  THEN
+    RAISE EXCEPTION 'learning requirement replay mismatch' USING ERRCODE = 'unique_violation';
+  END IF;
+  RETURN QUERY SELECT prior.id, prior.offering_version_id;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.learner_requirement_assignments_readback(
+  p_enrollment uuid, p_limit integer, p_after uuid
+) RETURNS TABLE (
+  assignment_id uuid, enrollment_id uuid, requirement_id uuid,
+  assigned_by uuid, due_at timestamptz, state text, outcome_id uuid,
+  created_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id, a.enrollment_id, a.requirement_id, a.assigned_by,
+         a.due_at, a.state, a.outcome_id, a.created_at
+  FROM public.learner_requirement_assignments a
+  JOIN public.enrollments en ON en.id = a.enrollment_id
+  JOIN public.deployments dep ON dep.id = en.deployment_id
+  JOIN public.entity_refs scope ON scope.kind = 'operation'
+    AND scope.operation_id = dep.operation_id
+  WHERE a.enrollment_id = p_enrollment
+    AND becomuna_auth.actor() IS NOT NULL
+    AND (
+      becomuna_auth.enrollment_actor_may_represent(
+        becomuna_auth.actor(), en.person_id, dep.operation_id, dep.id, NULL)
+      OR becomuna_auth.actor_covers(scope.id, 'write_enrollment')
+    )
+    AND (p_after IS NULL OR a.id > p_after)
+  ORDER BY a.id
+  LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 101);
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.learner_requirement_assignments_readback(
+  uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.learner_requirement_assignments_readback(
+  uuid,integer,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.assign_learner_requirement(
+  p_session uuid, p_digest text, p_assignment uuid,
+  p_enrollment uuid, p_requirement uuid, p_due_at timestamptz
+) RETURNS TABLE (assignment_id uuid, enrollment_id uuid, requirement_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  en enrollments%ROWTYPE;
+  dep deployments%ROWTYPE;
+  lr learning_requirements%ROWTYPE;
+  prior learner_requirement_assignments%ROWTYPE;
+BEGIN
+  SELECT * INTO en FROM enrollments WHERE id = p_enrollment FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = en.deployment_id;
+  SELECT * INTO lr FROM learning_requirements WHERE id = p_requirement;
+  IF en.id IS NULL OR en.state NOT IN ('pending', 'active')
+    OR lr.id IS NULL OR lr.offering_version_id <> dep.offering_version_id
+  THEN
+    RAISE EXCEPTION 'learner requirement assignment is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  SELECT * INTO prior FROM learner_requirement_assignments
+  WHERE enrollment_id = en.id
+    AND requirement_id = lr.id
+    AND state NOT IN ('cancelled', 'expired')
+  ORDER BY created_at DESC, id DESC
+  LIMIT 1
+  FOR UPDATE;
+  IF FOUND THEN
+    IF prior.id <> p_assignment THEN
+      RAISE EXCEPTION 'learner requirement already assigned for enrollment'
+        USING ERRCODE = 'unique_violation';
+    END IF;
+    IF prior.assigned_by IS DISTINCT FROM actor_id
+      OR prior.due_at IS DISTINCT FROM p_due_at
+    THEN
+      RAISE EXCEPTION 'learner requirement assignment replay mismatch'
+        USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY
+      SELECT prior.id, prior.enrollment_id, prior.requirement_id, prior.state;
+    RETURN;
+  END IF;
+  INSERT INTO learner_requirement_assignments(
+    id, enrollment_id, requirement_id, assigned_by, due_at, state)
+  VALUES (p_assignment, en.id, lr.id, actor_id, p_due_at, 'assigned')
+  ON CONFLICT (id) DO NOTHING;
+  SELECT * INTO prior FROM learner_requirement_assignments WHERE id = p_assignment;
+  IF prior.enrollment_id IS DISTINCT FROM en.id
+    OR prior.requirement_id IS DISTINCT FROM lr.id
+    OR prior.assigned_by IS DISTINCT FROM actor_id
+    OR prior.due_at IS DISTINCT FROM p_due_at
+  THEN
+    RAISE EXCEPTION 'learner requirement assignment replay mismatch'
+      USING ERRCODE = 'unique_violation';
+  END IF;
+  RETURN QUERY
+  SELECT prior.id, prior.enrollment_id, prior.requirement_id, prior.state;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.transition_learner_requirement_assignment(
+  p_session uuid, p_digest text, p_assignment uuid,
+  p_expected_state text, p_next_state text, p_outcome uuid
+) RETURNS TABLE (assignment_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  row_a learner_requirement_assignments%ROWTYPE;
+  en enrollments%ROWTYPE;
+  dep deployments%ROWTYPE;
+  staff boolean;
+BEGIN
+  SELECT * INTO row_a FROM learner_requirement_assignments WHERE id = p_assignment FOR UPDATE;
+  SELECT * INTO en FROM enrollments WHERE id = row_a.enrollment_id;
+  SELECT * INTO dep FROM deployments WHERE id = en.deployment_id;
+  IF row_a.id IS NULL OR row_a.state <> p_expected_state THEN
+    RAISE EXCEPTION 'stale learner requirement state' USING ERRCODE = 'serialization_failure';
+  END IF;
+  IF p_expected_state <> 'assigned'
+    OR p_next_state NOT IN ('satisfied', 'waived', 'cancelled')
+    OR (p_next_state = 'satisfied' AND p_outcome IS NULL)
+    OR (p_next_state <> 'satisfied' AND p_outcome IS NOT NULL)
+  THEN
+    RAISE EXCEPTION 'invalid learner requirement transition' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  staff := becomuna_auth.has_role_permission(
+    dep.operation_id, dep.id, NULL, 'write_enrollment');
+  IF p_next_state = 'satisfied' THEN
+    IF NOT becomuna_auth.enrollment_actor_may_represent(
+      actor_id, en.person_id, dep.operation_id, dep.id, NULL)
+      AND NOT staff
+    THEN
+      RAISE EXCEPTION 'learner requirement transition unavailable'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1
+      FROM class_outcomes co
+      JOIN class_enrollments ce ON ce.id = co.class_enrollment_id
+      JOIN classes c ON c.id = ce.class_id
+      WHERE co.id = p_outcome AND co.is_current
+        AND ce.person_id = en.person_id
+        AND c.deployment_id = dep.id
+    ) THEN
+      RAISE EXCEPTION 'outcome evidence is unavailable' USING ERRCODE = 'check_violation';
+    END IF;
+    UPDATE learner_requirement_assignments
+    SET state = 'satisfied', outcome_id = p_outcome
+    WHERE id = row_a.id AND state = p_expected_state;
+  ELSE
+    IF NOT staff THEN
+      RAISE EXCEPTION 'learner requirement transition unavailable'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    UPDATE learner_requirement_assignments
+    SET state = p_next_state, outcome_id = NULL
+    WHERE id = row_a.id AND state = p_expected_state;
+  END IF;
+  RETURN QUERY SELECT row_a.id, (SELECT state FROM learner_requirement_assignments WHERE id = row_a.id);
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.define_learning_requirement(
+  uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,integer,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.define_learning_requirement(
+  uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,integer,jsonb) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.assign_learner_requirement(
+  uuid,text,uuid,uuid,uuid,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.assign_learner_requirement(
+  uuid,text,uuid,uuid,uuid,timestamptz) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.transition_learner_requirement_assignment(
+  uuid,text,uuid,text,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.transition_learner_requirement_assignment(
+  uuid,text,uuid,text,text,uuid) TO becomuna_app;
+-- inlined ../candidates/enrollment-learning-requirement-provision.sql
+-- Provision offering learning requirements onto a program enrollment (authorized).
+
+CREATE OR REPLACE FUNCTION becomuna_auth.provision_enrollment_learning_requirements(
+  p_session uuid, p_digest text, p_enrollment uuid
+) RETURNS TABLE (assignment_id uuid, requirement_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  en enrollments%ROWTYPE;
+  dep deployments%ROWTYPE;
+  actor_id uuid;
+BEGIN
+  SELECT * INTO en FROM enrollments WHERE id = p_enrollment FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = en.deployment_id;
+  IF en.id IS NULL OR en.state NOT IN ('pending', 'active') THEN
+    RAISE EXCEPTION 'enrollment is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  RETURN QUERY
+  SELECT provisioned.assignment_id, provisioned.requirement_id, provisioned.state
+  FROM becomuna_auth.provision_learning_requirements_for_enrollment(
+    p_enrollment, actor_id) AS provisioned;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.provision_enrollment_learning_requirements(
+  uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.provision_enrollment_learning_requirements(
+  uuid,text,uuid) TO becomuna_app;
+
+DROP FUNCTION IF EXISTS becomuna_auth.stable_enrollment_requirement_assignment_id(uuid, uuid);
+-- inlined ../candidates/learner-requirement-outcome-reconciliation.sql
+-- Satisfy assigned learner requirements when class outcome evidence matches.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.apply_outcome_to_learner_requirements(p_outcome uuid)
+RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  outcome_row class_outcomes%ROWTYPE;
+  ce class_enrollments%ROWTYPE;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  course_version uuid;
+  program_enrollment uuid;
+BEGIN
+  SELECT * INTO outcome_row FROM class_outcomes WHERE id = p_outcome;
+  IF outcome_row.id IS NULL OR NOT outcome_row.is_current THEN
+    RETURN;
+  END IF;
+  SELECT * INTO ce FROM class_enrollments WHERE id = outcome_row.class_enrollment_id;
+  SELECT * INTO cls FROM classes WHERE id = ce.class_id;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  SELECT ca.course_version_id INTO course_version
+  FROM class_curriculum_adoptions cca
+  JOIN course_adoptions ca ON ca.id = cca.adoption_id
+  WHERE cca.class_id = ce.class_id
+    AND cca.valid_from <= outcome_row.decided_at
+    AND (cca.valid_to IS NULL OR cca.valid_to > outcome_row.decided_at)
+  ORDER BY cca.valid_from DESC, cca.id DESC
+  LIMIT 1;
+  SELECT en.id INTO program_enrollment
+  FROM enrollments en
+  WHERE en.person_id = ce.person_id
+    AND en.deployment_id = dep.id
+    AND en.state IN ('pending', 'active', 'completed')
+  ORDER BY en.starts_at DESC, en.id DESC
+  LIMIT 1;
+  IF program_enrollment IS NULL THEN
+    RETURN;
+  END IF;
+  UPDATE learner_requirement_assignments AS a
+  SET state = 'satisfied', outcome_id = p_outcome
+  FROM learning_requirements AS r
+  WHERE a.requirement_id = r.id
+    AND a.enrollment_id = program_enrollment
+    AND a.state = 'assigned'
+    AND r.offering_version_id = dep.offering_version_id
+    AND (
+      (r.required_course_version_id IS NOT NULL AND course_version IS NOT NULL
+        AND r.required_course_version_id = course_version
+        AND (r.course_version_id IS NULL OR r.course_version_id = course_version))
+      OR (r.competency_version_id IS NOT NULL
+        AND outcome_row.result ? 'competencyVersionId'
+        AND (outcome_row.result->>'competencyVersionId')::uuid = r.competency_version_id)
+    );
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.apply_outcome_to_learner_requirements(uuid) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
+  p_session uuid, p_digest text, p_outcome uuid
+) RETURNS TABLE (assignment_id uuid, requirement_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  outcome_row class_outcomes%ROWTYPE;
+  ce class_enrollments%ROWTYPE;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO outcome_row FROM class_outcomes WHERE id = p_outcome;
+  IF outcome_row.id IS NULL OR NOT outcome_row.is_current THEN
+    RAISE EXCEPTION 'outcome is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO ce FROM class_enrollments WHERE id = outcome_row.class_enrollment_id;
+  SELECT * INTO cls FROM classes WHERE id = ce.class_id;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  IF NOT becomuna_auth.has_role_permission(
+      dep.operation_id, dep.id, ce.class_id, 'write_enrollment')
+    AND NOT becomuna_auth.has_role_permission(
+      dep.operation_id, dep.id, ce.class_id, 'write_gradebook')
+  THEN
+    RAISE EXCEPTION 'outcome reconciliation unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.apply_outcome_to_learner_requirements(p_outcome);
+  RETURN QUERY
+  SELECT a.id, a.requirement_id, a.state
+  FROM learner_requirement_assignments a
+  WHERE a.outcome_id = p_outcome
+  ORDER BY a.id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
+  uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
+  uuid,text,uuid) TO becomuna_app;
+-- inlined ../candidates/ensure-program-enrollment-learning-provision.sql
+-- Ensure program enrollment also provisions offering learning requirements.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ensure_program_enrollment(
+  p_person uuid, p_deployment uuid, p_enrollment uuid, p_offer uuid
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_id uuid;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('becomuna/enrollment/' || p_person::text || '/' || p_deployment::text, 0));
+  SELECT id INTO v_id FROM enrollments
+   WHERE person_id = p_person AND deployment_id = p_deployment AND state IN ('pending','active') FOR UPDATE;
+  IF v_id IS NULL THEN
+    INSERT INTO enrollments(id,person_id,deployment_id,admission_offer_id,state,starts_at)
+    VALUES(p_enrollment,p_person,p_deployment,p_offer,'active',now())
+    ON CONFLICT DO NOTHING;
+    SELECT id INTO v_id FROM enrollments
+     WHERE person_id = p_person AND deployment_id = p_deployment AND state IN ('pending','active') FOR UPDATE;
+    IF v_id IS NULL THEN RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation'; END IF;
+  END IF;
+  IF p_offer IS NOT NULL THEN
+    UPDATE enrollments SET admission_offer_id = COALESCE(admission_offer_id,p_offer) WHERE id=v_id;
+  END IF;
+  PERFORM becomuna_auth.provision_learning_requirements_for_enrollment(v_id, NULL);
+  RETURN v_id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ensure_program_enrollment(uuid,uuid,uuid,uuid) FROM PUBLIC;
+-- inlined ../candidates/record-class-completion-learning-reconcile.sql
+-- Record class completion and reconcile program learning requirements from the new outcome.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_class_completion(p_session uuid, p_digest text, p_class_enrollment uuid, p_outcome uuid, p_policy uuid, p_result jsonb)
+ RETURNS TABLE(outcome_id uuid, class_enrollment_id uuid, kind text, policy_id uuid)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  ce class_enrollments%ROWTYPE;
+  policy completion_policy_versions%ROWTYPE;
+  adoption class_completion_policies%ROWTYPE;
+  existing class_outcomes%ROWTYPE;
+  verified_minutes numeric(18,6);
+  activity_count integer;
+  prior_outcome_id uuid;
+BEGIN
+  SELECT * INTO ce FROM class_enrollments WHERE id = p_class_enrollment FOR UPDATE;
+  IF ce.id IS NULL THEN
+    RAISE EXCEPTION 'completion not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, ce.operation_id, ce.deployment_id, ce.class_id, 'write_enrollment'
+  );
+  SELECT * INTO existing FROM class_outcomes WHERE id = p_outcome;
+  IF FOUND THEN
+    IF existing.class_enrollment_id IS DISTINCT FROM p_class_enrollment
+       OR existing.completion_policy_version_id IS DISTINCT FROM p_policy
+       OR existing.kind IS DISTINCT FROM 'completion'
+       OR existing.result IS DISTINCT FROM COALESCE(p_result, '{}'::jsonb) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    PERFORM becomuna_auth.apply_outcome_to_learner_requirements(p_outcome);
+    RETURN QUERY SELECT existing.id, existing.class_enrollment_id, existing.kind,
+      existing.completion_policy_version_id;
+    RETURN;
+  END IF;
+  SELECT * INTO policy FROM completion_policy_versions WHERE id = p_policy FOR SHARE;
+  IF policy.id IS NULL OR policy.state <> 'published' THEN
+    RAISE EXCEPTION 'completion policy unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO adoption FROM class_completion_policies
+  WHERE class_id = ce.class_id
+    AND policy_version_id = p_policy
+    AND valid_from <= now()
+    AND (valid_to IS NULL OR valid_to > now())
+  ORDER BY valid_from DESC
+  LIMIT 1;
+  IF adoption.id IS NULL THEN
+    RAISE EXCEPTION 'completion policy not adopted for class' USING ERRCODE = 'check_violation';
+  END IF;
+  IF policy.requires_verified_time THEN
+    SELECT COALESCE(SUM(minutes), 0) INTO verified_minutes
+    FROM verified_learning_time
+    WHERE class_enrollment_id = ce.id
+      AND decision = 'verified'
+      AND is_current;
+    IF verified_minutes < COALESCE(policy.minimum_verified_minutes, 0) THEN
+      RAISE EXCEPTION 'verified learning time requirement unmet' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF policy.requires_course_completion THEN
+    SELECT count(*) INTO activity_count
+    FROM activity_completions
+    WHERE class_enrollment_id = ce.id;
+    IF activity_count < 1 THEN
+      RAISE EXCEPTION 'course completion evidence unmet' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  SELECT outcome.id INTO prior_outcome_id
+  FROM class_outcomes AS outcome
+  WHERE outcome.class_enrollment_id = p_class_enrollment
+    AND outcome.kind = 'completion'
+    AND outcome.is_current
+  ORDER BY outcome.decided_at DESC
+  LIMIT 1;
+  UPDATE class_outcomes AS outcome
+  SET is_current = false
+  WHERE outcome.class_enrollment_id = p_class_enrollment
+    AND outcome.kind = 'completion'
+    AND outcome.is_current;
+  INSERT INTO class_outcomes(
+    id, class_enrollment_id, kind, result, actor_id, decided_at, is_current,
+    completion_policy_version_id, class_id, supersedes_id
+  ) VALUES (
+    p_outcome, p_class_enrollment, 'completion', COALESCE(p_result, '{}'::jsonb),
+    actor_id, now(), true, p_policy, ce.class_id, prior_outcome_id
+  );
+  INSERT INTO class_outcome_evidence(id, outcome_id, activity_completion_id)
+  SELECT gen_random_uuid(), p_outcome, ac.id
+  FROM activity_completions ac
+  WHERE ac.class_enrollment_id = ce.id
+    AND NOT EXISTS (
+      SELECT 1 FROM class_outcome_evidence e
+      WHERE e.outcome_id = p_outcome AND e.activity_completion_id = ac.id
+    );
+  INSERT INTO class_outcome_evidence(id, outcome_id, verified_learning_time_id)
+  SELECT gen_random_uuid(), p_outcome, vlt.id
+  FROM verified_learning_time vlt
+  WHERE vlt.class_enrollment_id = ce.id
+    AND vlt.decision = 'verified'
+    AND vlt.is_current
+    AND NOT EXISTS (
+      SELECT 1 FROM class_outcome_evidence e
+      WHERE e.outcome_id = p_outcome AND e.verified_learning_time_id = vlt.id
+    );
+  UPDATE class_enrollments AS enrollment
+  SET state = 'completed', ends_at = now()
+  WHERE enrollment.id = p_class_enrollment AND enrollment.state = 'active';
+  PERFORM becomuna_auth.apply_outcome_to_learner_requirements(p_outcome);
+  RETURN QUERY SELECT p_outcome, p_class_enrollment, 'completion'::text, p_policy;
+END $command$;
+
+COMMIT;
+
+COMMIT;

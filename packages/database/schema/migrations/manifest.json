@@ -858,6 +858,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0086-classroom-presentation-pairing and recorded its artifact checksum",
       "skippedMessage": "skipped 0086-classroom-presentation-pairing; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0087-learning-requirement-lifecycle-integration",
+      "sql": "0087-learning-requirement-lifecycle-integration.sql",
+      "modelSha256": "256fa65b1ec04a79cb3c2c34c0a4f03ed5dd6e5729f7e109504f664c0307089b",
+      "schemaSha256": "b037a4bddcb87dc7b4ceda797ab081c2dbabeaf8a6b2d2e13c5669bb1ab4c3c3",
+      "artifact": "../forward/0087-learning-requirement-lifecycle-integration.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0087-learning-requirement-lifecycle-integration and recorded its artifact checksum",
+      "skippedMessage": "skipped 0087-learning-requirement-lifecycle-integration; recorded checksum matches the forward artifact"
     }
   ]
 }

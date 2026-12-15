@@ -161,6 +161,28 @@ BEGIN
   END IF;
   actor_id := becomuna_auth.require_operation_actor(
     p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  SELECT * INTO prior FROM learner_requirement_assignments
+  WHERE enrollment_id = en.id
+    AND requirement_id = lr.id
+    AND state NOT IN ('cancelled', 'expired')
+  ORDER BY created_at DESC, id DESC
+  LIMIT 1
+  FOR UPDATE;
+  IF FOUND THEN
+    IF prior.id <> p_assignment THEN
+      RAISE EXCEPTION 'learner requirement already assigned for enrollment'
+        USING ERRCODE = 'unique_violation';
+    END IF;
+    IF prior.assigned_by IS DISTINCT FROM actor_id
+      OR prior.due_at IS DISTINCT FROM p_due_at
+    THEN
+      RAISE EXCEPTION 'learner requirement assignment replay mismatch'
+        USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY
+      SELECT prior.id, prior.enrollment_id, prior.requirement_id, prior.state;
+    RETURN;
+  END IF;
   INSERT INTO learner_requirement_assignments(
     id, enrollment_id, requirement_id, assigned_by, due_at, state)
   VALUES (p_assignment, en.id, lr.id, actor_id, p_due_at, 'assigned')

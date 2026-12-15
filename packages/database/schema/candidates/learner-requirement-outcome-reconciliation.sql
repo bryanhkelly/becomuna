@@ -1,9 +1,7 @@
 -- Satisfy assigned learner requirements when class outcome evidence matches.
--- Allocate after 0084-enrollment-learning-requirement-provision.
 
-CREATE OR REPLACE FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
-  p_session uuid, p_digest text, p_outcome uuid
-) RETURNS TABLE (assignment_id uuid, requirement_id uuid, state text)
+CREATE OR REPLACE FUNCTION becomuna_auth.apply_outcome_to_learner_requirements(p_outcome uuid)
+RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
@@ -15,21 +13,13 @@ DECLARE
   course_version uuid;
   program_enrollment uuid;
 BEGIN
-  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
   SELECT * INTO outcome_row FROM class_outcomes WHERE id = p_outcome;
   IF outcome_row.id IS NULL OR NOT outcome_row.is_current THEN
-    RAISE EXCEPTION 'outcome is unavailable' USING ERRCODE = 'check_violation';
+    RETURN;
   END IF;
   SELECT * INTO ce FROM class_enrollments WHERE id = outcome_row.class_enrollment_id;
   SELECT * INTO cls FROM classes WHERE id = ce.class_id;
   SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
-  IF NOT becomuna_auth.has_role_permission(
-      dep.operation_id, dep.id, ce.class_id, 'write_enrollment')
-    AND NOT becomuna_auth.has_role_permission(
-      dep.operation_id, dep.id, ce.class_id, 'write_gradebook')
-  THEN
-    RAISE EXCEPTION 'outcome reconciliation unavailable' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   SELECT ca.course_version_id INTO course_version
   FROM class_curriculum_adoptions cca
   JOIN course_adoptions ca ON ca.id = cca.adoption_id
@@ -48,7 +38,6 @@ BEGIN
   IF program_enrollment IS NULL THEN
     RETURN;
   END IF;
-  RETURN QUERY
   UPDATE learner_requirement_assignments AS a
   SET state = 'satisfied', outcome_id = p_outcome
   FROM learning_requirements AS r
@@ -63,8 +52,44 @@ BEGIN
       OR (r.competency_version_id IS NOT NULL
         AND outcome_row.result ? 'competencyVersionId'
         AND (outcome_row.result->>'competencyVersionId')::uuid = r.competency_version_id)
-    )
-  RETURNING a.id, a.requirement_id, a.state;
+    );
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.apply_outcome_to_learner_requirements(uuid) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
+  p_session uuid, p_digest text, p_outcome uuid
+) RETURNS TABLE (assignment_id uuid, requirement_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  outcome_row class_outcomes%ROWTYPE;
+  ce class_enrollments%ROWTYPE;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO outcome_row FROM class_outcomes WHERE id = p_outcome;
+  IF outcome_row.id IS NULL OR NOT outcome_row.is_current THEN
+    RAISE EXCEPTION 'outcome is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO ce FROM class_enrollments WHERE id = outcome_row.class_enrollment_id;
+  SELECT * INTO cls FROM classes WHERE id = ce.class_id;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  IF NOT becomuna_auth.has_role_permission(
+      dep.operation_id, dep.id, ce.class_id, 'write_enrollment')
+    AND NOT becomuna_auth.has_role_permission(
+      dep.operation_id, dep.id, ce.class_id, 'write_gradebook')
+  THEN
+    RAISE EXCEPTION 'outcome reconciliation unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.apply_outcome_to_learner_requirements(p_outcome);
+  RETURN QUERY
+  SELECT a.id, a.requirement_id, a.state
+  FROM learner_requirement_assignments a
+  WHERE a.outcome_id = p_outcome
+  ORDER BY a.id;
 END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.reconcile_learner_requirements_for_outcome(
