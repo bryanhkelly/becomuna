@@ -44,3 +44,9 @@ Start with [launch-workflows integration scenarios](../../apps/api/tests/integra
 ## Limitations
 
 Friendly URL #55 and managed Go Link #56 require coordinated reconciliation and migration allocation. Review [active development state](../development/STATE.json) before assigning work.
+
+## Declarative public website composition
+
+The renderer owns supported rendering capabilities; the registry owns available, versioned declarative definitions; the website specification owns composition, information architecture, selected identities and content/action bindings. Distinguish a site design pack (visual language/defaults), reusable page composition (ordered regions and component tree), governed component/variant definitions (implemented capabilities), and intent metadata (recommendation, not executable dispatch). A page can combine multiple purposes. Neither ten nor fifteen page intents is a runtime vocabulary or an exhaustive catalog. The fewer-than-20 design-pack goal is portfolio curation only, not an engine or registry ceiling.
+
+Adding a compatible data-only pack or page composition requires no renderer code change, deployment or migration. Runtime capability additions require governed component/primitive/action implementation. Preview and publication consume the same pinned renderer and immutable definitions; registry discovery and selection must be dynamic. Operational permissions belong to canonical domain services, not templates or intent metadata. Existing published version references remain immutable. See [renderer assignment](../development/intake/website-renderer/EXECUTION-BRIEF.md) for the active implementation and acceptance scope.

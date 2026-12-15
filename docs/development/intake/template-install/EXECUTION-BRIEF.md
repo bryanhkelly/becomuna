@@ -15,3 +15,7 @@ Discover existing registry and delivery paths and develop independent validation
 ## Handoff
 
 Record exact installed release and contract versions, acceptance results and operations runbook in permanent documentation. Notify coordinator of accepted upstream work; Launch Studio remains paused until owner reissues its revised assignment. Retire this package only after accepted completion.
+
+## Registry-driven extension requirement (2026-12-15)
+
+Discover pack and composition entries from the approved manifest and resolve their exact immutable identities. No fixed seven/eleven/nineteen count or page intent list as business restriction. File/byte/node limits are operational safeguards; a curated portfolio under 20 is not an installer or registry lifetime cap. Version any manifest/schema changes and preserve existing v1 release verification. Prove an unfamiliar compatible pack and reusable page composition can be installed and discovered by data only, without a deployment or migration, and prior publications remain unchanged. Coordinate with WS-WEBSITE-RENDERER; do not activate unaccepted artifacts.
