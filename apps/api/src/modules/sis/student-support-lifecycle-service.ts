@@ -160,11 +160,7 @@ export function createStudentSupportLifecycleService(database: Database) {
         },
       );
     },
-    createAction(
-      credential: string,
-      planId: string,
-      body: CreateActionInput,
-    ) {
+    createAction(credential: string, planId: string, body: CreateActionInput) {
       return withPrincipal(
         database,
         credential,
@@ -262,11 +258,7 @@ export function createStudentSupportLifecycleService(database: Database) {
         },
       );
     },
-    advancePlan(
-      credential: string,
-      planId: string,
-      body: PlanTransitionInput,
-    ) {
+    advancePlan(credential: string, planId: string, body: PlanTransitionInput) {
       return withPrincipal(
         database,
         credential,

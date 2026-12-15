@@ -131,7 +131,10 @@ export function createInstructionService(database: Database) {
           const scope = requirePlacementScope(principal, path);
           const result = await repository.placeOperationStaff(sql, scope, body);
           return {
-            assignmentId: instructionReceipt(result.rows[0]?.id, body.assignmentId),
+            assignmentId: instructionReceipt(
+              result.rows[0]?.id,
+              body.assignmentId,
+            ),
             operationId: path.operationId,
           };
         },
@@ -159,7 +162,10 @@ export function createInstructionService(database: Database) {
             body.validTo,
           );
           return {
-            assignmentId: instructionReceipt(result.rows[0]?.id, path.assignmentId),
+            assignmentId: instructionReceipt(
+              result.rows[0]?.id,
+              path.assignmentId,
+            ),
             operationId: path.operationId,
           };
         },
@@ -472,7 +478,10 @@ export function createInstructionService(database: Database) {
               .digest('hex'),
           });
           return {
-            connectionId: instructionReceipt(result.rows[0]?.id, body.connectionId),
+            connectionId: instructionReceipt(
+              result.rows[0]?.id,
+              body.connectionId,
+            ),
             runId,
             participantId: body.participantId,
             state: 'connected',
@@ -503,7 +512,9 @@ export function createInstructionService(database: Database) {
             runId,
             ...body,
           });
-          return { eventId: instructionReceipt(result.rows[0]?.id, body.eventId) };
+          return {
+            eventId: instructionReceipt(result.rows[0]?.id, body.eventId),
+          };
         },
       );
     },
@@ -563,7 +574,10 @@ export function createInstructionService(database: Database) {
               .digest('hex'),
           });
           return {
-            connectionId: instructionReceipt(result.rows[0]?.id, body.connectionId),
+            connectionId: instructionReceipt(
+              result.rows[0]?.id,
+              body.connectionId,
+            ),
             runId,
             participantId: body.participantId,
             state: 'connected',
@@ -594,7 +608,9 @@ export function createInstructionService(database: Database) {
             releaseId,
             ...body,
           });
-          return { releaseId: instructionReceipt(result.rows[0]?.id, releaseId) };
+          return {
+            releaseId: instructionReceipt(result.rows[0]?.id, releaseId),
+          };
         },
       );
     },
@@ -726,7 +742,10 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            assignmentId: instructionReceipt(result.rows[0]?.id, body.assignmentId),
+            assignmentId: instructionReceipt(
+              result.rows[0]?.id,
+              body.assignmentId,
+            ),
             classId,
           };
         },
@@ -750,7 +769,10 @@ export function createInstructionService(database: Database) {
             body,
           );
           return {
-            occurrenceId: instructionReceipt(result.rows[0]?.id, body.occurrenceId),
+            occurrenceId: instructionReceipt(
+              result.rows[0]?.id,
+              body.occurrenceId,
+            ),
             classId,
             eventId: body.eventId,
           };
