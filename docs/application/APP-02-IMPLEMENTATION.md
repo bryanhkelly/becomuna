@@ -25,6 +25,10 @@ The application keeps one native Class route at `/classes/:classId`. APP-00 role
 | A02-11 Completion policy                     | `/completion`                                | `publishCompletionPolicy`, `adoptClassCompletionPolicy`                                                                                            |
 | A02-12 Cross-product lifecycle               | `/programs`, shared record routes            | Canonical offering, deployment, Class, enrollment, curriculum, and policy IDs                                                                      |
 
+## Curriculum Studio extension (owner direction, December 15)
+
+External curriculum plans and content are independently importable targets; the current authoring operation remains course-version scoped. See [Curriculum Studio product requirements](../product/CURRICULUM-STUDIO.md) and [ingestion intake](../development/intake/curriculum-ingestion/README.md). Initial validation is not an activated API or persisted import. Reconcile native imports, stable external keys, incremental fulfillment, delivery readiness and review before activating new UI mutations. Keep existing APP-02 governance and adoption rules.
+
 ## Acceptance scenarios
 
 The UI exposes the following reusable scenario IDs for authenticated acceptance against an approved runtime:
