@@ -1,0 +1,95 @@
+# Programs, Admissions & Pathways — joint execution brief
+
+**Proposed work ID:** WS-PROGRAMS-ADMISSIONS-PATHWAYS (one implementing owner across both repositories; coordinator confirms registration).
+**Date:** 2026-12-14. **Target:** main in bryanhkelly/becomuna and bryanhkelly/brentwood.
+**Status:** Proposed owner intake; not dispatched, not an acceptance record.
+**Companion:** [Brentwood experience brief](https://github.com/bryanhkelly/brentwood/blob/main/docs/development/intake/programs-admissions-pathways/EXECUTION-BRIEF.md).
+
+## 1. Mission and scope
+
+Make Programs first-class experiences from discovery through application, admission, participation, progression, completion and recognition. Support community education, structured professional and ministry education, workforce development and experiential learning without building separate LMS, SIS or vocational platforms. Prioritize configurable application and program requirements as reusable core capabilities. One agent owns the coherent database/API/SDK, Brentwood reference and Becomuna consuming application implementation, including integration evidence. Independent review remains mandatory.
+
+P0: program definitions and versioned requirements, configurable admission policies, application drafting/submission/review/offer, program enrollment and progress, completion and recognition. P1: bounded career advising, employer/partner referrals and supervised experiential learning where needed for the scenarios below. Complete P0 before dependent P1; independent non-overlapping investigation allowed. No specialized sponsored-education administration, grant compliance, WIOA reporting, regulated vocational compliance, accreditation, federal aid, diploma authority, licensure, payroll, recruitment marketplace or social-enterprise operations. Existing funding, commerce, formal SIS, and regulated/credit capabilities must not regress; ordinary no-cost or paid enrollment remains supported using existing contracts. No new grant engine or legal assertions. Performance optimization is not assigned; do not weaken budgets or gates.
+
+## 2. Mandatory baseline and coordination
+
+Refresh both main heads, AGENTS.md, development STATE/work/intake, active PRs and ownership before changes. Read Becomuna WS-02 handoff/consumer contracts, logical model, migration manifest, registered routes/OpenAPI/SDK, learning/credential/Files/identity/requirements contracts, SC-03 and other relevant scenario and capability registers. Read Brentwood reference README, page catalog, OPEN-GAPS, REFERENCE-ACCEPTANCE brief, SHCU-ADULT-NONCREDIT-INTAKE-V2 and product-page standards. Read the companion brief. CAN OS is historical functional reference, not a ceiling.
+
+Initial evidence (refresh): admission-application-panel.tsx currently posts deploymentId/personId/idempotencyKey and displays a receipt; OpenAPI has submitApplication and decideApplication; SQL already has admissions decisions/offers, program enrollments, shared eligibility gates and versioned requirement concepts; migration 0058 references admissions readback. These are not proof of complete journeys. Inspect existing applicant status, registrar queue, offers, guardian authority, curriculum/track, competency, completion, credential and enrollment capabilities before adding anything. Distinguish generic requirement records from their currently authorized scope; do not repurpose site qualification records without verifying semantic fit.
+
+Register this as one linked assignment in the existing coordination mechanism before dispatch, with one owner and a common acceptance identifier namespace PAP. Do not create a second standing backlog or separate independent frontend/backend agent assignments. Coordinate with REFERENCE-ACCEPTANCE, WS-API-RECONCILIATION, WS-REGISTRATION, WS-ATTENDANCE, WS-CURRICULUM-MARKETPLACE, SHCU V2 and other affected owners. Reuse assigned work; agree a disjoint delta or transfer ownership explicitly. SHCU V2 remains separate unless explicitly dispatched. Preserve all existing changes. No routine stop for approvals; document real conflicts and continue independent work.
+
+For each PAP case record current revision, actor, existing table/command/query/SDK/page/test, disposition (REUSE-VERIFIED, REUSE-UNVERIFIED, EXTEND, NEW, OWNED-ELSEWHERE, BLOCKED, DEFERRED), precise delta, owner, expected evidence and actual result. Use existing registers and dated logs. Begin independent implementation immediately after reconciliation; not an audit-only assignment.
+
+## 3. Domain contracts (requirements, not prescribed new table names)
+
+| Concept | Required behavior |
+| --- | --- |
+| Program / version | Institution owns a versioned pathway; published content includes audience, outcomes, duration, modality, curriculum, prerequisites, application policy and recognition. Preserve approved versions for existing participants. |
+| Offering / deployment | Reuse existing deployment and operating authorization for concrete location/cohort/window/capacity; distinguish a published program from open admission and open Class registration. No duplicate catalog or invented Section. |
+| Admission policy | Independently configure open/direct, application-review, eligibility-gated, competitive, invitation, prerequisite and rolling admission. Separate policy axes: review, eligibility, invitation, window, capacity, selection and start rules. No single mutually exclusive enum if combinations are legitimate. |
+| Requirements | Typed, versioned requirements with stage, applicability, evidence, evaluator, dependencies, valid dates and exception policy; reusable templates may be adopted with pinned version and explicit scope. |
+| Application | Applicant and acting person distinct; authorized self/dependent/staff assistance as policy permits. Draft, save/resume, submit immutable snapshot, review, request evidence, amend/resubmit, withdraw; decisions/offers are separate audited records. |
+| Program enrollment | Accepted offer and program placement are distinct; direct enrollment allowed under policy. Admission alone does not claim a Class seat. Preserve shared capacity, waitlist, transfers, repeat, consent and entitlement checks. |
+| Progress | Required courses/classes, electives, choose-N, prerequisites, approved equivalency, competency and verified hours; use existing learning evidence, not duplicated progress. Multi-program participation must not conflate records or double-count evidence contrary to policy. |
+| Completion | Governed evaluation against pinned program requirements; missing, pending, not met and met distinct; authorized review, correction/reopen and recognition issuance/revocation with lineage. No automatic academic credit or professional qualification from participation. |
+
+### Requirements lifecycle
+
+Support requirements before application, at submission, before decision, before start/placement, during participation and before completion/recognition. Examples: age or prior education if justified; document/reference; questionnaire, statement, interview, readiness assessment; orientation/consent; course or choose-N elective; verified hours, competency, portfolio or capstone. Each has stable identifier and revision, required/optional/conditional applicability, stage and due date, evidence type, automatic deterministic or human evaluation, scope and evaluator authority, validity/expiration, approved waiver/equivalence/substitution rules, and dependency semantics. Support all/any/choose-N and bounded explicit conditions where demanded; validate cycles and impossible configurations. No arbitrary executable rules or general-purpose workflow engine.
+
+Evidence must link to canonical Files, existing assessments, attendance, competencies, learning records, approved external evidence or explicit reviewer attestations. Document ownership, access, provenance, consent, timestamps, version and expiry. Separate submission from validation and decision. Reuse verified evidence when authorized and still valid; never silently share private evidence across institutions or persons. Waivers record reason, authority, scope and revision; they are not silent overrides. New policy versions affect future applications/enrollments by default; changes for existing participants require explicit governed transition and retained history. Validate server-side, not client eligibility heuristics. Collect only necessary information; no medical/clinical, immigration or sensitive employment records unless separately authorized (out of scope here).
+
+### Admissions and program lifecycle
+
+Expose discoverable program and deployment details, requirements and dates, application availability, applicant checklist and saved progress; acknowledge submission with durable status. Staff queue supports scoped assignment, filters, evidence review, notes with distinct applicant-visible/private audiences, request for information, decision reason and offer expiry. Support conditional offers only with explicit unmet conditions and enforcement at the correct transition. Reapplication, declined/expired/superseded offers, correction and withdrawal preserve history. Competitive decisions need human authority and documented rationale, not algorithmic ranking or sensitive proxy scoring. No automatic rejection based on opaque AI.
+
+Offer acceptance, program enrollment, Class selection/registration and commencement are separate lifecycle transitions. Honor capacity and waitlist atomically; prevent duplicate active enrollment and replayed offers. Open/no-application programs do not require fake application records. Maintain program plan, required and elective learning, prerequisite graph, approved substitutions, timeline and next action. Reconcile completion when supporting evidence is corrected; revoke or supersede affected credentials only through authorized recorded action. No implicit issuer authority.
+
+### P1 bounded extensions
+
+- Individual development plan: learner goals, agreed milestones, advisor appointments/action items, permissions and completion; existing calendar/communications first.
+- Employers/partners: reuse organization and affiliation records; consent-scoped referrals, opportunity details, interview/placement status and outcome follow-up. No broad employer access to learner records, automated candidate ranking, job board scraping or full ATS.
+- Work-based learning: authorized supervisor assignment, practical experience plan, dated logged hours, review/correction and competency observation; placement/experience is distinct from a Class seat, paid employment and professional license. Use canonical evidence and roles.
+- Alumni follow-up: optional contact consent, dated self-reported vs verified outcome, limited aggregates; no grant-specific targets or regulated reporting.
+
+## 4. Scenario fixtures and shared acceptance cases
+
+Use stable synthetic identities and existing ecosystem (SC-03 SHCU plus contrasting ministry/independent institution); no actual institutional promises, schedules, sponsor, employment, personal data or outreach. Test isolated resets and deterministic clocks. Proposed digital workforce certificate: application-review, readiness assessment, document, optional interview, conditional orientation, required courses and elective, practical observation, completion certificate. Contrasting direct-entry AI workshop/series: no application or recognition required. Ministry leadership certificate: application, reference, human review, approved equivalence and capstone. Rolling vocational-style program: mastery and supervised experience, nonregulated. Include authorized dependent where existing policy permits, assisted adult, two simultaneous applicants, two enrollments, reviewer, registrar, instructor, advisor, supervisor, employer/partner and unrelated actor.
+
+| ID | Required business outcome |
+| --- | --- |
+| PAP-01 | Admin authors, validates, publishes program + requirements; invalid dependency/cycle rejected; version 2 cannot silently rewrite version 1 application/enrollment. |
+| PAP-02 | Public visitor discovers actual eligibility, curriculum, deadlines and recognition; direct-entry participant enrolls without application; closed/ineligible paths cannot bypass gate. |
+| PAP-03 | Applicant saves draft, reloads/reopens, provides evidence and submits pinned revision; duplicate submit replays; missing required input blocks only correct stage; optional evidence does not block. |
+| PAP-04 | Scoped registrar reviews application, requests evidence, applicant resubmits, reviewer decides; private notes remain private; denied applicant cannot bypass admission. |
+| PAP-05 | Conditional offer, satisfied condition, acceptance, expiry/decline/supersession and authorized correction; stale offer cannot claim seat. |
+| PAP-06 | Program enrollment and Class placement distinct; capacity conflict/waitlist/transfer/shared consent rules preserved; two concurrent claims cannot overbook or duplicate enrollment. |
+| PAP-07 | Learner sees program plan across required courses, choose-N electives, prerequisites, competency and existing verified evidence; two programs remain correctly scoped; approved equivalence is audited. |
+| PAP-08 | Incomplete program cannot complete; correct evidence yields authorized completion and recognition; correction/reopen preserves history and handles credential revocation; no academic/professional claim. |
+| PAP-09 | Requirements reused with authorization, validity/expiration and waiver; foreign, expired, unauthorized or wrong-person evidence rejected; cross-institution privacy preserved. |
+| PAP-10 | Assisted/dependent flow where policy permits, consent and actor/subject distinction; revoked authority denied; no fake email or bypass. |
+| PAP-11 (P1) | Learner and advisor create/revise plan and schedule follow-up; unauthorized staff cannot view restricted advising records. |
+| PAP-12 (P1) | Employer opportunity/referral with explicit consent, interview/placement outcome; employer cannot read grades, private evidence or other applicants. |
+| PAP-13 (P1) | Supervisor reviews practical hours and competency; correction and duplicate evidence checks; insufficient verified hours block requirement completion. |
+| PAP-14 (P1) | Optional alumni outcome with source, date and consent; withdrawal stops further contact; aggregate access is scoped, missing is not zero. |
+| PAP-15 | Regression: existing SHCU V2/open workshop, distributed Classes, formal SIS, standard paid/free registration, enrollment and credentials continue to work without activating new complexity. |
+
+## 5. Implementation order and repository boundaries
+
+1. Reconcile canonical semantics and acceptance cases; recover before rebuilding. For each vertical slice, design the contract and UX together, then implement logical model and restricted commands if genuinely necessary. No duplicate data models or status machinery.
+2. Implement/extend owning Fastify modules and typed read/write contracts, generate OpenAPI and SDK from routes, verify authorization, transactions, replay, concurrency, revision and readback. Use common scoped transaction, verified actor, becomuna_api_runtime / becomuna_app; no browser SQL, generic CRUD or QA-only endpoints. Coordinate migration IDs with WS-00; append only, register manifest, verify fresh and populated upgrades, compiled catalog equivalence, restricted roles and migration ledger on approved isolated targets. Primary migration/deployment separate authorization.
+3. In Brentwood use canonical public components, page definitions and reference adapters. No production API client, database or policy engine in published package; private reference stays browser-local. Use generated SDK type/binding reconciliation, document precise unsupported contracts; no mock success in production. Follow companion brief, integrate each dependent slice only after its prerequisite is accepted on main.
+4. Promote exact approved Brentwood package artifact using existing pin and integration process; implement real application consumers in Becomuna using scoped SDK/query/mutation patterns. Public website rendering remains with its existing owner; integrate only existing supported public surfaces. Connect applicant, registrar and learner journeys through actual APIs, not local-storage production state.
+5. Verify PAP-01–10 and 15 before dependent PAP-11–14; implement P1 in coherent slices using same identity and evidence. Finish all authorized cases or report precise blocked case with evidence; do not present P1 as optional silently.
+6. Keep main sole durable baseline; refresh before every commit. Becomuna requires both verify and browser-regression on identical proposed revision, scoped verification refs only as governance requires. Brentwood main-first rule and independent review apply. Do not bypass protections or alter other owners' work.
+
+## 6. Acceptance and deliverables
+
+- Canonical data/model/migration proof, route/OpenAPI/SDK mapping, scoped access and negative tests; fresh and populated upgrade, replay/concurrency and durable readback. Check exact ledger independently. No production migration without authorization.
+- Actual authenticated production-build browser journeys using disposable database and real SDK; applicant → reviewer → offer → enrollment → learning → completion, plus direct-entry and negatives. No checkpoint shortcuts for Gate F. Reference simulation passes are Gate E evidence only. Test reload, resume, stale state, failed/partial command, correction, privacy, accessibility and responsive behavior. Verify both repositories exact revisions and package pin; no claim from file existence.
+- All applicable canonical checks, docs:check/docs:test, generated artifacts, package/browser checks, rendered desktop/tablet/mobile/light/dark evidence and independent reviewer. Preserve existing performance budgets; report pre-existing failures distinctly, do not waive release gates.
+- Update existing scenario/capability/page catalogs, durable product/engineering contracts and uniquely named dated logs with exact revisions, test commands/results, gaps, migration IDs/ledger and cross-repo evidence links. One PAP mapping, not parallel status trackers. Record integration/deployment/primary status separately.
+- Deliver summary of implemented vs reused vs blocked, both main SHAs, independent review disposition, and remaining acceptance. Coordinator retires both intake packages and linked work records only after accepted closure. No self-approval.
+
+Reference research: OIC Philadelphia (https://oicphila.org/), JobTrain (https://www.jobtrainworks.org/), CET (https://cetweb.edu/), Per Scholas (https://perscholas.org/), Goodwill Excel Center (https://www.goodwillexcelcenter.org/), FareStart (https://www.farestart.org/), Cypress Mandela (https://www.cypressmandela.org/), Evergreen Goodwill (https://evergreengoodwill.org/). Study public program profiles, applications and requirements; do not reproduce proprietary materials or assert formal partnerships. These are reference models, not exact feature parity targets.
