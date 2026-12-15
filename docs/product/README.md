@@ -5,6 +5,7 @@ Read only the domain documents needed for the assignment. These are entry points
 - [Identity and organizations](IDENTITY-AND-ORGANIZATIONS.md)
 - [Programs and enrollment](PROGRAMS-AND-ENROLLMENT.md)
 - [Learning and instruction](LEARNING-AND-INSTRUCTION.md)
+- [Curriculum Studio](CURRICULUM-STUDIO.md)
 - [Classroom Connect](CLASSROOM-CONNECT.md)
 - [Attendance](ATTENDANCE.md)
 - [Student information](STUDENT-INFORMATION.md)
