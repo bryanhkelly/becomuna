@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-15  
 **Work:** WS-LAUNCH-STUDIO  
-**Baseline:** `main` after owner dispatch continuation  
+**Baseline:** `main` after owner dispatch continuation
 
 ## Changes
 
@@ -16,7 +16,13 @@
 - Merge reconciled #164 versioned website authoring (formatting CI).
 - Run `launch-workspace` integration tests.
 
+## M1 merge (same day)
+
+- Merged PR #163 source redaction masking and closure rehearsal SQL.
+- Merged PR #164 versioned website authoring components and draft validation tests.
+- Prettier applied to merged web and intake files; `versioned-website-draft` unit tests pass 3/3.
+
 ## Limitations
 
-- No runtime merge in this log entry until M1 commits land.
+- `launch-workspace` integration test skipped without disposable database.
 - Independent acceptance, live Gloo, and primary forward migration remain outstanding.

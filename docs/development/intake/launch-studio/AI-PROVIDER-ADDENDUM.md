@@ -4,12 +4,12 @@
 
 ## Capability map (many jobs → few registrations)
 
-| Launch capability | Shared contracts (recover before adding) |
-| ----------------- | ---------------------------------------- |
-| Institutional discovery, document analysis, source ingestion | Foundation envelope + Files; K2P source extraction where shared |
-| Conversational reasoning, targeted revision, quality evaluation | `launch.proposal/v1` successor admitted under 0074; `intelligence-task.ts`, `intelligence-source.ts` |
-| Brand, website IA, website authoring, marketing copy, image proposals | Typed proposal envelope (#148); canonical website binding seam |
-| Program, curriculum, recruitment, admissions, operational readiness | Domain owner commands; proposals only until human apply |
+| Launch capability                                                     | Shared contracts (recover before adding)                                                             |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Institutional discovery, document analysis, source ingestion          | Foundation envelope + Files; K2P source extraction where shared                                      |
+| Conversational reasoning, targeted revision, quality evaluation       | `launch.proposal/v1` successor admitted under 0074; `intelligence-task.ts`, `intelligence-source.ts` |
+| Brand, website IA, website authoring, marketing copy, image proposals | Typed proposal envelope (#148); canonical website binding seam                                       |
+| Program, curriculum, recruitment, admissions, operational readiness   | Domain owner commands; proposals only until human apply                                              |
 
 Do not register eighteen parallel job types when one generalized structured-output contract suffices.
 
@@ -26,9 +26,9 @@ Server-side credentials; explicit snapshot authorization per job (one source gra
 
 ## Acceptance split
 
-| Tier | Requirement |
-| ---- | ----------- |
+| Tier                             | Requirement                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
 | Product-complete (M4–M6 fixture) | Scenarios B (fixture), C, F with fixture adapters; manual path with providers disabled |
-| Live-provider attestation | Real Gloo (or authorized alternate) execution, usage accounting, owner-signed evidence |
+| Live-provider attestation        | Real Gloo (or authorized alternate) execution, usage accounting, owner-signed evidence |
 
 Outstanding live-provider preconditions must be listed explicitly; they do not block M3 manual website acceptance.

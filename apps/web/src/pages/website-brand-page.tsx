@@ -13,7 +13,11 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
-import { VersionedBrandForm, VersionedWebsiteDraftForm, type VersionedTemplateOption } from '../components/versioned-website-authoring.js';
+import {
+  VersionedBrandForm,
+  VersionedWebsiteDraftForm,
+  type VersionedTemplateOption,
+} from '../components/versioned-website-authoring.js';
 import { isVersionedWebsiteTemplate } from '../lib/versioned-website-draft.js';
 import {
   ReleasedContributorPicker,
@@ -66,7 +70,11 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
   const available = templates.data ?? [];
   const versionedTemplates = available
     .filter((template) => isVersionedWebsiteTemplate(template.contract))
-    .map((template) => ({ value: template.versionId, label: template.name, contract: template.contract }));
+    .map((template) => ({
+      value: template.versionId,
+      label: template.name,
+      contract: template.contract,
+    }));
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
@@ -150,7 +158,9 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
           }}
         />
       </Panel>
-      {versionedTemplates.length ? <VersionedBrandForm scope={scope} onCreated={setVersionedBrandId} /> : null}
+      {versionedTemplates.length ? (
+        <VersionedBrandForm scope={scope} onCreated={setVersionedBrandId} />
+      ) : null}
       <Panel title="Create website">
         <OperationForm
           fields={[{ name: 'name', label: 'Website name', required: true }]}
@@ -210,10 +220,14 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
           brandVersionId={brandVersionId}
           versionedBrandId={versionedBrandId}
           versionedTemplates={versionedTemplates}
-          templates={available.filter((template) => !isVersionedWebsiteTemplate(template.contract)).map((template) => ({
-            value: template.versionId,
-            label: template.name,
-          }))}
+          templates={available
+            .filter(
+              (template) => !isVersionedWebsiteTemplate(template.contract),
+            )
+            .map((template) => ({
+              value: template.versionId,
+              label: template.name,
+            }))}
         />
       ) : null}
       <QueryState
@@ -353,7 +367,15 @@ function WebsiteRevision({
           <p>No legacy templates are available.</p>
         )}
       </Panel>
-      {versionedTemplates.length ? <VersionedWebsiteDraftForm scope={scope} websiteId={websiteId} brandVersionId={versionedBrandId} templates={versionedTemplates} onCreated={setRevisionId} /> : null}
+      {versionedTemplates.length ? (
+        <VersionedWebsiteDraftForm
+          scope={scope}
+          websiteId={websiteId}
+          brandVersionId={versionedBrandId}
+          templates={versionedTemplates}
+          onCreated={setRevisionId}
+        />
+      ) : null}
       <WebsitePreview
         key={revisionId}
         scope={scope}

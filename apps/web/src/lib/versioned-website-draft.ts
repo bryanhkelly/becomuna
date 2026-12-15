@@ -43,7 +43,9 @@ export function buildVersionedBrand(values: Readonly<Record<string, unknown>>) {
   for (const foreground of [brand.ink, brand.primary]) {
     const colors = [luminance(foreground), luminance(brand.surface)];
     if ((Math.max(...colors) + 0.05) / (Math.min(...colors) + 0.05) < 4.5) {
-      throw new Error('Text and primary color must contrast with the surface by at least 4.5:1.');
+      throw new Error(
+        'Text and primary color must contrast with the surface by at least 4.5:1.',
+      );
     }
   }
   return brand;
@@ -54,11 +56,14 @@ export function buildVersionedWebsite(
   contract: Record<string, unknown>,
   websiteId: string,
 ) {
-  if (!isVersionedWebsiteTemplate(contract)) throw new Error('Select an installed versioned template.');
+  if (!isVersionedWebsiteTemplate(contract))
+    throw new Error('Select an installed versioned template.');
   const pack = contract['pack'];
-  if (!pack || typeof pack !== 'object' || Array.isArray(pack)) throw new Error('Template contract unavailable.');
+  if (!pack || typeof pack !== 'object' || Array.isArray(pack))
+    throw new Error('Template contract unavailable.');
   const patterns = (pack as Record<string, unknown>)['patterns'];
-  if (!Array.isArray(patterns) || !patterns.includes('home')) throw new Error('Template does not support a home page.');
+  if (!Array.isArray(patterns) || !patterns.includes('home'))
+    throw new Error('Template does not support a home page.');
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(websiteId)) {
     throw new Error('Website reference is invalid.');
   }
@@ -70,28 +75,35 @@ export function buildVersionedWebsite(
   const contact = bounded(values['contact'], 5000, 'Public contact');
   const programText = values['programs'];
   if (typeof programText !== 'string') throw new Error('Invalid program list.');
-  const programs = programText.split('\n').map((item) => item.trim()).filter(Boolean);
-  if (programs.length > 30 || new Set(programs).size !== programs.length) throw new Error('Enter up to 30 unique planned program names.');
-  if (programs.length && !patterns.includes('collection')) throw new Error('Template does not support a program collection.');
+  const programs = programText
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (programs.length > 30 || new Set(programs).size !== programs.length)
+    throw new Error('Enter up to 30 unique planned program names.');
+  if (programs.length && !patterns.includes('collection'))
+    throw new Error('Template does not support a program collection.');
   const content = [
     { id: 'intro', title: headline, body: summary, items: [] },
     { id: 'about', title: 'About', body: about, items: [] },
     { id: 'audience', title: 'Who we serve', body: audience, items: [] },
     { id: 'contact', title: 'Contact', body: contact, items: [] },
   ];
-  const pages = [{
-    id: 'home',
-    slug: '/',
-    parent: null as string | null,
-    title: name,
-    pattern: 'home',
-    sections: [
-      { kind: 'hero', ref: 'intro' },
-      { kind: 'text', ref: 'about' },
-      { kind: 'text', ref: 'audience' },
-      { kind: 'text', ref: 'contact' },
-    ],
-  }];
+  const pages = [
+    {
+      id: 'home',
+      slug: '/',
+      parent: null as string | null,
+      title: name,
+      pattern: 'home',
+      sections: [
+        { kind: 'hero', ref: 'intro' },
+        { kind: 'text', ref: 'about' },
+        { kind: 'text', ref: 'audience' },
+        { kind: 'text', ref: 'contact' },
+      ],
+    },
+  ];
   const navigation = ['home'];
   if (programs.length) {
     const items = programs.map((title) => ({
@@ -111,21 +123,30 @@ export function buildVersionedWebsite(
         id: 'site-' + websiteId.toLowerCase(),
         name,
         home: 'home',
-        pages: [...pages, {
-          id: 'offerings',
-          slug: '/programs',
-          parent: 'home',
-          title: 'Planned programs',
-          pattern: 'collection',
-          sections: [{ kind: 'collection', ref: 'programs' }],
-        }],
+        pages: [
+          ...pages,
+          {
+            id: 'offerings',
+            slug: '/programs',
+            parent: 'home',
+            title: 'Planned programs',
+            pattern: 'collection',
+            sections: [{ kind: 'collection', ref: 'programs' }],
+          },
+        ],
         navigation: [...navigation, 'offerings'],
       },
       content: [...content, programContent],
     };
   }
   return {
-    website: { id: 'site-' + websiteId.toLowerCase(), name, home: 'home', pages, navigation },
+    website: {
+      id: 'site-' + websiteId.toLowerCase(),
+      name,
+      home: 'home',
+      pages,
+      navigation,
+    },
     content,
   };
 }
