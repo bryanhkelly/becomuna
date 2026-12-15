@@ -788,6 +788,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0079-enrollment-lifecycle-readback and recorded its artifact checksum",
       "skippedMessage": "skipped 0079-enrollment-lifecycle-readback; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0080-admission-application-review",
+      "sql": "0080-admission-application-review.sql",
+      "modelSha256": "c236c60c970443bb76edc5cc7bd5e0e8816ca97ae2716f7de14b11f573e12b15",
+      "schemaSha256": "7585e8f078f159d0379be8b72f17fa02caf894d37d3b3e735d3d5f1bf61c10c8",
+      "artifact": "../forward/0080-admission-application-review.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0080-admission-application-review and recorded its artifact checksum",
+      "skippedMessage": "skipped 0080-admission-application-review; recorded checksum matches the forward artifact"
     }
   ]
 }

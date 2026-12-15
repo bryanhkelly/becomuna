@@ -2117,21 +2117,21 @@ export function createLearningService(database: Database) {
             bankId,
             body.idempotencyKey,
           ]);
-          const row = requireMutationResult(
-            (
-              await repository.authorAssessmentItem(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                bankId,
-                itemId,
-                versionId,
-                keyId,
-                kind: body.kind,
-                prompt: body.prompt,
-                maxPoints: body.maxPoints,
-                scoringKey: body.scoringKey,
-              })
-            ).rows,
+          const row = requireMutationRowReceipt(
+            (await repository.authorAssessmentItem(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              bankId,
+              itemId,
+              versionId,
+              keyId,
+              kind: body.kind,
+              prompt: body.prompt,
+              maxPoints: body.maxPoints,
+              scoringKey: body.scoringKey,
+            })).rows,
+            versionId,
+            (item) => item.version_id,
           );
           return {
             itemId: row.item_id,
@@ -2149,14 +2149,14 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireMutationResult(
-            (
-              await repository.publishAssessmentItem(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                versionId,
-              })
-            ).rows,
+          requireMutationRowReceipt(
+            (await repository.publishAssessmentItem(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              versionId,
+            })).rows,
+            versionId,
+            (item) => item.id,
           );
           return { versionId, state: 'published' as const };
         },
@@ -2201,19 +2201,19 @@ export function createLearningService(database: Database) {
             itemVersionId,
             position: index + 1,
           }));
-          const row = requireMutationResult(
-            (
-              await repository.authorAssessmentForm(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                ownerId: body.ownerId,
-                assessmentId,
-                versionId,
-                title: body.title,
-                configuration: body.configuration,
-                items,
-              })
-            ).rows,
+          const row = requireMutationRowReceipt(
+            (await repository.authorAssessmentForm(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              ownerId: body.ownerId,
+              assessmentId,
+              versionId,
+              title: body.title,
+              configuration: body.configuration,
+              items,
+            })).rows,
+            versionId,
+            (item) => item.version_id,
           );
           return {
             assessmentId: row.assessment_id,
@@ -2231,14 +2231,14 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireMutationResult(
-            (
-              await repository.publishAssessmentForm(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                versionId,
-              })
-            ).rows,
+          requireMutationRowReceipt(
+            (await repository.publishAssessmentForm(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              versionId,
+            })).rows,
+            versionId,
+            (item) => item.id,
           );
           return { versionId, state: 'published' as const };
         },

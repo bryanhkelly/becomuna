@@ -718,6 +718,88 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    listAdmissionApplicationReviewItems(
+      credential: string,
+      applicationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.admissionApplicationReviewItems(
+          sql,
+          applicationId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.item_id);
+        return {
+          items: page.items.map((item) => ({
+            itemId: item.item_id,
+            itemKind: item.item_kind,
+            audience: item.audience,
+            body: item.body,
+            state: item.state,
+            createdAt: item.created_at.toISOString(),
+            createdBy: item.created_by,
+            satisfiedAt: item.satisfied_at?.toISOString() ?? null,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    requestAdmissionApplicationInformation(
+      credential: string,
+      applicationId: string,
+      body: { message: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const result = row(
+          await repository.requestAdmissionApplicationInformation(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            applicationId,
+            requestId: idFor(
+              'admission-information-request',
+              body.idempotencyKey,
+              applicationId,
+            ),
+            message: body.message,
+          }),
+        );
+        return {
+          applicationId: result['application_id'],
+          requestId: result['request_id'],
+          state: result['application_state'],
+        };
+      });
+    },
+    recordAdmissionApplicationReviewNote(
+      credential: string,
+      applicationId: string,
+      body: { audience: string; body: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const result = row(
+          await repository.recordAdmissionApplicationReviewNote(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            applicationId,
+            noteId: idFor(
+              'admission-review-note',
+              body.idempotencyKey,
+              applicationId,
+              body.audience,
+            ),
+            audience: body.audience,
+            body: body.body,
+          }),
+        );
+        return {
+          applicationId: result['application_id'],
+          noteId: result['note_id'],
+        };
+      });
+    },
     respondAdmissionOffer(
       credential: string,
       offerId: string,

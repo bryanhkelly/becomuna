@@ -278,6 +278,30 @@ export const programResponses = {
     personId: uuidSchema,
     state: string,
   }),
+  listAdmissionApplicationReviewItems: page(
+    record({
+      itemId: uuidSchema,
+      itemKind: { type: 'string', enum: ['information_request', 'review_note'] },
+      audience: { type: 'string', enum: ['applicant', 'registrar_internal'] },
+      body: string,
+      state: {
+        type: 'string',
+        enum: ['open', 'satisfied', 'cancelled', 'recorded'],
+      },
+      createdAt: string,
+      createdBy: uuidSchema,
+      satisfiedAt: nullable(string),
+    }),
+  ),
+  requestAdmissionApplicationInformation: record({
+    applicationId: uuidSchema,
+    requestId: uuidSchema,
+    state: string,
+  }),
+  recordAdmissionApplicationReviewNote: record({
+    applicationId: uuidSchema,
+    noteId: uuidSchema,
+  }),
   respondAdmissionOffer: record({
     offerId: uuidSchema,
     offerState: string,

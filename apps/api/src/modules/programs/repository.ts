@@ -466,6 +466,75 @@ export function markApplicationUnderReview(
   );
 }
 
+export interface AdmissionReviewItemRow extends QueryResultRow {
+  item_id: string;
+  item_kind: string;
+  audience: string;
+  body: string;
+  state: string;
+  created_at: Date;
+  created_by: string;
+  satisfied_at: Date | null;
+}
+
+export function admissionApplicationReviewItems(
+  sql: Sql,
+  applicationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AdmissionReviewItemRow>(
+    `SELECT item_id, item_kind, audience, body, state,
+            created_at, created_by, satisfied_at
+     FROM becomuna_auth.admission_application_review_readback($1,$2,$3)`,
+    [applicationId, limit, after],
+  );
+}
+
+export function requestAdmissionApplicationInformation(
+  sql: Sql,
+  input: Command & {
+    applicationId: string;
+    requestId: string;
+    message: string;
+  },
+) {
+  return sql.query(
+    `SELECT application_id, request_id, application_state
+     FROM becomuna_auth.request_admission_application_information($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.applicationId,
+      input.requestId,
+      input.message,
+    ],
+  );
+}
+
+export function recordAdmissionApplicationReviewNote(
+  sql: Sql,
+  input: Command & {
+    applicationId: string;
+    noteId: string;
+    audience: string;
+    body: string;
+  },
+) {
+  return sql.query(
+    `SELECT application_id, note_id
+     FROM becomuna_auth.record_admission_application_review_note($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.applicationId,
+      input.noteId,
+      input.audience,
+      input.body,
+    ],
+  );
+}
+
 export function respondAdmissionOffer(
   sql: Sql,
   input: Command & { offerId: string; response: string },

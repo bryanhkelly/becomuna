@@ -1104,7 +1104,7 @@ export function createInstructionService(database: Database) {
             );
           }
           return {
-            presenceId: receipt.id,
+            presenceId: receiptId,
             blockId,
             enrollmentId: body.enrollmentId,
             state: depart ? ('departed' as const) : ('present' as const),

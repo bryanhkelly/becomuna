@@ -315,7 +315,11 @@ export function createSafeguardingIntakeService(database: Database) {
             ],
           );
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState);
+          requireMatchingField(
+            row.state,
+            body.nextState,
+            new ApiError(409, 'conflict', 'The safeguarding case state did not match.'),
+          );
           return { caseId, eventId, state: body.nextState };
         },
       );

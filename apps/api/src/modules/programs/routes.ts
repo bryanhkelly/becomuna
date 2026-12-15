@@ -875,6 +875,142 @@ export function registerProgramsRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/applications/:applicationId/review-items',
+    {
+      schema: {
+        operationId: 'listAdmissionApplicationReviewItems',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listAdmissionApplicationReviewItems,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { applicationId: string };
+      return service.listAdmissionApplicationReviewItems(
+        credential(request.headers.authorization),
+        params.applicationId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/applications/:applicationId/information-requests',
+    {
+      schema: {
+        operationId: 'requestAdmissionApplicationInformation',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['message', 'idempotencyKey'],
+          properties: {
+            message: text,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: programResponses.requestAdmissionApplicationInformation,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to request admission application information.',
+        );
+      }
+      const params = request.params as { applicationId: string };
+      return service.requestAdmissionApplicationInformation(
+        credential(request.headers.authorization),
+        params.applicationId,
+        request.body as { message: string; idempotencyKey: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/applications/:applicationId/review-notes',
+    {
+      schema: {
+        operationId: 'recordAdmissionApplicationReviewNote',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['audience', 'body', 'idempotencyKey'],
+          properties: {
+            audience: {
+              type: 'string',
+              enum: ['applicant', 'registrar_internal'],
+            },
+            body: text,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: programResponses.recordAdmissionApplicationReviewNote,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to record admission review notes.',
+        );
+      }
+      const params = request.params as { applicationId: string };
+      return service.recordAdmissionApplicationReviewNote(
+        credential(request.headers.authorization),
+        params.applicationId,
+        request.body as {
+          audience: string;
+          body: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
   app.post(
     '/api/v1/admission-offers/:offerId/responses',
     {

@@ -4656,6 +4656,117 @@
         }
       ]
     },
+    "admission_application_review_items": {
+      "domain": "03 LMS and participation",
+      "meaning": "Admission review requests and notes scoped by audience",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "applications.id"
+        },
+        {
+          "name": "item_kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "information_request",
+            "review_note"
+          ]
+        },
+        {
+          "name": "audience",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "applicant",
+            "registrar_internal"
+          ]
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "satisfied",
+            "cancelled",
+            "recorded"
+          ]
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "satisfied_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Information requests are applicant-visible; registrar-internal notes never appear to applicants."
+      ],
+      "index_candidates": [
+        "application_id",
+        "created_by"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "admission_application_review_items_kind_allowed",
+          "kind": "check",
+          "expression": "item_kind IN ('information_request', 'review_note')"
+        },
+        {
+          "name": "admission_application_review_items_audience_allowed",
+          "kind": "check",
+          "expression": "audience IN ('applicant', 'registrar_internal')"
+        },
+        {
+          "name": "admission_application_review_items_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'satisfied', 'cancelled', 'recorded')"
+        },
+        {
+          "name": "admission_application_review_items_body_len",
+          "kind": "check",
+          "expression": "char_length(body) BETWEEN 1 AND 4000"
+        },
+        {
+          "name": "admission_application_review_items_kind_audience",
+          "kind": "check",
+          "expression": "(item_kind = 'information_request' AND audience = 'applicant') OR (item_kind = 'review_note' AND audience IN ('applicant', 'registrar_internal'))"
+        },
+        {
+          "name": "admission_application_review_items_kind_state",
+          "kind": "check",
+          "expression": "(item_kind = 'information_request' AND state IN ('open', 'satisfied', 'cancelled')) OR (item_kind = 'review_note' AND state = 'recorded')"
+        }
+      ]
+    },
     "enrollments": {
       "domain": "03 LMS and participation",
       "meaning": "Common credit or noncredit deployment participation",
@@ -39393,6 +39504,7 @@
     "applications": "core",
     "admission_decisions": "core",
     "admission_offers": "core",
+    "admission_application_review_items": "core",
     "enrollments": "core",
     "classes": "core",
     "class_curriculum_adoptions": "core",

@@ -144,7 +144,11 @@ export function requireMutationRowReceipt<T>(
   failure?: ApiError,
 ): T {
   const row = requireMutationResult(rows);
-  requireMutationReceipt(idOf(row), expectedId, { failure });
+  requireMutationReceipt(
+    idOf(row),
+    expectedId,
+    failure === undefined ? {} : { failure },
+  );
   return row;
 }
 

@@ -149,7 +149,11 @@ export function createStudentSupportLifecycleService(database: Database) {
             supportPlanId: body.supportPlanId ?? null,
           });
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState);
+          requireMatchingField(
+            row.state,
+            body.nextState,
+            new ApiError(409, 'conflict', 'The support referral state did not match.'),
+          );
           return { referralId, eventId, state: row.state };
         },
       );
@@ -251,7 +255,11 @@ export function createStudentSupportLifecycleService(database: Database) {
             nextState: body.nextState,
           });
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState);
+          requireMatchingField(
+            row.state,
+            body.nextState,
+            new ApiError(409, 'conflict', 'The support action state did not match.'),
+          );
           return { actionId, eventId, state: row.state };
         },
       );
@@ -283,7 +291,11 @@ export function createStudentSupportLifecycleService(database: Database) {
             nextState: body.nextState,
           });
           const row = requireMutationResult(result.rows);
-          requireMatchingField(row.state, body.nextState);
+          requireMatchingField(
+            row.state,
+            body.nextState,
+            new ApiError(409, 'conflict', 'The support plan state did not match.'),
+          );
           return { supportPlanId: planId, eventId, state: row.state };
         },
       );
