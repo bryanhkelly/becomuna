@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0081-learning-requirements-lifecycle'
       AND model_sha256='c236c60c970443bb76edc5cc7bd5e0e8816ca97ae2716f7de14b11f573e12b15'
-      AND schema_sha256='ea8c89fe0e82f6b7a37068b1b945d1d7c72f87a861d6cb17f73cc57aee018e08'
+      AND schema_sha256='1d4eb6ae77791c4375fa11c194e7ae4adb4f4ae3a42643cfea913a037eab3573'
   ) THEN
     RAISE EXCEPTION '0082-admission-offer-conditions requires the frozen 0081-learning-requirements-lifecycle ledger row';
   END IF;

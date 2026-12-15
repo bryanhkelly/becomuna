@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0085-learner-outcome-and-admission-cancel'
       AND model_sha256='525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9'
-      AND schema_sha256='f47cbe9fc456a050507b26d19541131450bcd49feeb9148bd5b81d6e5a4b18b0'
+      AND schema_sha256='24d74c09fe67cc5e8de7559c0b629fb00057261d0f628d249739200ca96ca8dc'
   ) THEN
     RAISE EXCEPTION '0086-classroom-presentation-pairing requires the frozen 0085-learner-outcome-and-admission-cancel ledger row';
   END IF;

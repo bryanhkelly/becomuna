@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0080-admission-application-review'
       AND model_sha256='c236c60c970443bb76edc5cc7bd5e0e8816ca97ae2716f7de14b11f573e12b15'
-      AND schema_sha256='7585e8f078f159d0379be8b72f17fa02caf894d37d3b3e735d3d5f1bf61c10c8'
+      AND schema_sha256='04eafd89f0835eb7ce857d39c0919a073e8db76040c3364303ba02687c17ef12'
   ) THEN
     RAISE EXCEPTION '0081-classroom-learner-poll-aggregates requires the frozen 0080-admission-application-review ledger row';
   END IF;
