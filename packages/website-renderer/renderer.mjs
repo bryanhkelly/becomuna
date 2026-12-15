@@ -212,68 +212,78 @@ function resolveMedia(content, options) {
 }
 
 export function renderPage(definition, pageId, options = {}) {
+  return renderDocument(definition, pageId, options, false);
+}
+
+/** Self-contained preview/public readback inside an isolated document. */
+export function renderEmbeddedSite(definition, options = {}) {
+  return renderDocument(definition, undefined, options, true);
+}
+
+function renderDocument(definition, pageId, options, embedded) {
   const coverage = validate(definition);
   if (coverage.unusedContent.length) throw new Error('Unplaced content');
   const { website, pack, brand, content } = definition;
   const media = resolveMedia(content, options);
   const pages = new Map(website.pages.map((p) => [p.id, p]));
   const records = new Map(content.map((c) => [c.id, c]));
-  const page = pages.get(pageId);
+  const page = pages.get(embedded ? website.home : pageId);
   if (!page) throw new Error('Unknown page');
   const link = (id, label) =>
     '<a href="' +
-    escape(pages.get(id).slug) +
+    escape(embedded ? 'about:srcdoc#site-page-' + id : pages.get(id).slug) +
     '"' +
-    (id === pageId ? ' aria-current="page"' : '') +
+    (!embedded && id === pageId ? ' aria-current="page"' : '') +
     '>' +
     escape(label) +
     '</a>';
-  const sections = page.sections
-    .map((section) => {
-      const record = records.get(section.ref);
-      const heading =
-        '<h2>' +
-        escape(record.title) +
-        '</h2><p>' +
-        escape(record.body) +
-        '</p>' +
-        (record.media ?? [])
-          .map(
-            (reference) =>
-              '<figure><img src="' +
-              escape(media.get(mediaKey(reference))) +
-              '" alt="' +
-              escape(reference.alt) +
-              '" referrerpolicy="no-referrer" loading="lazy" decoding="async"></figure>',
-          )
-          .join('');
-      if (section.kind !== 'collection')
+  const renderSections = (entry) =>
+    entry.sections
+      .map((section) => {
+        const record = records.get(section.ref);
+        const heading =
+          '<h2>' +
+          escape(record.title) +
+          '</h2><p>' +
+          escape(record.body) +
+          '</p>' +
+          (record.media ?? [])
+            .map(
+              (reference) =>
+                '<figure><img src="' +
+                escape(media.get(mediaKey(reference))) +
+                '" alt="' +
+                escape(reference.alt) +
+                '" referrerpolicy="no-referrer" loading="lazy" decoding="async"></figure>',
+            )
+            .join('');
+        if (section.kind !== 'collection')
+          return (
+            '<section class="' + section.kind + '">' + heading + '</section>'
+          );
         return (
-          '<section class="' + section.kind + '">' + heading + '</section>'
+          '<section>' +
+          heading +
+          (record.items.length
+            ? '<ul class="collection">' +
+              record.items
+                .map(
+                  (item) =>
+                    '<li><h3>' +
+                    (item.page === null
+                      ? escape(item.title)
+                      : link(item.page, item.title)) +
+                    '</h3><p>' +
+                    escape(item.body) +
+                    '</p></li>',
+                )
+                .join('') +
+              '</ul>'
+            : '<p>No items available.</p>') +
+          '</section>'
         );
-      return (
-        '<section>' +
-        heading +
-        (record.items.length
-          ? '<ul class="collection">' +
-            record.items
-              .map(
-                (item) =>
-                  '<li><h3>' +
-                  (item.page === null
-                    ? escape(item.title)
-                    : link(item.page, item.title)) +
-                  '</h3><p>' +
-                  escape(item.body) +
-                  '</p></li>',
-              )
-              .join('') +
-            '</ul>'
-          : '<p>No items available.</p>') +
-        '</section>'
-      );
-    })
-    .join('');
+      })
+      .join('');
   const css =
     ':root{color:' +
     brand.ink +
@@ -294,19 +304,43 @@ export function renderPage(definition, pageId, options = {}) {
       ? 'repeat(auto-fit,minmax(min(100%,15rem),1fr))'
       : '1fr') +
     '}.collection li{border:1px solid currentColor;padding:1rem}.skip{position:absolute;left:1rem;top:-10rem}.skip:focus{top:1rem;background:white;color:black;padding:1rem}';
+  const embeddedCss = embedded
+    ? 'main>article{display:none}main>article:target{display:block}main:not(:has(article:target))>article[data-home]{display:block}'
+    : '';
+  const body = embedded
+    ? website.pages
+        .map(
+          (entry) =>
+            '<article id="site-page-' +
+            escape(entry.id) +
+            '"' +
+            (entry.id === website.home ? ' data-home' : '') +
+            '><h1>' +
+            escape(entry.title) +
+            '</h1>' +
+            renderSections(entry) +
+            '</article>',
+        )
+        .join('')
+    : '<h1>' + escape(page.title) + '</h1>' + renderSections(page);
   return (
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    (embedded
+      ? '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; img-src https:; base-uri &apos;none&apos;; form-action &apos;none&apos;">'
+      : '') +
+    '<title>' +
     escape(page.title + ' | ' + website.name) +
     '</title><style>' +
     css +
-    '</style></head><body><a class="skip" href="#main">Skip to content</a><header><strong>' +
+    embeddedCss +
+    '</style></head><body><a class="skip" href="' +
+    (embedded ? 'about:srcdoc#main' : '#main') +
+    '">Skip to content</a><header><strong>' +
     link(website.home, website.name) +
     '</strong><nav aria-label="Main navigation">' +
     website.navigation.map((id) => link(id, pages.get(id).title)).join('') +
-    '</nav></header><main id="main"><h1>' +
-    escape(page.title) +
-    '</h1>' +
-    sections +
+    '</nav></header><main id="main" tabindex="-1">' +
+    body +
     '</main><footer>' +
     escape(website.name) +
     '</footer></body></html>\n'

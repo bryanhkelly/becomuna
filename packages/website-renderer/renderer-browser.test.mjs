@@ -8,6 +8,7 @@ import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 import { chromium } from 'playwright';
+import { renderEmbeddedSite } from './renderer.mjs';
 
 const build = fileURLToPath(new URL('./build.mjs', import.meta.url));
 const { packs, fixtures } = JSON.parse(
@@ -121,5 +122,64 @@ test('exported public pages render and navigate across packs, sites and widths',
     await browser?.close();
     if (server) await new Promise((resolve) => server.close(resolve));
     rmSync(output, { recursive: true, force: true });
+  }
+});
+
+test('sandboxed generated website supports real same-document navigation', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 900 },
+    });
+    const requests = [];
+    page.on('request', (request) => requests.push(request.url()));
+    for (const fixture of fixtures) {
+      for (const pack of packs) {
+        await page.setContent(
+          '<iframe title="Institution website" sandbox=""></iframe>',
+        );
+        const frame = page.locator('iframe');
+        await frame.evaluate(
+          (element, html) => {
+            element.srcdoc = html;
+          },
+          renderEmbeddedSite({ ...fixture, pack }),
+        );
+        const content = page.frameLocator('iframe');
+        const home = fixture.website.pages.find(
+          (item) => item.id === fixture.website.home,
+        );
+        const other = fixture.website.pages.find(
+          (item) => item.id !== fixture.website.home,
+        );
+        await content
+          .getByRole('heading', { name: home.title, level: 1, exact: true })
+          .waitFor();
+        await content
+          .locator('nav')
+          .getByRole('link', { name: other.title, exact: true })
+          .click();
+        await content
+          .getByRole('heading', { name: other.title, level: 1, exact: true })
+          .waitFor();
+        assert.equal(
+          await content.getByRole('heading', { level: 1 }).count(),
+          1,
+        );
+        await content
+          .locator('nav')
+          .getByRole('link', { name: home.title, exact: true })
+          .click();
+        await content
+          .getByRole('heading', { name: home.title, level: 1, exact: true })
+          .waitFor();
+      }
+    }
+    assert.deepEqual(
+      requests.filter((url) => /^https?:/.test(url)),
+      [],
+    );
+  } finally {
+    await browser.close();
   }
 });
