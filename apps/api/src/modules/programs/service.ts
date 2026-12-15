@@ -1,8 +1,8 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
   requireOperationWorkspace,
   withCommandAttributionBoundary,
+  withAttributedPrincipal,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -425,12 +425,11 @@ export function createProgramsService(database: Database) {
       });
     },
     admissionApplication(credential: string, applicationId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.admissionApplicationDetail(
             sql,
             applicationId,
@@ -446,12 +445,11 @@ export function createProgramsService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.admissionApplications(
             sql,
             deploymentId,
@@ -473,12 +471,11 @@ export function createProgramsService(database: Database) {
       query: { deploymentId?: string; limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperationWorkspace(principal, operationId);
           if (!principal.workspace.capabilities.includes('write_enrollment')) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');

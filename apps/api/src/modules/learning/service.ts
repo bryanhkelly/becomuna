@@ -3,7 +3,6 @@ import {
   type Principal,
   classInWorkspace,
   requireAttributedWorkspace,
-  requireCommandAttribution,
   requireTeacherWorkspace,
   requireWorkspaceSelection,
   withAttributedPrincipal,
@@ -914,12 +913,11 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           const result = await repository.teacherPeriodCheckpoints(
             sql,
@@ -949,12 +947,11 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           const result = await repository.teacherPeriodPreview(
             sql,
@@ -998,12 +995,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           if (
             new Set(body.rows.map((row) => row.enrollmentId)).size !==
@@ -1172,12 +1168,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           const assignmentId = deterministicId([
             'assignment',
@@ -1234,12 +1229,11 @@ export function createLearningService(database: Database) {
         dueAt?: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const context = requireVisibleResult(
             (await repository.assignmentContext(sql, assignmentId)).rows,
           );
@@ -1285,12 +1279,11 @@ export function createLearningService(database: Database) {
           { fields: { maxPoints: ['must be a decimal string'] } },
         );
       }
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const context = requireVisibleResult(
             (await repository.assignmentContext(sql, assignmentId)).rows,
           );
@@ -1440,12 +1433,11 @@ export function createLearningService(database: Database) {
       lessonId: string,
       body: { expectedRevision: number; body: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const noteId = deterministicId([
             'lesson-note',
             principal.actorPersonId,
@@ -1478,12 +1470,11 @@ export function createLearningService(database: Database) {
       activityId: string,
       body: { idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const completionId = deterministicId([
             'activity-completion',
             principal.actorPersonId,
@@ -1550,12 +1541,11 @@ export function createLearningService(database: Database) {
         uploadIds?: string[];
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const recipient = await findRecipient(sql, assignmentId);
           if (!recipient) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -1702,12 +1692,11 @@ export function createLearningService(database: Database) {
     },
 
     async release(credential: string, revisionId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await repository.release(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1723,12 +1712,11 @@ export function createLearningService(database: Database) {
       enrollmentId: string,
       body: { clientId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const studyId = deterministicId([
             'learner-study',
             principal.actorPersonId,
@@ -1759,12 +1747,11 @@ export function createLearningService(database: Database) {
         payload: Record<string, unknown>;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const eventId = deterministicId([
             'learner-study-event',
             principal.actorPersonId,
@@ -1788,12 +1775,11 @@ export function createLearningService(database: Database) {
     },
 
     endStudy(credential: string, studyId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.endStudy(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1811,12 +1797,11 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.assessmentItems(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1890,12 +1875,11 @@ export function createLearningService(database: Database) {
           { fields: { points: ['must be a decimal string'] } },
         );
       }
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const scoreId = deterministicId([
             'assessment-item-score',
             principal.actorPersonId,
@@ -1930,12 +1914,11 @@ export function createLearningService(database: Database) {
       attemptId: string,
       body: { expectedRevision: number; idempotencyKey: string },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const resultId = deterministicId([
             'assessment-result',
             principal.actorPersonId,
@@ -1976,12 +1959,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const reviewId = deterministicId([
             'assessment-review',
             principal.actorPersonId,
@@ -2021,12 +2003,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const context = (
             await repository.assessmentResultContext(sql, resultId)
           ).rows[0];
@@ -2097,12 +2078,11 @@ export function createLearningService(database: Database) {
           { fields: { maxPoints: ['must be a decimal string'] } },
         );
       }
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const itemId = deterministicId([
             'assessment-item',
             principal.actorPersonId,
@@ -2147,12 +2127,11 @@ export function createLearningService(database: Database) {
     },
 
     publishAssessmentItem(credential: string, versionId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireMutationRowReceipt(
             (await repository.publishAssessmentItem(sql, {
               sessionId: principal.sessionId,
@@ -2177,12 +2156,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const assessmentId = deterministicId([
             'assessment',
             principal.actorPersonId,
@@ -2229,12 +2207,11 @@ export function createLearningService(database: Database) {
     },
 
     publishAssessmentForm(credential: string, versionId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireMutationRowReceipt(
             (await repository.publishAssessmentForm(sql, {
               sessionId: principal.sessionId,
@@ -2262,12 +2239,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           await requireTeacherWorkspace(sql, principal, classId);
           const administrationId = deterministicId([
             'assessment-administration',
@@ -2303,12 +2279,11 @@ export function createLearningService(database: Database) {
     },
 
     openAssessmentAdministration(credential: string, administrationId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const context = requireVisibleResult(
             (
               await repository.assessmentAdministrationContext(
@@ -2343,12 +2318,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const context = requireVisibleResult(
             (
               await repository.assessmentAdministrationContext(
@@ -2400,12 +2374,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const context = (
             await repository.assessmentAdministrationContext(
               sql,
@@ -2455,12 +2428,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const attemptId = deterministicId([
             'fixed-assessment',
             principal.actorPersonId,
@@ -2495,12 +2467,11 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const responseId = deterministicId([
             'assessment-response',
             principal.actorPersonId,
@@ -2531,12 +2502,11 @@ export function createLearningService(database: Database) {
     },
 
     submitAssessment(credential: string, attemptId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const result = await repository.submitFixedAssessment(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,

@@ -1,6 +1,6 @@
 import {
-  requireCommandAttribution,
   requireOperationWorkspace as requireOperation,
+  withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
@@ -58,12 +58,11 @@ export interface PlanTransitionInput {
 export function createStudentSupportLifecycleService(database: Database) {
   return {
     submitReferral(credential: string, body: SubmitReferralInput) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const referralId = commandId(
             principal.actorPersonId,
@@ -89,12 +88,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           const rows = await repository.mySupportReferrals(
             sql,
@@ -126,12 +124,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       referralId: string,
       body: ReferralTransitionInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const eventId = commandId(
             principal.actorPersonId,
@@ -163,12 +160,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       planId: string,
       body: CreateActionInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const actionId = commandId(
             principal.actorPersonId,
@@ -195,12 +191,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
       const { limit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           const rows = await repository.mySupportActions(
             sql,
@@ -232,12 +227,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       actionId: string,
       body: ActionTransitionInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const eventId = commandId(
             principal.actorPersonId,
@@ -269,12 +263,11 @@ export function createStudentSupportLifecycleService(database: Database) {
       planId: string,
       body: PlanTransitionInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           const eventId = commandId(
             principal.actorPersonId,

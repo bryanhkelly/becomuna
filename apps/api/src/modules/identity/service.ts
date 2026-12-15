@@ -22,7 +22,7 @@ import {
 } from '../../foundation/native-access.js';
 import {
   projectWorkspace,
-  requireCommandAttribution,
+  withAttributedPrincipal,
   withPrincipal,
   type OrganizationChoice,
   type Principal,
@@ -408,12 +408,11 @@ export function createIdentityService(
     },
 
     professionalProfile(credential) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const row = (await repository.readProfessionalProfile(sql, principal))
             .rows[0];
           return {
@@ -433,12 +432,11 @@ export function createIdentityService(
     },
 
     saveProfessionalProfile(credential, input) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const id = deterministicId([
             'professional-profile-version',
             principal.actorPersonId,
@@ -459,12 +457,11 @@ export function createIdentityService(
     },
 
     grantProfessionalProfilePublication(credential, input) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           if (input.accepted !== true) {
             throw new ApiError(
               422,
@@ -496,12 +493,11 @@ export function createIdentityService(
       consentId,
       idempotencyKey,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const id = deterministicId([
             'professional-profile-withdrawal',
             principal.actorPersonId,
@@ -526,12 +522,11 @@ export function createIdentityService(
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const rows = await repository.listGuardianAuthorities(
             sql,
             fetchLimit,
@@ -556,12 +551,11 @@ export function createIdentityService(
     },
 
     async revokeGuardian(credential: string, authorityId: string) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const revoked = await repository.revokeGuardianAuthority(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,

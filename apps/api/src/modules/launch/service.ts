@@ -4,6 +4,7 @@ import {
   requireResourceInWorkspace,
   requireWorkspaceSelection,
   withOrganizationCommand,
+  withAttributedPrincipal,
   withOrganizationLevelPrincipal,
   withPrincipal,
   type Principal,
@@ -258,12 +259,11 @@ export function createLaunchService(
       organizationId: string,
       body: RequirementInput,
     ) {
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           requireWorkspaceSelection(principal);
           if (
             principal.workspace.state !== 'resolved' ||
