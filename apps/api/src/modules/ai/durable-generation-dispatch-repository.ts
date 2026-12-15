@@ -1,4 +1,9 @@
 import type { Database } from '../../foundation/database.js';
+import {
+  requireWorkerMatch,
+  requireWorkerRow,
+  requireWorkerTrue,
+} from '../../foundation/errors.js';
 import type {
   DurableGenerationClaim,
   DurableGenerationDispatchStore,
@@ -200,9 +205,11 @@ export function createDurableGenerationDispatchRepository(options: {
               JSON.stringify(input.dependencies),
             ],
           );
-          if (result.rows[0]?.run_id !== input.runId) {
-            throw new Error('Durable generation admission was not recorded');
-          }
+          requireWorkerMatch(
+            result.rows[0]?.run_id,
+            input.runId,
+            'Durable generation admission was not recorded',
+          );
           return { runId: input.runId, executionId: input.executionId };
         },
       );
@@ -283,8 +290,10 @@ export function createDurableGenerationDispatchRepository(options: {
             receipt.artifactDigest,
           ],
         );
-        const row = result.rows[0];
-        if (!row) throw new Error('Generation receipt was not recorded');
+        const row = requireWorkerRow(
+          result.rows,
+          'Generation receipt was not recorded',
+        );
         return {
           ...claim,
           runRevision: safeInteger(row.run_revision, 1),
@@ -323,12 +332,11 @@ export function createDurableGenerationDispatchRepository(options: {
             receipt.validationDigest,
           ],
         );
-        if (
-          safeInteger(result.rows[0]?.revision ?? -1, 1) !==
-          claim.runRevision + 1
-        ) {
-          throw new Error('Generation acceptance was not recorded');
-        }
+        requireWorkerTrue(
+          safeInteger(result.rows[0]?.revision ?? -1, 1) ===
+            claim.runRevision + 1,
+          'Generation acceptance was not recorded',
+        );
       });
     },
   };

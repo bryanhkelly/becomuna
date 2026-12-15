@@ -1,8 +1,7 @@
 import type { Database, Sql } from '../../foundation/database.js';
 import {
-  requireOrganizationCommand,
-  withPrincipal,
   type Principal,
+  withOrganizationLevelPrincipal,
 } from '../../foundation/context.js';
 import {
   requireMutationResult,
@@ -291,23 +290,19 @@ function projectSupplierPayable(row: repository.SupplierPayableRow) {
 }
 
 export function createCurriculumCommerceService(database: Database) {
-  function inOrganization<T>(
+  const inOrganization = <T>(
     credential: string,
     organizationId: string,
     readOnly: boolean,
     work: (sql: Sql, principal: Principal) => Promise<T>,
-  ): Promise<T> {
-    return withPrincipal(
+  ) =>
+    withOrganizationLevelPrincipal(
       database,
       credential,
-      readOnly,
-      async (sql, principal) => {
-        requireOrganizationCommand(principal, organizationId);
-        return work(sql, principal);
-      },
       organizationId,
+      readOnly,
+      work,
     );
-  }
 
   return {
     listCurriculumPurchases(

@@ -242,6 +242,34 @@ export function requireMutationResult<T>(rows: T[], failure?: ApiError): T {
   return row;
 }
 
+/** Infrastructure receipts use Error so worker callers stay outside HTTP error mapping. */
+export function requireWorkerRow<T>(rows: readonly T[], message: string): T {
+  const row = rows[0];
+  if (!row) {
+    throw new Error(message);
+  }
+  return row;
+}
+
+export function requireWorkerMatch(
+  actual: string | undefined,
+  expected: string,
+  message: string,
+): void {
+  if (actual?.toLowerCase() !== expected.toLowerCase()) {
+    throw new Error(message);
+  }
+}
+
+export function requireWorkerTrue(
+  value: boolean | null | undefined,
+  message: string,
+): void {
+  if (value !== true) {
+    throw new Error(message);
+  }
+}
+
 /** Require an optional value resolved from a collection or lookup. */
 export function requireFound<T>(value: T | undefined, failure?: ApiError): T {
   if (value === undefined) {

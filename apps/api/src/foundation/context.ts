@@ -597,6 +597,28 @@ export function requireOrganizationCommand(
   };
 }
 
+/** Organization-wide work that still needs the full principal projection. */
+export function withOrganizationLevelPrincipal<T>(
+  database: Database,
+  credential: string,
+  organizationId: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) => {
+      requireOrganizationCommand(principal, organizationId);
+      return work(sql, principal);
+    },
+    organizationId,
+    isolation,
+  );
+}
+
 /** Organization-wide reads and commands with attribution enforced up front. */
 export function withOrganizationCommand<T>(
   database: Database,

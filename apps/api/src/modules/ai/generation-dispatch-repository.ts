@@ -1,4 +1,5 @@
 import type { Database } from '../../foundation/database.js';
+import { requireWorkerTrue } from '../../foundation/errors.js';
 import type {
   GenerationDispatchStore,
   GenerationReceipt,
@@ -77,8 +78,9 @@ async function record(
         receipt?.artifactDigest ?? null,
       ],
     );
-    if (result.rows[0]?.recorded !== true) {
-      throw new Error('Generation receipt not recorded');
-    }
+    requireWorkerTrue(
+      result.rows[0]?.recorded,
+      'Generation receipt not recorded',
+    );
   });
 }

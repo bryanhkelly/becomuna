@@ -1,3 +1,7 @@
+import {
+  requireWorkerMatch,
+  requireWorkerTrue,
+} from '../../foundation/errors.js';
 import type { GenerationExecution } from './generation-execution.js';
 
 /** Durable implementation must claim and commit before returning a receipt.
@@ -43,14 +47,25 @@ export async function dispatchGeneration(
   const snapshot = Object.freeze({ ...claim });
   try {
     const receipt = await invoke(snapshot);
-    if (
-      receipt.operationKey !== snapshot.operationKey ||
-      receipt.requestDigest !== snapshot.requestDigest ||
-      receipt.configurationRevision !== snapshot.configurationRevision ||
-      !/^[a-f0-9]{64}$/.test(receipt.artifactDigest)
-    ) {
-      throw new Error('Generation receipt mismatch');
-    }
+    requireWorkerMatch(
+      receipt.operationKey,
+      snapshot.operationKey,
+      'Generation receipt mismatch',
+    );
+    requireWorkerMatch(
+      receipt.requestDigest,
+      snapshot.requestDigest,
+      'Generation receipt mismatch',
+    );
+    requireWorkerMatch(
+      receipt.configurationRevision,
+      snapshot.configurationRevision,
+      'Generation receipt mismatch',
+    );
+    requireWorkerTrue(
+      /^[a-f0-9]{64}$/.test(receipt.artifactDigest),
+      'Generation receipt mismatch',
+    );
     await store.recordReceipt(snapshot, receipt);
     return receipt;
   } catch {
