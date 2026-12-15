@@ -7,10 +7,12 @@ import {
 import type { Database } from '../../foundation/database.js';
 import {
   ApiError,
+  requireMatchingField,
   requireMutationReceipt,
+  requireMutationResult,
   requireVisibleResult,
 } from '../../foundation/errors.js';
-import { decodeCursor, limitOf, pageOf } from '../../foundation/http.js';
+import { pageOf, pageInput } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 
 export interface ObservationInput {
@@ -206,15 +208,15 @@ export function createSafeguardingIntakeService(database: Database) {
         true,
         async (sql, principal) => {
           requireCareOperation(principal, query.operationId, selectedSiteId);
-          const limit = limitOf(query.limit);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await sql.query<IntakeRow>(
             `SELECT * FROM becomuna_auth.safeguarding_intake_queue($1,$2,$3,$4,$5)`,
             [
               principal.sessionId,
               principal.digest,
               query.operationId,
-              limit + 1,
-              query.cursor ? decodeCursor(query.cursor) : null,
+              fetchLimit,
+              after,
             ],
           );
           return page(result.rows, limit);
@@ -266,7 +268,7 @@ export function createSafeguardingIntakeService(database: Database) {
         true,
         async (sql, principal) => {
           requireCareOperation(principal, query.operationId, selectedSiteId);
-          const limit = limitOf(query.limit);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await sql.query<IntakeRow>(
             `SELECT * FROM becomuna_auth.safeguarding_case_intake($1,$2,$3,$4,$5,$6)`,
             [
@@ -274,8 +276,8 @@ export function createSafeguardingIntakeService(database: Database) {
               principal.digest,
               query.operationId,
               caseId,
-              limit + 1,
-              query.cursor ? decodeCursor(query.cursor) : null,
+              fetchLimit,
+              after,
             ],
           );
           return page(result.rows, limit);
@@ -312,13 +314,8 @@ export function createSafeguardingIntakeService(database: Database) {
               body.reason,
             ],
           );
-          if (result.rows[0]?.state !== body.nextState) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows);
+          requireMatchingField(row.state, body.nextState);
           return { caseId, eventId, state: body.nextState };
         },
       );

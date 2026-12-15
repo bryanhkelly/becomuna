@@ -9,12 +9,7 @@ import {
   ApiError,
   requireVisibleResult as one,
 } from '../../foundation/errors.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-} from '../../foundation/http.js';
+import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 export function requirePersonalParticipation(
@@ -95,8 +90,7 @@ export function createWorkspaceService(database: Database) {
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -105,7 +99,7 @@ export function createWorkspaceService(database: Database) {
           requirePersonalParticipation(principal);
           const rows = await repository.personalClassParticipation(
             sql,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(
@@ -136,15 +130,14 @@ export function createWorkspaceService(database: Database) {
       credential: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
           requirePersonalParticipation(principal);
-          const rows = await repository.personalEvents(sql, limit + 1, after);
+          const rows = await repository.personalEvents(sql, fetchLimit, after);
           const page = pageOf(rows.rows, limit, (row) => row.registration_id);
           return {
             items: page.items.map((row) => ({
@@ -176,8 +169,7 @@ export function createWorkspaceService(database: Database) {
       },
     ) {
       validatePersonalCalendarRange(query.startsAt, query.endsAt);
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -188,7 +180,7 @@ export function createWorkspaceService(database: Database) {
             sql,
             query.startsAt,
             query.endsAt,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.event_id);

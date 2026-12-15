@@ -5,25 +5,25 @@ import {
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMatchingField,
+  requireMutationRowReceipt,
+} from '../../foundation/errors.js';
 import { instant } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
-function requireReceipt<T>(
+function surveyReceipt<T>(
   result: { rows: T[] },
   expectedId: string,
   idOf: (row: T) => string,
   name: string,
 ): T {
-  const row = result.rows[0];
-  if (!row || idOf(row) !== expectedId) {
-    throw new ApiError(
-      503,
-      'unavailable',
-      `The ${name} could not be verified.`,
-    );
-  }
-  return row;
+  return requireMutationRowReceipt(result.rows, expectedId, idOf, new ApiError(
+    503,
+    'unavailable',
+    `The ${name} could not be verified.`,
+  ));
 }
 
 function authenticatedOrganizationCommand<T>(
@@ -61,19 +61,21 @@ export function createSurveyService(database: Database) {
         owner,
         async (sql) => {
           const result = await repository.createDraft(sql, { owner, ...body });
-          const row = requireReceipt(
+          const row = surveyReceipt(
             result,
             body.surveyId,
             (item) => item.survey_id,
             'survey draft',
           );
-          if (row.version_id !== body.versionId) {
-            throw new ApiError(
+          requireMatchingField(
+            row.version_id,
+            body.versionId,
+            new ApiError(
               503,
               'unavailable',
               'The survey version could not be verified.',
-            );
-          }
+            ),
+          );
           return {
             surveyId: row.survey_id,
             versionId: row.version_id,
@@ -107,7 +109,7 @@ export function createSurveyService(database: Database) {
             questionId: body.id,
             ...body,
           });
-          const row = requireReceipt(
+          const row = surveyReceipt(
             result,
             body.id,
             (item) => item.question_id,
@@ -139,7 +141,7 @@ export function createSurveyService(database: Database) {
             branchId: body.id,
             ...body,
           });
-          const row = requireReceipt(
+          const row = surveyReceipt(
             result,
             body.id,
             (item) => item.branch_id,
@@ -156,7 +158,7 @@ export function createSurveyService(database: Database) {
         owner,
         async (sql) => {
           const result = await repository.publish(sql, owner, versionId);
-          const row = requireReceipt(
+          const row = surveyReceipt(
             result,
             versionId,
             (item) => item.version_id,
@@ -200,7 +202,7 @@ export function createSurveyService(database: Database) {
             campaignId: body.id,
             ...body,
           });
-          const row = requireReceipt(
+          const row = surveyReceipt(
             result,
             body.id,
             (item) => item.campaign_id,
@@ -217,7 +219,7 @@ export function createSurveyService(database: Database) {
         owner,
         async (sql) => {
           const result = await repository.openCampaign(sql, owner, campaignId);
-          const row = requireReceipt(
+          const row = surveyReceipt(
             result,
             campaignId,
             (item) => item.campaign_id,
@@ -260,7 +262,7 @@ export function createSurveyService(database: Database) {
             expiresAt: body.expiresAt,
             tokenDigest,
           });
-          const row = requireReceipt(
+          const row = surveyReceipt(
             result,
             body.id,
             (item) => item.invitation_id,
@@ -298,19 +300,21 @@ export function createSurveyService(database: Database) {
             answers: body.answers,
             confidentialConsentId: body.confidentialConsentId,
           });
-          const row = requireReceipt(
+          const row = surveyReceipt(
             result,
             body.id,
             (item) => item.response_id,
             'survey response',
           );
-          if (row.receipt_key !== body.receiptKey) {
-            throw new ApiError(
+          requireMatchingField(
+            row.receipt_key,
+            body.receiptKey,
+            new ApiError(
               503,
               'unavailable',
               'Survey receipt does not match the submitted response.',
-            );
-          }
+            ),
+          );
           return {
             responseId: row.response_id,
             state: row.response_state,
@@ -323,7 +327,7 @@ export function createSurveyService(database: Database) {
     myInvitationForm(credential: string, invitationId: string) {
       return withPrincipal(database, credential, true, async (sql) => {
         const result = await repository.myInvitationForm(sql, invitationId);
-        const row = requireReceipt(
+        const row = surveyReceipt(
           result,
           invitationId,
           (item) => item.invitation_id,

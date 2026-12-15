@@ -70,6 +70,59 @@ export const sisProjections = {
     supportPlanId: uuidSchema,
     state: { type: 'string', enum: ['active'] },
   }),
+  submitStudentSupportReferral: recordSchemaOf({
+    referralId: uuidSchema,
+    state: { type: 'string', enum: ['open'] },
+  }),
+  advanceStudentSupportReferral: recordSchemaOf({
+    referralId: uuidSchema,
+    eventId: uuidSchema,
+    state: {
+      type: 'string',
+      enum: ['open', 'accepted', 'declined', 'in_progress', 'completed', 'closed'],
+    },
+  }),
+  studentSupportReferrals: collectionSchemaOf(
+    recordSchemaOf({
+      referralId: uuidSchema,
+      personId: uuidSchema,
+      state: {
+        type: 'string',
+        enum: ['open', 'accepted', 'declined', 'in_progress', 'completed', 'closed'],
+      },
+      assignedTo: nullableUuid,
+      supportPlanId: nullableUuid,
+      reason: text,
+    }),
+  ),
+  createStudentSupportAction: recordSchemaOf({
+    actionId: uuidSchema,
+    state: { type: 'string', enum: ['pending'] },
+  }),
+  studentSupportActions: collectionSchemaOf(
+    recordSchemaOf({
+      actionId: uuidSchema,
+      description: text,
+      dueAt: nullableInstant,
+      state: {
+        type: 'string',
+        enum: ['pending', 'in_progress', 'completed', 'cancelled'],
+      },
+    }),
+  ),
+  advanceStudentSupportAction: recordSchemaOf({
+    actionId: uuidSchema,
+    eventId: uuidSchema,
+    state: {
+      type: 'string',
+      enum: ['pending', 'in_progress', 'completed', 'cancelled'],
+    },
+  }),
+  advanceStudentSupportPlan: recordSchemaOf({
+    supportPlanId: uuidSchema,
+    eventId: uuidSchema,
+    state: { type: 'string', enum: ['active', 'completed', 'closed'] },
+  }),
   openStudentSafeguardingCase: recordSchemaOf({
     safeguardingCaseId: uuidSchema,
     state: { type: 'string', enum: ['open'] },

@@ -8,17 +8,16 @@ import {
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
 import {
   bearerCredential,
   deterministicId,
 } from '../../foundation/identity.js';
 import {
   collectionSchemaOf,
-  decodeCursor,
   errorSchema,
   idempotencyKeySchema,
-  limitOf,
+  pageInput,
   pageOf,
   pageQuerySchema,
   recordSchemaOf,
@@ -136,9 +135,9 @@ function project(row: GroupRow) {
 }
 
 function receipt(rows: { id: string }[], groupId: string) {
-  if (rows[0]?.id !== groupId) {
-    throw new ApiError(503, 'unavailable', 'Study group receipt unavailable.');
-  }
+  requireMutationReceipt(rows[0]?.id, groupId, {
+    failure: new ApiError(503, 'unavailable', 'Study group receipt unavailable.'),
+  });
   return { groupId };
 }
 
@@ -151,11 +150,10 @@ export function createStudyGroupService(database: Database) {
         true,
         async (sql, principal) => {
           await assertClassContext(sql, principal, classId, false);
-          const limit = limitOf(page.limit);
-          const after = page.cursor ? decodeCursor(page.cursor) : null;
+          const { limit, fetchLimit, after } = pageInput(page);
           const result = await sql.query<GroupRow>(
             'SELECT * FROM becomuna_auth.list_class_study_groups($1,$2,$3,$4,$5)',
-            [principal.sessionId, principal.digest, classId, limit + 1, after],
+            [principal.sessionId, principal.digest, classId, fetchLimit, after],
           );
           return pageOf(result.rows.map(project), limit, (row) => row.groupId);
         },
@@ -198,8 +196,7 @@ export function createStudyGroupService(database: Database) {
         true,
         async (sql, principal) => {
           await assertClassContext(sql, principal, classId, false);
-          const limit = limitOf(page.limit);
-          const after = page.cursor ? decodeCursor(page.cursor) : null;
+          const { limit, fetchLimit, after } = pageInput(page);
           const result = await sql.query<MembershipRow>(
             'SELECT * FROM becomuna_auth.list_study_group_memberships($1,$2,$3,$4,$5,$6)',
             [
@@ -207,7 +204,7 @@ export function createStudyGroupService(database: Database) {
               principal.digest,
               classId,
               groupId,
-              limit + 1,
+              fetchLimit,
               after,
             ],
           );
@@ -228,11 +225,10 @@ export function createStudyGroupService(database: Database) {
         true,
         async (sql, principal) => {
           await assertClassContext(sql, principal, classId, false);
-          const limit = limitOf(page.limit);
-          const after = page.cursor ? decodeCursor(page.cursor) : null;
+          const { limit, fetchLimit, after } = pageInput(page);
           const result = await sql.query<InvitationRow>(
             'SELECT * FROM becomuna_auth.list_my_study_group_invitations($1,$2,$3,$4,$5)',
-            [principal.sessionId, principal.digest, classId, limit + 1, after],
+            [principal.sessionId, principal.digest, classId, fetchLimit, after],
           );
           const items = result.rows.map((row) => ({
             memberId: row.member_id,
@@ -287,13 +283,13 @@ export function createStudyGroupService(database: Database) {
               body.action,
             ],
           );
-          if (result.rows[0]?.id !== memberId) {
-            throw new ApiError(
+          requireMutationReceipt(result.rows[0]?.id, memberId, {
+            failure: new ApiError(
               503,
               'unavailable',
               'Study group membership receipt unavailable.',
-            );
-          }
+            ),
+          });
           return { memberId };
         },
       );

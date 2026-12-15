@@ -1,7 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
-  requireOrganizationLevelSelection,
+  requireOrganizationCommand,
   requireResourceInWorkspace,
   requireWorkspaceSelection,
   withPrincipal,
@@ -16,7 +16,7 @@ import {
   deterministicId,
   digestCredential,
 } from '../../foundation/identity.js';
-import { decodeCursor, limitOf, pageOf } from '../../foundation/http.js';
+import { pageOf, pageInput } from '../../foundation/http.js';
 import type {
   LaunchScope,
   LaunchTarget,
@@ -374,13 +374,12 @@ export function createLaunchService(
         true,
         async (sql, principal) => {
           requireLaunchScope(principal, scope);
-          const limit = limitOf(query.limit);
-          const after = query.cursor ? decodeCursor(query.cursor) : null;
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listRequirementEvaluations(
             sql,
             scope,
             versionId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (item) => item.id);
@@ -410,13 +409,12 @@ export function createLaunchService(
         true,
         async (sql, principal) => {
           requireLaunchScope(principal, scope);
-          const limit = limitOf(query.limit);
-          const after = query.cursor ? decodeCursor(query.cursor) : null;
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listTasks(
             sql,
             scope,
             launchId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           return pageOf(result.rows, limit, (item) => item.id);
@@ -435,13 +433,12 @@ export function createLaunchService(
         true,
         async (sql, principal) => {
           requireLaunchScope(principal, scope);
-          const limit = limitOf(query.limit);
-          const after = query.cursor ? decodeCursor(query.cursor) : null;
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listTaskHistory(
             sql,
             scope,
             launchId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (item) => item.id);
@@ -587,13 +584,12 @@ export function createLaunchService(
         true,
         async (sql, principal) => {
           requireLaunchScope(principal, scope);
-          const limit = limitOf(query.limit);
-          const after = query.cursor ? decodeCursor(query.cursor) : null;
+          const { limit, fetchLimit, after } = pageInput(query);
           const rows = await repository.listReleasedProfessionalProfiles(
             sql,
             scope,
             websiteId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.consent_id);
@@ -1071,13 +1067,13 @@ export function createLaunchService(
         true,
         async (sql, principal) => {
           requireLaunchScope(principal, scope);
-          const limit = limitOf(query.limit);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listWebsitePublications(
             sql,
             scope,
             websiteId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(result.rows, limit, (item) => item.id);
           return {
@@ -1147,8 +1143,7 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireOrganizationLevelSelection(principal, organizationId);
+          const command = requireOrganizationCommand(principal, organizationId);
           const id = deterministicId([
             'managed-go-link',
             principal.actorPersonId,
@@ -1159,11 +1154,7 @@ export function createLaunchService(
             (
               await repository.createManagedGoLink(
                 sql,
-                {
-                  sessionId: principal.sessionId,
-                  digest: principal.digest,
-                  organizationId,
-                },
+                command,
                 id,
                 body,
               )
@@ -1183,17 +1174,12 @@ export function createLaunchService(
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireOrganizationLevelSelection(principal, organizationId);
+          const command = requireOrganizationCommand(principal, organizationId);
           const row = one(
             (
               await repository.transitionManagedGoLink(
                 sql,
-                {
-                  sessionId: principal.sessionId,
-                  digest: principal.digest,
-                  organizationId,
-                },
+                command,
                 id,
                 action,
               )
@@ -1213,18 +1199,13 @@ export function createLaunchService(
         credential,
         true,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireOrganizationLevelSelection(principal, organizationId);
-          const limit = limitOf(query.limit);
+          const command = requireOrganizationCommand(principal, organizationId);
+          const { limit, fetchLimit, after } = pageInput(query);
           const result = await repository.listManagedGoLinks(
             sql,
-            {
-              sessionId: principal.sessionId,
-              digest: principal.digest,
-              organizationId,
-            },
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            command,
+            fetchLimit,
+            after,
             query.search ?? null,
           );
           const page = pageOf(result.rows, limit, (row) => row.id);

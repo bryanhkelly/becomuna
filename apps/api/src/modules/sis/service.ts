@@ -7,16 +7,13 @@ import {
 import type { Database } from '../../foundation/database.js';
 import {
   ApiError,
+  requireMutationIdSet,
   requireMutationReceipt as receipt,
+  requireMutationRowReceipt,
+  requireMutationRowSet,
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
-import {
-  decodeCursor,
-  instant,
-  limitOf,
-  pageOf,
-  pageInput,
-} from '../../foundation/http.js';
+import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 import { projectRestrictedRecords } from './restricted-records.js';
 
@@ -380,7 +377,7 @@ export function createSisService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -390,7 +387,7 @@ export function createSisService(database: Database) {
           const result = await repository.students(
             sql,
             operationId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.id);
@@ -479,15 +476,15 @@ export function createSisService(database: Database) {
           ) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
-          const limit = limitOf(query.limit);
+          const { limit, fetchLimit, after } = pageInput(query);
           const rows = await repository.absenceNotices(
             sql,
             personal
               ? (query.learnerId ?? principal.representedPersonId)
               : null,
             query.operationId ?? null,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.notice_id);
           return {
@@ -721,7 +718,7 @@ export function createSisService(database: Database) {
       },
       personal: boolean,
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -759,7 +756,7 @@ export function createSisService(database: Database) {
               ? (query.learnerId ?? principal.representedPersonId)
               : null,
             query.operationId ?? null,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.request_id);
@@ -795,7 +792,7 @@ export function createSisService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -812,7 +809,7 @@ export function createSisService(database: Database) {
             sql,
             query.learnerId ?? principal.representedPersonId,
             query.operationId ?? null,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.id);
@@ -860,13 +857,13 @@ export function createSisService(database: Database) {
               'An authorized operation-wide attendance workspace is required.',
             );
           }
-          const limit = limitOf(query.limit);
+          const { limit, fetchLimit, after } = pageInput(query);
           const rows = await repository.expectedAttendance(
             sql,
             query.operationId,
             query.date,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
           return {
@@ -932,16 +929,15 @@ export function createSisService(database: Database) {
             entries,
           });
           const ids = rows.rows[0]?.ids ?? [];
-          if (
-            ids.length !== entries.length ||
-            entries.some((entry) => !ids.includes(entry.attendanceId))
-          ) {
-            throw new ApiError(
+          requireMutationIdSet(
+            ids,
+            entries.map((entry) => entry.attendanceId),
+            new ApiError(
               503,
               'unavailable',
               'Attendance batch receipt unavailable.',
-            );
-          }
+            ),
+          );
           return {
             batchId,
             items: entries.map((entry) => ({
@@ -980,13 +976,13 @@ export function createSisService(database: Database) {
               'An authorized operation-wide attendance workspace is required.',
             );
           }
-          const limit = limitOf(query.limit);
+          const { limit, fetchLimit, after } = pageInput(query);
           const rows = await repository.attendanceRecordingRoster(
             sql,
             query.operationId,
             query.date,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
           return {
@@ -1011,7 +1007,7 @@ export function createSisService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1021,7 +1017,7 @@ export function createSisService(database: Database) {
           const result = await repository.attendance(
             sql,
             operationId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.id);
@@ -1046,7 +1042,7 @@ export function createSisService(database: Database) {
       classId: string,
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1068,8 +1064,8 @@ export function createSisService(database: Database) {
               operationId: query.operationId,
             },
             classId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(result.rows, limit, (row) => row.binding_id);
           return {
@@ -1161,7 +1157,7 @@ export function createSisService(database: Database) {
       credential: string,
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1182,8 +1178,8 @@ export function createSisService(database: Database) {
               digest: principal.digest,
               operationId: query.operationId,
             },
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(result.rows, limit, (row) => row.period_id);
           return {
@@ -1246,7 +1242,7 @@ export function createSisService(database: Database) {
       classId: string,
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1268,8 +1264,8 @@ export function createSisService(database: Database) {
               operationId: query.operationId,
             },
             classId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(result.rows, limit, (row) => row.checkpoint_id);
           return {
@@ -1333,7 +1329,7 @@ export function createSisService(database: Database) {
       path: { classId: string; checkpointId: string },
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1356,7 +1352,7 @@ export function createSisService(database: Database) {
               operationId: query.operationId,
               ...path,
             },
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
@@ -1421,23 +1417,18 @@ export function createSisService(database: Database) {
             },
             rows,
           );
-          if (
-            result.rows.length !== rows.length ||
-            rows.some(
-              (row) =>
-                !result.rows.some(
-                  (stored) =>
-                    stored.grade_id === row.gradeId &&
-                    stored.enrollment_id === row.enrollmentId,
-                ),
-            )
-          ) {
-            throw new ApiError(
+          requireMutationRowSet(
+            result.rows,
+            rows,
+            (stored, row) =>
+              stored.grade_id === row.gradeId &&
+              stored.enrollment_id === row.enrollmentId,
+            new ApiError(
               503,
               'unavailable',
               'Report card publication receipt unavailable.',
-            );
-          }
+            ),
+          );
           return {
             published: result.rows.map((row) => ({
               gradeId: row.grade_id,
@@ -1452,7 +1443,7 @@ export function createSisService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1470,7 +1461,7 @@ export function createSisService(database: Database) {
             sql,
             operationId,
             principal.representedPersonId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.id);
@@ -1506,7 +1497,7 @@ export function createSisService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1516,7 +1507,7 @@ export function createSisService(database: Database) {
           const result = await repository.transcripts(
             sql,
             operationId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.id);
@@ -1732,14 +1723,11 @@ export function createSisService(database: Database) {
             presenceId: body.presenceId,
             collectorId: body.collectorId,
           });
-          const row = result.rows[0];
-          if (!row || row.pickup_id.toLowerCase() !== pickupId.toLowerCase()) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationRowReceipt(
+            result.rows,
+            pickupId,
+            (item) => item.pickup_id,
+          );
           return { pickupId: row.pickup_id, decision: row.decision };
         },
       );

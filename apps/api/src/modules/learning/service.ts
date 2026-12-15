@@ -9,19 +9,24 @@ import {
   withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
-import { deterministicId } from '../../foundation/identity.js';
 import {
-  decodeCursor,
-  instant,
-  limitOf,
-  numericText,
-  pageOf,
-  pageInput,
-} from '../../foundation/http.js';
+  ApiError,
+  requireMatchingField,
+  requireMutationReceipt,
+  requireMutationRowReceipt,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
+import { deterministicId } from '../../foundation/identity.js';
+import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 const POINTS = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
+
+const learnerGrantReceiptFailure = new ApiError(
+  503,
+  'unavailable',
+  'Learner grant receipt unavailable.',
+);
 
 function instructionsText(value: unknown): string {
   if (typeof value === 'string') {
@@ -171,7 +176,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -188,7 +193,7 @@ export function createLearningService(database: Database) {
             command,
             classId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.version_id);
@@ -214,7 +219,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -230,7 +235,7 @@ export function createLearningService(database: Database) {
             sql,
             command,
             classId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.outcome_id);
@@ -256,7 +261,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -273,7 +278,7 @@ export function createLearningService(database: Database) {
             command,
             classId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.issuance_id);
@@ -458,7 +463,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -475,7 +480,7 @@ export function createLearningService(database: Database) {
             command,
             deploymentId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.version_id);
@@ -507,7 +512,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -524,7 +529,7 @@ export function createLearningService(database: Database) {
             command,
             deploymentId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.class_id);
@@ -544,7 +549,7 @@ export function createLearningService(database: Database) {
       deploymentId: string,
       query: { versionId: string; limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -561,7 +566,7 @@ export function createLearningService(database: Database) {
             command,
             deploymentId,
             query.versionId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
@@ -586,7 +591,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -603,7 +608,7 @@ export function createLearningService(database: Database) {
             command,
             deploymentId,
             query.permission,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.issuance_id);
@@ -784,7 +789,7 @@ export function createLearningService(database: Database) {
       issuerId: string,
       query: { limit?: number; cursor?: string; operationId?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -816,7 +821,7 @@ export function createLearningService(database: Database) {
           const result = await repository.sourceBackedCredentials(
             sql,
             issuerId,
-            limit + 1,
+            fetchLimit,
             after,
             principal.representedPersonId,
             query.operationId ?? (principal.workspace.operationId || null),
@@ -871,13 +876,9 @@ export function createLearningService(database: Database) {
             grantId,
             body,
           );
-          if (result.rows[0]?.id !== grantId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Learner grant receipt unavailable.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, grantId, {
+            failure: learnerGrantReceiptFailure,
+          });
           return { grantId };
         },
       );
@@ -899,13 +900,9 @@ export function createLearningService(database: Database) {
             path.grantId,
             body.reason,
           );
-          if (result.rows[0]?.id !== path.grantId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Learner grant receipt unavailable.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, path.grantId, {
+            failure: learnerGrantReceiptFailure,
+          });
           return { grantId: path.grantId };
         },
       );
@@ -915,7 +912,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -927,8 +924,8 @@ export function createLearningService(database: Database) {
             sql,
             principal,
             classId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(result.rows, limit, (row) => row.checkpoint_id);
           return {
@@ -950,7 +947,7 @@ export function createLearningService(database: Database) {
       checkpointId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -963,8 +960,8 @@ export function createLearningService(database: Database) {
             principal,
             classId,
             checkpointId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
+            fetchLimit,
+            after,
           );
           const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
           return {
@@ -1055,7 +1052,7 @@ export function createLearningService(database: Database) {
       path: { organizationId: string; operationId: string },
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1072,7 +1069,7 @@ export function createLearningService(database: Database) {
           const result = await repository.listLearnerCredentialGrants(
             sql,
             scope,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.grant_id);
@@ -1127,13 +1124,9 @@ export function createLearningService(database: Database) {
             grantId,
             body,
           );
-          if (result.rows[0]?.id !== grantId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Learner grant receipt unavailable.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, grantId, {
+            failure: learnerGrantReceiptFailure,
+          });
           return { grantId };
         },
       );
@@ -1161,13 +1154,9 @@ export function createLearningService(database: Database) {
             path.grantId,
             body.reason,
           );
-          if (result.rows[0]?.id !== path.grantId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Learner grant receipt unavailable.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, path.grantId, {
+            failure: learnerGrantReceiptFailure,
+          });
           return { grantId: path.grantId };
         },
       );
@@ -1313,12 +1302,14 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const context = (
-            await repository.assignmentContext(sql, assignmentId)
-          ).rows[0];
-          if (!context || context.revision_id !== body.revisionId) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const context = requireVisibleResult(
+            (await repository.assignmentContext(sql, assignmentId)).rows,
+          );
+          requireMatchingField(
+            context.revision_id,
+            body.revisionId,
+            new ApiError(404, 'not_found', 'The resource was not found.'),
+          );
           await requireTeacherWorkspace(sql, principal, context.class_id);
           const enrollmentIds =
             body.recipientEnrollmentIds ??
@@ -1378,7 +1369,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner && !access.rows[0]?.as_teacher) {
@@ -1387,7 +1378,7 @@ export function createLearningService(database: Database) {
         const rows = await repository.curriculum(
           sql,
           classId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.activity_id);
@@ -1432,13 +1423,13 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { lessonId?: string; limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.notes(
           sql,
           classId,
           query.lessonId ?? null,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.note_id);
@@ -1526,13 +1517,7 @@ export function createLearningService(database: Database) {
             activityId,
             completionId,
           });
-          if (result.rows[0]?.id !== completionId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, completionId);
           return {
             completionId,
             studyId,
@@ -1548,7 +1533,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner) {
@@ -1557,7 +1542,7 @@ export function createLearningService(database: Database) {
         const rows = await repository.assignments(
           sql,
           classId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.id);
@@ -1631,7 +1616,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1641,7 +1626,7 @@ export function createLearningService(database: Database) {
           const rows = await repository.submissions(
             sql,
             classId,
-            limit + 1,
+            fetchLimit,
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.submission_id);
@@ -1776,15 +1761,8 @@ export function createLearningService(database: Database) {
             studyId,
             clientId: body.clientId,
           });
-          const id = result.rows[0]?.id;
-          if (id !== studyId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { studyId: id };
+          requireMutationReceipt(result.rows[0]?.id, studyId);
+          return { studyId };
         },
       );
     },
@@ -1819,15 +1797,11 @@ export function createLearningService(database: Database) {
             eventId,
             ...body,
           });
-          const id = result.rows[0]?.id;
-          if (id !== eventId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { studyId, eventId: id };
+          const persistedEventId = requireMutationReceipt(
+            result.rows[0]?.id,
+            eventId,
+          );
+          return { studyId, eventId: persistedEventId };
         },
       );
     },
@@ -1844,13 +1818,7 @@ export function createLearningService(database: Database) {
             digest: principal.digest,
             studyId,
           });
-          if (result.rows[0]?.id !== studyId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          requireMutationReceipt(result.rows[0]?.id, studyId);
           return { studyId, state: 'ended' as const };
         },
       );
@@ -1861,7 +1829,7 @@ export function createLearningService(database: Database) {
       attemptId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1872,7 +1840,7 @@ export function createLearningService(database: Database) {
             sessionId: principal.sessionId,
             digest: principal.digest,
             attemptId,
-            limit: limit + 1,
+            limit: fetchLimit,
             after,
           });
           const page = pageOf(rows.rows, limit, (row) => row.item_id);
@@ -1896,12 +1864,12 @@ export function createLearningService(database: Database) {
       scoringAssignmentId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.scoringResponses(
           sql,
           scoringAssignmentId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.response_id);
@@ -1953,8 +1921,8 @@ export function createLearningService(database: Database) {
             responseId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.scoreAssessmentResponse(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.scoreAssessmentResponse(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               scoringAssignmentId: body.scoringAssignmentId,
@@ -1962,15 +1930,10 @@ export function createLearningService(database: Database) {
               scoreId,
               expectedRevision: body.expectedRevision,
               points: body.points,
-            })
-          ).rows[0];
-          if (!row || row.id !== scoreId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            scoreId,
+            (item) => item.id,
+          );
           return {
             scoreId: row.id,
             responseId,
@@ -1998,22 +1961,17 @@ export function createLearningService(database: Database) {
             attemptId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.finalizeAssessment(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.finalizeAssessment(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               attemptId,
               resultId,
               expectedRevision: body.expectedRevision,
-            })
-          ).rows[0];
-          if (!row || row.id !== resultId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            resultId,
+            (item) => item.id,
+          );
           return {
             resultId: row.id,
             attemptId,
@@ -2049,8 +2007,8 @@ export function createLearningService(database: Database) {
             resultId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.reviewAssessment(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.reviewAssessment(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               resultId,
@@ -2059,15 +2017,10 @@ export function createLearningService(database: Database) {
               decision: body.decision,
               reason: body.reason ?? null,
               evidenceId: body.evidenceId ?? null,
-            })
-          ).rows[0];
-          if (!row || row.id !== reviewId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            reviewId,
+            (item) => item.id,
+          );
           return {
             reviewId,
             resultId,
@@ -2116,8 +2069,8 @@ export function createLearningService(database: Database) {
             body.reviewId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.adoptAssessment(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.adoptAssessment(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               resultId,
@@ -2127,15 +2080,10 @@ export function createLearningService(database: Database) {
               revisionId,
               expectedHead: body.expectedHead,
               feedback: body.feedback ?? null,
-            })
-          ).rows[0];
-          if (!row || row.revision_id !== revisionId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            revisionId,
+            (item) => item.revision_id,
+          );
           return {
             resultId,
             reviewId: body.reviewId,
@@ -2192,8 +2140,8 @@ export function createLearningService(database: Database) {
             bankId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.authorAssessmentItem(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.authorAssessmentItem(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               bankId,
@@ -2234,15 +2182,10 @@ export function createLearningService(database: Database) {
               sessionId: principal.sessionId,
               digest: principal.digest,
               versionId,
-            })
-          ).rows[0];
-          if (!row || row.id !== versionId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            versionId,
+            (item) => item.id,
+          );
           return { versionId, state: 'published' as const };
         },
       );
@@ -2286,8 +2229,8 @@ export function createLearningService(database: Database) {
             itemVersionId,
             position: index + 1,
           }));
-          const row = (
-            await repository.authorAssessmentForm(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.authorAssessmentForm(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               ownerId: body.ownerId,
@@ -2326,15 +2269,10 @@ export function createLearningService(database: Database) {
               sessionId: principal.sessionId,
               digest: principal.digest,
               versionId,
-            })
-          ).rows[0];
-          if (!row || row.id !== versionId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            versionId,
+            (item) => item.id,
+          );
           return { versionId, state: 'published' as const };
         },
       );
@@ -2367,8 +2305,8 @@ export function createLearningService(database: Database) {
             body.assessmentVersionId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.createAssessmentAdministration(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.createAssessmentAdministration(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               classId,
@@ -2379,15 +2317,10 @@ export function createLearningService(database: Database) {
               purpose: body.purpose,
               requiresGrant: body.requiresAccessGrant,
               requiresReview: body.requiresResultReview,
-            })
-          ).rows[0];
-          if (!row || row.id !== administrationId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            administrationId,
+            (item) => item.id,
+          );
           return {
             administrationId,
             classId,
@@ -2415,20 +2348,15 @@ export function createLearningService(database: Database) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
           await requireTeacherWorkspace(sql, principal, context.class_id);
-          const row = (
-            await repository.openAssessmentAdministration(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.openAssessmentAdministration(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               administrationId,
-            })
-          ).rows[0];
-          if (!row || row.id !== administrationId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            administrationId,
+            (item) => item.id,
+          );
           return { administrationId, state: 'open' as const };
         },
       );
@@ -2468,8 +2396,8 @@ export function createLearningService(database: Database) {
             body.scorerId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.appointAssessmentScorer(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.appointAssessmentScorer(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               administrationId,
@@ -2478,15 +2406,10 @@ export function createLearningService(database: Database) {
               roleAssignmentId: body.roleAssignmentId,
               validFrom: body.validFrom,
               validTo: body.validTo ?? null,
-            })
-          ).rows[0];
-          if (!row || row.id !== appointmentId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            appointmentId,
+            (item) => item.id,
+          );
           return {
             scoringAssignmentId: appointmentId,
             administrationId,
@@ -2531,8 +2454,8 @@ export function createLearningService(database: Database) {
             body.enrollmentId,
             body.idempotencyKey,
           ]);
-          const row = (
-            await repository.grantAssessmentAccess(sql, {
+          const row = requireMutationRowReceipt(
+            (await repository.grantAssessmentAccess(sql, {
               sessionId: principal.sessionId,
               digest: principal.digest,
               administrationId,
@@ -2541,15 +2464,10 @@ export function createLearningService(database: Database) {
               validFrom: body.validFrom,
               validTo: body.validTo,
               evidenceId: body.evidenceId ?? null,
-            })
-          ).rows[0];
-          if (!row || row.id !== grantId) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+            })).rows,
+            grantId,
+            (item) => item.id,
+          );
           return {
             grantId,
             administrationId,
@@ -2589,15 +2507,11 @@ export function createLearningService(database: Database) {
             attemptId,
             grantId: body.grantId ?? null,
           });
-          const id = result.rows[0]?.id;
-          if (!id) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { attemptId: id };
+          const persistedAttemptId = requireMutationReceipt(
+            result.rows[0]?.id,
+            attemptId,
+          );
+          return { attemptId: persistedAttemptId };
         },
       );
     },
@@ -2634,15 +2548,15 @@ export function createLearningService(database: Database) {
             expectedRevision: body.expectedRevision,
             response: body.response,
           });
-          const id = result.rows[0]?.id;
-          if (!id) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { responseId: id, attemptId, itemId };
+          const persistedResponseId = requireMutationReceipt(
+            result.rows[0]?.id,
+            responseId,
+          );
+          return {
+            responseId: persistedResponseId,
+            attemptId,
+            itemId,
+          };
         },
       );
     },
@@ -2659,15 +2573,11 @@ export function createLearningService(database: Database) {
             digest: principal.digest,
             attemptId,
           });
-          const id = result.rows[0]?.id;
-          if (!id) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { attemptId: id, state: 'submitted' as const };
+          const persistedAttemptId = requireMutationReceipt(
+            result.rows[0]?.id,
+            attemptId,
+          );
+          return { attemptId: persistedAttemptId, state: 'submitted' as const };
         },
       );
     },
@@ -2677,13 +2587,13 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
         }
-        const rows = await repository.gradebook(sql, classId, limit + 1, after);
+        const rows = await repository.gradebook(sql, classId, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map(releasedGradeItem),
@@ -2698,13 +2608,13 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const { limit, after } = pageInput(query);
+      const { limit, fetchLimit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.guardianGradebook(
           sql,
           learnerId,
           classId,
-          limit + 1,
+          fetchLimit,
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.id);
