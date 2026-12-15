@@ -1581,17 +1581,20 @@ void test(
 
     try {
       await signIn('teacher-a', true);
-      const scheduled = await client.POST('/api/v1/classes/{classId}/sessions', {
-        params: { path: { classId: IDS.class } },
-        body: {
-          occurrenceId,
-          eventId,
-          calendarId: IDS.calendar,
-          title: 'Presence checkout HTTP journey',
-          startsAt: start,
-          endsAt: end,
+      const scheduled = await client.POST(
+        '/api/v1/classes/{classId}/sessions',
+        {
+          params: { path: { classId: IDS.class } },
+          body: {
+            occurrenceId,
+            eventId,
+            calendarId: IDS.calendar,
+            title: 'Presence checkout HTTP journey',
+            startsAt: start,
+            endsAt: end,
+          },
         },
-      });
+      );
       assert.equal(
         scheduled.response.status,
         200,
