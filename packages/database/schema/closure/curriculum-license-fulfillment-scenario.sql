@@ -9,6 +9,15 @@
 -- All scenario data and any temporary grants roll back.
 -- All API command and projection calls use becomuna_app; owner setup/readback only.
 BEGIN;
+\if :{?curriculum_purchase_readback_rehearsal}
+DO $readback_guard$ BEGIN
+ IF current_database() NOT LIKE 'becomuna_test_%' THEN
+  RAISE EXCEPTION 'curriculum readback rehearsal requires disposable database';
+ END IF;
+END $readback_guard$;
+\ir curriculum-purchase-readback-candidate.sql
+SET LOCAL becomuna.curriculum_purchase_readback_rehearsal = 'on';
+\endif
 DO $scenario$
 DECLARE
   supplier uuid:=gen_random_uuid(); distributor uuid:=gen_random_uuid(); buyer uuid:=gen_random_uuid(); paid_buyer uuid:=gen_random_uuid();
@@ -56,6 +65,7 @@ DECLARE
   paid_event uuid:=gen_random_uuid(); paid_completion uuid:=gen_random_uuid();
   paid_event_at timestamptz;
   activation_rehearsal boolean:=coalesce(current_setting('becomuna.curriculum_activation_rehearsal',true),'')='on';
+  readback_rehearsal boolean:=coalesce(current_setting('becomuna.curriculum_purchase_readback_rehearsal',true),'')='on';
 BEGIN
   IF current_database() NOT LIKE 'becomuna_test_%' THEN
     RAISE EXCEPTION 'curriculum fulfillment scenario requires disposable database';
@@ -499,6 +509,51 @@ BEGIN
     OR (SELECT count(*) FROM purchase_orders WHERE id IN (free_order,paid_order))<>2 THEN
     RAISE EXCEPTION 'order scope or duplicate mismatch'; END IF;
 
+  IF readback_rehearsal THEN
+    IF NOT has_function_privilege('becomuna_app','becomuna_auth.read_curriculum_purchases(uuid,text,uuid,uuid,integer,uuid)','EXECUTE')
+      OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+        WHERE p.oid='becomuna_auth.read_curriculum_purchases(uuid,text,uuid,uuid,integer,uuid)'::regprocedure
+          AND a.grantee=0 AND a.privilege_type='EXECUTE')
+      OR has_table_privilege('becomuna_app','public.purchase_orders','SELECT')
+      OR has_table_privilege('becomuna_app','public.purchase_order_lines','SELECT') THEN
+      RAISE EXCEPTION 'purchase readback ACL mismatch'; END IF;
+    SET LOCAL ROLE becomuna_app;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(paid_buyer_sess,repeat('e',64),paid_buyer,paid_order,1,NULL)
+      WHERE order_id=paid_order AND order_state='submitted' AND unit_amount=100
+        AND invoice_id IS NULL AND gross_allocated IS NULL AND invoice_outstanding IS NULL
+        AND license_id IS NULL AND NOT payment_ready) THEN
+      RAISE EXCEPTION 'pending paid order not recoverable'; END IF;
+    IF EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(paid_buyer_sess,repeat('e',64),paid_buyer,free_order,1,NULL)) THEN
+      RAISE EXCEPTION 'foreign buyer order exposed'; END IF;
+    BEGIN
+      PERFORM becomuna_auth.read_curriculum_purchases(paid_buyer_sess,repeat('e',64),paid_buyer,NULL,102,NULL);
+      RAISE EXCEPTION 'invalid page accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM set_config('becomuna.workspace_organization_id',buyer::text,true);
+    BEGIN
+      PERFORM becomuna_auth.read_curriculum_purchases(paid_buyer_sess,repeat('e',64),paid_buyer,NULL,50,NULL);
+      RAISE EXCEPTION 'purchase read crossed selected organization';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('becomuna.workspace_organization_id',paid_buyer::text,true);
+    PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+    BEGIN
+      PERFORM becomuna_auth.read_curriculum_purchases(paid_buyer_sess,repeat('e',64),paid_buyer,NULL,50,NULL);
+      RAISE EXCEPTION 'purchase read escaped narrow workspace';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('becomuna.workspace_organization_id','',true);
+    PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+    PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+    IF EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(supplier_sess,repeat('c',64),supplier,NULL,50,NULL)) THEN
+      RAISE EXCEPTION 'supplier without distributor or buyer role saw purchases'; END IF;
+    PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+    SELECT * INTO result FROM becomuna_auth.read_curriculum_purchases(sess,token,distributor,NULL,1,NULL);
+    IF result.order_id IS DISTINCT FROM LEAST(free_order,paid_order) OR
+      (SELECT count(*) FROM becomuna_auth.read_curriculum_purchases(sess,token,distributor,NULL,101,result.order_id))<>1 THEN
+      RAISE EXCEPTION 'seller order pagination mismatch'; END IF;
+    PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+    RESET ROLE;
+  END IF;
+
   -- Actual protected marketplace projections, no raw table reads or fake UI.
   PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
@@ -803,6 +858,36 @@ BEGIN
     RAISE EXCEPTION 'persisted fulfillment lineage mismatch';
   END IF;
 
+  IF readback_rehearsal THEN
+    SET LOCAL ROLE becomuna_app;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(sess,token,distributor,paid_order,1,NULL)
+      WHERE order_state='accepted' AND invoice_id=invoice AND gross_allocated=0
+        AND refunded=0 AND net_allocated=0 AND invoice_outstanding=100
+        AND listing_withdrawn_at IS NOT NULL AND NOT payment_ready) THEN
+      RAISE EXCEPTION 'unpaid withdrawn order recovery mismatch'; END IF;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(sess,token,distributor,free_order,1,NULL)
+      WHERE order_state='completed' AND line_state='fulfilled' AND unit_amount=0
+        AND invoice_id IS NULL AND net_allocated IS NULL AND license_id=license
+        AND license_effective AND NOT payment_ready) THEN
+      RAISE EXCEPTION 'free acquired order recovery mismatch'; END IF;
+    RESET ROLE;
+    DECLARE split_payment uuid:=gen_random_uuid();
+    BEGIN
+      INSERT INTO payments(id,invoice_id,provider,external_id,amount,currency,state,settled_at,provider_account,request_key)
+        VALUES(split_payment,invoice,'synthetic',split_payment::text,40,'USD','settled',now(),'fixture',gen_random_uuid());
+      INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,verified_at,event_kind,payload_digest,state)
+        VALUES(gen_random_uuid(),'synthetic','fixture',split_payment::text,split_payment,now(),'payment.settled',repeat('a',64),'applied');
+      SET LOCAL ROLE becomuna_app;
+      PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,split_payment,gen_random_uuid(),gen_random_uuid());
+      IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(sess,token,distributor,paid_order,1,NULL)
+        WHERE net_allocated=40 AND gross_allocated=40 AND invoice_outstanding=60 AND NOT payment_ready) THEN
+        RAISE EXCEPTION 'partially paid order recovery mismatch'; END IF;
+      RESET ROLE;
+      RAISE EXCEPTION USING ERRCODE='PZ016',MESSAGE='rollback isolated partial payment';
+    EXCEPTION WHEN SQLSTATE 'PZ016' THEN NULL;
+    END;
+  END IF;
+
   -- Synthetic provider fact only: no real charge is created by this scenario.
   INSERT INTO payments(id,invoice_id,provider,external_id,amount,currency,state,settled_at,provider_account,request_key)
     VALUES(payment,invoice,'synthetic',payment::text,100,'USD','settled',now(),'fixture',gen_random_uuid());
@@ -863,8 +948,22 @@ BEGIN
   RESET ROLE;
   IF (SELECT count(*) FROM payment_line_allocations WHERE payment_id=payment)<>1 THEN
     RAISE EXCEPTION 'duplicate allocation'; END IF;
+  IF readback_rehearsal THEN
+    SET LOCAL ROLE becomuna_app;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(sess,token,distributor,paid_order,1,NULL)
+      WHERE net_allocated=100 AND invoice_outstanding=0 AND payment_ready AND license_id IS NULL) THEN
+      RAISE EXCEPTION 'paid pending fulfillment recovery mismatch'; END IF;
+    RESET ROLE;
+  END IF;
   INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
     VALUES(refund,payment,'fixture-pending-refund',10,'pending',now());
+  IF readback_rehearsal THEN
+    SET LOCAL ROLE becomuna_app;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(sess,token,distributor,paid_order,1,NULL)
+      WHERE net_allocated=100 AND NOT payment_ready) THEN
+      RAISE EXCEPTION 'pending refund did not block financial readiness'; END IF;
+    RESET ROLE;
+  END IF;
   BEGIN
     SET LOCAL ROLE becomuna_app;
     PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,paid_order,paid_line,paid_license,paid_fulfillment,paid_request);
@@ -1135,6 +1234,52 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN RAISE EXCEPTION 'partial refund unexpectedly revoked access'; END IF;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   RESET ROLE;
+  IF readback_rehearsal THEN
+    SET LOCAL ROLE becomuna_app;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(sess,token,distributor,paid_order,1,NULL)
+      WHERE line_state='fulfilled' AND gross_allocated=100 AND refunded=40 AND net_allocated=60
+        AND invoice_outstanding=40 AND license_id=paid_license AND license_effective AND NOT payment_ready) THEN
+      RAISE EXCEPTION 'partial refund order recovery mismatch'; END IF;
+    RESET ROLE;
+  END IF;
+  -- Paid-state guard regression only: simulate historical settlement in a
+  -- disposable subtransaction. This is NOT a provider payout or a settlement
+  -- command. The original approved/unpaid lifecycle resumes after rollback.
+  BEGIN
+    UPDATE partner_payables SET state='paid' WHERE id=payable AND state='approved';
+    IF NOT FOUND THEN RAISE EXCEPTION 'paid-state fixture missing approval'; END IF;
+    SET LOCAL ROLE becomuna_app;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_supplier_payables(sess,token,distributor,50,NULL)
+      WHERE payable_id=payable AND state='paid' AND amount=70 AND expected_amount=42
+        AND net_collected=60 AND reconciliation_required) THEN
+      RAISE EXCEPTION 'post-settlement recovery discrepancy missing'; END IF;
+    BEGIN
+      PERFORM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);
+      RAISE EXCEPTION 'paid payable silently reduced';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.review_curriculum_supplier_payable(sess,token,distributor,paid_order,payment,payable,'reconcile',42,gen_random_uuid());
+      RAISE EXCEPTION 'unpaid correction rewrote paid settlement';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.review_curriculum_supplier_payable(sess,token,distributor,paid_order,payment,payable,'approve',42,gen_random_uuid());
+      RAISE EXCEPTION 'paid settlement reapproved';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_supplier_payables(supplier_sess,repeat('c',64),supplier,50,NULL)
+      WHERE payable_id=payable AND state='paid' AND amount=70 AND expected_amount=42 AND reconciliation_required) THEN
+      RAISE EXCEPTION 'supplier recovery discrepancy missing'; END IF;
+    PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+    IF EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_supplier_payables(paid_buyer_sess,repeat('e',64),paid_buyer,50,NULL)
+      WHERE payable_id=payable) THEN RAISE EXCEPTION 'buyer saw supplier settlement'; END IF;
+    RESET ROLE;
+    IF NOT EXISTS(SELECT 1 FROM partner_payables WHERE id=payable AND state='paid' AND amount=70)
+      OR (SELECT count(*) FROM partner_payables WHERE payment_id=payment)<>1 THEN
+      RAISE EXCEPTION 'historical paid amount changed'; END IF;
+    RAISE EXCEPTION USING ERRCODE='PZ017',MESSAGE='rollback synthetic paid-state guard fixture';
+  EXCEPTION WHEN SQLSTATE 'PZ017' THEN NULL; END;
+  IF NOT EXISTS(SELECT 1 FROM partner_payables WHERE id=payable AND state='approved' AND amount=70) THEN
+    RAISE EXCEPTION 'paid-state guard fixture did not roll back'; END IF;
   -- An approved payable is historical evidence, not silently overwritten.
   SET LOCAL ROLE becomuna_app;
   BEGIN
@@ -1199,6 +1344,17 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM purchase_fulfillments pf JOIN content_licenses cl ON cl.id=pf.content_license_id JOIN purchase_order_lines pl ON pl.id=pf.line_id WHERE pf.id=paid_fulfillment AND pf.state='refunded' AND cl.status='revoked' AND pl.state='refunded')
     OR (SELECT count(*) FROM payment_line_allocations WHERE refund_id IN (partial_refund,final_refund))<>2 THEN
     RAISE EXCEPTION 'full reversal lineage mismatch';
+  END IF;
+  IF readback_rehearsal THEN
+    PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+    SET LOCAL ROLE becomuna_app;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_curriculum_purchases(paid_buyer_sess,repeat('e',64),paid_buyer,paid_order,1,NULL)
+      WHERE order_state='completed' AND line_state='refunded' AND gross_allocated=100 AND refunded=100
+        AND net_allocated=0 AND invoice_outstanding=100 AND license_id=paid_license
+        AND license_status='revoked' AND fulfillment_state='refunded' AND NOT license_effective AND NOT payment_ready) THEN
+      RAISE EXCEPTION 'refunded order history or balance mismatch'; END IF;
+    RESET ROLE;
+    PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   END IF;
   -- All curriculum and offering records in this increment originate in native commands.
   DECLARE

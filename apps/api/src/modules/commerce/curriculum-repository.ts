@@ -80,6 +80,61 @@ export interface OrderRow extends QueryResultRow {
   state: string;
 }
 
+export interface CurriculumPurchaseReadbackRow extends QueryResultRow {
+  order_id: string;
+  created_at: Date;
+  buyer_organization_id: string;
+  seller_organization_id: string;
+  order_state: string;
+  line_id: string;
+  line_state: string;
+  course_version_id: string;
+  listing_id: string;
+  title: string;
+  supplier_id: string;
+  offering_version_id: string;
+  price_id: string;
+  currency: string;
+  unit_amount: string;
+  listing_withdrawn_at: Date | null;
+  obligation_id: string | null;
+  obligation_state: string | null;
+  invoice_id: string | null;
+  invoice_line_id: string | null;
+  invoice_state: string | null;
+  invoice_line_state: string | null;
+  gross_allocated: string | null;
+  refunded: string | null;
+  net_allocated: string | null;
+  invoice_outstanding: string | null;
+  fulfillment_id: string | null;
+  fulfillment_state: string | null;
+  license_id: string | null;
+  license_status: string | null;
+  valid_from: Date | null;
+  valid_to: Date | null;
+  license_effective: boolean;
+  payment_ready: boolean;
+}
+
+export function readCurriculumPurchases(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    orderId: string | null,
+    limit: number,
+    after: string | null,
+  ],
+) {
+  return sql.query<CurriculumPurchaseReadbackRow>(
+    `SELECT order_id, created_at, buyer_organization_id, seller_organization_id, order_state, line_id, line_state, course_version_id, listing_id, title, supplier_id, offering_version_id, price_id, currency, unit_amount::text, listing_withdrawn_at, obligation_id, obligation_state, invoice_id, invoice_line_id, invoice_state, invoice_line_state, gross_allocated::text, refunded::text, net_allocated::text, invoice_outstanding::text, fulfillment_id, fulfillment_state, license_id, license_status, valid_from, valid_to, license_effective, payment_ready
+     FROM becomuna_auth.read_curriculum_purchases($1, $2, $3, $4, $5, $6)`,
+    values,
+  );
+}
+
 export interface FulfillmentRow extends QueryResultRow {
   order_id: string;
   line_id: string;
