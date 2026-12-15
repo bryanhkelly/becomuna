@@ -106,7 +106,41 @@ def verify_curriculum_migration() -> None:
     """Verify the registered migration and installed grants on canonical disposable catalogs."""
     from closure.stage_curriculum_marketplace import verify_staged
 
+    # Rehearse the unallocated function-only successor before recreating
+    # the canonical equivalence catalogs. No temporary ledger is promoted.
+    verify_purchase_readback_staging()
     verify_staged(ROOT.parents[1], "0071-curriculum-marketplace")
+
+
+def verify_purchase_readback_staging() -> None:
+    """Run the temporary successor on explicitly isolated loopback PostgreSQL."""
+    import subprocess
+    from tempfile import TemporaryDirectory
+    from urllib.parse import quote, urlsplit
+
+    admin = os.environ.get("BECOMUNA_ADMIN_URL", "")
+    host = os.environ.get("PGHOST", "")
+    if not admin and host in ("localhost", "127.0.0.1", "::1"):
+        user = quote(os.environ.get("PGUSER", "postgres"), safe="")
+        password = os.environ.get("PGPASSWORD")
+        credentials = user + (":" + quote(password, safe="") if password else "")
+        address = "[" + host + "]" if host == "::1" else host
+        port = os.environ.get("PGPORT", "5432")
+        admin = f"postgresql://{credentials}@{address}:{port}/postgres"
+    with TemporaryDirectory(prefix="becomuna-purchase-readback-") as parent:
+        destination = Path(parent) / "staged"
+        command = [
+            sys.executable,
+            str(ROOT / "schema" / "closure" / "stage_curriculum_purchase_readback.py"),
+            str(destination),
+        ]
+        env = dict(os.environ)
+        if urlsplit(admin).hostname in ("localhost", "127.0.0.1", "::1"):
+            command.append("--verify")
+            env["BECOMUNA_ADMIN_URL"] = admin
+        else:
+            print("Purchase readback: compile-only staging; no explicit loopback admin URL.", flush=True)
+        subprocess.run(command, env=env, check=True)
 
 
 def run_curriculum_acceptance(database: str) -> None:
@@ -117,6 +151,9 @@ def run_curriculum_acceptance(database: str) -> None:
     scenario = ROOT / "schema" / "closure" / "curriculum-license-fulfillment-scenario.sql"
     run("SET becomuna.curriculum_activation_rehearsal = 'on';\n" + scenario.read_text(), database)
     print(f"{database}: registered curriculum lifecycle passed (rolled back)")
+    rehearsal = ROOT / "schema" / "closure" / "curriculum-purchase-readback-rehearsal.sql"
+    psql_file(rehearsal, database)
+    print(f"{database}: unallocated curriculum order readback rehearsal passed (rolled back)")
 
 
 def run_migrated_media_acceptance(maintenance: str) -> None:

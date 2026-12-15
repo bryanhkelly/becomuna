@@ -10,6 +10,14 @@ import {
   credentialStore,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
+import { createDatabase } from '../../src/foundation/database.js';
+import { withPrincipal } from '../../src/foundation/context.js';
+import { resolvePrivateLaunchSource } from '../../src/modules/launch/intelligence-source.js';
+import {
+  prepareLaunchIntelligenceTask,
+  validateLaunchIntelligenceOutput,
+} from '../../src/modules/launch/intelligence-task.js';
+import { submitProposal } from '../../src/modules/launch/workspace-repository.js';
 import { loadConfig } from '../../src/config.js';
 
 const DATABASE = 'becomuna_test_launch_workspace';
@@ -166,6 +174,7 @@ void test(
       return { app, baseUrl: `http://127.0.0.1:${port}` };
     };
     let api = await startApi();
+    let staffCredential = '';
     const signIn = async (subject: string, organization = ORGANIZATION) => {
       const credentials = credentialStore();
       const client = createBecomunaClient({
@@ -186,6 +195,7 @@ void test(
       const credential: unknown = created.data?.['credential'];
       assert.ok(typeof credential === 'string');
       credentials.replace(credential);
+      if (subject === 'staff-a') staffCredential = credential;
       client.use({
         onRequest({ request }) {
           request.headers.set('X-Becomuna-Organization', organization);
@@ -347,6 +357,23 @@ void test(
       assert.equal(credentialUrl.response.status, 400);
       assert.ok(credentialUrl.error?.details?.fields?.['sourceUri']);
 
+      for (const observedAt of [
+        '0000-01-01T00:00:00Z',
+        '0001-01-01T00:00:00+01:00',
+      ]) {
+        const invalidDate = await staff.POST(`${launch}/inputs`, {
+          params: { path },
+          body: {
+            ...inputBody,
+            observedAt,
+            idempotencyKey: 'invalid-date-1',
+          },
+        });
+        assert.equal(invalidDate.response.status, 400);
+        assert.ok(invalidDate.error?.details?.fields?.['observedAt']);
+      }
+      assert.equal(psql(DATABASE, 'SELECT count(*) FROM launch_inputs'), '2');
+
       // Website & Brand: partial brief with exact evidence and an unknown.
       const first = await revise(website, 'website-edit-1', 0, {
         'institution.name': {
@@ -440,6 +467,14 @@ void test(
           params: { path: target },
           body: { paths, expectedRevision, idempotencyKey: key },
         });
+      for (const invalidPath of ['program.title', 'constructor', 'bad\0path']) {
+        const invalid = await decide(website, 'invalid-path-1', 3, [
+          invalidPath,
+        ]);
+        assert.equal(invalid.response.status, 400);
+        assert.ok(invalid.error?.details?.fields?.['paths']);
+      }
+      assert.equal((await read(website)).revision, 3);
       const decided = await decide(website, 'approve-1', 3, [
         'institution.name',
         'hero.headline',
@@ -616,9 +651,27 @@ void test(
       // A fresh process reads back the same state and full history.
       const websiteSaved = await read(website);
       const programsSaved = await read(programs);
+      assert.deepEqual(websiteSaved.fields['institution.name'], {
+        state: 'known',
+        value: 'Harbor Institute',
+        basis: 'source',
+        evidence: [{ inputId, start: 2, end: 18 }],
+      });
+      assert.deepEqual(
+        websiteSaved.fields['hero.headline'],
+        known('Learn after work'),
+      );
+      assert.deepEqual(
+        websiteSaved.fields['community.story'],
+        known('Neighbors teaching neighbors.'),
+      );
+      assert.deepEqual(
+        programsSaved.fields['program.outcomes'],
+        known(['Reconcile accounts', 'Prepare a ledger']),
+      );
       await api.app.close();
       api = await startApi();
-      const resumed = await signIn('staff-a');
+      let resumed = await signIn('staff-a');
       for (const [target, saved] of [
         [website, websiteSaved],
         [programs, programsSaved],
@@ -626,6 +679,12 @@ void test(
         const again = await resumed.GET(stream, { params: { path: target } });
         assert.deepEqual(again.data, saved);
       }
+      const originalInput = await resumed.GET(`${launch}/inputs/{inputId}`, {
+        params: { path: { ...path, inputId } },
+      });
+      assert.equal(originalInput.response.status, 200);
+      assert.equal(originalInput.data?.content, raw);
+      assert.equal(originalInput.data?.digest, note.data?.digest);
       const history: number[] = [];
       let cursor: string | null | undefined;
       do {
@@ -650,6 +709,141 @@ void test(
         state: 'unknown',
         note: 'Confirm age range',
       });
+
+      // Independent assistant-proposal fixture: validate actual retained input,
+      // use the restricted Foundation command, apply through SDK, restart.
+      // No provider call or durable generation run is represented by this test.
+      const outreach = { ...path, workstream: 'outreach_recruitment' as const };
+      const sourceText = 'Evening classes for working adults';
+      const outreachSource = await resumed.POST(`${launch}/inputs`, {
+        params: { path },
+        body: {
+          workstream: outreach.workstream,
+          kind: 'text',
+          label: 'Outreach fixture',
+          content: sourceText,
+          rightsBasis: 'owned',
+          idempotencyKey: 'outreach-fixture-source',
+        },
+      });
+      assert.equal(outreachSource.response.status, 200);
+      assert.ok(outreachSource.data?.id);
+      const sourceId = outreachSource.data.id;
+      const application = createDatabase({
+        connectionString: runtimeUrl,
+        databaseName: DATABASE,
+        runtimeRole: 'becomuna_api_runtime',
+        appRole: 'becomuna_app',
+        poolMax: 2,
+      });
+      const assistantId = 'f5100000-0000-4000-8000-000000000010';
+      try {
+        const projection = await resolvePrivateLaunchSource(
+          application,
+          staffCredential,
+          outreach,
+          {
+            expectedBriefRevision: 0,
+            intent: 'Identify the intended outreach message.',
+            selection: { inputId: sourceId, start: 0, end: sourceText.length },
+          },
+        );
+        const task = prepareLaunchIntelligenceTask(projection.context);
+        const validated = validateLaunchIntelligenceOutput(
+          task,
+          JSON.stringify({
+            schema: 'launch-intelligence-proposal/v1',
+            taskDigest: task.taskDigest,
+            changes: {
+              set: {
+                'message.core': {
+                  state: 'known',
+                  basis: 'source',
+                  value: sourceText,
+                  evidence: [
+                    { inputId: sourceId, start: 0, end: sourceText.length },
+                  ],
+                },
+              },
+              clear: [],
+            },
+            findings: [],
+          }),
+        );
+        assert.equal(validated.kind, 'proposal');
+        if (validated.kind !== 'proposal') throw new Error('Proposal required');
+        const submitFixture = () =>
+          withPrincipal(
+            application,
+            staffCredential,
+            false,
+            (sql, principal) =>
+              submitProposal(
+                sql,
+                {
+                  ...outreach,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                outreach.workstream,
+                {
+                  id: assistantId,
+                  baseBriefRevision: 0,
+                  origin: 'assistant',
+                  changes: validated.changes,
+                  findings: validated.findings,
+                  generator: {
+                    provider: 'fixture',
+                    model: 'deterministic',
+                    task: 'launch.proposal/v1',
+                    inputDigest: task.taskDigest,
+                  },
+                },
+              ),
+            ORGANIZATION,
+          );
+        await submitFixture();
+        await submitFixture();
+        const before = await resumed.GET(stream, {
+          params: { path: outreach },
+        });
+        assert.equal(before.data?.briefRevision, 0);
+        const proposals = await resumed.GET(`${stream}/proposals`, {
+          params: { path: outreach },
+        });
+        assert.equal(proposals.data?.items.length, 1);
+        assert.equal(proposals.data.items[0]?.origin, 'assistant');
+        assert.deepEqual(proposals.data.items[0]?.changes, validated.changes);
+        const accepted = await resumed.POST(
+          `${stream}/proposals/{proposalId}/decision`,
+          {
+            params: { path: { ...outreach, proposalId: assistantId } },
+            body: { decision: 'applied', expectedRevision: 0 },
+          },
+        );
+        assert.equal(accepted.response.status, 200);
+        assert.equal(accepted.data?.appliedBriefRevision, 1);
+        await submitFixture();
+        await api.app.close();
+        api = await startApi();
+        resumed = await signIn('staff-a');
+        const saved = await resumed.GET(stream, { params: { path: outreach } });
+        assert.deepEqual(
+          saved.data?.fields['message.core'],
+          validated.changes.set['message.core'],
+        );
+        const proposalsAfter = await resumed.GET(`${stream}/proposals`, {
+          params: { path: outreach },
+        });
+        assert.equal(proposalsAfter.data?.items.length, 1);
+        assert.equal(proposalsAfter.data.items[0]?.state, 'applied');
+        assert.equal(
+          psql(DATABASE, 'SELECT count(*) FROM website_publications'),
+          '0',
+        );
+      } finally {
+        await application.close();
+      }
 
       // Redaction removes the words and keeps the lineage.
       const redacted = await resumed.POST(

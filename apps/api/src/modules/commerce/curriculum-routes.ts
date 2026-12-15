@@ -126,6 +126,43 @@ const orderSchema = recordSchemaOf({
   state: textSchema,
 });
 
+const purchaseReadbackSchema = recordSchemaOf({
+  orderId: uuidSchema,
+  createdAt: { type: 'string', format: 'date-time' },
+  buyerOrganizationId: uuidSchema,
+  sellerOrganizationId: uuidSchema,
+  orderState: textSchema,
+  lineId: uuidSchema,
+  lineState: textSchema,
+  courseVersionId: uuidSchema,
+  listingId: uuidSchema,
+  title: textSchema,
+  supplierId: uuidSchema,
+  offeringVersionId: uuidSchema,
+  priceId: uuidSchema,
+  currency: textSchema,
+  unitAmount: decimalText,
+  listingWithdrawnAt: nullableInstant,
+  obligationId: nullableUuid,
+  obligationState: { ...textSchema, nullable: true },
+  invoiceId: nullableUuid,
+  invoiceLineId: nullableUuid,
+  invoiceState: { ...textSchema, nullable: true },
+  invoiceLineState: { ...textSchema, nullable: true },
+  grossAllocated: { ...decimalText, nullable: true },
+  refunded: { ...decimalText, nullable: true },
+  netAllocated: { ...decimalText, nullable: true },
+  invoiceOutstanding: { ...decimalText, nullable: true },
+  fulfillmentId: nullableUuid,
+  fulfillmentState: { ...textSchema, nullable: true },
+  licenseId: nullableUuid,
+  licenseStatus: { ...textSchema, nullable: true },
+  validFrom: nullableInstant,
+  validTo: nullableInstant,
+  licenseEffective: booleanSchema,
+  paymentReady: booleanSchema,
+});
+
 const fulfillmentSchema = recordSchemaOf({
   orderId: uuidSchema,
   lineId: uuidSchema,
@@ -216,6 +253,73 @@ function organizationCredential(
     );
   }
   return bearerCredential(request.headers.authorization);
+}
+
+/**
+ * Unactivated until the order-readback migration is registered and accepted.
+ * Reuses the Commerce service and the organization credential boundary.
+ */
+export function registerCurriculumPurchaseReadbackRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createCurriculumCommerceService(database);
+
+  app.get<{
+    Params: { organizationId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-purchases',
+    {
+      schema: {
+        operationId: 'listCurriculumPurchases',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({ organizationId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(purchaseReadbackSchema),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId } = request.params;
+      return service.listCurriculumPurchases(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        request.query,
+      );
+    },
+  );
+
+  app.get<{
+    Params: { organizationId: string; orderId: string };
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-purchases/:orderId',
+    {
+      schema: {
+        operationId: 'getCurriculumPurchase',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          orderId: uuidSchema,
+        }),
+        response: { 200: purchaseReadbackSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, orderId } = request.params;
+      return service.getCurriculumPurchase(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        orderId.toLowerCase(),
+      );
+    },
+  );
 }
 
 /**

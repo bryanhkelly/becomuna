@@ -174,7 +174,8 @@ function resolveMedia(content, options) {
     throw new Error('Authorized media bindings required');
   }
   for (const reference of references) {
-    if (!reference.alt.trim()) throw new Error('Media alternative text required');
+    if (!reference.alt.trim())
+      throw new Error('Media alternative text required');
     const key = mediaKey(reference);
     const matches = bindings.filter((binding) => mediaKey(binding) === key);
     if (matches.length !== 1) throw new Error('Unresolved or ambiguous media');
@@ -237,10 +238,13 @@ export function renderPage(definition, pageId, options = {}) {
         escape(record.body) +
         '</p>' +
         (record.media ?? [])
-          .map((reference) =>
-            '<figure><img src="' + escape(media.get(mediaKey(reference))) +
-            '" alt="' + escape(reference.alt) +
-            '" referrerpolicy="no-referrer" loading="lazy" decoding="async"></figure>',
+          .map(
+            (reference) =>
+              '<figure><img src="' +
+              escape(media.get(mediaKey(reference))) +
+              '" alt="' +
+              escape(reference.alt) +
+              '" referrerpolicy="no-referrer" loading="lazy" decoding="async"></figure>',
           )
           .join('');
       if (section.kind !== 'collection')

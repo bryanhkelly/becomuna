@@ -4,7 +4,10 @@ import Fastify from 'fastify';
 import { ApiError } from '../src/foundation/errors.js';
 import { sendError } from '../src/foundation/http.js';
 import type { Database } from '../src/foundation/database.js';
-import { registerCurriculumCommerceRoutes } from '../src/modules/commerce/curriculum-routes.js';
+import {
+  registerCurriculumCommerceRoutes,
+  registerCurriculumPurchaseReadbackRoutes,
+} from '../src/modules/commerce/curriculum-routes.js';
 
 const organizationId = '11111111-1111-4111-8111-111111111111';
 const otherId = '22222222-2222-4222-8222-222222222222';
@@ -31,6 +34,7 @@ void test('candidate curriculum routes reject mismatched workspace before databa
     });
   });
   registerCurriculumCommerceRoutes(app, database);
+  registerCurriculumPurchaseReadbackRoutes(app, database);
   try {
     await app.ready();
     const path = '/api/v1/organizations/' + organizationId;
@@ -38,6 +42,8 @@ void test('candidate curriculum routes reject mismatched workspace before databa
       '/curriculum-marketplace',
       '/acquired-curriculum',
       '/curriculum-listings',
+      '/curriculum-purchases',
+      '/curriculum-purchases/' + otherId,
       '/curriculum-revenue-shares',
       '/curriculum-supplier-payables',
       '/offering-versions/' + otherId + '/prices',
@@ -61,6 +67,27 @@ void test('candidate curriculum routes reject mismatched workspace before databa
       },
     });
     assert.equal(narrowed.statusCode, 403);
+    for (const suffix of [
+      '/curriculum-purchases',
+      '/curriculum-purchases/' + otherId,
+    ]) {
+      for (const header of ['x-becomuna-operation', 'x-becomuna-site']) {
+        const response = await app.inject({
+          method: 'GET',
+          url: path + suffix,
+          headers: {
+            [header]: otherId,
+            authorization: 'Bearer synthetic',
+          },
+        });
+        assert.equal(response.statusCode, 403);
+      }
+      const response = await app.inject({
+        method: 'GET',
+        url: path + suffix,
+      });
+      assert.equal(response.statusCode, 401);
+    }
     const mismatch = await app.inject({
       method: 'POST',
       url: path + '/curriculum-purchases',

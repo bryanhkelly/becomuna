@@ -108,7 +108,10 @@ test('media rejects unresolved, ambiguous, substituted, unsafe or non-image bind
       { url: 'https://media.example.invalid@attacker.invalid/private.png' },
       { url: 'https://user:pass@media.example.invalid/private.png' },
       { url: 'https://attacker.invalid/private.png' },
-    ].map((change) => ({ ...mediaOptions, media: [{ ...mediaBinding, ...change }] })),
+    ].map((change) => ({
+      ...mediaOptions,
+      media: [{ ...mediaBinding, ...change }],
+    })),
   ]) {
     assert.throws(() => renderPage(mediaFixture(), 'home', options));
   }
