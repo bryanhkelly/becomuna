@@ -444,7 +444,37 @@ void test(
       });
       assert.equal(application.response.status, 200);
       const applicationId = text(application.data, 'applicationId');
+      await signIn('outsider');
+      const applicantReadback = await client.GET(
+        '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
+        {
+          params: { path: { deploymentId, personId: UMA } },
+        },
+      );
+      assert.equal(applicantReadback.response.status, 200);
+      assert.equal(applicantReadback.data?.items.length, 1);
+      assert.equal(
+        text(applicantReadback.data?.items[0], 'applicationId'),
+        applicationId,
+      );
+      assert.equal(prop(applicantReadback.data?.items[0], 'state'), 'submitted');
       await signIn('staff-a');
+      const registrarQueue = await client.GET(
+        '/api/v1/operations/{operationId}/applications',
+        {
+          params: {
+            path: { operationId: HARBOR },
+            query: { deploymentId, limit: 20 },
+          },
+        },
+      );
+      assert.equal(registrarQueue.response.status, 200);
+      assert.ok(
+        registrarQueue.data?.items.some(
+          (item) => text(item, 'applicationId') === applicationId,
+        ),
+        'registrar queue lists submitted application',
+      );
       const decision = await client.POST(
         '/api/v1/applications/{applicationId}/decisions',
         {

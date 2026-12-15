@@ -1,6 +1,7 @@
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { MutationNotice } from './mutation-notice.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkQuery } from '../lib/query.js';
 import {
   Button,
   Field,
@@ -8,6 +9,7 @@ import {
   Select,
   Notice,
   Panel,
+  QueryState,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
@@ -18,6 +20,9 @@ import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 
 type ApplicationReceipt =
   paths['/api/v1/applications']['post']['responses'][200]['content']['application/json'];
+
+type AdmissionApplication =
+  paths['/api/v1/deployments/{deploymentId}/applications/people/{personId}']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function AdmissionApplicationPanel({
   deploymentId,
@@ -59,25 +64,41 @@ export function AdmissionApplicationPanel({
 }
 
 function ApplicationForm({ deploymentId }: { deploymentId: string }) {
-  const { client, session, headers } = useScopedSdk();
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const { authorities, dependents, canRepresent, canSelect } =
     useEnrollmentApplicants();
   const [selectedPerson, setSelectedPerson] = useState('');
   const mutation = useSdkMutation<ApplicationReceipt>();
   const { pending } = mutation;
-  const [receipts, setReceipts] = useState<
-    ReadonlyMap<string, ApplicationReceipt>
-  >(() => new Map());
   const keys = useRef(new Map<string, string>());
   const personId = selectedPerson || session?.actor.personId || '';
   const allowed = canSelect(personId);
-  const receipt = allowed ? receipts.get(personId) : undefined;
+
+  const readback = useSdkQuery(
+    `${scopeKey}:admission-apps:${deploymentId}:${personId}`,
+    async (signal) => {
+      if (!personId || !allowed) return { items: [] as AdmissionApplication[] };
+      return unwrap(
+        await client.GET(
+          '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
+          {
+            params: { path: { deploymentId, personId }, query: { limit: 20 } },
+            headers,
+            signal,
+          },
+        ),
+      );
+    },
+  );
+
+  const applications = readback.data?.items ?? [];
+  const latest = applications[0];
 
   async function submit() {
     if (
       !isPersonalContext(session) ||
       !canSelect(personId) ||
-      receipts.has(personId) ||
+      latest ||
       pending
     )
       return;
@@ -91,10 +112,7 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
             body: { deploymentId, personId, idempotencyKey: key },
           }),
         ),
-      {
-        onAccepted: (result) =>
-          setReceipts((current) => new Map(current).set(personId, result)),
-      },
+      { onAccepted: () => void readback.refetch() },
     );
   }
 
@@ -138,37 +156,57 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
             ) : null}
           </>
         ) : null}
-        {receipt ? (
-          <>
-            <Notice tone="success">
-              The application command returned a receipt. An authorized
-              registrar must review the application.
-            </Notice>
-            <RecordFacts
-              columns={1}
-              items={[
-                {
-                  label: 'Application reference',
-                  value: receipt.applicationId,
-                },
-                { label: 'Returned state', value: receipt.state },
-              ]}
-            />
-            <p>
-              Keep this reference for the registrar. This receipt reflects the
-              submission response, not live admissions status.
-            </p>
-          </>
-        ) : (
-          <Button
-            type="button"
-            disabled={!allowed || pending}
-            loading={pending}
-            onClick={() => void submit()}
-          >
-            Submit application
-          </Button>
-        )}
+        <QueryState
+          loading={
+            readback.loading && !readback.data
+              ? 'Loading application status...'
+              : undefined
+          }
+          error={
+            readback.error instanceof Error ? readback.error.message : undefined
+          }
+          onRetry={() => void readback.refetch()}
+        >
+          {latest ? (
+            <>
+              <RecordFacts
+                columns={1}
+                items={[
+                  {
+                    label: 'Application reference',
+                    value: latest.applicationId,
+                  },
+                  { label: 'Status', value: latest.state },
+                  {
+                    label: 'Submitted',
+                    value: latest.submittedAt ?? 'Not yet submitted',
+                  },
+                  ...(latest.decision
+                    ? [
+                        { label: 'Decision', value: latest.decision },
+                        ...(latest.offerState
+                          ? [{ label: 'Offer', value: latest.offerState }]
+                          : []),
+                      ]
+                    : []),
+                ]}
+              />
+              <p>
+                This status is loaded from the server and updates when you
+                reload the page or after registrar review.
+              </p>
+            </>
+          ) : (
+            <Button
+              type="button"
+              disabled={!allowed || pending || readback.loading}
+              loading={pending}
+              onClick={() => void submit()}
+            >
+              Submit application
+            </Button>
+          )}
+        </QueryState>
         <MutationNotice
           error={mutation.error}
           refreshError={mutation.refreshError}

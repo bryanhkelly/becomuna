@@ -143,6 +143,14 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
             authorized learner or representative. This operator console does not
             collect it on their behalf.
           </Notice>
+
+          {context.operationId ? (
+            <AdmissionQueuePanel
+              operationId={context.operationId}
+              scopeKey={scopeKey}
+            />
+          ) : null}
+
           <div className="operations-grid">
             <Panel title="Submit application">
               <OperationForm
@@ -677,5 +685,84 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
         </QueryState>
       )}
     </WorkspaceShell>
+  );
+}
+
+function AdmissionQueuePanel({
+  operationId,
+  scopeKey,
+}: {
+  operationId: string;
+  scopeKey: string;
+}) {
+  const { context, client: api } = useApiContext();
+  const queue = useSdkQuery(
+    `${scopeKey}:registrar-admissions:${operationId}`,
+    async (signal) =>
+      unwrap(
+        await api.GET('/api/v1/operations/{operationId}/applications', {
+          params: { path: { operationId }, query: { limit: 50 } },
+          headers: apiHeaders(context),
+          signal,
+        }),
+      ),
+  );
+
+  return (
+    <Panel
+      title="Admission queue"
+      description="Scoped deployment applications for this operation workspace."
+      actions={
+        <Button type="button" variant="secondary" onClick={() => void queue.refetch()}>
+          Refresh queue
+        </Button>
+      }
+    >
+      <QueryState
+        loading={queue.loading ? 'Loading admission queue...' : undefined}
+        error={queue.error instanceof Error ? queue.error.message : undefined}
+        onRetry={() => void queue.refetch()}
+      >
+        <DirectoryTable
+          label="Pending and decided applications"
+          caption="Applicant name, deployment, status, and latest decision."
+          rows={queue.data?.items ?? []}
+          rowKey={(row) => row.applicationId}
+          columns={[
+            {
+              id: 'applicant',
+              title: 'Applicant',
+              render: (row) => `${row.givenName} ${row.familyName}`.trim(),
+            },
+            {
+              id: 'deployment',
+              title: 'Deployment',
+              render: (row) => row.deploymentName || row.deploymentId,
+            },
+            {
+              id: 'state',
+              title: 'Status',
+              render: (row) => <StatusBadge>{row.state}</StatusBadge>,
+            },
+            {
+              id: 'decision',
+              title: 'Decision',
+              render: (row) => row.decision ?? '—',
+            },
+            {
+              id: 'application',
+              title: 'Application',
+              render: (row) => <code>{row.applicationId}</code>,
+            },
+          ]}
+          empty={
+            <EmptyState
+              title="No applications in queue"
+              description="Applications appear after learners submit for credit-eligible deployments."
+            />
+          }
+        />
+      </QueryState>
+    </Panel>
   );
 }

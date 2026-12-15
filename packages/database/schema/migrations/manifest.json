@@ -748,6 +748,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0075-indexed-learning-lookups and recorded its artifact checksum",
       "skippedMessage": "skipped 0075-indexed-learning-lookups; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0076-admission-offer-integrity",
+      "sql": "0076-admission-offer-integrity.sql",
+      "modelSha256": "be07957d34773def6257e1be785ded4aa232ae77e562e12e750ddcfc7760f73a",
+      "schemaSha256": "4e219b538f9c9bc1bd624f991dfb8b2f47997fe22273910839448df03100720c",
+      "artifact": "../forward/0076-admission-offer-integrity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0076-admission-offer-integrity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0076-admission-offer-integrity; recorded checksum matches the forward artifact"
     }
   ]
 }

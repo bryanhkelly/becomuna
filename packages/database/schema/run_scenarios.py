@@ -95,6 +95,8 @@ def main() -> None:
     print("admission application readback passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "registrar-admission-queue-scenario.sql", database)
     print("registrar admission queue passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "current-admission-offer-integrity-scenario.sql", database)
+    print("admission offer integrity passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "report-cards-credential-read-projections-scenario.sql", database)
     print("report card and credential read projections passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "class-completion-award-lifecycle-scenario.sql", database)

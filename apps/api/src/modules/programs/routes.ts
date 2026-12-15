@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
+import { registerAdmissionReadRoutes } from './admission-routes.js';
 import {
   errorSchema,
   idempotencyKeySchema as key,
@@ -1626,4 +1627,6 @@ export function registerProgramsRoutes(
       );
     },
   );
+
+  registerAdmissionReadRoutes(app, database);
 }

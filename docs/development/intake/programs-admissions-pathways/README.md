@@ -1,6 +1,6 @@
 # Programs, Admissions & Pathways — joint assignment entry point
 
-Proposed work ID WS-PROGRAMS-ADMISSIONS-PATHWAYS. One implementing agent, both repositories. Main is the sole durable integration baseline. Proposed intake only; coordinator registers linked work specifications and confirms scope/owner before dispatch. Read [EXECUTION-BRIEF.md](EXECUTION-BRIEF.md), [AGENTS.md](../../../../AGENTS.md), current [STATE.json](../../STATE.json), and the [Brentwood companion intake](https://github.com/bryanhkelly/brentwood/blob/main/docs/development/intake/programs-admissions-pathways/README.md).
+Work ID WS-PROGRAMS-ADMISSIONS-PATHWAYS. One implementing agent, both repositories. Main is the sole durable integration baseline. Registered in STATE.json with [work specification](../../work/PROGRAMS-ADMISSIONS-PATHWAYS.md); dispatch in progress on main. Read [EXECUTION-BRIEF.md](EXECUTION-BRIEF.md), [AGENTS.md](../../../../AGENTS.md), current [STATE.json](../../STATE.json), and the [Brentwood companion intake](https://github.com/bryanhkelly/brentwood/blob/main/docs/development/intake/programs-admissions-pathways/README.md).
 
 ## Copy-ready activation prompt
 
