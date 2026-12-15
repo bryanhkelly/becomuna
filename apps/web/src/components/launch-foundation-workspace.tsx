@@ -156,9 +156,9 @@ function LaunchInputs({
               body: {
                 kind: 'text',
                 workstream: selected,
-                label: formText(values.label),
-                content: formText(values.content),
-                rightsBasis: formText(values.rights) as 'owned' | 'licensed' | 'permission' | 'public_reference' | 'unknown',
+                label: formText(values['label']),
+                content: formText(values['content']),
+                rightsBasis: formText(values['rights']) as 'owned' | 'licensed' | 'permission' | 'public_reference' | 'unknown',
                 idempotencyKey: values.idempotencyKey,
               },
             }),

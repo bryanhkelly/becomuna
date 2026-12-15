@@ -111,7 +111,7 @@ export function LaunchBriefEditor({
                         const field: BriefField = {
                           state: 'known',
                           basis: 'user_confirmed',
-                          value: manualValue(definition, values.value) as BriefField['value'],
+                          value: manualValue(definition, values['value']) as NonNullable<BriefField['value']>,
                         };
                         return unwrap(
                           await client.POST(`${streamPath}/brief-revisions`, {
