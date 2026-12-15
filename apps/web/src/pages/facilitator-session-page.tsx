@@ -38,6 +38,7 @@ import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel.js';
+import { ClassroomSessionPlanPanel } from '../components/classroom-session-plan-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -210,6 +211,28 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   );
   const session = sessions.data?.items.find((item) => item.id === occurrenceId);
   const activeRunId = session?.runId || runId || undefined;
+  const planEditingEnabled =
+    Boolean(session) &&
+    !activeRunId &&
+    session?.state === 'scheduled' &&
+    !finished;
+  const activityPlan = useSdkQuery(
+    `${scopeKey}:session-activity-plan:${occurrenceId}`,
+    async (signal) => {
+      if (!planEditingEnabled) return null;
+      return unwrap(
+        await client.GET(
+          '/api/v1/class-sessions/{occurrenceId}/activity-plan',
+          {
+            headers,
+            signal,
+            params: { path: { occurrenceId } },
+          },
+        ),
+      );
+    },
+  );
+  const planReady = (activityPlan.data?.items.length ?? 0) > 0;
   const classroom = useClassroomState(activeRunId);
   const state =
     classroom.data?.role === 'facilitator' &&
@@ -322,6 +345,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
 
   async function openSession() {
     if (pending || activeRunId) return;
+    if (planEditingEnabled && !planReady) {
+      setError(
+        'A session activity plan is required. Sync from the adopted curriculum before opening the run.',
+      );
+      return;
+    }
     if (!(await confirmation.ask('Open this scheduled instructional run?')))
       return;
     const nextRunId = openAttempt ?? requestId();
@@ -682,13 +711,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 { label: 'Run', value: activeRunId || 'Not open' },
               ]}
             />
+            <ClassroomSessionPlanPanel
+              occurrenceId={occurrenceId}
+              enabled={planEditingEnabled}
+              onPlanUpdated={() => void activityPlan.refetch()}
+            />
             <ClassroomRehearsalPanel
               occurrenceId={occurrenceId}
-              enabled={
-                !activeRunId &&
-                session?.state === 'scheduled' &&
-                !finished
-              }
+              enabled={planEditingEnabled && planReady}
             />
             <ClassroomRunControls
               hasRun={Boolean(activeRunId)}
@@ -696,6 +726,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               pending={pending}
               retryOpen={Boolean(openAttempt)}
               retryFinish={Boolean(finishAttempt)}
+              openBlocked={planEditingEnabled && !planReady}
+              openBlockedReason="Sync the session activity plan before opening the live run."
               onOpen={() => void openSession()}
               onFinish={() => void finishSession()}
             />

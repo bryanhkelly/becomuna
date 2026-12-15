@@ -734,7 +734,35 @@ void test(
            SELECT gen_random_uuid(),'${occurrenceId}',a.person_id,'teacher'
            FROM class_staff_assignments a WHERE a.class_id='${classId}'
             AND a.role IN ('teacher','instructor')
-            AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now());`,
+            AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now());
+           WITH cv AS (
+             SELECT cv.id AS course_version_id
+             FROM classes c
+             JOIN deployments d ON d.id=c.deployment_id
+             JOIN course_adoptions ca ON ca.operation_id=d.operation_id
+             JOIN course_versions cv ON cv.id=ca.course_version_id
+             WHERE c.id='${classId}'
+             ORDER BY ca.valid_from DESC,ca.id DESC
+             LIMIT 1
+           ), u AS (
+             INSERT INTO course_units(id,course_version_id,title,position)
+             SELECT 'f1000000-0000-4000-8000-0000000000f1',cv.course_version_id,'Synthetic chat plan',1 FROM cv
+             ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title
+             RETURNING id
+           ), l AS (
+             INSERT INTO lessons(id,unit_id,title,position)
+             SELECT 'f1000000-0000-4000-8000-0000000000f2',u.id,'Chat placeholder',1 FROM u
+             ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title
+             RETURNING id
+           ), a AS (
+             INSERT INTO activities(id,lesson_id,title,kind,position,configuration)
+             SELECT 'f1000000-0000-4000-8000-0000000000f3',l.id,'Placeholder','reading',1,'{}' FROM l
+             ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title
+             RETURNING id
+           )
+           INSERT INTO session_activities(id,session_id,activity_id,position)
+           SELECT gen_random_uuid(),'${occurrenceId}',a.id,1 FROM a
+           ON CONFLICT DO NOTHING;`,
         );
         await signIn('teacher-a');
         const opened = await client.POST(

@@ -20,7 +20,7 @@ A facilitated run requires the authorized checked-in primary. Pairing or device 
 
 ## Lifecycle
 
-Schedule occurrence, start run, open pairing, release activity, collect responses, disconnect/close, finish run.
+Schedule occurrence, plan activities from the adopted curriculum, rehearse authorized video, start run, open pairing, present synchronized media, release activity, collect responses, disconnect/close, finish run.
 
 ## Authorization
 

@@ -1,4 +1,4 @@
-import { Button, Panel } from '@becomuna/brentwood';
+import { Button, Notice, Panel } from '@becomuna/brentwood';
 
 export interface ClassroomRunControlsProps {
   hasRun: boolean;
@@ -6,6 +6,8 @@ export interface ClassroomRunControlsProps {
   pending?: string | undefined;
   retryOpen: boolean;
   retryFinish: boolean;
+  openBlocked?: boolean;
+  openBlockedReason?: string;
   onOpen: () => void;
   onFinish: () => void;
 }
@@ -16,6 +18,8 @@ export function ClassroomRunControls({
   pending,
   retryOpen,
   retryFinish,
+  openBlocked,
+  openBlockedReason,
   onOpen,
   onFinish,
 }: ClassroomRunControlsProps) {
@@ -29,7 +33,7 @@ export function ClassroomRunControls({
             type="button"
             onClick={() => onOpen()}
             loading={pending === 'open'}
-            disabled={hasRun || Boolean(pending)}
+            disabled={hasRun || Boolean(pending) || openBlocked}
           >
             {retryOpen ? 'Retry open run' : 'Open run'}
           </Button>
@@ -46,6 +50,9 @@ export function ClassroomRunControls({
       }
     >
       <p>Actual room or device placement is not inferred from a reservation.</p>
+      {openBlocked && openBlockedReason ? (
+        <Notice tone="attention">{openBlockedReason}</Notice>
+      ) : null}
     </Panel>
   );
 }

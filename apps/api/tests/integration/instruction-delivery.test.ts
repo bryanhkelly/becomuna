@@ -377,6 +377,27 @@ void test(
         },
       );
       assert.equal(scheduled.response.status, 200);
+      const emptyPlan = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/activity-plan',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(emptyPlan.response.status, 200);
+      assert.equal(emptyPlan.data?.items.length, 0);
+      const rehearsalBeforePlan = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/rehearsal/media',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(rehearsalBeforePlan.response.status, 200);
+      assert.equal(rehearsalBeforePlan.data?.items.length, 0);
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {
+            params: { path: { occurrenceId } },
+            body: { runId: 'f3000000-0000-4000-8000-000000000028' },
+          })
+        ).response.status,
+        422,
+      );
       assert.equal(
         (
           await client.POST('/api/v1/classes/{classId}/sessions', {
@@ -476,17 +497,36 @@ void test(
         { params: { path: { occurrenceId } } },
       );
       assert.equal(planned.response.status, 200, JSON.stringify(planned.error));
+      const videoActivity = planned.data?.items.find(
+        (item) => item.kind === 'video',
+      );
+      assert.ok(videoActivity);
+      assert.notEqual(videoActivity.activityId, classroomVideoAssetId);
+      const rehearsalReady = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/rehearsal/media',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(rehearsalReady.response.status, 200);
       assert.ok(
-        planned.data?.items.some(
-          (item) => item.activityId === classroomVideoAssetId && item.kind === 'video',
+        rehearsalReady.data?.items.some(
+          (item) => item.assetId === classroomVideoAssetId,
         ),
       );
+      const explicitPlan = await client.PUT(
+        '/api/v1/class-sessions/{occurrenceId}/activity-plan',
+        {
+          params: { path: { occurrenceId } },
+          body: { activityIds: [videoActivity!.activityId] },
+        },
+      );
+      assert.equal(explicitPlan.response.status, 200);
+      assert.equal(explicitPlan.data?.items.length, 1);
       const planRead = await client.GET(
         '/api/v1/class-sessions/{occurrenceId}/activity-plan',
         { params: { path: { occurrenceId } } },
       );
       assert.equal(planRead.response.status, 200);
-      assert.deepEqual(planRead.data?.items, planned.data?.items);
+      assert.deepEqual(planRead.data?.items, explicitPlan.data?.items);
       assert.equal(
         (
           await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {
