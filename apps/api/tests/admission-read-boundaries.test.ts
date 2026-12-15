@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import Fastify from 'fastify';
+import Fastify, { type FastifyError } from 'fastify';
 import type { Database } from '../src/foundation/database.js';
 import { ApiError } from '../src/foundation/errors.js';
 import { sendError } from '../src/foundation/http.js';
@@ -31,8 +31,15 @@ void test('PAP-04/09/10 admission read boundaries reject invalid requests before
     },
   };
   const app = Fastify();
-  app.setErrorHandler((error, request, reply) => {
+  app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof ApiError) return sendError(reply, request, error);
+    if (error.validation) {
+      return reply.status(400).send({
+        code: 'invalid_request',
+        message: 'The request could not be validated.',
+        correlationId: request.id,
+      });
+    }
     return reply.status(500).send({
       code: 'internal_error',
       message: 'Unexpected failure',
