@@ -2,7 +2,7 @@
 
 **Proposed work ID:** WS-PROGRAMS-ADMISSIONS-PATHWAYS (one implementing owner across both repositories; coordinator confirms registration).
 **Date:** 2026-12-14. **Target:** main in bryanhkelly/becomuna and bryanhkelly/brentwood.
-**Status:** Proposed owner intake; not dispatched, not an acceptance record.
+**Status:** Dispatched (STATE.json and work spec); implementation in progress, not an acceptance record.
 **Companion:** [Brentwood experience brief](https://github.com/bryanhkelly/brentwood/blob/main/docs/development/intake/programs-admissions-pathways/EXECUTION-BRIEF.md).
 
 ## 1. Mission and scope
