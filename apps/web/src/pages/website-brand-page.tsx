@@ -512,6 +512,7 @@ function WebsitePreview({
   const [preview, setPreview] = useState<{
     content: Record<string, unknown>;
     brandTokens: Record<string, unknown>;
+    templateContract: Record<string, unknown>;
     media: { purpose: string; url: string; contentType: string }[];
   }>();
   const [loading, setLoading] = useState(false);
