@@ -5,7 +5,10 @@ import {
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
-import { requireMutationResult } from '../../foundation/errors.js';
+import {
+  requireMutationResult,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   instant,
@@ -138,6 +141,45 @@ function projectOrder(row: repository.OrderRow) {
   };
 }
 
+function projectPurchaseReadback(row: repository.CurriculumPurchaseReadbackRow) {
+  return {
+    orderId: row.order_id,
+    createdAt: instant(row.created_at),
+    buyerOrganizationId: row.buyer_organization_id,
+    sellerOrganizationId: row.seller_organization_id,
+    orderState: row.order_state,
+    lineId: row.line_id,
+    lineState: row.line_state,
+    courseVersionId: row.course_version_id,
+    listingId: row.listing_id,
+    title: row.title,
+    supplierId: row.supplier_id,
+    offeringVersionId: row.offering_version_id,
+    priceId: row.price_id,
+    currency: row.currency,
+    unitAmount: numericText(row.unit_amount),
+    listingWithdrawnAt: instant(row.listing_withdrawn_at),
+    obligationId: row.obligation_id,
+    obligationState: row.obligation_state,
+    invoiceId: row.invoice_id,
+    invoiceLineId: row.invoice_line_id,
+    invoiceState: row.invoice_state,
+    invoiceLineState: row.invoice_line_state,
+    grossAllocated: row.gross_allocated === null ? null : numericText(row.gross_allocated),
+    refunded: row.refunded === null ? null : numericText(row.refunded),
+    netAllocated: row.net_allocated === null ? null : numericText(row.net_allocated),
+    invoiceOutstanding: row.invoice_outstanding === null ? null : numericText(row.invoice_outstanding),
+    fulfillmentId: row.fulfillment_id,
+    fulfillmentState: row.fulfillment_state,
+    licenseId: row.license_id,
+    licenseStatus: row.license_status,
+    validFrom: instant(row.valid_from),
+    validTo: instant(row.valid_to),
+    licenseEffective: row.license_effective,
+    paymentReady: row.payment_ready,
+  };
+}
+
 function projectFulfillment(row: repository.FulfillmentRow) {
   return {
     orderId: row.order_id,
@@ -263,6 +305,55 @@ export function createCurriculumCommerceService(database: Database) {
   }
 
   return {
+    listCurriculumPurchases(
+      credential: string,
+      organizationId: string,
+      query: PageQuery,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const { limit, after } = pageInput(query);
+          const result = await repository.readCurriculumPurchases(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            null,
+            limit + 1,
+            after,
+          ]);
+          const page = pageOf(result.rows, limit, (row) => row.order_id);
+          return {
+            items: page.items.map(projectPurchaseReadback),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    getCurriculumPurchase(
+      credential: string,
+      organizationId: string,
+      orderId: string,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const result = await repository.readCurriculumPurchases(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            orderId,
+            1,
+            null,
+          ]);
+          return projectPurchaseReadback(requireVisibleResult(result.rows));
+        },
+      );
+    },
     listCurriculumMarketplace(
       credential: string,
       organizationId: string,
