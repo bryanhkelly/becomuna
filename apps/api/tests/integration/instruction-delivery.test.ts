@@ -856,6 +856,15 @@ void test(
       );
       assert.deepEqual(voteReplay.data, vote.data);
       assert.equal(voteReplay.response.status, 200);
+      const liveLearnerPoll = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.deepEqual(
+        liveLearnerPoll.data?.activities.find((item) => item.id === pollId)
+          ?.pollResults,
+        [],
+      );
       const duplicateVote = await client.POST(
         '/api/v1/activity-releases/{releaseId}/responses',
         {
@@ -1303,7 +1312,9 @@ void test(
       assert.ok(
         historicalLearner.data?.activities.every(
           (item) =>
-            item.responseCount === null && item.pollResults.length === 0,
+            item.responseCount === null &&
+            (item.pollResults.length === 0 ||
+              (item.closedAt !== null && item.options.length > 0)),
         ),
       );
       await signIn('outsider');
