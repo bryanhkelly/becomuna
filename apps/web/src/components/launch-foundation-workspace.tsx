@@ -10,9 +10,8 @@ import { LaunchBriefEditor } from './launch-brief-editor.js';
 const launch =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
 const workspacePath = `${launch}/workspace` as const;
-const streamPath = `${launch}/workstreams/{workstream}` as const;
 export type LaunchTarget = paths[typeof workspacePath]['get']['parameters']['path'];
-export type LaunchStreamKey = paths[typeof streamPath]['get']['parameters']['path']['workstream'];
+export type LaunchStreamKey = paths[`${typeof launch}/workstreams/{workstream}`]['get']['parameters']['path']['workstream'];
 
 const labels: Record<LaunchStreamKey, string> = {
   website_brand: 'Website & Brand',
