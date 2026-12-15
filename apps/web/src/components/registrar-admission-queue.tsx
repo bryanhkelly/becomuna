@@ -8,6 +8,7 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   useRegistrarAdmissionQueue,
   type RegistrarApplication,
@@ -17,6 +18,11 @@ import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 const columns: DirectoryColumn<RegistrarApplication>[] = [
+  {
+    id: 'reference',
+    title: 'Application reference',
+    render: (item) => item.applicationId,
+  },
   {
     id: 'applicant',
     title: 'Applicant',
@@ -30,7 +36,8 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
   {
     id: 'submitted',
     title: 'Submitted',
-    render: (item) => formatDateTime(item.submittedAt, { empty: 'Not submitted' }),
+    render: (item) =>
+      formatDateTime(item.submittedAt, { empty: 'Not submitted' }),
   },
   { id: 'state', title: 'Application state', render: (item) => item.state },
   {
@@ -51,7 +58,8 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
   {
     id: 'expires',
     title: 'Offer expiry',
-    render: (item) => formatDateTime(item.offerExpiresAt, { empty: 'Not recorded' }),
+    render: (item) =>
+      formatDateTime(item.offerExpiresAt, { empty: 'Not recorded' }),
   },
 ];
 
@@ -100,6 +108,9 @@ function AdmissionQueue({ operationId }: { operationId: string }) {
           operations workspace. This table does not issue offers or modify
           applications.
         </Notice>
+        <Button asChild variant="secondary">
+          <Link to="/enrollments">Enrollment operations</Link>
+        </Button>
         <Stack>
           <Button
             type="button"
@@ -113,7 +124,9 @@ function AdmissionQueue({ operationId }: { operationId: string }) {
           <Button
             type="button"
             variant="secondary"
-            disabled={query.loading || Boolean(query.error) || !query.data?.nextCursor}
+            disabled={
+              query.loading || Boolean(query.error) || !query.data?.nextCursor
+            }
             onClick={() => {
               const next = query.data?.nextCursor;
               if (next) setCursors((history) => [...history, next]);

@@ -223,8 +223,10 @@ function ApplicationForm({
                 ]}
               />
             ))}
-            {receipt && !applications.some(
-              (application) => application.applicationId === receipt.applicationId,
+            {receipt &&
+            !applications.some(
+              (application) =>
+                application.applicationId === receipt.applicationId,
             ) ? (
               <Notice tone="attention">
                 Submission was accepted, but the application is not yet visible
@@ -239,7 +241,9 @@ function ApplicationForm({
               </Notice>
             ) : null}
             {!submissionOpen && applications.length === 0 ? (
-              <Notice tone="info">This opportunity is not open for applications.</Notice>
+              <Notice tone="info">
+                This opportunity is not open for applications.
+              </Notice>
             ) : null}
             <Button
               type="button"
@@ -248,9 +252,11 @@ function ApplicationForm({
             >
               Refresh status
             </Button>
-            {canSubmit ? (
+            {canSubmit || pending ? (
               <Button
                 type="button"
+                disabled={!canSubmit}
+                loading={pending}
                 onClick={() => void submit()}
               >
                 Submit application
