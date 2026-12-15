@@ -1,0 +1,151 @@
+-- Run on an approved disposable, migrated database using psql -v ON_ERROR_STOP=1.
+-- Candidate installation, temporary EXECUTE, fixtures and mutations all roll back.
+\set ON_ERROR_STOP on
+BEGIN;
+\ir curriculum-plan-scaffold-candidate.sql
+DO $scenario$
+DECLARE
+  publisher uuid:=gen_random_uuid();
+  foreign_org uuid:=gen_random_uuid();
+  actor uuid:=gen_random_uuid();
+  foreign_actor uuid:=gen_random_uuid();
+  role_id_new uuid:=gen_random_uuid();
+  scope_id_new uuid:=gen_random_uuid();
+  foreign_scope uuid:=gen_random_uuid();
+  operation_id_new uuid:=gen_random_uuid();
+  foreign_operation uuid:=gen_random_uuid();
+  sess uuid:=gen_random_uuid();
+  foreign_sess uuid:=gen_random_uuid();
+  account_id_new uuid;
+  self_grant uuid;
+  principal record;
+  source_asset uuid:=gen_random_uuid();
+  rights_grant uuid:=gen_random_uuid();
+  source_digest text:=repeat('a',64);
+  import_id_new uuid:=gen_random_uuid();
+  course_one uuid:=gen_random_uuid();
+  course_two uuid:=gen_random_uuid();
+  version_one uuid:=gen_random_uuid();
+  version_two uuid:=gen_random_uuid();
+  plan jsonb;
+  compiled jsonb;
+  candidate jsonb;
+  result jsonb;
+  i integer;
+BEGIN
+  IF has_function_privilege('becomuna_app',
+    'becomuna_auth.scaffold_curriculum_plan_candidate(uuid,text,uuid,uuid,uuid,text,uuid,jsonb,jsonb)','EXECUTE')
+    OR has_table_privilege('becomuna_app','public.curriculum_imports','INSERT') THEN
+    RAISE EXCEPTION 'unaccepted curriculum scaffold exposed';
+  END IF;
+  GRANT EXECUTE ON FUNCTION becomuna_auth.scaffold_curriculum_plan_candidate(uuid,text,uuid,uuid,uuid,text,uuid,jsonb,jsonb)
+    TO becomuna_app;
+  INSERT INTO organizations(id,name,status) VALUES
+    (publisher,'Synthetic curriculum publisher','active'),
+    (foreign_org,'Synthetic unrelated publisher','active');
+  INSERT INTO persons(id,given_name,family_name,status) VALUES
+    (actor,'Curriculum','Author','active'),(foreign_actor,'Other','Author','active');
+  INSERT INTO entity_refs(id,organization_id,kind) VALUES
+    (scope_id_new,publisher,'organization'),(foreign_scope,foreign_org,'organization');
+  INSERT INTO roles(id,code,name) VALUES(role_id_new,'scaffold_fixture_'||role_id_new::text,'Catalog fixture');
+  INSERT INTO role_permissions(id,role_id,permission_id)
+    SELECT gen_random_uuid(),role_id_new,id FROM permissions WHERE code='write_catalog';
+  IF NOT FOUND THEN RAISE EXCEPTION 'missing native catalog permission'; END IF;
+  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
+    (gen_random_uuid(),actor,role_id_new,scope_id_new,now()-interval '1 hour'),
+    (gen_random_uuid(),foreign_actor,role_id_new,foreign_scope,now()-interval '1 hour');
+  INSERT INTO operations(id,operator_id,name,kind,status) VALUES
+    (operation_id_new,publisher,'Curriculum fixture','adult_learning','active'),
+    (foreign_operation,foreign_org,'Foreign fixture','adult_learning','active');
+  FOR principal IN SELECT * FROM (VALUES
+    (actor,sess,repeat('b',64)),(foreign_actor,foreign_sess,repeat('c',64))
+  ) AS f(person_id,session_id,digest) LOOP
+    account_id_new:=gen_random_uuid(); self_grant:=gen_random_uuid();
+    INSERT INTO accounts(id,status) VALUES(account_id_new,'active');
+    INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+      VALUES(self_grant,account_id_new,principal.person_id,'self',now()-interval '1 hour');
+    INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+      VALUES(principal.session_id,account_id_new,principal.digest,now()+interval '1 hour',principal.person_id,self_grant,now()-interval '1 minute',now(),'password');
+    INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
+      VALUES(gen_random_uuid(),principal.session_id,account_id_new,principal.person_id,self_grant,'self','self',now()-interval '1 minute');
+  END LOOP;
+  -- SQL-boundary synthetic source and grant; not evidence of Files upload.
+  INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+    VALUES(source_asset,publisher,'synthetic/scaffold-plan/'||source_asset::text,'application/json',source_digest,'approved');
+  INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from)
+    VALUES(rights_grant,source_asset,publisher,'instruction',now()-interval '1 minute');
+  plan:='{"schemaVersion":"curriculum-plan/v1","packageKey":"synthetic","revision":1,"title":"Synthetic plan","courses":[{"key":"one","title":"First"},{"key":"two","title":"Second"}]}'::jsonb;
+  compiled:=jsonb_build_object('packageKey','synthetic','revision',1,
+    'planDigest',repeat('d',64),'structurallyComplete',true,'persisted',false,
+    'publicationAuthorized',false,'candidates','[]'::jsonb);
+  FOR i IN 1..2 LOOP
+    candidate:=jsonb_build_object(
+      'externalKey',CASE WHEN i=1 THEN 'one' ELSE 'two' END,
+      'courseId',CASE WHEN i=1 THEN course_one ELSE course_two END,
+      'courseVersionId',CASE WHEN i=1 THEN version_one ELSE version_two END,
+      'title',CASE WHEN i=1 THEN 'First' ELSE 'Second' END,
+      'code','SCAFFOLD-'||(CASE WHEN i=1 THEN course_one ELSE course_two END)::text,
+      'revision',1,'units',jsonb_build_array(jsonb_build_object(
+        'externalKey','module','id',gen_random_uuid(),'title','Module',
+        'lessons',jsonb_build_array(jsonb_build_object(
+          'externalKey','lesson','id',gen_random_uuid(),'title','Lesson',
+          'activities',jsonb_build_array(jsonb_build_object(
+            'externalKey','read','id',gen_random_uuid(),'title','Reading','kind','reading',
+            'assetId',NULL::uuid,'linkId',NULL::uuid)))))));
+    compiled:=jsonb_set(compiled,'{candidates}',(compiled->'candidates')||jsonb_build_array(candidate));
+  END LOOP;
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  result:=becomuna_auth.scaffold_curriculum_plan_candidate(
+    sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,compiled);
+  IF result->>'importId' IS DISTINCT FROM import_id_new::text OR result->>'replayed' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'scaffold receipt mismatch';
+  END IF;
+  result:=becomuna_auth.scaffold_curriculum_plan_candidate(
+    sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,source_digest,rights_grant,plan,compiled);
+  IF result->>'importId' IS DISTINCT FROM import_id_new::text OR result->>'replayed' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'exact replay did not recover original receipt';
+  END IF;
+  BEGIN
+    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+      sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,source_digest,rights_grant,
+      jsonb_set(plan,'{title}','"Changed"'),compiled);
+    RAISE EXCEPTION 'conflicting replay accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+      sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,repeat('f',64),rights_grant,plan,compiled);
+    RAISE EXCEPTION 'wrong source digest accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',foreign_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',foreign_org::text,true);
+  BEGIN
+    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+      foreign_sess,repeat('c',64),foreign_operation,gen_random_uuid(),source_asset,source_digest,rights_grant,plan,compiled);
+    RAISE EXCEPTION 'foreign source accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE;
+  IF (SELECT count(*) FROM curriculum_imports WHERE owner_id=publisher AND format='curriculum-plan/v1')<>1
+    OR (SELECT count(*) FROM curriculum_external_refs WHERE import_id=import_id_new)<>6
+    OR (SELECT count(*) FROM course_versions WHERE id IN(version_one,version_two) AND state='draft')<>2
+    OR (SELECT count(*) FROM domain_events WHERE aggregate_id=import_id_new AND event_kind='curriculum_plan.scaffolded')<>1 THEN
+    RAISE EXCEPTION 'persisted scaffold or replay evidence mismatch';
+  END IF;
+  BEGIN
+    UPDATE course_versions SET state='published',published_at=now() WHERE id=version_one;
+    RAISE EXCEPTION 'unfulfilled import published';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor WHERE id=rights_grant;
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
+  BEGIN
+    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,compiled);
+    RAISE EXCEPTION 'revoked source replay accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE;
+END $scenario$;
+ROLLBACK;
