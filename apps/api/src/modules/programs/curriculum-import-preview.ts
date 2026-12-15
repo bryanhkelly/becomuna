@@ -37,7 +37,9 @@ function changes<T extends { key: string }>(
   const existing = new Map(current.map((item) => [item.key, item]));
   const incoming = new Set(next.map((item) => item.key));
   return {
-    added: next.filter((item) => !existing.has(item.key)).map((item) => item.key),
+    added: next
+      .filter((item) => !existing.has(item.key))
+      .map((item) => item.key),
     changed: next
       .filter(
         (item) =>
