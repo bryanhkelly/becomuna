@@ -110,7 +110,7 @@ BEGIN
           'externalKey','lesson','id',gen_random_uuid(),'title','Lesson',
           'activities',jsonb_build_array(jsonb_build_object(
             'externalKey','read','id',gen_random_uuid(),'title','Reading','kind','reading',
-            'assetId',NULL::uuid,'linkId',NULL::uuid,'plannedAssetKeys',jsonb_build_array('reading')))))));
+            'assetId',NULL::uuid,'linkId',NULL::uuid,'plannedAssetKeys',jsonb_build_array('reading'))))))));
     compiled:=jsonb_set(compiled,'{candidates}',(compiled->'candidates')||jsonb_build_array(candidate));
   END LOOP;
   SET LOCAL ROLE becomuna_app;
