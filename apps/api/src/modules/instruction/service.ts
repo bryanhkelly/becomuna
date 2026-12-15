@@ -5,7 +5,6 @@ import {
   classInWorkspace,
   classScope,
   requireTeacherWorkspace,
-  requireWorkspaceSelection,
   withAttributedPrincipal,
   withPrincipal,
   requireAttributedWorkspace,
@@ -1082,12 +1081,11 @@ export function createInstructionService(database: Database) {
     },
     teaching(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const visible: Array<repository.ClassRow & { operation_id: string }> =
             [];
           let cursor = after;
@@ -1160,12 +1158,11 @@ export function createInstructionService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const visible: repository.FacilitatedSessionRow[] = [];
           let cursor = after;
           while (visible.length <= limit) {
@@ -1292,12 +1289,11 @@ export function createInstructionService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withAttributedPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
           const workspace = principal.workspace;
           const visible: repository.SupervisionRow[] = [];
           let cursor = after;

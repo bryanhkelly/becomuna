@@ -2,8 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import {
   classInWorkspace,
-  requireWorkspaceSelection,
-  withPrincipal,
+  withWorkspacePrincipal,
   type Principal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
@@ -205,12 +204,11 @@ export function createPrivateAwardArtifactService(
       args: readonly (string | null)[],
     ) => Promise<T>,
   ): Promise<T> {
-    return withPrincipal(
+    return withWorkspacePrincipal(
       database,
       credential,
       readOnly,
       async (sql, principal) => {
-        requireWorkspaceSelection(principal);
         const dependent =
           principal.representedPersonId !== principal.actorPersonId;
         if (

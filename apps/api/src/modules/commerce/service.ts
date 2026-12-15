@@ -1,6 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   withAttributedPrincipal,
+  withManageOrganizationCommand,
   withPrincipal,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -493,13 +494,18 @@ export function createCommerceService(database: Database) {
       query: { limit?: number; cursor?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.organizationInvoices(
-          sql,
-          organizationId,
-          fetchLimit,
-          after,
-        );
+      return withManageOrganizationCommand(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql) => {
+          const rows = await repository.organizationInvoices(
+            sql,
+            organizationId,
+            fetchLimit,
+            after,
+          );
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -517,7 +523,8 @@ export function createCommerceService(database: Database) {
           })),
           nextCursor: page.nextCursor,
         };
-      });
+        },
+      );
     },
     publishFundingOpportunity(
       credential: string,

@@ -5,9 +5,9 @@ import {
   requireAttributedWorkspace,
   requireOrganizationStaffInOperationClass,
   requireTeacherWorkspace,
-  requireWorkspaceSelection,
   withAttributedPrincipal,
   withPrincipal,
+  withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import {
   ApiError,
@@ -776,14 +776,13 @@ export function createLearningService(database: Database) {
       query: { limit?: number; cursor?: string; operationId?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withPrincipal(
+      return withWorkspacePrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
           const dependent =
             principal.representedPersonId !== principal.actorPersonId;
-          requireWorkspaceSelection(principal);
           if (
             principal.workspace.organizationId !== issuerId ||
             principal.workspace.siteScoped ||

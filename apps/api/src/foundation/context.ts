@@ -819,3 +819,25 @@ export function withAttributedPrincipal<T>(
     isolation,
   );
 }
+
+/** Workspace selection without requiring self-attribution (delegation reads). */
+export function withWorkspacePrincipal<T>(
+  database: Database,
+  credential: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+  organizationId?: string,
+  isolation?: 'serializable',
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) => {
+      requireWorkspaceSelection(principal);
+      return work(sql, principal);
+    },
+    organizationId,
+    isolation,
+  );
+}

@@ -176,6 +176,15 @@ function architectureViolations(filePath, text) {
         `${filePath} should not repeat requireWorkspaceSelection inside withAttributedPrincipal`,
       );
     }
+    if (
+      /withPrincipal\([^)]+\)[\s\S]{0,400}?requireWorkspaceSelection\(principal\)/.test(
+        text,
+      )
+    ) {
+      problems.push(
+        `${filePath} should use withWorkspacePrincipal or withAttributedPrincipal instead of withPrincipal + requireWorkspaceSelection`,
+      );
+    }
   }
   const moduleRoutes =
     /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?routes\.ts$/.test(filePath);
