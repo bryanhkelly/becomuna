@@ -235,10 +235,7 @@ void test(
         },
       });
       assert.equal(submitted.response.status, 200);
-      assert.equal(
-        text(submitted.data, 'state'),
-        'submitted',
-      );
+      assert.equal(text(submitted.data, 'state'), 'submitted');
       assert.equal(text(submitted.data, 'applicationId'), applicationId);
       const detail = await client.GET('/api/v1/applications/{applicationId}', {
         params: { path: { applicationId } },
@@ -274,9 +271,12 @@ void test(
         },
       );
       assert.equal(accepted.response.status, 200);
-      const readback = await client.GET('/api/v1/applications/{applicationId}', {
-        params: { path: { applicationId } },
-      });
+      const readback = await client.GET(
+        '/api/v1/applications/{applicationId}',
+        {
+          params: { path: { applicationId } },
+        },
+      );
       assert.equal(readback.response.status, 200);
       assert.equal(text(readback.data, 'offerId'), offerId);
       assert.equal(text(readback.data, 'offerState'), 'accepted');
@@ -295,10 +295,7 @@ void test(
         { params: { path: { applicationId: withdrawId } } },
       );
       assert.equal(withdrawn.response.status, 200);
-      assert.equal(
-        text(withdrawn.data, 'state'),
-        'withdrawn',
-      );
+      assert.equal(text(withdrawn.data, 'state'), 'withdrawn');
     } finally {
       await app.close();
       await new Promise<void>((resolve) => jwks.close(() => resolve()));
