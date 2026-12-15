@@ -57,14 +57,14 @@ function fixture() {
   };
 }
 
-test('validates shared lessons and distinct delivery requirements without content', () => {
+void test('validates shared lessons and distinct delivery requirements without content', () => {
   const plan = validateCurriculumPlan(fixture());
   assert.equal(plan.courses.length, 2);
   assert.equal(plan.lessons.length, 1);
   assert.equal(plan.assets.length, 2);
 });
 
-test('rejects duplicate stable keys and missing references', () => {
+void test('rejects duplicate stable keys and missing references', () => {
   const duplicate = fixture();
   duplicate.assets.push({ ...duplicate.assets[0]! });
   assert.throws(() => validateCurriculumPlan(duplicate), /Duplicate key/);
@@ -73,7 +73,7 @@ test('rejects duplicate stable keys and missing references', () => {
   assert.throws(() => validateCurriculumPlan(missing), /Unknown reference/);
 });
 
-test('rejects incompatible delivery requirements and live self-paced sessions', () => {
+void test('rejects incompatible delivery requirements and live self-paced sessions', () => {
   const overlapping = fixture();
   overlapping.courses[0]!.deliveryPlans[0]!.optionalAssetKeys.push('slides');
   assert.throws(() => validateCurriculumPlan(overlapping), /both required/);
@@ -82,7 +82,7 @@ test('rejects incompatible delivery requirements and live self-paced sessions', 
   assert.throws(() => validateCurriculumPlan(live), /cannot define live/);
 });
 
-test('rejects unsupported schema and untrusted extra fields', () => {
+void test('rejects unsupported schema and untrusted extra fields', () => {
   assert.throws(() =>
     validateCurriculumPlan({ ...fixture(), schemaVersion: 'unknown' }),
   );
@@ -91,17 +91,14 @@ test('rejects unsupported schema and untrusted extra fields', () => {
   );
 });
 
-test('previews scaffold, replay and revision without authority or writes', () => {
+void test('previews scaffold, replay and revision without authority or writes', () => {
   const original = fixture();
   const first = previewCurriculumImport(original);
   assert.equal(first.disposition, 'scaffold');
   assert.deepEqual(first.changes.courses.added, ['c1', 'c2']);
   assert.equal(first.authorityVerified, false);
   assert.equal(first.publicationAuthorized, false);
-  assert.equal(
-    previewCurriculumImport(original, original).disposition,
-    'replay',
-  );
+  assert.equal(previewCurriculumImport(original, original).disposition, 'replay');
   const revised = { ...original, revision: 2, title: 'Revised' };
   revised.lessons[0]!.title = 'Revised lesson';
   const update = previewCurriculumImport(revised, fixture());
@@ -118,7 +115,7 @@ test('previews scaffold, replay and revision without authority or writes', () =>
   );
 });
 
-test('matches incremental content to the exact plan without asserting rights', () => {
+void test('matches incremental content to the exact plan without asserting rights', () => {
   const plan = fixture();
   const batch = {
     schemaVersion: 'curriculum-content-batch/v1',
@@ -162,7 +159,7 @@ test('matches incremental content to the exact plan without asserting rights', (
   );
 });
 
-test('supports a full portfolio of shared lessons and course-specific assets', () => {
+void test('supports a full portfolio of shared lessons and course-specific assets', () => {
   const modules = Array.from({ length: 8 }, (_, index) => ({
     key: `m${index + 1}`,
     title: `Module ${index + 1}`,
