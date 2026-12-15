@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { launchIntelligenceJob } from './launch-ai-job.js';
 import type { Database } from './foundation/database.js';
 import { semanticDigest } from './foundation/semantic-identity.js';
 import {
@@ -126,6 +127,7 @@ function definitionDigest(
 
 export function createCanonicalAiJobRegistry(): AiJobRegistry {
   return createAiJobRegistry([
+    launchIntelligenceJob,
     defineAiJob({
       type: 'knowledge.enrichment',
       version: 'v1',

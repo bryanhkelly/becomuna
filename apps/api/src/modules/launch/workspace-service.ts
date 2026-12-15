@@ -401,6 +401,20 @@ export function createLaunchWorkspaceService(database: Database) {
           });
         }
       }
+      if (body.observedAt !== undefined) {
+        const observed = new Date(body.observedAt);
+        const year = observed.getUTCFullYear();
+        if (
+          !Number.isFinite(year) ||
+          body.observedAt.startsWith('0000-') ||
+          year < 1 ||
+          year > 9999
+        ) {
+          throw invalid({
+            observedAt: ['must identify a date in years 0001–9999 UTC'],
+          });
+        }
+      }
       if (body.sourceUri !== undefined) {
         const url = URL.canParse(body.sourceUri)
           ? new URL(body.sourceUri)
@@ -537,6 +551,13 @@ export function createLaunchWorkspaceService(database: Database) {
         idempotencyKey: string;
       },
     ) {
+      if (
+        body.paths.some(
+          (path) => !Object.hasOwn(briefFields[scope.workstream], path),
+        )
+      ) {
+        throw invalid({ paths: ['must name fields of this workstream'] });
+      }
       const paths = [...body.paths].sort();
       return write(credential, scope, async (sql, command, identify) => {
         await repository.approveDecisions(

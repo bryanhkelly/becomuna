@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { LaunchFoundationWorkspace } from '../components/launch-foundation-workspace.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -345,6 +346,9 @@ function LaunchWorkspace({
           </div>
         ) : null}
       </QueryState>
+      {overview.data && !overview.error ? (
+        <LaunchFoundationWorkspace target={params.path} />
+      ) : null}
       {overview.data && !overview.error ? (
         <>
           <Panel title="Readiness">

@@ -1,0 +1,134 @@
+import { Button, Notice, Panel, QueryState, Stack } from '@becomuna/brentwood';
+import { useState } from 'react';
+import type { paths } from '@becomuna/sdk';
+import { unwrap } from '../lib/api.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkQuery } from '../lib/query.js';
+import { OperationForm } from './operation-form.js';
+import { LaunchInputs } from './launch-inputs.js';
+import { LaunchBriefEditor } from './launch-brief-editor.js';
+
+const launch =
+  '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
+const workspacePath = `${launch}/workspace` as const;
+export type LaunchTarget =
+  paths[typeof workspacePath]['get']['parameters']['path'];
+export type LaunchStreamKey =
+  paths[`${typeof launch}/workstreams/{workstream}`]['get']['parameters']['path']['workstream'];
+
+const labels: Record<LaunchStreamKey, string> = {
+  website_brand: 'Website & Brand',
+  programs_curriculum: 'Programs & Curriculum',
+  faculty_staffing: 'Faculty & Staffing',
+  outreach_recruitment: 'Outreach & Recruitment',
+  enrollment_registration: 'Enrollment & Registration',
+  operational_readiness: 'Operational Readiness',
+  opening_readiness_review: 'Opening Readiness Review',
+  site_operations_transition: 'Transition to Site Operations',
+};
+
+export function LaunchFoundationWorkspace({
+  target,
+}: {
+  target: LaunchTarget;
+}) {
+  const { client, scopeKey } = useScopedSdk();
+  const headers = { 'x-becomuna-organization': target.organizationId };
+  const key = JSON.stringify([scopeKey, 'launch-foundation', target]);
+  const [selected, setSelected] = useState<LaunchStreamKey>('website_brand');
+  const workspace = useSdkQuery(key, async (signal) =>
+    unwrap(
+      await client.GET(workspacePath, {
+        headers,
+        signal,
+        params: { path: target },
+      }),
+    ),
+  );
+  const current = workspace.data;
+  return (
+    <Panel title="Launch Studio">
+      <QueryState
+        loading={workspace.loading ? 'Loading the workspace.' : undefined}
+        error={
+          workspace.error instanceof Error ? workspace.error.message : undefined
+        }
+        onRetry={() => void workspace.refetch()}
+      >
+        {current && !current.opened ? (
+          <OperationForm
+            fields={[]}
+            submitLabel="Open Launch Studio"
+            onSubmit={async () =>
+              unwrap(
+                await client.POST(workspacePath, {
+                  headers,
+                  params: { path: target },
+                }),
+              )
+            }
+            refresh={[workspace.refetch]}
+          />
+        ) : null}
+        {current?.opened ? (
+          <Stack>
+            <Notice tone="info">
+              Work on these private briefs in any order. Approving a brief does
+              not publish a website, enroll a learner or authorize opening.
+            </Notice>
+            <Panel title="Workstreams">
+              <ul className="workspace-list">
+                {current.workstreams.map((stream) => (
+                  <li key={stream.key}>
+                    <Button
+                      variant={selected === stream.key ? 'default' : 'outline'}
+                      onClick={() => setSelected(stream.key)}
+                      aria-pressed={selected === stream.key}
+                    >
+                      {labels[stream.key]}
+                    </Button>
+                    <span>{stream.state.replaceAll('_', ' ')}</span>
+                    {stream.blocker ? <small>{stream.blocker}</small> : null}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+            <Panel title="Readiness">
+              <p>
+                Private generation:{' '}
+                {current.readiness.generate.ready ? 'Ready' : 'Not ready'}
+              </p>
+              <p>
+                Published:{' '}
+                {current.readiness.published.ready ? 'Ready' : 'Not ready'}
+              </p>
+              <p>
+                Operation:{' '}
+                {current.readiness.operate.ready ? 'Ready' : 'Not ready'}
+              </p>
+              <ul>
+                {current.readiness.operate.blockers.map((blocker, index) => (
+                  <li key={`${blocker}:${index}`}>
+                    {blocker.replaceAll('_', ' ')}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+            <LaunchBriefEditor
+              key={`${key}:${selected}`}
+              target={{ ...target, workstream: selected }}
+              title={labels[selected]}
+              refreshWorkspace={workspace.refetch}
+            />
+            <LaunchInputs
+              key={key}
+              target={target}
+              selected={selected}
+              labels={labels}
+            />
+          </Stack>
+        ) : null}
+      </QueryState>
+    </Panel>
+  );
+}
