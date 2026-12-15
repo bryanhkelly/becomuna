@@ -190,12 +190,12 @@
       "status": "in_progress",
       "title": "Programs, admissions and pathways (joint Becomuna and Brentwood)",
       "dependsOn": [],
-      "pullRequests": [167],
+      "pullRequests": [167, 169, 171, 172, 173],
       "spec": "work/PROGRAMS-ADMISSIONS-PATHWAYS.md",
       "owner": "WS-PROGRAMS-ADMISSIONS-PATHWAYS implementing owner (cursor dispatch)",
       "intake": "intake/programs-admissions-pathways/README.md",
-      "note": "Dispatched on main baseline. Slice 1 (#167): admission read route activation and applicant/registrar consumers without conflicting migration; 0077-admission-offer-integrity reserved after 0076-website-template-release-install (#166). Reconcile draft #147/#152/#155 before duplicate work. Brentwood reference and full PAP acceptance remain open.",
-      "evidence": "log/2026-12/2026-12-15-programs-admissions-pathways-slice1.md"
+      "note": "Slices 1–2 merged (#167 read, #171 lifecycle, #172 manifest 0076–0078, #169 registrar bindings). Slice 3 (#173, recovered from #152 via #170) integrated on main by WS-ECOSYSTEM-STABILIZATION and adds disposable lifecycle integration; Launch Studio owns 0076 correction separately. Primary apply of 0077+ deferred. Brentwood reference and PAP-05/07–08 remain open.",
+      "evidence": "log/2026-12/2026-12-15-programs-admissions-pathways-slice3.md"
     },
     {
       "id": "WS-ECOSYSTEM-STABILIZATION",
@@ -205,9 +205,9 @@
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
       "intake": "intake/ecosystem-stabilization/README.md",
-      "note": "Owner-authorized 2026-12-15; actual single implementing agent recorded on dispatch. Preserve domain ownership and verification gates.",
-      "owner": "Claude Code cloud session (claude/clever-euler-r6p0z4), dispatched 2026-12-15",
-      "blocker": "Main verify/browser-regression red since 9759c422..9a904385 (last green d2f7971e). Non-database gates repaired on claude/clever-euler-r6p0z4. Database gates blocked: recorded schemaSha256 for unapplied candidates 0080, 0081 and 0090 never matched their committed forward artifacts, and forward 0087/0090 embed wrapper guards and transactions, breaking db:apply, db:migrate, scenarios and integration. Correction of recorded migration artifacts requires WS-00/owner authorization. Coordinate a pause on direct main pushes until green."
+      "note": "Owner-authorized 2026-12-15. Main verify and browser-regression green again at 07e9f3dc (CI run 49660910018) after ledger, attribution-boundary and delivery-plan repairs. Now reconciling overlapping PRs onto main.",
+      "evidence": "log/2026-12/2026-12-15-ecosystem-stabilization-becomuna-repair.md",
+      "owner": "Claude Code cloud session (claude/clever-euler-r6p0z4), dispatched 2026-12-15"
     }
   ],
   "deferred": [

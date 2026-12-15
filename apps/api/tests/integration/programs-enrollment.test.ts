@@ -435,6 +435,16 @@ void test(
       assert.equal(prop(registration.data, 'offeringStatus'), 'available');
 
       await signIn('outsider');
+      const applicationDraft = await client.POST('/api/v1/application-drafts', {
+        body: {
+          deploymentId,
+          personId: UMA,
+          idempotencyKey: 'ws02-uma-application',
+        },
+      });
+      assert.equal(applicationDraft.response.status, 200);
+      assert.equal(text(applicationDraft.data, 'state'), 'draft');
+      const applicationId = text(applicationDraft.data, 'applicationId');
       const application = await client.POST('/api/v1/applications', {
         body: {
           deploymentId,
@@ -443,7 +453,14 @@ void test(
         },
       });
       assert.equal(application.response.status, 200);
-      const applicationId = text(application.data, 'applicationId');
+      assert.equal(text(application.data, 'state'), 'submitted');
+      assert.equal(text(application.data, 'applicationId'), applicationId);
+      const applicationDetail = await client.GET(
+        '/api/v1/applications/{applicationId}',
+        { params: { path: { applicationId } } },
+      );
+      assert.equal(applicationDetail.response.status, 200);
+      assert.equal(text(applicationDetail.data, 'state'), 'submitted');
       const submittedHistory = await client.GET(
         '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
         { params: { path: { deploymentId, personId: UMA } } },
@@ -475,6 +492,12 @@ void test(
       assert.equal(submittedQueue.data?.items.length, 1);
       assert.equal(submittedQueue.data?.items[0]?.applicationId, applicationId);
       assert.equal(submittedQueue.data?.items[0]?.personId, UMA);
+      const applicationReview = await client.POST(
+        '/api/v1/applications/{applicationId}/reviews',
+        { params: { path: { applicationId } } },
+      );
+      assert.equal(applicationReview.response.status, 200);
+      assert.equal(text(applicationReview.data, 'state'), 'under_review');
       const decision = await client.POST(
         '/api/v1/applications/{applicationId}/decisions',
         {
@@ -514,6 +537,38 @@ void test(
       assert.equal(admission.decision, 'admit');
       assert.equal(admission.offerId, offerId);
       assert.equal(Object.hasOwn(admission, 'decisionReason'), false);
+      const accepted = await client.POST(
+        '/api/v1/admission-offers/{offerId}/responses',
+        {
+          params: { path: { offerId } },
+          body: { response: 'accept' },
+        },
+      );
+      assert.equal(accepted.response.status, 200);
+      const acceptedDetail = await client.GET(
+        '/api/v1/applications/{applicationId}',
+        { params: { path: { applicationId } } },
+      );
+      assert.equal(acceptedDetail.response.status, 200);
+      assert.equal(text(acceptedDetail.data, 'offerId'), offerId);
+      assert.equal(text(acceptedDetail.data, 'offerState'), 'accepted');
+      // Staff who may represent FERN withdraw an unsubmitted application.
+      await signIn('finance-a');
+      const withdrawDraft = await client.POST('/api/v1/application-drafts', {
+        body: {
+          deploymentId,
+          personId: FERN,
+          idempotencyKey: 'ws02-fern-withdraw-draft',
+        },
+      });
+      assert.equal(withdrawDraft.response.status, 200);
+      const withdrawApplicationId = text(withdrawDraft.data, 'applicationId');
+      const applicationWithdrawn = await client.POST(
+        '/api/v1/applications/{applicationId}/withdrawal',
+        { params: { path: { applicationId: withdrawApplicationId } } },
+      );
+      assert.equal(applicationWithdrawn.response.status, 200);
+      assert.equal(text(applicationWithdrawn.data, 'state'), 'withdrawn');
       await signIn('learner-b');
       const unrelatedHistory = await client.GET(
         '/api/v1/deployments/{deploymentId}/applications/people/{personId}',

@@ -17,12 +17,12 @@ Execute PAP-01 through PAP-15 per the execution brief. Complete P0 (PAP-01–10,
 | SHCU V2 / REFERENCE-ACCEPTANCE  | Noncredit workshop fixtures; PAP-15 regression only unless explicitly transferred.                                                                                |
 | WS-REGISTRATION / WS-ATTENDANCE | Class registration and session attendance; PAP links offers to enrollment without replacing consent or attendance slices.                                         |
 
-Migration **0077-admission-offer-integrity** is reserved for this workstream (stale-offer enrollment integrity) and must land **after** **0076-website-template-release-install** from [PR #166](https://github.com/bryanhkelly/becomuna/pull/166) integrates on main. Candidate SQL remains at `packages/database/schema/candidates/current-admission-offer-integrity.sql`. Admission read routes (`listAdmissionApplications`, `listRegistrarAdmissionQueue`) activate with 0058 readback already on main and require no new migration in slice 1. No primary migration or deployment without separate owner authorization.
+Migrations **0077-admission-offer-integrity** and **0078-admission-application-lifecycle** are registered on main manifest ([#172](https://github.com/bryanhkelly/becomuna/pull/172)); **0076-website-template-release-install** is owned by WS-LAUNCH-STUDIO — PAP does not modify that artifact or duplicate Launch’s authorization correction. Candidate SQL for offer integrity remains at `packages/database/schema/candidates/current-admission-offer-integrity.sql` for reference. No primary migration or deployment without separate owner authorization; disposable CI applies the full manifest through 0078.
 
-| Related PR                                                                                                         | Disposition                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| [#147](https://github.com/bryanhkelly/becomuna/pull/147)                                                           | Recover applicant history, registrar queue UI and integration assertions; close draft after #167 equivalents merge |
-| [#152](https://github.com/bryanhkelly/becomuna/pull/152), [#155](https://github.com/bryanhkelly/becomuna/pull/155) | Recover requirements graph and stage-evaluation rehearsal; extend, do not duplicate                                |
+| Related PR                                                                                                         | Disposition                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [#147](https://github.com/bryanhkelly/becomuna/pull/147)                                                           | Recover applicant history, registrar queue UI and integration assertions; close draft after #167 equivalents merge                                                                                     |
+| [#152](https://github.com/bryanhkelly/becomuna/pull/152), [#155](https://github.com/bryanhkelly/becomuna/pull/155) | [#152](https://github.com/bryanhkelly/becomuna/pull/152) requirement foundation merges in slice 3; [#155](https://github.com/bryanhkelly/becomuna/pull/155) rehearsal only — do not merge as migration |
 
 ## Acceptance
 
@@ -30,8 +30,7 @@ Named PAP cases with disposable-database integration and production-build browse
 
 ## Current slice (in progress)
 
-- Migration 0077 (post-0076) will promote admission offer integrity candidate; 0078-admission-application-lifecycle candidate holds draft/withdraw/offer-response commands and detail readback (manifest allocation pending 0077).
-- Programs module exposes admission read routes plus lifecycle commands; OpenAPI and SDK regenerated.
-- Becomuna applicant panel and enrollment operations admission queue consume read and lifecycle APIs.
+- Manifest **0077** and **0078** on main; lifecycle HTTP and applicant/registrar consumers shipped via [#171](https://github.com/bryanhkelly/becomuna/pull/171) and [#169](https://github.com/bryanhkelly/becomuna/pull/169).
+- Slice 3 integrates [#152](https://github.com/bryanhkelly/becomuna/pull/152) requirement adoption validation and stage evaluation (pure TypeScript; no new migration) plus disposable lifecycle integration tests.
 
-Remaining: program requirements framework (PAP-01, PAP-09), conditional offers (PAP-05), program plan and completion (PAP-07–08), Brentwood reference surfaces, ledger promotion for 0077/0078, and full PAP browser acceptance (verification agent).
+Remaining: program version publication wiring for requirement adoptions (PAP-01), conditional offers (PAP-05), program plan and completion (PAP-07–08), Brentwood reference surfaces, and full PAP Gate F browser acceptance.
