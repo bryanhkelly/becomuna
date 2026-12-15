@@ -165,6 +165,32 @@ export function requireMutationIdSet(
   }
 }
 
+/** Require a verified command value such as a persisted identifier. */
+export function requireVerifiedValue(
+  value: string | null | undefined,
+  failure: ApiError,
+): string {
+  if (!value) {
+    throw failure;
+  }
+  return value;
+}
+
+/** Require a mutation that returns exactly one row. */
+export function requireSingleMutationRow<T>(
+  rows: readonly T[],
+  failure?: ApiError,
+): T {
+  const row = rows[0];
+  if (rows.length !== 1 || !row) {
+    throw (
+      failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
+  }
+  return row;
+}
+
 /** Verify returned rows cover each expected entry under `matches`. */
 export function requireMutationRowSet<T, E>(
   actual: readonly T[],
