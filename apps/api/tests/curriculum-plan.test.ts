@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import {
+  previewCurriculumContentBatch,
+  previewCurriculumImport,
+} from '../src/modules/programs/curriculum-import-preview.js';
 import { validateCurriculumPlan } from '../src/modules/programs/curriculum-plan.js';
 
 function fixture() {
@@ -84,5 +88,76 @@ test('rejects unsupported schema and untrusted extra fields', () => {
   );
   assert.throws(() =>
     validateCurriculumPlan({ ...fixture(), publicationState: 'published' }),
+  );
+});
+
+test('previews scaffold, replay and revision without authority or writes', () => {
+  const original = fixture();
+  const first = previewCurriculumImport(original);
+  assert.equal(first.disposition, 'scaffold');
+  assert.deepEqual(first.changes.courses.added, ['c1', 'c2']);
+  assert.equal(first.authorityVerified, false);
+  assert.equal(first.publicationAuthorized, false);
+  assert.equal(
+    previewCurriculumImport(original, original).disposition,
+    'replay',
+  );
+  const revised = { ...original, revision: 2, title: 'Revised' };
+  revised.lessons[0]!.title = 'Revised lesson';
+  const update = previewCurriculumImport(revised, fixture());
+  assert.equal(update.disposition, 'revise');
+  assert.deepEqual(update.changes.lessons.changed, ['l1']);
+  assert.deepEqual(update.changes.assets.changed, []);
+  assert.throws(
+    () => previewCurriculumImport({ ...fixture(), title: 'Conflict' }, fixture()),
+    /Conflicting plan revision/,
+  );
+  assert.throws(
+    () => previewCurriculumImport(fixture(), { ...fixture(), revision: 2 }),
+    /Stale plan revision/,
+  );
+});
+
+test('matches incremental content to the exact plan without asserting rights', () => {
+  const plan = fixture();
+  const batch = {
+    schemaVersion: 'curriculum-content-batch/v1',
+    packageKey: plan.packageKey,
+    planRevision: plan.revision,
+    planDigest: previewCurriculumImport(plan).planDigest,
+    batchKey: 'batch-1',
+    assets: [
+      {
+        assetKey: 'video',
+        kind: 'video',
+        assetId: '12345678-1234-4234-8234-123456789abc',
+        digest: 'a'.repeat(64),
+      },
+    ],
+  };
+  const preview = previewCurriculumContentBatch(batch, plan);
+  assert.deepEqual(preview.untouchedAssetKeys, ['slides']);
+  assert.equal(preview.bytesVerified, false);
+  assert.equal(preview.rightsVerified, false);
+  assert.equal(preview.publicationAuthorized, false);
+  assert.throws(
+    () => previewCurriculumContentBatch(batch, { ...plan, revision: 2 }),
+    /exact plan revision/,
+  );
+  assert.throws(
+    () =>
+      previewCurriculumContentBatch(
+        { ...batch, assets: [{ ...batch.assets[0], kind: 'audio' }] },
+        plan,
+      ),
+    /mismatched kind/,
+  );
+  assert.throws(
+    () =>
+      previewCurriculumContentBatch(
+        { ...batch, assets: [...batch.assets, ...batch.assets] },
+        plan,
+      ),
+    /Duplicate content batch/,
   );
 });
