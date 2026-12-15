@@ -5,7 +5,11 @@ import {
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
-import { ApiError, requireMutationRowReceipt } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMatchingField,
+  requireMutationRowReceipt,
+} from '../../foundation/errors.js';
 import { instant } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -63,13 +67,15 @@ export function createSurveyService(database: Database) {
             (item) => item.survey_id,
             'survey draft',
           );
-          if (row.version_id !== body.versionId) {
-            throw new ApiError(
+          requireMatchingField(
+            row.version_id,
+            body.versionId,
+            new ApiError(
               503,
               'unavailable',
               'The survey version could not be verified.',
-            );
-          }
+            ),
+          );
           return {
             surveyId: row.survey_id,
             versionId: row.version_id,
@@ -300,13 +306,15 @@ export function createSurveyService(database: Database) {
             (item) => item.response_id,
             'survey response',
           );
-          if (row.receipt_key !== body.receiptKey) {
-            throw new ApiError(
+          requireMatchingField(
+            row.receipt_key,
+            body.receiptKey,
+            new ApiError(
               503,
               'unavailable',
               'Survey receipt does not match the submitted response.',
-            );
-          }
+            ),
+          );
           return {
             responseId: row.response_id,
             state: row.response_state,

@@ -165,6 +165,17 @@ export function requireMutationIdSet(
   }
 }
 
+/** Require a persisted field to equal an expected submitted value. */
+export function requireMatchingField<V>(
+  actual: V,
+  expected: V,
+  failure: ApiError,
+): void {
+  if (actual !== expected) {
+    throw failure;
+  }
+}
+
 /** Require a verified command value such as a persisted identifier. */
 export function requireVerifiedValue(
   value: string | null | undefined,

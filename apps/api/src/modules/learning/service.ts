@@ -9,7 +9,13 @@ import {
   withAttributedPrincipal,
   withPrincipal,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt, requireMutationRowReceipt } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMatchingField,
+  requireMutationReceipt,
+  requireMutationRowReceipt,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -1296,12 +1302,14 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const context = (
-            await repository.assignmentContext(sql, assignmentId)
-          ).rows[0];
-          if (!context || context.revision_id !== body.revisionId) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const context = requireVisibleResult(
+            (await repository.assignmentContext(sql, assignmentId)).rows,
+          );
+          requireMatchingField(
+            context.revision_id,
+            body.revisionId,
+            new ApiError(404, 'not_found', 'The resource was not found.'),
+          );
           await requireTeacherWorkspace(sql, principal, context.class_id);
           const enrollmentIds =
             body.recipientEnrollmentIds ??

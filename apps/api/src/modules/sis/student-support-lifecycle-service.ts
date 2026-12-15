@@ -6,7 +6,9 @@ import {
 import type { Database } from '../../foundation/database.js';
 import {
   ApiError,
+  requireMatchingField,
   requireMutationReceipt as receipt,
+  requireMutationResult,
 } from '../../foundation/errors.js';
 import { pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -146,15 +148,9 @@ export function createStudentSupportLifecycleService(database: Database) {
             nextState: body.nextState,
             supportPlanId: body.supportPlanId ?? null,
           });
-          const state = result.rows[0]?.state;
-          if (state !== body.nextState) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { referralId, eventId, state };
+          const row = requireMutationResult(result.rows);
+          requireMatchingField(row.state, body.nextState);
+          return { referralId, eventId, state: row.state };
         },
       );
     },
@@ -254,15 +250,9 @@ export function createStudentSupportLifecycleService(database: Database) {
             expectedState: body.expectedState,
             nextState: body.nextState,
           });
-          const state = result.rows[0]?.state;
-          if (state !== body.nextState) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { actionId, eventId, state };
+          const row = requireMutationResult(result.rows);
+          requireMatchingField(row.state, body.nextState);
+          return { actionId, eventId, state: row.state };
         },
       );
     },
@@ -292,15 +282,9 @@ export function createStudentSupportLifecycleService(database: Database) {
             expectedState: body.expectedState,
             nextState: body.nextState,
           });
-          const state = result.rows[0]?.state;
-          if (state !== body.nextState) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
-          return { supportPlanId: planId, eventId, state };
+          const row = requireMutationResult(result.rows);
+          requireMatchingField(row.state, body.nextState);
+          return { supportPlanId: planId, eventId, state: row.state };
         },
       );
     },

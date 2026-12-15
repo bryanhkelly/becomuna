@@ -4,7 +4,7 @@ import {
   withPrincipal,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireMutationResult, requireVisibleResult } from '../../foundation/errors.js';
 import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -46,14 +46,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -105,14 +98,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -166,14 +152,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -219,14 +198,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -270,14 +242,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             lineId: row.line_id,
@@ -304,14 +269,7 @@ export function createCommerceService(database: Database) {
             invoiceLineId: deterministicId(['ws08-invoice-line', orderId]),
             obligationId: deterministicId(['ws08-obligation', orderId]),
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             orderId: row.order_id,
             invoiceId: row.invoice_id,
@@ -352,14 +310,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             allocationId: row.allocation_id,
             invoiceLineId: row.invoice_line_id,
@@ -399,14 +350,7 @@ export function createCommerceService(database: Database) {
             ]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             allocationId: row.allocation_id,
             invoiceLineId: row.invoice_line_id,
@@ -450,14 +394,7 @@ export function createCommerceService(database: Database) {
             entryId: deterministicId(['ws08-benefit-entry-id', requestId]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             entryId: row.entry_id,
             benefitId: row.benefit_id,
@@ -492,10 +429,7 @@ export function createCommerceService(database: Database) {
     benefitBalance(credential: string, benefitId: string) {
       return withPrincipal(database, credential, true, async (sql) => {
         const result = await repository.myBenefitBalance(sql, benefitId);
-        const row = result.rows[0];
-        if (!row) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
+        const row = requireVisibleResult(result.rows)
         return {
           id: row.benefit_id,
           unit: row.unit,
@@ -631,14 +565,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             currency: body.currency,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             opportunityId: row.opportunity_id,
             programVersionId: row.program_version_id,
@@ -676,14 +603,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             currency: body.currency,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             applicationId: row.application_id,
             opportunityId: row.opportunity_id,
@@ -728,14 +648,7 @@ export function createCommerceService(database: Database) {
             quantity: body.quantity,
             unit: body.unit,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             awardId: row.award_id,
             allocationId: row.allocation_id,
@@ -773,14 +686,7 @@ export function createCommerceService(database: Database) {
             budgetId: deterministicId(['ws08-budget', requestId]),
             requestId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             claimId: row.claim_id,
             allocationId: row.allocation_id,
@@ -817,14 +723,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             reference: body.reference,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             disbursementId: row.disbursement_id,
             claimId: row.claim_id,
@@ -865,14 +764,7 @@ export function createCommerceService(database: Database) {
             capabilityId: deterministicId(['ws08-capability', requestId]),
             summary: body.summary,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             requestId: row.request_id,
             operationId: row.operation_id,
@@ -915,14 +807,7 @@ export function createCommerceService(database: Database) {
             rate: body.rate,
             currency: body.currency,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             engagementId: row.engagement_id,
             requestId: row.request_id,
@@ -960,14 +845,7 @@ export function createCommerceService(database: Database) {
             amount: body.amount,
             evidenceId: body.evidenceId ?? null,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             engagementId: row.engagement_id,
             earningId: row.earning_id,
@@ -1005,14 +883,7 @@ export function createCommerceService(database: Database) {
             startsAt: new Date(body.startsAt),
             endsAt: new Date(body.endsAt),
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             subscriptionId: row.subscription_id,
             state: row.state,
@@ -1033,14 +904,7 @@ export function createCommerceService(database: Database) {
             digest: principal.digest,
             subscriptionId,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             subscriptionId: row.subscription_id,
             state: row.state,
@@ -1078,14 +942,7 @@ export function createCommerceService(database: Database) {
             validFrom: new Date(body.validFrom),
             validTo: body.validTo ? new Date(body.validTo) : null,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             licenseId: row.license_id,
             status: row.status,
@@ -1129,14 +986,7 @@ export function createCommerceService(database: Database) {
             minimumMinutes: body.minimumVerifiedMinutes ?? null,
             rules: body.rules ?? {},
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             policyId: row.policy_id,
             code: row.code,
@@ -1171,14 +1021,7 @@ export function createCommerceService(database: Database) {
               ? new Date(body.validFrom)
               : new Date(Date.now() - 60_000),
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             adoptionId: row.adoption_id,
             classId: row.class_id,
@@ -1215,14 +1058,7 @@ export function createCommerceService(database: Database) {
             policyId: body.policyId,
             result: body.result ?? {},
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows)
           return {
             outcomeId: row.outcome_id,
             classEnrollmentId: row.class_enrollment_id,
