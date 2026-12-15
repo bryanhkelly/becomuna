@@ -2,16 +2,24 @@ import { Notice, Panel } from '@becomuna/brentwood';
 import { OperationForm, formText } from './operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import {
-  buildVersionedBrand,
-  buildVersionedWebsite,
-} from '../lib/versioned-website-draft.js';
+import { buildVersionedBrand } from '../lib/versioned-website-draft.js';
+import type { paths } from '@becomuna/sdk';
 
 type SiteScope = {
   organizationId: string;
   operationId: string;
   siteId: string;
 };
+
+type LaunchTarget = {
+  organizationId: string;
+  operationId: string;
+  siteId: string;
+  launchId: string;
+};
+
+const fromBriefPath =
+  '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/websites/{websiteId}/revisions/from-brief' as const;
 
 export interface VersionedTemplateOption {
   value: string;
@@ -77,30 +85,43 @@ export function VersionedBrandForm({
 }
 
 export function VersionedWebsiteDraftForm({
+  launch,
   scope,
   websiteId,
   brandVersionId,
+  briefRevision,
+  generationReady,
   templates,
   onCreated,
 }: {
+  launch: LaunchTarget;
   scope: SiteScope;
   websiteId: string;
   brandVersionId: string;
+  briefRevision: number;
+  generationReady: boolean;
   templates: VersionedTemplateOption[];
   onCreated: (revisionId: string) => void;
 }) {
   const { client } = useScopedSdk();
   const headers = { 'x-becomuna-organization': scope.organizationId };
+  type FromBriefBody =
+    paths[typeof fromBriefPath]['post']['requestBody']['content']['application/json'];
   return (
-    <Panel title="Versioned website draft">
+    <Panel title="Versioned website draft from Launch brief">
       <Notice tone="info">
-        Use an installed design pack and a versioned brand. Enter only text
-        intended for public review. Program names here are plans, not published
-        offerings. Forms, registration, and contributor releases are managed
-        separately.
+        Public website content is compiled on the server from the persisted
+        Website &amp; Brand brief (revision {briefRevision}). Edit the brief in
+        Launch Studio; do not re-enter public copy here.
       </Notice>
+      {!generationReady ? (
+        <Notice tone="warning">
+          The brief is not ready for compilation. Resolve missing, unknown or
+          undecided required fields in Launch Studio first.
+        </Notice>
+      ) : null}
       <OperationForm
-        draftKey={brandVersionId}
+        draftKey={`${briefRevision}:${brandVersionId}`}
         fields={[
           {
             name: 'templateVersionId',
@@ -115,57 +136,26 @@ export function VersionedWebsiteDraftForm({
             initialValue: brandVersionId,
             required: true,
           },
-          { name: 'identity', label: 'Institution name', required: true },
-          { name: 'headline', label: 'Headline', required: true },
-          {
-            name: 'summary',
-            label: 'Introduction',
-            type: 'textarea',
-            required: true,
-          },
-          { name: 'about', label: 'About', type: 'textarea', required: true },
-          {
-            name: 'audience',
-            label: 'Who we serve',
-            type: 'textarea',
-            required: true,
-          },
-          {
-            name: 'programs',
-            label: 'Planned programs (one per line)',
-            type: 'textarea',
-          },
-          {
-            name: 'contact',
-            label: 'Public contact',
-            type: 'textarea',
-            required: true,
-          },
         ]}
-        submitLabel="Create versioned website draft"
+        submitLabel="Compile draft from brief"
         onSubmit={async (values) => {
-          const template = templates.find(
-            (item) => item.value === values['templateVersionId'],
-          );
-          if (!template) throw new Error('Select an available design pack.');
+          if (!generationReady) {
+            throw new Error(
+              'Complete the Website & Brand brief before compiling a draft.',
+            );
+          }
+          const body: FromBriefBody = {
+            templateVersionId: formText(values['templateVersionId']),
+            brandVersionId: formText(values['brandVersionId']).trim(),
+            briefRevision,
+            idempotencyKey: formText(values['idempotencyKey']),
+          };
           const result = unwrap(
-            await client.POST(
-              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
-              {
-                headers,
-                params: { path: { ...scope, websiteId } },
-                body: {
-                  templateVersionId: template.value,
-                  brandVersionId: formText(values['brandVersionId']).trim(),
-                  content: buildVersionedWebsite(
-                    values,
-                    template.contract,
-                    websiteId,
-                  ),
-                  idempotencyKey: formText(values['idempotencyKey']),
-                },
-              },
-            ),
+            await client.POST(fromBriefPath, {
+              headers,
+              params: { path: { ...launch, websiteId } },
+              body,
+            }),
           );
           onCreated(result.id);
           return result;

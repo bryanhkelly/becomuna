@@ -11,7 +11,7 @@ import {
   Panel,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
 import {
   VersionedBrandForm,
@@ -55,7 +55,26 @@ export function WebsiteBrandPage() {
 
 function WebsiteBrand({ scope }: { scope: SiteScope }) {
   const { client, scopeKey } = useScopedSdk();
+  const [searchParams] = useSearchParams();
+  const launchId = searchParams.get('launchId') ?? '';
   const headers = { 'x-becomuna-organization': scope.organizationId };
+  const launchStreamPath =
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}' as const;
+  const websiteBrief = useSdkQuery(
+    `${scopeKey}:website-brief:${launchId || 'none'}`,
+    async (signal) => {
+      if (!launchId) return null;
+      return unwrap(
+        await client.GET(launchStreamPath, {
+          headers,
+          signal,
+          params: {
+            path: { ...scope, launchId, workstream: 'website_brand' },
+          },
+        }),
+      );
+    },
+  );
   const [websiteId, setWebsiteId] = useState('');
   const [brandVersionId, setBrandVersionId] = useState('');
   const [versionedBrandId, setVersionedBrandId] = useState('');
@@ -88,6 +107,18 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
         >
           Site launch
         </Link>
+        {launchId ? (
+          <Link
+            to={`/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/launches/${launchId}`}
+          >
+            Launch brief workspace
+          </Link>
+        ) : (
+          <Notice tone="warning">
+            Open Website &amp; Brand from Launch Studio so drafts compile from
+            the persisted brief, not duplicate form fields.
+          </Notice>
+        )}
         <Link to="/website-templates">Website templates</Link>
       </nav>
       <Panel title="Brand identity">
@@ -216,9 +247,14 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
         <WebsiteRevision
           key={websiteId}
           scope={scope}
+          launchId={launchId}
           websiteId={websiteId}
           brandVersionId={brandVersionId}
           versionedBrandId={versionedBrandId}
+          briefRevision={websiteBrief.data?.briefRevision ?? 0}
+          briefGenerationReady={
+            websiteBrief.data?.generation?.ready ?? false
+          }
           versionedTemplates={versionedTemplates}
           templates={available
             .filter(
@@ -249,16 +285,22 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
 
 function WebsiteRevision({
   scope,
+  launchId,
   websiteId,
   brandVersionId,
   versionedBrandId,
+  briefRevision,
+  briefGenerationReady,
   versionedTemplates,
   templates,
 }: {
   scope: SiteScope;
+  launchId: string;
   websiteId: string;
   brandVersionId: string;
   versionedBrandId: string;
+  briefRevision: number;
+  briefGenerationReady: boolean;
   versionedTemplates: VersionedTemplateOption[];
   templates: { value: string; label: string }[];
 }) {
@@ -367,14 +409,22 @@ function WebsiteRevision({
           <p>No legacy templates are available.</p>
         )}
       </Panel>
-      {versionedTemplates.length ? (
+      {versionedTemplates.length && launchId && briefRevision > 0 ? (
         <VersionedWebsiteDraftForm
+          launch={{ ...scope, launchId }}
           scope={scope}
           websiteId={websiteId}
           brandVersionId={versionedBrandId}
+          briefRevision={briefRevision}
+          generationReady={briefGenerationReady}
           templates={versionedTemplates}
           onCreated={setRevisionId}
         />
+      ) : versionedTemplates.length ? (
+        <Notice tone="warning">
+          Link this page from Launch Studio to compile a versioned draft from
+          the persisted brief.
+        </Notice>
       ) : null}
       <WebsitePreview
         key={revisionId}

@@ -28,7 +28,7 @@ Server-side credentials; explicit snapshot authorization per job (one source gra
 
 | Tier                             | Requirement                                                                            |
 | -------------------------------- | -------------------------------------------------------------------------------------- |
-| Product-complete (M4–M6 fixture) | Scenarios B (fixture), C, F with fixture adapters; manual path with providers disabled |
+| Product-complete (M4–M6)         | Scenarios B–F with deterministic test providers through durable execution; manual path with providers disabled |
 | Live-provider attestation        | Real Gloo (or authorized alternate) execution, usage accounting, owner-signed evidence |
 
 Outstanding live-provider preconditions must be listed explicitly; they do not block M3 manual website acceptance.

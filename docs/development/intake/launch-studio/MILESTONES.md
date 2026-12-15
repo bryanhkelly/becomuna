@@ -7,7 +7,7 @@
 | **M0**    | Intake Revision 5, owner dispatch, `STATE.json` alignment, recovery inventory refresh      | This intake, handoff log                                        |
 | **M1**    | Foundation privacy and consolidation: #163/#164 on current `main`, provider-off regression | Launch workspace tests, redaction readback                      |
 | **M2**    | Renderer + registry-driven template install in owning modules                              | Installer tests, incompatible-pack rejection                    |
-| **M3**    | Manual website vertical slice (Scenario A): SHCU + contrasting institution                 | W-A01–W-A08, isolated publication readback                      |
+| **M3**    | Manual website vertical slice (Scenario A): authorized scenario institutions on disposable DB | W-A01–W-A08, brief → server compile → publication readback   |
 | **M4**    | Durable Launch Intelligence admission + fixture execution                                  | I-A01–I-A07, `launch-ai-*` integration                          |
 | **M5**    | Conversational shell + resume (Scenarios D, E)                                             | Production-built browser, persisted brief                       |
 | **M6**    | Shared AI provider routing + Gloo recovery (fixture; live when authorized)                 | [AI provider addendum](AI-PROVIDER-ADDENDUM.md), Scenarios C, F |

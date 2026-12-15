@@ -1,5 +1,6 @@
 import { Button, Notice, Panel, QueryState, Stack } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { paths } from '@becomuna/sdk';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -114,6 +115,17 @@ export function LaunchFoundationWorkspace({
                 ))}
               </ul>
             </Panel>
+            {selected === 'website_brand' ? (
+              <Notice tone="info">
+                <Link
+                  to={`/organizations/${target.organizationId}/operations/${target.operationId}/sites/${target.siteId}/website?launchId=${target.launchId}`}
+                >
+                  Open Website &amp; Brand production
+                </Link>{' '}
+                to compile a public draft from this brief on the server using the
+                installed registry design pack.
+              </Notice>
+            ) : null}
             <LaunchBriefEditor
               key={`${key}:${selected}`}
               target={{ ...target, workstream: selected }}

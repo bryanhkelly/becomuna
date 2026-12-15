@@ -11,6 +11,7 @@ import {
 } from '../../foundation/http.js';
 import type {
   LaunchScope,
+  LaunchTarget,
   RequirementInput,
   SiteMediaInput,
   SiteMediaSigner,
@@ -22,6 +23,10 @@ const scope = {
   organizationId: uuidSchema,
   operationId: uuidSchema,
   siteId: uuidSchema,
+} as const;
+const launchScope = {
+  ...scope,
+  launchId: uuidSchema,
 } as const;
 const record = (properties: Record<string, object>) => ({
   type: 'object',
@@ -759,6 +764,46 @@ export function registerLaunchRoutes(
     },
     (request) =>
       service.createWebsiteRevision(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.websiteId,
+        request.body,
+      ),
+  );
+  app.post<{
+    Params: LaunchTarget & { websiteId: string };
+    Body: {
+      templateVersionId: string;
+      brandVersionId: string;
+      briefRevision: number;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId/websites/:websiteId/revisions/from-brief',
+    {
+      schema: {
+        operationId: 'createWebsiteRevisionFromBrief',
+        tags,
+        security,
+        params: record({ ...launchScope, websiteId: uuidSchema }),
+        body: record({
+          templateVersionId: uuidSchema,
+          brandVersionId: uuidSchema,
+          briefRevision: { type: 'integer', minimum: 1 },
+          idempotencyKey: key,
+        }),
+        response: {
+          200: record({
+            id: uuidSchema,
+            revision: { type: 'integer', minimum: 1 },
+            state: { type: 'string' },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.createWebsiteRevisionFromBrief(
         bearerCredential(request.headers.authorization),
         request.params,
         request.params.websiteId,

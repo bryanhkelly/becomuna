@@ -19,13 +19,19 @@ import {
 import { decodeCursor, limitOf, pageOf } from '../../foundation/http.js';
 import type {
   LaunchScope,
+  LaunchTarget,
   RequirementInput,
   SiteMediaInput,
   SiteMediaObject,
   SiteMediaSigner,
 } from './contracts.js';
 import * as repository from './repository.js';
+import * as workspaceRepository from './workspace-repository.js';
 import { projectRenderedWebsite } from './website-rendering.js';
+import {
+  compileWebsiteRevisionFromBrief,
+  isVersionedWebsiteTemplate,
+} from './website-authoring.js';
 
 export function requireLaunchScope(principal: Principal, scope: LaunchScope) {
   requireCommandAttribution(principal);
@@ -642,6 +648,100 @@ export function createLaunchService(
                   body.idempotencyKey,
                 ]),
                 body,
+              )
+            ).rows,
+          );
+          return { id: row.id, revision: row.revision, state: row.state };
+        },
+      );
+    },
+    createWebsiteRevisionFromBrief(
+      credential: string,
+      target: LaunchTarget,
+      websiteId: string,
+      body: {
+        templateVersionId: string;
+        brandVersionId: string;
+        briefRevision: number;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireLaunchScope(principal, target);
+          const { rows: workstreams } =
+            await workspaceRepository.readWorkspace(sql, target);
+          const websiteBrand = workstreams.find(
+            (row) => row.key === 'website_brand',
+          );
+          if (!websiteBrand) {
+            throw new ApiError(
+              404,
+              'not_found',
+              'Launch workspace is unavailable.',
+            );
+          }
+          if (websiteBrand.brief_revision !== body.briefRevision) {
+            throw new ApiError(
+              409,
+              'conflict',
+              'The brief changed. Refresh before compiling the website draft.',
+            );
+          }
+          const briefRow = one(
+            (
+              await workspaceRepository.listBriefRevisions(
+                sql,
+                target,
+                'website_brand',
+                body.briefRevision,
+                { limit: 1, after: null },
+              )
+            ).rows,
+          );
+          const templates = (await repository.listWebsiteTemplates(sql)).rows;
+          const template = templates.find(
+            (row) => row.version_id === body.templateVersionId,
+          );
+          if (!template || !isVersionedWebsiteTemplate(template.contract)) {
+            throw new ApiError(
+              422,
+              'invalid_precondition',
+              'Select an installed versioned design pack.',
+            );
+          }
+          const content = compileWebsiteRevisionFromBrief(
+            'website_brand',
+            briefRow.content.fields,
+            websiteBrand.decided_paths,
+            template.contract,
+            websiteId,
+          );
+          const row = one(
+            (
+              await repository.createWebsiteRevision(
+                sql,
+                {
+                  ...target,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                deterministicId([
+                  'ws06-website-revision-brief',
+                  principal.actorPersonId,
+                  websiteId,
+                  String(body.briefRevision),
+                  body.idempotencyKey,
+                ]),
+                {
+                  templateVersionId: body.templateVersionId,
+                  brandVersionId: body.brandVersionId,
+                  content,
+                },
               )
             ).rows,
           );
