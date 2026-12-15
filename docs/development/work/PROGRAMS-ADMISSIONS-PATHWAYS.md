@@ -30,9 +30,8 @@ Named PAP cases with disposable-database integration and production-build browse
 
 ## Current slice (in progress)
 
-- Migration 0077 (post-0076) will promote admission offer integrity candidate.
-- Programs module registers admission read routes; OpenAPI and SDK regenerated.
-- Becomuna discovery applicant panel and enrollment operations admission queue consume read APIs.
-- Integration and SQL scenario coverage for applicant readback, registrar queue and superseded-offer rejection.
+- Migration 0077 (post-0076) will promote admission offer integrity candidate; 0078-admission-application-lifecycle candidate holds draft/withdraw/offer-response commands and detail readback (manifest allocation pending 0077).
+- Programs module exposes admission read routes plus lifecycle commands; OpenAPI and SDK regenerated.
+- Becomuna applicant panel and enrollment operations admission queue consume read and lifecycle APIs.
 
-Remaining: program requirements framework (PAP-01, PAP-09), draft applications (PAP-03), conditional offers (PAP-05), program plan and completion (PAP-07–08), Brentwood reference surfaces, and full PAP browser acceptance.
+Remaining: program requirements framework (PAP-01, PAP-09), conditional offers (PAP-05), program plan and completion (PAP-07–08), Brentwood reference surfaces, ledger promotion for 0077/0078, and full PAP browser acceptance (verification agent).

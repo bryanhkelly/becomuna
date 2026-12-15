@@ -245,6 +245,24 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    admissionApplication(
+      credential: string,
+      applicationId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.admissionApplicationDetail(
+            sql,
+            applicationId,
+          );
+          return admissionProjection(row(rows));
+        },
+      );
+    },
     admissionApplications(
       credential: string,
       deploymentId: string,
@@ -587,6 +605,33 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    saveApplicationDraft(
+      credential: string,
+      body: { deploymentId: string; personId: string; idempotencyKey: string },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const saved = row(
+          await repository.saveApplicationDraft(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            deploymentId: body.deploymentId,
+            applicationId: idFor(
+              'application',
+              body.idempotencyKey,
+              body.deploymentId,
+              body.personId,
+            ),
+            personId: body.personId,
+          }),
+        );
+        return {
+          applicationId: saved['application_id'],
+          deploymentId: saved['deployment_id'],
+          personId: saved['person_id'],
+          state: saved['state'],
+        };
+      });
+    },
     submitApplication(
       credential: string,
       body: { deploymentId: string; personId: string; idempotencyKey: string },
@@ -611,6 +656,61 @@ export function createProgramsService(database: Database) {
           deploymentId: submitted['deployment_id'],
           personId: submitted['person_id'],
           state: submitted['state'],
+        };
+      });
+    },
+    withdrawApplication(credential: string, applicationId: string) {
+      return command(database, credential, async (sql, principal) => {
+        const withdrawn = row(
+          await repository.withdrawApplication(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            applicationId,
+          }),
+        );
+        return {
+          applicationId: withdrawn['application_id'],
+          deploymentId: withdrawn['deployment_id'],
+          personId: withdrawn['person_id'],
+          state: withdrawn['state'],
+        };
+      });
+    },
+    markApplicationUnderReview(credential: string, applicationId: string) {
+      return command(database, credential, async (sql, principal) => {
+        const updated = row(
+          await repository.markApplicationUnderReview(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            applicationId,
+          }),
+        );
+        return {
+          applicationId: updated['application_id'],
+          deploymentId: updated['deployment_id'],
+          personId: updated['person_id'],
+          state: updated['state'],
+        };
+      });
+    },
+    respondAdmissionOffer(
+      credential: string,
+      offerId: string,
+      body: { response: 'accept' | 'decline' },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const responded = row(
+          await repository.respondAdmissionOffer(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            offerId,
+            response: body.response,
+          }),
+        );
+        return {
+          offerId: responded['offer_id'],
+          offerState: responded['offer_state'],
+          applicationId: responded['application_id'],
         };
       });
     },
