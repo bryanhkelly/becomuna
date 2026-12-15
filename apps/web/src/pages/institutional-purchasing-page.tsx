@@ -10,6 +10,7 @@ import {
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { CurriculumMarketplaceDirectory } from '../components/curriculum-marketplace-directory.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -81,10 +82,12 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
           <Link to={`/organizations/${organizationId}/billing`}>Billing</Link>
         ) : null}
       </nav>
+      <CurriculumMarketplaceDirectory organizationId={organizationId} />
       <Notice tone="attention">
-        This is an administrative command workspace, not checkout. Prices must
-        be independently agreed and identified before submission. The API
-        currently has no price or institutional purchase directory.
+        The institutional purchase and direct license commands below are
+        administrative actions, not marketplace checkout. For curriculum
+        marketplace orders, use the distribution agreement and verified
+        fulfillment workflow.
       </Notice>
       <Panel title="Submit institutional purchase">
         <QueryState
