@@ -11,6 +11,7 @@ import {
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatDateTime } from '../lib/format.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -195,13 +196,43 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
                   value: latest.decision ?? 'Awaiting review',
                 },
                 {
+                  label: 'Decided',
+                  value: latest.decidedAt
+                    ? formatDateTime(latest.decidedAt)
+                    : 'Not yet decided',
+                },
+                {
                   label: 'Offer',
-                  value: latest.offerState
-                    ? `${latest.offerState}${latest.offerExpiresAt ? ` · ${formatDateTime(latest.offerExpiresAt)}` : ''}`
+                  value: latest.offerId
+                    ? `${latest.offerState ?? 'issued'} (${latest.offerId})`
                     : 'No offer',
+                },
+                {
+                  label: 'Offer expires',
+                  value: latest.offerExpiresAt
+                    ? formatDateTime(latest.offerExpiresAt)
+                    : '—',
                 },
               ]}
             />
+            {latest.decision === 'admit' && latest.offerId ? (
+              <Notice tone="success">
+                An admission offer is on record. Class registration and
+                enrollment use separate commands on the deployment and may
+                require this offer identifier when the deployment enforces it.{' '}
+                <Link to={`/deployments/${deploymentId}`}>
+                  Open deployment for registration
+                </Link>
+                .
+              </Notice>
+            ) : null}
+            {latest.decision === 'deny' ? (
+              <Notice tone="info">
+                This application was denied. A new submission requires a
+                separate authorized application command if policy allows
+                re-application.
+              </Notice>
+            ) : null}
           </>
         ) : null}
         {receipt && !latest ? (

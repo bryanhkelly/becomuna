@@ -7,6 +7,7 @@ Revision: branch `cursor/registrar-admission-bindings-2dfb`.
 - Registered `registerAdmissionReadRoutes` on the programs module so `listAdmissionApplications` and `listRegistrarAdmissionQueue` are exposed in OpenAPI and the generated SDK.
 - Added `RegistrarAdmissionQueue` on the registrar page: operation-scoped queue readback and `decideApplication` commands via canonical SDK.
 - Extended `AdmissionApplicationPanel` with deployment/person admission readback after submit and on reload.
+- Registrar queue UX aligned with typical admissions review: deployment picker from `listDeployments`, pending vs all filter, application detail facts, and explicit offer/decision context for applicants after admit.
 
 ## Verification
 
@@ -15,7 +16,8 @@ Delegated to verification agent: regenerate contracts/SDK already committed; exe
 ## Remaining work
 
 - Coordinator may record AR consumer evidence in capability/scenario registers after acceptance.
-- Pagination beyond bounded queue pages and deployment filter UX refinements if needed.
+- Pagination beyond bounded queue pages; optional server-side `operationId` on `listDeployments` if deployment catalogs outgrow client filtering.
+- Applicant offer acceptance remains coupled to enrollment/reservation commands (`admissionOfferId`), not a separate HTTP surface in this slice.
 
 ## References
 
