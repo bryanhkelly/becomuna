@@ -4412,9 +4412,12 @@ void test(
         assert.equal(repeated.response.status, 200);
         assert.deepEqual(repeated.data, published.data);
         await signIn('outsider', IDS.fields);
-        const crossTenant = await client.POST('/api/v1/offerings/publications', {
-          body: { ...offering, idempotencyKey: randomUUID() },
-        });
+        const crossTenant = await client.POST(
+          '/api/v1/offerings/publications',
+          {
+            body: { ...offering, idempotencyKey: randomUUID() },
+          },
+        );
         assert.equal(crossTenant.response.status, 404);
       });
     } finally {
