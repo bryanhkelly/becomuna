@@ -28,3 +28,11 @@ Use a synthetic multi-course package first. Authorized From Fragmentation to Flo
 - Prove approved course through adoption, enrollment, learner activity, assessment and completion. Test native and external production paths; no live spend, primary migration or deployment without separate authority.
 
 First slice is validation only; no claim of import or release acceptance.
+
+## Initial implementation checkpoint
+
+PR #176: portable plan validation plus read-only revision and incremental content batch preview in the Programs module. Plan identity and normalized semantic digest distinguish scaffold, same-revision replay, conflicting replay, stale revision and revision changes. Preview lists added, changed and removed keys; removal is a proposed difference, never deletion authority. A content batch pins the exact plan revision/digest, batch key and planned asset key, type, claimed native asset UUID and SHA-256. Preview rejects unknown keys, kind mismatches and duplicate batch keys. It reports untouched requirements and explicitly does not verify bytes, rights or publication authority.
+
+Native authoring currently creates course-scoped unit/lesson/activity identities and restricts activity kinds. Do not coerce every planned asset into a learner activity: transcripts, slide decks, rubrics and other companion assets need their proper native relationship. Existing authorCurriculum replay is not a complete package reconciliation contract. The next persisted slice must pin authoritative plan head, resolve and verify content through Files, coordinate curriculum_imports/external refs, preserve exact course identity across revisions, and enforce missing required assets before release. The pure preview may be reused but must not be exposed as a successful import.
+
+Initial CI run 49665313499: browser-regression passed; verify stopped at missing product-document headings. Headings corrected in subsequent commits; full verification and independent review remain required.
