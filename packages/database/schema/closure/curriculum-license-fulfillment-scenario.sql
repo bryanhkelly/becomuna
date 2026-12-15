@@ -1242,6 +1242,44 @@ BEGIN
       RAISE EXCEPTION 'partial refund order recovery mismatch'; END IF;
     RESET ROLE;
   END IF;
+  -- Paid-state guard regression only: simulate historical settlement in a
+  -- disposable subtransaction. This is NOT a provider payout or a settlement
+  -- command. The original approved/unpaid lifecycle resumes after rollback.
+  BEGIN
+    UPDATE partner_payables SET state='paid' WHERE id=payable AND state='approved';
+    IF NOT FOUND THEN RAISE EXCEPTION 'paid-state fixture missing approval'; END IF;
+    SET LOCAL ROLE becomuna_app;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_supplier_payables(sess,token,distributor,50,NULL)
+      WHERE payable_id=payable AND state='paid' AND amount=70 AND expected_amount=42
+        AND net_collected=60 AND reconciliation_required) THEN
+      RAISE EXCEPTION 'post-settlement recovery discrepancy missing'; END IF;
+    BEGIN
+      PERFORM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);
+      RAISE EXCEPTION 'paid payable silently reduced';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.review_curriculum_supplier_payable(sess,token,distributor,paid_order,payment,payable,'reconcile',42,gen_random_uuid());
+      RAISE EXCEPTION 'unpaid correction rewrote paid settlement';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.review_curriculum_supplier_payable(sess,token,distributor,paid_order,payment,payable,'approve',42,gen_random_uuid());
+      RAISE EXCEPTION 'paid settlement reapproved';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_supplier_payables(supplier_sess,repeat('c',64),supplier,50,NULL)
+      WHERE payable_id=payable AND state='paid' AND amount=70 AND expected_amount=42 AND reconciliation_required) THEN
+      RAISE EXCEPTION 'supplier recovery discrepancy missing'; END IF;
+    PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+    IF EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_supplier_payables(paid_buyer_sess,repeat('e',64),paid_buyer,50,NULL)
+      WHERE payable_id=payable) THEN RAISE EXCEPTION 'buyer saw supplier settlement'; END IF;
+    RESET ROLE;
+    IF NOT EXISTS(SELECT 1 FROM partner_payables WHERE id=payable AND state='paid' AND amount=70)
+      OR (SELECT count(*) FROM partner_payables WHERE payment_id=payment)<>1 THEN
+      RAISE EXCEPTION 'historical paid amount changed'; END IF;
+    RAISE EXCEPTION USING ERRCODE='PZ017',MESSAGE='rollback synthetic paid-state guard fixture';
+  EXCEPTION WHEN SQLSTATE 'PZ017' THEN NULL; END;
+  IF NOT EXISTS(SELECT 1 FROM partner_payables WHERE id=payable AND state='approved' AND amount=70) THEN
+    RAISE EXCEPTION 'paid-state guard fixture did not roll back'; END IF;
   -- An approved payable is historical evidence, not silently overwritten.
   SET LOCAL ROLE becomuna_app;
   BEGIN
