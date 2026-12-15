@@ -471,6 +471,22 @@ void test(
         ).response.status,
         200,
       );
+      const planned = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/activity-plan/sync',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(planned.response.status, 200, JSON.stringify(planned.error));
+      assert.ok(
+        planned.data?.items.some(
+          (item) => item.activityId === classroomVideoAssetId && item.kind === 'video',
+        ),
+      );
+      const planRead = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/activity-plan',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(planRead.response.status, 200);
+      assert.deepEqual(planRead.data?.items, planned.data?.items);
       assert.equal(
         (
           await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {

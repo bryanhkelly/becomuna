@@ -104,6 +104,30 @@ function requirePlacementScope(
   );
 }
 
+function sessionActivityPlanDto(
+  occurrenceId: string,
+  rows: repository.SessionActivityPlanRow[],
+) {
+  return {
+    occurrenceId,
+    items: rows.map((row) => ({
+      sessionActivityId: row.session_activity_id,
+      activityId: row.activity_id,
+      title: row.title,
+      kind: row.kind,
+      position: row.position,
+    })),
+  };
+}
+
+async function readSessionActivityPlan(
+  sql: Parameters<typeof repository.sessionActivityPlan>[0],
+  occurrenceId: string,
+) {
+  const rows = await repository.sessionActivityPlan(sql, occurrenceId);
+  return sessionActivityPlanDto(occurrenceId, rows.rows);
+}
+
 export function createInstructionService(database: Database) {
   return {
     placeOperationStaff(
@@ -1164,6 +1188,67 @@ export function createInstructionService(database: Database) {
             })),
             nextCursor: page.nextCursor,
           };
+        },
+      );
+    },
+    sessionActivityPlan(credential: string, occurrenceId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+          return readSessionActivityPlan(sql, occurrenceId);
+        },
+      );
+    },
+    syncSessionActivityPlan(credential: string, occurrenceId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+          const scope = requireAdministrativeScope(principal);
+          await repository.syncSessionActivityPlan(sql, scope, occurrenceId);
+          return readSessionActivityPlan(sql, occurrenceId);
+        },
+      );
+    },
+    setSessionActivityPlan(
+      credential: string,
+      occurrenceId: string,
+      activityIds: readonly string[],
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+          const scope = requireAdministrativeScope(principal);
+          await repository.setSessionActivityPlan(
+            sql,
+            scope,
+            occurrenceId,
+            activityIds,
+          );
+          return readSessionActivityPlan(sql, occurrenceId);
         },
       );
     },
