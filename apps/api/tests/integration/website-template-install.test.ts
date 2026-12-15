@@ -243,7 +243,11 @@ void test(
         params: { path: scope },
         body,
       });
-      assert.equal(installed.response.status, 200);
+      assert.equal(
+        installed.response.status,
+        200,
+        JSON.stringify(installed.error ?? installed.data),
+      );
       assert.equal(installed.data?.installed.length, 2);
       assert.ok(installed.data?.installed.some((row) => !row.replayed));
       const replay = await client.POST(installPath, {

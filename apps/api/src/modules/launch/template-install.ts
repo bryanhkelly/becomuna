@@ -1,5 +1,4 @@
 import { validateTemplateRelease } from '../../../../../packages/website-renderer/release.mjs';
-import { validateInstalledContract } from '../../../../../packages/website-renderer/snapshot.mjs';
 import {
   ApiError,
   requireMutationResult as one,
@@ -7,6 +6,7 @@ import {
 import { deterministicId } from '../../foundation/identity.js';
 import type { Sql } from '../../foundation/database.js';
 import type { LaunchCommand } from './repository.js';
+import { validateInstalledContract } from '../../../../../packages/website-renderer/snapshot.mjs';
 import * as repository from './repository.js';
 
 export type TemplateReleaseApproval = {
@@ -37,7 +37,17 @@ export async function installTemplateReleasePacks(
 ) {
   const installed = [];
   for (const pack of packs) {
-    validateInstalledContract(pack.contract);
+    try {
+      validateInstalledContract(pack.contract);
+    } catch (error) {
+      throw new ApiError(
+        422,
+        'invalid_precondition',
+        error instanceof Error
+          ? error.message
+          : 'Invalid template pack contract.',
+      );
+    }
     const release = pack.contract['release'] as { fileSha256: string };
     if (!release?.fileSha256) {
       throw new ApiError(
