@@ -21,3 +21,16 @@ export function canSubmitInitialApplication(input: {
     !input.pending
   );
 }
+
+/** The caller must supply the current authorized page. A failed or refreshing
+ * projection is never an authority for selecting an application to review.
+ * Decided records remain selectable for authorized subsequent decisions.
+ */
+export function selectableAdmissionApplications<
+  T extends { applicationId: string; state: string },
+>(rows: readonly T[], loading: boolean, failed: boolean): T[] {
+  if (loading || failed) return [];
+  return rows.filter((row) =>
+    ['submitted', 'under_review', 'decided'].includes(row.state),
+  );
+}
