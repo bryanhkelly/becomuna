@@ -1389,3 +1389,18 @@ export function transitionLearnerRequirementAssignment(
     ],
   );
 }
+
+export function provisionEnrollmentLearningRequirements(
+  sql: Sql,
+  input: Command & { enrollmentId: string },
+) {
+  return sql.query<{
+    assignment_id: string;
+    requirement_id: string;
+    state: string;
+  }>(
+    `SELECT assignment_id, requirement_id, state
+     FROM becomuna_auth.provision_enrollment_learning_requirements($1,$2,$3)`,
+    [input.sessionId, input.digest, input.enrollmentId],
+  );
+}

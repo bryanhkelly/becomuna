@@ -424,6 +424,25 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    provisionEnrollmentLearningRequirements(
+      credential: string,
+      enrollmentId: string,
+    ) {
+      return withCommandAttributionBoundary(database, credential, async (sql, principal) => {
+        const rows = await repository.provisionEnrollmentLearningRequirements(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          enrollmentId,
+        });
+        return {
+          items: rows.rows.map((item) => ({
+            assignmentId: item.assignment_id,
+            requirementId: item.requirement_id,
+            state: item.state,
+          })),
+        };
+      });
+    },
     admissionApplication(credential: string, applicationId: string) {
       return withAttributedPrincipal(
         database,

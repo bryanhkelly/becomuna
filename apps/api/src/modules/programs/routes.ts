@@ -388,6 +388,44 @@ export function registerProgramsRoutes(
   );
 
   app.post(
+    '/api/v1/enrollments/:enrollmentId/learning-requirement-provisions',
+    {
+      schema: {
+        operationId: 'provisionEnrollmentLearningRequirements',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId'],
+          properties: { enrollmentId: uuidSchema },
+        },
+        response: {
+          200: programResponses.provisionEnrollmentLearningRequirements,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to provision enrollment learning requirements.',
+        );
+      }
+      const params = request.params as { enrollmentId: string };
+      return service.provisionEnrollmentLearningRequirements(
+        credential(request.headers.authorization),
+        params.enrollmentId,
+      );
+    },
+  );
+
+  app.post(
     '/api/v1/enrollments/:enrollmentId/learner-requirement-assignments',
     {
       schema: {

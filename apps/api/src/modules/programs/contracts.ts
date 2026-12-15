@@ -251,6 +251,24 @@ export const programResponses = {
     assignmentId: uuidSchema,
     state: string,
   }),
+  provisionEnrollmentLearningRequirements: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        items: record({
+          assignmentId: uuidSchema,
+          requirementId: uuidSchema,
+          state: {
+            type: 'string',
+            enum: ['assigned', 'satisfied', 'waived', 'expired', 'cancelled'],
+          },
+        }),
+      },
+    },
+  },
   publishOffering: record({
     programId: uuidSchema,
     programVersionId: uuidSchema,

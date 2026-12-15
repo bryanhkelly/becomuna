@@ -828,6 +828,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0083-admission-offer-conditions and recorded its artifact checksum",
       "skippedMessage": "skipped 0083-admission-offer-conditions; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0084-enrollment-learning-requirement-provision",
+      "sql": "0084-enrollment-learning-requirement-provision.sql",
+      "modelSha256": "525e6d242c58780f09fbf1653398db237ec94f998dc4420cffe73aee338d71c9",
+      "schemaSha256": "4d6ae0583e6deee51d0ff0e1d39c2742ed1afb40348cd45a6678b04dbdf40ada",
+      "artifact": "../forward/0084-enrollment-learning-requirement-provision.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0084-enrollment-learning-requirement-provision and recorded its artifact checksum",
+      "skippedMessage": "skipped 0084-enrollment-learning-requirement-provision; recorded checksum matches the forward artifact"
     }
   ]
 }
