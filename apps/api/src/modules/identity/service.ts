@@ -362,15 +362,7 @@ export function createIdentityService(
             nextDigest: next.digest,
             contextId: newId(),
           });
-          const row = requireVisibleResult(selected.rows) as {
-            session_id: string;
-            person_id: string;
-            grant_id: string;
-            grant_kind: string;
-            purpose: string | null;
-            given_name: string;
-            family_name: string;
-          };
+          const row = requireVisibleResult(selected.rows);
           const workspaces = await repository.listWorkspaces(sql);
           return {
             credential: next.credential,

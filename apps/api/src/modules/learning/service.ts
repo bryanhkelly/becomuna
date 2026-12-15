@@ -1206,7 +1206,11 @@ export function createLearningService(database: Database) {
             assignmentId,
             (item) => item.id,
           );
-          requireMatchingField(row.revision_id, revisionId);
+          requireMatchingField(
+            row.revision_id,
+            revisionId,
+            new ApiError(409, 'conflict', 'The assignment revision did not match.'),
+          );
           return {
             assignmentId: row.id,
             revisionId: row.revision_id,
