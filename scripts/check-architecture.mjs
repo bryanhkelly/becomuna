@@ -168,13 +168,87 @@ function hasConsecutivePrincipalChecks(block) {
   return false;
 }
 
+function isModuleBoundaryFile(filePath) {
+  if (!filePath.includes('/apps/api/src/modules/')) {
+    return false;
+  }
+  if (/\/repository\.ts$/.test(filePath) || /\/contracts\.ts$/.test(filePath)) {
+    return false;
+  }
+  return true;
+}
+
+function isModuleServiceFile(filePath) {
+  return /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?service\.ts$/.test(
+    filePath,
+  );
+}
+
+const PRINCIPAL_BOUNDARY_RULES = [
+  {
+    wrapper: 'withPrincipal',
+    redundant: [
+      {
+        helper: 'requireCommandAttribution',
+        message:
+          'should use withAttributedPrincipal instead of withPrincipal + requireCommandAttribution',
+      },
+      {
+        helper: 'requireWorkspaceSelection',
+        message:
+          'should use withWorkspacePrincipal or withAttributedPrincipal instead of withPrincipal + requireWorkspaceSelection',
+      },
+      {
+        helper: 'requireAttributedWorkspace',
+        message:
+          'should use withAttributedPrincipal instead of withPrincipal + requireAttributedWorkspace',
+      },
+    ],
+  },
+  {
+    wrapper: 'withAttributedPrincipal',
+    redundant: [
+      {
+        helper: 'requireCommandAttribution',
+        message:
+          'should not repeat requireCommandAttribution inside withAttributedPrincipal',
+      },
+      {
+        helper: 'requireWorkspaceSelection',
+        message:
+          'should not repeat requireWorkspaceSelection inside withAttributedPrincipal',
+      },
+      {
+        helper: 'requireAttributedWorkspace',
+        message:
+          'should not repeat requireAttributedWorkspace inside withAttributedPrincipal',
+      },
+    ],
+  },
+  {
+    wrapper: 'withWorkspacePrincipal',
+    redundant: [
+      {
+        helper: 'requireWorkspaceSelection',
+        message:
+          'should not repeat requireWorkspaceSelection inside withWorkspacePrincipal',
+      },
+      {
+        helper: 'requireAttributedWorkspace',
+        message:
+          'should not repeat requireAttributedWorkspace inside withWorkspacePrincipal',
+      },
+    ],
+  },
+];
+
 function moduleBoundaryViolations(filePath, source) {
   const problems = [];
-  const moduleService =
-    /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?service\.ts$/.test(filePath);
+  const moduleBoundary = isModuleBoundaryFile(filePath);
+  const moduleService = isModuleServiceFile(filePath);
   const moduleRoutes =
     /\/apps\/api\/src\/modules\/[^/]+\/(?:[^/]+-)?routes\.ts$/.test(filePath);
-  if (!moduleService && !moduleRoutes) {
+  if (!moduleBoundary && !moduleRoutes) {
     return problems;
   }
 
@@ -208,7 +282,6 @@ function moduleBoundaryViolations(filePath, source) {
           cursorArg &&
           ts.isPropertyAccessExpression(cursorArg) &&
           ts.isIdentifier(cursorArg.expression) &&
-          cursorArg.expression.text === 'query' &&
           cursorArg.name.text === 'cursor'
         ) {
           problems.push(
@@ -216,35 +289,18 @@ function moduleBoundaryViolations(filePath, source) {
           );
         }
       }
-      if (callee === 'withPrincipal' || callee === 'withAttributedPrincipal') {
+    }
+    if (moduleBoundary && ts.isCallExpression(node)) {
+      const callee = identifierName(node.expression);
+      const rule = PRINCIPAL_BOUNDARY_RULES.find((entry) => entry.wrapper === callee);
+      if (rule) {
         const body = principalBoundaryCallback(node);
-        if (!body) {
-          ts.forEachChild(node, visit);
-          return;
-        }
-        if (
-          callee === 'withPrincipal' &&
-          blockCallsPrincipalHelper(body, 'requireCommandAttribution')
-        ) {
-          problems.push(
-            `${filePath} should use withAttributedPrincipal instead of withPrincipal + requireCommandAttribution`,
-          );
-        }
-        if (
-          callee === 'withPrincipal' &&
-          blockCallsPrincipalHelper(body, 'requireWorkspaceSelection')
-        ) {
-          problems.push(
-            `${filePath} should use withWorkspacePrincipal or withAttributedPrincipal instead of withPrincipal + requireWorkspaceSelection`,
-          );
-        }
-        if (
-          callee === 'withAttributedPrincipal' &&
-          blockCallsPrincipalHelper(body, 'requireWorkspaceSelection')
-        ) {
-          problems.push(
-            `${filePath} should not repeat requireWorkspaceSelection inside withAttributedPrincipal`,
-          );
+        if (body) {
+          for (const redundant of rule.redundant) {
+            if (blockCallsPrincipalHelper(body, redundant.helper)) {
+              problems.push(`${filePath} ${redundant.message}`);
+            }
+          }
         }
       }
     }

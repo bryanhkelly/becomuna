@@ -132,3 +132,33 @@ export async function assertContext(principal: Principal) {
   assert.equal(result.length, 1);
   assert.match(result[0], /requireAttributedWorkspace/);
 });
+
+test('module sources must not pair withPrincipal and requireAttributedWorkspace', () => {
+  const path = '/apps/api/src/modules/example/private-award-artifact.ts';
+  const source = `
+export function example(database: Database, credential: string) {
+  return withPrincipal(database, credential, true, async (sql, principal) => {
+    requireAttributedWorkspace(principal);
+    return sql.query('SELECT 1');
+  });
+}
+`;
+  const result = problems(path, source);
+  assert.equal(result.length, 1);
+  assert.match(result[0], /withAttributedPrincipal/);
+});
+
+test('module services must not repeat attributed workspace inside wrapper', () => {
+  const path = '/apps/api/src/modules/example/service.ts';
+  const source = `
+export function example(database: Database, credential: string) {
+  return withAttributedPrincipal(database, credential, true, async (sql, principal) => {
+    requireAttributedWorkspace(principal);
+    return sql.query('SELECT 1');
+  });
+}
+`;
+  const result = problems(path, source);
+  assert.equal(result.length, 1);
+  assert.match(result[0], /should not repeat requireAttributedWorkspace/);
+});
