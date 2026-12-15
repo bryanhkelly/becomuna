@@ -1,0 +1,84 @@
+import { z } from 'zod';
+import { deterministicId } from '../../foundation/identity.js';
+import { previewCurriculumImport } from './curriculum-import-preview.js';
+import { validateCurriculumPlan } from './curriculum-plan.js';
+
+/**
+ * Compile a private draft proposal against the native author_curriculum shape.
+ * The publisher ID must be resolved by the eventual restricted service, not
+ * trusted from a package. This function performs no authorization or writes.
+ */
+export function compileCurriculumScaffold(
+  input: unknown,
+  publisherId: string,
+) {
+  const plan = validateCurriculumPlan(input);
+  const publisher = z.uuid().parse(publisherId).toLowerCase();
+  const preview = previewCurriculumImport(plan);
+  const modules = new Map(plan.modules.map((module) => [module.key, module]));
+  const lessons = new Map(plan.lessons.map((lesson) => [lesson.key, lesson]));
+  const scope = ['curriculum-package/v1', publisher, plan.packageKey];
+  const blockers: Array<{ courseKey: string; lessonKey: string }> = [];
+  const candidates = plan.courses.map((course) => {
+    const courseId = deterministicId([...scope, 'course', course.key]);
+    const versionScope = [...scope, course.key, String(plan.revision)];
+    const courseVersionId = deterministicId([...versionScope, 'version']);
+    const selected = course.lessonKeys ? new Set(course.lessonKeys) : undefined;
+    const units = course.moduleKeys.map((moduleKey) => {
+      const module = modules.get(moduleKey)!;
+      const unitScope = [...versionScope, moduleKey];
+      return {
+        externalKey: moduleKey,
+        id: deterministicId([...unitScope, 'unit']),
+        title: module.title,
+        lessons: module.lessonKeys
+          .filter((lessonKey) => !selected || selected.has(lessonKey))
+          .map((lessonKey) => {
+            const lesson = lessons.get(lessonKey)!;
+            const lessonScope = [...unitScope, lessonKey];
+            if (!lesson.activities?.length) {
+              blockers.push({ courseKey: course.key, lessonKey });
+            }
+            return {
+              externalKey: lessonKey,
+              id: deterministicId([...lessonScope, 'lesson']),
+              title: lesson.title,
+              objectives: lesson.objectives,
+              plannedAssetKeys: lesson.assetKeys,
+              activities: (lesson.activities ?? []).map((activity) => ({
+                externalKey: activity.key,
+                id: deterministicId([...lessonScope, 'activity', activity.key]),
+                title: activity.title,
+                kind: activity.kind,
+                plannedAssetKeys: activity.assetKeys,
+                assetId: null,
+                linkId: null,
+              })),
+            };
+          }),
+      };
+    });
+    return {
+      externalKey: course.key,
+      courseId,
+      courseVersionId,
+      title: course.title,
+      code: `CP-${courseId}`,
+      revision: plan.revision,
+      plannedAssetKeys: course.assetKeys ?? [],
+      deliveryPlans: course.deliveryPlans,
+      units,
+    };
+  });
+  return {
+    packageKey: plan.packageKey,
+    revision: plan.revision,
+    planDigest: preview.planDigest,
+    candidates,
+    plannedAssets: plan.assets,
+    blockers,
+    structurallyComplete: blockers.length === 0,
+    persisted: false as const,
+    publicationAuthorized: false as const,
+  };
+}
