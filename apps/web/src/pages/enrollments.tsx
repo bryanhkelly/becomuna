@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
+import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
@@ -143,6 +144,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
             authorized learner or representative. This operator console does not
             collect it on their behalf.
           </Notice>
+          <RegistrarAdmissionQueue review />
           <div className="operations-grid">
             <Panel title="Submit application">
               <OperationForm
@@ -166,63 +168,6 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                         idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
-                  )
-                }
-                refresh={[query.refetch]}
-              />
-            </Panel>
-
-            <Panel
-              title="Decide application"
-              description="Approval does not guarantee a seat or entitlement."
-            >
-              <OperationForm
-                compact
-                fields={[
-                  {
-                    name: 'applicationId',
-                    label: 'Application ID',
-                    required: true,
-                  },
-                  {
-                    name: 'decision',
-                    label: 'Decision',
-                    required: true,
-                    type: 'select',
-                    options: [
-                      { value: 'admit', label: 'Admit' },
-                      { value: 'deny', label: 'Deny' },
-                      { value: 'waitlist', label: 'Waitlist' },
-                      { value: 'defer', label: 'Defer' },
-                    ],
-                  },
-                  {
-                    name: 'reason',
-                    label: 'Reason',
-                    required: true,
-                    type: 'textarea',
-                  },
-                ]}
-                submitLabel="Record decision"
-                onSubmit={async (values) =>
-                  unwrap(
-                    await api.POST(
-                      '/api/v1/applications/{applicationId}/decisions',
-                      {
-                        params: {
-                          path: {
-                            applicationId: String(values['applicationId']),
-                          },
-                        },
-                        headers: apiHeaders(context),
-                        body: {
-                          decision: String(values['decision']) as
-                            'admit' | 'deny' | 'waitlist' | 'defer',
-                          reason: String(values['reason']),
-                          idempotencyKey: String(values['idempotencyKey']),
-                        },
-                      },
-                    ),
                   )
                 }
                 refresh={[query.refetch]}

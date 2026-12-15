@@ -126,25 +126,26 @@ export function assertWebsiteBrandReady(
 ) {
   const readiness = generationReadiness('website_brand', fields, decidedPaths);
   if (!readiness.ready) {
-    const entries: [string, string[]][] = [
-      ...readiness.missing.map((path): [string, string[]] => [
-        path,
-        ['is required'],
-      ]),
-      ...readiness.unresolved.map((path): [string, string[]] => [
-        path,
-        ['is unresolved'],
-      ]),
-      ...readiness.undecided.map((path): [string, string[]] => [
-        path,
-        ['needs a decision'],
-      ]),
-    ];
     throw new ApiError(
       422,
       'brief_incomplete',
       'The website & brand brief is not ready for compilation.',
-      { fields: Object.fromEntries(entries) },
+      {
+        fields: Object.fromEntries([
+          ...readiness.missing.map((path): [string, string[]] => [
+            path,
+            ['is required'],
+          ]),
+          ...readiness.unresolved.map((path): [string, string[]] => [
+            path,
+            ['is unresolved'],
+          ]),
+          ...readiness.undecided.map((path): [string, string[]] => [
+            path,
+            ['needs a decision'],
+          ]),
+        ]),
+      },
     );
   }
 }

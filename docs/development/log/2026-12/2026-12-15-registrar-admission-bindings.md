@@ -1,13 +1,14 @@
 # Registrar admission API consumer bindings
 
-Revision: branch `cursor/registrar-admission-bindings-2dfb`.
+Revision: branch `cursor/registrar-admission-bindings-2dfb` after merge with `main` at #167 (`082dcee5`).
 
 ## Meaningful changes
 
 - Registered `registerAdmissionReadRoutes` on the programs module so `listAdmissionApplications` and `listRegistrarAdmissionQueue` are exposed in OpenAPI and the generated SDK.
 - Added `RegistrarAdmissionQueue` on the registrar page: operation-scoped queue readback and `decideApplication` commands via canonical SDK.
 - Extended `AdmissionApplicationPanel` with deployment/person admission readback after submit and on reload.
-- Registrar queue UX aligned with typical admissions review: deployment picker from `listDeployments`, pending vs all filter, application detail facts, and explicit offer/decision context for applicants after admit.
+- Reconciled with #167 (#152 PAP slice 1): shared `RegistrarAdmissionQueue` + `admission-queries` / `admission-state` from draft #147 boundaries work; removed inline `AdmissionQueuePanel` from enrollments.
+- Recovered fail-closed admission history guards, server-paginated queue reads, and `admission-read-boundaries` / `admission-state` tests; applicant panel uses `useAdmissionHistory` with represented-person query identity.
 
 ## Verification
 

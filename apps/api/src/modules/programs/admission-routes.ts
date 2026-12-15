@@ -19,6 +19,36 @@ export function registerAdmissionReadRoutes(
   const service = createProgramsService(database);
   const security = [{ bearerAuth: [] }];
   app.get(
+    '/api/v1/applications/:applicationId',
+    {
+      schema: {
+        operationId: 'getAdmissionApplication',
+        tags: ['Programs'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        response: {
+          200: programResponses.getAdmissionApplication,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { applicationId: string };
+      return service.admissionApplication(
+        bearerCredential(request.headers.authorization),
+        params.applicationId,
+      );
+    },
+  );
+  app.get(
     '/api/v1/deployments/:deploymentId/applications/people/:personId',
     {
       schema: {

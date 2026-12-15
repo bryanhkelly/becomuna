@@ -19,8 +19,8 @@ import {
   AcademicTranscriptRecord,
   type AcademicTranscript,
 } from '../components/academic-transcript-record.js';
-import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
 import { ReportCardAdministration } from '../components/report-card-administration.js';
+import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
 import { unwrap } from '../lib/api.js';
@@ -166,9 +166,6 @@ export function RegistrarPage() {
         enrollment, and the browser never calculates official credit or
         graduation eligibility.
       </Notice>
-      {operationId ? (
-        <RegistrarAdmissionQueue key={scopeKey} operationId={operationId} />
-      ) : null}
       <div className="operations-grid">
         <Panel
           title="Enrollment placements"
@@ -218,6 +215,7 @@ export function RegistrarPage() {
           />
         </Panel>
       </div>
+      <RegistrarAdmissionQueue />
       <ReportCardAdministration
         key={scopeKey}
         operationId={operationId}

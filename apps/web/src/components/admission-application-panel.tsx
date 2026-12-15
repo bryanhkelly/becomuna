@@ -8,14 +8,15 @@ import {
   Select,
   Notice,
   Panel,
+  Stack,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { formatDateTime } from '../lib/format.js';
 import { requestId, unwrap } from '../lib/api.js';
+import { useAdmissionHistory } from '../lib/admission-queries.js';
+import { canSubmitInitialApplication } from '../lib/admission-state.js';
+import { formatDateTime } from '../lib/format.js';
 import { isPersonalContext } from '../lib/personal-context.js';
-import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 
@@ -24,8 +25,10 @@ type ApplicationReceipt =
 
 export function AdmissionApplicationPanel({
   deploymentId,
+  submissionOpen,
 }: {
   deploymentId: string;
+  submissionOpen: boolean;
 }) {
   const { session, contexts, selectContext, contextPending, scopeKey } =
     useSession();
@@ -35,10 +38,10 @@ export function AdmissionApplicationPanel({
   );
   if (!isPersonalContext(session)) {
     return (
-      <Panel title="Apply for admission">
+      <Panel title="Admission">
         <Notice tone="info">
-          Switch to your own authenticated context to apply for yourself or an
-          authorized dependent.
+          Switch to your own authenticated context to view applications for
+          yourself or an authorized dependent.
         </Notice>
         <Button
           type="button"
@@ -57,12 +60,19 @@ export function AdmissionApplicationPanel({
     <ApplicationForm
       key={`${scopeKey}:${deploymentId}`}
       deploymentId={deploymentId}
+      submissionOpen={submissionOpen}
     />
   );
 }
 
-function ApplicationForm({ deploymentId }: { deploymentId: string }) {
-  const { client, session, headers, scopeKey } = useScopedSdk();
+function ApplicationForm({
+  deploymentId,
+  submissionOpen,
+}: {
+  deploymentId: string;
+  submissionOpen: boolean;
+}) {
+  const { client, session, headers } = useScopedSdk();
   const { authorities, dependents, canRepresent, canSelect } =
     useEnrollmentApplicants();
   const [selectedPerson, setSelectedPerson] = useState('');
@@ -75,31 +85,21 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
   const personId = selectedPerson || session?.actor.personId || '';
   const allowed = canSelect(personId);
   const receipt = allowed ? receipts.get(personId) : undefined;
-  const readback = useSdkQuery(
-    `${scopeKey}:admission-applications:${deploymentId}:${personId}:${String(allowed)}`,
-    async (signal) => {
-      if (!personId || !allowed) return null;
-      return unwrap(
-        await client.GET(
-          '/api/v1/deployments/{deploymentId}/applications/people/{personId}',
-          {
-            headers,
-            signal,
-            params: { path: { deploymentId, personId }, query: { limit: 20 } },
-          },
-        ),
-      );
-    },
-  );
-  const latest = readback.data?.items[0];
+  const history = useAdmissionHistory(deploymentId, personId, allowed);
+  const applications = history.data?.items ?? [];
+  const canSubmit = canSubmitInitialApplication({
+    submissionOpen,
+    authorized: allowed,
+    loading: history.loading,
+    failed: Boolean(history.error),
+    complete: history.data?.complete === true,
+    applicationCount: applications.length,
+    accepted: Boolean(receipt),
+    pending,
+  });
 
   async function submit() {
-    if (
-      !isPersonalContext(session) ||
-      !canSelect(personId) ||
-      receipts.has(personId) ||
-      pending
-    )
+    if (!isPersonalContext(session) || !canSelect(personId) || !canSubmit)
       return;
     const key = keys.current.get(personId) || requestId();
     keys.current.set(personId, key);
@@ -112,20 +112,19 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
           }),
         ),
       {
-        onAccepted: (result) => {
-          setReceipts((current) => new Map(current).set(personId, result));
-          void readback.refetch();
-        },
+        onAccepted: (result) =>
+          setReceipts((current) => new Map(current).set(personId, result)),
+        refresh: [history.refetch],
       },
     );
   }
 
   return (
     <Panel
-      title="Apply for admission"
+      title="Admission"
       description="A submitted application is not an admission offer or a Class enrollment."
     >
-      <div className="form-stack">
+      <Stack>
         {canRepresent ? (
           <>
             <Field label="Applicant">
@@ -160,114 +159,116 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
             ) : null}
           </>
         ) : null}
-        {readback.loading ? <p>Loading admission readback.</p> : null}
-        {readback.error ? (
+        {!allowed ? (
           <Notice tone="attention">
-            Admission status could not be loaded.
+            Select an applicant with current enrollment authority.
+          </Notice>
+        ) : history.loading ? (
+          <Notice tone="info">Loading application history.</Notice>
+        ) : history.error ? (
+          <Notice tone="attention">
+            Application history could not be loaded. Submission is unavailable
+            until the current record is confirmed.
             <Button
               type="button"
               variant="secondary"
-              onClick={() => void readback.refetch()}
+              onClick={() => void history.refetch()}
             >
               Retry
             </Button>
           </Notice>
-        ) : null}
-        {latest ? (
+        ) : (
           <>
-            <Notice tone="info">
-              Authoritative readback for this deployment and person. Registrar
-              decisions and offers update on the server independently of this
-              view.
-            </Notice>
-            <RecordFacts
-              columns={2}
-              items={[
-                { label: 'Application', value: latest.applicationId },
-                { label: 'State', value: latest.state },
-                {
-                  label: 'Submitted',
-                  value: latest.submittedAt
-                    ? formatDateTime(latest.submittedAt)
-                    : 'Not recorded',
-                },
-                {
-                  label: 'Decision',
-                  value: latest.decision ?? 'Awaiting review',
-                },
-                {
-                  label: 'Decided',
-                  value: latest.decidedAt
-                    ? formatDateTime(latest.decidedAt)
-                    : 'Not yet decided',
-                },
-                {
-                  label: 'Offer',
-                  value: latest.offerId
-                    ? `${latest.offerState ?? 'issued'} (${latest.offerId})`
-                    : 'No offer',
-                },
-                {
-                  label: 'Offer expires',
-                  value: latest.offerExpiresAt
-                    ? formatDateTime(latest.offerExpiresAt)
-                    : '—',
-                },
-              ]}
-            />
-            {latest.decision === 'admit' && latest.offerId ? (
-              <Notice tone="success">
-                An admission offer is on record. Class registration and
-                enrollment use separate commands on the deployment and may
-                require this offer identifier when the deployment enforces it.{' '}
-                <Link to={`/deployments/${deploymentId}`}>
-                  Open deployment for registration
-                </Link>
-                .
+            {history.data?.complete === false ? (
+              <Notice tone="attention">
+                The returned history is incomplete. Submission is unavailable.
               </Notice>
             ) : null}
-            {latest.decision === 'deny' ? (
+            {applications.map((application) => (
+              <RecordFacts
+                key={application.applicationId}
+                columns={1}
+                items={[
+                  {
+                    label: 'Application reference',
+                    value: application.applicationId,
+                  },
+                  { label: 'Application state', value: application.state },
+                  {
+                    label: 'Submitted',
+                    value: formatDateTime(application.submittedAt, {
+                      empty: 'Not submitted',
+                    }),
+                  },
+                  {
+                    label: 'Decision',
+                    value: application.decision ?? 'Not decided',
+                  },
+                  {
+                    label: 'Decision date',
+                    value: formatDateTime(application.decidedAt, {
+                      empty: 'Not decided',
+                    }),
+                  },
+                  {
+                    label: 'Offer state',
+                    value: application.offerState ?? 'No offer',
+                  },
+                  {
+                    label: 'Offer expiry',
+                    value: formatDateTime(application.offerExpiresAt, {
+                      empty: 'No expiry recorded',
+                    }),
+                  },
+                ]}
+              />
+            ))}
+            {receipt &&
+            !applications.some(
+              (application) =>
+                application.applicationId === receipt.applicationId,
+            ) ? (
+              <Notice tone="attention">
+                Submission was accepted, but the application is not yet visible
+                in the returned history. Refresh before taking another action.
+              </Notice>
+            ) : null}
+            {applications.length > 0 ? (
               <Notice tone="info">
-                This application was denied. A new submission requires a
-                separate authorized application command if policy allows
-                re-application.
+                An application already exists for this opportunity. Admission
+                does not reserve a Class seat. Contact the registrar about
+                another application.
               </Notice>
             ) : null}
+            {!submissionOpen && applications.length === 0 ? (
+              <Notice tone="info">
+                This opportunity is not open for applications.
+              </Notice>
+            ) : null}
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void history.refetch()}
+            >
+              Refresh status
+            </Button>
+            {canSubmit || pending ? (
+              <Button
+                type="button"
+                disabled={!canSubmit}
+                loading={pending}
+                onClick={() => void submit()}
+              >
+                Submit application
+              </Button>
+            ) : null}
           </>
-        ) : null}
-        {receipt && !latest ? (
-          <>
-            <Notice tone="success">
-              The application command returned a receipt. An authorized
-              registrar must review the application.
-            </Notice>
-            <RecordFacts
-              columns={1}
-              items={[
-                {
-                  label: 'Application reference',
-                  value: receipt.applicationId,
-                },
-                { label: 'Returned state', value: receipt.state },
-              ]}
-            />
-          </>
-        ) : null}
-        {!latest && !receipt ? (
-          <Button
-            type="button"
-            disabled={!allowed || pending}
-            loading={pending}
-            onClick={() => void submit()}
-          >
-            Submit application
-          </Button>
-        ) : null}
+        )}
         <MutationNotice
           error={mutation.error}
           refreshError={mutation.refreshError}
         />
-      </div>
+      </Stack>
     </Panel>
   );
 }
