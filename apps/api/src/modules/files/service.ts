@@ -19,6 +19,7 @@ import {
 import { deterministicId } from '../../foundation/identity.js';
 import { requireCleanObject, type FileScanner } from './quarantine.js';
 import type { FileStorage, StoredObject } from './storage.js';
+import { readVerifiedJson } from './verified-json.js';
 
 interface IntentRow extends QueryResultRow {
   id: string;
@@ -396,6 +397,31 @@ export function createFileUploadService(
           return { assetId: requireVisibleResult(result.rows).asset_id };
         },
       );
+    },
+
+    /** Internal curriculum consumer; no HTTP route or import authority. */
+    async readCurriculumManifest(
+      credential: string,
+      operationId: string,
+      uploadId: string,
+    ) {
+      const row = await inspect(credential, operationId, uploadId);
+      if (
+        row.state !== 'verified' ||
+        row.activated_asset_id !== row.id ||
+        row.recipient_id ||
+        row.assignment_revision_id ||
+        row.content_type !== 'application/json'
+      ) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
+      const data = await readVerifiedJson(requireStorage(), object(row));
+      return {
+        assetId: row.id,
+        organizationId: row.organization_id,
+        sourceDigest: row.sha256,
+        data,
+      };
     },
 
     async download(credential: string, operationId: string, uploadId: string) {
