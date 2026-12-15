@@ -13,6 +13,7 @@ export function rendererIdentity() {
     schemaSha256: sha256(readFileSync(new URL('./schema.json', import.meta.url))),
     rendererSha256: sha256(readFileSync(new URL('./renderer.mjs', import.meta.url))),
     bindingSha256: sha256(readFileSync(new URL('./snapshot.mjs', import.meta.url))),
+    identitySha256: sha256(readFileSync(new URL('./identity.mjs', import.meta.url))),
   };
 }
 

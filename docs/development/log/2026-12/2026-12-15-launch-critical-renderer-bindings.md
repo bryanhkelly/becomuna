@@ -6,7 +6,7 @@ Owner explicitly requested the critical Launch blockers. Extend the merged rende
 
 ## Verification
 
-Add deterministic release validation, two-institution cross-pack smoke render and byte identity tests, negative provenance/path/media cases and actual Chromium sandbox navigation in the existing renderer suites. CI is required on the exact integration revision. No newly approved or installed pack is assumed; the typed API readback is a consumer seam, not proof of a real installed template. No new route or generated artifact edited.
+Add deterministic release validation, two-institution cross-pack smoke render and byte identity tests, negative provenance/path/media cases and actual Chromium sandbox navigation in the existing renderer suites. Added a direct regression of the Launch readback projection, including legacy and invalid installed-contract handling. The renderer identity pins its identity implementation as well as the schema, renderer and binding. CI is required on the exact integration revision. No newly approved or installed pack is assumed; the typed API readback is a consumer seam, not proof of a real installed template. No new route or generated artifact edited.
 
 ## Remaining work
 
