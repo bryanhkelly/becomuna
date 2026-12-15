@@ -6,6 +6,7 @@ import {
 } from '../src/modules/programs/curriculum-import-preview.js';
 import { prepareManagedCurriculumScaffold } from '../src/modules/programs/curriculum-managed-import.js';
 import { validateCurriculumPlan } from '../src/modules/programs/curriculum-plan.js';
+import { projectCurriculumReadiness } from '../src/modules/programs/curriculum-readiness.js';
 import { compileCurriculumScaffold } from '../src/modules/programs/curriculum-scaffold.js';
 
 function fixture() {
@@ -328,4 +329,61 @@ void test('compiles the managed source with its verified publisher scope', async
     compileCurriculumScaffold(source, organizationId),
   );
   assert.equal(prepared.compiled.persisted, false);
+});
+
+void test('delivery readiness distinguishes required and optional assets', () => {
+  const base = fixture();
+  const plan = {
+    ...base,
+    lessons: base.lessons.map((lesson) => ({
+      ...lesson,
+      activities: [
+        {
+          key: 'watch',
+          title: 'Watch',
+          kind: 'video',
+          assetKeys: ['video'],
+        },
+      ],
+    })),
+  };
+  const planDigest = previewCurriculumImport(plan).planDigest;
+  const video = {
+    assetKey: 'video',
+    assetId: '12345678-1234-4234-8234-123456789abc',
+    digest: 'b'.repeat(64),
+    bytesVerified: true,
+    rightsCurrent: true,
+    editorialApproved: true,
+    nativePlacementComplete: true,
+  };
+  const ready = projectCurriculumReadiness(plan, {
+    planDigest,
+    items: [video],
+  });
+  assert.equal(ready.courses[0]!.deliveryPlans[0]!.contentReady, false);
+  assert.equal(ready.courses[1]!.deliveryPlans[0]!.contentReady, true);
+  assert.equal(ready.publicationAuthorized, false);
+  const blocked = projectCurriculumReadiness(plan, {
+    planDigest,
+    items: [{ ...video, rightsCurrent: false }],
+  });
+  assert.equal(blocked.courses[1]!.deliveryPlans[0]!.contentReady, false);
+  assert.equal(
+    blocked.courses[1]!.deliveryPlans[0]!.blockers[0]!.status,
+    'rights_blocked',
+  );
+  const pending = projectCurriculumReadiness(plan, {
+    planDigest,
+    items: [{ ...video, nativePlacementComplete: false }],
+  });
+  assert.equal(pending.courses[1]!.deliveryPlans[0]!.contentReady, false);
+  assert.throws(
+    () =>
+      projectCurriculumReadiness(plan, {
+        planDigest: 'f'.repeat(64),
+        items: [video],
+      }),
+    /does not match/,
+  );
 });
