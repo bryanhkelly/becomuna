@@ -71,7 +71,7 @@ BEGIN
   END LOOP;
   -- SQL-boundary synthetic source and grant; not evidence of Files upload.
   INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-    VALUES(source_asset,publisher,'synthetic/scaffold-plan/'||source_asset::text,'application/json',source_digest,'approved');
+    VALUES(source_asset,publisher,'synthetic/scaffold-plan/'||source_asset::text,'application/json',source_digest,'restricted');
   INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from)
     VALUES(rights_grant,source_asset,publisher,'instruction',now()-interval '1 minute');
   plan:='{"schemaVersion":"curriculum-plan/v1","packageKey":"synthetic","revision":1,"title":"Synthetic plan","courses":[{"key":"one","title":"First"},{"key":"two","title":"Second"}]}'::jsonb;
@@ -98,6 +98,20 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
   PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  -- A failure in the second course must roll back the first and the report.
+  BEGIN
+    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,
+      jsonb_set(compiled,'{candidates,1,courseId}',to_jsonb(course_one)));
+    RAISE EXCEPTION 'partial conflicting package accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  RESET ROLE;
+  IF EXISTS(SELECT 1 FROM curriculum_imports WHERE id=import_id_new)
+    OR EXISTS(SELECT 1 FROM courses WHERE id=course_one)
+    OR EXISTS(SELECT 1 FROM course_versions WHERE id=version_one) THEN
+    RAISE EXCEPTION 'failed package left partial native records';
+  END IF;
+  SET LOCAL ROLE becomuna_app;
   result:=becomuna_auth.scaffold_curriculum_plan_candidate(
     sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,compiled);
   IF result->>'importId' IS DISTINCT FROM import_id_new::text OR result->>'replayed' IS DISTINCT FROM 'false' THEN
