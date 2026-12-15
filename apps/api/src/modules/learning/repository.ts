@@ -139,6 +139,29 @@ export function submissions(
   );
 }
 
+export function assignmentRecipientById(sql: Sql, assignmentId: string) {
+  return sql.query<AssignmentRow>(
+    `SELECT recipient_id AS id, assignment_id, title, revision_id, instructions, due_at
+     FROM becomuna_auth.my_assignment_recipient_by_id($1)`,
+    [assignmentId],
+  );
+}
+
+export function teacherSubmissionById(
+  sql: Sql,
+  submissionId: string,
+  classId: string | null = null,
+) {
+  return sql.query<SubmissionRow & { class_id: string }>(
+    `SELECT class_id, submission_id, revision_id, recipient_id, assignment_id, evaluation_id,
+            learner_person_id, given_name, family_name, state, revision, expected_head,
+            points::text, feedback, released_at, response
+     FROM becomuna_auth.teacher_submission_by_id($1)
+     WHERE ($2::uuid IS NULL OR class_id = $2)`,
+    [submissionId, classId],
+  );
+}
+
 export function gradebook(
   sql: Sql,
   classId: string,

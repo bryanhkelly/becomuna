@@ -19,7 +19,6 @@ import {
   pageOf,
   pageInput,
 } from '../../foundation/http.js';
-import { keysetPages } from '../../foundation/keyset-pages.js';
 import * as repository from './repository.js';
 
 const POINTS = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
@@ -44,25 +43,10 @@ function releasedGradeItem(row: repository.GradebookRow) {
   };
 }
 
-// Preserve restricted projections and complete keyset traversal.
+// Restricted exact-ID projections preserve the old paginated visibility.
 export async function findRecipient(sql: Sql, assignmentId: string) {
-  for await (const classes of keysetPages(
-    (after) => repository.learningClasses(sql, after),
-    (row) => row.cursor_id,
-  )) {
-    for (const klass of classes) {
-      for await (const assignments of keysetPages(
-        (after) => repository.assignments(sql, klass.id, 100, after),
-        (row) => row.id,
-      )) {
-        const match = assignments.find(
-          (row) => row.assignment_id === assignmentId,
-        );
-        if (match) return match;
-      }
-    }
-  }
-  return undefined;
+  const result = await repository.assignmentRecipientById(sql, assignmentId);
+  return result.rows[0];
 }
 
 export async function findTeacherSubmissionInClass(
@@ -70,31 +54,18 @@ export async function findTeacherSubmissionInClass(
   classId: string,
   submissionId: string,
 ) {
-  for await (const submissions of keysetPages(
-    (after) => repository.submissions(sql, classId, 100, after),
-    (row) => row.submission_id,
-  )) {
-    const match = submissions.find((row) => row.submission_id === submissionId);
-    if (match) return match;
-  }
-  return undefined;
+  const result = await repository.teacherSubmissionById(
+    sql,
+    submissionId,
+    classId,
+  );
+  return result.rows[0];
 }
 
 export async function findTeacherSubmission(sql: Sql, submissionId: string) {
-  for await (const classes of keysetPages(
-    (after) => repository.teachingClasses(sql, after),
-    (row) => row.cursor_id,
-  )) {
-    for (const klass of classes) {
-      const row = await findTeacherSubmissionInClass(
-        sql,
-        klass.id,
-        submissionId,
-      );
-      if (row) return { row, classId: klass.id };
-    }
-  }
-  return undefined;
+  const result = await repository.teacherSubmissionById(sql, submissionId);
+  const row = result.rows[0];
+  return row ? { row, classId: row.class_id } : undefined;
 }
 
 function requireLearnerGrantScope(

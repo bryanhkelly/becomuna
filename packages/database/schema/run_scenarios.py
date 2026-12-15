@@ -68,6 +68,16 @@ def main() -> None:
     run_curriculum_acceptance(database)
     for scenario in SCENARIOS:
         psql_file(scenario, database)
+        if scenario.name == "grade_release.sql":
+            # Installed lookup projections; synthetic fixtures roll back.
+            assert_disposable(database)
+            if not database.startswith("becomuna_test_"):
+                raise SystemExit("lookup rehearsal requires becomuna_test_*")
+            psql_file(
+                ROOT / "schema" / "closure" / "indexed-learning-lookup-rehearsal.sql",
+                database,
+            )
+            print("restricted indexed learning lookup rehearsal passed (rolled back)")
     run_concurrency(database)
     psql_file(ROOT / "schema" / "candidates" / "professional-profile-publication-scenario.sql", database)
     print("professional profile publication scenarios passed")
