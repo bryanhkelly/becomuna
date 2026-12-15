@@ -36,7 +36,7 @@ export function useClassroomPresentationState(
           body: { pairingToken },
         }),
       );
-      setData(result as ClassroomState);
+      setData(result);
       setError(undefined);
       failures.current = 0;
     } catch (caught) {

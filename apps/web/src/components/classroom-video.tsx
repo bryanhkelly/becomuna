@@ -116,21 +116,33 @@ export function ClassroomVideo({
         </Notice>
       ) : null}
       {source.data && !mediaError && !source.loading ? (
-        <video
-          ref={videoRef}
-          src={source.data}
-          aria-label={playback.title}
-          muted={muted}
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={synchronize}
-          onPlaying={() => setRetries(0)}
-          onError={() => setMediaError(true)}
-          style={{
-            width: '100%',
-            maxHeight: presentation ? 'min(85vh, 56rem)' : '70vh',
-          }}
-        />
+        presentation ? (
+          <video
+            ref={videoRef}
+            className="classroom-video classroom-video-presentation"
+            src={source.data}
+            aria-label={playback.title}
+            muted={muted}
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={synchronize}
+            onPlaying={() => setRetries(0)}
+            onError={() => setMediaError(true)}
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            className="classroom-video classroom-video-console"
+            src={source.data}
+            aria-label={playback.title}
+            muted={muted}
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={synchronize}
+            onPlaying={() => setRetries(0)}
+            onError={() => setMediaError(true)}
+          />
+        )
       ) : null}
       <div className="action-row">
         <Button
@@ -172,14 +184,7 @@ export function ClassroomVideo({
   if (presentation) {
     return (
       <div>
-        <h3
-          style={{
-            fontSize: 'clamp(1.25rem, 3vw, 2rem)',
-            marginBottom: '0.75rem',
-          }}
-        >
-          {playback.title}
-        </h3>
+        <h3 className="classroom-presentation-title">{playback.title}</h3>
         {video}
       </div>
     );

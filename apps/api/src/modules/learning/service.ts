@@ -7,6 +7,7 @@ import {
   requireTeacherWorkspace,
   withAttributedPrincipal,
   withSessionPrincipal,
+  withSessionSql,
   withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import {
@@ -18,12 +19,7 @@ import {
   requireVisibleResult,
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
-import {
-  instant,
-  numericText,
-  pageOf,
-  pageInput,
-} from '../../foundation/http.js';
+import { instant, numericText, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 const POINTS = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
@@ -1877,17 +1873,15 @@ export function createLearningService(database: Database) {
             body.idempotencyKey,
           ]);
           const row = requireMutationRowReceipt(
-            (
-              await repository.scoreAssessmentResponse(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                scoringAssignmentId: body.scoringAssignmentId,
-                responseId,
-                scoreId,
-                expectedRevision: body.expectedRevision,
-                points: body.points,
-              })
-            ).rows,
+            (await repository.scoreAssessmentResponse(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              scoringAssignmentId: body.scoringAssignmentId,
+              responseId,
+              scoreId,
+              expectedRevision: body.expectedRevision,
+              points: body.points,
+            })).rows,
             scoreId,
             (item) => item.id,
           );
@@ -1918,15 +1912,13 @@ export function createLearningService(database: Database) {
             body.idempotencyKey,
           ]);
           const row = requireMutationRowReceipt(
-            (
-              await repository.finalizeAssessment(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                attemptId,
-                resultId,
-                expectedRevision: body.expectedRevision,
-              })
-            ).rows,
+            (await repository.finalizeAssessment(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              attemptId,
+              resultId,
+              expectedRevision: body.expectedRevision,
+            })).rows,
             resultId,
             (item) => item.id,
           );
@@ -1965,18 +1957,16 @@ export function createLearningService(database: Database) {
             body.idempotencyKey,
           ]);
           const row = requireMutationRowReceipt(
-            (
-              await repository.reviewAssessment(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                resultId,
-                reviewId,
-                roleAssignmentId: body.roleAssignmentId,
-                decision: body.decision,
-                reason: body.reason ?? null,
-                evidenceId: body.evidenceId ?? null,
-              })
-            ).rows,
+            (await repository.reviewAssessment(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              resultId,
+              reviewId,
+              roleAssignmentId: body.roleAssignmentId,
+              decision: body.decision,
+              reason: body.reason ?? null,
+              evidenceId: body.evidenceId ?? null,
+            })).rows,
             reviewId,
             (item) => item.id,
           );
@@ -2028,19 +2018,17 @@ export function createLearningService(database: Database) {
             body.idempotencyKey,
           ]);
           const row = requireMutationRowReceipt(
-            (
-              await repository.adoptAssessment(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                resultId,
-                reviewId: body.reviewId,
-                gradebookItemId,
-                evaluationId,
-                revisionId,
-                expectedHead: body.expectedHead,
-                feedback: body.feedback ?? null,
-              })
-            ).rows,
+            (await repository.adoptAssessment(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              resultId,
+              reviewId: body.reviewId,
+              gradebookItemId,
+              evaluationId,
+              revisionId,
+              expectedHead: body.expectedHead,
+              feedback: body.feedback ?? null,
+            })).rows,
             revisionId,
             (item) => item.revision_id,
           );
@@ -2251,20 +2239,18 @@ export function createLearningService(database: Database) {
             body.idempotencyKey,
           ]);
           const row = requireMutationRowReceipt(
-            (
-              await repository.createAssessmentAdministration(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                classId,
-                versionId: body.assessmentVersionId,
-                administrationId,
-                opensAt: body.opensAt,
-                closesAt: body.closesAt ?? null,
-                purpose: body.purpose,
-                requiresGrant: body.requiresAccessGrant,
-                requiresReview: body.requiresResultReview,
-              })
-            ).rows,
+            (await repository.createAssessmentAdministration(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              classId,
+              versionId: body.assessmentVersionId,
+              administrationId,
+              opensAt: body.opensAt,
+              closesAt: body.closesAt ?? null,
+              purpose: body.purpose,
+              requiresGrant: body.requiresAccessGrant,
+              requiresReview: body.requiresResultReview,
+            })).rows,
             administrationId,
             (item) => item.id,
           );
@@ -2294,13 +2280,11 @@ export function createLearningService(database: Database) {
           );
           await requireTeacherWorkspace(sql, principal, context.class_id);
           const row = requireMutationRowReceipt(
-            (
-              await repository.openAssessmentAdministration(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                administrationId,
-              })
-            ).rows,
+            (await repository.openAssessmentAdministration(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              administrationId,
+            })).rows,
             administrationId,
             (item) => item.id,
           );
@@ -2342,18 +2326,16 @@ export function createLearningService(database: Database) {
             body.idempotencyKey,
           ]);
           const row = requireMutationRowReceipt(
-            (
-              await repository.appointAssessmentScorer(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                administrationId,
-                appointmentId,
-                scorerId: body.scorerId,
-                roleAssignmentId: body.roleAssignmentId,
-                validFrom: body.validFrom,
-                validTo: body.validTo ?? null,
-              })
-            ).rows,
+            (await repository.appointAssessmentScorer(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              administrationId,
+              appointmentId,
+              scorerId: body.scorerId,
+              roleAssignmentId: body.roleAssignmentId,
+              validFrom: body.validFrom,
+              validTo: body.validTo ?? null,
+            })).rows,
             appointmentId,
             (item) => item.id,
           );
@@ -2401,18 +2383,16 @@ export function createLearningService(database: Database) {
             body.idempotencyKey,
           ]);
           const row = requireMutationRowReceipt(
-            (
-              await repository.grantAssessmentAccess(sql, {
-                sessionId: principal.sessionId,
-                digest: principal.digest,
-                administrationId,
-                grantId,
-                enrollmentId: body.enrollmentId,
-                validFrom: body.validFrom,
-                validTo: body.validTo,
-                evidenceId: body.evidenceId ?? null,
-              })
-            ).rows,
+            (await repository.grantAssessmentAccess(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              administrationId,
+              grantId,
+              enrollmentId: body.enrollmentId,
+              validFrom: body.validFrom,
+              validTo: body.validTo,
+              evidenceId: body.evidenceId ?? null,
+            })).rows,
             grantId,
             (item) => item.id,
           );
@@ -2538,12 +2518,7 @@ export function createLearningService(database: Database) {
         if (!access.rows[0]?.as_learner) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
         }
-        const rows = await repository.gradebook(
-          sql,
-          classId,
-          fetchLimit,
-          after,
-        );
+        const rows = await repository.gradebook(sql, classId, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map(releasedGradeItem),

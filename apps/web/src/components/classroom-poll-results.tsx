@@ -1,7 +1,6 @@
 export function ClassroomPollResults({
   results,
   total,
-  presentation = false,
 }: {
   results: { option: string; count: number }[];
   total?: number;
@@ -15,15 +14,7 @@ export function ClassroomPollResults({
       results.reduce((sum, item) => sum + item.count, 0),
     );
   return (
-    <ul
-      className="workspace-list"
-      aria-label="Poll results"
-      style={
-        presentation
-          ? { fontSize: 'clamp(1.1rem, 2.5vw, 1.75rem)' }
-          : undefined
-      }
-    >
+    <ul className="workspace-list" aria-label="Poll results">
       {results.map((result) => (
         <li key={result.option}>
           <span>
