@@ -115,7 +115,7 @@ export function VersionedWebsiteDraftForm({
         Launch Studio; do not re-enter public copy here.
       </Notice>
       {!generationReady ? (
-        <Notice tone="warning">
+        <Notice tone="attention">
           The brief is not ready for compilation. Resolve missing, unknown or
           undecided required fields in Launch Studio first.
         </Notice>
