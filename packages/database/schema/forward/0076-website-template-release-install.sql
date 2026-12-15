@@ -24,9 +24,16 @@ DECLARE
   next_revision integer;
   pack_code text := btrim(p_code);
   label text := btrim(p_display_name);
+  org_scope uuid;
 BEGIN
   PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
   PERFORM becomuna_auth.require_manager(p_organization);
+  SELECT id INTO org_scope
+  FROM entity_refs
+  WHERE organization_id = p_organization AND kind = 'organization';
+  IF org_scope IS NULL THEN
+    RAISE EXCEPTION 'organization scope missing' USING ERRCODE = '23514';
+  END IF;
   IF pack_code = '' OR label = '' OR coalesce(p_contract, 'null'::jsonb) = 'null'::jsonb THEN
     RAISE EXCEPTION 'invalid template pack' USING ERRCODE = '23514';
   END IF;
@@ -87,7 +94,7 @@ BEGIN
 
   PERFORM becomuna_auth.ws06_record_event(
     p_session,
-    p_organization,
+    org_scope,
     'website_template_version.published',
     'website_template_version',
     ver.id,
