@@ -1,26 +1,22 @@
-# Programs admissions pathways slice 2 (admission lifecycle)
+# Programs, admissions and pathways — slice 2
 
-Date: 2026-12-15
+## Meaningful changes
 
-Revision: `244ae150` on branch `cursor/pap-admission-lifecycle-0209`
+Candidate and forward `0078-admission-application-lifecycle` SQL: draft save, submit-from-draft, withdraw, registrar under-review, applicant offer accept/decline, and `admission_application_detail` readback. Integrated lifecycle commands and detail readback into `schema.sql`; submit command promotes drafts instead of ignoring them. Programs HTTP: `getAdmissionApplication`, `saveApplicationDraft`, `withdrawApplication`, `markApplicationUnderReview`, `respondAdmissionOffer`; OpenAPI and SDK regenerated. Applicant panel: draft save, withdraw, and pending-offer accept/decline.
 
-## Changes
+## Verification
 
-- Candidate and forward `0078-admission-application-lifecycle` SQL: draft save, submit-from-draft, withdraw, registrar under-review, offer accept/decline, and single-application detail readback.
-- Integrated lifecycle commands and detail readback into `schema.sql`; submit command now promotes drafts instead of ignoring them.
-- Programs HTTP: `getAdmissionApplication`, `saveApplicationDraft`, `withdrawApplication`, `markApplicationUnderReview`, `respondAdmissionOffer`; OpenAPI and SDK regenerated.
-- Applicant panel: draft save, withdraw, and pending-offer accept/decline using new SDK operations.
+- `npm run build:api`, `npm run contracts:generate`, `npm run sdk:generate`, `npm run build -w @becomuna/sdk`
+- API and web typecheck on branch
+- Disposable scenarios and canonical CI deferred to verification agent per owner direction
 
-## Evidence
+## Remaining work
 
-- `npm run contracts:generate` and `npm run sdk:generate` completed locally.
+Manifest promotion for **0077-admission-offer-integrity** and **0078-admission-application-lifecycle** after **0076** integrates on main. Program requirements framework (PAP-01, PAP-09), conditional offers (PAP-05), program plan and completion (PAP-07–08), Brentwood reference surfaces, integration and Gate F acceptance.
 
-## Verification (deferred)
+## References
 
-- Disposable-database scenarios, integration tests, and canonical CI left to verification agent.
-- Migration manifest ledger still ends at 0075; forward `0078` allocates after `0077-admission-offer-integrity` and `#166` `0076`.
+- [WORK-PROGRAMS-ADMISSIONS-PATHWAYS.md](../../work/PROGRAMS-ADMISSIONS-PATHWAYS.md)
+- [PR #171](https://github.com/bryanhkelly/becomuna/pull/171)
 
-## Remaining
-
-- Promote `0077` / `0078` through WS-00 when predecessor migrations integrate on main.
-- Program requirements framework, plan/progress read models, Brentwood reference surfaces (PAP intake).
+Revision: `a0158430` on branch `cursor/pap-admission-lifecycle-0209`

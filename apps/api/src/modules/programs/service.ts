@@ -245,10 +245,7 @@ export function createProgramsService(database: Database) {
         };
       });
     },
-    admissionApplication(
-      credential: string,
-      applicationId: string,
-    ) {
+    admissionApplication(credential: string, applicationId: string) {
       return withPrincipal(
         database,
         credential,
