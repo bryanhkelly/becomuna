@@ -693,6 +693,79 @@ export function registerLaunchRoutes(
   );
   app.post<{
     Params: LaunchScope;
+    Body: {
+      manifestSha256: string;
+      sourceRevision: string;
+      packs: Array<{
+        code: string;
+        displayName: string;
+        contract: Record<string, unknown>;
+      }>;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/website-template-releases',
+    {
+      schema: {
+        operationId: 'installWebsiteTemplateRelease',
+        tags,
+        security,
+        params: record(scope),
+        body: record({
+          manifestSha256: {
+            type: 'string',
+            pattern: '^[a-f0-9]{64}$',
+          },
+          sourceRevision: {
+            type: 'string',
+            pattern: '^[a-f0-9]{40}$',
+          },
+          packs: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 50,
+            items: record({
+              code: { type: 'string', minLength: 1, maxLength: 120 },
+              displayName: { type: 'string', minLength: 1, maxLength: 200 },
+              contract: objectValue,
+            }),
+          },
+        }),
+        response: {
+          200: record({
+            manifestSha256: { type: 'string' },
+            sourceRevision: { type: 'string' },
+            installed: {
+              type: 'array',
+              items: record({
+                code: { type: 'string' },
+                templateId: uuidSchema,
+                versionId: uuidSchema,
+                revision: { type: 'integer', minimum: 1 },
+                state: { type: 'string' },
+                replayed: { type: 'boolean' },
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) => {
+      const credential = bearerCredential(request.headers.authorization);
+      const params = request.params;
+      return service.installWebsiteTemplateRelease(
+        credential,
+        params,
+        {
+          manifestSha256: request.body.manifestSha256,
+          sourceRevision: request.body.sourceRevision,
+        },
+        request.body.packs,
+      );
+    },
+  );
+  app.post<{
+    Params: LaunchScope;
     Body: { name: string; idempotencyKey: string };
   }>(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites',

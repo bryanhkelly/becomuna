@@ -32,6 +32,10 @@ import {
   compileWebsiteRevisionFromBrief,
   isVersionedWebsiteTemplate,
 } from './website-authoring.js';
+import {
+  installTemplateReleasePacks,
+  type TemplateReleaseApproval,
+} from './template-install.js';
 
 export function requireLaunchScope(principal: Principal, scope: LaunchScope) {
   requireCommandAttribution(principal);
@@ -539,6 +543,37 @@ export function createLaunchService(
         })),
       );
     },
+    installWebsiteTemplateRelease(
+      credential: string,
+      scope: LaunchScope,
+      approval: TemplateReleaseApproval,
+      packs: ReadonlyArray<{
+        code: string;
+        displayName: string;
+        contract: Record<string, unknown>;
+      }>,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          return installTemplateReleasePacks(
+            sql,
+            {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId: scope.organizationId,
+              operationId: scope.operationId,
+              siteId: scope.siteId,
+            },
+            approval,
+            packs,
+          );
+        },
+      );
+    },
     createWebsite(
       credential: string,
       scope: LaunchScope,
@@ -672,8 +707,10 @@ export function createLaunchService(
         false,
         async (sql, principal) => {
           requireLaunchScope(principal, target);
-          const { rows: workstreams } =
-            await workspaceRepository.readWorkspace(sql, target);
+          const { rows: workstreams } = await workspaceRepository.readWorkspace(
+            sql,
+            target,
+          );
           const websiteBrand = workstreams.find(
             (row) => row.key === 'website_brand',
           );

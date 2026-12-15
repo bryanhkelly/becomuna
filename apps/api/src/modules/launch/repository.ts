@@ -332,6 +332,36 @@ export function listWebsiteTemplates(sql: Sql) {
   }>('SELECT * FROM becomuna_auth.ws06_list_website_templates()');
 }
 
+export function registerInstalledTemplatePack(
+  sql: Sql,
+  input: LaunchCommand,
+  templateId: string,
+  versionId: string,
+  code: string,
+  displayName: string,
+  contract: Record<string, unknown>,
+) {
+  return sql.query<{
+    template_id: string;
+    version_id: string;
+    revision: number;
+    state: string;
+    replayed: boolean;
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_register_installed_template_pack($1,$2,$3,$4,$5,$6,$7,$8)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      templateId,
+      versionId,
+      code,
+      displayName,
+      contract,
+    ],
+  );
+}
+
 export function createWebsite(
   sql: Sql,
   input: LaunchCommand,
