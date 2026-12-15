@@ -1104,7 +1104,7 @@ export function createInstructionService(database: Database) {
             );
           }
           return {
-            presenceId: receipt.id,
+            presenceId: receiptId,
             blockId,
             enrollmentId: body.enrollmentId,
             state: depart ? ('departed' as const) : ('present' as const),
@@ -1124,7 +1124,7 @@ export function createInstructionService(database: Database) {
             [];
           let cursor = after;
           for (;;) {
-            const batch = await repository.teachingClasses(sql, 100, cursor);
+            const batch = await repository.teachingClasses(sql, fetchLimit, cursor);
             if (batch.rows.length === 0) {
               break;
             }
@@ -1138,7 +1138,7 @@ export function createInstructionService(database: Database) {
               }
             }
             cursor = batch.rows[batch.rows.length - 1]?.id ?? cursor;
-            if (visible.length > limit || batch.rows.length < 100) {
+            if (visible.length > limit || batch.rows.length < fetchLimit) {
               break;
             }
           }
@@ -1203,7 +1203,7 @@ export function createInstructionService(database: Database) {
           while (visible.length <= limit) {
             const batch = await repository.facilitatedSessions(
               sql,
-              100,
+              fetchLimit,
               cursor,
             );
             for (const row of batch.rows) {
@@ -1218,7 +1218,7 @@ export function createInstructionService(database: Database) {
                 if (visible.length > limit) break;
               }
             }
-            if (batch.rows.length < 100 || visible.length > limit) break;
+            if (batch.rows.length < fetchLimit || visible.length > limit) break;
             cursor = batch.rows[batch.rows.length - 1]?.session_id ?? cursor;
           }
           const page = pageOf(visible, limit, (row) => row.session_id);
@@ -1337,7 +1337,7 @@ export function createInstructionService(database: Database) {
           const visible: repository.SupervisionRow[] = [];
           let cursor = after;
           while (visible.length <= limit) {
-            const batch = await repository.supervision(sql, 100, cursor);
+            const batch = await repository.supervision(sql, fetchLimit, cursor);
             for (const row of batch.rows) {
               if (
                 workspace.state === 'resolved' &&
@@ -1349,7 +1349,7 @@ export function createInstructionService(database: Database) {
                 if (visible.length > limit) break;
               }
             }
-            if (batch.rows.length < 100 || visible.length > limit) break;
+            if (batch.rows.length < fetchLimit || visible.length > limit) break;
             cursor = batch.rows[99]!.assignment_id;
           }
           const page = pageOf(visible, limit, (row) => row.assignment_id);

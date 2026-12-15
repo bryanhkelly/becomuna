@@ -1,5 +1,5 @@
 import { withOrganizationCommand } from '../../foundation/context.js';
-import type { Database, Sql } from '../../foundation/database.js';
+import type { Database } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import { pageInputAfter, pageOfUuid } from '../../foundation/http.js';
 import * as repository from './repository.js';
