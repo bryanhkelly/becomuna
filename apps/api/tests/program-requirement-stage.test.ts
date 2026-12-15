@@ -84,7 +84,11 @@ void test('PAP stage gate distinguishes missing, pending and unmet evidence', ()
     [[finding('readiness', 'unsatisfied')], 'not_met'],
   ] as const) {
     const result = evaluateRequirementStage(
-      definition, context, 'submission', records, now,
+      definition,
+      context,
+      'submission',
+      records,
+      now,
     );
     assert.equal(result.ready, false);
     assert.equal(result.invalid, false);
@@ -94,10 +98,17 @@ void test('PAP stage gate distinguishes missing, pending and unmet evidence', ()
 
 void test('PAP optional and later requirements do not block an earlier transition', () => {
   const result = evaluateRequirementStage(
-    definition, context, 'decision', [finding('readiness')], now,
+    definition,
+    context,
+    'decision',
+    [finding('readiness')],
+    now,
   );
   assert.equal(result.ready, true);
-  assert.deepEqual(result.items.map((item) => item.id), ['readiness', 'interview']);
+  assert.deepEqual(
+    result.items.map((item) => item.id),
+    ['readiness', 'interview'],
+  );
   assert.equal(result.items[1]?.blocking, false);
 });
 
@@ -107,7 +118,11 @@ void test('PAP earlier prerequisite and expiry block a later transition', () => 
     validUntil: now.toISOString(),
   };
   const result = evaluateRequirementStage(
-    definition, context, 'start', [expired, finding('orientation')], now,
+    definition,
+    context,
+    'start',
+    [expired, finding('orientation')],
+    now,
   );
   assert.equal(result.ready, false);
   assert.equal(result.items[0]?.state, 'expired');
@@ -119,23 +134,40 @@ void test('PAP verified waiver satisfies a requirement only within its validity'
     ...finding('readiness', 'waived'),
     validUntil: '2026-12-15T12:00:00Z',
   };
-  assert.equal(evaluateRequirementStage(
-    definition, context, 'submission', [waived], now,
-  ).ready, true);
-  assert.equal(evaluateRequirementStage(
-    definition, context, 'submission', [waived], new Date(waived.validUntil),
-  ).ready, false);
+  assert.equal(
+    evaluateRequirementStage(definition, context, 'submission', [waived], now)
+      .ready,
+    true,
+  );
+  assert.equal(
+    evaluateRequirementStage(
+      definition,
+      context,
+      'submission',
+      [waived],
+      new Date(waived.validUntil),
+    ).ready,
+    false,
+  );
 });
 
 void test('PAP choose-N group counts only satisfied eligible members', () => {
   const base = [finding('readiness'), finding('orientation')];
   const incomplete = evaluateRequirementStage(
-    definition, context, 'completion', base, now,
+    definition,
+    context,
+    'completion',
+    base,
+    now,
   );
   assert.equal(incomplete.ready, false);
   assert.equal(incomplete.items.at(-1)?.state, 'pending');
   const complete = evaluateRequirementStage(
-    definition, context, 'completion', [...base, finding('elective-a')], now,
+    definition,
+    context,
+    'completion',
+    [...base, finding('elective-a')],
+    now,
   );
   assert.equal(complete.ready, true);
   assert.equal(complete.items.at(-1)?.state, 'met');
@@ -166,7 +198,14 @@ void test('PAP invalid historical graph is rejected rather than evaluated', () =
       item.id === 'readiness' ? { ...item, dependsOn: ['orientation'] } : item,
     ),
   };
-  assert.equal(evaluateRequirementStage(
-    broken, context, 'submission', [finding('readiness')], now,
-  ).invalid, true);
+  assert.equal(
+    evaluateRequirementStage(
+      broken,
+      context,
+      'submission',
+      [finding('readiness')],
+      now,
+    ).invalid,
+    true,
+  );
 });
