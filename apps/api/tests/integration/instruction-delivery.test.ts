@@ -1570,20 +1570,52 @@ void test(
       if (workspace) workspaceOrganization = IDS.organization;
     };
 
-    const blockId = 'f4000000-0000-4000-8000-000000000001';
+    const occurrenceId = 'f4000000-0000-4000-8000-000000000007';
     const eventId = 'f4000000-0000-4000-8000-000000000002';
+    const reservationId = 'f4000000-0000-4000-8000-000000000008';
+    const blockId = 'f4000000-0000-4000-8000-000000000001';
     const primaryId = 'f4000000-0000-4000-8000-000000000003';
     const presenceId = 'f4000000-0000-4000-8000-000000000004';
+    const start = new Date(Date.now() - 5 * 60_000).toISOString();
+    const end = new Date(Date.now() + 55 * 60_000).toISOString();
 
     try {
       await signIn('teacher-a', true);
+      const scheduled = await client.POST('/api/v1/classes/{classId}/sessions', {
+        params: { path: { classId: IDS.class } },
+        body: {
+          occurrenceId,
+          eventId,
+          calendarId: IDS.calendar,
+          title: 'Presence checkout HTTP journey',
+          startsAt: start,
+          endsAt: end,
+        },
+      });
       assert.equal(
-        (
-          await client.POST('/api/v1/supervision-blocks', {
-            body: { blockId, eventId, spaceId: IDS.space },
-          })
-        ).response.status,
+        scheduled.response.status,
         200,
+        JSON.stringify(scheduled.error),
+      );
+      const reserved = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/room-reservations',
+        {
+          params: { path: { occurrenceId } },
+          body: { spaceId: IDS.space, reservationId },
+        },
+      );
+      assert.equal(
+        reserved.response.status,
+        200,
+        JSON.stringify(reserved.error),
+      );
+      const supervisionBlock = await client.POST('/api/v1/supervision-blocks', {
+        body: { blockId, eventId, spaceId: IDS.space },
+      });
+      assert.equal(
+        supervisionBlock.response.status,
+        200,
+        JSON.stringify(supervisionBlock.error),
       );
       assert.equal(
         (
