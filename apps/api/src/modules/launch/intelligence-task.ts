@@ -100,7 +100,9 @@ export interface LaunchIntelligenceContext {
 }
 
 /** No provider, persistence, or authorization bypass is introduced here. */
-export function prepareLaunchIntelligenceTask(context: LaunchIntelligenceContext) {
+export function prepareLaunchIntelligenceTask(
+  context: LaunchIntelligenceContext,
+) {
   z.uuid().parse(context.launchId);
   offset.parse(context.baseBriefRevision);
   const sources = z.array(passage).max(20).parse(context.passages);
