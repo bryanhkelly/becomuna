@@ -2808,10 +2808,12 @@ void test(
         `?limit=100&cursor=${encodeURIComponent(String(pageOne['nextCursor']))}`,
       );
       assert.ok(Array.isArray(pageTwo['items']));
-      const orders = [...pageOne['items'], ...pageTwo['items']] as Record<
-        string,
-        unknown
-      >[];
+      const firstItems: unknown[] = pageOne['items'];
+      const secondItems: unknown[] = pageTwo['items'];
+      const orders = [...firstItems, ...secondItems].map((item) => {
+        assert.ok(item && typeof item === 'object');
+        return item as Record<string, unknown>;
+      });
       assert.equal(
         orders.filter((item) => item['orderId'] === paidOrderId).length,
         1,
