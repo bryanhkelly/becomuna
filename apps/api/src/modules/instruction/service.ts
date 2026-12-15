@@ -11,7 +11,7 @@ import {
   requireResourceInWorkspace,
   siteInWorkspace,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt, requireVisibleResult } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -1292,10 +1292,7 @@ export function createInstructionService(database: Database) {
         true,
         async (sql, principal) => {
           const access = await repository.classAccess(sql, classId);
-          const row = access.rows[0];
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(access.rows);
           if (!row.as_learner) {
             await requireTeacherWorkspace(sql, principal, classId);
           }

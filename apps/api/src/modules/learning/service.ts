@@ -13,6 +13,7 @@ import {
   ApiError,
   requireMatchingField,
   requireMutationReceipt,
+  requireMutationResult,
   requireMutationRowReceipt,
   requireVisibleResult,
 } from '../../foundation/errors.js';
@@ -1200,18 +1201,12 @@ export function createLearningService(database: Database) {
             instructions: body.instructions,
             dueAt: body.dueAt ?? null,
           });
-          const row = result.rows[0];
-          if (
-            !row ||
-            row.id !== assignmentId ||
-            row.revision_id !== revisionId
-          ) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationRowReceipt(
+            result.rows,
+            assignmentId,
+            (item) => item.id,
+          );
+          requireMatchingField(row.revision_id, revisionId);
           return {
             assignmentId: row.id,
             revisionId: row.revision_id,
@@ -1241,12 +1236,9 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const context = (
-            await repository.assignmentContext(sql, assignmentId)
-          ).rows[0];
-          if (!context) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const context = requireVisibleResult(
+            (await repository.assignmentContext(sql, assignmentId)).rows,
+          );
           await requireTeacherWorkspace(sql, principal, context.class_id);
           const result = await repository.updateAssignment(sql, {
             sessionId: principal.sessionId,
@@ -1257,14 +1249,7 @@ export function createLearningService(database: Database) {
             instructions: body.instructions,
             dueAt: body.dueAt ?? null,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows);
           return {
             assignmentId: row.id,
             revisionId: row.revision_id,
@@ -1404,10 +1389,9 @@ export function createLearningService(database: Database) {
 
     progress(credential: string, classId: string) {
       return withPrincipal(database, credential, true, async (sql) => {
-        const row = (await repository.learningProgress(sql, classId)).rows[0];
-        if (!row) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
+        const row = requireVisibleResult(
+          (await repository.learningProgress(sql, classId)).rows,
+        );
         return {
           classEnrollmentId: row.class_enrollment_id,
           completedActivityCount: row.completed_activity_count,
@@ -1473,14 +1457,7 @@ export function createLearningService(database: Database) {
             expectedRevision: body.expectedRevision,
             body: body.body,
           });
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(result.rows);
           return {
             id: row.id,
             lessonId,
@@ -2140,27 +2117,22 @@ export function createLearningService(database: Database) {
             bankId,
             body.idempotencyKey,
           ]);
-          const row = requireMutationRowReceipt(
-            (await repository.authorAssessmentItem(sql, {
-              sessionId: principal.sessionId,
-              digest: principal.digest,
-              bankId,
-              itemId,
-              versionId,
-              keyId,
-              kind: body.kind,
-              prompt: body.prompt,
-              maxPoints: body.maxPoints,
-              scoringKey: body.scoringKey,
-            })
-          ).rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(
+            (
+              await repository.authorAssessmentItem(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                bankId,
+                itemId,
+                versionId,
+                keyId,
+                kind: body.kind,
+                prompt: body.prompt,
+                maxPoints: body.maxPoints,
+                scoringKey: body.scoringKey,
+              })
+            ).rows,
+          );
           return {
             itemId: row.item_id,
             versionId: row.version_id,
@@ -2177,14 +2149,14 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const row = (
-            await repository.publishAssessmentItem(sql, {
-              sessionId: principal.sessionId,
-              digest: principal.digest,
-              versionId,
-            })).rows,
-            versionId,
-            (item) => item.id,
+          requireMutationResult(
+            (
+              await repository.publishAssessmentItem(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                versionId,
+              })
+            ).rows,
           );
           return { versionId, state: 'published' as const };
         },
@@ -2229,25 +2201,20 @@ export function createLearningService(database: Database) {
             itemVersionId,
             position: index + 1,
           }));
-          const row = requireMutationRowReceipt(
-            (await repository.authorAssessmentForm(sql, {
-              sessionId: principal.sessionId,
-              digest: principal.digest,
-              ownerId: body.ownerId,
-              assessmentId,
-              versionId,
-              title: body.title,
-              configuration: body.configuration,
-              items,
-            })
-          ).rows[0];
-          if (!row) {
-            throw new ApiError(
-              500,
-              'internal_error',
-              'An unexpected error occurred.',
-            );
-          }
+          const row = requireMutationResult(
+            (
+              await repository.authorAssessmentForm(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                ownerId: body.ownerId,
+                assessmentId,
+                versionId,
+                title: body.title,
+                configuration: body.configuration,
+                items,
+              })
+            ).rows,
+          );
           return {
             assessmentId: row.assessment_id,
             versionId: row.version_id,
@@ -2264,14 +2231,14 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const row = (
-            await repository.publishAssessmentForm(sql, {
-              sessionId: principal.sessionId,
-              digest: principal.digest,
-              versionId,
-            })).rows,
-            versionId,
-            (item) => item.id,
+          requireMutationResult(
+            (
+              await repository.publishAssessmentForm(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                versionId,
+              })
+            ).rows,
           );
           return { versionId, state: 'published' as const };
         },
@@ -2338,15 +2305,14 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const context = (
-            await repository.assessmentAdministrationContext(
-              sql,
-              administrationId,
-            )
-          ).rows[0];
-          if (!context) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const context = requireVisibleResult(
+            (
+              await repository.assessmentAdministrationContext(
+                sql,
+                administrationId,
+              )
+            ).rows,
+          );
           await requireTeacherWorkspace(sql, principal, context.class_id);
           const row = requireMutationRowReceipt(
             (await repository.openAssessmentAdministration(sql, {
@@ -2379,15 +2345,14 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const context = (
-            await repository.assessmentAdministrationContext(
-              sql,
-              administrationId,
-            )
-          ).rows[0];
-          if (!context) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const context = requireVisibleResult(
+            (
+              await repository.assessmentAdministrationContext(
+                sql,
+                administrationId,
+              )
+            ).rows,
+          );
           await requireTeacherWorkspace(sql, principal, context.class_id);
           const appointmentId = deterministicId([
             'assessment-scoring-assignment',

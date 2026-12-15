@@ -1,9 +1,5 @@
 import type { Database } from '../../foundation/database.js';
-import {
-  ApiError,
-  requireMutationReceipt,
-  requireMutationRowReceipt,
-} from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt, requireMutationRowReceipt, requireVisibleResult } from '../../foundation/errors.js';
 import {
   requireCommandAttribution,
   requireWorkspaceSelection,
@@ -112,10 +108,7 @@ export function createCommunicationsService(database: Database) {
             organizationId,
             campaignId,
           );
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(result.rows);
           return {
             id: row.id,
             organizationId: row.owner_id,
@@ -211,10 +204,7 @@ export function createCommunicationsService(database: Database) {
             organizationId,
             campaignId,
           );
-          const row = result.rows[0];
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(result.rows);
           return campaignMessage(row);
         },
         organizationId,

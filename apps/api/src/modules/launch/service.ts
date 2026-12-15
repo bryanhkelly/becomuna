@@ -9,6 +9,7 @@ import {
 } from '../../foundation/context.js';
 import {
   ApiError,
+  requireMatchingField,
   requireMutationResult as one,
   requireVisibleResult as onePublic,
 } from '../../foundation/errors.js';
@@ -682,13 +683,15 @@ export function createLaunchService(
               'Launch workspace is unavailable.',
             );
           }
-          if (websiteBrand.brief_revision !== body.briefRevision) {
-            throw new ApiError(
+          requireMatchingField(
+            websiteBrand.brief_revision,
+            body.briefRevision,
+            new ApiError(
               409,
               'conflict',
               'The brief changed. Refresh before compiling the website draft.',
-            );
-          }
+            ),
+          );
           const briefRow = one(
             (
               await workspaceRepository.listBriefRevisions(

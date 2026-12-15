@@ -5,13 +5,7 @@ import {
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import {
-  ApiError,
-  requireMutationIdSet,
-  requireMutationReceipt as receipt,
-  requireMutationRowReceipt,
-  requireMutationRowSet,
-} from '../../foundation/errors.js';
+import { ApiError, requireMutationIdSet, requireMutationReceipt as receipt, requireMutationRowReceipt, requireMutationRowSet, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -1536,10 +1530,7 @@ export function createSisService(database: Database) {
           studentRecordId,
           requirementId,
         );
-        const row = result.rows[0];
-        if (!row) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
+        const row = requireVisibleResult(result.rows);
         return {
           studentRecordId: row.student_record_id,
           requirementId: row.requirement_id,

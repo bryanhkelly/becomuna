@@ -1,5 +1,5 @@
 import type { Database, Sql } from '../../foundation/database.js';
-import { ApiError, requireMutationResult } from '../../foundation/errors.js';
+import { ApiError, requireMutationResult, requireVisibleResult, requireSingleMutationRow } from '../../foundation/errors.js';
 import {
   createSessionCredential,
   deterministicId,
@@ -131,10 +131,10 @@ export function createIdentityService(
             sessionId: newId(),
             contextId: newId(),
           });
-    const row = (await open).rows[0];
-    if (!row) {
-      throw new ApiError(403, 'forbidden', 'The identity is not authorized.');
-    }
+    const row = requireSingleMutationRow(
+      (await open).rows,
+      new ApiError(403, 'forbidden', 'The identity is not authorized.'),
+    );
     await sql.query(`SELECT set_config('becomuna.actor_person_id', $1, true)`, [
       row.person_id,
     ]);
@@ -357,20 +357,15 @@ export function createIdentityService(
             nextDigest: next.digest,
             contextId: newId(),
           });
-          const row = selected.rows[0] as
-            | {
-                session_id: string;
-                person_id: string;
-                grant_id: string;
-                grant_kind: string;
-                purpose: string | null;
-                given_name: string;
-                family_name: string;
-              }
-            | undefined;
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(selected.rows) as {
+            session_id: string;
+            person_id: string;
+            grant_id: string;
+            grant_kind: string;
+            purpose: string | null;
+            given_name: string;
+            family_name: string;
+          };
           const workspaces = await repository.listWorkspaces(sql);
           return {
             credential: next.credential,
@@ -574,10 +569,7 @@ export function createIdentityService(
             digest: principal.digest,
             authorityId,
           });
-          const row = revoked.rows[0];
-          if (!row) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          const row = requireVisibleResult(revoked.rows);
           return {
             authorityId: row.authority_id,
             revokedAt: instant(row.revoked_at),
