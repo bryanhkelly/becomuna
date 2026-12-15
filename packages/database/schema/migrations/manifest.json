@@ -883,7 +883,7 @@
       "version": "0089-instruction-session-activity-plan",
       "sql": "0089-instruction-session-activity-plan.sql",
       "modelSha256": "256fa65b1ec04a79cb3c2c34c0a4f03ed5dd6e5729f7e109504f664c0307089b",
-      "schemaSha256": "e44b855d966f1e087fccce16d8c1862eb9dddcf8453109bd9b984180e18415b9",
+      "schemaSha256": "11727a1a6f3a57d0a5154cb87ffc8d66b5bee327dff19bd6785af89c51ca92bd",
       "artifact": "../forward/0089-instruction-session-activity-plan.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0089-instruction-session-activity-plan and recorded its artifact checksum",

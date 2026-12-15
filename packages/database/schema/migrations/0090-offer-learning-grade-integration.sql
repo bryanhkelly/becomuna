@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0089-instruction-session-activity-plan'
       AND model_sha256='256fa65b1ec04a79cb3c2c34c0a4f03ed5dd6e5729f7e109504f664c0307089b'
-      AND schema_sha256='e44b855d966f1e087fccce16d8c1862eb9dddcf8453109bd9b984180e18415b9'
+      AND schema_sha256='11727a1a6f3a57d0a5154cb87ffc8d66b5bee327dff19bd6785af89c51ca92bd'
   ) THEN
     RAISE EXCEPTION '0090-offer-learning-grade-integration requires the frozen 0089-instruction-session-activity-plan ledger row';
   END IF;

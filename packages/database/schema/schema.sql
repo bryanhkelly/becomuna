@@ -55293,7 +55293,7 @@ END $$;
 CREATE OR REPLACE FUNCTION becomuna_auth.instruction_read_session_activity_plan(
  p_occurrence uuid
 ) RETURNS TABLE(
- session_activity_id uuid, activity_id uuid, title text, kind text, position integer
+ session_activity_id uuid, activity_id uuid, title text, kind text, "position" integer
 ) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT sa.id,sa.activity_id,a.title,a.kind,sa.position
  FROM class_sessions s
