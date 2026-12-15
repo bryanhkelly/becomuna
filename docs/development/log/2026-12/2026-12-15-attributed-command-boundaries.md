@@ -23,7 +23,9 @@ their narrower requirements. No additional permissions are introduced.
 
 ## Verification
 
-Verification is pending on the combined integration revision. The command
+Both canonical CI jobs passed on combined revision
+`8bdb30069dad47101147c7360a60602fb2d46bfb`; PR #159 merged into main at
+`5479986ba722258c380a9cc8c13fae8becaa4255`. The command
 boundary changes do not modify routes, database migrations, generated contracts,
 production data or deployment.
 

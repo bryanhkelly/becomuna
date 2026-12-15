@@ -18,7 +18,10 @@ representative matching, guard and deep-link tests.
 
 ## Verification
 
-Verification of this slice is pending on its own exact revision. No API,
+Combined route and command revision `8bdb30069dad47101147c7360a60602fb2d46bfb`
+passed both canonical CI jobs in [run 49533540459](https://github.com/bryanhkelly/becomuna/actions/runs/49533540459).
+Owner-authorized PR #159 merged into main at
+`5479986ba722258c380a9cc8c13fae8becaa4255`. No API,
 database, Brentwood artifact, production deployment or migration changes.
 
 Prior revision `b4523d52` passed authenticated browser regression,
