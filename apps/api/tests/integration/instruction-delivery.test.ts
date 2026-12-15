@@ -1992,6 +1992,16 @@ void test(
       );
       assert.equal(checkedIn.response.status, 200);
       assert.equal(checkedIn.data?.state, 'present');
+      const roster = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/presence/roster',
+        { params: { path: { blockId } } },
+      );
+      assert.equal(roster.response.status, 200, JSON.stringify(roster.error));
+      const rosterRow = roster.data?.items.find(
+        (row) => row.enrollmentId === IDS.enrollment,
+      );
+      assert.ok(rosterRow?.onSite);
+      assert.equal(rosterRow?.presenceId, presenceId);
       const checkedOut = await client.POST(
         '/api/v1/supervision-blocks/{blockId}/presence/check-out',
         {
@@ -2026,6 +2036,16 @@ void test(
         ).trim(),
         't',
       );
+      const departedRoster = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/presence/roster',
+        { params: { path: { blockId } } },
+      );
+      assert.equal(departedRoster.response.status, 200);
+      const departedRow = departedRoster.data?.items.find(
+        (row) => row.enrollmentId === IDS.enrollment,
+      );
+      assert.equal(departedRow?.onSite, false);
+      assert.equal(departedRow?.presenceId, null);
 
       await signIn('outsider');
       const denied = await client.POST(
@@ -2039,6 +2059,18 @@ void test(
         },
       );
       assert.equal(denied.response.status, 404);
+      // An actor outside the supervising staff sees no roster rows, not
+      // another tenant's learners.
+      const deniedRoster = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/presence/roster',
+        { params: { path: { blockId } } },
+      );
+      assert.ok(
+        deniedRoster.response.status === 404 ||
+          (deniedRoster.response.status === 200 &&
+            deniedRoster.data?.items.length === 0),
+        `roster leaked: ${deniedRoster.response.status}`,
+      );
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {

@@ -118,9 +118,7 @@ function SupervisionAssignmentItem({
         error={mutation.error}
         refreshError={mutation.refreshError}
       />
-      {!releasedAt ? (
-        <SupervisionLearnerPresence blockId={blockId} />
-      ) : null}
+      {!releasedAt ? <SupervisionLearnerPresence blockId={blockId} /> : null}
     </li>
   );
 }

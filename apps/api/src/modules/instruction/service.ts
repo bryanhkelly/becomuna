@@ -1146,6 +1146,45 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    supervisionBlockPresenceRoster(
+      credential: string,
+      blockId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'block',
+            blockId,
+          );
+          const rows = await repository.supervisionBlockRoster(
+            sql,
+            blockId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
+          return {
+            items: page.items.map((row) => ({
+              enrollmentId: row.enrollment_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              presenceId: row.presence_id,
+              arrivedAt: instant(row.arrived_at),
+              onSite: row.on_site,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     teaching(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, after } = pageInput(query);
       return withAttributedPrincipal(
