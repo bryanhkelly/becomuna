@@ -70,6 +70,9 @@ BEGIN
   INSERT INTO operations(id,operator_id,name,kind,status) VALUES
     (operation_id_new,publisher,'Curriculum fixture','adult_learning','active'),
     (foreign_operation,foreign_org,'Foreign fixture','adult_learning','active');
+  INSERT INTO entity_refs(id,operation_id,kind) VALUES
+    (gen_random_uuid(),operation_id_new,'operation'),
+    (gen_random_uuid(),foreign_operation,'operation');
   FOR principal IN SELECT * FROM (VALUES
     (actor,sess,repeat('b',64)),(foreign_actor,foreign_sess,repeat('c',64))
   ) AS f(person_id,session_id,digest) LOOP
