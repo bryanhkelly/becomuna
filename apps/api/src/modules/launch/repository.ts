@@ -11,6 +11,11 @@ export interface LaunchCommand extends LaunchScope {
   digest: string;
 }
 
+export interface CommandAttribution {
+  sessionId: string;
+  digest: string;
+}
+
 export interface LaunchRow {
   id: string;
   state: string;
@@ -1068,4 +1073,33 @@ export function resolveGoLinkDestination(sql: Sql, code: string) {
     site_id: string | null;
     class_id: string | null;
   }>('SELECT * FROM becomuna_auth.resolve_go_link_destination($1)', [code]);
+}
+
+export function registerInstalledTemplatePack(
+  sql: Sql,
+  input: CommandAttribution,
+  templateId: string,
+  versionId: string,
+  code: string,
+  displayName: string,
+  contract: Record<string, unknown>,
+) {
+  return sql.query<{
+    template_id: string;
+    version_id: string;
+    revision: number;
+    state: string;
+    replayed: boolean;
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_register_installed_template_pack($1,$2,$3,$4,$5,$6,$7)',
+    [
+      input.sessionId,
+      input.digest,
+      templateId,
+      versionId,
+      code,
+      displayName,
+      contract,
+    ],
+  );
 }

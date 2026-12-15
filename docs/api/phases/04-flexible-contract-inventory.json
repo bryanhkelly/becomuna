@@ -256,6 +256,14 @@
     "status": "candidate"
   },
   {
+    "operationId": "installWebsiteTemplateRelease",
+    "fields": ["body.packs[].contract"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Platform-gated registry install; server validates full approved release membership before persisting pack contracts.",
+    "status": "candidate"
+  },
+  {
     "operationId": "createWebsiteRevision",
     "fields": ["body.content"],
     "disposition": "versioned",

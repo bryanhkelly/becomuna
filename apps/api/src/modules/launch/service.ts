@@ -32,6 +32,10 @@ import {
   compileWebsiteRevisionFromBrief,
   isVersionedWebsiteTemplate,
 } from './website-authoring.js';
+import {
+  installTemplateReleasePacks,
+  type TemplateReleaseApproval,
+} from './template-install.js';
 
 export function requireLaunchScope(principal: Principal, scope: LaunchScope) {
   requireCommandAttribution(principal);
@@ -537,6 +541,33 @@ export function createLaunchService(
           versionId: row.version_id,
           contract: row.contract,
         })),
+      );
+    },
+    installWebsiteTemplateRelease(
+      credential: string,
+      approval: TemplateReleaseApproval,
+      packs: ReadonlyArray<{
+        code: string;
+        displayName: string;
+        contract: Record<string, unknown>;
+      }>,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          return installTemplateReleasePacks(
+            sql,
+            {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            approval,
+            packs,
+          );
+        },
       );
     },
     createWebsite(

@@ -3,7 +3,6 @@
 CREATE OR REPLACE FUNCTION becomuna_auth.ws06_register_installed_template_pack(
   p_session uuid,
   p_digest text,
-  p_organization uuid,
   p_template_id uuid,
   p_version_id uuid,
   p_code text,
@@ -24,15 +23,25 @@ DECLARE
   next_revision integer;
   pack_code text := btrim(p_code);
   label text := btrim(p_display_name);
-  org_scope uuid;
+  platform_scope uuid;
 BEGIN
   PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
-  PERFORM becomuna_auth.require_manager(p_organization);
-  SELECT id INTO org_scope
-  FROM entity_refs
-  WHERE organization_id = p_organization AND kind = 'organization';
-  IF org_scope IS NULL THEN
-    RAISE EXCEPTION 'organization scope missing' USING ERRCODE = '23514';
+  IF NOT becomuna_auth.actor_has_permission('install_website_template_release') THEN
+    RAISE EXCEPTION 'platform access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT er.id INTO platform_scope
+  FROM entity_refs er
+  WHERE er.kind = 'organization'
+    AND er.organization_id = '10000000-0000-4000-8000-000000000001'::uuid;
+  IF platform_scope IS NULL THEN
+    SELECT er.id INTO platform_scope
+    FROM entity_refs er
+    WHERE er.kind = 'organization'
+    ORDER BY er.id
+    LIMIT 1;
+  END IF;
+  IF platform_scope IS NULL THEN
+    RAISE EXCEPTION 'platform scope missing' USING ERRCODE = '23514';
   END IF;
   IF pack_code = '' OR label = '' OR coalesce(p_contract, 'null'::jsonb) = 'null'::jsonb THEN
     RAISE EXCEPTION 'invalid template pack' USING ERRCODE = '23514';
@@ -94,7 +103,7 @@ BEGIN
 
   PERFORM becomuna_auth.ws06_record_event(
     p_session,
-    org_scope,
+    platform_scope,
     'website_template_version.published',
     'website_template_version',
     ver.id,
@@ -102,7 +111,8 @@ BEGIN
       'templateCode', pack_code,
       'revision', ver.revision,
       'fileSha256', p_contract->'release'->>'fileSha256',
-      'releaseId', p_contract->'release'->>'id'
+      'releaseId', p_contract->'release'->>'id',
+      'manifestSha256', p_contract->'release'->>'manifestSha256'
     )
   );
 
@@ -111,9 +121,22 @@ BEGIN
 END;
 $$;
 
+DO $$
+DECLARE
+  platform_role uuid;
+BEGIN
+  SELECT id INTO platform_role FROM roles WHERE code = 'platform_operator';
+  IF platform_role IS NOT NULL THEN
+    PERFORM becomuna_auth.ensure_role_permission(
+      platform_role,
+      'install_website_template_release'
+    );
+  END IF;
+END $$;
+
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_register_installed_template_pack(
-  uuid, text, uuid, uuid, uuid, text, text, jsonb
+  uuid, text, uuid, uuid, text, text, jsonb
 ) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_register_installed_template_pack(
-  uuid, text, uuid, uuid, uuid, text, text, jsonb
+  uuid, text, uuid, uuid, text, text, jsonb
 ) TO becomuna_app;

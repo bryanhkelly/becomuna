@@ -71,11 +71,11 @@
       "status": "in_progress",
       "title": "End-to-end Launch Studio recovery, integration and completion",
       "dependsOn": ["WS-LAUNCH-FOUNDATION"],
-      "pullRequests": [114, 163, 164, 165],
+      "pullRequests": [114, 163, 164, 165, 166],
       "spec": "work/LAUNCH-STUDIO.md",
       "owner": "WS-LAUNCH-STUDIO integration owner (Cursor dispatch 2026-12-15)",
       "intake": "intake/launch-studio/README.md",
-      "note": "Revision 5 owner dispatch active on main. M1: consolidate #163/#164; follow MILESTONES for renderer, manual website, intelligence and parity. #114 remains source evidence only. Live provider, production publication and independent acceptance remain separately gated.",
+      "note": "Revision 5 owner dispatch active on main. M2 platform-gated template install (0076 corrected pre-primary-apply; #166 superseded by completion branch). M3 manual website vertical slice in flight. Primary ledger through 0075 until owner-authorized apply of 0076–0078.",
       "evidence": "log/2026-12/2026-12-15-launch-studio-revision5-dispatch.md"
     },
     {
