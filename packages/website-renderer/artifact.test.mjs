@@ -1,3 +1,4 @@
+import './verify-reference-bundle.test.mjs';
 import './release.test.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

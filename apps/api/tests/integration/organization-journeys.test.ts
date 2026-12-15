@@ -420,6 +420,77 @@ void test(
         assert.equal(becomunaError(forged.error)?.code, 'not_found');
       });
 
+      await test('SHCU-01 blank institution establishment and scoped readback', async () => {
+        const organizationId = 'f2000000-0000-4000-8000-0000000000c1';
+        const operationId = 'f2000000-0000-4000-8000-0000000000c2';
+        const siteId = 'f2000000-0000-4000-8000-0000000000c3';
+        const sitePath = { organizationId, siteId };
+        const headers = { 'X-Becomuna-Organization': organizationId };
+        await signIn('staff-a', IDS.harbor);
+        const body = {
+          id: organizationId,
+          name: 'Synthetic SHCU',
+          legalName: 'Synthetic SHCU',
+        };
+        const created = await client.POST('/api/v1/organizations', {
+          body,
+          headers: { 'Idempotency-Key': organizationId },
+        });
+        assert.equal(created.response.status, 201, JSON.stringify(created.error));
+        const replay = await client.POST('/api/v1/organizations', {
+          body,
+          headers: { 'Idempotency-Key': organizationId },
+        });
+        assert.equal(replay.response.status, 201);
+        assert.equal(
+          text(replay.data, 'entityRefId'),
+          text(created.data, 'entityRefId'),
+        );
+        const operation = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations',
+          {
+            params: { path: { organizationId } },
+            body: { id: operationId, name: 'Community education', kind: 'community_learning' },
+          },
+        );
+        assert.equal(operation.response.status, 201, JSON.stringify(operation.error));
+        const site = await client.POST(
+          '/api/v1/organizations/{organizationId}/sites',
+          {
+            params: { path: { organizationId } },
+            body: {
+              id: siteId,
+              operationId,
+              name: 'Synthetic SHCU Learning Center',
+              kind: 'physical',
+              timezone: 'America/Los_Angeles',
+            },
+          },
+        );
+        assert.equal(site.response.status, 201, JSON.stringify(site.error));
+        await signIn('staff-a', organizationId);
+        const readSite = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { params: { path: sitePath }, headers },
+        );
+        assert.equal(readSite.response.status, 200);
+        assert.equal(text(readSite.data, 'operationId'), operationId);
+        assert.equal(text(readSite.data, 'timezone'), 'America/Los_Angeles');
+        await signIn('outsider', IDS.fields);
+        const denied = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { params: { path: sitePath }, headers },
+        );
+        assert.equal(denied.response.status, 404);
+        await signIn('staff-a', organizationId);
+        const persisted = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { params: { path: sitePath }, headers },
+        );
+        assert.equal(persisted.response.status, 200);
+        assert.deepEqual(persisted.data, readSite.data);
+      });
+
       await test('WS01-01 administrator provisions, accepts, and revokes staff', async () => {
         await signIn('staff-a', IDS.harbor);
         const created = await client.POST('/api/v1/organizations', {
