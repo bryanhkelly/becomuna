@@ -56,11 +56,15 @@ void test('institutional administration uses the canonical supported operations'
     '/api/v1/affiliations',
     '/api/v1/organizations/{organizationId}/tags',
     '/api/v1/organizations/{organizationId}/records',
-    '/api/v1/me/channel-choices',
   ]) {
     assert.ok(
       operationSources.includes(operation),
       `missing generated SDK operation path ${operation}`,
     );
   }
+});
+
+void test('personal choices are not institutional policy', () => {
+  assert.ok(settings.includes('/me/settings'));
+  assert.doesNotMatch(settings, /\/api\/v1\/me\/channel-choices/);
 });

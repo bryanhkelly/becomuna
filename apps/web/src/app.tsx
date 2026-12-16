@@ -68,6 +68,7 @@ function SignInPage() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
     try {
       if (mode === 'invitation') {
@@ -82,6 +83,8 @@ function SignInPage() {
       await navigate(`${location.pathname}${location.search}${fragment}`, {
         replace: true,
       });
+    } catch {
+      // SessionProvider exposes the rejected authentication outcome.
     } finally {
       setPending(false);
     }
@@ -95,8 +98,7 @@ function SignInPage() {
         </Typography>
         <h1 tabIndex={-1}>Sign in to your workspace</h1>
         <p>
-          Native access establishes the same canonical session, roles, and
-          workspace context used by every application workstream.
+          Access your learning, teaching, and community workspaces.
         </p>
         <SegmentedControl
           label="Access method"
@@ -114,6 +116,7 @@ function SignInPage() {
           <Field label="Email" required>
             <Input
               autoComplete="email"
+              disabled={pending}
               type="email"
               required
               value={email}
@@ -124,6 +127,7 @@ function SignInPage() {
             <Field label="Invitation code" required>
               <Input
                 autoComplete="one-time-code"
+                disabled={pending}
                 required
                 minLength={24}
                 maxLength={128}
@@ -138,6 +142,7 @@ function SignInPage() {
                 mode === 'invitation' ? 'new-password' : 'current-password'
               }
               type="password"
+              disabled={pending}
               required
               minLength={12}
               maxLength={256}
@@ -150,7 +155,7 @@ function SignInPage() {
               {error.message}
             </Notice>
           ) : null}
-          <Button type="submit" loading={pending}>
+          <Button type="submit" loading={pending} disabled={pending}>
             {mode === 'invitation' ? 'Accept access invitation' : 'Sign in'}
           </Button>
         </form>
@@ -201,6 +206,8 @@ function ContextControls() {
       await confirmation.action();
       setConfirmation(undefined);
       await navigate('/', { replace: true });
+    } catch {
+      // The shared session error is rendered by the workspace control.
     } finally {
       setConfirming(false);
     }
@@ -319,6 +326,26 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
           <span>
             {session.workspace.roles.join(', ') || 'No workspace role'}
           </span>
+          {canViewPersonalActivity ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void navigate('/me/professional-profile')}
+              >
+                My profile
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void navigate('/me/settings')}
+              >
+                Settings
+              </Button>
+            </>
+          ) : null}
           {canViewPersonalActivity ? (
             <Button
               type="button"

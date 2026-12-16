@@ -64,3 +64,21 @@ void test('a signed-in actor can accept a pre-issued role without an institution
   assert.ok(routes.includes("path: '/me/role-invitation'"));
   assert.doesNotMatch(page, /roleCode|platform_operator|identity-bindings/);
 });
+
+void test('personal profile and settings are reachable from the account shell', () => {
+  assert.match(app, /navigate\('\/me\/professional-profile'\)/);
+  assert.match(app, /navigate\('\/me\/settings'\)/);
+  assert.ok(routes.includes("path: '/me/settings'"));
+  const settings = pages.find((page) => page.name === 'account-settings-page.tsx');
+  assert.ok(settings);
+  assert.match(settings.source, /isPersonalContext\(session\)/);
+  const choices = readFileSync(
+    new URL('src/components/account-channel-choices.tsx', root),
+    'utf8',
+  );
+  assert.ok(choices.includes("client.GET('/api/v1/me/channel-choices'"));
+  assert.ok(choices.includes("client.PUT('/api/v1/me/channel-choices'"));
+  assert.ok(choices.includes("id: formText(values['idempotencyKey'])"));
+  assert.ok(choices.includes('refresh={[choices.refetch]}'));
+  assert.doesNotMatch(choices, /crypto\.randomUUID/);
+});

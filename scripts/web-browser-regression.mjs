@@ -344,6 +344,58 @@ try {
       destination: '/me/role-invitation',
     });
 
+    // The account routes are reached from the actual signed-in shell.
+    await page.getByRole('button', { name: 'My profile', exact: true }).click();
+    await page
+      .getByRole('heading', { name: 'My professional profile' })
+      .waitFor();
+    await page.getByLabel('Professional name', { exact: false }).fill(
+      'Browser acceptance learner',
+    );
+    await page.getByLabel('Professional title', { exact: false }).fill(
+      'Community learner',
+    );
+    const profileSaved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/me/professional-profile/versions'),
+    );
+    await page.getByRole('button', { name: 'Save profile version' }).click();
+    assert.equal((await profileSaved).status(), 200);
+    await page.reload();
+    await assertWorkspace(page);
+    await page
+      .getByRole('heading', { name: 'My professional profile' })
+      .waitFor();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('input')].some(
+        (input) => input.value === 'Browser acceptance learner',
+      ),
+    );
+    coverage.push({
+      persona: learner.key,
+      destination: '/me/professional-profile',
+    });
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page.getByLabel('Channel', { exact: false }).selectOption('email');
+    await page.getByLabel('Purpose', { exact: false }).fill('instruction');
+    await page.getByLabel('Choice', { exact: false }).selectOption('opted_out');
+    const preferenceSaved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        response.url().endsWith('/me/channel-choices'),
+    );
+    await page.getByRole('button', { name: 'Save preference' }).click();
+    assert.equal((await preferenceSaved).status(), 200);
+    await page.reload();
+    await assertWorkspace(page);
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page.getByRole('row').filter({ hasText: 'instruction' })
+      .filter({ hasText: 'opted_out' }).waitFor();
+    coverage.push({ persona: learner.key, destination: '/me/settings' });
+
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page
       .getByRole('heading', { name: 'Sign in to your workspace' })

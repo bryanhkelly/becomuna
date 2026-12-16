@@ -222,7 +222,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (email: string, accessCode: string) => {
-      setRestoring(true);
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/sessions', {
@@ -237,8 +236,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             : new Error('Sign-in could not be completed.');
         setError(nextError);
         throw nextError;
-      } finally {
-        setRestoring(false);
       }
     },
     [acceptSession, client, headers],
@@ -246,7 +243,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const acceptInvitation = useCallback(
     async (email: string, invitationCode: string, accessCode: string) => {
-      setRestoring(true);
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/registrations', {
@@ -261,8 +257,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             : new Error('The access invitation could not be accepted.');
         setError(nextError);
         throw nextError;
-      } finally {
-        setRestoring(false);
       }
     },
     [acceptSession, client, headers],
@@ -329,19 +323,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    if (context.accessToken) {
-      try {
-        await client.DELETE('/api/v1/auth/sessions/current', { headers });
-      } finally {
-        update({ accessToken: '', operationId: '' });
+    try {
+      if (context.accessToken) {
+        unwrap(
+          await client.DELETE('/api/v1/auth/sessions/current', { headers }),
+        );
       }
-    } else {
-      update({ accessToken: '', operationId: '' });
+    } catch {
+      setError(
+        new Error(
+          'Signed out on this device. Server session revocation could not be confirmed.',
+        ),
+      );
+    } finally {
+      clearQueryCache();
+      update({ accessToken: '', organizationId: '', operationId: '' });
+      setSession(undefined);
+      setContexts([]);
+      setOperations([]);
     }
-    clearQueryCache();
-    setSession(undefined);
-    setContexts([]);
-    setOperations([]);
   }, [client, context.accessToken, headers, update]);
 
   const value = useMemo<SessionValue>(
