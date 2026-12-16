@@ -1,10 +1,13 @@
 /** Minor units are exact integers; conversion from ledger decimals is owned
  * by Commerce. A checkout or refund receipt is not ledger settlement.
  */
-export interface CheckoutRequest {
+export interface PaymentExpectation {
   orderId: string;
   amountMinor: number;
   currency: string;
+}
+
+export interface CheckoutRequest extends PaymentExpectation {
   description: string;
   idempotencyKey: string;
 }
@@ -24,10 +27,14 @@ export interface PaymentReceipt {
   state: 'pending' | 'succeeded' | 'cancelled' | 'failed';
 }
 
-export interface RefundRequest {
+export interface RefundExpectation {
+  currency: string;
   refundId: string;
   paymentReference: string;
   amountMinor: number;
+}
+
+export interface RefundRequest extends RefundExpectation {
   idempotencyKey: string;
 }
 
@@ -44,7 +51,14 @@ export interface RefundReceipt {
 export interface PaymentProvider {
   readonly name: string;
   createCheckout(input: Readonly<CheckoutRequest>): Promise<CheckoutReceipt>;
-  readPayment(reference: string): Promise<PaymentReceipt>;
+  readPayment(
+    reference: string,
+    expected: Readonly<PaymentExpectation>,
+  ): Promise<PaymentReceipt>;
+  readRefund(
+    reference: string,
+    expected: Readonly<RefundExpectation>,
+  ): Promise<RefundReceipt>;
   createRefund(input: Readonly<RefundRequest>): Promise<RefundReceipt>;
 }
 

@@ -220,6 +220,17 @@
       "intake": "intake/classroom-connect/README.md",
       "note": "Owner-dispatched 2026-12-16 across becomuna, brentwood and website-templates. Slice 1 recovers PR #175 supervision roster as 0092 with corrected eligibility; traceability matrix in the work record. Primary through 0091 only; 0092 needs owner authorization.",
       "evidence": "log/2026-12/2026-12-16-classroom-connect-supervision-roster.md"
+    },
+    {
+      "id": "WS-COMMERCE",
+      "status": "in_progress",
+      "owner": "Codex, WS-COMMERCE implementation owner dispatched 2026-12-16",
+      "title": "Payment evidence and educational commerce",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/COMMERCE.md",
+      "intake": "intake/commerce/README.md",
+      "note": "Cross-repository owner assignment. See the work record for verification and pending acceptance."
     }
   ],
   "deferred": [
