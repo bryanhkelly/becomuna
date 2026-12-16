@@ -31,7 +31,10 @@ for (let i = 0; i < pairs.length; i += 2) {
   const code = pairs[i];
   const classId = pairs[i + 1];
   assert.match(code, /^[A-Za-z0-9_-]{6,80}$/);
-  assert.match(classId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.match(
+    classId,
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+  );
   assert.ok(!expected.has(code), 'Duplicate link code.');
   expected.set(code, classId);
 }
