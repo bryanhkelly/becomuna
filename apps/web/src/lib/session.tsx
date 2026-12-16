@@ -323,11 +323,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    setError(undefined);
     try {
       if (context.accessToken) {
-        unwrap(
-          await client.DELETE('/api/v1/auth/sessions/current', { headers }),
-        );
+        const result = await client.DELETE('/api/v1/auth/sessions/current', {
+          headers,
+        });
+        if (!result.response.ok) {
+          throw new Error('Server session revocation was not confirmed.');
+        }
       }
     } catch {
       setError(
