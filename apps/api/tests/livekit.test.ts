@@ -81,7 +81,7 @@ void test('join credential is signed, short lived and restricted to one room', a
     { issuer: configuration.apiKey, algorithms: ['HS256'] },
   );
   assert.equal(payload.sub, liveKitJoinClaims(join).identity);
-  assert.deepEqual(payload.video, liveKitJoinClaims(join).video);
+  assert.deepEqual(payload['video'], liveKitJoinClaims(join).video);
   assert.equal((payload.exp ?? 0) - (payload.iat ?? 0), 120);
   assert.equal(
     receipt.expiresAt,
