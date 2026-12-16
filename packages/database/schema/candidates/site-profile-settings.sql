@@ -7,7 +7,6 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
   profile jsonb;
 BEGIN
-  PERFORM becomuna_auth.require_manager(p_organization);
   SELECT jsonb_build_object(
     'siteId',s.id,
     'organizationId',s.owner_id,
@@ -30,7 +29,7 @@ BEGIN
   WHERE s.id=p_site AND s.owner_id=p_organization
     AND EXISTS (
       SELECT 1 FROM entity_refs er WHERE er.site_id=s.id AND er.kind='site'
-        AND becomuna_auth.actor_reads_scope(er.id)
+        AND becomuna_auth.actor_covers(er.id,'manage_organization')
     );
   IF NOT FOUND THEN
     RAISE EXCEPTION 'site unavailable' USING ERRCODE='42501';
@@ -51,7 +50,9 @@ DECLARE
   payload jsonb;
   next_name text := btrim(p_name);
 BEGIN
-  PERFORM becomuna_auth.require_manager(p_organization);
+  -- Check authority before acquiring the site row lock; the readback also
+  -- rechecks authority after locking. A site grant is not a tenant-wide grant.
+  PERFORM becomuna_auth.get_site_profile_settings(p_organization,p_site);
   IF p_event IS NULL OR p_expected IS NULL
      OR jsonb_typeof(p_expected)<>'object'
      OR next_name IS NULL OR length(next_name) NOT BETWEEN 1 AND 200
