@@ -12,7 +12,11 @@ Source inspected: current SHCU is static HTML with local navigation/filter/searc
 
 ## Remaining work
 
-Confirm isolated institutional identity and approval, run SC-03 through canonical workflows, verify website publication and reusable renderer, then bind real program/discovery/apply/register routes and authenticated learning. Review branding, editorial claims and asset rights. No primary migration, production cutover or synthetic production data. Preserve independent gates.
+Confirm production institutional identity and approval, run synthetic SC-03 regression in disposable environments, then establish the real institution through canonical authorized production workflows, verify website publication and reusable renderer, then bind real program/discovery/apply/register routes and authenticated learning. Review branding, editorial claims and asset rights. No primary migration, production cutover or synthetic production data. Preserve independent gates.
+
+## Production target readiness
+
+Owner direction: SHCU is a real production tenant, not an isolated pilot database. Read-only inspection of Neon project becomuna-v2-db, primary main branch, database becomuna_v1, PostgreSQL 18.7: 75 migration rows through 0075-indexed-learning-lookups; every stored model and schema checksum matches the manifest at Becomuna main f3e4e81c5d79f759af1d8b25393518e2a11b8640. Fifteen canonical migrations 0076 through 0090 remain unapplied. Main CI 49711025285 completed successfully. No matching SHCU/South Hayward organization, site, website name or SHCU domain was found by read-only name/domain lookup. Confirm other possible institutional identities with the owner to avoid duplicates. Production API database binding and real platform owner session are not yet verified. No primary writes, migrations, live enrollment or domain changes were performed. Separate exact-target migration authorization and normal platform owner provisioning/acceptance gates remain required.
 
 ## References
 
