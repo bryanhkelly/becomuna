@@ -121,6 +121,23 @@ export function createFileUploadService(
     );
   }
 
+  async function inspectCurriculumFile(
+    credential: string,
+    operationId: string,
+    uploadId: string,
+  ) {
+    const row = await inspect(credential, operationId, uploadId);
+    if (
+      row.state !== 'verified' ||
+      row.activated_asset_id !== row.id ||
+      row.recipient_id ||
+      row.assignment_revision_id
+    ) {
+      throw new ApiError(404, 'not_found', 'The resource was not found.');
+    }
+    return row;
+  }
+
   async function beginMany(
     credential: string,
     operationId: string,
@@ -405,14 +422,12 @@ export function createFileUploadService(
       operationId: string,
       uploadId: string,
     ) {
-      const row = await inspect(credential, operationId, uploadId);
-      if (
-        row.state !== 'verified' ||
-        row.activated_asset_id !== row.id ||
-        row.recipient_id ||
-        row.assignment_revision_id ||
-        row.content_type !== 'application/json'
-      ) {
+      const row = await inspectCurriculumFile(
+        credential,
+        operationId,
+        uploadId,
+      );
+      if (row.content_type !== 'application/json') {
         throw new ApiError(404, 'not_found', 'The resource was not found.');
       }
       const data = await readVerifiedJson(requireStorage(), object(row));
@@ -421,6 +436,39 @@ export function createFileUploadService(
         organizationId: row.organization_id,
         sourceDigest: row.sha256,
         data,
+      };
+    },
+
+    /** Recheck a managed content declaration before the import transaction. */
+    async verifyCurriculumContent(
+      credential: string,
+      operationId: string,
+      expected: {
+        assetId: string;
+        organizationId: string;
+        digest: string;
+        maximumBytes: number;
+      },
+    ) {
+      const row = await inspectCurriculumFile(
+        credential,
+        operationId,
+        expected.assetId,
+      );
+      if (
+        row.organization_id !== expected.organizationId ||
+        row.sha256 !== expected.digest ||
+        row.byte_size > expected.maximumBytes
+      ) {
+        throw new ApiError(400, 'invalid_request', 'Content declaration mismatch.');
+      }
+      await requireStorage().verifyUpload(object(row));
+      return {
+        assetId: row.id,
+        organizationId: row.organization_id,
+        digest: row.sha256,
+        byteSize: row.byte_size,
+        contentType: row.content_type,
       };
     },
 
