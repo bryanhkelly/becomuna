@@ -37,8 +37,16 @@ export function SiteSettingsPage() {
         ),
       ),
   );
-  const canManage =
-    session?.workspace.capabilities.includes('manage_organization') ?? false;
+  const workspace = session?.workspace;
+  const canManageSite =
+    workspace?.state === 'resolved' &&
+    workspace.organizationId === organizationId &&
+    workspace.capabilities.includes('manage_organization') &&
+    (!workspace.siteScoped || workspace.siteId === siteId);
+  // These existing commands still require organization-level authority.
+  // A delegated site leader can use site-scoped Launch Studio and branding.
+  const canManageOrganization =
+    canManageSite && !workspace.siteScoped;
   const data = site.data;
 
   return (
@@ -79,7 +87,7 @@ export function SiteSettingsPage() {
                 Editing these fields is not available yet.
               </p>
             </Panel>
-            {canManage ? (
+            {canManageSite ? (
               <>
                 <Panel title="Brand and website">
                   <Button asChild variant="secondary">
@@ -90,7 +98,7 @@ export function SiteSettingsPage() {
                     </Link>
                   </Button>
                 </Panel>
-                {data.status !== 'closed' ? (
+                {canManageOrganization && data.status !== 'closed' ? (
                   <Panel
                     title="Site URL identity"
                     description="Claim stable route names, not DNS domains. Existing route names cannot be renamed here."
@@ -153,50 +161,52 @@ export function SiteSettingsPage() {
                     />
                   </Panel>
                 ) : null}
-                <Panel
-                  title="Site lifecycle"
-                  description="Closing requires no active staff or open learning. Existing records are retained."
-                >
-                  <OperationForm
-                    draftKey={`${sitePath}:${data.revision}`}
-                    fields={[
-                      {
-                        name: 'confirm',
-                        label:
-                          data.status === 'closed'
-                            ? 'Confirm reopening this site'
-                            : 'Confirm closing this site',
-                        type: 'checkbox',
-                        validate: (value) =>
-                          value === true
-                            ? undefined
-                            : 'Confirm before applying.',
-                      },
-                    ]}
-                    submitLabel={
-                      data.status === 'closed' ? 'Reopen site' : 'Close site'
-                    }
-                    submitTone={data.status === 'closed' ? 'primary' : 'danger'}
-                    onSubmit={async (values) =>
-                      unwrap(
-                        await client.POST(
-                          '/api/v1/organizations/{organizationId}/sites/{siteId}/transitions',
-                          {
-                            headers,
-                            params: { path },
-                            body: {
-                              id: values.idempotencyKey,
-                              expectedRevision: data.revision,
-                              action:
-                                data.status === 'closed' ? 'reopen' : 'close',
+                {canManageOrganization ? (
+                  <Panel
+                    title="Site lifecycle"
+                    description="Closing requires no active staff or open learning. Existing records are retained."
+                  >
+                    <OperationForm
+                      draftKey={`${sitePath}:${data.revision}`}
+                      fields={[
+                        {
+                          name: 'confirm',
+                          label:
+                            data.status === 'closed'
+                              ? 'Confirm reopening this site'
+                              : 'Confirm closing this site',
+                          type: 'checkbox',
+                          validate: (value) =>
+                            value === true
+                              ? undefined
+                              : 'Confirm before applying.',
+                        },
+                      ]}
+                      submitLabel={
+                        data.status === 'closed' ? 'Reopen site' : 'Close site'
+                      }
+                      submitTone={data.status === 'closed' ? 'primary' : 'danger'}
+                      onSubmit={async (values) =>
+                        unwrap(
+                          await client.POST(
+                            '/api/v1/organizations/{organizationId}/sites/{siteId}/transitions',
+                            {
+                              headers,
+                              params: { path },
+                              body: {
+                                id: values.idempotencyKey,
+                                expectedRevision: data.revision,
+                                action:
+                                  data.status === 'closed' ? 'reopen' : 'close',
+                              },
                             },
-                          },
-                        ),
-                      )
-                    }
-                    refresh={[site.refetch]}
-                  />
-                </Panel>
+                          ),
+                        )
+                      }
+                      refresh={[site.refetch]}
+                    />
+                  </Panel>
+                ) : null}
                 {data.status !== 'closed' ? (
                   <Panel title="Learning spaces">
                     <OperationForm
@@ -261,18 +271,25 @@ export function SiteSettingsPage() {
                     />
                   </Panel>
                 ) : null}
-                <Panel title="People and access">
-                  <Button asChild variant="secondary">
-                    <Link to={`/organizations/${organizationId}/people`}>
-                      Manage staff and permissions
-                    </Link>
-                  </Button>
-                  <Button asChild variant="secondary">
-                    <Link to={`/organizations/${organizationId}`}>
-                      Manage organization and operations
-                    </Link>
-                  </Button>
-                </Panel>
+                {canManageOrganization ? (
+                  <Panel title="People and access">
+                    <Button asChild variant="secondary">
+                      <Link to={`/organizations/${organizationId}/people`}>
+                        Manage staff and permissions
+                      </Link>
+                    </Button>
+                    <Button asChild variant="secondary">
+                      <Link to={`/organizations/${organizationId}`}>
+                        Manage organization and operations
+                      </Link>
+                    </Button>
+                  </Panel>
+                ) : (
+                  <Notice tone="attention">
+                    Organization-level route identity, facilities, lifecycle and
+                    staff commands require an organization administrator.
+                  </Notice>
+                )}
                 <Panel title="Launch Studio">
                   <Button asChild variant="secondary">
                     <Link to={`${sitePath}/launch`}>Open Launch Studio</Link>
