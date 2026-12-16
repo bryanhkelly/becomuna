@@ -6,11 +6,11 @@ Owner-directed bidirectional integration. Existing createSpace returns a persist
 
 ## Verification
 
-Source changes and generated-SDK journey assertions for creation/readback equality, wrong header and foreign tenant denial. Canonical OpenAPI and SDK regeneration are required before integration; the first verification run is expected to expose the exact contract drift. Do not hand-edit generated outputs. The authenticated browser scenario now exercises manager create, independent SDK readback, reload, and delegated site-leader visibility without a creation command. It has not executed successfully yet: canonical generation produced the exact OpenAPI diff (49844492376), but both contents and blob connector writes failed on the approximately 5.95 MB generated file. A git-capable checkout must run `npm ci`, `npm run build:api`, `npm run contracts:generate`, `npm run sdk:generate`, `npm run contracts:check`, and `npm run sdk:check` on this verification ref, then commit the generated artifacts and run the canonical gates. Do not change verification to accept drift. No production writes or new numbered migrations.
+WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE recovered #199 on top of #198 (2434e42). The directory replaces the temporary receipt-only warning and preserves the receipt and site identity check. Canonical API build, contracts:generate, sdk:generate, contracts:check and sdk:check passed locally. Both generated Git blobs matched their local hashes after upload. The production binding test now checks executable SDK calls by method and path, header, query and path parameter dispositions, listSpaces fields and existing reviewed request/response shapes. The authenticated regression exercises manager creation, independent readback, reload and delegated access. CI and independent acceptance remain separate.
 
 ## Remaining work
 
-Generate contracts and SDK, verify the new bounded site-filtered directory, refresh after create and reload and delegated scope in browser regression, and record operation/field dispositions. Verify exact candidate and integrated main. No claim of full facilities lifecycle support; editing and closing a facility remain separate gaps.
+Verify integrated main and production. Facility editing and lifecycle remain owned by WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE. The bounded directory warns on partial traversal. The static reconciliation test does not certify runtime field usage or cover every institutional operation.
 
 ## References
 

@@ -57,3 +57,21 @@ export function managedBrowserDestination(destination: string): string | null {
 export function validManagedCode(code: string): boolean {
   return /^[A-Za-z0-9_-]{6,80}$/.test(code);
 }
+
+/** Project only meaningful transitions; the canonical command rechecks authority and eligibility. */
+export function classLinkActions(
+  state: string,
+): ('pause' | 'resume' | 'revoke')[] {
+  switch (state) {
+    case 'active':
+    case 'scheduled':
+      return ['pause', 'revoke'];
+    case 'paused':
+      return ['resume', 'revoke'];
+    case 'expired':
+    case 'unavailable':
+      return ['revoke'];
+    default:
+      return [];
+  }
+}

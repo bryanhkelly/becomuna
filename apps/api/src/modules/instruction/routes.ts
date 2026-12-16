@@ -373,6 +373,36 @@ const sessionActivityPlanSchema = {
   },
 } as const;
 
+const supervisionBlockRosterCollection = {
+  ...collection,
+  properties: {
+    ...collection.properties,
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'enrollmentId',
+          'personId',
+          'givenName',
+          'familyName',
+          'onSite',
+        ],
+        properties: {
+          enrollmentId: uuidSchema,
+          personId: uuidSchema,
+          givenName: { type: 'string' },
+          familyName: { type: 'string' },
+          presenceId: { ...uuidSchema, nullable: true },
+          arrivedAt: { type: 'string', format: 'date-time', nullable: true },
+          onSite: { type: 'boolean' },
+        },
+      },
+    },
+  },
+} as const;
+
 const facilitatedSessionCollection = {
   ...collection,
   properties: {
@@ -696,6 +726,39 @@ export function registerInstructionRoutes(
           runId?: string | null;
           explanation?: string | null;
         },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/supervision-blocks/:blockId/presence/roster',
+    {
+      schema: {
+        operationId: 'listSupervisionBlockPresenceRoster',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['blockId'],
+          properties: { blockId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: supervisionBlockRosterCollection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { blockId } = request.params as { blockId: string };
+      return service.supervisionBlockPresenceRoster(
+        bearerCredential(request.headers.authorization),
+        blockId,
+        request.query as { limit?: number; cursor?: string },
       );
     },
   );

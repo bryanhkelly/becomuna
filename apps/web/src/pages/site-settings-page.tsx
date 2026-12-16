@@ -342,6 +342,30 @@ export function SiteSettingsPage() {
                           ),
                         )
                       }
+                      renderResult={(space) => (
+                        <RecordFacts
+                          label="Created learning space"
+                          columns={2}
+                          items={[
+                            { id: 'name', label: 'Name', value: space.name },
+                            { id: 'kind', label: 'Type', value: space.kind },
+                            {
+                              id: 'status',
+                              label: 'Status',
+                              value: space.status,
+                            },
+                            {
+                              id: 'capacity',
+                              label: 'Capacity',
+                              value: space.capacity ?? 'Not specified',
+                            },
+                          ]}
+                        />
+                      )}
+                      onSuccess={(space) => {
+                        if (space.siteId !== siteId)
+                          throw new Error('Created space site mismatch.');
+                      }}
                     />
                   </Panel>
                 ) : null}

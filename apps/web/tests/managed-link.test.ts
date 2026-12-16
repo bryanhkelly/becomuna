@@ -4,6 +4,7 @@ import {
   managedBrowserDestination,
   resolvedLearningPath,
   classLinkWindow,
+  classLinkActions,
   validManagedCode,
 } from '../src/lib/managed-link.js';
 
@@ -100,4 +101,14 @@ void test('availability requires a start and preserves expiry ordering across ti
   for (const end of ['invalid', start, '2027-01-15T16:00Z'])
     assert.throws(() => classLinkWindow(start, end));
   assert.throws(() => classLinkWindow('', ''));
+});
+
+void test('managed link actions follow the returned lifecycle state', () => {
+  assert.deepEqual(classLinkActions('active'), ['pause', 'revoke']);
+  assert.deepEqual(classLinkActions('scheduled'), ['pause', 'revoke']);
+  assert.deepEqual(classLinkActions('paused'), ['resume', 'revoke']);
+  assert.deepEqual(classLinkActions('expired'), ['revoke']);
+  assert.deepEqual(classLinkActions('unavailable'), ['revoke']);
+  assert.deepEqual(classLinkActions('revoked'), []);
+  assert.deepEqual(classLinkActions('unknown'), []);
 });

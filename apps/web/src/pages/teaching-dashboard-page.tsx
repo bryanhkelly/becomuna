@@ -17,6 +17,7 @@ import { ReportingLinks } from '../components/reporting-links.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { isPersonalContext } from '../lib/personal-context.js';
+import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -24,6 +25,7 @@ function messageOf(error: unknown): string | undefined {
 
 function SupervisionAssignmentItem({
   supervisionStaffId,
+  blockId,
   role,
   spaceName,
   startsAt,
@@ -31,6 +33,7 @@ function SupervisionAssignmentItem({
   releasedAt,
 }: {
   supervisionStaffId: string;
+  blockId: string;
   role: string;
   spaceName: string;
   startsAt: string;
@@ -115,6 +118,7 @@ function SupervisionAssignmentItem({
         error={mutation.error}
         refreshError={mutation.refreshError}
       />
+      {!releasedAt ? <SupervisionLearnerPresence blockId={blockId} /> : null}
     </li>
   );
 }
@@ -317,6 +321,7 @@ export function TeachingDashboardPage({
                   <SupervisionAssignmentItem
                     key={item.id}
                     supervisionStaffId={item.id}
+                    blockId={item.blockId}
                     role={item.role}
                     spaceName={item.spaceName}
                     startsAt={item.startsAt}

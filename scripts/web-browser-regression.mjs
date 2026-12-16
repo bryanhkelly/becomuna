@@ -675,7 +675,10 @@ try {
           await managerPage.goto(webUrl);
           await managerPage.evaluate(
             ({ credential, configuration }) => {
-              globalThis.sessionStorage.setItem('becomuna.app.token', credential);
+              globalThis.sessionStorage.setItem(
+                'becomuna.app.token',
+                credential,
+              );
               globalThis.localStorage.setItem(
                 'becomuna.app.context',
                 JSON.stringify(configuration),
@@ -699,9 +702,7 @@ try {
           await managerPage
             .getByLabel('Space type', { exact: true })
             .selectOption('classroom');
-          await managerPage
-            .getByLabel('Capacity', { exact: true })
-            .fill('24');
+          await managerPage.getByLabel('Capacity', { exact: true }).fill('24');
           await managerPage
             .getByRole('button', { name: 'Create space', exact: true })
             .click();

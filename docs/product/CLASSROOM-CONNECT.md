@@ -12,11 +12,11 @@ Assigned primary facilitator, teacher, participants and authorized device users.
 
 ## Capabilities
 
-Run opening/closure, pairing, classroom display, activity release, responses and device recovery.
+Run opening/closure, pairing, classroom display, activity release, responses and device recovery. Supervised rooms add staff duty, learner room presence from the Class roster, handoff and authorized pickup.
 
 ## Business rules
 
-A facilitated run requires the authorized checked-in primary. Pairing or device contact does not prove attendance. Activity release and assisted responses preserve actor attribution. Do not create a second meeting/session engine.
+A facilitated run requires the authorized checked-in primary. Pairing or device contact does not prove attendance. Room presence is not attendance; the room roster is the current Class enrollment for the session sharing the supervision block's event, visible only to staff assigned to that block. Supervision applies only where a block exists, so adult classes carry no child-custody steps. Activity release and assisted responses preserve actor attribution. Do not create a second meeting/session engine.
 
 ## Lifecycle
 
@@ -42,4 +42,4 @@ Start with [instruction-delivery integration scenarios](../../apps/api/tests/int
 
 ## Limitations
 
-Verify projector recovery and actual attendance commands; the historical Classroom Connect branch ancestry alone is insufficient. Review [active development state](../development/STATE.json) before assigning work.
+Verify projector recovery and actual attendance commands; the historical Classroom Connect branch ancestry alone is insufficient. Review [active development state](../development/STATE.json) and the [WS-CLASSROOM-CONNECT traceability](../development/work/CLASSROOM-CONNECT.md) before assigning work.

@@ -144,6 +144,29 @@ export function presenceState(sql: Sql, id: string) {
   );
 }
 
+export interface SupervisionBlockRosterRow extends QueryResultRow {
+  enrollment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  presence_id: string | null;
+  arrived_at: Date | null;
+  on_site: boolean;
+}
+
+export function supervisionBlockRoster(
+  sql: Sql,
+  blockId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SupervisionBlockRosterRow>(
+    `SELECT enrollment_id,person_id,given_name,family_name,presence_id,arrived_at,on_site
+     FROM becomuna_auth.instruction_supervision_block_roster($1,$2,$3)`,
+    [blockId, limit, after],
+  );
+}
+
 export function openDelivery(
   sql: Sql,
   input: {
