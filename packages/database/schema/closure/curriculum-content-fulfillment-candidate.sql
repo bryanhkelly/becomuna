@@ -23,7 +23,7 @@ DECLARE
   source_system_key text;
   item jsonb;
   requirement jsonb;
-  asset_key text;
+  v_asset_key text;
   asset_id_new uuid;
   asset_mime text;
   target record;
@@ -42,6 +42,7 @@ BEGIN
       AND a.mime_type='application/json') THEN
     RAISE EXCEPTION 'curriculum fulfillment unavailable' USING ERRCODE='insufficient_privilege';
   END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(publisher);
   -- Serialize all batches for one plan. Do not mutate the original scaffold receipt.
   SELECT * INTO plan_row FROM curriculum_imports i
     WHERE i.id=p_plan_import AND i.owner_id=publisher
@@ -83,9 +84,9 @@ BEGIN
   END IF;
   -- Preflight every item before any native links are created, including replays.
   FOR item IN SELECT value FROM jsonb_array_elements(p_batch->'assets') LOOP
-    asset_key:=item->>'assetKey';
+    v_asset_key:=item->>'assetKey';
     SELECT value INTO requirement FROM jsonb_array_elements(plan_row.report->'plan'->'assets')
-      WHERE value->>'key'=asset_key;
+      WHERE value->>'key'=v_asset_key;
     IF NOT FOUND OR requirement->>'kind' IS DISTINCT FROM item->>'kind'
       OR COALESCE(item->>'digest','') !~ '^[a-f0-9]{64}$' THEN
       RAISE EXCEPTION 'unplanned or mismatched content' USING ERRCODE='check_violation';
@@ -101,12 +102,28 @@ BEGIN
       OR (item->>'kind'='video' AND asset_mime IN ('video/mp4','video/webm')),false) THEN
       RAISE EXCEPTION 'content kind or MIME not supported by initial fulfillment' USING ERRCODE='check_violation';
     END IF;
+    -- Every planned placement must resolve to its exact native hierarchy.
+    -- A receipt alone is insufficient for a successful replay.
+    IF NOT EXISTS(
+      SELECT 1 FROM becomuna_auth.curriculum_plan_placements_candidate(p_plan_import,publisher) p
+      WHERE p.asset_key=v_asset_key
+    ) OR EXISTS(
+      SELECT 1 FROM becomuna_auth.curriculum_plan_placements_candidate(p_plan_import,publisher) p
+      WHERE p.asset_key=v_asset_key AND (
+        NOT p.placement_valid OR p.activity_kind IS DISTINCT FROM item->>'kind'
+        OR (prior.id IS NOT NULL AND NOT EXISTS(
+          SELECT 1 FROM activity_assets aa WHERE aa.activity_id=p.activity_id
+            AND aa.asset_id=asset_id_new))
+      )
+    ) THEN
+      RAISE EXCEPTION 'incomplete native placement requires reconciliation' USING ERRCODE='check_violation';
+    END IF;
     IF prior.id IS NULL AND EXISTS(
       SELECT 1 FROM curriculum_imports i
       CROSS JOIN LATERAL jsonb_array_elements(i.report->'batch'->'assets') e
       WHERE i.owner_id=publisher AND i.format='curriculum-content-batch/v1'
         AND i.state='imported' AND i.report->>'planImportId'=p_plan_import::text
-        AND e->>'assetKey'=asset_key
+        AND e->>'assetKey'=v_asset_key
     ) THEN
       RAISE EXCEPTION 'planned asset already fulfilled; revision required' USING ERRCODE='unique_violation';
     END IF;
@@ -118,27 +135,16 @@ BEGIN
     VALUES(p_batch_import,publisher,p_batch_asset,'curriculum-content-batch/v1',source_system_key,
       p_batch_source_digest,'validated',receipt);
   FOR item IN SELECT value FROM jsonb_array_elements(p_batch->'assets') LOOP
-    asset_key:=item->>'assetKey';
+    v_asset_key:=item->>'assetKey';
     asset_id_new:=(item->>'assetId')::uuid;
     -- Resolve placements from the persisted compiler report and native mapping,
     -- never from caller-provided target UUIDs. Preserve unrelated native assets.
     FOR target IN
-      SELECT DISTINCT r.activity_id
-      FROM jsonb_array_elements(plan_row.report->'compiled'->'candidates') c
-      CROSS JOIN LATERAL jsonb_array_elements(c->'units') u
-      CROSS JOIN LATERAL jsonb_array_elements(u->'lessons') l
-      CROSS JOIN LATERAL jsonb_array_elements(l->'activities') a
-      JOIN curriculum_external_refs r ON r.import_id=p_plan_import
-        AND r.activity_id=(a->>'id')::uuid
-        AND r.external_key='course/'||(c->>'externalKey')||'/module/'||(u->>'externalKey')
-          ||'/lesson/'||(l->>'externalKey')||'/activity/'||(a->>'externalKey')
-      JOIN activities native ON native.id=r.activity_id
-      JOIN lessons nl ON nl.id=native.lesson_id
-      JOIN course_units nu ON nu.id=nl.unit_id
-      JOIN course_versions nv ON nv.id=nu.course_version_id
-      JOIN courses nc ON nc.id=nv.course_id
-      WHERE a->'plannedAssetKeys' ? asset_key
-        AND native.kind=item->>'kind' AND nc.publisher_id=publisher AND nv.state='draft'
+      SELECT DISTINCT p.activity_id
+      FROM becomuna_auth.curriculum_plan_placements_candidate(p_plan_import,publisher) p
+      WHERE p.asset_key=v_asset_key AND p.placement_valid
+        AND p.activity_kind=item->>'kind'
+      ORDER BY p.activity_id
     LOOP
       -- Lock native activity before selecting the append position.
       PERFORM 1 FROM activities a WHERE a.id=target.activity_id FOR UPDATE;
