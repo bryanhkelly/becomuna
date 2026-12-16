@@ -607,6 +607,27 @@ export function registerOrganizationRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/organizations/:organizationId/spaces',
+    {
+      schema: {
+        operationId: 'listSpaces',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchemaOf(spaceRecord), ...readErrors },
+      },
+    },
+    async (request) =>
+      service.listSpaces(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
   app.post(
     '/api/v1/organizations/:organizationId/spaces',
     {

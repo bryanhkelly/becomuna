@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import ts from 'typescript';
 
 const root = new URL('../', import.meta.url);
 const routes = readFileSync(new URL('src/workspace-routes.tsx', root), 'utf8');
@@ -98,6 +99,7 @@ void test('reviewed administration and registration contracts have explicit fiel
         string,
         {
           operationId?: string;
+          parameters?: { in: string; name: string }[];
           requestBody?: { content: Record<string, { schema: WireSchema }> };
           responses?: Record<
             string,
@@ -142,6 +144,12 @@ void test('reviewed administration and registration contracts have explicit fiel
         output: {
           visible: 'name kind timezone status',
           internal: 'id organizationId operationId entityRefId revision',
+        },
+      },
+      listSpaces: {
+        output: {
+          visible: 'items.name items.kind items.status items.capacity',
+          internal: 'items.id items.siteId nextCursor',
         },
       },
       createSpace: {
@@ -199,12 +207,60 @@ void test('reviewed administration and registration contracts have explicit fiel
       value.split(/\s+/).filter(Boolean),
     );
   }
+  // Read executable SDK calls. Type aliases, comments and route constants alone
+  // cannot establish a production binding.
+  const calls = new Set<string>();
+  for (const source of [
+    settings,
+    siteSettings,
+    overview,
+    ...['components/class-registration-link.tsx', 'pages/go-link-page.tsx'].map(
+      (file) => readFileSync(new URL('src/' + file, root), 'utf8'),
+    ),
+  ]) {
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression) &&
+        node.expression.expression.text === 'client'
+      ) {
+        const path = node.arguments[0];
+        if (path && ts.isStringLiteral(path))
+          calls.add(node.expression.name.text + ' ' + path.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile('consumer.tsx', source, ts.ScriptTarget.Latest));
+  }
+  // Scope headers are supplied by the scoped SDK. Path identities select
+  // records, cursor and limit drive traversal. Organization-wide free-text
+  // search is intentionally omitted on a single class's links.
+  const scope = ['organization', 'operation', 'site'].map(
+    (name) => 'header.x-becomuna-' + name,
+  );
   const remaining = new Set(Object.keys(reviewed));
-  for (const methods of Object.values(document.paths)) {
-    for (const operation of Object.values(methods)) {
+  for (const [path, methods] of Object.entries(document.paths)) {
+    for (const [method, operation] of Object.entries(methods)) {
       const id = operation.operationId;
       if (!id || !reviewed[id]) continue;
+      assert.ok(
+        calls.has(method.toUpperCase() + ' ' + path),
+        id + ': missing production SDK call',
+      );
       const review = reviewed[id];
+      const expected = [
+        ...scope,
+        ...Array.from(path.matchAll(/\{(\w+)\}/g), (m) => 'path.' + m[1]),
+      ];
+      if (review.output.internal?.split(' ').includes('nextCursor'))
+        expected.push('query.limit', 'query.cursor');
+      if (id === 'listManagedGoLinks') expected.push('query.search');
+      assert.deepEqual(
+        (operation.parameters ?? []).map((p) => p.in + '.' + p.name).sort(),
+        expected.sort(),
+        id + ': parameter disposition drift',
+      );
       const input = operation.requestBody?.content['application/json']?.schema;
       const response =
         operation.responses?.['200'] ?? operation.responses?.['201'];
