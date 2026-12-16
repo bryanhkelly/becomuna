@@ -697,10 +697,10 @@ try {
           await managerPage.goto(new URL(siteDestination, webUrl).toString());
           await assertWorkspace(managerPage);
           await managerPage
-            .getByLabel('Space name', { exact: true })
+            .getByLabel('Space name (required)', { exact: true })
             .fill(facilityName);
           await managerPage
-            .getByLabel('Space type', { exact: true })
+            .getByLabel('Space type (required)', { exact: true })
             .selectOption('classroom');
           await managerPage.getByLabel('Capacity', { exact: true }).fill('24');
           await managerPage
