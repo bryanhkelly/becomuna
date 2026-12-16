@@ -12,7 +12,10 @@ export function ClassRosterPanel({
   roster,
 }: {
   classId: string;
-  roster: QueryResult<Roster>;
+  roster: Pick<
+    QueryResult<Roster & { complete?: boolean }>,
+    'data' | 'loading' | 'error' | 'refetch'
+  >;
 }) {
   return (
     <Panel
@@ -23,7 +26,7 @@ export function ClassRosterPanel({
         query={{
           ...roster,
           data: roster.data
-            ? { complete: roster.data.nextCursor === null }
+            ? { complete: roster.data.complete ?? roster.data.nextCursor === null }
             : undefined,
         }}
         itemCount={roster.data?.items.length ?? 0}
