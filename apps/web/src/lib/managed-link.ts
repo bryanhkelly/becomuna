@@ -59,7 +59,9 @@ export function validManagedCode(code: string): boolean {
 }
 
 /** Project only meaningful transitions; the canonical command rechecks authority and eligibility. */
-export function classLinkActions(state: string): ('pause' | 'resume' | 'revoke')[] {
+export function classLinkActions(
+  state: string,
+): ('pause' | 'resume' | 'revoke')[] {
   switch (state) {
     case 'active':
     case 'scheduled':

@@ -92,11 +92,20 @@ void test('reviewed administration and registration contracts have explicit fiel
       'utf8',
     ),
   ) as {
-    paths: Record<string, Record<string, {
-      operationId?: string;
-      requestBody?: { content: Record<string, { schema: WireSchema }> };
-      responses?: Record<string, { content?: Record<string, { schema: WireSchema }> }>;
-    }>>;
+    paths: Record<
+      string,
+      Record<
+        string,
+        {
+          operationId?: string;
+          requestBody?: { content: Record<string, { schema: WireSchema }> };
+          responses?: Record<
+            string,
+            { content?: Record<string, { schema: WireSchema }> }
+          >;
+        }
+      >
+    >;
   };
   type Disposition = {
     visible?: string;
@@ -107,75 +116,78 @@ void test('reviewed administration and registration contracts have explicit fiel
     properties?: Record<string, WireSchema>;
     items?: WireSchema;
   };
-  const reviewed: Record<string, { input?: Disposition; output: Disposition }> = {
-    getOrganization: {
-      output: {
-        visible: 'name legalName status',
-        internal: 'id entityRefId',
+  const reviewed: Record<string, { input?: Disposition; output: Disposition }> =
+    {
+      getOrganization: {
+        output: {
+          visible: 'name legalName status',
+          internal: 'id entityRefId',
+        },
       },
-    },
-    listSites: {
-      output: {
-        visible: 'items.name items.timezone items.status',
-        internal: 'items.id items.organizationId items.entityRefId nextCursor',
-        gap: 'items.kind',
+      listSites: {
+        output: {
+          visible: 'items.name items.timezone items.status',
+          internal:
+            'items.id items.organizationId items.entityRefId nextCursor',
+          gap: 'items.kind',
+        },
       },
-    },
-    getSite: {
-      output: {
-        visible: 'name kind timezone status',
-        internal: 'id organizationId operationId entityRefId revision',
+      getSite: {
+        output: {
+          visible: 'name kind timezone status',
+          internal: 'id organizationId operationId entityRefId revision',
+        },
       },
-    },
-    transitionSite: {
-      input: { visible: 'action', internal: 'id expectedRevision' },
-      output: {
-        visible: 'name kind timezone status',
-        internal: 'id organizationId operationId entityRefId revision',
+      transitionSite: {
+        input: { visible: 'action', internal: 'id expectedRevision' },
+        output: {
+          visible: 'name kind timezone status',
+          internal: 'id organizationId operationId entityRefId revision',
+        },
       },
-    },
-    createSpace: {
-      input: { visible: 'name kind capacity', internal: 'id siteId' },
-      output: {
-        visible: 'status',
-        internal: 'id siteId',
-        gap: 'name kind capacity',
+      createSpace: {
+        input: { visible: 'name kind capacity', internal: 'id siteId' },
+        output: {
+          visible: 'status',
+          internal: 'id siteId',
+          gap: 'name kind capacity',
+        },
       },
-    },
-    claimFriendlySiteIdentity: {
-      input: { visible: 'organizationSlug siteSlug' },
-      output: {
-        internal: 'organizationId siteId organizationSlug siteSlug',
+      claimFriendlySiteIdentity: {
+        input: { visible: 'organizationSlug siteSlug' },
+        output: {
+          internal: 'organizationId siteId organizationSlug siteSlug',
+        },
       },
-    },
-    resolveFriendlySiteIdentity: {
-      output: {
-        internal: 'organizationId siteId organizationSlug siteSlug',
+      resolveFriendlySiteIdentity: {
+        output: {
+          internal: 'organizationId siteId organizationSlug siteSlug',
+        },
       },
-    },
-    createManagedGoLink: {
-      input: {
-        visible: 'code startsAt expiresAt',
-        internal: 'title siteId classId idempotencyKey',
+      createManagedGoLink: {
+        input: {
+          visible: 'code startsAt expiresAt',
+          internal: 'title siteId classId idempotencyKey',
+        },
+        output: { internal: 'id' },
       },
-      output: { internal: 'id' },
-    },
-    listManagedGoLinks: {
-      output: {
-        visible: 'items.code items.title items.state items.startsAt items.expiresAt items.revokedAt',
-        internal: 'items.id items.kind items.classId items.siteId nextCursor',
+      listManagedGoLinks: {
+        output: {
+          visible:
+            'items.code items.title items.state items.startsAt items.expiresAt items.revokedAt',
+          internal: 'items.id items.kind items.classId items.siteId nextCursor',
+        },
       },
-    },
-    transitionManagedGoLink: {
-      input: { visible: 'action' },
-      output: { visible: 'state', internal: 'id' },
-    },
-    resolveGoLinkDestination: {
-      output: {
-        internal: 'id kind websiteId destination siteId classId',
+      transitionManagedGoLink: {
+        input: { visible: 'action' },
+        output: { visible: 'state', internal: 'id' },
       },
-    },
-  };
+      resolveGoLinkDestination: {
+        output: {
+          internal: 'id kind websiteId destination siteId classId',
+        },
+      },
+    };
 
   function fields(schema: WireSchema | undefined, prefix = ''): string[] {
     return Object.entries(schema?.properties ?? {}).flatMap(([name, field]) => {
@@ -196,11 +208,20 @@ void test('reviewed administration and registration contracts have explicit fiel
       if (!id || !reviewed[id]) continue;
       const review = reviewed[id];
       const input = operation.requestBody?.content['application/json']?.schema;
-      const response = operation.responses?.['200'] ?? operation.responses?.['201'];
+      const response =
+        operation.responses?.['200'] ?? operation.responses?.['201'];
       const output = response?.content?.['application/json']?.schema;
       assert.ok(output?.properties, `${id}: review changed response shape`);
-      assert.deepEqual(fields(input).sort(), declared(review.input).sort(), `${id}: input field disposition drift`);
-      assert.deepEqual(fields(output).sort(), declared(review.output).sort(), `${id}: output field disposition drift`);
+      assert.deepEqual(
+        fields(input).sort(),
+        declared(review.input).sort(),
+        `${id}: input field disposition drift`,
+      );
+      assert.deepEqual(
+        fields(output).sort(),
+        declared(review.output).sort(),
+        `${id}: output field disposition drift`,
+      );
       remaining.delete(id);
     }
   }
