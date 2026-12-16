@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { uuidPattern } from '../../foundation/http.js';
 import {
   equalDigest,
   freshWebhookTimestamp,
@@ -22,6 +24,8 @@ export interface PaymentEvent {
   kind: string;
   liveMode: boolean;
   occurredAt: string;
+  replayKey: string;
+  signalHash: string;
 }
 
 /** Normalize a signed signal; retrieve the current provider object before
@@ -31,13 +35,23 @@ export function readStripeWebhook(
   body: Uint8Array,
   signature: string,
   secret: string,
+  scope: Readonly<{
+    organizationId: string;
+    liveMode: boolean;
+    connectedAccount?: string;
+  }>,
   now = Date.now(),
 ): PaymentEvent | undefined {
+  if (signature.length > 2048)
+    throw new Error('Payment webhook authentication failed');
   const parts = signature.split(',');
   const timestamp = parts.find((part) => part.startsWith('t='))?.slice(2);
   if (
+    !uuidPattern.test(scope.organizationId) ||
+    (scope.connectedAccount !== undefined &&
+      !/^acct_[A-Za-z0-9]{1,200}$/.test(scope.connectedAccount)) ||
     body.byteLength > 256 * 1024 ||
-    signature.length > 2048 ||
+    parts.filter((part) => part.startsWith('t=')).length !== 1 ||
     !secret.startsWith('whsec_') ||
     secret.length < 16 ||
     !timestamp ||
@@ -69,7 +83,10 @@ export function readStripeWebhook(
     !/^evt_[A-Za-z0-9_]{1,200}$/.test(eventId) ||
     typeof reference !== 'string' ||
     !/^(pi|re)_[A-Za-z0-9_]{1,200}$/.test(reference) ||
+    reference.startsWith('pi_') !== kind.startsWith('payment_intent.') ||
     typeof liveMode !== 'boolean' ||
+    liveMode !== scope.liveMode ||
+    event?.['account'] !== scope.connectedAccount ||
     typeof created !== 'number' ||
     !Number.isSafeInteger(created) ||
     created < 0 ||
@@ -77,7 +94,26 @@ export function readStripeWebhook(
   ) {
     return undefined;
   }
+  // Scope comes from trusted endpoint configuration. Delivery signatures
+  // rotate on retry. Persist the identity and compare the normalized signal
+  // in the same transaction as any financial effect.
+  const replayKey = createHash('sha256')
+    .update(
+      JSON.stringify([
+        'stripe',
+        scope.organizationId.toLowerCase(),
+        scope.connectedAccount ?? null,
+        liveMode,
+        eventId,
+      ]),
+    )
+    .digest('hex');
+  const signalHash = createHash('sha256')
+    .update(JSON.stringify([replayKey, kind, reference, created]))
+    .digest('hex');
   return {
+    replayKey,
+    signalHash,
     provider: 'stripe',
     eventId,
     reference,

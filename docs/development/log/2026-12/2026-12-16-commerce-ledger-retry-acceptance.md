@@ -8,6 +8,8 @@ Extend API-E2E-10 with simultaneous identical purchase requests, persisted singl
 
 ## Verification
 
+Run 49859532119 exposed a single dollar delimiter in the PostgreSQL negative fixture. The corrected block uses a named dollar quote. Recheck the unchanged integrity assertions in disposable CI.
+
 Source inspected. Initial canonical verification run 49858700639 stopped at documentation validation; corrected this log to satisfy the existing format. Re-run required. Browser regression and independent review remain separate gates.
 
 ## Remaining work

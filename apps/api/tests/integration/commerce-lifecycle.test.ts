@@ -342,7 +342,7 @@ void test(
       // external events and mutation of already applied financial evidence.
       psql(
         DATABASE,
-        `DO $
+        `DO $commerce$
          BEGIN
            BEGIN
              INSERT INTO payment_provider_events(
@@ -361,7 +361,7 @@ void test(
              RAISE EXCEPTION 'applied provider evidence changed';
            EXCEPTION WHEN check_violation THEN NULL;
            END;
-         END $;`,
+         END $commerce$;`,
       );
       assert.equal(
         psql(
