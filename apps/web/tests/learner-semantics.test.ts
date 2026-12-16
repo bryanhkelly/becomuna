@@ -4,6 +4,7 @@ import type { CurriculumActivity } from '../src/lib/learner-data.js';
 import {
   nextIncompleteActivity,
   releasedGradeValue,
+  selectCurriculumActivity,
 } from '../src/lib/learner-rules.js';
 
 function activity(id: string, completedAt: string | null): CurriculumActivity {
@@ -43,4 +44,16 @@ void test('resume is undefined only when every returned activity is complete', (
 void test('released zero points remain distinct from no grade', () => {
   assert.equal(releasedGradeValue('0'), '0');
   assert.equal(releasedGradeValue(null), 'No released grade');
+});
+
+void test('resume deep links select the exact authorized activity, not a fallback', () => {
+  const completed = activity('1', '2026-12-01T12:00:00Z');
+  const next = activity('2', null);
+  const later = activity('3', null);
+  const activities = [completed, next, later];
+  assert.equal(selectCurriculumActivity(activities, null), next);
+  assert.equal(selectCurriculumActivity(activities, '1'), completed);
+  assert.equal(selectCurriculumActivity(activities, '3'), later);
+  assert.equal(selectCurriculumActivity(activities, 'outside'), undefined);
+  assert.equal(selectCurriculumActivity([], null), undefined);
 });
