@@ -6,9 +6,10 @@ CREATE FUNCTION becomuna_auth.resolve_public_website_class_actions(
 ) RETURNS TABLE(item_id text, code text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   WITH publication AS (
-    SELECT p.website_id, p.content, w.owner_id
+    SELECT p.website_id, wr.content, w.owner_id
     FROM becomuna_auth.ws06_resolve_public_website(p_hostname) p
     JOIN websites w ON w.id=p.website_id
+    JOIN website_revisions wr ON wr.id=p.revision_id AND wr.website_id=w.id
     WHERE p.publication_id=p_publication AND p.revision_id=p_revision
   ), entries AS (
     SELECT p.website_id,p.owner_id,e.value AS entry
@@ -27,9 +28,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
       AND jsonb_typeof(e.entry->'itemId')='string'
       AND jsonb_typeof(e.entry->'classId')='string'
       AND jsonb_typeof(e.entry->'code')='string'
-      AND e.entry->>'itemId' COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+      AND (e.entry->>'itemId') COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
       AND length(e.entry->>'itemId')<=128
-      AND e.entry->>'code' COLLATE "C" ~ '^[A-Za-z0-9_-]{6,80}$'
+      AND (e.entry->>'code') COLLATE "C" ~ '^[A-Za-z0-9_-]{6,80}$'
   ), unique_refs AS (
     SELECT r.*,count(*) OVER (PARTITION BY r.item_id) AS item_count,
       count(*) OVER (PARTITION BY r.code) AS code_count
