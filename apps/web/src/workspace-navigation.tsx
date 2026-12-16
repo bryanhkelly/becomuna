@@ -97,13 +97,6 @@ export function buildWorkspaceNavigation(
         ...(canViewPersonalActivity
           ? [
               {
-                id: 'professional-profile',
-                label: 'My professional profile',
-                icon: <ProductIcon name="overview" />,
-                href: '/me/professional-profile',
-                current: pathname === '/me/professional-profile',
-              },
-              {
                 id: 'personal-activity',
                 label: 'My Activity',
                 icon: <ProductIcon name="evidence" />,

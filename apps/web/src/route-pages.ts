@@ -359,3 +359,9 @@ export const ProfessionalProfilePage = lazy(() =>
     default: module.ProfessionalProfilePage,
   })),
 );
+
+export const AccountSettingsPage = lazy(() =>
+  import('./pages/account-settings-page.js').then((module) => ({
+    default: module.AccountSettingsPage,
+  })),
+);
