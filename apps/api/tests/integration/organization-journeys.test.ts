@@ -2500,6 +2500,29 @@ void test(
           registeredSession.data?.personId,
           'f3000000-0000-4000-8000-000000000002',
         );
+        const pending = await client.GET('/api/v1/me/role-invitations', {
+          params: { query: { limit: 1 } },
+        });
+        assert.equal(pending.response.status, 200);
+        assert.equal(pending.data?.nextCursor, null);
+        assert.deepEqual(
+          pending.data?.items.map((item) => [
+            item.assignmentId,
+            item.roleCode,
+            item.organizationId,
+            item.scopeKind,
+            item.scopeId,
+          ]),
+          [
+            [
+              invited.data?.assignmentId,
+              'registrar',
+              IDS.org,
+              'operation',
+              IDS.operation,
+            ],
+          ],
+        );
         const accepted = await client.POST(
           '/api/v1/role-assignments/{assignmentId}/acceptance',
           {
@@ -2511,6 +2534,10 @@ void test(
           },
         );
         assert.equal(accepted.response.status, 200);
+
+        const afterAcceptance = await client.GET('/api/v1/me/role-invitations');
+        assert.equal(afterAcceptance.response.status, 200);
+        assert.deepEqual(afterAcceptance.data, { items: [], nextCursor: null });
 
         const directory = await client.GET(
           '/api/v1/organizations/{organizationId}/people',

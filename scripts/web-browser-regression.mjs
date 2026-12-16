@@ -932,6 +932,9 @@ try {
         await page
           .getByRole('link', { name: 'Open Launch Studio', exact: true })
           .click();
+        await page
+          .getByRole('heading', { name: 'Site launch', exact: true })
+          .waitFor();
         await page.getByText(revisedName, { exact: true }).waitFor();
         await page
           .getByRole('link', { name: 'Site settings', exact: true })
