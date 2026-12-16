@@ -25,7 +25,17 @@ export function projectRenderedWebsite(
   },
   delivered: DeliveredMedia[],
 ): Record<string, unknown> | null {
-  if (!isInstalledRendererContract(snapshot.template_contract)) return null;
+  if (!isInstalledRendererContract(snapshot.template_contract)) {
+    const kind = snapshot.template_contract['kind'];
+    if (typeof kind === 'string' && kind.startsWith('becomuna-website-pack/')) {
+      throw new ApiError(
+        422,
+        'invalid_precondition',
+        'The pinned website renderer or revision is unavailable.',
+      );
+    }
+    return null;
+  }
   try {
     const media = delivered.map((item) => {
       const originals = snapshot.media.filter(

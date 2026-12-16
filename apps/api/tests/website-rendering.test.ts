@@ -105,3 +105,18 @@ void test('actual Launch readback projection uses the installed renderer and rej
     ),
   );
 });
+
+void test('unknown versioned packs cannot downgrade to the legacy renderer', () => {
+  const row = snapshot(data.fixtures[0]!, data.packs[0]!);
+  assert.throws(
+    () =>
+      projectRenderedWebsite(
+        {
+          ...row,
+          template_contract: { kind: 'becomuna-website-pack/v2' },
+        },
+        [],
+      ),
+    /pinned website renderer or revision is unavailable/,
+  );
+});

@@ -27,3 +27,13 @@ A content record may contain up to four image references, each naming source (br
 The renderer owns supported rendering capabilities; the registry owns available, versioned declarative definitions; the website specification owns composition, information architecture, selected identities and content/action bindings. Distinguish a site design pack (visual language/defaults), reusable page composition (ordered regions and component tree), governed component/variant definitions (implemented capabilities), and intent metadata (recommendation, not executable dispatch). A page can combine multiple purposes. Neither ten nor fifteen page intents is a runtime vocabulary or an exhaustive catalog. The fewer-than-20 design-pack goal is portfolio curation only, not an engine or registry ceiling.
 
 The table above and 1–19 release file constraint describe the existing 0.1.0 candidate/v1 release only. They do not define the target product architecture. The next version must resolve approved registry definitions dynamically, render ordered/nested components with governed primitives, and preserve exact old snapshot compatibility. See [updated execution brief](../../docs/development/intake/website-renderer/EXECUTION-BRIEF.md). No claim of implemented support or acceptance.
+
+## Shared reference renderer consumer rehearsal
+
+The Website Templates v2 executable bundle is an independent candidate, not an installed production renderer. Extract the reviewed archive into an isolated immutable directory using trusted release tooling. Verify the exact source revision, independently recorded manifest SHA-256, and upstream consumer-bundle evidence. Then run:
+
+```sh
+node packages/website-renderer/rehearse-reference-bundle.mjs ROOT MANIFEST_PATH SHA256 UPSTREAM_EVIDENCE
+```
+
+This executes the bundled renderer in the Becomuna Node environment and requires exact agreement with upstream SHCU page output for every product pack at both acceptance widths. It does not install the candidate, replace published snapshots, enable synthetic forms, or approve a release. A real production adapter must additionally implement authorized operational content and action bindings and preserve the existing preview/publication security boundary. Never run a tenant-supplied archive or an unreviewed executable release.

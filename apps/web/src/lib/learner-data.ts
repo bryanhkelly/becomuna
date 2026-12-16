@@ -8,6 +8,8 @@ export type DashboardHighlight =
   paths['/api/v1/dashboard-highlights']['get']['responses'][200]['content']['application/json']['items'][number];
 export type LearningClass =
   paths['/api/v1/learning-classes']['get']['responses'][200]['content']['application/json']['items'][number];
+export type PersonalClassPlacement =
+  paths['/api/v1/me/participation']['get']['responses'][200]['content']['application/json']['items'][number];
 export type DeploymentSummary =
   paths['/api/v1/deployments']['get']['responses'][200]['content']['application/json']['items'][number];
 export type DeploymentDetail =
@@ -79,6 +81,26 @@ export async function collectLearningClasses(
           header: apiHeaders(context.api),
           query: { limit: 50, ...(cursor ? { cursor } : {}) },
         },
+      });
+      return unwrap(response);
+    },
+    { maxPages: 4, ...(signal ? { signal } : {}) },
+  );
+  return { items: result.items, complete: result.complete };
+}
+
+/** Personal history is self-authorized by the API, not a tenant directory.
+ * Callers must keep its rows separate from scoped institutional resources.
+ */
+export async function collectPersonalClassPlacements(
+  context: ReadContext,
+  signal?: AbortSignal,
+): Promise<Collection<PersonalClassPlacement>> {
+  const result = await iterateCollection<PersonalClassPlacement>(
+    async (cursor) => {
+      const response = await context.client.GET('/api/v1/me/participation', {
+        ...(signal ? { signal } : {}),
+        params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
       });
       return unwrap(response);
     },

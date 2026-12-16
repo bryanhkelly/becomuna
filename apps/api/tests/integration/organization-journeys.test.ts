@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -4221,6 +4221,204 @@ void test(
         const outsider = read(`SELECT status FROM accounts
           WHERE id='10000003-0000-4000-8000-000000001010'`);
         assert.equal(outsider, 'pending');
+      });
+
+      await test('SHCU-01 blank institution establishment and scoped readback', async () => {
+        const organizationId = randomUUID();
+        const operationId = randomUUID();
+        const siteId = randomUUID();
+        const sitePath = { organizationId, siteId };
+        const headers = { 'X-Becomuna-Organization': organizationId };
+        await signIn('staff-a', IDS.harbor);
+        const body = {
+          id: organizationId,
+          name: 'Synthetic SHCU',
+          legalName: 'Synthetic SHCU',
+        };
+        const created = await client.POST('/api/v1/organizations', {
+          body,
+          headers: { 'Idempotency-Key': organizationId },
+        });
+        assert.equal(
+          created.response.status,
+          201,
+          JSON.stringify(created.error),
+        );
+        const replay = await client.POST('/api/v1/organizations', {
+          body,
+          headers: { 'Idempotency-Key': organizationId },
+        });
+        assert.equal(replay.response.status, 201);
+        assert.equal(
+          text(replay.data, 'entityRefId'),
+          text(created.data, 'entityRefId'),
+        );
+        const operation = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations',
+          {
+            params: { path: { organizationId } },
+            body: {
+              id: operationId,
+              name: 'Community education',
+              kind: 'community_learning',
+            },
+          },
+        );
+        assert.equal(
+          operation.response.status,
+          201,
+          JSON.stringify(operation.error),
+        );
+        const site = await client.POST(
+          '/api/v1/organizations/{organizationId}/sites',
+          {
+            params: { path: { organizationId } },
+            body: {
+              id: siteId,
+              operationId,
+              name: 'Synthetic SHCU Learning Center',
+              kind: 'physical',
+              timezone: 'America/Los_Angeles',
+            },
+          },
+        );
+        assert.equal(site.response.status, 201, JSON.stringify(site.error));
+        await signIn('staff-a', organizationId);
+        const readSite = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { params: { path: sitePath }, headers },
+        );
+        assert.equal(readSite.response.status, 200);
+        assert.equal(text(readSite.data, 'operationId'), operationId);
+        assert.equal(text(readSite.data, 'timezone'), 'America/Los_Angeles');
+        await signIn('outsider', IDS.fields);
+        const denied = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { params: { path: sitePath }, headers },
+        );
+        assert.equal(denied.response.status, 404);
+        await signIn('staff-a', organizationId);
+        const persisted = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { params: { path: sitePath }, headers },
+        );
+        assert.equal(persisted.response.status, 200);
+        assert.deepEqual(persisted.data, readSite.data);
+
+        // Provision real scoped grants in the institution created above.
+        const staff = [
+          { roleCode: 'teacher', givenName: 'SHCU teacher' },
+          { roleCode: 'registrar', givenName: 'SHCU registrar' },
+        ] as const;
+        const invited = [];
+        for (const member of staff) {
+          const assignmentId = randomUUID();
+          const personId = randomUUID();
+          const email = `shcu-${personId}@example.test`;
+          const subject = `shcu-${personId}`;
+          const invitation = await client.POST(
+            '/api/v1/organizations/{organizationId}/invitations',
+            {
+              params: { path: { organizationId } },
+              headers,
+              body: {
+                assignmentId,
+                personId,
+                accountId: randomUUID(),
+                grantId: randomUUID(),
+                contactId: randomUUID(),
+                givenName: member.givenName,
+                familyName: 'Synthetic',
+                email,
+                roleCode: member.roleCode,
+                scopeKind: 'operation',
+                scopeId: operationId,
+              },
+            },
+          );
+          assert.equal(invitation.response.status, 201);
+          assert.equal(text(invitation.data, 'state'), 'pending');
+          const binding = await provisionIdentity({
+            organizationId,
+            personId,
+            identityId: randomUUID(),
+            subject,
+            email,
+          });
+          assert.equal(binding.response.status, 201);
+          const person = await signIn(subject);
+          assert.equal(person?.personId, personId);
+          const accepted = await client.POST(
+            '/api/v1/role-assignments/{assignmentId}/acceptance',
+            { params: { path: { assignmentId } } },
+          );
+          assert.equal(accepted.response.status, 200);
+          assert.equal(text(accepted.data, 'state'), 'active');
+          const session = await client.GET('/api/v1/auth/sessions/current', {
+            headers,
+          });
+          assert.equal(session.response.status, 200);
+          assert.equal(
+            text(session.data?.workspace, 'organizationId'),
+            organizationId,
+          );
+          invited.push({ ...member, personId, subject });
+          await signIn('staff-a', organizationId);
+        }
+        const directory = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId } }, headers },
+        );
+        assert.equal(directory.response.status, 200);
+        for (const member of invited) {
+          assert.ok(
+            directory.data?.items.some(
+              (row) => text(row, 'personId') === member.personId,
+            ),
+          );
+        }
+        const teacher = invited.find((member) => member.roleCode === 'teacher');
+        assert.ok(teacher);
+        await signIn(teacher.subject, organizationId);
+        const deniedDirectory = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId } }, headers },
+        );
+        assert.equal(deniedDirectory.response.status, 404);
+
+        const registrar = invited.find(
+          (member) => member.roleCode === 'registrar',
+        );
+        assert.ok(registrar);
+        await signIn(registrar.subject, organizationId);
+        const offering = {
+          operationId,
+          programTitle: 'Synthetic SHCU digital skills',
+          offeringTitle: 'Four-session digital confidence workshop',
+          description: 'Noncredit community learning acceptance scenario.',
+          revision: 1,
+          creditEligible: false,
+          idempotencyKey: `shcu-publication-${organizationId}`,
+        };
+        const published = await client.POST('/api/v1/offerings/publications', {
+          body: offering,
+        });
+        assert.equal(published.response.status, 200);
+        assert.equal(published.data?.versionState, 'published');
+        assert.equal(published.data?.creditEligible, false);
+        const repeated = await client.POST('/api/v1/offerings/publications', {
+          body: offering,
+        });
+        assert.equal(repeated.response.status, 200);
+        assert.deepEqual(repeated.data, published.data);
+        await signIn('outsider', IDS.fields);
+        const crossTenant = await client.POST(
+          '/api/v1/offerings/publications',
+          {
+            body: { ...offering, idempotencyKey: randomUUID() },
+          },
+        );
+        assert.equal(crossTenant.response.status, 404);
       });
     } finally {
       await app.close();

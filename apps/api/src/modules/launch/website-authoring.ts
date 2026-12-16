@@ -149,6 +149,37 @@ export function assertWebsiteBrandReady(
   }
 }
 
+function readWebsiteAuthoring(
+  values: Readonly<Record<string, unknown>>,
+  websiteId: string,
+) {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(websiteId)) {
+    throw new ApiError(400, 'invalid_request', 'Website reference is invalid.');
+  }
+  const name = bounded(values['identity'], 160, 'Institution name');
+  const headline = bounded(values['headline'], 200, 'Headline');
+  const summary = bounded(values['summary'], 5000, 'Introduction');
+  const about = bounded(values['about'], 5000, 'About');
+  const audience = bounded(values['audience'], 5000, 'Audience');
+  const contact = bounded(values['contact'], 5000, 'Public contact');
+  const programText = values['programs'];
+  if (typeof programText !== 'string') {
+    throw new ApiError(400, 'invalid_request', 'Invalid program list.');
+  }
+  const programs = programText
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (programs.length > 30 || new Set(programs).size !== programs.length) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Enter up to 30 unique planned program names.',
+    );
+  }
+  return { name, headline, summary, about, audience, contact, programs };
+}
+
 export function buildVersionedWebsite(
   values: Readonly<Record<string, unknown>>,
   contract: Record<string, unknown>,
@@ -177,30 +208,8 @@ export function buildVersionedWebsite(
       'Template does not support a home page.',
     );
   }
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(websiteId)) {
-    throw new ApiError(400, 'invalid_request', 'Website reference is invalid.');
-  }
-  const name = bounded(values['identity'], 160, 'Institution name');
-  const headline = bounded(values['headline'], 200, 'Headline');
-  const summary = bounded(values['summary'], 5000, 'Introduction');
-  const about = bounded(values['about'], 5000, 'About');
-  const audience = bounded(values['audience'], 5000, 'Audience');
-  const contact = bounded(values['contact'], 5000, 'Public contact');
-  const programText = values['programs'];
-  if (typeof programText !== 'string') {
-    throw new ApiError(400, 'invalid_request', 'Invalid program list.');
-  }
-  const programs = programText
-    .split('\n')
-    .map((item) => item.trim())
-    .filter(Boolean);
-  if (programs.length > 30 || new Set(programs).size !== programs.length) {
-    throw new ApiError(
-      400,
-      'invalid_request',
-      'Enter up to 30 unique planned program names.',
-    );
-  }
+  const { name, headline, summary, about, audience, contact, programs } =
+    readWebsiteAuthoring(values, websiteId);
   if (programs.length && !patterns.includes('collection')) {
     throw new ApiError(
       422,
@@ -295,6 +304,126 @@ export function compileWebsiteRevisionFromBrief(
     authoring.summary = authoring.about.slice(0, 500);
   }
   return buildVersionedWebsite(authoring, contract, websiteId);
+}
+
+/**
+ * Candidate projection for the Website Templates reference contract. It is
+ * not an installation, publishing, or compatibility decision. The caller
+ * must obtain patterns from a verified executable bundle, never tenant JSON.
+ * Existing v1 revisions retain their exact compiler and renderer.
+ */
+export function compileReferenceWebsiteCandidate(
+  workstream: WorkstreamKey,
+  fields: Record<string, BriefField>,
+  decidedPaths: readonly string[],
+  patterns: Readonly<Record<string, unknown>>,
+  websiteId: string,
+  brandValues: Readonly<Record<string, unknown>>,
+) {
+  if (workstream !== 'website_brand') {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Only the website & brand brief can compile a website revision.',
+    );
+  }
+  assertWebsiteBrandReady(fields, decidedPaths);
+  const authoring = mapWebsiteBrandBriefToAuthoring(fields);
+  if (!authoring.summary.trim()) {
+    authoring.summary = authoring.about.slice(0, 500);
+  }
+  const { name, headline, summary, about, audience, contact, programs } =
+    readWebsiteAuthoring(authoring, websiteId);
+  const brand = buildVersionedBrand(brandValues);
+  const id = 'site-' + websiteId.toLowerCase();
+  const required = ['home', 'editorial'];
+  if (programs.length) required.push('collection');
+  for (const intent of required) {
+    const composition = patterns[intent];
+    if (
+      !Object.hasOwn(patterns, intent) ||
+      typeof composition !== 'string' ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(composition)
+    ) {
+      throw new ApiError(
+        422,
+        'invalid_precondition',
+        'Reference template lacks composition for ' + intent + '.',
+      );
+    }
+  }
+  // Editorial pages preserve the confirmed text. Do not use the reference
+  // contact/form components: they still contain synthetic contact details.
+  const items = [
+    { id: 'intro', kind: 'article', title: headline, summary },
+    {
+      id: 'about',
+      kind: 'article',
+      title: 'About',
+      summary: about,
+      body: [about, audience],
+    },
+    {
+      id: 'contact',
+      kind: 'article',
+      title: 'Contact',
+      summary: contact,
+      body: [contact],
+    },
+    ...programs.map((title, index) => ({
+      id: 'program-' + (index + 1),
+      kind: 'program',
+      title: bounded(title, 200, 'Program name'),
+      summary: 'Details to be confirmed.',
+    })),
+  ];
+  const pages = [
+    {
+      id: 'home',
+      intent: 'home',
+      title: headline,
+      items: ['intro'],
+    },
+    {
+      id: 'about',
+      intent: 'editorial',
+      title: 'About',
+      items: ['about'],
+    },
+    {
+      id: 'contact',
+      intent: 'editorial',
+      title: 'Contact',
+      items: ['contact'],
+    },
+  ];
+  if (programs.length) {
+    pages.splice(2, 0, {
+      id: 'programs',
+      intent: 'collection',
+      title: 'Planned programs',
+      items: programs.map((_, index) => 'program-' + (index + 1)),
+    });
+  }
+  return {
+    website: {
+      format: 'website-templates-website/v1',
+      id,
+      version: '1.0.0',
+      name,
+      notice: 'Program details and availability must be confirmed.',
+      items,
+      pages,
+      nav: pages.map((page) => ({ id: page.id })),
+    },
+    brand: {
+      format: 'website-templates-brand/v1',
+      id: id + '-brand',
+      version: '1.0.0',
+      typography: brand.font === 'serif' ? 'formal-serif' : 'neutral-sans',
+      colors: { ink: brand.ink, canvas: brand.surface, accent: brand.primary },
+    },
+  };
 }
 
 /** Exported for contract tests; not a second brief model. */
