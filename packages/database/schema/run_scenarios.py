@@ -41,6 +41,7 @@ SCENARIOS = [
     ROOT / "schema" / "candidates" / "student-safeguarding-readiness-scenario.sql",
     ROOT / "schema" / "candidates" / "student-support-lifecycle-scenario.sql",
     ROOT / "schema" / "scenarios" / "friendly_site_identity.sql",
+    ROOT / "schema" / "candidates" / "site-profile-settings-scenario.sql",
     ROOT / "schema" / "scenarios" / "managed_go_links.sql",
     ROOT / "schema" / "candidates" / "public-website-class-actions-scenario.sql",
     ROOT / "schema" / "scenarios" / "instruction_participant_scope.sql",
