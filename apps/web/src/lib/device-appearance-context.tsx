@@ -40,11 +40,11 @@ function AppearanceScope({
   useLayoutEffect(() => {
     // These are the documented Brentwood root controls, not style overrides.
     const root = document.documentElement;
-    root.dataset.theme = appearance.theme;
-    root.dataset.density = appearance.density;
+    root.dataset['theme'] = appearance.theme;
+    root.dataset['density'] = appearance.density;
     return () => {
-      delete root.dataset.theme;
-      delete root.dataset.density;
+      delete root.dataset['theme'];
+      delete root.dataset['density'];
     };
   }, [appearance]);
 
