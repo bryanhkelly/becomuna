@@ -24,8 +24,7 @@ async function fixture(run) {
       version: 'reference-1.1.0',
       renderer: { module: 'reference/render.mjs', version: '1.6.0' },
     }),
-    'reference/links.mjs':
-      "export const staticPageFile = id => id + '.html';",
+    'reference/links.mjs': "export const staticPageFile = id => id + '.html';",
     'reference/registry.mjs': `export const loadReferenceRegistry = () => ({
       listPacks: () => [{id: 'pack-a'}, {id: 'pack-b'}],
       getWebsite: () => ({id: 'shcu-demo', pages: [{id: 'home'}]}),
