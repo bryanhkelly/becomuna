@@ -57,6 +57,7 @@ import {
   InstitutionalPeoplePage,
   InstitutionalRelationshipsPage,
   InstitutionalSettingsPage,
+  SiteSettingsPage,
   InstitutionalTagsPage,
   MyLearningPage,
   ClassroomConnectPage,
@@ -338,6 +339,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   {
     path: '/organizations/:organizationId/operations/:operationId/sites/:siteId/website',
     element: <WebsiteBrandPage />,
+  },
+  {
+    path: '/organizations/:organizationId/sites/:siteId/settings',
+    element: <SiteSettingsPage />,
   },
   {
     path: '/organizations/:organizationId/sites/:siteId/launch',

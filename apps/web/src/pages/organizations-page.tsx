@@ -24,7 +24,8 @@ type Organization = {
 };
 
 export function OrganizationsPage() {
-  const { client, session, headers, scopeKey } = useScopedSdk();
+  const { client, session, headers, scopeKey, selectOrganization } =
+    useScopedSdk();
   const [params, setParams] = useSearchParams();
   const cursor = params.get('cursor');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -35,6 +36,8 @@ export function OrganizationsPage() {
   const [commandError, setCommandError] = useState<string>();
   const canManage =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
+  const canEstablish =
+    session?.workspace.capabilities.includes('establish_organization') ?? false;
   const page = useSdkQuery(
     `${scopeKey}:organizations:${cursor || 'first'}`,
     async (signal) => {
@@ -70,7 +73,7 @@ export function OrganizationsPage() {
   }
 
   async function createOrganization() {
-    if (!name.trim() || pending) return;
+    if (!canEstablish || !name.trim() || pending) return;
     setPending(true);
     setCommandError(undefined);
     try {
@@ -82,8 +85,18 @@ export function OrganizationsPage() {
         },
       });
       const created = unwrap(response);
-      await page.refetch();
+      // Creation is already accepted. A workspace-switch error must not
+      // turn the accepted command into a failed creation or duplicate retry.
+      try {
+        await selectOrganization(created.id);
+      } catch {
+        // The organization detail remains a canonical, independently scoped
+        // read. The user can retry the workspace switch from the shell.
+      }
       setDialogOpen(false);
+      setName('');
+      setLegalName('');
+      setIntentId(crypto.randomUUID());
       await navigate(`/organizations/${created.id}`);
     } catch (error) {
       setCommandError(
@@ -98,7 +111,7 @@ export function OrganizationsPage() {
     }
   }
 
-  if (!canManage) {
+  if (!canManage && !canEstablish) {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
         <PageHeader title="Organizations" />
@@ -116,9 +129,11 @@ export function OrganizationsPage() {
         title="Organizations"
         subtitle="Authorized organizations for the current workspace."
         actions={
-          <Button type="button" onClick={() => setDialogOpen(true)}>
-            Create organization
-          </Button>
+          canEstablish ? (
+            <Button type="button" onClick={() => setDialogOpen(true)}>
+              Create organization
+            </Button>
+          ) : undefined
         }
       />
       <DirectoryTable

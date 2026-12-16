@@ -65,6 +65,8 @@ void test('deep links and legacy redirects remain registered', () => {
     '/guardian/health',
     '/class/class-id',
     '/organizations/org/operations/op/sites/site/launches/launch',
+    '/organizations/org/sites/site/settings',
+    '/organizations/org/settings',
     '/organizations/org/billing/invoice',
     '/calendar/personal/event',
   ]) {
