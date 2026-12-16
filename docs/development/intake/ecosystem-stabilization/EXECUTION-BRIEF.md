@@ -1,6 +1,6 @@
 # Ecosystem stabilization — owner authorization 2026-12-15
 
-One accountable agent operates across bryanhkelly/becomuna, bryanhkelly/brentwood bryanhkelly/website-templates and bryanhkelly/shcu. Restore all main branches to green first, then advance synchronized integration slices. Authority covers corrective implementation across all four, shared changes, merge sequencing, recovery of existing work and candidate packaging. Existing domain owners retain their assignments; coordinate a temporary pause on overlapping/shared-main changes until green, allow independent local work. Record actual ownership at dispatch. No bypass of protections, self-approval, unapproved artifact promotion, primary migration or production deployment.
+One accountable agent operates across bryanhkelly/becomuna, bryanhkelly/brentwood, bryanhkelly/website-templates and bryanhkelly/shcu. Restore all main branches to green first, then advance synchronized integration slices. Authority covers corrective implementation across all four, shared changes, merge sequencing, recovery of existing work and candidate packaging. Existing domain owners retain their assignments; coordinate a temporary pause on overlapping/shared-main changes until green, allow independent local work. Record actual ownership at dispatch. No bypass of protections, self-approval, unapproved artifact promotion, primary migration or production deployment.
 
 ## 1. Baseline and coordination
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
+import { URL } from 'node:url';
 import { createBecomunaClient } from '../packages/sdk/dist/index.js';
 
 const [apiOrigin, hostname, expectedWebsiteId] = process.argv.slice(2);
@@ -25,9 +26,11 @@ assert.ok(
 assert.ok(
   hostname.length <= 253 &&
     hostname.includes('.') &&
-    hostname.split('.').every((label) =>
-      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
-    ),
+    hostname
+      .split('.')
+      .every((label) =>
+        /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+      ),
   'Pass the exact public hostname, not a URL.',
 );
 assert.match(
@@ -38,12 +41,12 @@ assert.match(
 
 const client = createBecomunaClient(origin.origin);
 const readiness = await client.GET('/api/v1/health/ready', {
-  signal: AbortSignal.timeout(15_000),
+  signal: globalThis.AbortSignal.timeout(15_000),
 });
 assert.equal(readiness.response.status, 200, 'API is not ready.');
 const publication = await client.GET('/api/v1/public/websites/{hostname}', {
   params: { path: { hostname } },
-  signal: AbortSignal.timeout(15_000),
+  signal: globalThis.AbortSignal.timeout(15_000),
   cache: 'no-store',
 });
 assert.equal(
@@ -59,8 +62,14 @@ assert.ok(
   Number.isSafeInteger(data.revision) && data.revision > 0,
   'Missing valid publication revision.',
 );
-assert.ok(Number.isFinite(Date.parse(data.publishedAt)), 'Invalid publication date.');
-assert.ok(data.templateContract && data.brandTokens && data.content, 'Missing publication content.');
+assert.ok(
+  Number.isFinite(Date.parse(data.publishedAt)),
+  'Invalid publication date.',
+);
+assert.ok(
+  data.templateContract && data.brandTokens && data.content,
+  'Missing publication content.',
+);
 process.stdout.write(
   JSON.stringify(
     {
