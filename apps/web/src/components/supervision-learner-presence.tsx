@@ -6,6 +6,7 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
+import { iterateCollection } from '@becomuna/sdk';
 import { useRef } from 'react';
 import { requestId, unwrap } from '../lib/api.js';
 import { MutationNotice } from './mutation-notice.js';
@@ -17,48 +18,36 @@ import { formatDateTime as dateTime } from '../lib/format.js';
 type RosterItem =
   paths['/api/v1/supervision-blocks/{blockId}/presence/roster']['get']['responses'][200]['content']['application/json']['items'][number];
 
-const ROSTER_PAGE_BOUND = 10;
-
 export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const mutation = useSdkMutation<string>();
   const busy = useRef(false);
   const pendingArrivals = useRef(new Map<string, string>());
 
-  // Bounded paging: a supervised room is small, but the UI must say so
-  // rather than silently truncate if the bound is ever reached.
   const roster = useSdkQuery(
     `${scopeKey}:supervision-block-roster:${blockId}`,
-    async (signal) => {
-      const items: RosterItem[] = [];
-      let cursor: string | undefined;
-      for (let page = 0; page < ROSTER_PAGE_BOUND; page += 1) {
-        const result = unwrap(
-          await client.GET(
-            '/api/v1/supervision-blocks/{blockId}/presence/roster',
-            {
-              headers,
-              signal,
-              params: {
-                path: { blockId },
-                query: { limit: 100, ...(cursor ? { cursor } : {}) },
+    async (signal) =>
+      iterateCollection<RosterItem>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/supervision-blocks/{blockId}/presence/roster',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { blockId },
+                  query: { limit: 100, ...(cursor ? { cursor } : {}) },
+                },
               },
-            },
+            ),
           ),
-        );
-        items.push(...result.items);
-        cursor = result.nextCursor ?? undefined;
-        if (!cursor) return { items, complete: true };
-      }
-      return { items, complete: false };
-    },
+        { signal, maxPages: 20 },
+      ),
   );
 
   async function recordPresence(item: RosterItem, depart: boolean) {
     if (busy.current) return;
-    // Check-out names the open presence; check-in reuses one pending
-    // identifier per learner so a retry after a lost response replays the
-    // same command instead of creating a competing arrival.
     const presenceId = depart
       ? item.presenceId
       : (pendingArrivals.current.get(item.enrollmentId) ?? requestId());
@@ -94,8 +83,9 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
     <div className="page-stack">
       <Notice tone="info">
         Learner room presence is separate from staff duty check-in, session
-        attendance, and authorized pickup. The roster lists session participants
-        on the same room reservation who may receive room check-in.
+        attendance, and authorized pickup. The roster lists active Class
+        enrollees on the same room reservation who may receive room check-in,
+        including before the facilitated run opens.
       </Notice>
       <QueryState
         loading={roster.loading ? 'Loading learner room roster.' : undefined}
@@ -105,7 +95,7 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
         empty={
           <EmptyState
             title="No eligible learners"
-            description="Confirm the supervised session shares this room event and learners are enrolled with room presence authority."
+            description="Confirm the supervised session shares this room event and learners are actively enrolled with room presence authority."
           />
         }
       >

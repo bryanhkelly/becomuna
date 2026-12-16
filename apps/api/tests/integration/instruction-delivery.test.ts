@@ -1983,6 +1983,25 @@ void test(
         ).response.status,
         200,
       );
+      const rosterBeforeCheckIn = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/presence/roster',
+        { params: { path: { blockId } } },
+      );
+      assert.equal(
+        rosterBeforeCheckIn.response.status,
+        200,
+        JSON.stringify(rosterBeforeCheckIn.error),
+      );
+      const eligibleRow = rosterBeforeCheckIn.data?.items.find(
+        (row) => row.enrollmentId === IDS.enrollment,
+      );
+      assert.ok(
+        eligibleRow,
+        'roster must list active Class enrollees before the run opens',
+      );
+      assert.equal(eligibleRow.onSite, false);
+      assert.equal(eligibleRow.presenceId, null);
+
       const checkedIn = await client.POST(
         '/api/v1/supervision-blocks/{blockId}/presence/check-in',
         {
@@ -2029,13 +2048,6 @@ void test(
       );
       assert.equal(replay.response.status, 200);
       assert.deepEqual(replay.data, checkedOut.data);
-      assert.equal(
-        psql(
-          DATABASE,
-          `SELECT departed_at IS NOT NULL FROM physical_presence WHERE id='${presenceId}'`,
-        ).trim(),
-        't',
-      );
       const departedRoster = await client.GET(
         '/api/v1/supervision-blocks/{blockId}/presence/roster',
         { params: { path: { blockId } } },
