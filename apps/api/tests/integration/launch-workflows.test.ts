@@ -2025,6 +2025,46 @@ void test(
         },
       );
       assert.equal(openRegistration.response.status, 200);
+      const managedClassLink = await client.POST(
+        '/api/v1/organizations/{organizationId}/go-links',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            code: 'harbor-first-class',
+            title: 'Harbor writing studio',
+            classId: IDS.class,
+            siteId: null,
+            startsAt: new Date(Date.now() - 60_000).toISOString(),
+            expiresAt: null,
+            idempotencyKey: 'ws06-first-class-link',
+          },
+        },
+      );
+      assert.equal(managedClassLink.response.status, 200);
+      const publicClient = createBecomunaClient(
+        `http://127.0.0.1:${bound.port}`,
+      );
+      const publicClass = await publicClient.GET(
+        '/api/v1/go/{code}/destination',
+        {
+          params: { path: { code: 'harbor-first-class' } },
+          cache: 'no-store',
+        },
+      );
+      assert.equal(publicClass.response.status, 200);
+      assert.equal(publicClass.data?.kind, 'class');
+      const linkedClassId = publicClass.data?.classId;
+      assert.equal(linkedClassId, IDS.class);
+      assert.ok(linkedClassId);
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM class_enrollments
+           WHERE person_id='${IDS.outsider}' AND class_id='${IDS.class}'`,
+        ),
+        '0',
+        'Opening the public link does not enroll a visitor',
+      );
       await signIn('outsider');
       const learnerApplication = await client.POST('/api/v1/applications', {
         body: {
@@ -2056,13 +2096,91 @@ void test(
       const firstEnrollment = await client.POST('/api/v1/class-enrollments', {
         body: {
           personId: IDS.outsider,
-          classId: IDS.class,
+          classId: linkedClassId,
           creditMode: 'noncredit',
           admissionOfferId: text(learnerDecision.data, 'offerId'),
           idempotencyKey: 'ws06-first-learner-enrollment',
         },
       });
       assert.equal(firstEnrollment.response.status, 200);
+      const enrollmentId = text(firstEnrollment.data, 'classEnrollmentId');
+      const participation = await client.GET('/api/v1/me/participation');
+      assert.equal(participation.response.status, 200);
+      assert.ok(
+        participation.data?.items.some(
+          (item) =>
+            item.id === enrollmentId &&
+            item.classId === linkedClassId &&
+            item.state === 'active' &&
+            item.creditMode === 'noncredit',
+        ),
+      );
+      const learningClasses = await client.GET('/api/v1/learning-classes');
+      assert.equal(learningClasses.response.status, 200);
+      assert.ok(
+        learningClasses.data?.items.some((item) => item.id === linkedClassId),
+      );
+      const publicRoster = await publicClient.GET(
+        '/api/v1/classes/{classId}/roster',
+        { params: { path: { classId: linkedClassId } } },
+      );
+      assert.equal(publicRoster.response.status, 401);
+      await signIn('teacher-a');
+      const restrictedRoster = await client.GET(
+        '/api/v1/classes/{classId}/roster',
+        {
+          params: { path: { classId: linkedClassId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(restrictedRoster.response.status, 200);
+      assert.ok(
+        !restrictedRoster.data?.items.some((item) => item.id === enrollmentId),
+        'Enrollment alone does not grant access to a learner record.',
+      );
+
+      // Synthetic explicit learner consent and scoped teacher grant. The
+      // disposable fixture mirrors api_foundation_seed.sql; no production
+      // permission is inferred from enrollment or class assignment.
+      psql(
+        DATABASE,
+        `INSERT INTO consents (
+           id,subject_id,actor_id,purpose,policy_revision,decision,
+           recorded_at,is_current,consent_scope_id
+         ) VALUES (
+           'f5000000-0000-4000-8000-0000000000a1','${IDS.outsider}',
+           '${IDS.outsider}','instruction','2026-01','granted',now(),true,
+           'f1000000-0000-4000-8000-000000000083'
+         );
+         INSERT INTO individual_access_grants (
+           id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,
+           granted_by,purpose,basis,consent_id,valid_from,valid_to
+         ) VALUES (
+           'f5000000-0000-4000-8000-0000000000a2','${IDS.outsider}',
+           '${IDS.teacher}','f1000000-0000-4000-8000-000000000070',
+           'f1000000-0000-4000-8000-000000000080',
+           (SELECT id FROM permissions WHERE code='read_learner'),
+           '${IDS.outsider}','instruction','consent',
+           'f5000000-0000-4000-8000-0000000000a1',now(),now()+interval '1 day'
+         );`,
+      );
+      const instructorRoster = await client.GET(
+        '/api/v1/classes/{classId}/roster',
+        {
+          params: { path: { classId: linkedClassId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(instructorRoster.response.status, 200);
+      assert.ok(
+        instructorRoster.data?.items.some(
+          (item) =>
+            item.id === enrollmentId &&
+            item.personId === IDS.outsider &&
+            item.state === 'active' &&
+            item.creditMode === 'noncredit',
+        ),
+      );
       await signIn('staff-a');
       assert.equal(
         scalar(
