@@ -29,6 +29,55 @@ CREATE TRIGGER curriculum_plan_scaffold_release_guard
 BEFORE UPDATE OF state ON public.course_versions
 FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_curriculum_plan_scaffold_release();
 
+-- Lock the exact owned upload, asset and grant records before accepting the
+-- native mutation. Metadata is not a substitute for service-side byte checks.
+CREATE FUNCTION becomuna_auth.require_curriculum_managed_assets_candidate(
+  p_publisher uuid,p_assets jsonb
+) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+BEGIN
+  IF p_publisher IS NULL OR jsonb_typeof(p_assets) IS DISTINCT FROM 'array'
+    OR jsonb_array_length(p_assets) NOT BETWEEN 1 AND 22 THEN
+    RAISE EXCEPTION 'invalid managed content inventory' USING ERRCODE='check_violation';
+  END IF;
+  -- Deterministic lock order across an entire batch, not caller item order.
+  PERFORM 1 FROM assets a WHERE a.owner_id=p_publisher AND a.id IN (
+    SELECT (e->>'assetId')::uuid FROM jsonb_array_elements(p_assets) e)
+    ORDER BY a.id FOR SHARE;
+  PERFORM 1 FROM file_upload_intents f WHERE f.organization_id=p_publisher AND f.id IN (
+    SELECT (e->>'assetId')::uuid FROM jsonb_array_elements(p_assets) e)
+    ORDER BY f.id FOR SHARE;
+  PERFORM 1 FROM asset_rights_grants g WHERE g.grantee_id=p_publisher AND g.id IN (
+    SELECT (e->>'rightsGrantId')::uuid FROM jsonb_array_elements(p_assets) e)
+    ORDER BY g.id FOR SHARE;
+  IF EXISTS(
+    SELECT 1 FROM jsonb_array_elements(p_assets) e
+    WHERE becomuna_auth.knowledge_source_rights_valid(
+      p_publisher,(e->>'assetId')::uuid,e->>'digest',(e->>'rightsGrantId')::uuid
+    ) IS DISTINCT FROM true
+    OR NOT EXISTS(
+      SELECT 1 FROM file_upload_intents f JOIN assets a ON a.id=f.activated_asset_id
+      WHERE f.id=(e->>'assetId')::uuid AND f.activated_asset_id=f.id
+        AND f.organization_id=p_publisher AND f.state='verified'
+        AND f.sha256=e->>'digest' AND f.content_type=a.mime_type
+        AND f.recipient_id IS NULL AND f.assignment_revision_id IS NULL
+        AND (e->>'operationId' IS NULL OR f.operation_id=(e->>'operationId')::uuid)
+    )
+  ) THEN
+    RAISE EXCEPTION 'managed content or instruction rights unavailable'
+      USING ERRCODE='insufficient_privilege';
+  END IF;
+END $fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_managed_assets_candidate(uuid,jsonb)
+  FROM PUBLIC,becomuna_app;
+DO $acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_managed_assets_candidate(uuid,jsonb)
+      FROM becomuna_api_runtime;
+  END IF;
+END $acl$;
+
 CREATE FUNCTION becomuna_auth.scaffold_curriculum_plan_candidate(
   p_session uuid,p_digest text,p_operation uuid,p_import uuid,
   p_source_asset uuid,p_source_digest text,p_rights_grant uuid,
@@ -65,6 +114,10 @@ BEGIN
       AND a.mime_type='application/json') THEN
     RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
   END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(publisher);
+  PERFORM becomuna_auth.require_curriculum_managed_assets_candidate(publisher,
+    jsonb_build_array(jsonb_build_object('assetId',p_source_asset,'digest',p_source_digest,
+      'rightsGrantId',p_rights_grant,'operationId',p_operation)));
   IF p_import IS NULL OR p_source_digest IS NULL
     OR p_source_digest !~ '^[a-f0-9]{64}$'
     OR p_plan IS NULL OR p_compiled IS NULL

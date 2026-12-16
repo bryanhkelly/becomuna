@@ -61,7 +61,7 @@ BEGIN
     OR jsonb_typeof(p_batch->'assets') IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'batch does not match imported plan' USING ERRCODE='check_violation';
   END IF;
-  IF jsonb_array_length(p_batch->'assets') NOT BETWEEN 1 AND 1000
+  IF jsonb_array_length(p_batch->'assets') NOT BETWEEN 1 AND 20
     OR (SELECT count(DISTINCT e->>'assetKey') FROM jsonb_array_elements(p_batch->'assets') e)
        <>jsonb_array_length(p_batch->'assets') THEN
     RAISE EXCEPTION 'invalid or duplicate batch entries' USING ERRCODE='check_violation';
@@ -81,6 +81,19 @@ BEGIN
     OR prior.digest IS DISTINCT FROM p_batch_source_digest
     OR prior.report IS DISTINCT FROM receipt) THEN
     RAISE EXCEPTION 'content batch conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_managed_assets_candidate(publisher,
+    jsonb_build_array(
+      jsonb_build_object('assetId',plan_row.source_asset_id,'digest',plan_row.digest,
+        'rightsGrantId',plan_row.report->>'sourceRightsGrantId'),
+      jsonb_build_object('assetId',p_batch_asset,'digest',p_batch_source_digest,
+        'rightsGrantId',p_batch_grant,'operationId',p_operation)
+    ) || (SELECT jsonb_agg(e||jsonb_build_object('operationId',p_operation))
+      FROM jsonb_array_elements(p_batch->'assets') e));
+  IF (SELECT sum(f.byte_size::bigint)
+    FROM jsonb_array_elements(p_batch->'assets') e
+    JOIN file_upload_intents f ON f.id=(e->>'assetId')::uuid)>209715200 THEN
+    RAISE EXCEPTION 'content verification byte budget exceeded' USING ERRCODE='check_violation';
   END IF;
   -- Preflight every item before any native links are created, including replays.
   FOR item IN SELECT value FROM jsonb_array_elements(p_batch->'assets') LOOP
