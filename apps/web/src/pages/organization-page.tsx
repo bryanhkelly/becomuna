@@ -105,22 +105,19 @@ export function OrganizationPage() {
       {
         id: 'name',
         title: 'Site',
-        render: (item) =>
-          canManage ? (
-            <Link
-              to={`/organizations/${organizationId}/sites/${item.id}/launch`}
-            >
-              {item.name}
-            </Link>
-          ) : (
-            item.name
-          ),
+        render: (item) => (
+          <Link
+            to={`/organizations/${organizationId}/sites/${item.id}/settings`}
+          >
+            {item.name}
+          </Link>
+        ),
       },
       { id: 'kind', title: 'Kind', render: (item) => item.kind },
       { id: 'timezone', title: 'Timezone', render: (item) => item.timezone },
       { id: 'status', title: 'Status', render: (item) => item.status },
     ],
-    [canManage, organizationId],
+    [organizationId],
   );
 
   return (
