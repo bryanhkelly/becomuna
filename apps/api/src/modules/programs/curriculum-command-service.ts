@@ -4,6 +4,8 @@ import { withCommandAttributionBoundary } from '../../foundation/context.js';
 import { requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { previewCurriculumImport } from './curriculum-import-preview.js';
+import { validateCurriculumPlan } from './curriculum-plan.js';
+import { projectCurriculumReadiness } from './curriculum-readiness.js';
 import {
   type CurriculumContentVerifier,
   prepareManagedCurriculumScaffold,
@@ -28,6 +30,21 @@ const writeReceipt = z.object({
   releaseBlocked: z.literal(true),
   linkedCount: z.number().int().nonnegative().optional(),
 });
+const inventoryItem = z.strictObject({
+  assetKey: z.string(),
+  kind: z.string(),
+  assetId: z.uuid().nullable(),
+  digest: digest.nullable(),
+  batchImportId: z.uuid().nullable(),
+  receiptPresent: z.boolean(),
+  managedActivationVerified: z.boolean(),
+  rightsCurrent: z.boolean(),
+  expectedPlacements: z.number().int().nonnegative(),
+  linkedPlacements: z.number().int().nonnegative(),
+  nativePlacementComplete: z.boolean(),
+  bytesReverified: z.literal(false),
+  editorialApproved: z.literal(false),
+});
 const planReceipt = z.object({
   importId: z.uuid(),
   publisherId: z.uuid(),
@@ -36,7 +53,7 @@ const planReceipt = z.object({
   planDigest: digest,
   plan: z.unknown(),
   sourceRightsCurrent: z.boolean(),
-  inventory: z.array(z.unknown()).max(10000),
+  inventory: z.array(inventoryItem).max(10000),
   publicationAuthorized: z.literal(false),
   releaseBlocked: z.literal(true),
 });
@@ -52,7 +69,62 @@ export function parseNativeCurriculumPlan(input: unknown, importId: string) {
   ) {
     throw new Error('Native curriculum lineage mismatch');
   }
-  return receipt;
+  const plan = validateCurriculumPlan(receipt.plan);
+  const requirements = new Map(plan.assets.map((asset) => [asset.key, asset]));
+  const seen = new Set<string>();
+  for (const item of receipt.inventory) {
+    const requirement = requirements.get(item.assetKey);
+    if (
+      !requirement ||
+      requirement.kind !== item.kind ||
+      seen.has(item.assetKey) ||
+      item.linkedPlacements > item.expectedPlacements ||
+      item.nativePlacementComplete !==
+        (item.expectedPlacements > 0 &&
+          item.linkedPlacements === item.expectedPlacements) ||
+      (item.receiptPresent
+        ? !item.assetId || !item.digest || !item.batchImportId
+        : item.assetId !== null ||
+          item.digest !== null ||
+          item.batchImportId !== null ||
+          item.managedActivationVerified ||
+          item.rightsCurrent ||
+          item.linkedPlacements !== 0)
+    ) {
+      throw new Error('Native curriculum inventory mismatch');
+    }
+    seen.add(item.assetKey);
+  }
+  if (seen.size !== requirements.size) {
+    throw new Error('Native curriculum inventory incomplete');
+  }
+  return { ...receipt, plan };
+}
+
+/** Derived display readiness, never a release gate. */
+export function projectNativeCurriculumReadiness(
+  input: unknown,
+  importId: string,
+) {
+  const receipt = parseNativeCurriculumPlan(input, importId);
+  return projectCurriculumReadiness(receipt.plan, {
+    planDigest: receipt.planDigest,
+    items: receipt.inventory.flatMap((item) =>
+      item.assetId && item.digest
+        ? [
+            {
+              assetKey: item.assetKey,
+              assetId: item.assetId,
+              digest: item.digest,
+              bytesVerified: item.bytesReverified,
+              rightsCurrent: receipt.sourceRightsCurrent && item.rightsCurrent,
+              editorialApproved: item.editorialApproved,
+              nativePlacementComplete: item.nativePlacementComplete,
+            },
+          ]
+        : [],
+    ),
+  });
 }
 
 /**
@@ -86,6 +158,13 @@ export function createCurriculumCommandService(
 
   return {
     read,
+    async readiness(credential: string, input: unknown) {
+      const receipt = await read(credential, input);
+      return {
+        receipt,
+        readiness: projectNativeCurriculumReadiness(receipt, receipt.importId),
+      };
+    },
     async scaffold(credential: string, input: unknown) {
       const body = request.parse(input);
       const prepared = await prepareManagedCurriculumScaffold(
