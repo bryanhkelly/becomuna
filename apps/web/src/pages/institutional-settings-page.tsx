@@ -107,6 +107,14 @@ export function InstitutionalSettingsPage() {
           </Link>
         </Button>
       </Panel>
+      <Panel
+        title="Personal preferences"
+        description="Your personal preferences do not change institutional policy."
+      >
+        <Button asChild variant="ghost">
+          <Link to="/me/settings">Personal settings</Link>
+        </Button>
+      </Panel>
     </PageFrame>
   );
 }
