@@ -4,6 +4,7 @@ import {
   Notice,
   Panel,
   QueryState,
+  RecordFacts,
   Stack,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
@@ -12,6 +13,13 @@ import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
 import { useSdkQuery, type QueryResult } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import {
+  curriculumPurchaseFacts,
+  submitMarketplacePurchase,
+  type MarketplaceListing,
+  type MarketplaceOrder,
+} from '../lib/curriculum-marketplace-purchase.js';
 
 type MarketplacePage =
   paths['/api/v1/organizations/{organizationId}/curriculum-marketplace']['get']['responses'][200]['content']['application/json'];
@@ -66,12 +74,102 @@ function Directory<T extends { items: unknown[]; nextCursor: string | null }>({
   );
 }
 
+function MarketplacePurchase({
+  organizationId,
+  listing,
+}: {
+  organizationId: string;
+  listing: MarketplaceListing;
+}) {
+  const { client, organizationHeaders } = useScopedSdk();
+  const mutation = useSdkMutation<MarketplaceOrder>();
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <Stack>
+      {mutation.result ? (
+        <Notice tone="success" announcement="polite">
+          <strong>Purchase request recorded.</strong> Payment and fulfillment
+          are separate; this receipt does not establish access.
+          <RecordFacts
+            columns={1}
+            items={curriculumPurchaseFacts(mutation.result)}
+          />
+        </Notice>
+      ) : (
+        <>
+          {confirming ? (
+            <Notice tone="attention">
+              Request one organization-owned curriculum license at the listed
+              price. No payment is collected by this action.
+            </Notice>
+          ) : null}
+          {mutation.error != null ? (
+            <Notice tone="attention" announcement="assertive">
+              Purchase was not confirmed. Retry here using the same request
+              rather than starting a new purchase.
+              {mutation.error instanceof Error
+                ? ' ' + mutation.error.message
+                : ''}
+            </Notice>
+          ) : null}
+          <div className="action-row">
+            <Button
+              type="button"
+              disabled={mutation.pending}
+              loading={mutation.pending}
+              onClick={() => {
+                if (!confirming) {
+                  setConfirming(true);
+                  return;
+                }
+                void mutation.execute(
+                  (key) =>
+                    submitMarketplacePurchase(
+                      client,
+                      organizationHeaders,
+                      organizationId,
+                      listing,
+                      key,
+                    ),
+                  { intent: listing.listingId + ':' + listing.priceId },
+                );
+              }}
+            >
+              {mutation.pending
+                ? 'Submitting...'
+                : mutation.error != null
+                  ? 'Retry purchase request'
+                  : confirming
+                    ? 'Confirm purchase request'
+                    : 'Request purchase'}
+            </Button>
+            {confirming && mutation.error == null ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.pending}
+                onClick={() => setConfirming(false)}
+              >
+                Cancel
+              </Button>
+            ) : null}
+          </div>
+        </>
+      )}
+    </Stack>
+  );
+}
+
 export function CurriculumMarketplaceDirectory({
   organizationId,
 }: {
   organizationId: string;
 }) {
-  const { client, organizationHeaders, scopeKey } = useScopedSdk();
+  const { client, organizationHeaders, scopeKey, session } = useScopedSdk();
+  const canPurchase =
+    session?.workspace.organizationId === organizationId &&
+    session.workspace.capabilities.includes('write_finance');
   const [marketCursor, setMarketCursor] = useState<string>();
   const [libraryCursor, setLibraryCursor] = useState<string>();
   // This panel is mounted only on the explicit organization purchasing page.
@@ -146,6 +244,13 @@ export function CurriculumMarketplaceDirectory({
                 License end:{' '}
                 {formatDateTime(item.licenseValidTo, { empty: 'No fixed end' })}
               </p>
+              {canPurchase ? (
+                <MarketplacePurchase
+                  key={item.listingId + ':' + item.priceId}
+                  organizationId={organizationId}
+                  listing={item}
+                />
+              ) : null}
             </li>
           ))}
         </ul>
