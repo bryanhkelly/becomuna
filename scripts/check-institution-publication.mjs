@@ -28,9 +28,7 @@ assert.ok(
     hostname.includes('.') &&
     hostname
       .split('.')
-      .every((label) =>
-        /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
-      ),
+      .every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)),
   'Pass the exact public hostname, not a URL.',
 );
 assert.match(
@@ -57,7 +55,10 @@ assert.equal(
 const data = publication.data;
 assert.ok(data, 'Publication data is missing.');
 assert.equal(data.websiteId, expectedWebsiteId, 'Unexpected website identity.');
-assert.ok(data.publicationId && data.revisionId, 'Missing publication identity.');
+assert.ok(
+  data.publicationId && data.revisionId,
+  'Missing publication identity.',
+);
 assert.ok(
   Number.isSafeInteger(data.revision) && data.revision > 0,
   'Missing valid publication revision.',
