@@ -1,7 +1,19 @@
 # Commerce curriculum marketplace purchase consumer
 
-Baseline `a830c3edbd74d538141056c6bc563d87e681a685` (main). The organization marketplace directory previously rendered listing details without a purchase action. The existing WS-08 marketplace query maps listingId to distribution_agreements.id; the existing generated SDK mutation accepts agreementId, priceId and idempotencyKey. Connect these directly, use organization-only headers and the shared scoped mutation lifecycle, and require explicit confirmation. The server remains authoritative for organization-wide finance permission, eligibility and immutable commercial terms. Show returned order facts, not payment or license success. Do not call fulfillment or activate deferred purchase reads.
+## Meaningful changes
 
-Retry retains the same request key while the listing control remains mounted. Navigation, reload and cross-session recovery remain open; no durable checkout acceptance is claimed. No provider, schema, SDK, design-system package or production changes. Source inspection at authoring only; canonical CI, browser exercise and independent acceptance remain required.
+Baseline `a830c3edbd74d538141056c6bc563d87e681a685` (main). Connect the existing marketplace listing and price IDs to the existing generated SDK purchase mutation, with organization-only headers, shared scoped mutation lifecycle and explicit confirmation. The server remains authoritative for organization-wide finance permission, eligibility and immutable commercial terms. Show returned order facts, not payment or license success. Do not call fulfillment or activate deferred purchase reads.
 
-Correction to earlier Commerce review: the latest compiled schema on this baseline already pins requested_deployment_id and rejects changed deployment on personal, guardian and institutional purchase replay. Do not modify the historical 0010 migration or duplicate the correction. Verify installed migration ledger separately.
+## Verification
+
+Source inspection and authored unit tests; canonical CI, browser exercise and independent acceptance remain required. No provider, schema, SDK, design-system package or production changes.
+
+## Remaining work
+
+Retry retains the same request key while the listing control remains mounted. Navigation, reload and cross-session recovery remain open; no durable checkout acceptance is claimed. The current compiled schema already pins requested_deployment_id and rejects changed deployment on personal, guardian and institutional purchase replay; do not duplicate the correction or modify historical migrations. Verify installed migration ledger separately.
+
+## References
+
+- [PR #210](https://github.com/bryanhkelly/becomuna/pull/210)
+- [Marketplace directory](../../../../apps/web/src/components/curriculum-marketplace-directory.tsx)
+- [Marketplace purchase tests](../../../../apps/web/tests/curriculum-marketplace-purchase.test.ts)
