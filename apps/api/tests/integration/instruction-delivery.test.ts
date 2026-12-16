@@ -2100,7 +2100,7 @@ void test(
       assert.equal(supervision.data?.canManage, true);
       const blockStaff = await client.GET(
         '/api/v1/supervision-blocks/{blockId}/staff',
-        { params: { path: { blockId } } },
+        { params: { path: { blockId }, query: { limit: 99 } } },
       );
       assert.equal(
         blockStaff.response.status,
@@ -2129,7 +2129,7 @@ void test(
       );
       const candidates = await client.GET(
         '/api/v1/supervision-blocks/{blockId}/staff-candidates',
-        { params: { path: { blockId } } },
+        { params: { path: { blockId }, query: { limit: 99 } } },
       );
       assert.equal(
         candidates.response.status,
@@ -2151,7 +2151,7 @@ void test(
       assert.equal(checkedIn.data?.state, 'present');
       const roster = await client.GET(
         '/api/v1/supervision-blocks/{blockId}/presence/roster',
-        { params: { path: { blockId } } },
+        { params: { path: { blockId }, query: { limit: 99 } } },
       );
       assert.equal(roster.response.status, 200, JSON.stringify(roster.error));
       const rosterRow = roster.data?.items.find(
