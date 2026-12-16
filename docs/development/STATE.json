@@ -214,12 +214,12 @@
       "status": "in_progress",
       "title": "Classroom Connect operational product capability",
       "dependsOn": [],
-      "pullRequests": [175],
+      "pullRequests": [],
       "spec": "work/CLASSROOM-CONNECT.md",
       "owner": "WS-CLASSROOM-CONNECT accountable agent (Claude Code cloud session, owner dispatch 2026-12-16)",
       "intake": "intake/classroom-connect/README.md",
-      "note": "Owner-dispatched 2026-12-16 across becomuna, brentwood and website-templates. Slice 1 recovers PR #175 supervision roster as 0092 with corrected eligibility; traceability matrix in the work record. Primary through 0091 only; 0092 needs owner authorization.",
-      "evidence": "log/2026-12/2026-12-16-classroom-connect-supervision-roster.md"
+      "note": "Owner-dispatched 2026-12-16; work committed directly to main. Slice 1 (7ae87531) recovered PR #175 roster as 0092; slice 2 adds 0093 supervision reads and the facilitator-console room supervision panel that facilitated runs require. Primary through 0091; 0092–0093 need owner authorization.",
+      "evidence": "log/2026-12/2026-12-16-classroom-connect-room-supervision.md"
     }
   ],
   "deferred": [

@@ -2,49 +2,56 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
+  Notice,
   PageFrame,
   PageHeader,
   Panel,
+  QueryState,
+  RecordFacts,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
-type Site = { id: string; name: string; timezone: string; status: string };
+type Site =
+  paths['/api/v1/organizations/{organizationId}/sites']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function InstitutionalSettingsPage() {
   const { organizationId = '' } = useParams();
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
+  const organization = useSdkQuery(
+    `${scopeKey}:organization:${organizationId}:settings-profile`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/organizations/{organizationId}', {
+          headers,
+          signal,
+          params: { path: { organizationId } },
+        }),
+      ),
+  );
   const sites = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:settings-sites`,
-    async (signal) => {
-      const items: Site[] = [];
-      const seen = new Set<string>();
-      let cursor: string | undefined;
-      do {
-        const page = unwrap(
-          await client.GET('/api/v1/organizations/{organizationId}/sites', {
-            headers,
-            signal,
-            params: {
-              path: { organizationId },
-              query: { limit: 50, ...(cursor ? { cursor } : {}) },
-            },
-          }),
-        );
-        items.push(...page.items);
-        cursor = page.nextCursor ?? undefined;
-        if (cursor && seen.has(cursor)) {
-          throw new Error('Site directory returned a repeated cursor.');
-        }
-        if (cursor) seen.add(cursor);
-      } while (cursor);
-      return items;
-    },
+    async (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/organizations/{organizationId}/sites', {
+              headers,
+              signal,
+              params: {
+                path: { organizationId },
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 10, signal },
+      ),
   );
   const columns = useMemo<DirectoryColumn<Site>[]>(
     () => [
@@ -59,6 +66,7 @@ export function InstitutionalSettingsPage() {
           </Link>
         ),
       },
+      { id: 'kind', title: 'Site type', render: (site) => site.kind },
       { id: 'timezone', title: 'Time zone', render: (site) => site.timezone },
       { id: 'status', title: 'Status', render: (site) => site.status },
     ],
@@ -80,11 +88,56 @@ export function InstitutionalSettingsPage() {
           </nav>
         }
       />
+      <Panel title="General">
+        <QueryState
+          loading={organization.loading ? 'Reading organization.' : undefined}
+          error={
+            organization.error instanceof Error
+              ? organization.error.message
+              : undefined
+          }
+          onRetry={() => void organization.refetch()}
+        >
+          {organization.data ? (
+            <RecordFacts
+              label="Institutional profile"
+              columns={2}
+              items={[
+                {
+                  id: 'name',
+                  label: 'Organization name',
+                  value: organization.data.name,
+                },
+                {
+                  id: 'legalName',
+                  label: 'Legal name',
+                  value: organization.data.legalName || 'Not specified',
+                },
+                {
+                  id: 'status',
+                  label: 'Status',
+                  value: organization.data.status,
+                },
+              ]}
+            />
+          ) : null}
+        </QueryState>
+        <Notice tone="info">
+          Institutional contact email, default time zone and profile editing are
+          not yet available. Site time zones are managed separately.
+        </Notice>
+      </Panel>
       <Panel title="Sites" description="Select a site to manage its settings.">
+        {sites.data?.complete === false ? (
+          <Notice tone="attention">
+            Additional sites may exist. This directory displays only the bounded
+            portion returned so far.
+          </Notice>
+        ) : null}
         <DirectoryTable
           label="Site settings"
           caption="Authorized sites for the current organization."
-          rows={sites.data || []}
+          rows={sites.data?.items ?? []}
           columns={columns}
           rowKey={(site) => site.id}
           loading={sites.loading ? 'Loading sites.' : false}
@@ -92,7 +145,16 @@ export function InstitutionalSettingsPage() {
             ? { error: sites.error.message }
             : {})}
           onRetry={() => void sites.refetch()}
-          empty={<EmptyState title="No sites found" kind="records" />}
+          empty={
+            <EmptyState
+              title={
+                sites.data?.complete === false
+                  ? 'No sites in the loaded portion'
+                  : 'No sites found'
+              }
+              kind="records"
+            />
+          }
         />
         <Button asChild variant="secondary">
           <Link to={`/organizations/${organizationId}`}>

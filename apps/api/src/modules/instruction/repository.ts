@@ -167,6 +167,74 @@ export function supervisionBlockRoster(
   );
 }
 
+export interface SessionSupervisionRow extends QueryResultRow {
+  occurrence_id: string;
+  event_id: string;
+  delivery_mode: string;
+  starts_at: Date;
+  ends_at: Date;
+  space_id: string | null;
+  space_name: string | null;
+  block_id: string | null;
+  can_manage: boolean;
+}
+
+export function sessionSupervision(sql: Sql, occurrenceId: string) {
+  return sql.query<SessionSupervisionRow>(
+    `SELECT occurrence_id,event_id,delivery_mode,starts_at,ends_at,space_id,
+            space_name,block_id,can_manage
+     FROM becomuna_auth.instruction_session_supervision($1)`,
+    [occurrenceId],
+  );
+}
+
+export interface SupervisionBlockStaffRow extends QueryResultRow {
+  supervision_staff_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  role: string;
+  assigned_at: Date;
+  released_at: Date | null;
+  duty_state: string | null;
+  replaces_id: string | null;
+}
+
+export function supervisionBlockStaff(
+  sql: Sql,
+  blockId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SupervisionBlockStaffRow>(
+    `SELECT supervision_staff_id,person_id,given_name,family_name,role,
+            assigned_at,released_at,duty_state,replaces_id
+     FROM becomuna_auth.instruction_supervision_block_staff($1,$2,$3)`,
+    [blockId, limit, after],
+  );
+}
+
+export interface SupervisionStaffCandidateRow extends QueryResultRow {
+  staff_assignment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  staff_role: string;
+}
+
+export function supervisionStaffCandidates(
+  sql: Sql,
+  blockId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SupervisionStaffCandidateRow>(
+    `SELECT staff_assignment_id,person_id,given_name,family_name,staff_role
+     FROM becomuna_auth.instruction_supervision_staff_candidates($1,$2,$3)`,
+    [blockId, limit, after],
+  );
+}
+
 export function openDelivery(
   sql: Sql,
   input: {

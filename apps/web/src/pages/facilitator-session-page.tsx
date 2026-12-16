@@ -39,6 +39,7 @@ import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel.js';
 import { ClassroomSessionPlanPanel } from '../components/classroom-session-plan-panel.js';
+import { ClassroomSupervisionPanel } from '../components/classroom-supervision-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -711,6 +712,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 { label: 'Run', value: activeRunId || 'Not open' },
               ]}
             />
+            <ClassroomSupervisionPanel occurrenceId={occurrenceId} />
             <ClassroomSessionPlanPanel
               occurrenceId={occurrenceId}
               enabled={planEditingEnabled}

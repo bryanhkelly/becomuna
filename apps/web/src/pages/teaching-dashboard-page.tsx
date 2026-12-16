@@ -1,9 +1,6 @@
-import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { MutationNotice } from '../components/mutation-notice.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import {
-  Button,
   EmptyState,
   PageFrame,
   PageHeader,
@@ -11,13 +8,13 @@ import {
   Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ReportingLinks } from '../components/reporting-links.js';
-import { requestId, unwrap } from '../lib/api.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
+import { SupervisionDutyActions } from '../components/supervision-duty-actions.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -40,51 +37,6 @@ function SupervisionAssignmentItem({
   endsAt: string;
   releasedAt: string | null;
 }) {
-  const { client, headers } = useScopedSdk();
-  const [pending, setPending] = useState<'check_in' | 'check_out'>();
-  const mutation = useSdkMutation<string>();
-  const attempts = useRef(
-    new Map<string, { eventId: string; requestId: string }>(),
-  );
-  const busy = useRef(false);
-
-  async function recordDuty(action: 'check_in' | 'check_out') {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(action);
-    const intent = JSON.stringify([supervisionStaffId, action]);
-    const command = attempts.current.get(intent) ?? {
-      eventId: requestId(),
-      requestId: requestId(),
-    };
-    attempts.current.set(intent, command);
-    try {
-      await mutation.execute(
-        async () => {
-          const result = unwrap(
-            await client.POST(
-              '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
-              {
-                headers,
-                params: { path: { supervisionStaffId } },
-                body: { ...command, action },
-              },
-            ),
-          );
-          return `${result.action} receipt ${result.eventId}`;
-        },
-        {
-          onAccepted: () => {
-            attempts.current.delete(intent);
-          },
-        },
-      );
-    } finally {
-      busy.current = false;
-      setPending(undefined);
-    }
-  }
-
   return (
     <li>
       <StatusBadge>{role}</StatusBadge>
@@ -92,31 +44,9 @@ function SupervisionAssignmentItem({
       <span>{dateTime(startsAt)}</span>
       <small>Through {dateTime(endsAt)}</small>
       <small>{releasedAt ? 'Released assignment' : 'Active assignment'}</small>
-      <div className="action-row">
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => void recordDuty('check_in')}
-          loading={pending === 'check_in'}
-          disabled={Boolean(releasedAt || pending)}
-        >
-          Check in for duty
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => void recordDuty('check_out')}
-          loading={pending === 'check_out'}
-          disabled={Boolean(releasedAt || pending)}
-        >
-          Check out of duty
-        </Button>
-      </div>
-      {mutation.result ? <small>{mutation.result}</small> : null}
-      <MutationNotice
-        error={mutation.error}
-        refreshError={mutation.refreshError}
+      <SupervisionDutyActions
+        supervisionStaffId={supervisionStaffId}
+        released={Boolean(releasedAt)}
       />
       {!releasedAt ? <SupervisionLearnerPresence blockId={blockId} /> : null}
     </li>
