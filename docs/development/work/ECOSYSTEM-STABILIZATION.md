@@ -1,11 +1,11 @@
-# WS-ECOSYSTEM-STABILIZATION: Restore green and synchronize three-repository integration
+# WS-ECOSYSTEM-STABILIZATION: Restore green and synchronize four-repository integration
 
 Status, dependencies and coordination live in [STATE.json](../STATE.json). Follow [AGENTS.md](../../../AGENTS.md) and the [execution brief](../intake/ecosystem-stabilization/EXECUTION-BRIEF.md).
 
 ## Outcome
 
-Restore green CI across all three repositories and synchronize accepted artifacts and operational integration. Follow the [execution brief](../intake/ecosystem-stabilization/EXECUTION-BRIEF.md). One agent coordinates existing owners, evidence, and dependency order. Execute section 6 of the canonical brief: full Brentwood page adoption, real SDK binding and continuous experience-to-API and API-to-experience reconciliation. No bypass or production authorization.
+Restore green CI across all four repositories and synchronize accepted artifacts and operational integration. Follow the [execution brief](../intake/ecosystem-stabilization/EXECUTION-BRIEF.md). One agent coordinates existing owners, evidence, and dependency order. Execute section 6 of the canonical brief: full Brentwood page adoption, real SDK binding and continuous experience-to-API and API-to-experience reconciliation. Execute section 7 for SHCU institutional implementation and SC-03. No bypass or production authorization.
 
 ## Acceptance
 
-All three main heads pass their fully executed canonical checks with no gate skipped, disabled or cancelled, with exact artifact compatibility, one common renderer and the synthetic SHCU journey verified as listed in the execution brief. CI green is not deployment or functional acceptance; primary migration, production deployment, owner visual approval and independent acceptance keep their separate authorizations.
+All four main heads pass their fully executed canonical checks with no gate skipped, disabled or cancelled, with exact artifact compatibility, one common renderer and the synthetic SHCU journey verified as listed in the execution brief. CI green is not deployment or functional acceptance; primary migration, production deployment, owner visual approval and independent acceptance keep their separate authorizations.
