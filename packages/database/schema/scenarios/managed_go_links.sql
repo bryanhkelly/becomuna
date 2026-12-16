@@ -179,9 +179,9 @@ BEGIN
   IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-class-revoked')) THEN
     RAISE EXCEPTION 'revoked Class link resolved';
   END IF;
-END $;
+END $$;
 SELECT set_config('becomuna.actor_person_id','f3400000-0000-4000-8000-000000000003',true);
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM becomuna_auth.create_managed_go_link('f3400000-0000-4000-8000-000000000032','fixture-managed-3','f3400000-0000-4000-8000-000000000001','f3400000-0000-4000-8000-000000000087','fixture-class-foreign','Foreign class',NULL,'f3400000-0000-4000-8000-000000000056',now(),NULL);
@@ -193,18 +193,18 @@ BEGIN
     RAISE EXCEPTION 'foreign Class link transition accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-END $;
+END $$;
 RESET ROLE;
 -- Simulate elapsed time in the isolated fixture, not a public command or production write.
 UPDATE website_go_links SET starts_at=now()-interval '2 hours',expires_at=now()-interval '1 hour'
   WHERE id='f3400000-0000-4000-8000-000000000085';
 SET LOCAL ROLE becomuna_app;
-DO $
+DO $$
 BEGIN
   IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-class-future')) THEN
     RAISE EXCEPTION 'expired Class link resolved';
   END IF;
-END $;
+END $$;
 RESET ROLE;
 UPDATE classes SET state='cancelled' WHERE id='f3400000-0000-4000-8000-000000000056';
 SET LOCAL ROLE becomuna_app;
