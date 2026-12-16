@@ -2126,6 +2126,44 @@ void test(
       );
       assert.equal(publicRoster.response.status, 401);
       await signIn('teacher-a');
+      const restrictedRoster = await client.GET(
+        '/api/v1/classes/{classId}/roster',
+        {
+          params: { path: { classId: linkedClassId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(restrictedRoster.response.status, 200);
+      assert.ok(
+        !restrictedRoster.data?.items.some((item) => item.id === enrollmentId),
+        'Enrollment alone does not grant access to a learner record.',
+      );
+
+      // Synthetic explicit learner consent and scoped teacher grant. The
+      // disposable fixture mirrors api_foundation_seed.sql; no production
+      // permission is inferred from enrollment or class assignment.
+      psql(
+        DATABASE,
+        `INSERT INTO consents (
+           id,subject_id,actor_id,purpose,policy_revision,decision,
+           recorded_at,is_current,consent_scope_id
+         ) VALUES (
+           'f5000000-0000-4000-8000-0000000000a1','${IDS.outsider}',
+           '${IDS.outsider}','instruction','2026-01','granted',now(),true,
+           'f1000000-0000-4000-8000-000000000083'
+         );
+         INSERT INTO individual_access_grants (
+           id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,
+           granted_by,purpose,basis,consent_id,valid_from,valid_to
+         ) VALUES (
+           'f5000000-0000-4000-8000-0000000000a2','${IDS.outsider}',
+           '${IDS.teacher}','f1000000-0000-4000-8000-000000000070',
+           'f1000000-0000-4000-8000-000000000080',
+           (SELECT id FROM permissions WHERE code='read_learner'),
+           '${IDS.outsider}','instruction','consent',
+           'f5000000-0000-4000-8000-0000000000a1',now(),now()+interval '1 day'
+         );`,
+      );
       const instructorRoster = await client.GET(
         '/api/v1/classes/{classId}/roster',
         {
