@@ -1,9 +1,21 @@
 # Commerce ledger retry and fulfillment recovery acceptance candidate
 
+## Meaningful changes
+
 Baseline: `a830c3edbd74d538141056c6bc563d87e681a685` (main). Independent of payment transport PR #205; no runtime, schema, SDK or provider configuration changes.
 
-Extend the existing API-E2E-10 disposable database scenario with simultaneous identical purchase requests, persisted single-line readback, negative duplicate provider-event and applied-evidence mutation fixtures, refusal of premature paid fulfillment with no fulfillment row, then simultaneous recovery using the same fulfillment key after complete allocation. Require identical entitlement and fulfillment IDs and exactly one persisted fulfillment. The provider evidence fixtures remain synthetic and owner-seeded; the purchase/fulfillment commands use the restricted API runtime.
+Extend API-E2E-10 with simultaneous identical purchase requests, persisted single-line readback, negative duplicate provider-event and applied-evidence mutation fixtures, refusal of premature paid fulfillment with no fulfillment row, then simultaneous recovery using the same fulfillment key after complete allocation. Require identical entitlement and fulfillment IDs and one persisted fulfillment. Correct the free-purchase invoice lookup to use the actual order-line reference. The provider evidence fixtures remain synthetic and owner-seeded; commands use the restricted API runtime.
 
-Verification: source inspection only at authoring; canonical verify and browser-regression plus independent review required before main integration. Not evidence of webhook ingestion, live payment processing, cross-tenant merchant binding, migration acceptance or production readiness. No production database writes.
+## Verification
 
-Follow-up: provider-event ingestion must use the existing financial evidence model and an authorized transaction boundary. Institutional purchase replay currently derives order/line identifiers from organization and request rather than deployment; review exact deployment identity and historical replay compatibility with WS-00 before changing durable contracts.
+Source inspected. Initial canonical verification run 49858700639 stopped at documentation validation; corrected this log to satisfy the existing format. Re-run required. Browser regression and independent review remain separate gates.
+
+## Remaining work
+
+No claim of webhook ingestion, live payment processing, cross-tenant merchant binding, migration acceptance or production readiness. No production database writes. Use the existing financial evidence model and an authorized transaction boundary. The current compiled schema already pins requested_deployment_id and rejects changed deployment on personal, guardian and institutional purchase replay; earlier inspection of historical 0010 alone was incomplete. Verify installed migration ledger separately.
+
+## References
+
+- [PR #208](https://github.com/bryanhkelly/becomuna/pull/208)
+- [Initial verification run](https://github.com/bryanhkelly/becomuna/actions/runs/49858700639)
+- [API-E2E-10](../../../../apps/api/tests/integration/commerce-lifecycle.test.ts)
