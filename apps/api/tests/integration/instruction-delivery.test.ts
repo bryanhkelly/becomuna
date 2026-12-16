@@ -1406,6 +1406,26 @@ void test(
         ).response.status,
         200,
       );
+      // A valid collector authorization is not sufficient: the actor must
+      // also have the current room supervision authority.
+      await signIn('outsider');
+      const deniedPickupActor = await client.POST(
+        '/api/v1/room-presence/{presenceId}/authorized-checkout',
+        {
+          params: {
+            path: {
+              presenceId: 'f3000000-0000-4000-8000-000000000011',
+            },
+          },
+          body: {
+            collectorId: IDS.collector,
+            authorizationId: IDS.pickupAuthorization,
+            eventId: 'f3000000-0000-4000-8000-00000000001f',
+          },
+        },
+      );
+      assert.equal(deniedPickupActor.response.status, 404);
+      await signIn('staff-a', true);
       const deniedPickup = await client.POST(
         '/api/v1/room-presence/{presenceId}/authorized-checkout',
         {
@@ -1422,6 +1442,19 @@ void test(
         },
       );
       assert.equal(deniedPickup.response.status, 404);
+      // Neither rejected request may release the learner or create a receipt.
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT
+             (SELECT count(*) FROM physical_presence
+              WHERE id='f3000000-0000-4000-8000-000000000011' AND departed_at IS NULL)
+             || '|' ||
+             (SELECT count(*) FROM pickup_events
+              WHERE presence_id='f3000000-0000-4000-8000-000000000011')`,
+        ).trim(),
+        '1|0',
+      );
       assert.equal(
         (
           await client.POST(
@@ -1461,6 +1494,31 @@ void test(
           )
         ).response.status,
         200,
+      );
+      // An accepted pickup is replayable only with the original payload.
+      const changedPickupReplay = await client.POST(
+        '/api/v1/room-presence/{presenceId}/authorized-checkout',
+        {
+          params: {
+            path: {
+              presenceId: 'f3000000-0000-4000-8000-000000000011',
+            },
+          },
+          body: {
+            collectorId: IDS.outsider,
+            authorizationId: IDS.pickupAuthorization,
+            eventId: 'f3000000-0000-4000-8000-00000000001f',
+          },
+        },
+      );
+      assert.equal(changedPickupReplay.response.status, 409);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM pickup_events
+           WHERE presence_id='f3000000-0000-4000-8000-000000000011'`,
+        ).trim(),
+        '1',
       );
       assert.equal(
         (
