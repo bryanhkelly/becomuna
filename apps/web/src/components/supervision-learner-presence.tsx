@@ -37,7 +37,7 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
                 signal,
                 params: {
                   path: { blockId },
-                  query: { limit: 100, ...(cursor ? { cursor } : {}) },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
                 },
               },
             ),
