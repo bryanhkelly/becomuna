@@ -120,7 +120,7 @@ DO $$ BEGIN
   END;
 END $$;
 SELECT set_config('becomuna.actor_person_id','f3420000-0000-4000-8000-000000000005',true);
-DO $
+DO $$
 DECLARE
   initial_profile jsonb;
   updated_profile jsonb;
@@ -145,9 +145,9 @@ BEGIN
     RAISE EXCEPTION 'sibling site edit accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-END $;
+END $$;
 RESET ROLE;
-DO $ BEGIN
+DO $$ BEGIN
   IF (SELECT count(*) FROM domain_events WHERE aggregate_id='f3420000-0000-4000-8000-000000000050' AND event_kind='site.profile.updated')<>1
      OR (SELECT count(*) FROM audit_events WHERE object_id='f3420000-0000-4000-8000-000000000050' AND action='site.profile.updated')<>1
      OR NOT EXISTS (SELECT 1 FROM sites WHERE id='f3420000-0000-4000-8000-000000000050' AND name='Community University' AND timezone='America/Los_Angeles' AND status='active')
