@@ -55,7 +55,12 @@ export function CurriculumAssetUpload({
   }
 
   async function upload() {
-    if (!file || !context.operationId || busy.current || (manifest && !preview)) {
+    if (
+      !file ||
+      !context.operationId ||
+      busy.current ||
+      (manifest && !preview)
+    ) {
       return;
     }
     busy.current = true;
@@ -178,8 +183,8 @@ export function CurriculumAssetUpload({
               </p>
               <p>
                 {preview.courses.length} courses · {preview.moduleCount} modules
-                · {preview.lessonCount} lessons · {preview.sessionCount} sessions
-                · {preview.assetCount} planned assets
+                · {preview.lessonCount} lessons · {preview.sessionCount}{' '}
+                sessions · {preview.assetCount} planned assets
               </p>
               <ul>
                 {preview.courses.map((course, index) => (
