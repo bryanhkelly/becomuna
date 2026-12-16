@@ -1,4 +1,11 @@
-import { Button, Field, Notice, Panel, Select, Stack } from '@becomuna/brentwood';
+import {
+  Button,
+  Field,
+  Notice,
+  Panel,
+  Select,
+  Stack,
+} from '@becomuna/brentwood';
 import { useState } from 'react';
 import { useDeviceAppearance } from '../lib/device-appearance-context.js';
 import { isDensity, isTheme } from '../lib/device-appearance.js';
@@ -60,7 +67,8 @@ export function AccountAppearance() {
             <Notice tone="success">Appearance saved on this device.</Notice>
           ) : feedback === 'failed' ? (
             <Notice tone="danger" announcement="assertive">
-              Appearance could not be saved. Check your browser storage settings.
+              Appearance could not be saved. Check your browser storage
+              settings.
             </Notice>
           ) : null}
         </Stack>

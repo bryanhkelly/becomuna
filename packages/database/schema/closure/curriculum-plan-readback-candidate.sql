@@ -47,35 +47,14 @@ BEGIN
       AND i.report->'batch'->>'planDigest'=plan_row.report->>'planDigest'
       AND i.report->'batch'->>'planRevision'=plan_row.report->>'revision'
       AND i.report->'batch'->>'packageKey'=plan_row.report->>'packageKey'
-  ), expected AS (
-    SELECT k.asset_key,(a->>'id')::uuid AS activity_id,
-      (l->>'id')::uuid AS lesson_id,(u->>'id')::uuid AS unit_id,
-      (c->>'courseVersionId')::uuid AS version_id,(c->>'courseId')::uuid AS course_id,
-      a->>'kind' AS activity_kind,
-      'course/'||(c->>'externalKey')||'/module/'||(u->>'externalKey')
-        ||'/lesson/'||(l->>'externalKey')||'/activity/'||(a->>'externalKey') AS external_key
-    FROM jsonb_array_elements(plan_row.report->'compiled'->'candidates') c
-    CROSS JOIN LATERAL jsonb_array_elements(c->'units') u
-    CROSS JOIN LATERAL jsonb_array_elements(u->'lessons') l
-    CROSS JOIN LATERAL jsonb_array_elements(l->'activities') a
-    CROSS JOIN LATERAL jsonb_array_elements_text(a->'plannedAssetKeys') k(asset_key)
   ), placement_counts AS (
     SELECT e.asset_key,count(*) AS expected_count,
-      count(*) FILTER (WHERE r.activity_id IS NOT NULL AND nc.id IS NOT NULL
+      count(*) FILTER (WHERE e.placement_valid
         AND EXISTS(SELECT 1 FROM activity_assets aa
           WHERE aa.activity_id=e.activity_id AND aa.asset_id=(b.item->>'assetId')::uuid))
         AS linked_count
-    FROM expected e
+    FROM becomuna_auth.curriculum_plan_placements_candidate(p_import,publisher) e
     LEFT JOIN batch_items b ON b.item->>'assetKey'=e.asset_key
-    LEFT JOIN curriculum_external_refs r ON r.import_id=p_import
-      AND r.external_key=e.external_key AND r.activity_id=e.activity_id
-    LEFT JOIN activities na ON na.id=r.activity_id AND na.lesson_id=e.lesson_id
-      AND na.kind=e.activity_kind
-    LEFT JOIN lessons nl ON nl.id=na.lesson_id AND nl.unit_id=e.unit_id
-    LEFT JOIN course_units nu ON nu.id=nl.unit_id AND nu.course_version_id=e.version_id
-    LEFT JOIN course_versions nv ON nv.id=nu.course_version_id AND nv.course_id=e.course_id
-      AND nv.state='draft'
-    LEFT JOIN courses nc ON nc.id=nv.course_id AND nc.publisher_id=publisher
     GROUP BY e.asset_key
   )
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
@@ -104,7 +83,7 @@ BEGIN
     AND b.item->>'kind'=r.requirement->>'kind'
   LEFT JOIN placement_counts pc ON pc.asset_key=r.requirement->>'key';
   RETURN jsonb_build_object(
-    'importId',plan_row.id,'packageKey',plan_row.report->>'packageKey',
+    'importId',plan_row.id,'publisherId',publisher,'packageKey',plan_row.report->>'packageKey',
     'planDigest',plan_row.report->>'planDigest','revision',plan_row.report->'revision',
     'plan',plan_row.report->'plan','sourceRightsCurrent',source_current,
     'inventory',inventory,'publicationAuthorized',false,'releaseBlocked',true);

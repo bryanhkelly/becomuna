@@ -127,6 +127,22 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
   PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,compiled);
+    RAISE EXCEPTION 'unmanaged plan source accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE;
+  -- Synthetic activated-upload metadata exercises the database boundary only.
+  INSERT INTO file_upload_intents(id,organization_id,operation_id,actor_id,
+    content_type,byte_size,sha256,state,expires_at,verified_at,activated_asset_id,
+    scan_provider,scan_reference,activated_at)
+  VALUES
+    (source_asset,publisher,operation_id_new,actor,'application/json',100,source_digest,
+      'verified',now()+interval '1 hour',now(),source_asset,'synthetic','fixture-source',now()),
+    (batch_asset,publisher,operation_id_new,actor,'application/json',100,repeat('e',64),
+      'verified',now()+interval '1 hour',now(),batch_asset,'synthetic','fixture-batch',now());
+  SET LOCAL ROLE becomuna_app;
   -- A failure in the second course must roll back the first and the report.
   BEGIN
     PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
@@ -189,10 +205,43 @@ BEGIN
   PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
   BEGIN
     PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
+    RAISE EXCEPTION 'unmanaged content accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE;
+  INSERT INTO file_upload_intents(id,organization_id,operation_id,actor_id,
+    content_type,byte_size,sha256,state,expires_at,verified_at,activated_asset_id,
+    scan_provider,scan_reference,activated_at)
+  VALUES(reading_asset,publisher,operation_id_new,actor,'application/pdf',1024,repeat('f',64),
+    'verified',now()+interval '1 hour',now(),reading_asset,'synthetic','fixture-reading',now());
+  SET LOCAL ROLE becomuna_app;
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
       sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,
       jsonb_set(batch,'{assets,0,kind}','"video"'));
     RAISE EXCEPTION 'mismatched planned kind accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
+  -- A missing native mapping must reject the entire batch, not link just one course.
+  RESET ROLE;
+  BEGIN
+    DELETE FROM curriculum_external_refs WHERE import_id=import_id_new
+      AND external_key='course/two/module/module/lesson/lesson/activity/read';
+    IF NOT FOUND THEN RAISE EXCEPTION 'missing test placement'; END IF;
+    SET LOCAL ROLE becomuna_app;
+    BEGIN
+      PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+        sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
+      RAISE EXCEPTION 'partial placement accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RESET ROLE;
+    IF EXISTS(SELECT 1 FROM curriculum_imports WHERE id=batch_import)
+      OR EXISTS(SELECT 1 FROM activity_assets WHERE asset_id=reading_asset) THEN
+      RAISE EXCEPTION 'partial batch persisted';
+    END IF;
+    -- Roll back the deliberate mapping deletion only.
+    RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='restore test placement';
+  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL; END;
+  SET LOCAL ROLE becomuna_app;
   result:=becomuna_auth.fulfill_curriculum_content_candidate(
     sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
   IF result->>'linkedCount' IS DISTINCT FROM '2' OR result->>'replayed' IS DISTINCT FROM 'false' THEN
@@ -216,7 +265,8 @@ BEGIN
     OR result#>>'{inventory,0,expectedPlacements}' IS DISTINCT FROM '2'
     OR result#>>'{inventory,0,linkedPlacements}' IS DISTINCT FROM '2'
     OR result#>>'{inventory,0,nativePlacementComplete}' IS DISTINCT FROM 'true'
-    OR result#>>'{inventory,0,managedActivationVerified}' IS DISTINCT FROM 'false'
+    OR result#>>'{inventory,0,managedActivationVerified}' IS DISTINCT FROM 'true'
+    OR result#>>'{inventory,0,bytesReverified}' IS DISTINCT FROM 'false'
     OR result#>>'{inventory,0,editorialApproved}' IS DISTINCT FROM 'false'
     OR result#>>'{inventory,1,receiptPresent}' IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'readback inventory or conservative evidence mismatch';
@@ -251,6 +301,11 @@ BEGIN
     OR result#>>'{inventory,0,nativePlacementComplete}' IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'missing placement not reflected in readback';
   END IF;
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
+    RAISE EXCEPTION 'stale receipt replay accepted after link loss';
+  EXCEPTION WHEN check_violation THEN NULL; END;
   RESET ROLE;
   UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor WHERE id=reading_grant;
   SET LOCAL ROLE becomuna_app;

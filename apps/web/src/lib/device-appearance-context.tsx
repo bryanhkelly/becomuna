@@ -66,7 +66,11 @@ function AppearanceScope({
   );
 }
 
-export function DeviceAppearanceProvider({ children }: { children: ReactNode }) {
+export function DeviceAppearanceProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const { session } = useSession();
   const accountId = session?.accountId ?? '';
   // Remount on account changes, not workspace or represented-person changes.

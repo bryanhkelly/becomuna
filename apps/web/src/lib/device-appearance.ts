@@ -31,11 +31,22 @@ export function readDeviceAppearance(
   accountId: string,
 ): DeviceAppearance {
   try {
-    const value: unknown = JSON.parse(storage.getItem(storageKey(accountId)) ?? 'null');
-    if (value && typeof value === 'object' && 'theme' in value && 'density' in value) {
+    const value: unknown = JSON.parse(
+      storage.getItem(storageKey(accountId)) ?? 'null',
+    );
+    if (
+      value &&
+      typeof value === 'object' &&
+      'theme' in value &&
+      'density' in value
+    ) {
       return {
-        theme: isTheme(value.theme) ? value.theme : defaultDeviceAppearance.theme,
-        density: isDensity(value.density) ? value.density : defaultDeviceAppearance.density,
+        theme: isTheme(value.theme)
+          ? value.theme
+          : defaultDeviceAppearance.theme,
+        density: isDensity(value.density)
+          ? value.density
+          : defaultDeviceAppearance.density,
       };
     }
   } catch {
@@ -49,7 +60,11 @@ export function writeDeviceAppearance(
   accountId: string,
   appearance: DeviceAppearance,
 ): boolean {
-  if (!accountId || !isTheme(appearance.theme) || !isDensity(appearance.density))
+  if (
+    !accountId ||
+    !isTheme(appearance.theme) ||
+    !isDensity(appearance.density)
+  )
     return false;
   try {
     storage.setItem(storageKey(accountId), JSON.stringify(appearance));
