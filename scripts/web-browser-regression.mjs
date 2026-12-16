@@ -693,19 +693,37 @@ try {
           );
           await managerPage.goto(new URL(siteDestination, webUrl).toString());
           await assertWorkspace(managerPage);
-          await managerPage.getByLabel('Space name', { exact: true }).fill(facilityName);
-          await managerPage.getByLabel('Space type', { exact: true }).selectOption('classroom');
-          await managerPage.getByLabel('Capacity', { exact: true }).fill('24');
-          await managerPage.getByRole('button', { name: 'Create space', exact: true }).click();
-          const row = managerPage.getByRole('row').filter({ hasText: facilityName });
+          await managerPage
+            .getByLabel('Space name', { exact: true })
+            .fill(facilityName);
+          await managerPage
+            .getByLabel('Space type', { exact: true })
+            .selectOption('classroom');
+          await managerPage
+            .getByLabel('Capacity', { exact: true })
+            .fill('24');
+          await managerPage
+            .getByRole('button', { name: 'Create space', exact: true })
+            .click();
+          const row = managerPage
+            .getByRole('row')
+            .filter({ hasText: facilityName });
           await row.waitFor();
           await row.getByRole('cell', { name: '24', exact: true }).waitFor();
           const readback = await manager.client.GET(
             '/api/v1/organizations/{organizationId}/spaces',
-            { headers, params: { path: { organizationId: scope.organizationId }, query: { limit: 99 } } },
+            {
+              headers,
+              params: {
+                path: { organizationId: scope.organizationId },
+                query: { limit: 99 },
+              },
+            },
           );
           assert.equal(readback.response.status, 200);
-          const persisted = readback.data?.items.filter((space) => space.name === facilityName);
+          const persisted = readback.data?.items.filter(
+            (space) => space.name === facilityName,
+          );
           assert.equal(persisted?.length, 1);
           assert.equal(persisted[0].siteId, scope.siteId);
           assert.equal(persisted[0].kind, 'classroom');
@@ -714,7 +732,11 @@ try {
           await assertWorkspace(managerPage);
           await row.waitFor();
           await row.getByRole('cell', { name: '24', exact: true }).waitFor();
-          coverage.push({ persona: 'platform-administrator', destination: siteDestination, check: 'facility-create-read-reload' });
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: siteDestination,
+            check: 'facility-create-read-reload',
+          });
         } finally {
           await managerContext.close();
           await manager.logout();
@@ -751,13 +773,27 @@ try {
           .getByRole('row')
           .filter({ hasText: facilityName });
         await delegatedFacility.waitFor();
-        await delegatedFacility.getByRole('cell', { name: '24', exact: true }).waitFor();
+        await delegatedFacility
+          .getByRole('cell', { name: '24', exact: true })
+          .waitFor();
         const delegatedRead = await opened.client.GET(
           '/api/v1/organizations/{organizationId}/spaces',
-          { headers, params: { path: { organizationId: scope.organizationId }, query: { limit: 99 } } },
+          {
+            headers,
+            params: {
+              path: { organizationId: scope.organizationId },
+              query: { limit: 99 },
+            },
+          },
         );
         assert.equal(delegatedRead.response.status, 200);
-        assert.equal(delegatedRead.data?.items.filter((space) => space.name === facilityName && space.siteId === scope.siteId).length, 1);
+        assert.equal(
+          delegatedRead.data?.items.filter(
+            (space) =>
+              space.name === facilityName && space.siteId === scope.siteId,
+          ).length,
+          1,
+        );
         await inspect(page, 'Standard site settings delegated leader', 390);
         await inspect(page, 'Standard site settings delegated leader', 1440);
         coverage.push({
