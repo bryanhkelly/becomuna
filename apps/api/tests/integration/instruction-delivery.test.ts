@@ -1442,7 +1442,49 @@ void test(
         },
       );
       assert.equal(deniedPickup.response.status, 404);
-      // Neither rejected request may release the learner or create a receipt.
+      // Revocation of the specific guardian authority must invalidate its
+      // pickup authorization, even when another authority for the same
+      // guardian and learner remains active.
+      const revokedAuthorityId = 'f2000000-0000-4000-8000-000000000091';
+      const revokedPickupId = 'f2000000-0000-4000-8000-000000000092';
+      await signIn('teacher-a', true);
+      const revocation = await client.POST(
+        '/api/v1/guardian-authorities/{authorityId}/revocation',
+        { params: { path: { authorityId: revokedAuthorityId } } },
+      );
+      assert.equal(
+        revocation.response.status,
+        200,
+        JSON.stringify(revocation.error),
+      );
+      assert.equal(revocation.data?.authorityId, revokedAuthorityId);
+      assert.ok(revocation.data?.revokedAt);
+      await signIn('staff-a', true);
+      const revokedPickup = await client.POST(
+        '/api/v1/room-presence/{presenceId}/authorized-checkout',
+        {
+          params: {
+            path: {
+              presenceId: 'f3000000-0000-4000-8000-000000000011',
+            },
+          },
+          body: {
+            collectorId: IDS.collector,
+            authorizationId: revokedPickupId,
+            eventId: 'f3000000-0000-4000-8000-00000000001f',
+          },
+        },
+      );
+      assert.equal(revokedPickup.response.status, 404);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT revoked_at IS NOT NULL FROM guardian_authorities
+           WHERE id='${revokedAuthorityId}'`,
+        ).trim(),
+        't',
+      );
+      // Rejected requests may not release the learner or create a receipt.
       assert.equal(
         psql(
           DATABASE,

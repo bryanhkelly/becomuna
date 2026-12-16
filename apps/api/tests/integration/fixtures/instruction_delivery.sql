@@ -179,4 +179,25 @@ INSERT INTO pickup_authorizations(
  'f1000000-0000-4000-8000-000000000054',
  now() - interval '10 days');
 
+-- A separate grant for the same parties is revoked through the Identity API
+-- during the pickup journey. The original pickup authorization stays valid.
+INSERT INTO guardian_authorities(
+ id,guardian_id,dependent_id,scope,verified_by,valid_from
+) VALUES
+('f2000000-0000-4000-8000-000000000091',
+ 'f1000000-0000-4000-8000-000000000022',
+ 'f1000000-0000-4000-8000-000000000020',
+ '{"custody":true}',
+ 'f1000000-0000-4000-8000-000000000021',
+ now() - interval '10 days');
+
+INSERT INTO pickup_authorizations(
+ id,dependent_id,collector_id,guardian_authority_id,valid_from
+) VALUES
+('f2000000-0000-4000-8000-000000000092',
+ 'f1000000-0000-4000-8000-000000000020',
+ 'f1000000-0000-4000-8000-000000000022',
+ 'f2000000-0000-4000-8000-000000000091',
+ now() - interval '9 days');
+
 COMMIT;
