@@ -55,8 +55,9 @@ export function CurriculumAssetUpload({
   }
 
   async function upload() {
-    if (!file || !context.operationId || busy.current || (manifest && !preview))
+    if (!file || !context.operationId || busy.current || (manifest && !preview)) {
       return;
+    }
     busy.current = true;
     setPending(true);
     setError('');
@@ -148,7 +149,7 @@ export function CurriculumAssetUpload({
   return (
     <Stack>
       <FileSelectionField
-        label={manifest ? "Curriculum plan JSON" : "Curriculum file"}
+        label={manifest ? 'Curriculum plan JSON' : 'Curriculum file'}
         file={file ?? null}
         disabled={pending}
         onChange={(selected) => {
