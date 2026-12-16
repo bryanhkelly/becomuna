@@ -4,7 +4,7 @@ Status, dependencies and coordination live in [STATE.json](../STATE.json). Follo
 
 ## Outcome
 
-Restore green CI across all three repositories and synchronize accepted artifacts and operational integration. Follow the [execution brief](../intake/ecosystem-stabilization/EXECUTION-BRIEF.md). One agent coordinates existing owners, evidence, and dependency order. No bypass or production authorization.
+Restore green CI across all three repositories and synchronize accepted artifacts and operational integration. Follow the [execution brief](../intake/ecosystem-stabilization/EXECUTION-BRIEF.md). One agent coordinates existing owners, evidence, and dependency order. Execute section 6 of the canonical brief: full Brentwood page adoption, real SDK binding and continuous experience-to-API and API-to-experience reconciliation. No bypass or production authorization.
 
 ## Acceptance
 
