@@ -15,3 +15,7 @@ Extend real authenticated multi-page acceptance and check actual grading, roster
 ## References
 
 - [Ecosystem integration](../../intake/ecosystem-stabilization/EXECUTION-BRIEF.md)
+
+## Learner records follow-through
+
+After learner resume was merged at fadffc099cc5e8d87811d6ee8a7c9ddaecb4fd45, extended the same bounded collection contract to learner assignment, represented-person submission and released gradebook reads. Keep assignment and submission completeness independent; no absence of prior submissions is inferred from a partial history. Preserve existing submission, attachment and grading commands. Existing collection-state tests cover incomplete and denied reads; exact browser and full verification are required for this expanded candidate. No production changes.

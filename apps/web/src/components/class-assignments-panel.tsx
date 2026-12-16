@@ -1,7 +1,8 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { iterateCollection } from '@becomuna/sdk';
+import { CollectionState } from './collection-state.js';
 import {
   Button,
-  EmptyState,
   QueryState,
   Notice,
   Panel,
@@ -138,11 +139,13 @@ function AssignmentSubmission({
   classId,
   assignment,
   submissions,
+  submissionsComplete,
   refresh,
 }: {
   classId: string;
   assignment: Assignment;
   submissions: Submission[];
+  submissionsComplete: boolean;
   refresh: () => Promise<void>;
 }) {
   const { client, context, headers } = useScopedSdk();
@@ -220,7 +223,11 @@ function AssignmentSubmission({
           ))}
         </div>
       ) : (
-        <p>No owned submission is currently returned.</p>
+        <p>
+          {submissionsComplete
+            ? 'No owned submission is currently returned.'
+            : 'Submission history is incomplete. Additional submissions may exist.'}
+        </p>
       )}
       {!context.operationId ? (
         <Notice tone="attention">
@@ -268,20 +275,40 @@ export function AssignmentsPanel({ classId }: { classId: string }) {
     `${scopeKey}:assignments:${classId}`,
     async (signal) => {
       const [assignments, submissions] = await Promise.all([
-        client.GET('/api/v1/classes/{classId}/assignments', {
-          headers,
-          signal,
-          params: { path: { classId }, query: { limit: 99 } },
-        }),
-        client.GET('/api/v1/classes/{classId}/submissions', {
-          headers,
-          signal,
-          params: { path: { classId }, query: { limit: 99 } },
-        }),
+        iterateCollection<Assignment>(
+          async (cursor) =>
+            unwrap(
+              await client.GET('/api/v1/classes/{classId}/assignments', {
+                headers,
+                signal,
+                params: {
+                  path: { classId },
+                  query: { limit: 50, ...(cursor ? { cursor } : {}) },
+                },
+              }),
+            ),
+          { maxPages: 4, signal },
+        ),
+        iterateCollection<Submission>(
+          async (cursor) =>
+            unwrap(
+              await client.GET('/api/v1/classes/{classId}/submissions', {
+                headers,
+                signal,
+                params: {
+                  path: { classId },
+                  query: { limit: 50, ...(cursor ? { cursor } : {}) },
+                },
+              }),
+            ),
+          { maxPages: 4, signal },
+        ),
       ]);
       return {
-        assignments: unwrap(assignments).items,
-        submissions: unwrap(submissions).items.filter(
+        assignments: assignments.items,
+        complete: assignments.complete,
+        submissionsComplete: submissions.complete,
+        submissions: submissions.items.filter(
           (item) =>
             item.learnerPersonId === session?.context.representedPersonId,
         ),
@@ -289,15 +316,19 @@ export function AssignmentsPanel({ classId }: { classId: string }) {
     },
   );
   return (
-    <QueryState
-      loading={
-        data.loading ? 'Loading assignments and your submissions.' : undefined
-      }
-      error={data.error instanceof Error ? data.error.message : undefined}
-      onRetry={() => void data.refetch()}
-      isEmpty={!data.loading && data.data?.assignments.length === 0}
-      empty={<EmptyState title="No assignments published" />}
+    <CollectionState
+      query={data}
+      itemCount={data.data?.assignments.length ?? 0}
+      loadingLabel="Loading assignments and your submissions."
+      emptyLabel="No assignments published"
+      incompleteLabel="Additional assignments may exist beyond this bounded read."
     >
+      {data.data?.submissionsComplete === false ? (
+        <Notice tone="attention">
+          This submission history is incomplete. Additional submissions may
+          exist.
+        </Notice>
+      ) : null}
       <div className="page-stack">
         {data.data?.assignments.map((assignment) => (
           <AssignmentSubmission
@@ -305,10 +336,11 @@ export function AssignmentsPanel({ classId }: { classId: string }) {
             classId={classId}
             assignment={assignment}
             submissions={data.data?.submissions || []}
+            submissionsComplete={data.data?.submissionsComplete === true}
             refresh={data.refetch}
           />
         ))}
       </div>
-    </QueryState>
+    </CollectionState>
   );
 }
