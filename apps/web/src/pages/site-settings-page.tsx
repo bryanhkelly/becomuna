@@ -253,6 +253,26 @@ export function SiteSettingsPage() {
                       ]}
                       submitLabel="Create space"
                       successLabel="Space created."
+                      onSubmit={async (values) =>
+                        unwrap(
+                          await client.POST(
+                            '/api/v1/organizations/{organizationId}/spaces',
+                            {
+                              headers,
+                              params: { path: { organizationId } },
+                              body: {
+                                id: values.idempotencyKey,
+                                siteId,
+                                name: formText(values['name']).trim(),
+                                kind: formText(values['kind']),
+                                ...(typeof values['capacity'] === 'number'
+                                  ? { capacity: values['capacity'] }
+                                  : {}),
+                              },
+                            },
+                          ),
+                        )
+                      }
                       renderResult={(space) => (
                         <RecordFacts
                           label="Created learning space"
@@ -277,26 +297,6 @@ export function SiteSettingsPage() {
                         if (space.siteId !== siteId)
                           throw new Error('Created space site mismatch.');
                       }}
-                      onSubmit={async (values) =>
-                        unwrap(
-                          await client.POST(
-                            '/api/v1/organizations/{organizationId}/spaces',
-                            {
-                              headers,
-                              params: { path: { organizationId } },
-                              body: {
-                                id: values.idempotencyKey,
-                                siteId,
-                                name: formText(values['name']).trim(),
-                                kind: formText(values['kind']),
-                                ...(typeof values['capacity'] === 'number'
-                                  ? { capacity: values['capacity'] }
-                                  : {}),
-                              },
-                            },
-                          ),
-                        )
-                      }
                     />
                   </Panel>
                 ) : null}
