@@ -21,8 +21,7 @@ export interface AuthorizedMediaJoin {
 }
 
 const ttlSeconds = 120;
-const uuid =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function opaqueId(prefix: string, ids: string[]): string {
   if (ids.some((id) => !uuid.test(id))) {
