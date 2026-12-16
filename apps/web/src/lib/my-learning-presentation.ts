@@ -1,4 +1,8 @@
-import type { Collection, LearningClass, PersonalClassPlacement } from './learner-data.js';
+import type {
+  Collection,
+  LearningClass,
+  PersonalClassPlacement,
+} from './learner-data.js';
 import { formatDate } from './format.js';
 
 type Category = 'active' | 'completed' | 'other';
@@ -14,9 +18,7 @@ export type MyLearningRow = {
   href: string;
 };
 
-function status(
-  state: string | undefined,
-): MyLearningRow['status'] {
+function status(state: string | undefined): MyLearningRow['status'] {
   switch (state) {
     case 'active':
       return { label: 'In progress', tone: 'info', category: 'active' };
@@ -31,7 +33,11 @@ function status(
     case 'cancelled':
       return { label: 'Cancelled', tone: 'neutral', category: 'other' };
     default:
-      return { label: 'Enrollment status unavailable', tone: 'neutral', category: 'other' };
+      return {
+        label: 'Enrollment status unavailable',
+        tone: 'neutral',
+        category: 'other',
+      };
   }
 }
 
@@ -60,7 +66,10 @@ export function projectMyLearning(
       return {
         id: item.id,
         title: item.title,
-        dates: [formatDate(item.startsAt), item.endsAt ? formatDate(item.endsAt) : '']
+        dates: [
+          formatDate(item.startsAt),
+          item.endsAt ? formatDate(item.endsAt) : '',
+        ]
           .filter(Boolean)
           .join(' to '),
         delivery: item.deliveryMode,

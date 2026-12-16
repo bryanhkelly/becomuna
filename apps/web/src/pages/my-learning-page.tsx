@@ -87,9 +87,7 @@ export function MyLearningPage() {
               </Inline>
               <p>{item.dates}</p>
               <Button asChild variant="default">
-                <RouterLink to={item.href}>
-                  Open Class
-                </RouterLink>
+                <RouterLink to={item.href}>Open Class</RouterLink>
               </Button>
               <Inline>
                 {[
@@ -98,9 +96,7 @@ export function MyLearningPage() {
                   { view: 'schedule', label: 'Schedule' },
                 ].map((action) => (
                   <Link asChild key={action.view}>
-                    <RouterLink
-                      to={`${item.href}?view=${action.view}`}
-                    >
+                    <RouterLink to={`${item.href}?view=${action.view}`}>
                       {action.label}
                     </RouterLink>
                   </Link>

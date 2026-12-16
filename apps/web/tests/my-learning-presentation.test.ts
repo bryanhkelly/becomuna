@@ -47,7 +47,10 @@ void test('scoped classes and authoritative enrollment status remain distinct', 
   );
   assert.deepEqual(
     result.items.map((item) => [item.id, item.status.category]),
-    [['a', 'active'], ['b', 'completed']],
+    [
+      ['a', 'active'],
+      ['b', 'completed'],
+    ],
   );
   assert.equal(result.items[0]?.href, '/learning/classes/a');
 });
@@ -63,6 +66,9 @@ void test('missing, repeated or incomplete history does not infer completion', (
     const result = projectMyLearning(classes, history);
     assert.equal(result.complete, false);
     assert.equal(result.items[0]?.status.category, 'other');
-    assert.equal(result.items[0]?.status.label, 'Enrollment status unavailable');
+    assert.equal(
+      result.items[0]?.status.label,
+      'Enrollment status unavailable',
+    );
   }
 });
