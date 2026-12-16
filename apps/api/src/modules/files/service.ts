@@ -460,7 +460,11 @@ export function createFileUploadService(
         row.sha256 !== expected.digest ||
         row.byte_size > expected.maximumBytes
       ) {
-        throw new ApiError(400, 'invalid_request', 'Content declaration mismatch.');
+        throw new ApiError(
+          400,
+          'invalid_request',
+          'Content declaration mismatch.',
+        );
       }
       await requireStorage().verifyUpload(object(row));
       return {
