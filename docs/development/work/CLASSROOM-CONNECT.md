@@ -38,6 +38,9 @@ Database → domain service → API → OpenAPI → SDK → UI → acceptance. A
 | `cancelClassOccurrence`                    | `POST /api/v1/class-sessions/{occurrenceId}/cancel`                             | class-detail.tsx                                                                                                                     | yes             | UI                                  |
 | `createSupervisionBlock`                   | `POST /api/v1/supervision-blocks`                                               | none                                                                                                                                 | yes             | UI gap (site operations)            |
 | `assignSupervisionStaff`                   | `POST /api/v1/supervision-blocks/{blockId}/staff-assignments`                   | none                                                                                                                                 | yes             | UI gap (site operations)            |
+| `getSessionSupervision`                    | `GET /api/v1/class-sessions/{occurrenceId}/supervision`                         | classroom-supervision-panel.tsx                                                                                                      | yes             | UI                                  |
+| `listSupervisionBlockStaff`                | `GET /api/v1/supervision-blocks/{blockId}/staff`                                | classroom-supervision-panel.tsx                                                                                                      | yes             | UI                                  |
+| `listSupervisionStaffCandidates`           | `GET /api/v1/supervision-blocks/{blockId}/staff-candidates`                     | classroom-supervision-panel.tsx                                                                                                      | yes             | UI                                  |
 | `recordSupervisionDuty`                    | `POST /api/v1/supervision-assignments/{supervisionStaffId}/duty`                | teaching-dashboard-page.tsx                                                                                                          | yes             | UI                                  |
 | `releaseInstructionActivity`               | `POST /api/v1/class-runs/{runId}/activities`                                    | facilitator-session-page.tsx                                                                                                         | yes             | UI                                  |
 | `recordInstructionActivityResponse`        | `POST /api/v1/activity-releases/{releaseId}/responses`                          | classroom-assisted-response.tsx classroom-connect-page.tsx                                                                           | yes             | UI                                  |
@@ -68,11 +71,11 @@ Database → domain service → API → OpenAPI → SDK → UI → acceptance. A
 ## Open gaps (priority order)
 
 1. Browser regression: none of the facilitator, learner or supervision routes is covered.
-2. Site operations UI for supervision blocks and supervision staffing; room handoff on the supervision console.
+2. Run controls do not yet pre-check the facilitated-run precondition (checked-in primary); the server refuses and the console reports it.
 3. Authorized pickup (`authorizeLearnerCheckout`) with guardian/custody readback; site device registration.
 4. HTTP assertions for attendance verification/history readback, device pairing by code and media downloads.
 5. Teacher effectiveness, student experience and classroom intelligence enhancements per the execution brief, after the gaps above.
 
 ## Integration status
 
-Slice 1 (2026-12-16) recovers the unmerged, conflicted work of PR #175 as migration 0092 with a corrected roster eligibility rule; see the development log. Primary database remains without 0092 until owner authorization.
+Slice 1 (2026-12-16) recovers the unmerged, conflicted work of PR #175 as migration 0092 with a corrected roster eligibility rule; see the development log. Slice 2 adds migration 0093 supervision reads and the facilitator-console room supervision panel, closing the gap that made facilitated runs impossible to open through the application. Primary database remains without 0092–0093 until owner authorization.
