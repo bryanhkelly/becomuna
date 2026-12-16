@@ -56,6 +56,9 @@ INSERT INTO sites(id,name,kind,timezone,status,owner_id) VALUES
 INSERT INTO entity_refs(id,site_id,kind) VALUES
   ('f3420000-0000-4000-8000-000000000053','f3420000-0000-4000-8000-000000000050','site'),('f3420000-0000-4000-8000-000000000054','f3420000-0000-4000-8000-000000000051','site'),('f3420000-0000-4000-8000-000000000055','f3420000-0000-4000-8000-000000000052','site');
 
+-- Delegate administration of the second site only to the third actor.
+INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+  VALUES ('f3420000-0000-4000-8000-000000000013','f3420000-0000-4000-8000-000000000005','f3420000-0000-4000-8000-000000000008','f3420000-0000-4000-8000-000000000054',now()-interval '1 day');
 SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','f3420000-0000-4000-8000-000000000003',true);
 DO $$
@@ -116,12 +119,39 @@ DO $$ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 END $$;
+SELECT set_config('becomuna.actor_person_id','f3420000-0000-4000-8000-000000000005',true);
+DO $
+DECLARE
+  initial_profile jsonb;
+  updated_profile jsonb;
+BEGIN
+  initial_profile := becomuna_auth.get_site_profile_settings('f3420000-0000-4000-8000-000000000001','f3420000-0000-4000-8000-000000000051');
+  updated_profile := becomuna_auth.update_site_profile_settings(
+    'f3420000-0000-4000-8000-000000000040','fixture-profile-5','f3420000-0000-4000-8000-000000000001','f3420000-0000-4000-8000-000000000051','f3420000-0000-4000-8000-000000000085',
+    initial_profile,'Delegated learning site','America/Chicago');
+  IF updated_profile->>'name' IS DISTINCT FROM 'Delegated learning site'
+     OR updated_profile->>'timezone' IS DISTINCT FROM 'America/Chicago' THEN
+    RAISE EXCEPTION 'delegated site administrator edit failed';
+  END IF;
+  BEGIN
+    PERFORM becomuna_auth.get_site_profile_settings('f3420000-0000-4000-8000-000000000001','f3420000-0000-4000-8000-000000000050');
+    RAISE EXCEPTION 'sibling site profile disclosed to delegated manager';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM becomuna_auth.update_site_profile_settings(
+      'f3420000-0000-4000-8000-000000000040','fixture-profile-5','f3420000-0000-4000-8000-000000000001','f3420000-0000-4000-8000-000000000050','f3420000-0000-4000-8000-000000000086',
+      initial_profile,'Sibling edit','UTC');
+    RAISE EXCEPTION 'sibling site edit accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $;
 RESET ROLE;
-DO $$ BEGIN
+DO $ BEGIN
   IF (SELECT count(*) FROM domain_events WHERE aggregate_id='f3420000-0000-4000-8000-000000000050' AND event_kind='site.profile.updated')<>1
      OR (SELECT count(*) FROM audit_events WHERE object_id='f3420000-0000-4000-8000-000000000050' AND action='site.profile.updated')<>1
      OR NOT EXISTS (SELECT 1 FROM sites WHERE id='f3420000-0000-4000-8000-000000000050' AND name='Community University' AND timezone='America/Los_Angeles' AND status='active')
-     OR NOT EXISTS (SELECT 1 FROM sites WHERE id='f3420000-0000-4000-8000-000000000051' AND name='Second hall')
+     OR NOT EXISTS (SELECT 1 FROM sites WHERE id='f3420000-0000-4000-8000-000000000051' AND name='Delegated learning site' AND timezone='America/Chicago')
   THEN
     RAISE EXCEPTION 'persisted update, isolation or audit replay failed';
   END IF;
