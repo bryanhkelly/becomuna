@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import test from 'node:test';
@@ -1797,6 +1797,62 @@ void test(
         url: '/api/v1/public/websites/harbor-launch.example.test',
       });
       assert.equal(anonymousWebsite.statusCode, 200);
+      // Exercise the institutional publication acceptance probe over real HTTP
+      // against the same disposable API, without using staff credentials.
+      const probe = async (hostname: string, expectedWebsiteId: string) => {
+        const child = spawn(
+          process.execPath,
+          [
+            'scripts/check-institution-publication.mjs',
+            `http://127.0.0.1:${bound.port}`,
+            hostname,
+            expectedWebsiteId,
+          ],
+          {
+            cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+            stdio: ['ignore', 'pipe', 'pipe'],
+          },
+        );
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (chunk: Buffer) => {
+          stdout += chunk.toString();
+        });
+        child.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString();
+        });
+        const code = await new Promise<number | null>((resolve, reject) => {
+          child.once('error', reject);
+          child.once('close', resolve);
+        });
+        return { code, stdout, stderr };
+      };
+      const verified = await probe('harbor-launch.example.test', websiteId);
+      assert.equal(verified.code, 0, verified.stderr);
+      assert.deepEqual(JSON.parse(verified.stdout), {
+        apiOrigin: `http://127.0.0.1:${bound.port}`,
+        hostname: 'harbor-launch.example.test',
+        websiteId,
+        publicationId,
+        revisionId,
+        revision: publishedMedia.data?.revision,
+        publishedAt: publishedMedia.data?.publishedAt,
+        status: 'publication_readback_verified',
+      });
+      const wrongIdentity = await probe(
+        'harbor-launch.example.test',
+        randomUUID(),
+      );
+      assert.notEqual(wrongIdentity.code, 0);
+      assert.match(wrongIdentity.stderr, /Unexpected website identity/);
+      assert.equal(wrongIdentity.stdout, '');
+      const unknownHost = await probe(
+        'unknown-publication.example.test',
+        websiteId,
+      );
+      assert.notEqual(unknownHost.code, 0);
+      assert.match(unknownHost.stderr, /No accessible publication/);
+      assert.equal(unknownHost.stdout, '');
 
       // Self-service withdrawal must remove the profile without changing the
       // historical website revision or unrelated site-story consent.
@@ -2120,6 +2176,13 @@ void test(
         },
       );
       assert.equal(withdrawnPublic.response.status, 404);
+      const withdrawnProbe = await probe(
+        'harbor-launch.example.test',
+        websiteId,
+      );
+      assert.notEqual(withdrawnProbe.code, 0);
+      assert.match(withdrawnProbe.stderr, /No accessible publication/);
+      assert.equal(withdrawnProbe.stdout, '');
       assert.equal(
         scalar(
           `SELECT withdrawn_at IS NOT NULL FROM website_publications

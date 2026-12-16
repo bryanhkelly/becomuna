@@ -8,7 +8,7 @@ Extend canonical work specification, intake and state; establish SHCU repository
 
 ## Verification
 
-Source inspected: current SHCU is static HTML with local navigation/filter/search/share; README says enrollment backend is not connected. Existing Becomuna resolvePublicWebsite contract returns website, publication, revision, content, brand and template data. Live readback is unverified; no authorized target publication UUID has been confirmed. Candidate exact CI and probe execution remain required.
+Source inspected: current SHCU is static HTML with local navigation/filter/search/share; README says enrollment backend is not connected. Existing Becomuna resolvePublicWebsite contract returns website, publication, revision, content, brand and template data. Extended existing Launch integration acceptance to execute the actual CLI over disposable HTTP after publication, for a mismatched identity, unknown hostname and after withdrawal. The existing test uses the Harbor fixture, not the real SHCU domain or a claim of full SC-03 completion. Live readback is unverified; no authorized target publication UUID has been confirmed. Candidate exact CI and probe execution remain required.
 
 ## Remaining work
 
