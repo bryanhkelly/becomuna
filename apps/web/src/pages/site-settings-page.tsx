@@ -210,6 +210,10 @@ export function SiteSettingsPage() {
                 ) : null}
                 {canManageOrganization && data.status !== 'closed' ? (
                   <Panel title="Learning spaces">
+                    <Notice tone="info">
+                      A newly created space is shown in its command receipt.
+                      The saved facilities directory is not yet available.
+                    </Notice>
                     <OperationForm
                       draftKey={sitePath}
                       fields={[
@@ -249,6 +253,30 @@ export function SiteSettingsPage() {
                       ]}
                       submitLabel="Create space"
                       successLabel="Space created."
+                      renderResult={(space) => (
+                        <RecordFacts
+                          label="Created learning space"
+                          columns={2}
+                          items={[
+                            { id: 'name', label: 'Name', value: space.name },
+                            { id: 'kind', label: 'Type', value: space.kind },
+                            {
+                              id: 'status',
+                              label: 'Status',
+                              value: space.status,
+                            },
+                            {
+                              id: 'capacity',
+                              label: 'Capacity',
+                              value: space.capacity ?? 'Not specified',
+                            },
+                          ]}
+                        />
+                      )}
+                      onSuccess={(space) => {
+                        if (space.siteId !== siteId)
+                          throw new Error('Created space site mismatch.');
+                      }}
                       onSubmit={async (values) =>
                         unwrap(
                           await client.POST(
