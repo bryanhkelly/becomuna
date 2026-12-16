@@ -1,0 +1,220 @@
+import {
+  Button,
+  Notice,
+  PageFrame,
+  PageHeader,
+  Panel,
+  QueryState,
+  RecordFacts,
+  Stack,
+} from '@becomuna/brentwood';
+import { Link, useParams } from 'react-router-dom';
+import { OperationForm, formText } from '../components/operation-form.js';
+import { unwrap } from '../lib/api.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+
+function slugError(value: unknown) {
+  const slug = formText(value).trim();
+  return slug.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)
+    ? undefined
+    : 'Use lowercase letters, numbers and single hyphens.';
+}
+
+export function SiteSettingsPage() {
+  const { organizationId = '', siteId = '' } = useParams();
+  const { client, scopeKey, session } = useScopedSdk();
+  const headers = { 'x-becomuna-organization': organizationId };
+  const path = { organizationId, siteId };
+  const sitePath = `/organizations/${organizationId}/sites/${siteId}`;
+  const site = useSdkQuery(
+    `${scopeKey}:site-settings:${organizationId}:${siteId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { headers, signal, params: { path } },
+        ),
+      ),
+  );
+  const canManage =
+    session?.workspace.capabilities.includes('manage_organization') ?? false;
+  const data = site.data;
+
+  return (
+    <PageFrame id="main-content" width="wide" tabIndex={-1}>
+      <PageHeader
+        title="Site settings"
+        subtitle={data?.name || 'Manage your learning site'}
+        breadcrumbs={
+          <nav aria-label="Breadcrumb">
+            <Link to={`/organizations/${organizationId}/settings`}>
+              Institutional settings
+            </Link>
+            <span aria-hidden="true"> / </span>
+            <span aria-current="page">Site settings</span>
+          </nav>
+        }
+      />
+      <QueryState
+        loading={site.loading ? 'Reading site settings.' : undefined}
+        error={site.error instanceof Error ? site.error.message : undefined}
+        onRetry={() => void site.refetch()}
+      >
+        {data ? (
+          <Stack>
+            <Panel title="General">
+              <RecordFacts
+                label="Site details"
+                columns={2}
+                items={[
+                  { id: 'name', label: 'Site name', value: data.name },
+                  { id: 'kind', label: 'Site type', value: data.kind },
+                  { id: 'timezone', label: 'Time zone', value: data.timezone },
+                  { id: 'status', label: 'Status', value: data.status },
+                ]}
+              />
+              <p>
+                Name, type and time zone are established at site creation.
+                Editing these fields is not available yet.
+              </p>
+            </Panel>
+            {canManage ? (
+              <>
+                <Panel title="Brand and website">
+                  <Button asChild variant="secondary">
+                    <Link
+                      to={`/organizations/${organizationId}/operations/${data.operationId}/sites/${siteId}/website`}
+                    >
+                      Manage website and brand
+                    </Link>
+                  </Button>
+                </Panel>
+                {data.status !== 'closed' ? (
+                  <Panel
+                    title="Site URL identity"
+                    description="Claim stable route names, not DNS domains. Existing route names cannot be renamed here."
+                  >
+                    <OperationForm
+                      draftKey={sitePath}
+                      fields={[
+                        {
+                          name: 'organizationSlug',
+                          label: 'Organization route name',
+                          required: true,
+                          validate: slugError,
+                        },
+                        {
+                          name: 'siteSlug',
+                          label: 'Site route name',
+                          required: true,
+                          validate: slugError,
+                        },
+                      ]}
+                      submitLabel="Claim route identity"
+                      onSubmit={async (values) =>
+                        unwrap(
+                          await client.POST(
+                            '/api/v1/organizations/{organizationId}/sites/{siteId}/route-identity',
+                            {
+                              headers,
+                              params: { path },
+                              body: {
+                                organizationSlug: formText(values['organizationSlug']).trim(),
+                                siteSlug: formText(values['siteSlug']).trim(),
+                              },
+                            },
+                          ),
+                        )
+                      }
+                      onSuccess={async (result) => {
+                        const resolved = unwrap(
+                          await client.GET(
+                            '/api/v1/site-route-identities/{organizationSlug}/{siteSlug}',
+                            {
+                              headers,
+                              params: {
+                                path: {
+                                  organizationSlug: result.organizationSlug,
+                                  siteSlug: result.siteSlug,
+                                },
+                              },
+                            },
+                          ),
+                        );
+                        if (
+                          resolved.siteId !== siteId ||
+                          resolved.organizationId !== organizationId
+                        )
+                          throw new Error('Route identity readback mismatch.');
+                      }}
+                    />
+                  </Panel>
+                ) : null}
+                <Panel
+                  title="Site lifecycle"
+                  description="Closing requires no active staff or open learning. Existing records are retained."
+                >
+                  <OperationForm
+                    draftKey={`${sitePath}:${data.revision}`}
+                    fields={[
+                      {
+                        name: 'confirm',
+                        label: data.status === 'closed'
+                          ? 'Confirm reopening this site'
+                          : 'Confirm closing this site',
+                        type: 'checkbox',
+                        validate: (value) =>
+                          value === true ? undefined : 'Confirm before applying.',
+                      },
+                    ]}
+                    submitLabel={data.status === 'closed' ? 'Reopen site' : 'Close site'}
+                    submitTone={data.status === 'closed' ? 'primary' : 'danger'}
+                    onSubmit={async (values) =>
+                      unwrap(
+                        await client.POST(
+                          '/api/v1/organizations/{organizationId}/sites/{siteId}/transitions',
+                          {
+                            headers,
+                            params: { path },
+                            body: {
+                              id: values.idempotencyKey,
+                              expectedRevision: data.revision,
+                              action: data.status === 'closed' ? 'reopen' : 'close',
+                            },
+                          },
+                        ),
+                      )
+                    }
+                    refresh={[site.refetch]}
+                  />
+                </Panel>
+                <Panel title="People and facilities">
+                  <Button asChild variant="secondary">
+                    <Link to={`/organizations/${organizationId}/people`}>
+                      Manage staff and permissions
+                    </Link>
+                  </Button>
+                  <Button asChild variant="secondary">
+                    <Link to={`/organizations/${organizationId}`}>
+                      Manage operations and spaces
+                    </Link>
+                  </Button>
+                </Panel>
+                <Panel title="Launch Studio">
+                  <Button asChild variant="secondary">
+                    <Link to={`${sitePath}/launch`}>Open Launch Studio</Link>
+                  </Button>
+                </Panel>
+              </>
+            ) : (
+              <Notice tone="attention">
+                Your current workspace does not authorize site changes.
+              </Notice>
+            )}
+          </Stack>
+        ) : null}
+      </QueryState>
+    </PageFrame>
+  );
+}
