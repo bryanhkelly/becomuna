@@ -211,8 +211,8 @@ BEGIN
       RAISE EXCEPTION 'partial batch persisted';
     END IF;
     -- Roll back the deliberate mapping deletion only.
-    RAISE EXCEPTION USING ERRCODE='P0002',MESSAGE='restore test placement';
-  EXCEPTION WHEN no_data_found THEN NULL; END;
+    RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='restore test placement';
+  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL; END;
   SET LOCAL ROLE becomuna_app;
   result:=becomuna_auth.fulfill_curriculum_content_candidate(
     sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
