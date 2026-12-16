@@ -14,6 +14,7 @@ import { formatDateTime } from '../lib/format.js';
 import { useSdkQuery, type QueryResult } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { reserveMarketplaceRequest } from '../lib/marketplace-request-recovery.js';
 import {
   curriculumPurchaseFacts,
   submitMarketplacePurchase,
@@ -81,7 +82,7 @@ function MarketplacePurchase({
   organizationId: string;
   listing: MarketplaceListing;
 }) {
-  const { client, organizationHeaders } = useScopedSdk();
+  const { client, context, organizationHeaders, session } = useScopedSdk();
   const mutation = useSdkMutation<MarketplaceOrder>();
   const [confirming, setConfirming] = useState(false);
 
@@ -101,7 +102,8 @@ function MarketplacePurchase({
           {confirming ? (
             <Notice tone="attention">
               Request one organization-owned curriculum license at the listed
-              price. No payment is collected by this action.
+              price. No payment is collected by this action. An existing
+              request for this listing on this browser will be recovered.
             </Notice>
           ) : null}
           {mutation.error != null ? (
@@ -124,14 +126,23 @@ function MarketplacePurchase({
                   return;
                 }
                 void mutation.execute(
-                  (key) =>
-                    submitMarketplacePurchase(
+                  async () => {
+                    if (!session) throw new Error('Sign in before purchasing.');
+                    const key = await reserveMarketplaceRequest({
+                      apiBaseUrl: context.baseUrl,
+                      actorId: session.actor.personId,
+                      organizationId,
+                      listingId: listing.listingId,
+                      priceId: listing.priceId,
+                    });
+                    return submitMarketplacePurchase(
                       client,
                       organizationHeaders,
                       organizationId,
                       listing,
                       key,
-                    ),
+                    );
+                  },
                   { intent: listing.listingId + ':' + listing.priceId },
                 );
               }}

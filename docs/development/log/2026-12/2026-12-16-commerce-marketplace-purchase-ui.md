@@ -10,10 +10,12 @@ Source inspection and authored unit tests; canonical CI, browser exercise and in
 
 ## Remaining work
 
-Retry retains the same request key while the listing control remains mounted. Navigation, reload and cross-session recovery remain open; no durable checkout acceptance is claimed. The current compiled schema already pins requested_deployment_id and rejects changed deployment on personal, guardian and institutional purchase replay; do not duplicate the correction or modify historical migrations. Verify installed migration ledger separately.
+Purchase recovery now retains an opaque request UUID and price fingerprint under a hashed API/actor/organization/listing namespace in browser storage. Web Locks serializes key reservation across tabs. Missing secure storage, invalid records and changed price fail closed. No credentials or receipt data are persisted. Same-browser reload and reauthentication can replay the same command; cross-device recovery, cleared storage, withdrawn listings and repeat purchase after a completed order require authorized server readback. No durable checkout acceptance is claimed. The current compiled schema already pins requested_deployment_id and rejects changed deployment on personal, guardian and institutional purchase replay; do not duplicate the correction or modify historical migrations. Verify installed migration ledger separately.
 
 ## References
 
 - [PR #210](https://github.com/bryanhkelly/becomuna/pull/210)
 - [Marketplace directory](../../../../apps/web/src/components/curriculum-marketplace-directory.tsx)
 - [Marketplace purchase tests](../../../../apps/web/tests/curriculum-marketplace-purchase.test.ts)
+
+- [Request recovery tests](../../../../apps/web/tests/marketplace-request-recovery.test.ts)

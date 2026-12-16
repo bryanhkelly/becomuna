@@ -23,7 +23,7 @@ export function marketplacePurchaseBody(
 
 export async function submitMarketplacePurchase(
   client: ReturnType<typeof createApi>,
-  headers: Record<string, string>,
+  headers: { 'x-becomuna-organization'?: string },
   organizationId: string,
   listing: MarketplaceListing,
   idempotencyKey: string,
