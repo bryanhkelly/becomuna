@@ -8,11 +8,20 @@ void test('SDK correlates public and authenticated requests without changing exp
     requests.push(new Request(input, init));
     return Promise.resolve(Response.json({ status: 'ok' }));
   };
-  const anonymous = createBecomunaClient({ baseUrl: 'https://api.example.org', fetch: fetcher });
-  const authenticated = createBecomunaClient({ baseUrl: 'https://api.example.org', fetch: fetcher, accessToken: () => 'test-token' });
+  const anonymous = createBecomunaClient({
+    baseUrl: 'https://api.example.org',
+    fetch: fetcher,
+  });
+  const authenticated = createBecomunaClient({
+    baseUrl: 'https://api.example.org',
+    fetch: fetcher,
+    accessToken: () => 'test-token',
+  });
   await anonymous.GET('/api/v1/health/live');
   await authenticated.GET('/api/v1/health/live');
-  await authenticated.GET('/api/v1/health/live', { headers: { 'x-request-id': 'explicit-id' } });
+  await authenticated.GET('/api/v1/health/live', {
+    headers: { 'x-request-id': 'explicit-id' },
+  });
   const first = requests[0]?.headers.get('x-request-id');
   const second = requests[1]?.headers.get('x-request-id');
   assert.match(first ?? '', /^[0-9a-f-]{36}$/);

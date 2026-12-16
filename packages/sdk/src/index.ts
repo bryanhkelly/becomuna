@@ -52,7 +52,10 @@ export function createBecomunaClient(
       }
       // Correlate each transport attempt with the existing Fastify request ID.
       // Preserve explicit caller IDs; the server remains authoritative if unavailable.
-      if (!request.headers.has('x-request-id') && globalThis.crypto?.randomUUID) {
+      if (
+        !request.headers.has('x-request-id') &&
+        globalThis.crypto?.randomUUID
+      ) {
         request.headers.set('x-request-id', globalThis.crypto.randomUUID());
       }
       return request;
