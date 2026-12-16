@@ -4,6 +4,7 @@
 BEGIN;
 \ir curriculum-plan-scaffold-candidate.sql
 \ir curriculum-content-fulfillment-candidate.sql
+\ir curriculum-plan-readback-candidate.sql
 DO $scenario$
 DECLARE
   publisher uuid:=gen_random_uuid();
@@ -52,6 +53,12 @@ BEGIN
     RAISE EXCEPTION 'unaccepted curriculum fulfillment exposed';
   END IF;
   GRANT EXECUTE ON FUNCTION becomuna_auth.fulfill_curriculum_content_candidate(uuid,text,uuid,uuid,uuid,uuid,text,uuid,jsonb)
+    TO becomuna_app;
+  IF has_function_privilege('becomuna_app',
+    'becomuna_auth.read_curriculum_plan_candidate(uuid,text,uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'unaccepted curriculum readback exposed';
+  END IF;
+  GRANT EXECUTE ON FUNCTION becomuna_auth.read_curriculum_plan_candidate(uuid,text,uuid,uuid)
     TO becomuna_app;
   INSERT INTO organizations(id,name,status) VALUES
     (publisher,'Synthetic curriculum publisher','active'),
@@ -202,6 +209,27 @@ BEGIN
       jsonb_set(batch,'{batchKey}','"replacement"'));
     RAISE EXCEPTION 'already fulfilled requirement overwritten';
   EXCEPTION WHEN unique_violation THEN NULL; END;
+  result:=becomuna_auth.read_curriculum_plan_candidate(
+    sess,repeat('b',64),operation_id_new,import_id_new);
+  IF result->>'sourceRightsCurrent' IS DISTINCT FROM 'true'
+    OR result->>'publicationAuthorized' IS DISTINCT FROM 'false'
+    OR result#>>'{inventory,0,expectedPlacements}' IS DISTINCT FROM '2'
+    OR result#>>'{inventory,0,linkedPlacements}' IS DISTINCT FROM '2'
+    OR result#>>'{inventory,0,nativePlacementComplete}' IS DISTINCT FROM 'true'
+    OR result#>>'{inventory,0,managedActivationVerified}' IS DISTINCT FROM 'false'
+    OR result#>>'{inventory,0,editorialApproved}' IS DISTINCT FROM 'false'
+    OR result#>>'{inventory,1,receiptPresent}' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'readback inventory or conservative evidence mismatch';
+  END IF;
+  PERFORM set_config('becomuna.actor_person_id',foreign_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',foreign_org::text,true);
+  BEGIN
+    PERFORM becomuna_auth.read_curriculum_plan_candidate(
+      foreign_sess,repeat('c',64),foreign_operation,import_id_new);
+    RAISE EXCEPTION 'foreign curriculum readback accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
   -- Original plan receipt is unchanged and still replayable.
   result:=becomuna_auth.scaffold_curriculum_plan_candidate(
     sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,source_digest,rights_grant,plan,compiled);
@@ -213,6 +241,17 @@ BEGIN
     OR (SELECT count(*) FROM course_versions WHERE id IN(version_one,version_two) AND state='draft')<>2 THEN
     RAISE EXCEPTION 'incremental batch changed structure or duplicated links';
   END IF;
+  -- Detect missing native placement rather than trusting an import receipt.
+  DELETE FROM activity_assets WHERE asset_id=reading_asset AND activity_id=(
+    SELECT activity_id FROM activity_assets WHERE asset_id=reading_asset ORDER BY activity_id LIMIT 1);
+  SET LOCAL ROLE becomuna_app;
+  result:=becomuna_auth.read_curriculum_plan_candidate(
+    sess,repeat('b',64),operation_id_new,import_id_new);
+  IF result#>>'{inventory,0,linkedPlacements}' IS DISTINCT FROM '1'
+    OR result#>>'{inventory,0,nativePlacementComplete}' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'missing placement not reflected in readback';
+  END IF;
+  RESET ROLE;
   UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor WHERE id=reading_grant;
   SET LOCAL ROLE becomuna_app;
   BEGIN
@@ -220,6 +259,11 @@ BEGIN
       sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
     RAISE EXCEPTION 'revoked content replay accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  result:=becomuna_auth.read_curriculum_plan_candidate(
+    sess,repeat('b',64),operation_id_new,import_id_new);
+  IF result#>>'{inventory,0,rightsCurrent}' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'revoked content remains current in readback';
+  END IF;
   RESET ROLE;
   UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor WHERE id=rights_grant;
   SET LOCAL ROLE becomuna_app;
