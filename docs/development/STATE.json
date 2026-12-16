@@ -5,6 +5,17 @@
   "coordination": "Main is the sole durable integration target. Integration owner serializes shared state changes and migration allocation. Work from current main in coherent, verifiable slices; use scoped verification refs only when required for pre-merge CI, never as parallel integration baselines or long-lived work. Both canonical jobs must pass on the proposed integration revision; preserve protections and coordinate any shared changes. Queued means no confirmed active dispatch, not absence of implementation. Record existing evidence before dispatch; continue independent authorized work through documented blockers.",
   "work": [
     {
+      "id": "WS-COMMERCE",
+      "status": "in_progress",
+      "owner": "Codex, WS-COMMERCE implementation owner dispatched 2026-12-16",
+      "title": "Payment evidence and educational commerce",
+      "dependsOn": [],
+      "pullRequests": [205, 206],
+      "spec": "work/COMMERCE.md",
+      "intake": "intake/commerce/README.md",
+      "note": "Cross-repository owner assignment. See the work record for verification and pending acceptance."
+    },
+    {
       "id": "WS-ATTENDANCE",
       "status": "queued",
       "title": "Recover and complete session attendance",
@@ -226,10 +237,10 @@
       "status": "in_progress",
       "title": "Complete institutional administration across standard settings and Launch Studio",
       "dependsOn": [],
-      "pullRequests": [],
+      "pullRequests": [207],
       "spec": "work/INSTITUTIONAL-ADMINISTRATION-CLOSURE.md",
       "owner": "Owner-dispatched integration agent, 2026-12-16",
-      "note": "Recover #193–199. Migration 0094 follows Classroom Connect 0093. Primary through 0091 at last inspection. Independent acceptance and deployment pending.",
+      "note": "Recovered #198 and #199. Primary through 0093 and ready. Migration 0094 under verification. Independent acceptance and deployment pending.",
       "evidence": "log/2026-12/2026-12-16-institutional-administration.md"
     }
   ],

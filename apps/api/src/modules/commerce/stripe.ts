@@ -4,6 +4,8 @@ import {
   PaymentProviderError,
   type CheckoutRequest,
   type PaymentProvider,
+  type RefundExpectation,
+  type RefundReceipt,
   type RefundRequest,
 } from './payment-provider.js';
 
@@ -14,6 +16,7 @@ const keyPattern = /^[A-Za-z0-9._:/-]{8,128}$/;
 
 const checkoutSchema = z.object({
   id,
+  livemode: z.boolean(),
   url: z.string().url(),
   client_reference_id: z.string(),
   amount_total: amount,
@@ -24,6 +27,7 @@ const paymentSchema = z.object({
   id,
   amount: amount,
   amount_received: amount,
+  livemode: z.boolean(),
   currency,
   status: z.string(),
   metadata: z.object({ becomuna_order_id: z.string().uuid() }),
@@ -56,6 +60,50 @@ function validAmount(value: number): boolean {
   return amount.safeParse(value).success && value > 0;
 }
 
+function validRefund(input: Readonly<RefundExpectation>): boolean {
+  return (
+    uuidPattern.test(input.refundId) &&
+    /^pi_[A-Za-z0-9_]{1,252}$/.test(input.paymentReference) &&
+    validAmount(input.amountMinor) &&
+    currency.safeParse(input.currency).success
+  );
+}
+
+function refundReceipt(
+  raw: unknown,
+  input: Readonly<RefundExpectation>,
+  reference?: string,
+): RefundReceipt {
+  const result = refundSchema.safeParse(raw);
+  if (!result.success) throw new PaymentProviderError('unconfirmed');
+  const value = result.data;
+  if (
+    !/^re_[A-Za-z0-9_]+$/.test(value.id) ||
+    (reference !== undefined && reference !== value.id) ||
+    value.currency !== input.currency ||
+    value.payment_intent !== input.paymentReference ||
+    value.amount !== input.amountMinor ||
+    value.metadata.becomuna_refund_id !== input.refundId
+  ) {
+    throw new PaymentProviderError('unconfirmed');
+  }
+  const state =
+    value.status === 'canceled'
+      ? 'cancelled'
+      : value.status === 'requires_action'
+        ? 'pending'
+        : value.status;
+  return {
+    provider: 'stripe',
+    reference: value.id,
+    refundId: input.refundId,
+    paymentReference: value.payment_intent,
+    amountMinor: value.amount,
+    currency: value.currency,
+    state,
+  };
+}
+
 /** All amounts and return destinations must originate from authorized owners. */
 export function createStripeProvider(
   config: { apiKey: string; successUrl: string; cancelUrl: string },
@@ -65,6 +113,7 @@ export function createStripeProvider(
   if (!/^(sk|rk)_(test|live)_[A-Za-z0-9_]+$/.test(apiKey)) {
     throw new Error('Payment provider configuration is invalid');
   }
+  const liveMode = apiKey.split('_')[1] === 'live';
   const successUrl = httpsUrl(config.successUrl).href;
   const cancelUrl = httpsUrl(config.cancelUrl).href;
 
@@ -130,9 +179,13 @@ export function createStripeProvider(
       );
       if (!result.success) throw new PaymentProviderError('unconfirmed');
       const value = result.data;
-      const url = httpsUrl(value.url);
+      const url = new URL(value.url);
       if (
         !value.id.startsWith('cs_') ||
+        value.livemode !== liveMode ||
+        url.protocol !== 'https:' ||
+        url.username ||
+        url.password ||
         url.hostname !== 'checkout.stripe.com' ||
         url.port ||
         value.client_reference_id !== input.orderId ||
@@ -143,8 +196,13 @@ export function createStripeProvider(
       }
       return { provider: 'stripe', reference: value.id, url: value.url };
     },
-    async readPayment(reference: string) {
-      if (!id.safeParse(reference).success || !reference.startsWith('pi_')) {
+    async readPayment(reference, expected) {
+      if (
+        !/^pi_[A-Za-z0-9_]{1,252}$/.test(reference) ||
+        !uuidPattern.test(expected.orderId) ||
+        !validAmount(expected.amountMinor) ||
+        !currency.safeParse(expected.currency).success
+      ) {
         throw new PaymentProviderError('invalid');
       }
       const result = paymentSchema.safeParse(
@@ -154,6 +212,16 @@ export function createStripeProvider(
         throw new PaymentProviderError('unconfirmed');
       }
       const value = result.data;
+      if (
+        value.livemode !== liveMode ||
+        value.metadata.becomuna_order_id !== expected.orderId ||
+        value.currency !== expected.currency ||
+        value.amount !== expected.amountMinor ||
+        (value.status === 'succeeded' &&
+          (!validAmount(value.amount_received) ||
+            value.amount_received !== value.amount))
+      )
+        throw new PaymentProviderError('unconfirmed');
       const state =
         value.status === 'succeeded'
           ? 'succeeded'
@@ -170,13 +238,7 @@ export function createStripeProvider(
       };
     },
     async createRefund(input: Readonly<RefundRequest>) {
-      if (
-        !uuidPattern.test(input.refundId) ||
-        !id.safeParse(input.paymentReference).success ||
-        !input.paymentReference.startsWith('pi_') ||
-        !validAmount(input.amountMinor) ||
-        !keyPattern.test(input.idempotencyKey)
-      ) {
+      if (!validRefund(input) || !keyPattern.test(input.idempotencyKey)) {
         throw new PaymentProviderError('invalid');
       }
       const form = new URLSearchParams({
@@ -184,34 +246,19 @@ export function createStripeProvider(
         amount: String(input.amountMinor),
         'metadata[becomuna_refund_id]': input.refundId,
       });
-      const result = refundSchema.safeParse(
+      return refundReceipt(
         await call('refunds', form, input.idempotencyKey),
+        input,
       );
-      if (!result.success) throw new PaymentProviderError('unconfirmed');
-      const value = result.data;
-      if (
-        !value.id.startsWith('re_') ||
-        value.payment_intent !== input.paymentReference ||
-        value.amount !== input.amountMinor ||
-        value.metadata.becomuna_refund_id !== input.refundId
-      ) {
-        throw new PaymentProviderError('unconfirmed');
-      }
-      const state =
-        value.status === 'canceled'
-          ? 'cancelled'
-          : value.status === 'requires_action'
-            ? 'pending'
-            : value.status;
-      return {
-        provider: 'stripe',
-        reference: value.id,
-        refundId: input.refundId,
-        paymentReference: value.payment_intent,
-        amountMinor: value.amount,
-        currency: value.currency,
-        state,
-      };
+    },
+    async readRefund(reference, expected) {
+      if (!/^re_[A-Za-z0-9_]{1,252}$/.test(reference) || !validRefund(expected))
+        throw new PaymentProviderError('invalid');
+      return refundReceipt(
+        await call('refunds/' + reference),
+        expected,
+        reference,
+      );
     },
   };
 }
