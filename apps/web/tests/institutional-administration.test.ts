@@ -76,5 +76,8 @@ void test('institutional administration uses the canonical supported operations'
 
 void test('personal choices are not institutional policy', () => {
   assert.ok(settings.includes('/me/settings'));
-  assert.doesNotMatch(settings + siteSettings, /\/api\/v1\/me\/channel-choices/);
+  assert.doesNotMatch(
+    settings + siteSettings,
+    /\/api\/v1\/me\/channel-choices/,
+  );
 });
