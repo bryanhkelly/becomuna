@@ -43,7 +43,12 @@ export interface SessionValue {
   };
 }
 
+type EmailProof =
+  paths['/api/v1/auth/email-sessions']['post']['requestBody']['content']['application/json'];
 export interface AuthenticationValue {
+  requestCode: (email: string, purpose: 'reset' | 'sign-in') => Promise<string>;
+  verifyCode: (proof: EmailProof) => Promise<SessionData>;
+  resetPassword: (proof: EmailProof, accessCode: string) => Promise<void>;
   signIn: (email: string, accessCode: string) => Promise<SessionData>;
   acceptInvitation: (
     email: string,
@@ -391,8 +396,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const authentication = useMemo<AuthenticationValue>(
-    () => ({ signIn, acceptInvitation }),
-    [acceptInvitation, signIn],
+    () => ({
+      signIn,
+      acceptInvitation,
+      async requestCode(email, purpose) {
+        setError(undefined);
+        return unwrap(
+          await client.POST('/api/v1/auth/email-codes', {
+            body: { email, purpose },
+          }),
+        ).challengeId;
+      },
+      async verifyCode(proof) {
+        setError(undefined);
+        return acceptSession(
+          unwrap(
+            await client.POST('/api/v1/auth/email-sessions', { body: proof }),
+          ),
+        );
+      },
+      async resetPassword(proof, accessCode) {
+        setError(undefined);
+        unwrap(
+          await client.POST('/api/v1/auth/password-resets', {
+            body: { ...proof, accessCode },
+          }),
+        );
+      },
+    }),
+    [acceptInvitation, signIn, acceptSession, client],
   );
   const externalAuthentication = useMemo<ExternalAuthenticationValue>(
     () => ({ completeExternalSignIn }),

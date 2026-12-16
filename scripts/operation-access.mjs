@@ -1,4 +1,7 @@
 const bootstrap = new Map([
+  ['requestEmailCode', ['post', '/api/v1/auth/email-codes']],
+  ['signInByEmail', ['post', '/api/v1/auth/email-sessions']],
+  ['resetPassword', ['post', '/api/v1/auth/password-resets']],
   ['getLiveness', ['get', '/api/v1/health/live']],
   ['getReadiness', ['get', '/api/v1/health/ready']],
   ['createAuthSession', ['post', '/api/v1/auth/sessions']],

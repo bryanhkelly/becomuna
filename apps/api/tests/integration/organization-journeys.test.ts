@@ -298,6 +298,7 @@ void test(
           }),
         ),
     );
+    const mailbox = new Map<string, string>();
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -312,6 +313,17 @@ void test(
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
       {
+        accountEmail: {
+          from: 'access@example.test',
+          key: randomUUID(),
+          provider: {
+            send(message) {
+              const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
+              if (code) mailbox.set(message.deliveryId, code);
+              return Promise.resolve({ state: 'accepted' });
+            },
+          },
+        },
         fileStorage,
         fileScanner: {
           scan: (object) =>
@@ -2510,6 +2522,71 @@ void test(
         });
         assert.equal(reusableLogin.response.status, 201);
         credentials.replace(reusableLogin.data?.credential ?? '');
+        const email = 'native.registrar@example.test';
+        const issueCode = async (
+          purpose: 'sign-in' | 'reset',
+          destination = email,
+        ) => {
+          const sent = await client.POST('/api/v1/auth/email-codes', {
+            body: { email: destination, purpose },
+          });
+          assert.equal(sent.response.status, 202);
+          const challengeId = sent.data?.challengeId;
+          assert.ok(challengeId);
+          assert.deepEqual(Object.keys(sent.data ?? {}), ['challengeId']);
+          return {
+            email: destination,
+            challengeId,
+            code: mailbox.get(challengeId) ?? '',
+          };
+        };
+        assert.equal(
+          (await issueCode('reset', 'unknown@example.test')).code,
+          '',
+        );
+        const replaced = await issueCode('sign-in');
+        const latest = await issueCode('sign-in');
+        assert.match(latest.code, /^[0-9]{8}$/);
+        const enter = (body: typeof latest) =>
+          client.POST('/api/v1/auth/email-sessions', { body });
+        assert.equal((await enter(replaced)).response.status, 401);
+        const concurrent = await Promise.all([enter(latest), enter(latest)]);
+        assert.deepEqual(
+          concurrent.map((r) => r.response.status).sort(),
+          [201, 401],
+        );
+        const signedIn = concurrent.find((r) => r.data)?.data;
+        assert.equal(signedIn?.authenticationMethod, 'email_otp');
+        const reset = await issueCode('reset');
+        assert.equal((await enter(reset)).response.status, 401);
+        const accessCode = 'Replacement-Registrar-2026!';
+        const change = () =>
+          client.POST('/api/v1/auth/password-resets', {
+            body: { ...reset, accessCode },
+          });
+        assert.equal((await change()).data?.reset, true);
+        assert.equal((await change()).response.status, 401);
+        for (const prior of [
+          reusableLogin.data?.credential,
+          signedIn?.credential,
+        ]) {
+          assert.ok(prior);
+          credentials.replace(prior);
+          assert.equal(
+            (await client.GET('/api/v1/auth/sessions/current')).response.status,
+            401,
+          );
+        }
+        credentials.replace('');
+        const login = (password: string) =>
+          client.POST('/api/v1/auth/sessions', {
+            body: { email, accessCode: password },
+          });
+        assert.equal(
+          (await login('Native-Registrar-2026!')).response.status,
+          401,
+        );
+        assert.equal((await login(accessCode)).response.status, 201);
         let rateLimited = false;
         for (let attempt = 0; attempt < 6; attempt += 1) {
           const rejected = await client.POST('/api/v1/auth/sessions', {

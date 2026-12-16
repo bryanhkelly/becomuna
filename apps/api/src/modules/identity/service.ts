@@ -1,3 +1,12 @@
+import {
+  requireDelivery,
+  challengeMac,
+  createCode,
+  deliverCode,
+  type EmailPurpose,
+  type EmailProof,
+  type ChallengeDelivery,
+} from './email-challenge.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
   ApiError,
@@ -34,6 +43,19 @@ export type AuthenticationCredentials =
   { idToken: string } | { email: string; accessCode: string };
 
 export interface IdentityService {
+  requestEmailCode(
+    email: string,
+    purpose: EmailPurpose,
+    address: string,
+  ): Promise<{ challengeId: string }>;
+  signInByEmail(
+    proof: EmailProof,
+    address: string,
+  ): Promise<Record<string, unknown>>;
+  resetPassword(
+    input: EmailProof & { accessCode: string },
+    address: string,
+  ): Promise<{ reset: boolean }>;
   professionalProfile(credential: string): Promise<{
     profile: {
       id: string;
@@ -107,6 +129,7 @@ function invalidNativeCredentials(): ApiError {
 export function createIdentityService(
   database: Database,
   verifier: IdentityVerifier | undefined,
+  delivery?: ChallengeDelivery,
 ): IdentityService {
   async function openSessionOnSql(
     sql: Sql,
@@ -114,14 +137,16 @@ export function createIdentityService(
       issuer: string;
       subject: string;
       expiresAt: Date;
-      authenticationMethod: 'oidc' | 'password';
+      authenticationMethod: 'oidc' | 'password' | 'email_otp';
+      verifiedHash?: string;
       organizationId?: string;
     },
   ) {
     const credential = createSessionCredential();
     const open =
-      input.authenticationMethod === 'password'
+      input.authenticationMethod !== 'oidc'
         ? repository.openNativeSession(sql, {
+            verifiedHash: input.verifiedHash ?? null,
             issuer: input.issuer,
             subject: input.subject,
             digest: credential.digest,
@@ -170,7 +195,7 @@ export function createIdentityService(
   }
 
   async function claimAttempts(
-    kind: 'login' | 'registration',
+    kind: 'login' | 'registration' | 'send-code' | 'check-code',
     email: string,
     clientAddress: string,
   ) {
@@ -209,7 +234,95 @@ export function createIdentityService(
     });
   }
 
+  function normalizedEmail(value: string) {
+    try {
+      return normalizeAccessEmail(value);
+    } catch {
+      throw new ApiError(
+        400,
+        'invalid_request',
+        'Enter a valid email address.',
+      );
+    }
+  }
+
+  async function verifyEmailCode<T>(
+    input: EmailProof,
+    address: string,
+    newCode: string | undefined,
+    onVerified: (sql: Sql, email: string) => Promise<T>,
+  ) {
+    const { key } = requireDelivery(delivery);
+    const email = normalizedEmail(input.email);
+    const attempts = await claimAttempts('check-code', email, address);
+    const mac = challengeMac(key, newCode === undefined ? 'sign-in' : 'reset', {
+      ...input,
+      email,
+    });
+    let hash: string | null = null;
+    if (newCode !== undefined) {
+      try {
+        hash = await hashAccessCode(newCode);
+      } catch {
+        throw new ApiError(
+          400,
+          'invalid_request',
+          'Use 12–256 characters without leading or trailing spaces.',
+        );
+      }
+    }
+    const outcome = await database.run({ readOnly: false }, async (sql) => {
+      if (
+        !(await repository.consumeEmailChallenge(
+          sql,
+          email,
+          input.challengeId,
+          mac,
+          hash,
+        ))
+      )
+        return null;
+      return onVerified(sql, email);
+    });
+    // Commit failed-attempt accounting before reporting a rejected proof.
+    if (outcome === null)
+      throw new ApiError(
+        401,
+        'unauthenticated',
+        'This code is invalid or expired. Request a new code.',
+      );
+    await releaseAttempts(attempts);
+    return outcome;
+  }
+
   return {
+    async requestEmailCode(value, purpose, address) {
+      const sender = requireDelivery(delivery);
+      const email = normalizedEmail(value);
+      await claimAttempts('send-code', email, address);
+      const proof = { email, challengeId: newId(), code: createCode() };
+      const mac = challengeMac(sender.key, purpose, proof);
+      const issued = await database.run({ readOnly: false }, (sql) =>
+        repository.issueEmailChallenge(sql, email, proof.challengeId, mac),
+      );
+      if (issued) deliverCode(sender, purpose, proof);
+      return { challengeId: proof.challengeId };
+    },
+    async signInByEmail(proof, address) {
+      return verifyEmailCode(proof, address, undefined, (sql, email) =>
+        openSessionOnSql(sql, {
+          issuer: NATIVE_ISSUER,
+          subject: email,
+          expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
+          authenticationMethod: 'email_otp',
+        }),
+      );
+    },
+    async resetPassword(input, address) {
+      return verifyEmailCode(input, address, input.accessCode, () =>
+        Promise.resolve({ reset: true }),
+      );
+    },
     async authenticate(credentials, clientAddress, organizationId) {
       if ('idToken' in credentials) {
         if (!verifier) {
@@ -262,6 +375,7 @@ export function createIdentityService(
             subject: email,
             expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
             authenticationMethod: 'password',
+            verifiedHash: found.credential_hash,
             ...(organizationId ? { organizationId } : {}),
           }),
         );
@@ -301,6 +415,7 @@ export function createIdentityService(
             subject: email,
             expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
             authenticationMethod: 'password',
+            verifiedHash: credentialHash,
           });
         });
         await releaseAttempts(attempts);
