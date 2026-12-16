@@ -147,9 +147,8 @@ void test('reviewed administration and registration contracts have explicit fiel
       createSpace: {
         input: { visible: 'name kind capacity', internal: 'id siteId' },
         output: {
-          visible: 'status',
+          visible: 'name kind status capacity',
           internal: 'id siteId',
-          gap: 'name kind capacity',
         },
       },
       claimFriendlySiteIdentity: {
