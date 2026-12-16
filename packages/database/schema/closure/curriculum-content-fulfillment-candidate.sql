@@ -140,12 +140,14 @@ BEGIN
     -- Resolve placements from the persisted compiler report and native mapping,
     -- never from caller-provided target UUIDs. Preserve unrelated native assets.
     FOR target IN
-      SELECT DISTINCT p.activity_id
+      SELECT DISTINCT p.activity_id,p.placement_valid,p.activity_kind
       FROM becomuna_auth.curriculum_plan_placements_candidate(p_plan_import,publisher) p
-      WHERE p.asset_key=v_asset_key AND p.placement_valid
-        AND p.activity_kind=item->>'kind'
+      WHERE p.asset_key=v_asset_key
       ORDER BY p.activity_id
     LOOP
+      IF NOT target.placement_valid OR target.activity_kind IS DISTINCT FROM item->>'kind' THEN
+        RAISE EXCEPTION 'incomplete native placement requires reconciliation' USING ERRCODE='check_violation';
+      END IF;
       -- Lock native activity before selecting the append position.
       PERFORM 1 FROM activities a WHERE a.id=target.activity_id FOR UPDATE;
       IF NOT EXISTS(SELECT 1 FROM activity_assets aa WHERE aa.activity_id=target.activity_id
