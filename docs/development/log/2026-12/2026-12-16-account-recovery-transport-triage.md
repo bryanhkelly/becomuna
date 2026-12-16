@@ -12,7 +12,7 @@ recovery preflight verification, actionable browser transport feedback,
 allowed/denied-origin regression coverage and production configuration
 instructions. No new route, migration, SDK contract or authorization change.
 
-## Verification and blockers
+## Verification
 
 Render reported the baseline revision live. The service environment key
 inventory contained CORS_ORIGINS and AUTH_EMAIL_CODE_SECRET but not
@@ -29,7 +29,7 @@ deployment, live browser preflight and email delivery/redemption remain
 unverified. No production secrets, database records or CORS configuration
 were changed. Do not treat this as closure of the reported issue.
 
-## Remaining acceptance
+## Remaining work
 
 Verify the exact deployed web origin and API binding; correct the
 explicit origin allowlist without widening trust. Confirm the coordinated
