@@ -120,7 +120,9 @@ export function SiteSettingsPage() {
                               headers,
                               params: { path },
                               body: {
-                                organizationSlug: formText(values['organizationSlug']).trim(),
+                                organizationSlug: formText(
+                                  values['organizationSlug'],
+                                ).trim(),
                                 siteSlug: formText(values['siteSlug']).trim(),
                               },
                             },
@@ -160,15 +162,20 @@ export function SiteSettingsPage() {
                     fields={[
                       {
                         name: 'confirm',
-                        label: data.status === 'closed'
-                          ? 'Confirm reopening this site'
-                          : 'Confirm closing this site',
+                        label:
+                          data.status === 'closed'
+                            ? 'Confirm reopening this site'
+                            : 'Confirm closing this site',
                         type: 'checkbox',
                         validate: (value) =>
-                          value === true ? undefined : 'Confirm before applying.',
+                          value === true
+                            ? undefined
+                            : 'Confirm before applying.',
                       },
                     ]}
-                    submitLabel={data.status === 'closed' ? 'Reopen site' : 'Close site'}
+                    submitLabel={
+                      data.status === 'closed' ? 'Reopen site' : 'Close site'
+                    }
                     submitTone={data.status === 'closed' ? 'primary' : 'danger'}
                     onSubmit={async (values) =>
                       unwrap(
@@ -180,7 +187,8 @@ export function SiteSettingsPage() {
                             body: {
                               id: values.idempotencyKey,
                               expectedRevision: data.revision,
-                              action: data.status === 'closed' ? 'reopen' : 'close',
+                              action:
+                                data.status === 'closed' ? 'reopen' : 'close',
                             },
                           },
                         ),
