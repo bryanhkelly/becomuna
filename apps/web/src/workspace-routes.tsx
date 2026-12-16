@@ -1,5 +1,6 @@
 import { LearningWorkspace } from './components/learning-workspace.js';
-import { Notice, PageFrame } from '@becomuna/brentwood';
+import { useSdkQuery } from './lib/query.js';
+import { Notice, PageFrame, Panel, QueryState } from '@becomuna/brentwood';
 import type { ReactNode } from 'react';
 import {
   Navigate,
@@ -9,6 +10,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import {
+  iterateCollection,
   decodeUuidPathParam,
   hasWorkspaceExperience,
   type WorkspaceExperience,
@@ -92,7 +94,31 @@ import {
 } from './route-pages.js';
 
 function RoleInvitationPage() {
-  const { client, session, reload } = useScopedSdk();
+  const { client, session, reload, scopeKey } = useScopedSdk();
+  const pending = useSdkQuery(scopeKey + ':pending-roles', async (signal) => {
+    if (!isPersonalContext(session)) return null;
+    return iterateCollection(
+      async (cursor) =>
+        unwrap(
+          await client.GET('/api/v1/me/role-invitations', {
+            signal,
+            params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
+          }),
+        ),
+      { maxPages: 10, signal },
+    );
+  });
+  const accept = async (assignmentId: string) =>
+    unwrap(
+      await client.POST('/api/v1/role-assignments/{assignmentId}/acceptance', {
+        params: { path: { assignmentId } },
+      }),
+    );
+  const afterAcceptance = async () => {
+    await pending.refetch();
+    await reload();
+    await navigate('/', { replace: true });
+  };
   const navigate = useNavigate();
 
   if (!isPersonalContext(session)) {
@@ -109,6 +135,49 @@ function RoleInvitationPage() {
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <h1 tabIndex={-1}>Accept role invitation</h1>
+      <QueryState
+        loading={pending.loading ? 'Reading your invitations.' : undefined}
+        error={
+          pending.error instanceof Error ? pending.error.message : undefined
+        }
+        onRetry={() => void pending.refetch()}
+      >
+        {pending.data?.items.map((invitation) => (
+          <Panel
+            key={invitation.assignmentId}
+            title={invitation.organizationName}
+          >
+            <p>
+              {invitation.roleName} · {invitation.scopeKind}{' '}
+              {invitation.scopeKind === 'organization'
+                ? null
+                : invitation.scopeId}
+            </p>
+            <OperationForm
+              compact
+              fields={[]}
+              draftKey={invitation.assignmentId}
+              submitLabel={
+                'Accept ' +
+                invitation.roleName +
+                ' at ' +
+                invitation.organizationName
+              }
+              onSubmit={() => accept(invitation.assignmentId)}
+              onSuccess={afterAcceptance}
+              successLabel="Role accepted."
+            />
+          </Panel>
+        ))}
+        {pending.data?.complete && !pending.data.items.length ? (
+          <p>No pending role invitations.</p>
+        ) : null}
+        {pending.data?.complete === false ? (
+          <Notice tone="attention">
+            Additional invitations may exist. You can enter a reference below.
+          </Notice>
+        ) : null}
+      </QueryState>
       <p>
         Enter the assignment reference supplied by your authorized
         administrator. Accepting an invitation does not create a new role or
@@ -132,17 +201,9 @@ function RoleInvitationPage() {
           if (!assignmentId) {
             throw new Error('Enter a valid assignment reference.');
           }
-          return unwrap(
-            await client.POST(
-              '/api/v1/role-assignments/{assignmentId}/acceptance',
-              { params: { path: { assignmentId } } },
-            ),
-          );
+          return accept(assignmentId);
         }}
-        onSuccess={async () => {
-          await reload();
-          await navigate('/', { replace: true });
-        }}
+        onSuccess={afterAcceptance}
       />
     </PageFrame>
   );

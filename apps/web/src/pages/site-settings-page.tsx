@@ -89,6 +89,19 @@ export function SiteSettingsPage() {
       };
     },
   );
+  const profile = useSdkQuery(
+    scopeKey + ':site-profile:' + sitePath,
+    async (signal) =>
+      canManageSite
+        ? unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
+              { headers, signal, params: { path } },
+            ),
+          )
+        : null,
+  );
+  const saved = profile.data;
   const data = site.data;
 
   return (
@@ -124,10 +137,108 @@ export function SiteSettingsPage() {
                   { id: 'status', label: 'Status', value: data.status },
                 ]}
               />
-              <p>
-                Name, type and time zone are established at site creation.
-                Editing these fields is not available yet.
-              </p>
+              {canManageSite ? (
+                <QueryState
+                  loading={
+                    profile.loading ? 'Loading site profile.' : undefined
+                  }
+                  error={
+                    profile.error instanceof Error
+                      ? profile.error.message
+                      : undefined
+                  }
+                  onRetry={() => void profile.refetch()}
+                >
+                  {saved ? (
+                    <Stack>
+                      <RecordFacts
+                        label="Institution and routes"
+                        columns={2}
+                        items={[
+                          {
+                            id: 'organization',
+                            label: 'Organization',
+                            value: saved.organizationName,
+                          },
+                          {
+                            id: 'organizationSlug',
+                            label: 'Organization route',
+                            value: saved.organizationSlug ?? 'Unclaimed',
+                          },
+                          {
+                            id: 'siteSlug',
+                            label: 'Site route',
+                            value: saved.siteSlug ?? 'Unclaimed',
+                          },
+                          {
+                            id: 'address',
+                            label: 'Address',
+                            value:
+                              Object.values(saved.address ?? {})
+                                .filter(
+                                  (value) =>
+                                    typeof value === 'string' ||
+                                    typeof value === 'number',
+                                )
+                                .join(', ') || 'Not specified',
+                          },
+                        ]}
+                      />
+                      {['active', 'draft'].includes(saved.status) ? (
+                        <OperationForm
+                          draftKey={sitePath + ':' + saved.profileRevision}
+                          fields={[
+                            {
+                              name: 'name',
+                              label: 'Site display name',
+                              initialValue: saved.name,
+                              required: true,
+                            },
+                            {
+                              name: 'timezone',
+                              label: 'IANA time zone',
+                              initialValue: saved.timezone,
+                              required: true,
+                            },
+                          ]}
+                          submitLabel="Save site profile"
+                          successLabel="Site profile saved."
+                          onSubmit={async (values) =>
+                            unwrap(
+                              await client.POST(
+                                '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
+                                {
+                                  headers,
+                                  params: { path },
+                                  body: {
+                                    id: values.idempotencyKey,
+                                    expected: {
+                                      siteId,
+                                      organizationId,
+                                      profileRevision: saved.profileRevision,
+                                      name: saved.name,
+                                      timezone: saved.timezone,
+                                      status: saved.status,
+                                    },
+                                    name: formText(values.name).trim(),
+                                    timezone: formText(values.timezone).trim(),
+                                  },
+                                },
+                              ),
+                            )
+                          }
+                          refresh={[site.refetch, profile.refetch]}
+                        />
+                      ) : (
+                        <Notice tone="info">
+                          Profile editing is unavailable while this site is{' '}
+                          {saved.status}.
+                        </Notice>
+                      )}
+                    </Stack>
+                  ) : null}
+                </QueryState>
+              ) : null}
             </Panel>
             {canManageSite ? (
               <>
@@ -140,7 +251,10 @@ export function SiteSettingsPage() {
                     </Link>
                   </Button>
                 </Panel>
-                {canManageOrganization && data.status !== 'closed' ? (
+                {canManageOrganization &&
+                saved &&
+                !saved.siteSlug &&
+                data.status !== 'closed' ? (
                   <Panel
                     title="Site URL identity"
                     description="Claim stable route names, not DNS domains. Existing route names cannot be renamed here."
@@ -151,6 +265,7 @@ export function SiteSettingsPage() {
                         {
                           name: 'organizationSlug',
                           label: 'Organization route name',
+                          initialValue: saved.organizationSlug ?? '',
                           required: true,
                           validate: slugError,
                         },
@@ -162,6 +277,7 @@ export function SiteSettingsPage() {
                         },
                       ]}
                       submitLabel="Claim route identity"
+                      refresh={[profile.refetch]}
                       onSubmit={async (values) =>
                         unwrap(
                           await client.POST(
@@ -247,7 +363,7 @@ export function SiteSettingsPage() {
                           ),
                         )
                       }
-                      refresh={[site.refetch]}
+                      refresh={[site.refetch, profile.refetch]}
                     />
                   </Panel>
                 ) : null}

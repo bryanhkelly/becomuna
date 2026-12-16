@@ -256,6 +256,97 @@ export function createOrganizationService(
       );
     },
 
+    getSiteProfile(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) =>
+          one(
+            (await repository.getSiteProfile(sql, organizationId, siteId)).rows,
+          ).profile,
+        organizationId,
+      );
+    },
+
+    updateSiteProfile(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      header: string | undefined,
+      body: repository.ProfileChange,
+    ) {
+      assertOrganization(header, organizationId);
+      if (
+        body.expected.siteId !== siteId ||
+        body.expected.organizationId !== organizationId
+      )
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) =>
+          one(
+            (
+              await repository.updateSiteProfile(
+                sql,
+                principal.sessionId,
+                principal.digest,
+                organizationId,
+                siteId,
+                body,
+              )
+            ).rows,
+          ).profile,
+        organizationId,
+      );
+    },
+
+    listPendingRoles(
+      credential: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const paging = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.listPendingRoles(
+            sql,
+            principal.sessionId,
+            principal.digest,
+            paging.fetchLimit,
+            paging.after,
+          );
+          const page = pageOf(
+            result.rows,
+            paging.limit,
+            (row) => row.assignment_id,
+          );
+          return {
+            items: page.items.map((row) => ({
+              assignmentId: row.assignment_id,
+              roleCode: row.role_code,
+              roleName: row.role_name,
+              organizationId: row.organization_id,
+              organizationName: row.organization_name,
+              scopeKind: row.scope_kind,
+              scopeId: row.scope_id,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     transitionSite(
       credential: string,
       organizationId: string,
@@ -1445,3 +1536,4 @@ function affiliation(row: repository.AffiliationRow) {
     acceptedBy: row.accepted_by,
   };
 }
+export type { ProfileChange } from './repository.js';

@@ -1065,3 +1065,79 @@ export function resolveFriendlySiteIdentity(
     ],
   );
 }
+
+export interface ProfileChange {
+  id: string;
+  expected: {
+    siteId: string;
+    organizationId: string;
+    profileRevision: string | null;
+    name: string;
+    timezone: string;
+    status: string;
+  };
+  name: string;
+  timezone: string;
+}
+
+type SiteProfile = ProfileChange['expected'] & {
+  organizationName: string;
+  kind: string;
+  organizationSlug: string | null;
+  siteSlug: string | null;
+  address: Record<string, unknown> | null;
+};
+
+export function getSiteProfile(
+  sql: Sql,
+  organizationId: string,
+  siteId: string,
+) {
+  return sql.query<{ profile: SiteProfile }>(
+    'SELECT becomuna_auth.get_site_profile_settings($1,$2) AS profile',
+    [organizationId, siteId],
+  );
+}
+
+export function updateSiteProfile(
+  sql: Sql,
+  sessionId: string,
+  digest: string,
+  organizationId: string,
+  siteId: string,
+  body: ProfileChange,
+) {
+  return sql.query<{ profile: SiteProfile }>(
+    'SELECT becomuna_auth.update_site_profile_settings($1,$2,$3,$4,$5,$6,$7,$8) AS profile',
+    [
+      ...sessionArgs(sessionId, digest),
+      organizationId,
+      siteId,
+      body.id,
+      body.expected,
+      body.name,
+      body.timezone,
+    ],
+  );
+}
+
+export function listPendingRoles(
+  sql: Sql,
+  sessionId: string,
+  digest: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    assignment_id: string;
+    role_code: string;
+    role_name: string;
+    organization_id: string;
+    organization_name: string;
+    scope_kind: string;
+    scope_id: string;
+  }>(
+    'SELECT assignment_id,role_code,role_name,organization_id,organization_name,scope_kind,scope_id FROM becomuna_auth.list_my_pending_role_assignments($1,$2,$3,$4)',
+    [...sessionArgs(sessionId, digest), limit, after],
+  );
+}

@@ -133,6 +133,63 @@ void test('reviewed administration and registration contracts have explicit fiel
             'items.id items.organizationId items.entityRefId nextCursor',
         },
       },
+      getSiteProfile: {
+        output: {
+          visible:
+            'name kind timezone status organizationName organizationSlug siteSlug address',
+          internal: 'organizationId siteId profileRevision',
+        },
+      },
+      updateSiteProfile: {
+        input: {
+          visible: 'name timezone',
+          internal:
+            'id expected.siteId expected.organizationId expected.profileRevision expected.name expected.timezone expected.status',
+        },
+        output: {
+          visible:
+            'name kind timezone status organizationName organizationSlug siteSlug address',
+          internal: 'organizationId siteId profileRevision',
+        },
+      },
+      listStaffInvitations: {
+        output: {
+          visible:
+            'items.givenName items.familyName items.email items.roleCode items.scopeKind items.scopeId items.state items.createdAt items.expiresAt items.acceptedAt items.withdrawnAt',
+          internal:
+            'items.invitationId items.assignmentId items.personId nextCursor',
+        },
+      },
+      withdrawStaffInvitation: {
+        input: { internal: 'assignmentId' },
+        output: {
+          visible: 'state withdrawnAt',
+          internal: 'invitationId assignmentId',
+        },
+      },
+      createStaffInvitation: {
+        input: {
+          visible: 'givenName familyName email roleCode scopeKind scopeId',
+          internal: 'assignmentId personId accountId grantId contactId',
+        },
+        output: {
+          visible:
+            'email invitationCode invitationExpiresAt roleCode scopeKind scopeId state',
+          internal:
+            'assignmentId personId organizationId invitationId accountId',
+        },
+      },
+      listMyPendingRoleInvitations: {
+        output: {
+          visible:
+            'items.roleName items.organizationName items.scopeKind items.scopeId',
+          internal:
+            'items.assignmentId items.roleCode items.organizationId nextCursor',
+        },
+      },
+      acceptRoleAssignment: {
+        output: { internal: 'assignmentId state validFrom' },
+      },
       getSite: {
         output: {
           visible: 'name kind timezone status',
@@ -214,6 +271,8 @@ void test('reviewed administration and registration contracts have explicit fiel
     settings,
     siteSettings,
     overview,
+    routes,
+    people,
     ...['components/class-registration-link.tsx', 'pages/go-link-page.tsx'].map(
       (file) => readFileSync(new URL('src/' + file, root), 'utf8'),
     ),

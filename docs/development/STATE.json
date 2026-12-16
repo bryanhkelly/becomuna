@@ -220,6 +220,17 @@
       "intake": "intake/classroom-connect/README.md",
       "note": "Owner-dispatched 2026-12-16; work committed directly to main. Slice 1 (7ae87531) recovered PR #175 roster as 0092; slice 2 adds 0093 supervision reads and the facilitator-console room supervision panel that facilitated runs require. Primary through 0091; 0092–0093 need owner authorization.",
       "evidence": "log/2026-12/2026-12-16-classroom-connect-room-supervision.md"
+    },
+    {
+      "id": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
+      "status": "in_progress",
+      "title": "Complete institutional administration across standard settings and Launch Studio",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/INSTITUTIONAL-ADMINISTRATION-CLOSURE.md",
+      "owner": "Owner-dispatched integration agent, 2026-12-16",
+      "note": "Recover #193–199. Migration 0094 follows Classroom Connect 0093. Primary through 0091 at last inspection. Independent acceptance and deployment pending.",
+      "evidence": "log/2026-12/2026-12-16-institutional-administration.md"
     }
   ],
   "deferred": [
