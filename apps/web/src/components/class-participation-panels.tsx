@@ -22,8 +22,14 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-export function SchedulePanel({ sessions }: { sessions: ScheduleSession[] }) {
-  if (!sessions.length)
+export function SchedulePanel({
+  sessions,
+  complete = true,
+}: {
+  sessions: ScheduleSession[];
+  complete?: boolean;
+}) {
+  if (!sessions.length && complete)
     return (
       <EmptyState
         title="No scheduled sessions"
@@ -32,6 +38,11 @@ export function SchedulePanel({ sessions }: { sessions: ScheduleSession[] }) {
     );
   return (
     <div className="page-stack">
+      {!complete ? (
+        <Notice tone="attention">
+          This schedule is incomplete. Additional sessions may exist.
+        </Notice>
+      ) : null}
       {sessions.map((session) => (
         <Panel
           key={session.id}

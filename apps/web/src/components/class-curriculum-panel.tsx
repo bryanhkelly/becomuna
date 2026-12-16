@@ -23,6 +23,7 @@ import {
 } from '../lib/format.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
+import { selectCurriculumActivity } from '../lib/learner-rules.js';
 import { apiHeaders } from '../lib/api.js';
 type Client = ReturnType<typeof createApi>;
 type Headers = ReturnType<typeof apiHeaders>;
@@ -319,19 +320,21 @@ export function CurriculumPanel({
   classId,
   enrollmentId,
   activities,
+  complete,
+  requestedActivityId,
+  onSelect,
   reload,
 }: {
   classId: string;
   enrollmentId: string;
   activities: CurriculumActivity[];
+  complete: boolean;
+  requestedActivityId: string | null;
+  onSelect: (id?: string) => void;
   reload: () => Promise<void>;
 }) {
   const { client, headers } = useScopedSdk();
-  const [selectedId, setSelectedId] = useState('');
-  const selected =
-    activities.find((item) => item.activityId === selectedId) ||
-    activities.find((item) => !item.completedAt) ||
-    activities[0];
+  const selected = selectCurriculumActivity(activities, requestedActivityId);
   const attempt = useSdkMutation<{ attemptNo: number; state: string }>();
   const [studyRevision, setStudyRevision] = useState(0);
 
@@ -369,7 +372,7 @@ export function CurriculumPanel({
     window.open(result.url, '_blank', 'noopener,noreferrer');
   }
 
-  if (!activities.length) {
+  if (!activities.length && complete && requestedActivityId === null) {
     return (
       <EmptyState
         title="No curriculum activities"
@@ -385,6 +388,24 @@ export function CurriculumPanel({
           title="Curriculum outline"
           description="Activities are shown in pinned lesson and activity order."
         >
+          {!complete ? (
+            <Notice tone="attention">
+              This activity list is incomplete. Additional activities may exist.
+            </Notice>
+          ) : null}
+          {requestedActivityId !== null && !selected ? (
+            <Notice tone="attention">
+              The requested activity is not in the authorized activities
+              returned for this Class.
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onSelect()}
+              >
+                Return to curriculum outline
+              </Button>
+            </Notice>
+          ) : null}
           <ol className="curriculum-list">
             {activities.map((activity) => (
               <li key={activity.activityId}>
@@ -395,7 +416,7 @@ export function CurriculumPanel({
                       ? 'outline-selected'
                       : 'outline'
                   }
-                  onClick={() => setSelectedId(activity.activityId)}
+                  onClick={() => onSelect(activity.activityId)}
                 >
                   <span>
                     {activity.unitTitle} / {activity.lessonTitle}

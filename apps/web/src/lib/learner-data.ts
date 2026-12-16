@@ -176,30 +176,47 @@ export async function loadClassWorkspace(
       '/api/v1/classes/{classId}/curriculum',
       options({ classId }),
     ),
-    context.client.GET('/api/v1/classes/{classId}/curriculum/activities', {
-      ...options({ classId }),
-      params: {
-        ...options({ classId }).params,
-        query: { limit: 99 },
-      },
-    }),
+    iterateCollection<CurriculumActivity>(
+      async (cursor) =>
+        unwrap(
+          await context.client.GET(
+            '/api/v1/classes/{classId}/curriculum/activities',
+            {
+              ...options({ classId }),
+              params: {
+                ...options({ classId }).params,
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            },
+          ),
+        ),
+      { maxPages: 20, ...(signal ? { signal } : {}) },
+    ),
     context.client.GET(
       '/api/v1/classes/{classId}/learning-progress',
       options({ classId }),
     ),
-    context.client.GET('/api/v1/classes/{classId}/schedule', {
-      ...options({ classId }),
-      params: {
-        ...options({ classId }).params,
-        query: { limit: 99 },
-      },
-    }),
+    iterateCollection<ScheduleSession>(
+      async (cursor) =>
+        unwrap(
+          await context.client.GET('/api/v1/classes/{classId}/schedule', {
+            ...options({ classId }),
+            params: {
+              ...options({ classId }).params,
+              query: { limit: 50, ...(cursor ? { cursor } : {}) },
+            },
+          }),
+        ),
+      { maxPages: 20, ...(signal ? { signal } : {}) },
+    ),
   ]);
   return {
     curriculum: unwrapOptional(curriculum),
-    activities: unwrap(activities).items,
+    activities: activities.items,
+    activitiesComplete: activities.complete,
     progress: unwrap(progress),
-    schedule: unwrap(schedule).items,
+    schedule: schedule.items,
+    scheduleComplete: schedule.complete,
   };
 }
 
