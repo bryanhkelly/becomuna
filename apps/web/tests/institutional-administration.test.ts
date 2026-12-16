@@ -81,3 +81,128 @@ void test('personal choices are not institutional policy', () => {
     /\/api\/v1\/me\/channel-choices/,
   );
 });
+
+/** This is a drift check, not runtime acceptance. Gaps are deliberately
+ * retained in the disposition until the owning experience is implemented.
+ */
+void test('reviewed administration and registration contracts have explicit field dispositions', () => {
+  const document = JSON.parse(
+    readFileSync(
+      new URL('../../packages/contracts/openapi/openapi.json', root),
+      'utf8',
+    ),
+  ) as {
+    paths: Record<string, Record<string, {
+      operationId?: string;
+      requestBody?: { content: Record<string, { schema: WireSchema }> };
+      responses?: Record<string, { content?: Record<string, { schema: WireSchema }> }>;
+    }>>;
+  };
+  type Disposition = {
+    visible?: string;
+    internal?: string;
+    gap?: string;
+  };
+  type WireSchema = {
+    properties?: Record<string, WireSchema>;
+    items?: WireSchema;
+  };
+  const reviewed: Record<string, { input?: Disposition; output: Disposition }> = {
+    getOrganization: {
+      output: {
+        visible: 'name legalName status',
+        internal: 'id entityRefId',
+      },
+    },
+    listSites: {
+      output: {
+        visible: 'items.name items.timezone items.status',
+        internal: 'items.id items.organizationId items.entityRefId nextCursor',
+        gap: 'items.kind',
+      },
+    },
+    getSite: {
+      output: {
+        visible: 'name kind timezone status',
+        internal: 'id organizationId operationId entityRefId revision',
+      },
+    },
+    transitionSite: {
+      input: { visible: 'action', internal: 'id expectedRevision' },
+      output: {
+        visible: 'name kind timezone status',
+        internal: 'id organizationId operationId entityRefId revision',
+      },
+    },
+    createSpace: {
+      input: { visible: 'name kind capacity', internal: 'id siteId' },
+      output: {
+        visible: 'status',
+        internal: 'id siteId',
+        gap: 'name kind capacity',
+      },
+    },
+    claimFriendlySiteIdentity: {
+      input: { visible: 'organizationSlug siteSlug' },
+      output: {
+        internal: 'organizationId siteId organizationSlug siteSlug',
+      },
+    },
+    resolveFriendlySiteIdentity: {
+      output: {
+        internal: 'organizationId siteId organizationSlug siteSlug',
+      },
+    },
+    createManagedGoLink: {
+      input: {
+        visible: 'code startsAt expiresAt',
+        internal: 'title siteId classId idempotencyKey',
+      },
+      output: { internal: 'id' },
+    },
+    listManagedGoLinks: {
+      output: {
+        visible: 'items.code items.title items.state items.startsAt items.expiresAt items.revokedAt',
+        internal: 'items.id items.kind items.classId items.siteId nextCursor',
+      },
+    },
+    transitionManagedGoLink: {
+      input: { visible: 'action' },
+      output: { visible: 'state', internal: 'id' },
+    },
+    resolveGoLinkDestination: {
+      output: {
+        internal: 'id kind websiteId destination siteId classId',
+      },
+    },
+  };
+
+  function fields(schema: WireSchema | undefined, prefix = ''): string[] {
+    return Object.entries(schema?.properties ?? {}).flatMap(([name, field]) => {
+      const path = prefix + name;
+      const child = field.items ?? field;
+      return child.properties ? fields(child, path + '.') : [path];
+    });
+  }
+  function declared(disposition: Disposition | undefined) {
+    return Object.values(disposition ?? {}).flatMap((value) =>
+      value.split(/\s+/).filter(Boolean),
+    );
+  }
+  const remaining = new Set(Object.keys(reviewed));
+  for (const methods of Object.values(document.paths)) {
+    for (const operation of Object.values(methods)) {
+      const id = operation.operationId;
+      if (!id || !reviewed[id]) continue;
+      const review = reviewed[id];
+      const input = operation.requestBody?.content['application/json']?.schema;
+      const response = operation.responses?.['200'] ?? operation.responses?.['201'];
+      const output = response?.content?.['application/json']?.schema;
+      assert.ok(output?.properties, `${id}: review changed response shape`);
+      assert.deepEqual(fields(input).sort(), declared(review.input).sort(), `${id}: input field disposition drift`);
+      assert.deepEqual(fields(output).sort(), declared(review.output).sort(), `${id}: output field disposition drift`);
+      remaining.delete(id);
+    }
+  }
+  assert.deepEqual([...remaining], [], 'reviewed operation removed or renamed');
+});
