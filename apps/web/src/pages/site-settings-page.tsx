@@ -189,7 +189,71 @@ export function SiteSettingsPage() {
                     refresh={[site.refetch]}
                   />
                 </Panel>
-                <Panel title="People and facilities">
+                {data.status !== 'closed' ? (
+                  <Panel title="Learning spaces">
+                    <OperationForm
+                      draftKey={sitePath}
+                      fields={[
+                        {
+                          name: 'name',
+                          label: 'Space name',
+                          required: true,
+                        },
+                        {
+                          name: 'kind',
+                          label: 'Space type',
+                          type: 'select',
+                          required: true,
+                          options: [
+                            { value: 'classroom', label: 'Classroom' },
+                            { value: 'hall', label: 'Hall' },
+                            { value: 'lab', label: 'Lab' },
+                            { value: 'office', label: 'Office' },
+                            { value: 'outdoor', label: 'Outdoor' },
+                            { value: 'virtual', label: 'Virtual' },
+                            { value: 'other', label: 'Other' },
+                          ],
+                        },
+                        {
+                          name: 'capacity',
+                          label: 'Capacity',
+                          type: 'number',
+                          validate: (value) =>
+                            value === '' ||
+                            (typeof value === 'number' &&
+                              Number.isInteger(value) &&
+                              value >= 0 &&
+                              value <= 100000)
+                              ? undefined
+                              : 'Enter a whole number from 0 to 100000.',
+                        },
+                      ]}
+                      submitLabel="Create space"
+                      successLabel="Space created."
+                      onSubmit={async (values) =>
+                        unwrap(
+                          await client.POST(
+                            '/api/v1/organizations/{organizationId}/spaces',
+                            {
+                              headers,
+                              params: { path: { organizationId } },
+                              body: {
+                                id: values.idempotencyKey,
+                                siteId,
+                                name: formText(values['name']).trim(),
+                                kind: formText(values['kind']),
+                                ...(typeof values['capacity'] === 'number'
+                                  ? { capacity: values['capacity'] }
+                                  : {}),
+                              },
+                            },
+                          ),
+                        )
+                      }
+                    />
+                  </Panel>
+                ) : null}
+                <Panel title="People and access">
                   <Button asChild variant="secondary">
                     <Link to={`/organizations/${organizationId}/people`}>
                       Manage staff and permissions
@@ -197,7 +261,7 @@ export function SiteSettingsPage() {
                   </Button>
                   <Button asChild variant="secondary">
                     <Link to={`/organizations/${organizationId}`}>
-                      Manage operations and spaces
+                      Manage organization and operations
                     </Link>
                   </Button>
                 </Panel>
