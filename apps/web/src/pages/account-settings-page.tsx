@@ -7,6 +7,7 @@ import {
   Stack,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
+import { AccountAppearance } from '../components/account-appearance.js';
 import { AccountChannelChoices } from '../components/account-channel-choices.js';
 import { formatDateTime } from '../lib/format.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -32,6 +33,7 @@ export function AccountSettingsPage() {
               <Link to="/me/professional-profile">My profile</Link>
             </Button>
           </Panel>
+          <AccountAppearance />
           <AccountChannelChoices key={scopeKey} />
         </Stack>
       ) : (

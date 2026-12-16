@@ -411,6 +411,26 @@ try {
       .filter({ hasText: 'instruction' })
       .filter({ hasText: 'opted_out' })
       .waitFor();
+    const appearance = page.getByRole('region', {
+      name: 'Appearance',
+      exact: true,
+    });
+    await appearance.getByLabel('Theme', { exact: true }).selectOption('dark');
+    await appearance
+      .getByLabel('Display density', { exact: true })
+      .selectOption('compact');
+    await appearance.getByRole('button', { name: 'Save appearance' }).click();
+    await page.locator('html[data-theme="dark"][data-density="compact"]').waitFor();
+    await page.reload();
+    await assertWorkspace(page);
+    await page.locator('html[data-theme="dark"][data-density="compact"]').waitFor();
+    assert.equal(await appearance.getByLabel('Theme', { exact: true }).inputValue(), 'dark');
+    await appearance.getByLabel('Theme', { exact: true }).selectOption('system');
+    await appearance
+      .getByLabel('Display density', { exact: true })
+      .selectOption('standard');
+    await appearance.getByRole('button', { name: 'Save appearance' }).click();
+    await page.locator('html[data-theme="system"][data-density="standard"]').waitFor();
     coverage.push({ persona: learner.key, destination: '/me/settings' });
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
