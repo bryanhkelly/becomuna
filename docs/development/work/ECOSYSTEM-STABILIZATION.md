@@ -17,3 +17,7 @@ All four main heads pass their fully executed canonical checks with no gate skip
 ## Managed class links
 
 [Class registration link evidence](../log/2026-12/2026-12-15-managed-registration-links.md) records the class record and public Go Link handoff for SC-03-04. SHCU publication binding and persisted enrollment remain open.
+
+## Institutional administration closure
+
+WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE owns the standard administration and Launch Studio integration across all four repositories. [Facilities readback](../log/2026-12/2026-12-16-facilities-readback.md) follows the registration link integration in #198. Independent acceptance, production deployment and SHCU establishment remain open.

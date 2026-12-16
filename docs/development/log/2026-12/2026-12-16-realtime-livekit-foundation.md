@@ -14,4 +14,4 @@ Allocate canonical occurrence room and participant connection persistence with W
 
 ## References
 
-Base main `4ca0fa12df987701ea68ee943e9511f959cbbb81`. [Work and acceptance tracking](https://github.com/bryanhkelly/becomuna/issues/212).
+Base main `1ec3a168e0ce8bcb81b68bb0f9a93c3fe941b022`. [Work and acceptance tracking](https://github.com/bryanhkelly/becomuna/issues/212).

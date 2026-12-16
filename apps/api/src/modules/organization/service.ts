@@ -402,6 +402,41 @@ export function createOrganizationService(
       );
     },
 
+    listSpaces(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: { limit?: number; cursor?: string },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.listSpaces(
+            sql,
+            organizationId,
+            paging.fetchLimit,
+            paging.after,
+          );
+          const page = pageOf(rows.rows, paging.limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              siteId: row.site_id,
+              name: row.name,
+              kind: row.kind,
+              status: row.status,
+              capacity: row.capacity,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     async createSpace(
       credential: string,
       organizationId: string,
