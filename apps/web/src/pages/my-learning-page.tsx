@@ -1,5 +1,4 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDate } from '../lib/format.js';
 import {
   Button,
   Grid,
@@ -13,14 +12,27 @@ import {
 } from '@becomuna/brentwood';
 import { Link as RouterLink } from 'react-router-dom';
 import { CollectionState } from '../components/collection-state.js';
-import { collectLearningClasses } from '../lib/learner-data.js';
+import {
+  collectLearningClasses,
+  collectPersonalClassPlacements,
+} from '../lib/learner-data.js';
+import { projectMyLearning } from '../lib/my-learning-presentation.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 
 export function MyLearningPage() {
-  const { client, context, scopeKey } = useScopedSdk();
-  const learning = useSdkQuery(`${scopeKey}:my-learning`, (signal) =>
-    collectLearningClasses({ api: context, client }, signal),
-  );
+  const { client, context, scopeKey, session } = useScopedSdk();
+  const personal = isPersonalContext(session);
+  const learning = useSdkQuery(`${scopeKey}:my-learning`, async (signal) => {
+    const read = { api: context, client };
+    const [classes, placements] = await Promise.all([
+      collectLearningClasses(read, signal),
+      personal
+        ? collectPersonalClassPlacements(read, signal).catch(() => undefined)
+        : Promise.resolve(undefined),
+    ]);
+    return projectMyLearning(classes, placements);
+  });
 
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
@@ -68,17 +80,14 @@ export function MyLearningPage() {
           {learning.data?.items.map((item) => (
             <Panel key={item.id} title={item.title}>
               <Inline>
-                <StatusBadge>{item.state}</StatusBadge>
-                <StatusBadge>{item.deliveryMode}</StatusBadge>
+                <StatusBadge tone={item.status.tone}>
+                  {item.status.label}
+                </StatusBadge>
+                <StatusBadge>{item.delivery}</StatusBadge>
               </Inline>
-              <p>
-                {formatDate(item.startsAt)}
-                {item.endsAt ? ` to ${formatDate(item.endsAt)}` : ''}
-              </p>
+              <p>{item.dates}</p>
               <Button asChild variant="default">
-                <RouterLink to={`/learning/classes/${item.id}`}>
-                  Open Class
-                </RouterLink>
+                <RouterLink to={item.href}>Open Class</RouterLink>
               </Button>
               <Inline>
                 {[
@@ -87,9 +96,7 @@ export function MyLearningPage() {
                   { view: 'schedule', label: 'Schedule' },
                 ].map((action) => (
                   <Link asChild key={action.view}>
-                    <RouterLink
-                      to={`/learning/classes/${item.id}?view=${action.view}`}
-                    >
+                    <RouterLink to={`${item.href}?view=${action.view}`}>
                       {action.label}
                     </RouterLink>
                   </Link>
