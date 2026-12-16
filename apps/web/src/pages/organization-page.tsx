@@ -404,61 +404,6 @@ export function OrganizationPage() {
                         }}
                       />
                     </Panel>
-                    <Panel title="Create space">
-                      <OperationForm
-                        compact
-                        fields={[
-                          {
-                            name: 'siteId',
-                            label: 'Site ID',
-                            required: true,
-                            initialValue: session?.workspace.siteId ?? '',
-                          },
-                          { name: 'name', label: 'Space name', required: true },
-                          {
-                            name: 'kind',
-                            label: 'Kind',
-                            type: 'select',
-                            required: true,
-                            options: [
-                              { value: 'classroom', label: 'Classroom' },
-                              { value: 'hall', label: 'Hall' },
-                              { value: 'lab', label: 'Lab' },
-                              { value: 'office', label: 'Office' },
-                              { value: 'outdoor', label: 'Outdoor' },
-                              { value: 'virtual', label: 'Virtual' },
-                              { value: 'other', label: 'Other' },
-                            ],
-                          },
-                          {
-                            name: 'capacity',
-                            label: 'Capacity',
-                            type: 'number',
-                          },
-                        ]}
-                        submitLabel="Create space"
-                        onSubmit={async (values) => {
-                          const response = await client.POST(
-                            '/api/v1/organizations/{organizationId}/spaces',
-                            {
-                              headers,
-                              params: { path: { organizationId } },
-                              body: {
-                                id: crypto.randomUUID(),
-                                siteId: formText(values['siteId']),
-                                name: formText(values['name']),
-                                kind: formText(values['kind']),
-                                ...(typeof values['capacity'] === 'number' &&
-                                values['capacity'] > 0
-                                  ? { capacity: values['capacity'] }
-                                  : {}),
-                              },
-                            },
-                          );
-                          return unwrap(response);
-                        }}
-                      />
-                    </Panel>
                   </>
                 ) : null}
               </div>
