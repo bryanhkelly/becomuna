@@ -207,6 +207,11 @@ export const InstitutionalSettingsPage = lazy(() =>
     default: module.InstitutionalSettingsPage,
   })),
 );
+export const SiteSettingsPage = lazy(() =>
+  import('./pages/site-settings-page.js').then((module) => ({
+    default: module.SiteSettingsPage,
+  })),
+);
 export const InstitutionalTagsPage = lazy(() =>
   import('./pages/institutional-tags-page.js').then((module) => ({
     default: module.InstitutionalTagsPage,
