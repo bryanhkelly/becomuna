@@ -17,7 +17,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { reserveMarketplaceRequest } from '../lib/marketplace-request-recovery.js';
 import {
   curriculumPurchaseFacts,
-  submitMarketplacePurchase,
+  marketplacePurchaseBody,
   type MarketplaceListing,
   type MarketplaceOrder,
 } from '../lib/curriculum-marketplace-purchase.js';
@@ -135,12 +135,15 @@ function MarketplacePurchase({
                       listingId: listing.listingId,
                       priceId: listing.priceId,
                     });
-                    return submitMarketplacePurchase(
-                      client,
-                      organizationHeaders,
-                      organizationId,
-                      listing,
-                      key,
+                    return unwrap(
+                      await client.POST(
+                        '/api/v1/organizations/{organizationId}/curriculum-purchases',
+                        {
+                          headers: organizationHeaders,
+                          params: { path: { organizationId } },
+                          body: marketplacePurchaseBody(listing, key),
+                        },
+                      ),
                     );
                   },
                   { intent: listing.listingId + ':' + listing.priceId },

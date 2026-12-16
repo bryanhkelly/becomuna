@@ -1,5 +1,4 @@
 import type { paths } from '@becomuna/sdk';
-import { unwrap, type createApi } from './api.js';
 
 export type MarketplaceListing =
   paths['/api/v1/organizations/{organizationId}/curriculum-marketplace']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -19,25 +18,6 @@ export function marketplacePurchaseBody(
     priceId: listing.priceId,
     idempotencyKey,
   };
-}
-
-export async function submitMarketplacePurchase(
-  client: ReturnType<typeof createApi>,
-  headers: { 'x-becomuna-organization'?: string },
-  organizationId: string,
-  listing: MarketplaceListing,
-  idempotencyKey: string,
-): Promise<MarketplaceOrder> {
-  return unwrap(
-    await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-purchases',
-      {
-        headers,
-        params: { path: { organizationId } },
-        body: marketplacePurchaseBody(listing, idempotencyKey),
-      },
-    ),
-  );
 }
 
 export function curriculumPurchaseFacts(order: MarketplaceOrder) {

@@ -6,6 +6,8 @@ Baseline `a830c3edbd74d538141056c6bc563d87e681a685` (main). Connect the existing
 
 ## Verification
 
+Run 49861563512 exposed an import of browser configuration from the pure purchase helper. The directory now owns the scoped SDK call. Six focused web tests passed with Node 24.24.0 without an API URL.
+
 Source inspection and authored unit tests; canonical CI, browser exercise and independent acceptance remain required. No provider, schema, SDK, design-system package or production changes.
 
 ## Remaining work
