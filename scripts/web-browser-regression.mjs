@@ -345,9 +345,7 @@ try {
     });
 
     // The account routes are reached from the actual signed-in shell.
-    await page
-      .getByRole('button', { name: 'My profile', exact: true })
-      .click();
+    await page.getByRole('button', { name: 'My profile', exact: true }).click();
     await page
       .getByRole('heading', { name: 'My professional profile' })
       .waitFor();
@@ -380,7 +378,9 @@ try {
     });
 
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page
+      .getByRole('heading', { name: 'Settings', exact: true })
+      .waitFor();
     const preferences = page.getByRole('region', {
       name: 'Set channel preference',
       exact: true,
@@ -403,7 +403,9 @@ try {
     assert.equal((await preferenceSaved).status(), 200);
     await page.reload();
     await assertWorkspace(page);
-    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+    await page
+      .getByRole('heading', { name: 'Settings', exact: true })
+      .waitFor();
     await page
       .getByRole('row')
       .filter({ hasText: 'instruction' })

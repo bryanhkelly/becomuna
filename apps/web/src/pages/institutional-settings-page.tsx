@@ -24,7 +24,9 @@ export function InstitutionalSettingsPage() {
         description="Institutional records and personal communication choices have different authorization boundaries."
       >
         <Button asChild variant="secondary">
-          <Link to={`/organizations/${organizationId}`}>Manage organization</Link>
+          <Link to={`/organizations/${organizationId}`}>
+            Manage organization
+          </Link>
         </Button>
         <Button asChild variant="ghost">
           <Link to="/me/settings">Personal settings</Link>

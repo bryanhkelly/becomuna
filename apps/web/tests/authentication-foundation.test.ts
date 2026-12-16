@@ -69,7 +69,9 @@ void test('personal profile and settings are reachable from the account shell', 
   assert.match(app, /navigate\('\/me\/professional-profile'\)/);
   assert.match(app, /navigate\('\/me\/settings'\)/);
   assert.ok(routes.includes("path: '/me/settings'"));
-  const settings = pages.find((page) => page.name === 'account-settings-page.tsx');
+  const settings = pages.find(
+    (page) => page.name === 'account-settings-page.tsx',
+  );
   assert.ok(settings);
   assert.match(settings.source, /isPersonalContext\(session\)/);
   const choices = readFileSync(
