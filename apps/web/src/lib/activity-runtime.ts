@@ -6,20 +6,24 @@ import {
   type ActivityQueue,
 } from './activity-queue.js';
 import { attachActivityCollector } from './activity-collector.js';
+import {
+  activityRoutePolicies,
+  resolveActivityRoute,
+} from './activity-route-policy.js';
 
-const pages = new Map([
-  ['/me/activity', 'me.activity'],
-  ['/me/settings', 'me.settings'],
-  ['/me/events', 'me.events'],
-  ['/me/calendar', 'me.calendar'],
-]);
+const personalPages = new Set<string>(
+  Object.values(activityRoutePolicies)
+    .filter((route) => route.policy === 'personal')
+    .map((route) => route.pageId),
+);
 
 export function classifyPersonalActivityPage(pathname: string) {
-  return pages.get(pathname);
+  const route = resolveActivityRoute(pathname);
+  return route?.policy === 'personal' ? route.pageId : undefined;
 }
 
 export function permitsPersonalActivity(event: ActivityObservation): boolean {
-  if (![...pages.values()].includes(event.pageId)) return false;
+  if (!personalPages.has(event.pageId)) return false;
   return (
     event.kind === 'page_view' ||
     (event.pageId === 'me.activity' &&

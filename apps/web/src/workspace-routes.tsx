@@ -14,6 +14,7 @@ import {
   type WorkspaceExperience,
 } from '@becomuna/sdk';
 import { useSession } from './lib/session.js';
+import type { ActivityRoutePattern } from './lib/activity-route-policy.js';
 import { useScopedSdk } from './lib/use-scoped-sdk.js';
 import { unwrap } from './lib/api.js';
 import { OperationForm, formText } from './components/operation-form.js';
@@ -202,7 +203,7 @@ function SharedClassPage() {
 type RouteExperience = Exclude<WorkspaceExperience, 'administrative'>;
 
 export interface WorkspaceRouteDefinition {
-  readonly path: string;
+  readonly path: ActivityRoutePattern;
   readonly element: ReactNode;
   readonly experience?: RouteExperience;
 }
