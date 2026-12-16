@@ -102,8 +102,8 @@ function MarketplacePurchase({
           {confirming ? (
             <Notice tone="attention">
               Request one organization-owned curriculum license at the listed
-              price. No payment is collected by this action. An existing
-              request for this listing on this browser will be recovered.
+              price. No payment is collected by this action. An existing request
+              for this listing on this browser will be recovered.
             </Notice>
           ) : null}
           {mutation.error != null ? (

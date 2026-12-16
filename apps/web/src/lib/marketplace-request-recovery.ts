@@ -26,7 +26,9 @@ export function retainMarketplaceRequest(
     try {
       record = JSON.parse(saved);
     } catch {
-      throw new Error('Purchase recovery record is unreadable. Contact finance.');
+      throw new Error(
+        'Purchase recovery record is unreadable. Contact finance.',
+      );
     }
     if (
       !record ||
@@ -44,7 +46,8 @@ export function retainMarketplaceRequest(
     return record.key;
   }
   const key = nextId();
-  if (!uuid.test(key)) throw new Error('Purchase request identity unavailable.');
+  if (!uuid.test(key))
+    throw new Error('Purchase request identity unavailable.');
   storage.setItem(storageKey, JSON.stringify({ key, price: priceFingerprint }));
   return key;
 }
