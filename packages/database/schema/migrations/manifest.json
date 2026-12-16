@@ -898,6 +898,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0090-offer-learning-grade-integration and recorded its artifact checksum",
       "skippedMessage": "skipped 0090-offer-learning-grade-integration; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0091-native-email-challenge",
+      "sql": "0091-native-email-challenge.sql",
+      "modelSha256": "864e778d1e69ce3684a64f2ab884ad2e004c7b2f8bfeb014f6988a27de0b476d",
+      "schemaSha256": "db8ecd56db449f2fcb02e94afc416517e14c0afae3c1f875124868938217be36",
+      "artifact": "../forward/0091-native-email-challenge.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0091-native-email-challenge and recorded its artifact checksum",
+      "skippedMessage": "skipped 0091-native-email-challenge; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -43,7 +43,12 @@ export interface SessionValue {
   };
 }
 
+type EmailProof =
+  paths['/api/v1/auth/email-sessions']['post']['requestBody']['content']['application/json'];
 export interface AuthenticationValue {
+  requestCode: (email: string, purpose: 'reset' | 'sign-in') => Promise<string>;
+  verifyCode: (proof: EmailProof) => Promise<SessionData>;
+  resetPassword: (proof: EmailProof, accessCode: string) => Promise<void>;
   signIn: (email: string, accessCode: string) => Promise<SessionData>;
   acceptInvitation: (
     email: string,
@@ -162,7 +167,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         cause instanceof Error
           ? cause
           : new Error('The session could not be restored.');
-      update({ accessToken: '', operationId: '' });
+      update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
       setOperations([]);
@@ -180,14 +185,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!session) return;
     const remaining = new Date(session.expiresAt).getTime() - Date.now();
     if (remaining <= 0) {
-      update({ accessToken: '', operationId: '' });
+      update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
       return;
     }
     const timer = window.setTimeout(
       () => {
-        update({ accessToken: '', operationId: '' });
+        update({ accessToken: '', organizationId: '', operationId: '' });
         setSession(undefined);
         setContexts([]);
       },
@@ -202,7 +207,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/sessions', {
-          headers,
           body: { idToken: providerCredential },
         });
         return await acceptSession(unwrap(response));
@@ -217,7 +221,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setRestoring(false);
       }
     },
-    [acceptSession, client, headers],
+    [acceptSession, client],
   );
 
   const signIn = useCallback(
@@ -225,7 +229,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/sessions', {
-          headers,
           body: { email, accessCode },
         });
         return await acceptSession(unwrap(response));
@@ -238,7 +241,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw nextError;
       }
     },
-    [acceptSession, client, headers],
+    [acceptSession, client],
   );
 
   const acceptInvitation = useCallback(
@@ -246,7 +249,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/registrations', {
-          headers,
           body: { email, invitationCode, accessCode },
         });
         return await acceptSession(unwrap(response));
@@ -259,7 +261,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw nextError;
       }
     },
-    [acceptSession, client, headers],
+    [acceptSession, client],
   );
 
   const selectContext = useCallback(
@@ -293,7 +295,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/context', {
-          headers: { ...headers, 'x-becomuna-organization': organizationId },
+          headers: { 'x-becomuna-organization': organizationId },
           body: { grantId: session.context.grantId },
         });
         await acceptSession(unwrap(response));
@@ -308,7 +310,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setContextPending(false);
       }
     },
-    [acceptSession, client, headers, session],
+    [acceptSession, client, session],
   );
 
   const selectOperation = useCallback(
@@ -391,8 +393,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const authentication = useMemo<AuthenticationValue>(
-    () => ({ signIn, acceptInvitation }),
-    [acceptInvitation, signIn],
+    () => ({
+      signIn,
+      acceptInvitation,
+      async requestCode(email, purpose) {
+        setError(undefined);
+        return unwrap(
+          await client.POST('/api/v1/auth/email-codes', {
+            body: { email, purpose },
+          }),
+        ).challengeId;
+      },
+      async verifyCode(proof) {
+        setError(undefined);
+        return acceptSession(
+          unwrap(
+            await client.POST('/api/v1/auth/email-sessions', { body: proof }),
+          ),
+        );
+      },
+      async resetPassword(proof, accessCode) {
+        setError(undefined);
+        unwrap(
+          await client.POST('/api/v1/auth/password-resets', {
+            body: { ...proof, accessCode },
+          }),
+        );
+      },
+    }),
+    [acceptInvitation, signIn, acceptSession, client],
   );
   const externalAuthentication = useMemo<ExternalAuthenticationValue>(
     () => ({ completeExternalSignIn }),

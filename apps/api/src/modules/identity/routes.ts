@@ -15,6 +15,7 @@ import {
   workspaceSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
+import type { EmailProof, EmailPurpose } from './email-challenge.js';
 import type { IdentityService } from './service.js';
 
 const sessionSchema = {
@@ -63,6 +64,115 @@ export function registerIdentityRoutes(
   service: IdentityService,
 ): void {
   registerProfessionalProfileRoutes(app, service);
+  const email = { type: 'string', format: 'email', maxLength: 254 } as const;
+  const proof = {
+    email,
+    challengeId: uuidSchema,
+    code: { type: 'string', pattern: '^[0-9]{8}$', maxLength: 8 },
+  } as const;
+  const errors = {
+    400: errorSchema,
+    401: errorSchema,
+    429: errorSchema,
+    503: errorSchema,
+  };
+  app.post(
+    '/api/v1/auth/email-codes',
+    {
+      schema: {
+        operationId: 'requestEmailCode',
+        tags: ['Identity'],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'purpose'],
+          properties: {
+            email,
+            purpose: { type: 'string', enum: ['sign-in', 'reset'] },
+          },
+        },
+        response: {
+          202: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['challengeId'],
+            properties: { challengeId: uuidSchema },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { email, purpose } = request.body as {
+        email: string;
+        purpose: EmailPurpose;
+      };
+      return reply
+        .header('Cache-Control', 'no-store')
+        .status(202)
+        .send(await service.requestEmailCode(email, purpose, request.ip));
+    },
+  );
+  app.post(
+    '/api/v1/auth/email-sessions',
+    {
+      schema: {
+        operationId: 'signInByEmail',
+        tags: ['Identity'],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'challengeId', 'code'],
+          properties: proof,
+        },
+        response: { 201: sessionSchema, ...errors },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .status(201)
+        .send(
+          await service.signInByEmail(request.body as EmailProof, request.ip),
+        ),
+  );
+  app.post(
+    '/api/v1/auth/password-resets',
+    {
+      schema: {
+        operationId: 'resetPassword',
+        tags: ['Identity'],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'challengeId', 'code', 'accessCode'],
+          properties: {
+            ...proof,
+            accessCode: { type: 'string', minLength: 12, maxLength: 256 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['reset'],
+            properties: { reset: { type: 'boolean' } },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .send(
+          await service.resetPassword(
+            request.body as EmailProof & { accessCode: string },
+            request.ip,
+          ),
+        ),
+  );
+
   app.post(
     '/api/v1/auth/sessions',
     {

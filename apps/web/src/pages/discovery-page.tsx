@@ -1,3 +1,4 @@
+import { learningDestination } from '../lib/learning-destination.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -85,7 +86,14 @@ export function DiscoveryPage() {
                     Offering <code>{deployment.offeringVersionId}</code>
                   </p>
                   <Button asChild variant="outline">
-                    <Link to={`/discover/${deployment.id}`}>View Classes</Link>
+                    <Link
+                      to={learningDestination(
+                        `/discover/${deployment.id}`,
+                        context,
+                      )}
+                    >
+                      View Classes
+                    </Link>
                   </Button>
                 </Panel>
               ))}

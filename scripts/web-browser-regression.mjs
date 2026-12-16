@@ -293,7 +293,28 @@ try {
     const learner = syntheticNativePersonas[0];
     await page.getByLabel('Email').fill(syntheticNativeEmail(learner.personId));
     await page.getByLabel('Private access code').fill(accessCode);
-    await page.locator('form').getByRole('button', { name: 'Sign in' }).click();
+    for (const [action, heading] of [
+      ['Forgot password?', 'Reset your password'],
+      ['Sign in with an email code', 'Sign in with an email code'],
+    ]) {
+      await page.getByRole('button', { name: action, exact: true }).click();
+      await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Email me a code' }).waitFor();
+      assert.equal(
+        await page.getByLabel('Email').inputValue(),
+        syntheticNativeEmail(learner.personId),
+      );
+      await page.getByRole('button', { name: 'Back to sign in' }).click();
+      assert.equal(
+        await page.getByLabel('Private access code').inputValue(),
+        '',
+      );
+      await page.getByLabel('Private access code').fill(accessCode);
+    }
+    await page
+      .locator('form')
+      .getByRole('button', { name: 'Sign in', exact: true })
+      .click();
     await assertWorkspace(page);
 
     // Role invitations are reachable by the actor, not only administrators.

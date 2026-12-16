@@ -39,3 +39,9 @@ Unique residents and registrations, event attendance, repeat participation, prog
 ## Execution and acceptance
 
 Execute the common scenario standard in the assigned gate. At Gate E use permanent routes and registered Brentwood stubs for genuine gaps, with real authorization and explicit valid checkpoints where an upstream action is missing. Never mark unexecuted transactions as passed. At Gate F execute the full authenticated chain without checkpoint shortcuts, remove required stubs, run affected regression and reconcile actual business outcomes. Coordinate shared capabilities and current PRs with the serial owner. Record exact evidence, gap and stub IDs, PR/main status and release blockers. All fixture assumptions require validation before production use.
+
+## Registration entry checks
+
+For SC-03-03 and SC-03-04, open a saved class link while signed out and while signed into a different institution. Confirm that switching retains the class, declining leaves the current workspace unchanged and an unrelated staff account cannot select a hidden institution. Exercise a learner without any staff role separately. Check that no registration is submitted by navigation alone.
+
+For SC-03-04, create a scheduled class link from the authorized class record. Check the public /go/:code route before activation, while active, after expiration and after revocation. During the active window, verify that the registration page reads the same class after sign-in and that an unrelated account cannot enroll without eligibility.

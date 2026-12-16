@@ -1,3 +1,4 @@
+import { learningDestination } from '../lib/learning-destination.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -94,7 +95,11 @@ export function DiscoveryDetailPage() {
                       : `${item.capacity} seats configured`}
                   </p>
                   <Button asChild>
-                    <Link to={`/register/${item.id}`}>Check registration</Link>
+                    <Link
+                      to={learningDestination(`/register/${item.id}`, context)}
+                    >
+                      Check registration
+                    </Link>
                   </Button>
                 </article>
               ))}

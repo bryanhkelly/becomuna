@@ -1,3 +1,4 @@
+import { LearningWorkspace } from './components/learning-workspace.js';
 import { Notice, PageFrame } from '@becomuna/brentwood';
 import type { ReactNode } from 'react';
 import {
@@ -360,9 +361,30 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   { path: '/family', element: <FamilyPage />, experience: 'family' },
   { path: '/conferences', element: <ConferencesPage /> },
-  { path: '/discover', element: <DiscoveryPage /> },
-  { path: '/discover/:deploymentId', element: <DiscoveryDetailPage /> },
-  { path: '/register/:classId', element: <RegistrationPage /> },
+  {
+    path: '/discover',
+    element: (
+      <LearningWorkspace>
+        <DiscoveryPage />
+      </LearningWorkspace>
+    ),
+  },
+  {
+    path: '/discover/:deploymentId',
+    element: (
+      <LearningWorkspace>
+        <DiscoveryDetailPage />
+      </LearningWorkspace>
+    ),
+  },
+  {
+    path: '/register/:classId',
+    element: (
+      <LearningWorkspace>
+        <RegistrationPage />
+      </LearningWorkspace>
+    ),
+  },
   {
     path: '/sessions/:occurrenceId',
     element: <FacilitatorSessionPage />,

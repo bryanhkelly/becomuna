@@ -9,13 +9,10 @@ import {
   Notice,
   Panel,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { createApi } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { loadClassWorkspace, loadRegistration } from '../lib/learner-data.js';
 import { nextIncompleteActivity } from '../lib/learner-rules.js';
-import { useSession } from '../lib/session.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 import { CurriculumPanel } from '../components/class-curriculum-panel.js';
@@ -31,15 +28,16 @@ import { useSdkQuery } from '../lib/query.js';
 
 export function ClassWorkspacePage() {
   const { classId = '' } = useParams();
-  const { context } = useApiContext();
-  const { session, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, session, scopeKey } = useScopedSdk();
   const [searchParams, setSearchParams] = useSearchParams();
-  function setTab(view: string) {
+  function setTab(view: string, activityId?: string) {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       if (view === 'overview') next.delete('view');
       else next.set('view', view);
+      if (view !== 'curriculum') next.delete('activity');
+      else if (activityId) next.set('activity', activityId);
+      else next.delete('activity');
       return next;
     });
   }
@@ -111,7 +109,11 @@ export function ClassWorkspacePage() {
                 description={
                   nextActivity
                     ? 'The next curriculum activity with no authoritative completion evidence.'
-                    : 'All returned activities have completion evidence.'
+                    : !workspace.data.activitiesComplete
+                      ? 'The activity read is incomplete. More activities may remain.'
+                      : workspace.data.activities.length
+                        ? 'All returned activities have completion evidence.'
+                        : 'No learner-visible activities are currently returned.'
                 }
               >
                 <p>
@@ -120,7 +122,12 @@ export function ClassWorkspacePage() {
                     : 'No incomplete activity is currently returned.'}
                 </p>
                 {nextActivity ? (
-                  <Button type="button" onClick={() => setTab('curriculum')}>
+                  <Button
+                    type="button"
+                    onClick={() =>
+                      setTab('curriculum', nextActivity.activityId)
+                    }
+                  >
                     Open next activity
                   </Button>
                 ) : null}
@@ -138,7 +145,11 @@ export function ClassWorkspacePage() {
             <CurriculumPanel
               classId={classId}
               enrollmentId={workspace.data.progress.classEnrollmentId}
+              key={`${scopeKey}:${classId}`}
               activities={workspace.data.activities}
+              complete={workspace.data.activitiesComplete}
+              requestedActivityId={searchParams.get('activity')}
+              onSelect={(id) => setTab('curriculum', id)}
               reload={workspace.refetch}
             />
           ),
@@ -165,7 +176,12 @@ export function ClassWorkspacePage() {
         {
           id: 'schedule',
           label: 'Schedule',
-          content: <SchedulePanel sessions={workspace.data.schedule} />,
+          content: (
+            <SchedulePanel
+              sessions={workspace.data.schedule}
+              complete={workspace.data.scheduleComplete}
+            />
+          ),
         },
         {
           id: 'messages',
@@ -244,7 +260,7 @@ export function ClassWorkspacePage() {
               tabs.find((item) => item.id === searchParams.get('view'))?.id ??
               'overview'
             }
-            onChange={setTab}
+            onChange={(view) => setTab(view)}
             label="Class workspace views"
           />
         ) : null}

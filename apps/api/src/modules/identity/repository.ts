@@ -98,6 +98,7 @@ export function openNativeSession(
   sql: Sql,
   input: {
     issuer: string;
+    verifiedHash: string | null;
     subject: string;
     digest: string;
     expiresAt: Date;
@@ -107,7 +108,7 @@ export function openNativeSession(
 ): Promise<{ rows: OpenedSession[] }> {
   return sql.query<OpenedSession>(
     `SELECT session_id, account_id, person_id, given_name, family_name, grant_id, expires_at
-     FROM becomuna_auth.open_native_session($1, $2, $3, $4, $5, $6)`,
+     FROM becomuna_auth.open_checked_native_session($1, $2, $3, $4, $5, $6, $7)`,
     [
       input.issuer,
       input.subject,
@@ -115,6 +116,7 @@ export function openNativeSession(
       input.expiresAt,
       input.sessionId,
       input.contextId,
+      input.verifiedHash,
     ],
   );
 }
@@ -319,4 +321,31 @@ export function revokeProfessionalProfilePublication(
     'SELECT becomuna_auth.revoke_my_professional_profile_publication($1,$2,$3,$4) AS id',
     [command.sessionId, command.digest, priorConsentId, decisionId],
   );
+}
+
+export async function issueEmailChallenge(
+  sql: Sql,
+  email: string,
+  id: string,
+  mac: string,
+) {
+  const result = await sql.query<{ issued: boolean }>(
+    'SELECT becomuna_auth.issue_email_challenge($1,$2,$3) AS issued',
+    [email, id, mac],
+  );
+  return result.rows[0]?.issued === true;
+}
+
+export async function consumeEmailChallenge(
+  sql: Sql,
+  email: string,
+  id: string,
+  mac: string,
+  newHash: string | null,
+) {
+  const result = await sql.query<{ accepted: boolean }>(
+    'SELECT becomuna_auth.consume_email_challenge($1,$2,$3,$4) AS accepted',
+    [email, id, mac, newHash],
+  );
+  return result.rows[0]?.accepted === true;
 }

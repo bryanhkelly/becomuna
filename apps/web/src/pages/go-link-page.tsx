@@ -9,10 +9,7 @@ import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { webConfiguration } from '../lib/config.js';
-import {
-  managedBrowserDestination,
-  validManagedCode,
-} from '../lib/managed-link.js';
+import { resolvedLearningPath, validManagedCode } from '../lib/managed-link.js';
 import { useSdkQuery } from '../lib/query.js';
 
 export function GoLinkPage() {
@@ -32,21 +29,25 @@ function ResolvedGoLink({ code }: { code: string }) {
     () => createBecomunaClient(webConfiguration.apiBaseUrl),
     [],
   );
-  const result = useSdkQuery(`public-go:${code}`, async (signal) =>
+  const result = useSdkQuery(`public-go-destination:${code}`, async (signal) =>
     unwrap(
-      await client.GET('/api/v1/go/{code}', {
+      await client.GET('/api/v1/go/{code}/destination', {
         params: { path: { code } },
         signal,
         cache: 'no-store',
       }),
     ),
   );
-  const destination = result.data
-    ? managedBrowserDestination(result.data.destination)
-    : null;
+  const destination = result.data ? resolvedLearningPath(result.data) : null;
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
-      <PageHeader eyebrow="Becomuna" title="Shared link" />
+      <PageHeader
+        title={
+          destination && result.data?.kind === 'class'
+            ? 'Class registration'
+            : 'Shared link'
+        }
+      />
       <QueryState
         loading={result.loading ? 'Checking link availability.' : undefined}
         error={result.error ? 'This link is unavailable.' : undefined}
@@ -56,10 +57,15 @@ function ResolvedGoLink({ code }: { code: string }) {
           destination ? (
             <>
               <p>
-                Continue to the learning workspace. Sign-in and normal access
-                checks still apply.
+                {result.data.kind === 'class'
+                  ? 'Sign in to check availability and registration options. Opening this link does not reserve a seat.'
+                  : 'Continue to the learning workspace. Sign-in and normal access checks still apply.'}
               </p>
-              <Link to={destination}>Continue</Link>
+              <Link to={destination}>
+                {result.data.kind === 'class'
+                  ? 'Check registration'
+                  : 'Continue'}
+              </Link>
             </>
           ) : (
             <EmptyState

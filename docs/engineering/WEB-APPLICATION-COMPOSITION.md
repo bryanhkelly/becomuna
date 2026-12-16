@@ -63,3 +63,9 @@ intent and rotate it on acceptance or explicit reset. Clients supply key
 generation and own scope cancellation, in-flight state and feedback. Shared
 workspace-experience predicates are presentation eligibility only, never
 substitutes for server authorization.
+
+## Learning links
+
+Discovery and registration may carry an organizationId and an optional operationId in the query string. Use learningDestination for these links. LearningWorkspace resolves hints against the signed-in account and asks before switching. The URL never assigns membership, a represented person or a grant. Participants without institutional workspace choices continue through the ordinary API authorization checks. Public publishers must use the canonical deployment or class ID for their destination.
+
+Resolve /go/:code through resolveGoLinkDestination without workspace credentials. Class links open the canonical registration page after explicit navigation. Website destinations retain the existing allowlist. A class ID alone cannot establish a staff workspace or authorize enrollment. The public site document stays sandboxed.
