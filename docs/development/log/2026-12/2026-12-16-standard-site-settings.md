@@ -4,9 +4,11 @@
 
 Owner-directed WS-ECOSYSTEM-STABILIZATION / SC-03-01. Launch Studio is optional onboarding and orchestration, not the owner of institutional settings. Standard administration must be accessible after establishment, without creating or reopening a launch. The organization settings page now loads its authorized site directory through the generated SDK with cursor readback. Organization site links open a dedicated site settings route. The existing site read, friendly route claim, space creation and revision-checked lifecycle commands are reused. Space creation is moved from the generic organization form to the selected site, removing manual site ID entry. Website and brand administration and Launch Studio remain distinct destinations. No new storage or public renderer is introduced.
 
+Follow-up: delegated site leaders retain scoped website and Launch Studio entry. Existing organization-only route identity, facilities, lifecycle and people commands are not exposed to a site-scoped workspace until those contracts support delegated authority. The new profile-settings candidate is tracked separately in PR #196.
+
 ## Verification
 
-Source inspection and registered route assertions added. Canonical CI, independent review, and browser mutation acceptance remain outstanding. No new migrations are needed for these existing commands. Production SHCU has not been established; the observed primary database has no SHCU organization, website, publication or class records. A signed-in authorized organization administrator must establish it using the existing organization, operation and site commands. Do not bypass the authorization boundary or invent a legal entity, address, domain or staff role.
+Source inspection and registered route assertions added. The browser regression now navigates from institutional settings to the site record as the synthetic delegated leader, verifies scoped actions and the absence of organization-only commands, and checks mobile and desktop layouts. This new browser case has not yet passed CI. Canonical CI, independent review, and browser mutation acceptance remain outstanding. No new migrations are needed for these existing commands. Production SHCU has not been established; the observed primary database has no SHCU organization, website, publication or class records. A signed-in authorized organization administrator must establish it using the existing organization, operation and site commands. Do not bypass the authorization boundary or invent a legal entity, address, domain or staff role.
 
 ## Remaining work
 
