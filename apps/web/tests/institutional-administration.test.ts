@@ -126,11 +126,10 @@ void test('reviewed administration and registration contracts have explicit fiel
       },
       listSites: {
         output: {
-          visible: 'items.name items.timezone items.status',
+          visible: 'items.name items.kind items.timezone items.status',
           internal:
             'items.id items.organizationId items.entityRefId nextCursor',
-          gap: 'items.kind',
-        },
+          },
       },
       getSite: {
         output: {
