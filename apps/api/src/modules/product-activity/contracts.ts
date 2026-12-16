@@ -47,31 +47,39 @@ function uuid(value: unknown): string {
 /** Validate again at the service boundary, including page/action pairing and
  * duplicates. Strict fields prevent arbitrary payload or identity spoofing. */
 export function parseActivityBatch(value: unknown): ProductActivityBatch {
-  const input = record(value, ['sessionId', 'grantId', 'clientInstanceId', 'events']);
-  if (!Array.isArray(input.events) || input.events.length < 1 ||
-      input.events.length > maxActivityBatch) invalid();
+  const input = record(value, [
+    'sessionId',
+    'grantId',
+    'clientInstanceId',
+    'events',
+  ]);
+  if (
+    !Array.isArray(input['events']) ||
+    input['events'].length < 1 ||
+    input['events'].length > maxActivityBatch
+  ) invalid();
   const seen = new Set<string>();
-  const events = input.events.map((value: unknown): ProductActivityEvent => {
+  const events = input['events'].map((value: unknown): ProductActivityEvent => {
     const event = record(value, ['eventId', 'kind', 'pageId', 'actionId']);
-    const eventId = uuid(event.eventId);
+    const eventId = uuid(event['eventId']);
     if (seen.has(eventId)) invalid();
     seen.add(eventId);
-    if (typeof event.pageId !== 'string' || !pageIds.includes(event.pageId)) invalid();
-    const pageId = event.pageId as keyof typeof personalActivityDefinitions;
-    if (event.kind === 'page_view' && !Object.hasOwn(event, 'actionId')) {
+    if (typeof event['pageId'] !== 'string' || !pageIds.includes(event['pageId'])) invalid();
+    const pageId = event['pageId'] as keyof typeof personalActivityDefinitions;
+    if (event['kind'] === 'page_view' && !Object.hasOwn(event, 'actionId')) {
       return { eventId, kind: 'page_view', pageId };
     }
     const allowedActions: readonly string[] = personalActivityDefinitions[pageId];
-    if (event.kind === 'action' && typeof event.actionId === 'string' &&
-        allowedActions.includes(event.actionId)) {
-      return { eventId, kind: 'action', pageId, actionId: event.actionId };
+    if (event['kind'] === 'action' && typeof event['actionId'] === 'string' &&
+        allowedActions.includes(event['actionId'])) {
+      return { eventId, kind: 'action', pageId, actionId: event['actionId'] };
     }
     return invalid();
   });
   return {
-    sessionId: uuid(input.sessionId),
-    grantId: uuid(input.grantId),
-    clientInstanceId: uuid(input.clientInstanceId),
+    sessionId: uuid(input['sessionId']),
+    grantId: uuid(input['grantId']),
+    clientInstanceId: uuid(input['clientInstanceId']),
     events,
   };
 }
