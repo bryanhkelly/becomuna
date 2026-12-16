@@ -110,6 +110,39 @@ async function live(base, revision, api) {
       signal: globalThis.AbortSignal.timeout(15000),
     });
     assert.ok(response.ok, 'API readiness failed');
+    // Readiness alone does not establish that the browser can request a code.
+    // A preflight is read-only: never request real recovery codes during deployment.
+    const preflight = await globalThis.fetch(
+      new URL('/api/v1/auth/email-codes', api),
+      {
+        method: 'OPTIONS',
+        headers: {
+          Origin: url.origin,
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'content-type',
+        },
+        signal: globalThis.AbortSignal.timeout(15000),
+      },
+    );
+    assert.ok(preflight.ok, 'Account recovery CORS preflight failed');
+    assert.equal(
+      preflight.headers.get('access-control-allow-origin'),
+      url.origin,
+      'API CORS_ORIGINS does not permit the deployed web origin',
+    );
+    const allowedMethods = preflight.headers
+      .get('access-control-allow-methods')
+      ?.split(',')
+      .map((method) => method.trim().toUpperCase());
+    assert.ok(allowedMethods?.includes('POST'), 'Recovery POST is not allowed');
+    const allowedHeaders = preflight.headers
+      .get('access-control-allow-headers')
+      ?.split(',')
+      .map((header) => header.trim().toLowerCase());
+    assert.ok(
+      allowedHeaders?.includes('content-type'),
+      'Recovery JSON content type is not allowed',
+    );
   }
   process.stdout.write('Live revision, SPA routing and assets verified.\n');
 }

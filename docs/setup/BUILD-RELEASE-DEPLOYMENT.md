@@ -39,8 +39,19 @@ not have production database migration credentials.
 ## Deployment acceptance and recovery
 
 Run `npm run deploy:verify -- https://WEB_HOST COMMIT_SHA https://API_HOST`
-after publishing. This checks the live revision, SPA fallback, JS/CSS hashes
-and API readiness. It does not replace authenticated browser acceptance.
+after publishing. This checks the live revision, SPA fallback, JS/CSS hashes, API readiness
+and the account-recovery CORS preflight from the exact deployed web origin.
+Set `CORS_ORIGINS` on the API to the approved browser origins (scheme and
+host, including a non-default port if needed), without paths or trailing
+slashes. Preserve existing authorized origins; do not allow arbitrary origins.
+
+Before accepting password recovery or email-code sign-in in production,
+confirm the coordinated native email challenge migration is applied and the
+API has `AUTH_EMAIL_FROM` (a verified sender), `RESEND_API_KEY` and
+`AUTH_EMAIL_CODE_SECRET` in its server environment. Validate actual delivery
+and redemption with an approved account. The read-only deployment check
+never requests a code, so it does not prove mail delivery or replace
+authenticated browser acceptance.
 Restore a previously verified compatible artifact if acceptance fails;
 never automatically reverse database migrations.
 
