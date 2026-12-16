@@ -10,10 +10,7 @@
       "owner": "Codex, WS-COMMERCE implementation owner dispatched 2026-12-16",
       "title": "Payment evidence and educational commerce",
       "dependsOn": [],
-      "pullRequests": [
-        205,
-        206
-      ],
+      "pullRequests": [205, 206],
       "spec": "work/COMMERCE.md",
       "intake": "intake/commerce/README.md",
       "note": "Cross-repository owner assignment. See the work record for verification and pending acceptance."
