@@ -6,7 +6,7 @@ Owner-directed bidirectional integration. Existing createSpace returns a persist
 
 ## Verification
 
-Source changes and generated-SDK journey assertions for creation/readback equality, wrong header and foreign tenant denial. Canonical OpenAPI and SDK regeneration are required before integration; the first verification run is expected to expose the exact contract drift. Do not hand-edit generated outputs. No production writes or new numbered migrations.
+Source changes and generated-SDK journey assertions for creation/readback equality, wrong header and foreign tenant denial. Canonical OpenAPI and SDK regeneration are required before integration; the first verification run is expected to expose the exact contract drift. Do not hand-edit generated outputs. The authenticated browser scenario now exercises manager create, independent SDK readback, reload, and delegated site-leader visibility without a creation command. It has not executed successfully yet: canonical generation produced the exact OpenAPI diff (49844492376), but both contents and blob connector writes failed on the approximately 5.95 MB generated file. A git-capable checkout must run `npm ci`, `npm run build:api`, `npm run contracts:generate`, `npm run sdk:generate`, `npm run contracts:check`, and `npm run sdk:check` on this verification ref, then commit the generated artifacts and run the canonical gates. Do not change verification to accept drift. No production writes or new numbered migrations.
 
 ## Remaining work
 
