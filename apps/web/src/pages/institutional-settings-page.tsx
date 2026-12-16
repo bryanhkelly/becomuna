@@ -21,14 +21,30 @@ export function InstitutionalSettingsPage() {
   const headers = { 'x-becomuna-organization': organizationId };
   const sites = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:settings-sites`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/organizations/{organizationId}/sites', {
-          headers,
-          signal,
-          params: { path: { organizationId }, query: { limit: 25 } },
-        }),
-      ),
+    async (signal) => {
+      const items: Site[] = [];
+      const seen = new Set<string>();
+      let cursor: string | undefined;
+      do {
+        const page = unwrap(
+          await client.GET('/api/v1/organizations/{organizationId}/sites', {
+            headers,
+            signal,
+            params: {
+              path: { organizationId },
+              query: { limit: 50, ...(cursor ? { cursor } : {}) },
+            },
+          }),
+        );
+        items.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+        if (cursor && seen.has(cursor)) {
+          throw new Error('Site directory returned a repeated cursor.');
+        }
+        if (cursor) seen.add(cursor);
+      } while (cursor);
+      return items;
+    },
   );
   const columns = useMemo<DirectoryColumn<Site>[]>(
     () => [
@@ -67,8 +83,8 @@ export function InstitutionalSettingsPage() {
       <Panel title="Sites" description="Select a site to manage its settings.">
         <DirectoryTable
           label="Site settings"
-          caption="First 25 authorized sites. Manage the full directory from the organization."
-          rows={sites.data?.items || []}
+          caption="Authorized sites for the current organization."
+          rows={sites.data || []}
           columns={columns}
           rowKey={(site) => site.id}
           loading={sites.loading ? 'Loading sites.' : false}
