@@ -73,3 +73,40 @@ void test('allows scoped browser mutations and purpose-bound preview headers', a
     await app.close();
   }
 });
+
+void test('account recovery preflight allows only the configured browser origin', async () => {
+  const origin = 'https://app.example.test';
+  const app = await createApp({ ...config, CORS_ORIGINS: origin });
+  try {
+    for (const browserOrigin of [origin, 'https://untrusted.example.test']) {
+      const response = await app.inject({
+        method: 'OPTIONS',
+        url: '/api/v1/auth/email-codes',
+        headers: {
+          origin: browserOrigin,
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'content-type',
+        },
+      });
+      if (browserOrigin === origin) {
+        assert.equal(response.statusCode, 204);
+        assert.equal(response.headers['access-control-allow-origin'], origin);
+        assert.match(
+          String(response.headers['access-control-allow-methods']),
+          /\bPOST\b/,
+        );
+        assert.match(
+          String(response.headers['access-control-allow-headers']),
+          /content-type/i,
+        );
+      } else {
+        assert.equal(
+          response.headers['access-control-allow-origin'],
+          undefined,
+        );
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});

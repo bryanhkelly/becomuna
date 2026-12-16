@@ -55,6 +55,13 @@ function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
+function accountAccessError(cause: unknown, fallback: string): string {
+  if (cause instanceof TypeError) {
+    return 'Could not reach Becomuna. Check your connection and try again. If the problem continues, contact your administrator.';
+  }
+  return cause instanceof Error ? cause.message : fallback;
+}
+
 function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -90,9 +97,7 @@ function SignInPage() {
       );
     } catch (cause) {
       setProblem(
-        cause instanceof Error
-          ? cause.message
-          : 'Could not request a code. Try again.',
+        accountAccessError(cause, 'Could not request a code. Try again.'),
       );
     } finally {
       setPending(false);
@@ -138,9 +143,7 @@ function SignInPage() {
       });
     } catch (cause) {
       setProblem(
-        cause instanceof Error
-          ? cause.message
-          : 'Could not complete sign-in. Try again.',
+        accountAccessError(cause, 'Could not complete sign-in. Try again.'),
       );
     } finally {
       setPending(false);
