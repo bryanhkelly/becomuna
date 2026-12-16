@@ -65,14 +65,17 @@ export function StaffClassWorkspacePage() {
       iterateCollection(
         async (cursor) =>
           unwrap(
-            await client.GET('/api/v1/classes/{classId}/curriculum/activities', {
-              headers,
-              signal,
-              params: {
-                path: { classId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+            await client.GET(
+              '/api/v1/classes/{classId}/curriculum/activities',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { classId },
+                  query: { limit: 50, ...(cursor ? { cursor } : {}) },
+                },
               },
-            }),
+            ),
           ),
         { maxPages: 4, signal },
       ),

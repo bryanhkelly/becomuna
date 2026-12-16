@@ -26,7 +26,10 @@ export function ClassRosterPanel({
         query={{
           ...roster,
           data: roster.data
-            ? { complete: roster.data.complete ?? roster.data.nextCursor === null }
+            ? {
+                complete:
+                  roster.data.complete ?? roster.data.nextCursor === null,
+              }
             : undefined,
         }}
         itemCount={roster.data?.items.length ?? 0}
