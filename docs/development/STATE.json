@@ -5,6 +5,17 @@
   "coordination": "Main is the sole durable integration target. Integration owner serializes shared state changes and migration allocation. Work from current main in coherent, verifiable slices; use scoped verification refs only when required for pre-merge CI, never as parallel integration baselines or long-lived work. Both canonical jobs must pass on the proposed integration revision; preserve protections and coordinate any shared changes. Queued means no confirmed active dispatch, not absence of implementation. Record existing evidence before dispatch; continue independent authorized work through documented blockers.",
   "work": [
     {
+      "id": "WS-COMMERCE",
+      "status": "in_progress",
+      "owner": "Codex, WS-COMMERCE implementation owner dispatched 2026-12-16",
+      "title": "Payment evidence and educational commerce",
+      "dependsOn": [],
+      "pullRequests": [205, 206],
+      "spec": "work/COMMERCE.md",
+      "intake": "intake/commerce/README.md",
+      "note": "Cross-repository owner assignment. See the work record for verification and pending acceptance."
+    },
+    {
       "id": "WS-ATTENDANCE",
       "status": "queued",
       "title": "Recover and complete session attendance",
