@@ -38,13 +38,17 @@ type Site = {
 
 export function OrganizationPage() {
   const { organizationId = '' } = useParams();
-  const { client, context, scopeKey, session } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
   );
   const canManage =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
+  const canEstablish =
+    canManage &&
+    session?.workspace.organizationId === organizationId &&
+    !session.workspace.siteScoped;
   const record = useSdkQuery(
     `${scopeKey}:organization:${organizationId}`,
     async (signal) => {
@@ -292,7 +296,7 @@ export function OrganizationPage() {
                   imply accreditation, operating approval, ownership, or public
                   publication.
                 </Notice>
-                {canManage ? (
+                {canEstablish ? (
                   <>
                     <Panel title="Establish operation">
                       <OperationForm
@@ -342,16 +346,15 @@ export function OrganizationPage() {
                               headers,
                               params: { path: { organizationId } },
                               body: {
-                                id: crypto.randomUUID(),
+                                id: values.idempotencyKey,
                                 name: formText(values['name']),
                                 kind: formText(values['kind']),
                               },
                             },
                           );
-                          const created = unwrap(response);
-                          await operations.refetch();
-                          return created;
+                          return unwrap(response);
                         }}
+                        refresh={[operations.refetch]}
                       />
                     </Panel>
                     <Panel title="Create site">
@@ -360,9 +363,15 @@ export function OrganizationPage() {
                         fields={[
                           {
                             name: 'operationId',
-                            label: 'Operation ID',
+                            label: 'Operation',
+                            type: 'select',
                             required: true,
-                            initialValue: context.operationId,
+                            options: (operations.data?.items || []).map(
+                              (operation) => ({
+                                value: operation.id,
+                                label: operation.name,
+                              }),
+                            ),
                           },
                           { name: 'name', label: 'Site name', required: true },
                           {
@@ -390,7 +399,7 @@ export function OrganizationPage() {
                               headers,
                               params: { path: { organizationId } },
                               body: {
-                                id: crypto.randomUUID(),
+                                id: values.idempotencyKey,
                                 operationId: formText(values['operationId']),
                                 name: formText(values['name']),
                                 kind: formText(values['kind']),
@@ -398,10 +407,9 @@ export function OrganizationPage() {
                               },
                             },
                           );
-                          const created = unwrap(response);
-                          await sites.refetch();
-                          return created;
+                          return unwrap(response);
                         }}
+                        refresh={[sites.refetch]}
                       />
                     </Panel>
                   </>

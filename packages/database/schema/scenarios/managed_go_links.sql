@@ -160,6 +160,50 @@ BEGIN
   IF (SELECT count(*) FROM becomuna_auth.list_managed_go_links('f3400000-0000-4000-8000-000000000036','fixture-managed-4','f3400000-0000-4000-8000-000000000002',50,NULL,NULL))<>1 THEN
     RAISE EXCEPTION 'owner listing leaked foreign links';
   END IF;
+  -- Exercise the actual typed Class destination through its full lifecycle.
+  PERFORM becomuna_auth.transition_managed_go_link('f3400000-0000-4000-8000-000000000036','fixture-managed-4','f3400000-0000-4000-8000-000000000002','f3400000-0000-4000-8000-000000000084','pause');
+  IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-class-1')) THEN
+    RAISE EXCEPTION 'paused Class link resolved';
+  END IF;
+  PERFORM becomuna_auth.transition_managed_go_link('f3400000-0000-4000-8000-000000000036','fixture-managed-4','f3400000-0000-4000-8000-000000000002','f3400000-0000-4000-8000-000000000084','resume');
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-class-1') r
+    WHERE r.kind='class' AND r.class_id='f3400000-0000-4000-8000-000000000056') THEN
+    RAISE EXCEPTION 'resumed Class link lost its destination';
+  END IF;
+  PERFORM becomuna_auth.create_managed_go_link('f3400000-0000-4000-8000-000000000036','fixture-managed-4','f3400000-0000-4000-8000-000000000002','f3400000-0000-4000-8000-000000000085','fixture-class-future','Future class',NULL,'f3400000-0000-4000-8000-000000000056',now()+interval '1 hour',now()+interval '2 hours');
+  IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-class-future')) THEN
+    RAISE EXCEPTION 'scheduled Class link resolved early';
+  END IF;
+  PERFORM becomuna_auth.create_managed_go_link('f3400000-0000-4000-8000-000000000036','fixture-managed-4','f3400000-0000-4000-8000-000000000002','f3400000-0000-4000-8000-000000000086','fixture-class-revoked','Revoked class',NULL,'f3400000-0000-4000-8000-000000000056',now(),NULL);
+  PERFORM becomuna_auth.transition_managed_go_link('f3400000-0000-4000-8000-000000000036','fixture-managed-4','f3400000-0000-4000-8000-000000000002','f3400000-0000-4000-8000-000000000086','revoke');
+  IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-class-revoked')) THEN
+    RAISE EXCEPTION 'revoked Class link resolved';
+  END IF;
+END $$;
+SELECT set_config('becomuna.actor_person_id','f3400000-0000-4000-8000-000000000003',true);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM becomuna_auth.create_managed_go_link('f3400000-0000-4000-8000-000000000032','fixture-managed-3','f3400000-0000-4000-8000-000000000001','f3400000-0000-4000-8000-000000000087','fixture-class-foreign','Foreign class',NULL,'f3400000-0000-4000-8000-000000000056',now(),NULL);
+    RAISE EXCEPTION 'foreign Class target accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM becomuna_auth.transition_managed_go_link('f3400000-0000-4000-8000-000000000032','fixture-managed-3','f3400000-0000-4000-8000-000000000001','f3400000-0000-4000-8000-000000000084','pause');
+    RAISE EXCEPTION 'foreign Class link transition accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+-- Simulate elapsed time in the isolated fixture, not a public command or production write.
+UPDATE website_go_links SET starts_at=now()-interval '2 hours',expires_at=now()-interval '1 hour'
+  WHERE id='f3400000-0000-4000-8000-000000000085';
+SET LOCAL ROLE becomuna_app;
+DO $$
+BEGIN
+  IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-class-future')) THEN
+    RAISE EXCEPTION 'expired Class link resolved';
+  END IF;
 END $$;
 RESET ROLE;
 UPDATE classes SET state='cancelled' WHERE id='f3400000-0000-4000-8000-000000000056';
