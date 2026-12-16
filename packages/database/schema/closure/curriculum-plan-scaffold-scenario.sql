@@ -193,6 +193,27 @@ BEGIN
       jsonb_set(batch,'{assets,0,kind}','"video"'));
     RAISE EXCEPTION 'mismatched planned kind accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
+  -- A missing native mapping must reject the entire batch, not link just one course.
+  RESET ROLE;
+  BEGIN
+    DELETE FROM curriculum_external_refs WHERE import_id=import_id_new
+      AND external_key='course/two/module/module/lesson/lesson/activity/read';
+    IF NOT FOUND THEN RAISE EXCEPTION 'missing test placement'; END IF;
+    SET LOCAL ROLE becomuna_app;
+    BEGIN
+      PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+        sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
+      RAISE EXCEPTION 'partial placement accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RESET ROLE;
+    IF EXISTS(SELECT 1 FROM curriculum_imports WHERE id=batch_import)
+      OR EXISTS(SELECT 1 FROM activity_assets WHERE asset_id=reading_asset) THEN
+      RAISE EXCEPTION 'partial batch persisted';
+    END IF;
+    -- Roll back the deliberate mapping deletion only.
+    RAISE EXCEPTION USING ERRCODE='P0002',MESSAGE='restore test placement';
+  EXCEPTION WHEN no_data_found THEN NULL; END;
+  SET LOCAL ROLE becomuna_app;
   result:=becomuna_auth.fulfill_curriculum_content_candidate(
     sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
   IF result->>'linkedCount' IS DISTINCT FROM '2' OR result->>'replayed' IS DISTINCT FROM 'false' THEN
@@ -251,6 +272,11 @@ BEGIN
     OR result#>>'{inventory,0,nativePlacementComplete}' IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'missing placement not reflected in readback';
   END IF;
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+      sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
+    RAISE EXCEPTION 'stale receipt replay accepted after link loss';
+  EXCEPTION WHEN check_violation THEN NULL; END;
   RESET ROLE;
   UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor WHERE id=reading_grant;
   SET LOCAL ROLE becomuna_app;
