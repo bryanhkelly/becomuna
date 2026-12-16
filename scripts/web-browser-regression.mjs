@@ -345,16 +345,18 @@ try {
     });
 
     // The account routes are reached from the actual signed-in shell.
-    await page.getByRole('button', { name: 'My profile', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'My profile', exact: true })
+      .click();
     await page
       .getByRole('heading', { name: 'My professional profile' })
       .waitFor();
-    await page.getByLabel('Professional name', { exact: false }).fill(
-      'Browser acceptance learner',
-    );
-    await page.getByLabel('Professional title', { exact: false }).fill(
-      'Community learner',
-    );
+    await page
+      .getByLabel('Professional name', { exact: false })
+      .fill('Browser acceptance learner');
+    await page
+      .getByLabel('Professional title', { exact: false })
+      .fill('Community learner');
     const profileSaved = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -368,7 +370,7 @@ try {
       .getByRole('heading', { name: 'My professional profile' })
       .waitFor();
     await page.waitForFunction(() =>
-      [...document.querySelectorAll('input')].some(
+      [...globalThis.document.querySelectorAll('input')].some(
         (input) => input.value === 'Browser acceptance learner',
       ),
     );
@@ -379,9 +381,19 @@ try {
 
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
-    await page.getByLabel('Channel', { exact: false }).selectOption('email');
-    await page.getByLabel('Purpose', { exact: false }).fill('instruction');
-    await page.getByLabel('Choice', { exact: false }).selectOption('opted_out');
+    const preferences = page.getByRole('region', {
+      name: 'Set channel preference',
+      exact: true,
+    });
+    await preferences
+      .getByLabel('Channel (required)', { exact: true })
+      .selectOption('email');
+    await preferences
+      .getByLabel('Purpose (required)', { exact: true })
+      .fill('instruction');
+    await preferences
+      .getByLabel('Choice (required)', { exact: true })
+      .selectOption('opted_out');
     const preferenceSaved = page.waitForResponse(
       (response) =>
         response.request().method() === 'PUT' &&
@@ -392,8 +404,11 @@ try {
     await page.reload();
     await assertWorkspace(page);
     await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
-    await page.getByRole('row').filter({ hasText: 'instruction' })
-      .filter({ hasText: 'opted_out' }).waitFor();
+    await page
+      .getByRole('row')
+      .filter({ hasText: 'instruction' })
+      .filter({ hasText: 'opted_out' })
+      .waitFor();
     coverage.push({ persona: learner.key, destination: '/me/settings' });
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();

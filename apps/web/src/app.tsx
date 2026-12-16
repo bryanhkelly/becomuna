@@ -97,9 +97,7 @@ function SignInPage() {
           Becomuna
         </Typography>
         <h1 tabIndex={-1}>Sign in to your workspace</h1>
-        <p>
-          Access your learning, teaching, and community workspaces.
-        </p>
+        <p>Access your learning, teaching, and community workspaces.</p>
         <SegmentedControl
           label="Access method"
           value={mode}
