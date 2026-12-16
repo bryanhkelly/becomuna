@@ -184,7 +184,9 @@ export function SiteSettingsPage() {
                       submitLabel={
                         data.status === 'closed' ? 'Reopen site' : 'Close site'
                       }
-                      submitTone={data.status === 'closed' ? 'primary' : 'danger'}
+                      submitTone={
+                        data.status === 'closed' ? 'primary' : 'danger'
+                      }
                       onSubmit={async (values) =>
                         unwrap(
                           await client.POST(
@@ -206,7 +208,7 @@ export function SiteSettingsPage() {
                     />
                   </Panel>
                 ) : null}
-                {data.status !== 'closed' ? (
+                {canManageOrganization && data.status !== 'closed' ? (
                   <Panel title="Learning spaces">
                     <OperationForm
                       draftKey={sitePath}
