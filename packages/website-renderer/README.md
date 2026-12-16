@@ -37,3 +37,11 @@ node packages/website-renderer/rehearse-reference-bundle.mjs ROOT MANIFEST_PATH 
 ```
 
 This executes the bundled renderer in the Becomuna Node environment and requires exact agreement with upstream SHCU page output for every product pack at both acceptance widths. It does not install the candidate, replace published snapshots, enable synthetic forms, or approve a release. A real production adapter must additionally implement authorized operational content and action bindings and preserve the existing preview/publication security boundary. Never run a tenant-supplied archive or an unreviewed executable release.
+
+An optional pair of authored website and brand JSON paths extends the same rehearsal after the upstream baseline matches exactly:
+
+```sh
+node packages/website-renderer/rehearse-reference-bundle.mjs ROOT MANIFEST_PATH SHA256 UPSTREAM_EVIDENCE WEBSITE_JSON BRAND_JSON
+```
+
+Use reviewed offline draft inputs (for example SHCU's editorial and brand drafts), not real tenant uploads or private data. The verified renderer's own website and shell validators are used. The report preserves the upstream fixture evidence and separately records draft digests, routes, successful render digests, and failures across every product pack and both viewport widths. A failed authored case exits nonzero. This is static acceptance evidence only; it does not approve the candidate, test real browser layout, bind authorized media/actions, or establish a production publication.
