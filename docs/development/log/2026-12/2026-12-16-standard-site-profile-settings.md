@@ -7,8 +7,8 @@ Owner-directed standard site administration, without a Launch Studio prerequisit
 ## Meaningful changes
 
 - Candidate SQL `packages/database/schema/candidates/site-profile-settings.sql` (commit `dbe30b7aec96e0c0da545aa372f402f420709bc9`) reads the existing site and organization records, including the current friendly URL identities and stored address.
-- Updates site display name and timezone only, using the canonical manager and session checks, exact organization/site scope, row lock, optimistic profile revision and expected state, command replay and persisted domain/audit evidence. No new settings store, site type change, lifecycle transition or address-format assumption.
-- Disposable scenario in commit `4786553cad4b52bea135c744f564228f9eea29f0`; registered in runner commit `ac9e8d2b4b4a53f14d505d4ebb4535723e08fde0`. Covers readback, identical replay, conflicting replay, stale edit, invalid timezone, mismatched session, cross-organization denial and isolation from a sibling site.
+- Updates site display name and timezone only, using the canonical exact-site manager capability and session checks, exact organization/site scope, row lock, optimistic profile revision and expected state, command replay and persisted domain/audit evidence. No new settings store, site type change, lifecycle transition or address-format assumption.
+- Disposable scenario in commit `4786553cad4b52bea135c744f564228f9eea29f0`; registered in runner commit `ac9e8d2b4b4a53f14d505d4ebb4535723e08fde0`. Covers readback, identical replay, conflicting replay, stale edit, invalid timezone, mismatched session, cross-organization denial and isolation from a sibling site. Follow-up commits d74a1e0 and 7a55f57 explicitly allow delegated site managers to edit only their assigned site, and exercise sibling-site read/write denial.
 
 ## Verification
 
