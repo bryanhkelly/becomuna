@@ -200,7 +200,7 @@
     {
       "id": "WS-ECOSYSTEM-STABILIZATION",
       "status": "in_progress",
-      "title": "Restore green and synchronize three-repository integration",
+      "title": "Restore green and synchronize four-repository integration",
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
