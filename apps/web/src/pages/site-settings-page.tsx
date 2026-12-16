@@ -211,8 +211,8 @@ export function SiteSettingsPage() {
                 {canManageOrganization && data.status !== 'closed' ? (
                   <Panel title="Learning spaces">
                     <Notice tone="info">
-                      A newly created space is shown in its command receipt.
-                      The saved facilities directory is not yet available.
+                      A newly created space is shown in its command receipt. The
+                      saved facilities directory is not yet available.
                     </Notice>
                     <OperationForm
                       draftKey={sitePath}

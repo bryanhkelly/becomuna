@@ -123,15 +123,15 @@ export function InstitutionalSettingsPage() {
           ) : null}
         </QueryState>
         <Notice tone="info">
-          Institutional contact email, default time zone and profile editing
-          are not yet available. Site time zones are managed separately.
+          Institutional contact email, default time zone and profile editing are
+          not yet available. Site time zones are managed separately.
         </Notice>
       </Panel>
       <Panel title="Sites" description="Select a site to manage its settings.">
         {sites.data?.complete === false ? (
           <Notice tone="attention">
-            Additional sites may exist. This directory displays only the
-            bounded portion returned so far.
+            Additional sites may exist. This directory displays only the bounded
+            portion returned so far.
           </Notice>
         ) : null}
         <DirectoryTable

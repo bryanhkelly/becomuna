@@ -129,7 +129,7 @@ void test('reviewed administration and registration contracts have explicit fiel
           visible: 'items.name items.kind items.timezone items.status',
           internal:
             'items.id items.organizationId items.entityRefId nextCursor',
-          },
+        },
       },
       getSite: {
         output: {
