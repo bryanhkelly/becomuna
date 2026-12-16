@@ -38,13 +38,17 @@ type Site = {
 
 export function OrganizationPage() {
   const { organizationId = '' } = useParams();
-  const { client, context, scopeKey, session } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
   );
   const canManage =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
+  const canEstablish =
+    canManage &&
+    session?.workspace.organizationId === organizationId &&
+    !session.workspace.siteScoped;
   const record = useSdkQuery(
     `${scopeKey}:organization:${organizationId}`,
     async (signal) => {
@@ -105,22 +109,19 @@ export function OrganizationPage() {
       {
         id: 'name',
         title: 'Site',
-        render: (item) =>
-          canManage ? (
-            <Link
-              to={`/organizations/${organizationId}/sites/${item.id}/launch`}
-            >
-              {item.name}
-            </Link>
-          ) : (
-            item.name
-          ),
+        render: (item) => (
+          <Link
+            to={`/organizations/${organizationId}/sites/${item.id}/settings`}
+          >
+            {item.name}
+          </Link>
+        ),
       },
       { id: 'kind', title: 'Kind', render: (item) => item.kind },
       { id: 'timezone', title: 'Timezone', render: (item) => item.timezone },
       { id: 'status', title: 'Status', render: (item) => item.status },
     ],
-    [canManage, organizationId],
+    [organizationId],
   );
 
   return (
@@ -295,7 +296,7 @@ export function OrganizationPage() {
                   imply accreditation, operating approval, ownership, or public
                   publication.
                 </Notice>
-                {canManage ? (
+                {canEstablish ? (
                   <>
                     <Panel title="Establish operation">
                       <OperationForm
@@ -345,16 +346,15 @@ export function OrganizationPage() {
                               headers,
                               params: { path: { organizationId } },
                               body: {
-                                id: crypto.randomUUID(),
+                                id: values.idempotencyKey,
                                 name: formText(values['name']),
                                 kind: formText(values['kind']),
                               },
                             },
                           );
-                          const created = unwrap(response);
-                          await operations.refetch();
-                          return created;
+                          return unwrap(response);
                         }}
+                        refresh={[operations.refetch]}
                       />
                     </Panel>
                     <Panel title="Create site">
@@ -363,9 +363,15 @@ export function OrganizationPage() {
                         fields={[
                           {
                             name: 'operationId',
-                            label: 'Operation ID',
+                            label: 'Operation',
+                            type: 'select',
                             required: true,
-                            initialValue: context.operationId,
+                            options: (operations.data?.items || []).map(
+                              (operation) => ({
+                                value: operation.id,
+                                label: operation.name,
+                              }),
+                            ),
                           },
                           { name: 'name', label: 'Site name', required: true },
                           {
@@ -393,7 +399,7 @@ export function OrganizationPage() {
                               headers,
                               params: { path: { organizationId } },
                               body: {
-                                id: crypto.randomUUID(),
+                                id: values.idempotencyKey,
                                 operationId: formText(values['operationId']),
                                 name: formText(values['name']),
                                 kind: formText(values['kind']),
@@ -401,65 +407,9 @@ export function OrganizationPage() {
                               },
                             },
                           );
-                          const created = unwrap(response);
-                          await sites.refetch();
-                          return created;
-                        }}
-                      />
-                    </Panel>
-                    <Panel title="Create space">
-                      <OperationForm
-                        compact
-                        fields={[
-                          {
-                            name: 'siteId',
-                            label: 'Site ID',
-                            required: true,
-                            initialValue: session?.workspace.siteId ?? '',
-                          },
-                          { name: 'name', label: 'Space name', required: true },
-                          {
-                            name: 'kind',
-                            label: 'Kind',
-                            type: 'select',
-                            required: true,
-                            options: [
-                              { value: 'classroom', label: 'Classroom' },
-                              { value: 'hall', label: 'Hall' },
-                              { value: 'lab', label: 'Lab' },
-                              { value: 'office', label: 'Office' },
-                              { value: 'outdoor', label: 'Outdoor' },
-                              { value: 'virtual', label: 'Virtual' },
-                              { value: 'other', label: 'Other' },
-                            ],
-                          },
-                          {
-                            name: 'capacity',
-                            label: 'Capacity',
-                            type: 'number',
-                          },
-                        ]}
-                        submitLabel="Create space"
-                        onSubmit={async (values) => {
-                          const response = await client.POST(
-                            '/api/v1/organizations/{organizationId}/spaces',
-                            {
-                              headers,
-                              params: { path: { organizationId } },
-                              body: {
-                                id: crypto.randomUUID(),
-                                siteId: formText(values['siteId']),
-                                name: formText(values['name']),
-                                kind: formText(values['kind']),
-                                ...(typeof values['capacity'] === 'number' &&
-                                values['capacity'] > 0
-                                  ? { capacity: values['capacity'] }
-                                  : {}),
-                              },
-                            },
-                          );
                           return unwrap(response);
                         }}
+                        refresh={[sites.refetch]}
                       />
                     </Panel>
                   </>

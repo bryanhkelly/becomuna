@@ -656,6 +656,45 @@ try {
           siteId: '10000000-0000-4000-8000-000000002001',
         };
         const headers = { 'x-becomuna-organization': scope.organizationId };
+        const settingsDestination = `/organizations/${scope.organizationId}/settings`;
+        const siteDestination = `/organizations/${scope.organizationId}/sites/${scope.siteId}/settings`;
+        await page.goto(new URL(settingsDestination, webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('link', { name: 'Harbor Hall', exact: true })
+          .click();
+        await page.waitForURL(new URL(siteDestination, webUrl).toString());
+        await page
+          .getByRole('heading', { name: 'Site settings', exact: true })
+          .waitFor();
+        await page
+          .getByRole('link', { name: 'Open Launch Studio', exact: true })
+          .waitFor();
+        await page
+          .getByRole('link', { name: 'Manage website and brand', exact: true })
+          .waitFor();
+        assert.equal(
+          await page
+            .getByRole('button', { name: 'Claim route identity', exact: true })
+            .count(),
+          0,
+          'Delegated site leader does not receive organization-only commands',
+        );
+        assert.equal(
+          await page
+            .getByRole('button', { name: 'Create space', exact: true })
+            .count(),
+          0,
+        );
+        await inspect(page, 'Standard site settings delegated leader', 390);
+        await inspect(page, 'Standard site settings delegated leader', 1440);
+        coverage.push({
+          persona: persona.key,
+          destination: settingsDestination,
+        });
+        coverage.push({ persona: persona.key, destination: siteDestination });
+        visited.add(settingsDestination);
+        visited.add(siteDestination);
         const created = await opened.client.POST(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
           {
