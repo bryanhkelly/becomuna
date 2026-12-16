@@ -427,7 +427,10 @@ void test(
         },
       );
       assert.equal(premature.response.status, 422);
-      assert.equal(becomunaError(premature.error)?.code, 'invalid_precondition');
+      assert.equal(
+        becomunaError(premature.error)?.code,
+        'invalid_precondition',
+      );
       assert.equal(
         psql(
           DATABASE,
@@ -464,7 +467,10 @@ void test(
       assert.equal(fulfilled.response.status, 200);
       const entitlementId = value(fulfilled.data, 'entitlementId');
       assert.equal(fulfillmentReplay.response.status, 200);
-      assert.equal(value(fulfillmentReplay.data, 'entitlementId'), entitlementId);
+      assert.equal(
+        value(fulfillmentReplay.data, 'entitlementId'),
+        entitlementId,
+      );
       assert.equal(
         value(fulfillmentReplay.data, 'fulfillmentId'),
         value(fulfilled.data, 'fulfillmentId'),
@@ -561,6 +567,7 @@ void test(
       });
       assert.equal(freePurchase.response.status, 200);
       const freeOrderId = value(freePurchase.data, 'orderId');
+      const freeLineId = value(freePurchase.data, 'lineId');
       const freeFulfillment = await client.POST(
         '/api/v1/purchases/{orderId}/free-fulfillment',
         {
@@ -578,7 +585,7 @@ void test(
            JOIN invoice_lines l ON l.invoice_id=i.id
            JOIN financial_obligations o ON o.id=l.obligation_id
            WHERE o.reference='purchase-line:' ||
-             '${freeOrderId}'::text`,
+             '${freeLineId}'::text`,
         ).trim(),
         '0',
       );
