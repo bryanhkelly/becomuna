@@ -43,3 +43,5 @@ Execute the common scenario standard in the assigned gate. At Gate E use permane
 ## Registration entry checks
 
 For SC-03-03 and SC-03-04, open a saved class link while signed out and while signed into a different institution. Confirm that switching retains the class, declining leaves the current workspace unchanged and an unrelated staff account cannot select a hidden institution. Exercise a learner without any staff role separately. Check that no registration is submitted by navigation alone.
+
+For SC-03-04, create a scheduled class link from the authorized class record. Check the public /go/:code route before activation, while active, after expiration and after revocation. During the active window, verify that the registration page reads the same class after sign-in and that an unrelated account cannot enroll without eligibility.

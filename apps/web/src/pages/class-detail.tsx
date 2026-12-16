@@ -1,3 +1,4 @@
+import { ClassRegistrationLink } from '../components/class-registration-link.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
@@ -26,15 +27,15 @@ export function ClassDetailPage() {
   const { classId = '' } = useParams();
   const { context, configured, client: api } = useApiContext();
   const { session, scopeKey } = useSession();
-  const canRegisterMeeting =
+  const canManageOrganization =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
   );
   const grantedMeetings = useSdkQuery(
-    `${scopeKey}:class-meeting-grants:${canRegisterMeeting}`,
+    `${scopeKey}:class-meeting-grants:${canManageOrganization}`,
     async (signal) => {
-      if (!canRegisterMeeting || !context.organizationId) {
+      if (!canManageOrganization || !context.organizationId) {
         return { items: [], complete: true, nextCursor: null };
       }
       return iterateCollection(
@@ -202,6 +203,15 @@ export function ClassDetailPage() {
                   ]}
                 />
               </Panel>
+              {canManageOrganization &&
+              context.organizationId &&
+              query.data?.registration.title ? (
+                <ClassRegistrationLink
+                  key={JSON.stringify([scopeKey, classId])}
+                  classId={classId}
+                  title={query.data.registration.title}
+                />
+              ) : null}
 
               <Panel
                 title="Pinned curriculum"
@@ -502,7 +512,7 @@ export function ClassDetailPage() {
                 title="Schedule a Class occurrence"
                 description="Schedule an authorized Class Session. Organization managers may optionally attach an existing Zoom, Teams, or Google Meet link without creating a separate Class or enrollment."
               >
-                {canRegisterMeeting && grantedMeetings.error ? (
+                {canManageOrganization && grantedMeetings.error ? (
                   <Notice tone="attention">
                     Shared meeting options could not be loaded. Refresh before
                     selecting a national or partner meeting.
@@ -535,7 +545,7 @@ export function ClassDetailPage() {
                       required: true,
                       type: 'datetime-local',
                     },
-                    ...(canRegisterMeeting
+                    ...(canManageOrganization
                       ? [
                           {
                             name: 'meetingUrl',
@@ -593,7 +603,7 @@ export function ClassDetailPage() {
                       meetingScheduleRequests.current.set(key, ids);
                     }
                     const meetingUrl = formText(values['meetingUrl']).trim();
-                    if (meetingUrl && !canRegisterMeeting) {
+                    if (meetingUrl && !canManageOrganization) {
                       throw new Error(
                         'Organization management authority is required to attach a meeting.',
                       );

@@ -13,3 +13,7 @@ All four main heads pass their fully executed canonical checks with no gate skip
 ## Discovery and registration handoff
 
 [Workspace-aware learning links](../log/2026-12/2026-12-15-learning-workspace-links.md) cover the authenticated portion of SC-03-03 and SC-03-04. Verify the published website action and real learner readback separately before accepting either step.
+
+## Managed class links
+
+[Class registration link evidence](../log/2026-12/2026-12-15-managed-registration-links.md) records the class record and public Go Link handoff for SC-03-04. SHCU publication binding and persisted enrollment remain open.
