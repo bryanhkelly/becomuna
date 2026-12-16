@@ -1610,3 +1610,70 @@ export function cancelAdmissionApplicationInformationRequest(
     [input.sessionId, input.digest, input.requestId],
   );
 }
+
+/** Candidate bindings: not registered or callable by the application until activation. */
+export function readCurriculumPlanCandidate(
+  sql: Sql,
+  input: Command & { operationId: string; importId: string },
+) {
+  return sql.query<{ receipt: unknown }>(
+    'SELECT becomuna_auth.read_curriculum_plan_candidate($1,$2,$3,$4) AS receipt',
+    [input.sessionId, input.digest, input.operationId, input.importId],
+  );
+}
+
+export function scaffoldCurriculumPlanCandidate(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    importId: string;
+    sourceAssetId: string;
+    sourceDigest: string;
+    rightsGrantId: string;
+    plan: unknown;
+    compiled: unknown;
+  },
+) {
+  return sql.query<{ receipt: unknown }>(
+    'SELECT becomuna_auth.scaffold_curriculum_plan_candidate($1,$2,$3,$4,$5,$6,$7,$8,$9) AS receipt',
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.importId,
+      input.sourceAssetId,
+      input.sourceDigest,
+      input.rightsGrantId,
+      JSON.stringify(input.plan),
+      JSON.stringify(input.compiled),
+    ],
+  );
+}
+
+export function fulfillCurriculumContentCandidate(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    planImportId: string;
+    batchImportId: string;
+    sourceAssetId: string;
+    sourceDigest: string;
+    rightsGrantId: string;
+    batch: unknown;
+  },
+) {
+  return sql.query<{ receipt: unknown }>(
+    'SELECT becomuna_auth.fulfill_curriculum_content_candidate($1,$2,$3,$4,$5,$6,$7,$8,$9) AS receipt',
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.planImportId,
+      input.batchImportId,
+      input.sourceAssetId,
+      input.sourceDigest,
+      input.rightsGrantId,
+      JSON.stringify(input.batch),
+    ],
+  );
+}
