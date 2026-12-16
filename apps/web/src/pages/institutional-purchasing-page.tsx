@@ -1,3 +1,4 @@
+import { institutionalPurchaseFacts } from '../lib/institutional-purchase-receipt.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -5,6 +6,7 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
+  RecordFacts,
   Notice,
   Panel,
 } from '@becomuna/brentwood';
@@ -164,6 +166,12 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
                   }),
                 );
               }}
+              renderResult={(order) => (
+                <RecordFacts
+                  columns={1}
+                  items={institutionalPurchaseFacts(order)}
+                />
+              )}
               successLabel="Purchase request accepted. Payment and fulfillment are separate."
             />
           ) : null}
