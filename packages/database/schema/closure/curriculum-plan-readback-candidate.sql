@@ -83,7 +83,7 @@ BEGIN
     AND b.item->>'kind'=r.requirement->>'kind'
   LEFT JOIN placement_counts pc ON pc.asset_key=r.requirement->>'key';
   RETURN jsonb_build_object(
-    'importId',plan_row.id,'packageKey',plan_row.report->>'packageKey',
+    'importId',plan_row.id,'publisherId',publisher,'packageKey',plan_row.report->>'packageKey',
     'planDigest',plan_row.report->>'planDigest','revision',plan_row.report->'revision',
     'plan',plan_row.report->'plan','sourceRightsCurrent',source_current,
     'inventory',inventory,'publicationAuthorized',false,'releaseBlocked',true);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseNativeCurriculumPlan } from '../src/modules/programs/curriculum-command-service.js';
 import {
   previewCurriculumContentBatch,
   previewCurriculumImport,
@@ -472,5 +473,41 @@ void test('reverifies managed content against the pinned batch and publisher', a
       },
     }),
     /does not match/,
+  );
+});
+
+void test('native readback must match its immutable plan digest and import identity', () => {
+  const plan = fixture();
+  const importId = '12345678-1234-4234-8234-123456789abc';
+  const receipt = {
+    importId,
+    publisherId: '22345678-1234-4234-8234-123456789abc',
+    packageKey: plan.packageKey,
+    revision: plan.revision,
+    planDigest: previewCurriculumImport(plan).planDigest,
+    plan,
+    sourceRightsCurrent: true,
+    inventory: [],
+    publicationAuthorized: false,
+    releaseBlocked: true,
+  };
+  assert.equal(parseNativeCurriculumPlan(receipt, importId).importId, importId);
+  assert.throws(
+    () =>
+      parseNativeCurriculumPlan(
+        { ...receipt, plan: { ...plan, title: 'Substituted' } },
+        importId,
+      ),
+    /lineage mismatch/,
+  );
+  assert.throws(
+    () => parseNativeCurriculumPlan(receipt, receipt.publisherId),
+    /lineage mismatch/,
+  );
+  assert.throws(() =>
+    parseNativeCurriculumPlan(
+      { ...receipt, publicationAuthorized: true },
+      importId,
+    ),
   );
 });
