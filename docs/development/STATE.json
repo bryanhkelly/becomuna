@@ -205,7 +205,7 @@
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
       "intake": "intake/ecosystem-stabilization/README.md",
-      "note": "Owner-authorized 2026-12-15. Main verify and browser-regression green again at 07e9f3dc (CI run 49660910018) after ledger, attribution-boundary and delivery-plan repairs. Now reconciling overlapping PRs onto main.",
+      "note": "Owner-authorized 2026-12-15. Main verify and browser-regression green again at 07e9f3dc (CI run 49660910018) after ledger, attribution-boundary and delivery-plan repairs. Now reconciling overlapping PRs onto main. APP-00 recovery candidate and verification recorded in log/2026-12/2026-12-15-native-email-recovery.md. Production activation pending.",
       "evidence": "log/2026-12/2026-12-15-ecosystem-stabilization-becomuna-repair.md",
       "owner": "Claude Code cloud session (claude/clever-euler-r6p0z4), dispatched 2026-12-15"
     }

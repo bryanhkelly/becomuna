@@ -148,3 +148,17 @@ OIDC remains optional and isolated in APP-00. Its PKCE exchange and callback com
 - `apps/web/tests/authentication-foundation.test.ts` enforces that the root shell uses APP-00 authentication, the standard session contract hides provider credentials, and downstream pages do not acquire external identity credentials.
 - `apps/api/tests/native-access.test.ts` covers salted scrypt hashing plus native session creation without an OIDC verifier and common workspace projection.
 - Generated OpenAPI and SDK checks ensure the unified session/registration operations remain source-derived.
+
+## Native email challenge
+
+APP-00 offers **Forgot password?** and **Sign in with an email code**. Enter the full account email. Only an enabled native credential with an active account, matching native identity, valid self grant and verified email can receive a code. A pending invitation still requires invitation acceptance. Public sites hand off to the application and never collect a password or code.
+
+| SDK operation      | Effect                                                                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestEmailCode` | Request a reset or sign-in challenge. HTTP 202 returns an opaque challenge ID for eligible and unknown addresses alike. It does not confirm delivery. |
+| `signInByEmail`    | Exchange the ID, email and eight digits for a canonical session with method `email_otp`.                                                              |
+| `resetPassword`    | Exchange a reset proof and new private access code for credential rotation and revocation of all prior sessions. Sign in again afterward.             |
+
+The ID and code stay in the current form. The newest request replaces the prior code across both actions. A keyed digest binds the email, action, ID and code. Expiry is ten minutes with five failed guesses. Requests and verification have independent email and client address limits of five per fifteen minutes. Verify client address handling at the hosting proxy before enabling the feature.
+
+Deploy the coordinated database migration before the API and web app. The API requires a verified Resend sender in `AUTH_EMAIL_FROM`, `RESEND_API_KEY` and an independent random `AUTH_EMAIL_CODE_SECRET` with at least 32 random bytes encoded as base64, shared by all instances. Keep these in server secrets. Rotation invalidates outstanding proofs. Missing delivery configuration returns 503. An asynchronous provider rejection emits a generic warning. There is no durable retry. Verify delivery to an approved test inbox before rollout.

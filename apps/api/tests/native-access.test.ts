@@ -65,7 +65,7 @@ void test('native sessions use the common workspace without OIDC', async () => {
           ],
         } as never;
       }
-      if (text.includes('open_native_session')) {
+      if (text.includes('open_checked_native_session')) {
         sessionRows += 1;
         return {
           rows: [
@@ -129,4 +129,21 @@ void test('native sessions use the common workspace without OIDC', async () => {
     capabilities: ['administer_accounts'],
     operationIds: [],
   });
+});
+
+void test('unconfigured email recovery fails closed before account lookup', async () => {
+  const service = createIdentityService(
+    {
+      run: () => Promise.reject(new Error('unexpected database lookup')),
+      readiness: () => Promise.resolve({ ok: true }),
+      close: () => Promise.resolve(),
+    },
+    undefined,
+  );
+  for (const purpose of ['reset', 'sign-in'] as const) {
+    await assert.rejects(
+      service.requestEmailCode('person@example.test', purpose, '127.0.0.1'),
+      { statusCode: 503, code: 'unavailable' },
+    );
+  }
 });

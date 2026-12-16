@@ -1,3 +1,5 @@
+import { loadEmailProvider } from './modules/communications/configuration.js';
+import type { ChallengeDelivery } from './modules/identity/email-challenge.js';
 import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
@@ -98,8 +100,18 @@ const errorSchema = {
   },
 } as const;
 
+function challengeDelivery(env = process.env): ChallengeDelivery | undefined {
+  const from = env['AUTH_EMAIL_FROM']?.trim();
+  const key = env['AUTH_EMAIL_CODE_SECRET'];
+  if (!from || /[\r\n]/.test(from) || !key || key.trim().length < 32)
+    return undefined;
+  const provider = loadEmailProvider(env);
+  return provider ? { from, key, provider } : undefined;
+}
+
 export interface AppOverrides {
   database?: Database;
+  accountEmail?: ChallengeDelivery;
   verifier?: IdentityVerifier;
   resourceAccessKeys?: ResourceAccessKeys;
   fileStorage?: FileStorage;
@@ -398,7 +410,14 @@ export async function createApp(
     },
   );
 
-  registerIdentityRoutes(app, createIdentityService(database, verifier));
+  registerIdentityRoutes(
+    app,
+    createIdentityService(
+      database,
+      verifier,
+      overrides.accountEmail ?? challengeDelivery(),
+    ),
+  );
   registerOrganizationRoutes(app, database, verifier);
   registerFriendlySiteIdentityRoutes(app, database);
   registerInstructionRoutes(app, database);
