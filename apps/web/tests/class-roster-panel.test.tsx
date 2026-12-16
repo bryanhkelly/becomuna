@@ -34,6 +34,18 @@ void test('authorized empty roster is distinct from a denied or failed roster', 
       classId="class-one"
       roster={{
         ...base,
+        data: { items: [], nextCursor: 'more' },
+        error: undefined,
+      }}
+    />,
+  );
+  assert.equal(view.queryByText('No authorized roster records'), null);
+  assert.ok(view.getByText(/Additional authorized roster records/));
+  view.rerender(
+    <ClassRosterPanel
+      classId="class-one"
+      roster={{
+        ...base,
         data: undefined,
         error: new Error('Roster access denied'),
       }}

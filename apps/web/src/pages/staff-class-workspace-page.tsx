@@ -1,9 +1,10 @@
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { iterateCollection } from '@becomuna/sdk';
+import { CollectionState } from '../components/collection-state.js';
 import {
   Button,
   ContentTabs,
-  EmptyState,
   PageFrame,
   PageHeader,
   QueryState,
@@ -60,68 +61,110 @@ export function StaffClassWorkspacePage() {
   );
   const activities = useSdkQuery(
     `${scopeKey}:staff-class:${classId}:activities`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/classes/{classId}/curriculum/activities', {
-          headers,
-          signal,
-          params: { path: { classId }, query: { limit: 99 } },
-        }),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/curriculum/activities', {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 4, signal },
       ),
   );
   const schedule = useSdkQuery(
     `${scopeKey}:staff-class:${classId}:schedule`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/classes/{classId}/schedule', {
-          headers,
-          signal,
-          params: { path: { classId }, query: { limit: 99 } },
-        }),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/schedule', {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 4, signal },
       ),
   );
   const roster = useSdkQuery(
     `${scopeKey}:staff-class:${classId}:roster`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/classes/{classId}/roster', {
-          headers,
-          signal,
-          params: { path: { classId }, query: { limit: 99 } },
-        }),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/roster', {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 4, signal },
       ),
   );
   const assignments = useSdkQuery(
     `${scopeKey}:staff-class:${classId}:assignments`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/classes/{classId}/assignments', {
-          headers,
-          signal,
-          params: { path: { classId }, query: { limit: 99 } },
-        }),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/assignments', {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 4, signal },
       ),
   );
   const submissions = useSdkQuery(
     `${scopeKey}:staff-class:${classId}:submissions`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/classes/{classId}/submissions', {
-          headers,
-          signal,
-          params: { path: { classId }, query: { limit: 99 } },
-        }),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/submissions', {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 4, signal },
       ),
   );
   const gradebook = useSdkQuery(
     `${scopeKey}:staff-class:${classId}:gradebook`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/classes/{classId}/gradebook', {
-          headers,
-          signal,
-          params: { path: { classId }, query: { limit: 99 } },
-        }),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/gradebook', {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 4, signal },
       ),
   );
 
@@ -159,12 +202,19 @@ export function StaffClassWorkspacePage() {
             id: 'study-groups',
             label: 'Study groups',
             content: (
-              <StudyGroupsPanel
-                key={`${scopeKey}:${classId}`}
-                classId={classId}
-                staff
-                roster={roster.data?.items ?? []}
-              />
+              <>
+                {roster.data?.complete === false ? (
+                  <Notice tone="attention">
+                    Additional learners may exist beyond the returned roster.
+                  </Notice>
+                ) : null}
+                <StudyGroupsPanel
+                  key={`${scopeKey}:${classId}`}
+                  classId={classId}
+                  staff
+                  roster={roster.data?.items ?? []}
+                />
+              </>
             ),
           },
         ]
@@ -219,14 +269,12 @@ export function StaffClassWorkspacePage() {
           title="Pinned curriculum"
           description="Source order and curriculum context are returned by the authorized Class projection."
         >
-          <QueryState
-            loading={
-              activities.loading ? 'Loading curriculum activities.' : undefined
-            }
-            error={messageOf(activities.error)}
-            onRetry={() => void activities.refetch()}
-            isEmpty={!activities.loading && !activities.data?.items.length}
-            empty={<EmptyState title="No curriculum activities" />}
+          <CollectionState
+            query={activities}
+            itemCount={activities.data?.items.length ?? 0}
+            loadingLabel="Loading curriculum activities."
+            emptyLabel="No curriculum activities"
+            incompleteLabel="More curriculum activities may exist beyond this bounded read."
           >
             <ol className="curriculum-list">
               {activities.data?.items.map((item) => (
@@ -239,7 +287,7 @@ export function StaffClassWorkspacePage() {
                 </li>
               ))}
             </ol>
-          </QueryState>
+          </CollectionState>
         </Panel>
       ),
     },
@@ -251,12 +299,12 @@ export function StaffClassWorkspacePage() {
           title="Class schedule"
           description="Times are displayed in the browser's local timezone. Actual times are distinct from the planned schedule."
         >
-          <QueryState
-            loading={schedule.loading ? 'Loading Class schedule.' : undefined}
-            error={messageOf(schedule.error)}
-            onRetry={() => void schedule.refetch()}
-            isEmpty={!schedule.loading && !schedule.data?.items.length}
-            empty={<EmptyState title="No scheduled occurrences" />}
+          <CollectionState
+            query={schedule}
+            itemCount={schedule.data?.items.length ?? 0}
+            loadingLabel="Loading Class schedule."
+            emptyLabel="No scheduled occurrences"
+            incompleteLabel="More sessions may exist beyond this bounded schedule."
           >
             <ul className="workspace-list">
               {schedule.data?.items.map((item) => (
@@ -279,7 +327,7 @@ export function StaffClassWorkspacePage() {
                 </li>
               ))}
             </ul>
-          </QueryState>
+          </CollectionState>
         </Panel>
       ),
     },
@@ -299,16 +347,12 @@ export function StaffClassWorkspacePage() {
                   title="Assignment revisions"
                   description="Review reads are authoritative. Draft authoring and publication controls are activated separately with exact server revision context."
                 >
-                  <QueryState
-                    loading={
-                      assignments.loading ? 'Loading assignments.' : undefined
-                    }
-                    error={messageOf(assignments.error)}
-                    onRetry={() => void assignments.refetch()}
-                    isEmpty={
-                      !assignments.loading && !assignments.data?.items.length
-                    }
-                    empty={<EmptyState title="No assignments" />}
+                  <CollectionState
+                    query={assignments}
+                    itemCount={assignments.data?.items.length ?? 0}
+                    loadingLabel="Loading assignments."
+                    emptyLabel="No assignments"
+                    incompleteLabel="More assignments may exist beyond this bounded read."
                   >
                     <ul className="workspace-list">
                       {assignments.data?.items.map((item) => (
@@ -320,25 +364,19 @@ export function StaffClassWorkspacePage() {
                         </li>
                       ))}
                     </ul>
-                  </QueryState>
+                  </CollectionState>
                 </Panel>
                 <AssignmentAuthoringPanel
                   classId={classId}
                   reload={() => assignments.refetch()}
                 />
                 <Panel title="Submission review">
-                  <QueryState
-                    loading={
-                      submissions.loading
-                        ? 'Loading authorized submissions.'
-                        : undefined
-                    }
-                    error={messageOf(submissions.error)}
-                    onRetry={() => void submissions.refetch()}
-                    isEmpty={
-                      !submissions.loading && !submissions.data?.items.length
-                    }
-                    empty={<EmptyState title="No submissions" />}
+                  <CollectionState
+                    query={submissions}
+                    itemCount={submissions.data?.items.length ?? 0}
+                    loadingLabel="Loading authorized submissions."
+                    emptyLabel="No submissions"
+                    incompleteLabel="More submissions may exist beyond this bounded read."
                   >
                     <ul className="workspace-list">
                       {submissions.data?.items.map((item) => (
@@ -354,7 +392,7 @@ export function StaffClassWorkspacePage() {
                         />
                       ))}
                     </ul>
-                  </QueryState>
+                  </CollectionState>
                 </Panel>
               </div>
             ),
@@ -371,14 +409,12 @@ export function StaffClassWorkspacePage() {
                 title="Authorized gradebook"
                 description="Draft, released, corrected, zero, and missing outcomes must remain distinct. This read view does not grant a facilitator scoring authority."
               >
-                <QueryState
-                  loading={
-                    gradebook.loading ? 'Loading Class gradebook.' : undefined
-                  }
-                  error={messageOf(gradebook.error)}
-                  onRetry={() => void gradebook.refetch()}
-                  isEmpty={!gradebook.loading && !gradebook.data?.items.length}
-                  empty={<EmptyState title="No gradebook revisions" />}
+                <CollectionState
+                  query={gradebook}
+                  itemCount={gradebook.data?.items.length ?? 0}
+                  loadingLabel="Loading Class gradebook."
+                  emptyLabel="No gradebook revisions"
+                  incompleteLabel="More gradebook revisions may exist beyond this bounded read."
                 >
                   <ul className="workspace-list">
                     {gradebook.data?.items.map((item) => (
@@ -395,7 +431,7 @@ export function StaffClassWorkspacePage() {
                       </li>
                     ))}
                   </ul>
-                </QueryState>
+                </CollectionState>
               </Panel>
             ),
           },

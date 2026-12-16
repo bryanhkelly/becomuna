@@ -1,4 +1,5 @@
-import { EmptyState, QueryState, Panel } from '@becomuna/brentwood';
+import { Panel } from '@becomuna/brentwood';
+import { CollectionState } from './collection-state.js';
 import type { paths } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
 import type { QueryResult } from '../lib/query.js';
@@ -18,12 +19,17 @@ export function ClassRosterPanel({
       title="Authorized roster"
       description="Only learner records permitted for the current teaching or facilitation context are shown."
     >
-      <QueryState
-        loading={roster.loading ? 'Loading roster.' : undefined}
-        error={roster.error instanceof Error ? roster.error.message : undefined}
-        onRetry={() => void roster.refetch()}
-        isEmpty={!roster.loading && !roster.data?.items.length}
-        empty={<EmptyState title="No authorized roster records" />}
+      <CollectionState
+        query={{
+          ...roster,
+          data: roster.data
+            ? { complete: roster.data.nextCursor === null }
+            : undefined,
+        }}
+        itemCount={roster.data?.items.length ?? 0}
+        loadingLabel="Loading roster."
+        emptyLabel="No authorized roster records"
+        incompleteLabel="Additional authorized roster records may exist beyond this bounded read."
       >
         <ul className="workspace-list">
           {roster.data?.items.map((item) => (
@@ -39,7 +45,7 @@ export function ClassRosterPanel({
             </li>
           ))}
         </ul>
-      </QueryState>
+      </CollectionState>
     </Panel>
   );
 }
