@@ -2025,6 +2025,46 @@ void test(
         },
       );
       assert.equal(openRegistration.response.status, 200);
+      const managedClassLink = await client.POST(
+        '/api/v1/organizations/{organizationId}/go-links',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            code: 'harbor-first-class',
+            title: 'Harbor writing studio',
+            classId: IDS.class,
+            siteId: null,
+            startsAt: new Date(Date.now() - 60_000).toISOString(),
+            expiresAt: null,
+            idempotencyKey: 'ws06-first-class-link',
+          },
+        },
+      );
+      assert.equal(managedClassLink.response.status, 200);
+      const publicClient = createBecomunaClient(
+        `http://127.0.0.1:${bound.port}`,
+      );
+      const publicClass = await publicClient.GET(
+        '/api/v1/go/{code}/destination',
+        {
+          params: { path: { code: 'harbor-first-class' } },
+          cache: 'no-store',
+        },
+      );
+      assert.equal(publicClass.response.status, 200);
+      assert.equal(publicClass.data?.kind, 'class');
+      const linkedClassId = publicClass.data?.classId;
+      assert.equal(linkedClassId, IDS.class);
+      assert.ok(linkedClassId);
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM class_enrollments
+           WHERE person_id='${IDS.outsider}' AND class_id='${IDS.class}'`,
+        ),
+        '0',
+        'Opening the public link does not enroll a visitor',
+      );
       await signIn('outsider');
       const learnerApplication = await client.POST('/api/v1/applications', {
         body: {
@@ -2056,13 +2096,53 @@ void test(
       const firstEnrollment = await client.POST('/api/v1/class-enrollments', {
         body: {
           personId: IDS.outsider,
-          classId: IDS.class,
+          classId: linkedClassId,
           creditMode: 'noncredit',
           admissionOfferId: text(learnerDecision.data, 'offerId'),
           idempotencyKey: 'ws06-first-learner-enrollment',
         },
       });
       assert.equal(firstEnrollment.response.status, 200);
+      const enrollmentId = text(firstEnrollment.data, 'classEnrollmentId');
+      const participation = await client.GET('/api/v1/me/participation');
+      assert.equal(participation.response.status, 200);
+      assert.ok(
+        participation.data?.items.some(
+          (item) =>
+            item.id === enrollmentId &&
+            item.classId === linkedClassId &&
+            item.state === 'active' &&
+            item.creditMode === 'noncredit',
+        ),
+      );
+      const learningClasses = await client.GET('/api/v1/learning-classes');
+      assert.equal(learningClasses.response.status, 200);
+      assert.ok(
+        learningClasses.data?.items.some((item) => item.id === linkedClassId),
+      );
+      const publicRoster = await publicClient.GET(
+        '/api/v1/classes/{classId}/roster',
+        { params: { path: { classId: linkedClassId } } },
+      );
+      assert.equal(publicRoster.response.status, 401);
+      await signIn('teacher-a');
+      const instructorRoster = await client.GET(
+        '/api/v1/classes/{classId}/roster',
+        {
+          params: { path: { classId: linkedClassId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(instructorRoster.response.status, 200);
+      assert.ok(
+        instructorRoster.data?.items.some(
+          (item) =>
+            item.id === enrollmentId &&
+            item.personId === IDS.outsider &&
+            item.state === 'active' &&
+            item.creditMode === 'noncredit',
+        ),
+      );
       await signIn('staff-a');
       assert.equal(
         scalar(
