@@ -4,7 +4,11 @@ import {
   previewCurriculumContentBatch,
   previewCurriculumImport,
 } from '../src/modules/programs/curriculum-import-preview.js';
-import { prepareManagedCurriculumScaffold } from '../src/modules/programs/curriculum-managed-import.js';
+import {
+  prepareManagedCurriculumScaffold,
+  verifyManagedCurriculumBatch,
+  type CurriculumContentVerifier,
+} from '../src/modules/programs/curriculum-managed-import.js';
 import { validateCurriculumPlan } from '../src/modules/programs/curriculum-plan.js';
 import { projectCurriculumReadiness } from '../src/modules/programs/curriculum-readiness.js';
 import { compileCurriculumScaffold } from '../src/modules/programs/curriculum-scaffold.js';
@@ -384,6 +388,89 @@ void test('delivery readiness distinguishes required and optional assets', () =>
         planDigest: 'f'.repeat(64),
         items: [video],
       }),
+    /does not match/,
+  );
+});
+
+void test('reverifies managed content against the pinned batch and publisher', async () => {
+  const plan = fixture();
+  const organizationId = '12345678-1234-4234-8234-123456789abc';
+  const uploadId = '22345678-1234-4234-8234-123456789abc';
+  const assetId = '32345678-1234-4234-8234-123456789abc';
+  const digest = 'b'.repeat(64);
+  const batch = {
+    schemaVersion: 'curriculum-content-batch/v1',
+    packageKey: plan.packageKey,
+    planRevision: plan.revision,
+    planDigest: previewCurriculumImport(plan).planDigest,
+    batchKey: 'verified-batch',
+    assets: [
+      {
+        assetKey: 'video',
+        kind: 'video',
+        assetId,
+        digest,
+        rightsGrantId: '42345678-1234-4234-8234-123456789abc',
+      },
+    ],
+  };
+  const files: CurriculumContentVerifier = {
+    readCurriculumManifest() {
+      return Promise.resolve({
+        assetId: uploadId,
+        organizationId,
+        sourceDigest: 'a'.repeat(64),
+        data: batch,
+      });
+    },
+    verifyCurriculumContent(credential, operationId, expected) {
+      assert.equal(credential, 'fixture-credential');
+      assert.equal(operationId, 'fixture-operation');
+      assert.equal(expected.assetId, assetId);
+      assert.equal(expected.organizationId, organizationId);
+      assert.equal(expected.digest, digest);
+      assert.equal(expected.maximumBytes, 100 * 1024 * 1024);
+      return Promise.resolve({
+        assetId,
+        organizationId,
+        digest,
+        byteSize: 1024,
+        contentType: 'video/mp4',
+      });
+    },
+  };
+  const verify = (service: CurriculumContentVerifier) =>
+    verifyManagedCurriculumBatch(
+      service,
+      'fixture-credential',
+      'fixture-operation',
+      uploadId,
+      plan,
+    );
+  const result = await verify(files);
+  assert.equal(result.verifiedBytes, 1024);
+  assert.equal(result.bytesVerified, true);
+  assert.equal(result.rightsVerified, false);
+  assert.equal(result.persisted, false);
+  assert.equal(result.publicationAuthorized, false);
+  await assert.rejects(
+    verify({
+      ...files,
+      async verifyCurriculumContent(...args) {
+        const verified = await files.verifyCurriculumContent(...args);
+        return { ...verified, digest: 'c'.repeat(64) };
+      },
+    }),
+    /does not match/,
+  );
+  await assert.rejects(
+    verify({
+      ...files,
+      async verifyCurriculumContent(...args) {
+        const verified = await files.verifyCurriculumContent(...args);
+        return { ...verified, contentType: 'text/html' };
+      },
+    }),
     /does not match/,
   );
 });

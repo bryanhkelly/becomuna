@@ -187,3 +187,56 @@ BEGIN
       FROM becomuna_api_runtime;
   END IF;
 END $acl$;
+
+-- Internal common placement reconciliation. The caller owns authorization;
+-- retain missing mappings in the result rather than silently dropping them.
+CREATE FUNCTION becomuna_auth.curriculum_plan_placements_candidate(
+  p_import uuid,p_publisher uuid
+) RETURNS TABLE(asset_key text,activity_id uuid,activity_kind text,placement_valid boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+  WITH expected AS (
+    SELECT k.asset_key,(a->>'id')::uuid AS activity_id,
+      (l->>'id')::uuid AS lesson_id,(u->>'id')::uuid AS unit_id,
+      (c->>'courseVersionId')::uuid AS version_id,(c->>'courseId')::uuid AS course_id,
+      a->>'kind' AS activity_kind,
+      'course/'||(c->>'externalKey') AS course_key,
+      'course/'||(c->>'externalKey')||'/module/'||(u->>'externalKey')
+        ||'/lesson/'||(l->>'externalKey') AS lesson_key,
+      'course/'||(c->>'externalKey')||'/module/'||(u->>'externalKey')
+        ||'/lesson/'||(l->>'externalKey')||'/activity/'||(a->>'externalKey') AS activity_key
+    FROM curriculum_imports i
+    CROSS JOIN LATERAL jsonb_array_elements(i.report->'compiled'->'candidates') c
+    CROSS JOIN LATERAL jsonb_array_elements(c->'units') u
+    CROSS JOIN LATERAL jsonb_array_elements(u->'lessons') l
+    CROSS JOIN LATERAL jsonb_array_elements(l->'activities') a
+    CROSS JOIN LATERAL jsonb_array_elements_text(a->'plannedAssetKeys') k(asset_key)
+    WHERE i.id=p_import AND i.owner_id=p_publisher
+      AND i.format='curriculum-plan/v1' AND i.state='imported'
+  )
+  SELECT e.asset_key,e.activity_id,e.activity_kind,
+    (ar.activity_id IS NOT NULL AND lr.lesson_id IS NOT NULL
+      AND cr.course_version_id IS NOT NULL AND nc.id IS NOT NULL) AS placement_valid
+  FROM expected e
+  LEFT JOIN curriculum_external_refs ar ON ar.import_id=p_import
+    AND ar.external_key=e.activity_key AND ar.activity_id=e.activity_id
+  LEFT JOIN curriculum_external_refs lr ON lr.import_id=p_import
+    AND lr.external_key=e.lesson_key AND lr.lesson_id=e.lesson_id
+  LEFT JOIN curriculum_external_refs cr ON cr.import_id=p_import
+    AND cr.external_key=e.course_key AND cr.course_version_id=e.version_id
+  LEFT JOIN activities na ON na.id=ar.activity_id AND na.lesson_id=e.lesson_id
+    AND na.kind=e.activity_kind
+  LEFT JOIN lessons nl ON nl.id=na.lesson_id AND nl.unit_id=e.unit_id
+  LEFT JOIN course_units nu ON nu.id=nl.unit_id AND nu.course_version_id=e.version_id
+  LEFT JOIN course_versions nv ON nv.id=nu.course_version_id AND nv.course_id=e.course_id
+    AND nv.state='draft'
+  LEFT JOIN courses nc ON nc.id=nv.course_id AND nc.publisher_id=p_publisher;
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_plan_placements_candidate(uuid,uuid)
+  FROM PUBLIC,becomuna_app;
+DO $acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.curriculum_plan_placements_candidate(uuid,uuid)
+      FROM becomuna_api_runtime;
+  END IF;
+END $acl$;
