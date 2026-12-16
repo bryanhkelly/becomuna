@@ -45,8 +45,7 @@ export function SiteSettingsPage() {
     (!workspace.siteScoped || workspace.siteId === siteId);
   // These existing commands still require organization-level authority.
   // A delegated site leader can use site-scoped Launch Studio and branding.
-  const canManageOrganization =
-    canManageSite && !workspace.siteScoped;
+  const canManageOrganization = canManageSite && !workspace.siteScoped;
   const data = site.data;
 
   return (
