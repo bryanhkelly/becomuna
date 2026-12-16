@@ -1,8 +1,8 @@
--- Disposable acceptance: pending role discovery without workspace grants.
+-- Dedicated disposable database: prove acceptance across a committed transaction.
 \set ON_ERROR_STOP on
 BEGIN;
 DO $$ BEGIN
-  IF current_database() NOT LIKE 'becomuna_test_%' THEN
+  IF current_database() <> 'becomuna_test_self_role_invitations' THEN
     RAISE EXCEPTION 'pending role discovery requires a disposable database';
   END IF;
 END $$;
@@ -112,10 +112,8 @@ BEGIN
        'f3430000-0000-4000-8000-000000000040','fixture-pending-role-5',50,NULL))<>1 THEN
     RAISE EXCEPTION 'accepted role remained pending or other invitation disappeared';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM becomuna_auth.actor_workspaces()
-    WHERE organization_id='f3430000-0000-4000-8000-000000000001' AND permission_code='manage_organization') THEN
-    RAISE EXCEPTION 'accepted role not reflected in workspace';
-  END IF;
+  -- Acceptance records clock_timestamp(); workspace reads use transaction now().
+  -- Verify the effective grant in a fresh transaction after commit.
 END $$;
 SELECT set_config('becomuna.actor_person_id','f3430000-0000-4000-8000-000000000004',true);
 DO $$ BEGIN
@@ -124,6 +122,21 @@ DO $$ BEGIN
      OR NOT EXISTS (SELECT 1 FROM becomuna_auth.list_my_pending_role_assignments(
        'f3430000-0000-4000-8000-000000000036','fixture-pending-role-4',50,NULL) WHERE assignment_id='f3430000-0000-4000-8000-000000000082') THEN
     RAISE EXCEPTION 'other actor received incorrect invitations';
+  END IF;
+END $$;
+RESET ROLE;
+COMMIT;
+BEGIN;
+SET LOCAL ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','f3430000-0000-4000-8000-000000000005',true);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM becomuna_auth.actor_workspaces()
+    WHERE organization_id='f3430000-0000-4000-8000-000000000001' AND permission_code='manage_organization') THEN
+    RAISE EXCEPTION 'accepted role not reflected in workspace';
+  END IF;
+  IF (SELECT count(*) FROM becomuna_auth.list_my_pending_role_assignments(
+    'f3430000-0000-4000-8000-000000000040','fixture-pending-role-5',50,NULL))<>1 THEN
+    RAISE EXCEPTION 'pending invitation readback changed across commit';
   END IF;
 END $$;
 RESET ROLE;

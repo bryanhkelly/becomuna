@@ -41,7 +41,6 @@ SCENARIOS = [
     ROOT / "schema" / "candidates" / "student-safeguarding-readiness-scenario.sql",
     ROOT / "schema" / "candidates" / "student-support-lifecycle-scenario.sql",
     ROOT / "schema" / "scenarios" / "friendly_site_identity.sql",
-    ROOT / "schema" / "candidates" / "self-role-invitations-scenario.sql",
     ROOT / "schema" / "scenarios" / "managed_go_links.sql",
     ROOT / "schema" / "candidates" / "public-website-class-actions-scenario.sql",
     ROOT / "schema" / "scenarios" / "instruction_participant_scope.sql",
@@ -106,6 +105,7 @@ def main() -> None:
     print("report card configuration and teacher checkpoints passed (rolled back)")
     psql_file(ROOT / "schema" / "scenarios" / "learner_credential_access.sql", database)
     print("learner credential access grants passed (rolled back)")
+    run_self_role_invitation_acceptance(maintenance)
     run_migrated_media_acceptance(maintenance)
     print(
         "scenarios passed database="
@@ -113,6 +113,25 @@ def main() -> None:
         + " files=" + ",".join(str(p.relative_to(ROOT)) for p in SCENARIOS)
         + " production_ready=false"
     )
+
+
+def run_self_role_invitation_acceptance(maintenance: str) -> None:
+    """Prove pending-to-active permission across commits in a dedicated catalog."""
+    database = "becomuna_test_self_role_invitations"
+    assert_disposable(database)
+    if maintenance == database:
+        maintenance = "postgres"
+    run(
+        f"DROP DATABASE IF EXISTS {database} WITH (FORCE);\n"
+        f"CREATE DATABASE {database};\n",
+        maintenance,
+    )
+    try:
+        psql_file(SQL_PATH, database)
+        psql_file(ROOT / "schema" / "candidates" / "self-role-invitations-scenario.sql", database)
+    finally:
+        run(f"DROP DATABASE IF EXISTS {database} WITH (FORCE);", maintenance)
+    print("self-role invitation discovery and committed workspace readback passed")
 
 
 def verify_curriculum_migration() -> None:

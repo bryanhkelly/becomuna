@@ -12,6 +12,9 @@ export function buildWorkspaceNavigation(
   const canManageOrganizations = session.workspace.capabilities.includes(
     'manage_organization',
   );
+  const canEstablishOrganizations = session.workspace.capabilities.includes(
+    'establish_organization',
+  );
   const canReadFinance =
     session.workspace.capabilities.includes('read_finance');
   const canRequestServices =
@@ -279,7 +282,7 @@ export function buildWorkspaceNavigation(
               },
             ]
           : []),
-        ...(canManageOrganizations
+        ...(canManageOrganizations || canEstablishOrganizations
           ? [
               {
                 id: 'organizations',
