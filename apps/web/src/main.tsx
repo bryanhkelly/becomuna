@@ -8,6 +8,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './app.js';
 import { ApiContextProvider } from './lib/api-context.js';
 import { SessionProvider } from './lib/session.js';
+import { DeviceAppearanceProvider } from './lib/device-appearance-context.js';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Application root element is missing.');
@@ -21,9 +22,11 @@ createRoot(root).render(
       <BrowserRouter>
         <ApiContextProvider>
           <SessionProvider>
-            <Suspense fallback={<Spinner label="Loading workspace…" />}>
-              <App />
-            </Suspense>
+            <DeviceAppearanceProvider>
+              <Suspense fallback={<Spinner label="Loading workspace…" />}>
+                <App />
+              </Suspense>
+            </DeviceAppearanceProvider>
           </SessionProvider>
         </ApiContextProvider>
       </BrowserRouter>
