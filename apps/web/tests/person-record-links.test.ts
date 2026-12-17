@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   matchingLearner,
   personRecordLinks,
+  siteSessionRecordLinks,
 } from '../src/lib/person-record-links.js';
 
 void test('a class roster links that learner to existing class and record routes', () => {
@@ -33,6 +34,46 @@ void test('an academic student has no class support or curriculum route', () => 
   assert.deepEqual(
     personRecordLinks({ personId: 'person-1' }).map((link) => link.label),
     ['Attendance', 'Issued records'],
+  );
+});
+
+void test('a site session row links the class and learner records that row already identifies', () => {
+  const shared = {
+    learnerId: 'person-1',
+    classId: 'class-1',
+    occurrenceId: 'session-1',
+  };
+  assert.deepEqual(
+    siteSessionRecordLinks({
+      ...shared,
+      teacher: false,
+      instructional: false,
+    }).map((link) => link.label),
+    ['Class', 'Official daily attendance', 'Issued records'],
+  );
+  assert.deepEqual(
+    siteSessionRecordLinks({
+      ...shared,
+      teacher: true,
+      instructional: true,
+    }),
+    [
+      { href: '/classes/class-1', label: 'Class' },
+      {
+        href: '/teaching/classes/class-1?view=curriculum',
+        label: 'Class curriculum',
+      },
+      {
+        href: '/attendance?learnerId=person-1',
+        label: 'Official daily attendance',
+      },
+      { href: '/sessions/session-1', label: 'Session' },
+      {
+        href: '/sessions/session-1/support/person-1',
+        label: 'Support and safety',
+      },
+      { href: '/registrar?learnerId=person-1', label: 'Issued records' },
+    ],
   );
 });
 

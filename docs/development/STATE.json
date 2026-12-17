@@ -237,10 +237,10 @@
       "status": "in_progress",
       "title": "Connect existing product capabilities into one settings and navigation experience",
       "dependsOn": [],
-      "pullRequests": [217, 218, 219],
+      "pullRequests": [217, 218, 219, 220],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
-      "note": "Settings follow the approved Brentwood account and organization experience with the pinned components. The application settings directory and hash index were removed. Roster and registrar person links use existing routes and the loaded attendance and transcript collections. AccountSettingsDirectory and InstitutionalSettingsPage wait for a new approved Brentwood archive. Profile writes, other-session inventory, and AI provider settings stay with their owning work."
+      "note": "Settings follow the approved Brentwood account and organization experience with the pinned components. The application settings directory and hash index were removed. Roster, registrar, site session attendance, and official daily attendance link the class, session, and learner records those rows already identify. AccountSettingsDirectory and InstitutionalSettingsPage wait for a new approved Brentwood archive. Profile writes, other-session inventory, and AI provider settings stay with their owning work."
     }
   ],
   "deferred": [
