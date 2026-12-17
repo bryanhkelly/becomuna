@@ -84,9 +84,17 @@ void test('every current and future canonical route has an explicit activity pol
     Object.keys(activityRoutePolicies).sort(),
     'Classify new routes and remove retired route entries in the same change',
   );
-  const personal = Object.values(activityRoutePolicies)
-    .filter((route) => route.policy === 'personal')
-    .map((route) => route.pageId);
+  // Settings sections deliberately share a privacy-preserving page identity.
+  assert.deepEqual(
+    activityRoutePolicies['/me/settings/:section'],
+    activityRoutePolicies['/me/settings'],
+  );
+  const personal = Object.entries(activityRoutePolicies)
+    .filter(
+      ([path, route]) =>
+        route.policy === 'personal' && path !== '/me/settings/:section',
+    )
+    .map(([, route]) => route.pageId);
   assert.equal(new Set(personal).size, personal.length);
 });
 
@@ -104,6 +112,14 @@ void test('route matching never returns concrete IDs or sensitive detail', () =>
     pageId: 'public.go-link',
   });
   assert.equal(classifyPersonalActivityPage('/me/activity'), 'me.activity');
+  assert.equal(
+    classifyPersonalActivityPage('/me/settings/security'),
+    'me.settings',
+  );
+  assert.equal(
+    classifyPersonalActivityPage('/me/settings/anything-private'),
+    'me.settings',
+  );
   assert.equal(
     classifyPersonalActivityPage('/classes/private-class-id'),
     undefined,

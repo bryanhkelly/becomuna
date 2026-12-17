@@ -1,3 +1,4 @@
+import { ClassConnections } from '../components/class-connections.js';
 import { ClassRegistrationLink } from '../components/class-registration-link.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -12,9 +13,18 @@ import {
   Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { attachExternalMeetingToEvent, iterateCollection } from '@becomuna/sdk';
+import {
+  attachExternalMeetingToEvent,
+  hasWorkspaceExperience,
+  iterateCollection,
+} from '@becomuna/sdk';
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { RecordLinks } from '../components/person-record-links.js';
+import {
+  classOccurrenceLink,
+  classRosterRecordLinks,
+} from '../lib/person-record-links.js';
 import { requireSupportedMeetingUrl } from '../lib/meeting-navigation.js';
 import { MeetingLinkField } from '../components/meeting-link-field.js';
 import { formText, OperationForm } from '../components/operation-form';
@@ -29,6 +39,11 @@ export function ClassDetailPage() {
   const { session, scopeKey } = useSession();
   const canManageOrganization =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
+  const teacher = hasWorkspaceExperience(session?.workspace, 'teacher');
+  const instructional = hasWorkspaceExperience(
+    session?.workspace,
+    'instructional',
+  );
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
   );
@@ -154,6 +169,11 @@ export function ClassDetailPage() {
           }
           main={
             <div className="record-stack">
+              <ClassConnections
+                classId={classId}
+                surface="record"
+                workspace={session?.workspace}
+              />
               <Panel title="Operational registration">
                 <RecordFacts
                   columns={3}
@@ -269,9 +289,20 @@ export function ClassDetailPage() {
                       id: 'person',
                       title: 'Learner',
                       render: (row) => (
-                        <strong>
-                          {row.givenName} {row.familyName}
-                        </strong>
+                        <div className="page-stack">
+                          <strong>
+                            {row.givenName} {row.familyName}
+                          </strong>
+                          <RecordLinks
+                            links={classRosterRecordLinks({
+                              personId: row.personId,
+                              classId,
+                              teacher,
+                              instructional,
+                            })}
+                            label={`Records for ${row.givenName} ${row.familyName}`}
+                          />
+                        </div>
                       ),
                     },
                     {
@@ -312,9 +343,16 @@ export function ClassDetailPage() {
                     {
                       id: 'session',
                       title: 'Session',
-                      render: (row) => (
-                        <strong>{row.title || 'Class session'}</strong>
-                      ),
+                      render: (row) => {
+                        const title = row.title || 'Class session';
+                        if (!instructional) return <strong>{title}</strong>;
+                        const sessionLink = classOccurrenceLink(row.id);
+                        return (
+                          <Link to={sessionLink.href}>
+                            <strong>{title}</strong>
+                          </Link>
+                        );
+                      },
                     },
                     {
                       id: 'state',

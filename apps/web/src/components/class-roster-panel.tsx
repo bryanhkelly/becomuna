@@ -1,6 +1,6 @@
 import { EmptyState, QueryState, Panel } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
-import { Link } from 'react-router-dom';
+import { PersonRecordLinks } from './person-record-links.js';
 import type { QueryResult } from '../lib/query.js';
 
 type Roster =
@@ -31,11 +31,11 @@ export function ClassRosterPanel({
               <strong>{`${item.givenName} ${item.familyName}`}</strong>
               <span>{item.state}</span>
               <small>{item.creditMode}</small>
-              <Link
-                to={`/teaching/classes/${classId}/support/${item.personId}`}
-              >
-                Support and safety
-              </Link>
+              <PersonRecordLinks
+                personId={item.personId}
+                classId={classId}
+                label={`Records for ${item.givenName} ${item.familyName}`}
+              />
             </li>
           ))}
         </ul>

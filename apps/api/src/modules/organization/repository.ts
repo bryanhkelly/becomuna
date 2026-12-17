@@ -9,6 +9,11 @@ export interface OrganizationRow extends QueryResultRow {
   entity_ref_id: string;
 }
 
+export interface OrganizationSettingsRow extends QueryResultRow {
+  contact_email: string | null;
+  settings_timezone: string | null;
+}
+
 export interface OperationRow extends QueryResultRow {
   id: string;
   organization_id: string;
@@ -502,6 +507,38 @@ export function getOrganization(sql: Sql, organizationId: string) {
     `SELECT id, name, legal_name, status, entity_ref_id
      FROM becomuna_auth.get_organization($1)`,
     [organizationId],
+  );
+}
+
+export function getOrganizationSettings(sql: Sql, organizationId: string) {
+  return sql.query<OrganizationSettingsRow>(
+    `SELECT contact_email, settings_timezone
+     FROM becomuna_auth.get_organization_settings($1)`,
+    [organizationId],
+  );
+}
+
+export function updateOrganizationSettings(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    eventId: string;
+    email: string;
+    timezone: string;
+  },
+) {
+  return sql.query<OrganizationSettingsRow>(
+    `SELECT contact_email, settings_timezone
+     FROM becomuna_auth.update_organization_settings($1, $2, $3, $4, $5, $6)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.eventId,
+      input.email,
+      input.timezone,
+    ],
   );
 }
 

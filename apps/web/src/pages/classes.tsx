@@ -9,6 +9,7 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useSearchParams } from 'react-router-dom';
+import { deploymentRecordLink } from '../lib/person-record-links.js';
 import { formText, OperationForm } from '../components/operation-form';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -138,7 +139,9 @@ export function ClassesPage() {
                   id: 'deployment',
                   title: 'Deployment',
                   render: (row) => (
-                    <Link to={`/deployments/${row.deploymentId}`}>Open</Link>
+                    <Link to={deploymentRecordLink(row.deploymentId).href}>
+                      Open
+                    </Link>
                   ),
                 },
               ]}

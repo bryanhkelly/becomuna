@@ -92,3 +92,34 @@ void test('capacity and permanent context rejection bound pending work', async (
   assert.equal(queue.size, 0);
   assert.equal(queue.enqueue(observation), false);
 });
+
+void test('rate limiting honors bounded retry delay and replays unchanged observations', async () => {
+  let time = 0;
+  const batches: ActivityBatch[] = [];
+  const queue = createActivityQueue({
+    scope,
+    permits: () => true,
+    newId: () => 'event-a',
+    now: () => time,
+    send: (batch) => {
+      batches.push(batch);
+      return Promise.resolve(
+        batches.length === 1
+          ? { status: 'retry', retryAfterMs: 60_000 }
+          : {
+              status: 'accepted',
+              items: [{ eventId: 'event-a', id: 'persisted-a' }],
+            },
+      );
+    },
+  });
+  queue.enqueue(observation);
+  await queue.flush();
+  time = 59_999;
+  await queue.flush();
+  assert.equal(batches.length, 1);
+  time = 60_000;
+  await queue.flush();
+  assert.deepEqual(batches[0], batches[1]);
+  assert.equal(queue.size, 0);
+});

@@ -13,7 +13,7 @@ export interface ActivityBatch {
 
 export type ActivityDelivery =
   | { status: 'accepted'; items: { eventId: string; id: string }[] }
-  | { status: 'retry' }
+  | { status: 'retry'; retryAfterMs?: number }
   | { status: 'discard' };
 
 interface ActivityQueueOptions {
@@ -113,7 +113,15 @@ export function createActivityQueue(options: ActivityQueueOptions) {
       attempts = 0;
       retryAt = 0;
     } else {
-      retryAt = now() + Math.min(60_000, 1000 * 2 ** (attempts - 1));
+      const requestedDelay =
+        result.status === 'retry' ? result.retryAfterMs : undefined;
+      const serverDelay =
+        typeof requestedDelay === 'number' && Number.isFinite(requestedDelay)
+          ? Math.min(60_000, Math.max(0, requestedDelay))
+          : 0;
+      retryAt =
+        now() +
+        Math.max(serverDelay, Math.min(60_000, 1000 * 2 ** (attempts - 1)));
     }
   }
 

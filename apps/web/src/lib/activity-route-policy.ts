@@ -47,6 +47,12 @@ export const activityRoutePolicies = {
     policy: 'personal',
     pageId: 'me.settings',
   },
+  // Section names can disclose sensitive account settings; collapse them
+  // to the same authored page identity as the settings landing page.
+  '/me/settings/:section': {
+    policy: 'personal',
+    pageId: 'me.settings',
+  },
   '/me/activity': {
     policy: 'personal',
     pageId: 'me.activity',

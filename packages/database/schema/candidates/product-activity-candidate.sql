@@ -24,6 +24,8 @@ CREATE TABLE public.product_activity_events (
   FOREIGN KEY (session_context_id, auth_session_id, represented_person_id)
     REFERENCES public.auth_session_contexts(id, session_id, represented_person_id)
 );
+CREATE INDEX product_activity_events_session_time
+  ON public.product_activity_events(auth_session_id, received_at DESC);
 CREATE INDEX product_activity_events_actor_time
   ON public.product_activity_events(actor_person_id, received_at DESC, id DESC);
 REVOKE ALL ON public.product_activity_events FROM PUBLIC, becomuna_app;
@@ -64,24 +66,36 @@ BEGIN
   IF v_context IS NULL THEN
     RAISE EXCEPTION 'invalid activity context' USING ERRCODE='insufficient_privilege';
   END IF;
+  -- The session row lock makes the rate check atomic with inserts across
+  -- concurrent requests and clients. Replays are checked first and are free.
+  SELECT * INTO v_existing FROM public.product_activity_events
+    WHERE auth_session_id=p_session AND client_event_id=p_event;
+  IF FOUND THEN
+    IF v_existing.session_context_id IS DISTINCT FROM v_context
+       OR v_existing.client_instance_id IS DISTINCT FROM p_client
+       OR v_existing.event_kind IS DISTINCT FROM p_kind
+       OR v_existing.page_id IS DISTINCT FROM p_page
+       OR v_existing.action_id IS DISTINCT FROM p_action THEN
+      RAISE EXCEPTION 'activity event replay differs' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN v_existing.id;
+  END IF;
+  -- Conservative candidate ceiling: 120 new observations per rolling minute.
+  -- Each HTTP batch is one transaction, so exceeding the ceiling rolls back
+  -- the whole batch; it never silently drops partial receipts.
+  IF (SELECT count(*) FROM public.product_activity_events
+       WHERE auth_session_id=p_session
+         AND received_at >= clock_timestamp() - interval '1 minute') >= 120 THEN
+    RAISE EXCEPTION 'activity rate exceeded' USING ERRCODE='P0429';
+  END IF;
   INSERT INTO public.product_activity_events(
     auth_session_id, actor_person_id, session_context_id, represented_person_id,
     client_instance_id, client_event_id, event_kind, page_id, action_id
   ) VALUES (
     p_session, v_principal.actor_person_id, v_context, v_principal.represented_person_id,
     p_client, p_event, p_kind, p_page, p_action
-  ) ON CONFLICT (auth_session_id, client_event_id) DO NOTHING RETURNING id INTO v_id;
-  IF v_id IS NOT NULL THEN RETURN v_id; END IF;
-  SELECT * INTO STRICT v_existing FROM public.product_activity_events
-    WHERE auth_session_id=p_session AND client_event_id=p_event;
-  IF v_existing.session_context_id IS DISTINCT FROM v_context
-     OR v_existing.client_instance_id IS DISTINCT FROM p_client
-     OR v_existing.event_kind IS DISTINCT FROM p_kind
-     OR v_existing.page_id IS DISTINCT FROM p_page
-     OR v_existing.action_id IS DISTINCT FROM p_action THEN
-    RAISE EXCEPTION 'activity event replay differs' USING ERRCODE='unique_violation';
-  END IF;
-  RETURN v_existing.id;
+  ) RETURNING id INTO v_id;
+  RETURN v_id;
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.record_product_activity(uuid,text,uuid,uuid,uuid,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_product_activity(uuid,text,uuid,uuid,uuid,text,text,text) TO becomuna_app;

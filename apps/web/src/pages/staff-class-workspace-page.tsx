@@ -14,6 +14,7 @@ import {
 } from '@becomuna/brentwood';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { ClassConnections } from '../components/class-connections.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
@@ -419,6 +420,11 @@ export function StaffClassWorkspacePage() {
             </Button>
           </>
         }
+      />
+      <ClassConnections
+        classId={classId}
+        surface="teaching"
+        workspace={session?.workspace}
       />
       {canTeach &&
       !submissions.loading &&

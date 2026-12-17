@@ -218,6 +218,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/reports/:reportKey', element: <StandardReportPage /> },
   { path: '/me/professional-profile', element: <ProfessionalProfilePage /> },
   { path: '/me/settings', element: <AccountSettingsPage /> },
+  { path: '/me/settings/:section', element: <AccountSettingsPage /> },
   { path: '/me/activity', element: <PersonalActivityPage /> },
   { path: '/me/events', element: <PersonalEventsPage /> },
   { path: '/me/calendar', element: <PersonalCalendarPage /> },

@@ -1,3 +1,4 @@
+import { ApiError } from '../../foundation/errors.js';
 import type { Sql } from '../../foundation/database.js';
 import type { Principal } from '../../foundation/context.js';
 import type { ProductActivityEvent } from './contracts.js';
@@ -8,19 +9,35 @@ export function recordProductActivity(
   clientId: string,
   event: ProductActivityEvent,
 ) {
-  return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.record_product_activity($1,$2,$3,$4,$5,$6,$7,$8) AS id',
-    [
-      principal.sessionId,
-      principal.digest,
-      principal.grantId,
-      clientId,
-      event.eventId,
-      event.kind,
-      event.pageId,
-      event.actionId ?? null,
-    ],
-  );
+  return sql
+    .query<{ id: string }>(
+      'SELECT becomuna_auth.record_product_activity($1,$2,$3,$4,$5,$6,$7,$8) AS id',
+      [
+        principal.sessionId,
+        principal.digest,
+        principal.grantId,
+        clientId,
+        event.eventId,
+        event.kind,
+        event.pageId,
+        event.actionId ?? null,
+      ],
+    )
+    .catch((error: unknown) => {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'P0429'
+      ) {
+        throw new ApiError(
+          429,
+          'rate_limited',
+          'Activity collection is temporarily limited.',
+        );
+      }
+      throw error;
+    });
 }
 
 export function readCurrentProductActivity(

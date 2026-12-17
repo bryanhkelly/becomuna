@@ -1,5 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type {
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  HookHandlerDoneFunction,
+} from 'fastify';
 import type { Database } from '../../foundation/database.js';
+import { ApiError } from '../../foundation/errors.js';
 import { errorSchema, uuidSchema } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { activityBatchSchema } from './contracts.js';
@@ -11,11 +17,21 @@ const errors = {
   403: errorSchema,
   404: errorSchema,
   409: errorSchema,
+  413: errorSchema,
   422: errorSchema,
   429: errorSchema,
   500: errorSchema,
   503: errorSchema,
 } as const;
+
+function preventCaching(
+  _request: FastifyRequest,
+  reply: FastifyReply,
+  done: HookHandlerDoneFunction,
+) {
+  reply.header('Cache-Control', 'no-store');
+  done();
+}
 
 function itemsSchema(item: object) {
   return {
@@ -37,6 +53,7 @@ export function registerProductActivityRoutes(
     '/api/v1/me/activity-events',
     {
       bodyLimit: 16384,
+      onRequest: preventCaching,
       schema: {
         operationId: 'recordPersonalActivityBatch',
         tags: ['Identity'],
@@ -54,16 +71,23 @@ export function registerProductActivityRoutes(
       },
     },
     async (request, reply) => {
-      reply.header('Cache-Control', 'no-store');
-      return service.ingest(
-        bearerCredential(request.headers.authorization),
-        request.body,
-      );
+      try {
+        return await service.ingest(
+          bearerCredential(request.headers.authorization),
+          request.body,
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.statusCode === 429) {
+          reply.header('Retry-After', '60');
+        }
+        throw error;
+      }
     },
   );
   app.get(
     '/api/v1/me/activity-events',
     {
+      onRequest: preventCaching,
       schema: {
         operationId: 'listCurrentPersonalActivity',
         tags: ['Identity'],
@@ -90,8 +114,7 @@ export function registerProductActivityRoutes(
         },
       },
     },
-    async (request, reply) => {
-      reply.header('Cache-Control', 'no-store');
+    async (request) => {
       return service.listCurrent(
         bearerCredential(request.headers.authorization),
         (request.query as { limit?: number }).limit,
