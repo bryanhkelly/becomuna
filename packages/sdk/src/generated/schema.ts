@@ -15312,13 +15312,6 @@ export interface operations {
                             timezone: string;
                             siteId: string | null;
                             spaceId: string | null;
-                            capacity: number | null;
-                            registeredCount: number;
-                            remainingCapacity: number | null;
-                            /** Format: date-time */
-                            registrationOpensAt: string | null;
-                            /** Format: date-time */
-                            registrationClosesAt: string | null;
                             organizerPersonId: string | null;
                             revision: number;
                             /** Format: date-time */
@@ -15446,13 +15439,6 @@ export interface operations {
                         timezone: string;
                         siteId: string | null;
                         spaceId: string | null;
-                        capacity: number | null;
-                        registeredCount: number;
-                        remainingCapacity: number | null;
-                        /** Format: date-time */
-                        registrationOpensAt: string | null;
-                        /** Format: date-time */
-                        registrationClosesAt: string | null;
                         organizerPersonId: string | null;
                         revision: number;
                         /** Format: date-time */
@@ -15564,11 +15550,6 @@ export interface operations {
                     timezone: string;
                     siteId?: string | null;
                     spaceId?: string | null;
-                    capacity?: number | null;
-                    /** Format: date-time */
-                    registrationOpensAt?: string | null;
-                    /** Format: date-time */
-                    registrationClosesAt?: string | null;
                 };
             };
         };
@@ -15602,13 +15583,6 @@ export interface operations {
                         timezone: string;
                         siteId: string | null;
                         spaceId: string | null;
-                        capacity: number | null;
-                        registeredCount: number;
-                        remainingCapacity: number | null;
-                        /** Format: date-time */
-                        registrationOpensAt: string | null;
-                        /** Format: date-time */
-                        registrationClosesAt: string | null;
                         organizerPersonId: string | null;
                         revision: number;
                         /** Format: date-time */
@@ -15747,11 +15721,6 @@ export interface operations {
                     description?: string | null;
                     /** @enum {string} */
                     visibility: "public" | "members" | "invited";
-                    capacity?: number | null;
-                    /** Format: date-time */
-                    registrationOpensAt?: string | null;
-                    /** Format: date-time */
-                    registrationClosesAt?: string | null;
                 };
             };
         };
@@ -15785,13 +15754,6 @@ export interface operations {
                         timezone: string;
                         siteId: string | null;
                         spaceId: string | null;
-                        capacity: number | null;
-                        registeredCount: number;
-                        remainingCapacity: number | null;
-                        /** Format: date-time */
-                        registrationOpensAt: string | null;
-                        /** Format: date-time */
-                        registrationClosesAt: string | null;
                         organizerPersonId: string | null;
                         revision: number;
                         /** Format: date-time */
@@ -15967,13 +15929,6 @@ export interface operations {
                         timezone: string;
                         siteId: string | null;
                         spaceId: string | null;
-                        capacity: number | null;
-                        registeredCount: number;
-                        remainingCapacity: number | null;
-                        /** Format: date-time */
-                        registrationOpensAt: string | null;
-                        /** Format: date-time */
-                        registrationClosesAt: string | null;
                         organizerPersonId: string | null;
                         revision: number;
                         /** Format: date-time */
@@ -16141,13 +16096,6 @@ export interface operations {
                         timezone: string;
                         siteId: string | null;
                         spaceId: string | null;
-                        capacity: number | null;
-                        registeredCount: number;
-                        remainingCapacity: number | null;
-                        /** Format: date-time */
-                        registrationOpensAt: string | null;
-                        /** Format: date-time */
-                        registrationClosesAt: string | null;
                         organizerPersonId: string | null;
                         revision: number;
                         /** Format: date-time */
@@ -16315,13 +16263,6 @@ export interface operations {
                         timezone: string;
                         siteId: string | null;
                         spaceId: string | null;
-                        capacity: number | null;
-                        registeredCount: number;
-                        remainingCapacity: number | null;
-                        /** Format: date-time */
-                        registrationOpensAt: string | null;
-                        /** Format: date-time */
-                        registrationClosesAt: string | null;
                         organizerPersonId: string | null;
                         revision: number;
                         /** Format: date-time */

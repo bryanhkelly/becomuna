@@ -3,8 +3,8 @@
 -- Existing rows keep reading as published public recruitment events. An event
 -- starts as a draft, is published, changed with an expected revision or
 -- expected times, and cancelled. Its room is a resource reservation, so the
--- 0097 exclusion constraint applies. Registration, waitlist and attendance
--- commands are separate work; drafts cannot have registrations.
+-- 0097 exclusion constraint applies. Event registration is not part of this
+-- record; drafts never appear on a calendar read.
 
 ALTER TABLE public.interest_events
   ADD COLUMN IF NOT EXISTS purpose text NOT NULL DEFAULT 'recruitment'::text,
@@ -13,9 +13,6 @@ ALTER TABLE public.interest_events
   ADD COLUMN IF NOT EXISTS description text,
   ADD COLUMN IF NOT EXISTS site_id uuid,
   ADD COLUMN IF NOT EXISTS organizer_person_id uuid,
-  ADD COLUMN IF NOT EXISTS capacity integer,
-  ADD COLUMN IF NOT EXISTS registration_opens_at timestamptz,
-  ADD COLUMN IF NOT EXISTS registration_closes_at timestamptz,
   ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;
 
 DO $$
@@ -32,10 +29,6 @@ BEGIN
        'CHECK (publication_state IN (''draft'', ''published''))'),
       ('interest_events_description_length',
        'CHECK (description IS NULL OR length(description) <= 4000)'),
-      ('interest_events_capacity_nonnegative',
-       'CHECK (capacity IS NULL OR capacity >= 0)'),
-      ('interest_events_registration_window',
-       'CHECK (registration_opens_at IS NULL OR registration_closes_at IS NULL OR registration_closes_at > registration_opens_at)'),
       ('interest_events_revision_positive',
        'CHECK (revision >= 1)'),
       ('interest_events_site_id_fkey',
@@ -133,8 +126,6 @@ BEGIN
       purpose text, visibility text, publication_state text, event_state text,
       title text, description text, starts_at timestamptz, ends_at timestamptz,
       timezone text, site_id uuid, space_id uuid, reservation_id uuid,
-      capacity integer, registered_count integer,
-      registration_opens_at timestamptz, registration_closes_at timestamptz,
       organizer_person_id uuid, revision integer, created_at timestamptz
     );
   END IF;
@@ -147,10 +138,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
          i.purpose, i.visibility, i.publication_state, e.state,
          i.title, i.description, e.starts_at, e.ends_at,
          c.timezone, i.site_id, rr.space_id, rr.id,
-         i.capacity,
-         (SELECT count(*)::integer FROM public.interest_event_registrations r
-           WHERE r.event_id = i.id AND r.state IN ('registered', 'attended')),
-         i.registration_opens_at, i.registration_closes_at,
          i.organizer_person_id, i.revision, i.created_at
   FROM public.interest_events i
   JOIN public.calendar_events e ON e.id = i.event_id
@@ -200,8 +187,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.create_organization_event(
   p_session uuid, p_digest text, p_operation uuid, p_event uuid,
   p_purpose text, p_visibility text, p_title text, p_description text,
   p_starts timestamptz, p_ends timestamptz, p_timezone text,
-  p_site uuid, p_space uuid, p_capacity integer,
-  p_registration_opens timestamptz, p_registration_closes timestamptz
+  p_site uuid, p_space uuid
 ) RETURNS SETOF becomuna_auth.organization_event
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
@@ -220,11 +206,7 @@ BEGIN
     OR p_starts IS NULL OR p_ends IS NULL OR p_ends <= p_starts
     OR p_ends - p_starts > interval '31 days'
     OR p_timezone IS NULL
-    OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names z WHERE z.name = p_timezone)
-    OR (p_capacity IS NOT NULL AND (p_capacity < 0 OR p_capacity > 100000))
-    OR (p_registration_opens IS NOT NULL AND p_registration_closes IS NOT NULL
-      AND p_registration_closes <= p_registration_opens)
-    OR (p_registration_closes IS NOT NULL AND p_registration_closes > p_ends) THEN
+    OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names z WHERE z.name = p_timezone) THEN
     RAISE EXCEPTION 'invalid organization event' USING ERRCODE = 'check_violation';
   END IF;
   IF p_site IS NOT NULL AND NOT EXISTS (
@@ -248,9 +230,6 @@ BEGIN
       OR existing.timezone IS DISTINCT FROM p_timezone
       OR existing.space_id IS DISTINCT FROM p_space
       OR (p_site IS NOT NULL AND existing.site_id IS DISTINCT FROM p_site)
-      OR existing.capacity IS DISTINCT FROM p_capacity
-      OR existing.registration_opens_at IS DISTINCT FROM p_registration_opens
-      OR existing.registration_closes_at IS DISTINCT FROM p_registration_closes
       OR existing.organizer_person_id IS DISTINCT FROM actor_id THEN
       RAISE EXCEPTION 'organization event idempotency conflict' USING ERRCODE = 'unique_violation';
     END IF;
@@ -285,11 +264,10 @@ BEGIN
   VALUES (p_event, calendar_key, cleaned_title, 'community_event', p_starts, p_ends, 'scheduled');
   INSERT INTO public.interest_events(
     id, event_id, title, purpose, visibility, publication_state, description,
-    site_id, organizer_person_id, capacity, registration_opens_at,
-    registration_closes_at, revision
+    site_id, organizer_person_id, revision
   ) VALUES (
     p_event, p_event, cleaned_title, p_purpose, p_visibility, 'draft', cleaned_description,
-    event_site, actor_id, p_capacity, p_registration_opens, p_registration_closes, 1
+    event_site, actor_id, 1
   );
   IF p_space IS NOT NULL THEN
     INSERT INTO public.resource_reservations(id, event_id, space_id, starts_at, ends_at, state)
@@ -351,8 +329,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.revise_organization_event(
   p_session uuid, p_digest text, p_event uuid, p_expected_revision integer,
-  p_title text, p_description text, p_visibility text, p_capacity integer,
-  p_registration_opens timestamptz, p_registration_closes timestamptz
+  p_title text, p_description text, p_visibility text
 ) RETURNS SETOF becomuna_auth.organization_event
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
@@ -366,10 +343,7 @@ BEGIN
   IF ev.revision = p_expected_revision + 1
     AND ev.title = cleaned_title
     AND ev.description IS NOT DISTINCT FROM cleaned_description
-    AND ev.visibility = p_visibility
-    AND ev.capacity IS NOT DISTINCT FROM p_capacity
-    AND ev.registration_opens_at IS NOT DISTINCT FROM p_registration_opens
-    AND ev.registration_closes_at IS NOT DISTINCT FROM p_registration_closes THEN
+    AND ev.visibility = p_visibility THEN
     RETURN QUERY SELECT * FROM becomuna_auth.organization_event_record(p_event);
     RETURN;
   END IF;
@@ -381,27 +355,18 @@ BEGIN
   END IF;
   IF cleaned_title = '' OR length(cleaned_title) > 200
     OR coalesce(length(cleaned_description), 0) > 4000
-    OR p_visibility IS NULL OR p_visibility NOT IN ('public', 'members', 'invited')
-    OR (p_capacity IS NOT NULL AND (p_capacity < 0 OR p_capacity > 100000))
-    OR (p_registration_opens IS NOT NULL AND p_registration_closes IS NOT NULL
-      AND p_registration_closes <= p_registration_opens)
-    OR (p_registration_closes IS NOT NULL AND p_registration_closes > ev.ends_at) THEN
+    OR p_visibility IS NULL OR p_visibility NOT IN ('public', 'members', 'invited') THEN
     RAISE EXCEPTION 'invalid organization event' USING ERRCODE = 'check_violation';
-  END IF;
-  IF p_capacity IS NOT NULL AND p_capacity < ev.registered_count THEN
-    RAISE EXCEPTION 'organization event capacity below registrations' USING ERRCODE = 'check_violation';
   END IF;
   UPDATE public.interest_events SET
     title = cleaned_title, description = cleaned_description,
-    visibility = p_visibility, capacity = p_capacity,
-    registration_opens_at = p_registration_opens,
-    registration_closes_at = p_registration_closes,
+    visibility = p_visibility,
     revision = revision + 1
   WHERE id = p_event;
   UPDATE public.calendar_events SET title = cleaned_title WHERE id = ev.calendar_event_id;
   PERFORM becomuna_auth.audit_organization_event(
     actor_id, p_session, p_event, 'revised', p_expected_revision + 1,
-    jsonb_build_object('visibility', p_visibility, 'capacity', p_capacity));
+    jsonb_build_object('visibility', p_visibility));
   RETURN QUERY SELECT * FROM becomuna_auth.organization_event_record(p_event);
 END $$;
 
@@ -432,8 +397,7 @@ BEGIN
     RAISE EXCEPTION 'schedule changed' USING ERRCODE = 'serialization_failure';
   END IF;
   IF p_starts IS NULL OR p_ends IS NULL OR p_ends <= p_starts
-    OR p_ends - p_starts > interval '31 days' OR p_ends <= now()
-    OR (ev.registration_closes_at IS NOT NULL AND ev.registration_closes_at > p_ends) THEN
+    OR p_ends - p_starts > interval '31 days' OR p_ends <= now() THEN
     RAISE EXCEPTION 'invalid organization event interval' USING ERRCODE = 'check_violation';
   END IF;
   next_revision := ev.revision + 1;
@@ -571,18 +535,18 @@ REVOKE ALL ON FUNCTION becomuna_auth.organization_event_authorized(uuid) FROM PU
 REVOKE ALL ON FUNCTION becomuna_auth.require_organization_event_actor(uuid,text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.organization_event_record(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.organization_event_room(uuid,uuid,uuid,uuid,timestamptz,timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.create_organization_event(uuid,text,uuid,uuid,text,text,text,text,timestamptz,timestamptz,text,uuid,uuid,integer,timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.create_organization_event(uuid,text,uuid,uuid,text,text,text,text,timestamptz,timestamptz,text,uuid,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.lock_organization_event(uuid,text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.audit_organization_event(uuid,uuid,uuid,text,integer,jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.revise_organization_event(uuid,text,uuid,integer,text,text,text,integer,timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.revise_organization_event(uuid,text,uuid,integer,text,text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.reschedule_organization_event(uuid,text,uuid,timestamptz,timestamptz,timestamptz,timestamptz,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.publish_organization_event(uuid,text,uuid,integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.cancel_organization_event(uuid,text,uuid,integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.list_organization_events(uuid,integer,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.get_organization_event(uuid) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION becomuna_auth.create_organization_event(uuid,text,uuid,uuid,text,text,text,text,timestamptz,timestamptz,text,uuid,uuid,integer,timestamptz,timestamptz) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.revise_organization_event(uuid,text,uuid,integer,text,text,text,integer,timestamptz,timestamptz) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_organization_event(uuid,text,uuid,uuid,text,text,text,text,timestamptz,timestamptz,text,uuid,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.revise_organization_event(uuid,text,uuid,integer,text,text,text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.reschedule_organization_event(uuid,text,uuid,timestamptz,timestamptz,timestamptz,timestamptz,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.publish_organization_event(uuid,text,uuid,integer) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_organization_event(uuid,text,uuid,integer) TO becomuna_app;

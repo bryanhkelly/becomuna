@@ -14025,21 +14025,6 @@
           "references": "persons.id"
         },
         {
-          "name": "capacity",
-          "type": "integer",
-          "nullable": true
-        },
-        {
-          "name": "registration_opens_at",
-          "type": "timestamptz",
-          "nullable": true
-        },
-        {
-          "name": "registration_closes_at",
-          "type": "timestamptz",
-          "nullable": true
-        },
-        {
           "name": "revision",
           "type": "integer",
           "nullable": false,
@@ -14050,9 +14035,7 @@
         "A calendar event has one interest event.",
         "purpose in recruitment, community, organization.",
         "visibility in public, members, invited.",
-        "publication_state in draft, published. Drafts are never registrable and never appear on a calendar read.",
-        "capacity is null (unlimited) or non-negative.",
-        "registration_closes_at > registration_opens_at when both non-null.",
+        "publication_state in draft, published. Drafts never appear on a calendar read.",
         "revision starts at 1 and increases with each organizer change."
       ],
       "index_candidates": [
@@ -14089,16 +14072,6 @@
           "name": "interest_events_description_length",
           "kind": "check",
           "expression": "description IS NULL OR length(description) <= 4000"
-        },
-        {
-          "name": "interest_events_capacity_nonnegative",
-          "kind": "check",
-          "expression": "capacity IS NULL OR capacity >= 0"
-        },
-        {
-          "name": "interest_events_registration_window",
-          "kind": "check",
-          "expression": "registration_opens_at IS NULL OR registration_closes_at IS NULL OR registration_closes_at > registration_opens_at"
         },
         {
           "name": "interest_events_revision_positive",

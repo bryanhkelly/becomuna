@@ -20915,11 +20915,6 @@
                           "timezone",
                           "siteId",
                           "spaceId",
-                          "capacity",
-                          "registeredCount",
-                          "remainingCapacity",
-                          "registrationOpensAt",
-                          "registrationClosesAt",
                           "organizerPersonId",
                           "revision",
                           "createdAt"
@@ -21009,35 +21004,6 @@
                               "null"
                             ],
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                          },
-                          "capacity": {
-                            "type": [
-                              "integer",
-                              "null"
-                            ]
-                          },
-                          "registeredCount": {
-                            "type": "integer"
-                          },
-                          "remainingCapacity": {
-                            "type": [
-                              "integer",
-                              "null"
-                            ]
-                          },
-                          "registrationOpensAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "format": "date-time"
-                          },
-                          "registrationClosesAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "format": "date-time"
                           },
                           "organizerPersonId": {
                             "type": [
@@ -21312,11 +21278,6 @@
                     "timezone",
                     "siteId",
                     "spaceId",
-                    "capacity",
-                    "registeredCount",
-                    "remainingCapacity",
-                    "registrationOpensAt",
-                    "registrationClosesAt",
                     "organizerPersonId",
                     "revision",
                     "createdAt"
@@ -21406,35 +21367,6 @@
                         "null"
                       ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    },
-                    "capacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registeredCount": {
-                      "type": "integer"
-                    },
-                    "remainingCapacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registrationOpensAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "registrationClosesAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
                     },
                     "organizerPersonId": {
                       "type": [
@@ -21705,28 +21637,6 @@
                       "null"
                     ],
                     "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                  },
-                  "capacity": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 0,
-                    "maximum": 100000
-                  },
-                  "registrationOpensAt": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "date-time"
-                  },
-                  "registrationClosesAt": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "date-time"
                   }
                 }
               }
@@ -21801,11 +21711,6 @@
                     "timezone",
                     "siteId",
                     "spaceId",
-                    "capacity",
-                    "registeredCount",
-                    "remainingCapacity",
-                    "registrationOpensAt",
-                    "registrationClosesAt",
                     "organizerPersonId",
                     "revision",
                     "createdAt"
@@ -21895,35 +21800,6 @@
                         "null"
                       ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    },
-                    "capacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registeredCount": {
-                      "type": "integer"
-                    },
-                    "remainingCapacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registrationOpensAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "registrationClosesAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
                     },
                     "organizerPersonId": {
                       "type": [
@@ -22241,28 +22117,6 @@
                       "members",
                       "invited"
                     ]
-                  },
-                  "capacity": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 0,
-                    "maximum": 100000
-                  },
-                  "registrationOpensAt": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "date-time"
-                  },
-                  "registrationClosesAt": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "date-time"
                   }
                 }
               }
@@ -22337,11 +22191,6 @@
                     "timezone",
                     "siteId",
                     "spaceId",
-                    "capacity",
-                    "registeredCount",
-                    "remainingCapacity",
-                    "registrationOpensAt",
-                    "registrationClosesAt",
                     "organizerPersonId",
                     "revision",
                     "createdAt"
@@ -22431,35 +22280,6 @@
                         "null"
                       ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    },
-                    "capacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registeredCount": {
-                      "type": "integer"
-                    },
-                    "remainingCapacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registrationOpensAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "registrationClosesAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
                     },
                     "organizerPersonId": {
                       "type": [
@@ -22852,11 +22672,6 @@
                     "timezone",
                     "siteId",
                     "spaceId",
-                    "capacity",
-                    "registeredCount",
-                    "remainingCapacity",
-                    "registrationOpensAt",
-                    "registrationClosesAt",
                     "organizerPersonId",
                     "revision",
                     "createdAt"
@@ -22946,35 +22761,6 @@
                         "null"
                       ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    },
-                    "capacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registeredCount": {
-                      "type": "integer"
-                    },
-                    "remainingCapacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registrationOpensAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "registrationClosesAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
                     },
                     "organizerPersonId": {
                       "type": [
@@ -23344,11 +23130,6 @@
                     "timezone",
                     "siteId",
                     "spaceId",
-                    "capacity",
-                    "registeredCount",
-                    "remainingCapacity",
-                    "registrationOpensAt",
-                    "registrationClosesAt",
                     "organizerPersonId",
                     "revision",
                     "createdAt"
@@ -23438,35 +23219,6 @@
                         "null"
                       ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    },
-                    "capacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registeredCount": {
-                      "type": "integer"
-                    },
-                    "remainingCapacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registrationOpensAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "registrationClosesAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
                     },
                     "organizerPersonId": {
                       "type": [
@@ -23836,11 +23588,6 @@
                     "timezone",
                     "siteId",
                     "spaceId",
-                    "capacity",
-                    "registeredCount",
-                    "remainingCapacity",
-                    "registrationOpensAt",
-                    "registrationClosesAt",
                     "organizerPersonId",
                     "revision",
                     "createdAt"
@@ -23930,35 +23677,6 @@
                         "null"
                       ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    },
-                    "capacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registeredCount": {
-                      "type": "integer"
-                    },
-                    "remainingCapacity": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "registrationOpensAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
-                    },
-                    "registrationClosesAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
                     },
                     "organizerPersonId": {
                       "type": [

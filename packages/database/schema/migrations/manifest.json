@@ -972,8 +972,8 @@
     {
       "version": "0098-organization-events",
       "sql": "0098-organization-events.sql",
-      "modelSha256": "bfecff2a10768045311f8ab7ae91f09de55817581dc8b14e1452d93d564c663a",
-      "schemaSha256": "99a0122d33af4138d0ce2521f9a8f6599d0b243a63799cedabc704eb56a0dafd",
+      "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
+      "schemaSha256": "387fc99dbbb166bd77ceedd225cb3d0507bc14941933e2470fa3843055dfa374",
       "artifact": "../forward/0098-organization-events.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0098-organization-events and recorded its artifact checksum",

@@ -1628,9 +1628,6 @@ export interface OrganizationEventCommand {
   timezone: string;
   siteId?: string | null;
   spaceId?: string | null;
-  capacity?: number | null;
-  registrationOpensAt?: string | null;
-  registrationClosesAt?: string | null;
 }
 
 export interface OrganizationEventRevision {
@@ -1638,9 +1635,6 @@ export interface OrganizationEventRevision {
   title: string;
   description?: string | null;
   visibility: 'public' | 'members' | 'invited';
-  capacity?: number | null;
-  registrationOpensAt?: string | null;
-  registrationClosesAt?: string | null;
 }
 
 export interface OrganizationEventReschedule {
@@ -1669,18 +1663,6 @@ export function organizationEventRecord(row: repository.OrganizationEventRow) {
     timezone: row.timezone,
     siteId: row.site_id,
     spaceId: row.space_id,
-    capacity: row.capacity,
-    registeredCount: row.registered_count,
-    remainingCapacity:
-      row.capacity === null
-        ? null
-        : Math.max(0, row.capacity - row.registered_count),
-    registrationOpensAt: row.registration_opens_at
-      ? instant(row.registration_opens_at)
-      : null,
-    registrationClosesAt: row.registration_closes_at
-      ? instant(row.registration_closes_at)
-      : null,
     organizerPersonId: row.organizer_person_id,
     revision: row.revision,
     createdAt: instant(row.created_at),
@@ -1748,9 +1730,6 @@ export function createOrganizationEventService(database: Database) {
             timezone: body.timezone,
             siteId: body.siteId ?? null,
             spaceId: body.spaceId ?? null,
-            capacity: body.capacity ?? null,
-            registrationOpensAt: body.registrationOpensAt ?? null,
-            registrationClosesAt: body.registrationClosesAt ?? null,
           });
           return organizationEventRecord(requireMutationResult(result.rows));
         },
@@ -1775,9 +1754,6 @@ export function createOrganizationEventService(database: Database) {
             title: body.title,
             description: body.description ?? null,
             visibility: body.visibility,
-            capacity: body.capacity ?? null,
-            registrationOpensAt: body.registrationOpensAt ?? null,
-            registrationClosesAt: body.registrationClosesAt ?? null,
           });
           return organizationEventRecord(requireMutationResult(result.rows));
         },

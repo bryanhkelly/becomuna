@@ -1947,12 +1947,6 @@ const eventDescription = {
   maxLength: 4000,
   nullable: true,
 } as const;
-const eventCapacity = {
-  type: 'integer',
-  minimum: 0,
-  maximum: 100000,
-  nullable: true,
-} as const;
 const expectedRevision = { type: 'integer', minimum: 1 } as const;
 const organizationEventRecord = recordSchemaOf({
   id: uuidSchema,
@@ -1971,11 +1965,6 @@ const organizationEventRecord = recordSchemaOf({
   timezone: text,
   siteId: nullableUuid,
   spaceId: nullableUuid,
-  capacity: { type: 'integer', nullable: true },
-  registeredCount: { type: 'integer' },
-  remainingCapacity: { type: 'integer', nullable: true },
-  registrationOpensAt: nullableInstant,
-  registrationClosesAt: nullableInstant,
   organizerPersonId: nullableUuid,
   revision: { type: 'integer' },
   createdAt: instantSchema,
@@ -2092,9 +2081,6 @@ export function registerOrganizationEventRoutes(
             timezone: { type: 'string', minLength: 1, maxLength: 100 },
             siteId: nullableUuid,
             spaceId: nullableUuid,
-            capacity: eventCapacity,
-            registrationOpensAt: nullableInstant,
-            registrationClosesAt: nullableInstant,
           },
         },
         response: { 200: organizationEventRecord, ...eventWriteErrors },
@@ -2127,9 +2113,6 @@ export function registerOrganizationEventRoutes(
             title: eventTitle,
             description: eventDescription,
             visibility: { type: 'string', enum: [...eventVisibilities] },
-            capacity: eventCapacity,
-            registrationOpensAt: nullableInstant,
-            registrationClosesAt: nullableInstant,
           },
         },
         response: { 200: organizationEventRecord, ...eventWriteErrors },

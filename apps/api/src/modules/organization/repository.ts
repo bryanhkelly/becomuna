@@ -1197,10 +1197,6 @@ export interface OrganizationEventRow extends QueryResultRow {
   site_id: string | null;
   space_id: string | null;
   reservation_id: string | null;
-  capacity: number | null;
-  registered_count: number;
-  registration_opens_at: Date | null;
-  registration_closes_at: Date | null;
   organizer_person_id: string | null;
   revision: number;
   created_at: Date;
@@ -1220,9 +1216,6 @@ export interface OrganizationEventInput {
   timezone: string;
   siteId: string | null;
   spaceId: string | null;
-  capacity: number | null;
-  registrationOpensAt: string | null;
-  registrationClosesAt: string | null;
 }
 
 export function createOrganizationEvent(
@@ -1230,7 +1223,7 @@ export function createOrganizationEvent(
   input: OrganizationEventInput,
 ) {
   return sql.query<OrganizationEventRow>(
-    'SELECT * FROM becomuna_auth.create_organization_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)',
+    'SELECT * FROM becomuna_auth.create_organization_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
     [
       ...sessionArgs(input.sessionId, input.digest),
       input.operationId,
@@ -1244,9 +1237,6 @@ export function createOrganizationEvent(
       input.timezone,
       input.siteId,
       input.spaceId,
-      input.capacity,
-      input.registrationOpensAt,
-      input.registrationClosesAt,
     ],
   );
 }
@@ -1261,13 +1251,10 @@ export function reviseOrganizationEvent(
     title: string;
     description: string | null;
     visibility: string;
-    capacity: number | null;
-    registrationOpensAt: string | null;
-    registrationClosesAt: string | null;
   },
 ) {
   return sql.query<OrganizationEventRow>(
-    'SELECT * FROM becomuna_auth.revise_organization_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+    'SELECT * FROM becomuna_auth.revise_organization_event($1,$2,$3,$4,$5,$6,$7)',
     [
       ...sessionArgs(input.sessionId, input.digest),
       input.eventId,
@@ -1275,9 +1262,6 @@ export function reviseOrganizationEvent(
       input.title,
       input.description,
       input.visibility,
-      input.capacity,
-      input.registrationOpensAt,
-      input.registrationClosesAt,
     ],
   );
 }
