@@ -87,6 +87,8 @@ export type NotificationSubject =
       event: 'issued' | 'reissued' | 'revoked';
       family: boolean;
     }
+  | { type: 'purchase_fulfilled'; orderId: string }
+  | { type: 'purchase_refunded'; orderId: string; refundId: string }
   | {
       type: 'grade';
       event: 'released' | 'corrected' | 'feedback' | 'missing';
@@ -189,6 +191,18 @@ export const notificationTypes: Readonly<
     category: 'Learning',
     priority: 'routine',
   },
+  purchase_fulfilled: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'purchase.fulfilled' },
+    category: 'Commercial',
+    priority: 'routine',
+  },
+  purchase_refunded: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'purchase.refunded' },
+    category: 'Commercial',
+    priority: 'routine',
+  },
 };
 
 /**
@@ -202,6 +216,7 @@ export const notificationEmailPurposes = {
   Learning: 'learning',
   Communications: 'communications',
   Schedule: 'conference',
+  Commercial: 'purchases',
 } as const satisfies Partial<Record<NotificationCategory, string>>;
 
 /** Purpose of the separate marketing email choice used by campaigns. */
@@ -305,6 +320,17 @@ export function classifyNotification(notification: {
         }
       : undefined;
   }
+  if (kind === 'workflow' && event === 'purchase.fulfilled') {
+    const orderId = text(payload['orderId']);
+    return orderId ? { type: 'purchase_fulfilled', orderId } : undefined;
+  }
+  if (kind === 'workflow' && event === 'purchase.refunded') {
+    const orderId = text(payload['orderId']);
+    const refundId = text(payload['refundId']);
+    return orderId && refundId
+      ? { type: 'purchase_refunded', orderId, refundId }
+      : undefined;
+  }
   if (kind === 'message' && source === 'private_class_message') {
     const classId = text(payload['classId']);
     const threadId = text(payload['threadId']);
@@ -391,6 +417,10 @@ export function notificationTitle(subject: NotificationSubject): string {
       return enrollmentTitles[subject.state];
     case 'private_class_message':
       return 'New message';
+    case 'purchase_fulfilled':
+      return 'Purchase complete';
+    case 'purchase_refunded':
+      return 'Refund issued';
     case 'report_card':
       return subject.event === 'corrected'
         ? 'Report card corrected'

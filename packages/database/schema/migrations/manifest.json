@@ -1138,6 +1138,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0114-calendar-notifications and recorded its artifact checksum",
       "skippedMessage": "skipped 0114-calendar-notifications; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0115-commerce-purchase-notifications",
+      "sql": "0115-commerce-purchase-notifications.sql",
+      "modelSha256": "f79e78e2ab7f1b67ef7024efca06bdc768ff30a1ecdaa8e09373865da865c765",
+      "schemaSha256": "f797433ab00b0c70eb853b9fe9f2c978a7567f16dd8cd055dc12d952ea3961a8",
+      "artifact": "../forward/0115-commerce-purchase-notifications.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0115-commerce-purchase-notifications and recorded its artifact checksum",
+      "skippedMessage": "skipped 0115-commerce-purchase-notifications; recorded checksum matches the forward artifact"
     }
   ]
 }

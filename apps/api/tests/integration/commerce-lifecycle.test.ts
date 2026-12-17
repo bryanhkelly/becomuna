@@ -505,6 +505,17 @@ void test(
           ('${IDS.refundEventB}','synthetic','ws08','refund-event-b','${IDS.refundB}',now(),'refund.settled','refund-digest-b','applied'),
           ('${IDS.refundEventC}','synthetic','ws08','refund-event-c','${IDS.refundC}',now(),'refund.settled','refund-digest-c','applied')`,
       );
+      // A settled refund on a personal purchase notifies its buyer once.
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) || '|' || count(DISTINCT n.person_id) FROM notifications n
+           JOIN purchase_orders po ON po.id::text=n.payload->>'orderId'
+           WHERE n.payload->>'event'='purchase.refunded' AND n.person_id=po.buyer_person_id
+             AND n.payload->>'refundId' IN ('${IDS.refundA}','${IDS.refundB}')`,
+        ).trim(),
+        '2|1',
+      );
       await signIn('identity-token-finance-a');
       const partialRefund = await client.POST(
         '/api/v1/purchases/{orderId}/refund-allocations',

@@ -22,6 +22,11 @@ const calendarNotificationMigration = new URL(
   '0114-calendar-notifications.sql',
   forward,
 );
+/** 0115 adds purchase producers and replaces the purpose and title again. */
+const purchaseNotificationMigration = new URL(
+  '0115-commerce-purchase-notifications.sql',
+  forward,
+);
 
 /** Function bodies that insert notifications, with their literal producer keys. */
 function producers(directory: URL, file: string) {
@@ -290,10 +295,19 @@ void test('every produced category has an email preference purpose', () => {
 
 void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   // The latest definitions of the email purpose and title functions.
-  const source = readFileSync(calendarNotificationMigration, 'utf8');
+  const source = readFileSync(purchaseNotificationMigration, 'utf8');
   const titles = source.slice(
     source.indexOf('FUNCTION becomuna_auth.notification_email_title'),
   );
+  // Every earlier title branch survives the replacement.
+  const previous = readFileSync(calendarNotificationMigration, 'utf8');
+  const previousTitles = previous.slice(
+    previous.indexOf('FUNCTION becomuna_auth.notification_email_title'),
+  );
+  for (const match of previousTitles
+    .slice(0, previousTitles.indexOf('$$;'))
+    .matchAll(/THEN '([^']+)'/g))
+    assert.ok(titles.includes(`THEN '${match[1]}'`), match[1]);
   const id = '550e8400-e29b-41d4-a716-446655440000';
   const startsAt = '2026-12-18T15:00:00Z';
   const subjects: NotificationSubject[] = [
@@ -334,6 +348,8 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       family: false,
     })),
     { type: 'private_class_message', classId: id, threadId: id, messageId: id },
+    { type: 'purchase_fulfilled', orderId: id },
+    { type: 'purchase_refunded', orderId: id, refundId: id },
     ...(['published', 'corrected'] as const).map((event) => ({
       type: 'report_card' as const,
       event,

@@ -50,6 +50,9 @@ export function notificationDestination(
       });
       return `/messages?${query.toString()}`;
     }
+    case 'purchase_fulfilled':
+    case 'purchase_refunded':
+      return '/me/purchases';
     case 'report_card':
       return subject.family ? '/family/report-cards' : '/learning/report-cards';
     case 'learning_credential':
@@ -107,6 +110,10 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         : 'Your enrollment changed.';
     case 'private_class_message':
       return 'You have a new message in a Class conversation.';
+    case 'purchase_fulfilled':
+      return 'Your purchase is complete and your access is active.';
+    case 'purchase_refunded':
+      return 'The payment provider confirmed a refund for your purchase.';
     case 'report_card':
       return subject.family
         ? 'A report card for a learner you support changed.'
@@ -155,6 +162,9 @@ function actionLabel(subject: NotificationSubject): string {
       return subject.family ? 'Open family' : 'Open learning';
     case 'private_class_message':
       return 'Open conversation';
+    case 'purchase_fulfilled':
+    case 'purchase_refunded':
+      return 'View purchases';
     case 'report_card':
       return 'View report cards';
     case 'learning_credential':

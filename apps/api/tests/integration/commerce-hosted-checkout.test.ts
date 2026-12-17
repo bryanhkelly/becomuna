@@ -462,6 +462,15 @@ void test(
         ).trim(),
         `completed|fulfilled|active|${IDS.learner}`,
       );
+      // The buyer is told in the product; the payload carries ids only.
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT n.kind || '|' || (n.payload->>'event') || '|' || (n.payload->>'orderId') || '|' || (n.payload ? 'amount')
+           FROM notifications n WHERE n.person_id='${IDS.learner}' AND n.payload->>'event'='purchase.fulfilled'`,
+        ).trim(),
+        `workflow|purchase.fulfilled|${orderId}|false`,
+      );
 
       // Duplicate and parallel deliveries change nothing.
       const replays = await Promise.all([

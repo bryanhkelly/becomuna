@@ -234,6 +234,11 @@ EXPECTED_TRIGGERS = {
     ("session_delivery_runs", "session_delivery_runs_close_devices"),
     ("payment_line_allocations", "payment_line_allocations_payment_total"),
     ("refunds", "refunds_payment_total"),
+    # Forward 0114 calendar notifications.
+    ("calendar_events", "notify_calendar_event_change"),
+    # Forward 0115 purchase notifications.
+    ("purchase_fulfillments", "notify_purchase_fulfilled"),
+    ("refunds", "notify_purchase_refunded"),
     ("funding_allocations", "funding_allocations_award_total"),
     ("session_participants", "session_participants_context"),
     ("session_activity_responses", "session_activity_responses_context"),
