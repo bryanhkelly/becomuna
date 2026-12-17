@@ -16,7 +16,7 @@ import {
   selectedOrganization,
   uuidSchema,
 } from '../../foundation/http.js';
-import { createOrganizationService } from './service.js';
+import { createOrganizationService, type ProfileChange } from './service.js';
 
 const text = { type: 'string' } as const;
 const nullableText = { ...text, nullable: true } as const;
@@ -644,6 +644,102 @@ export function registerOrganizationRoutes(
         organizationId(request),
         (request.params as { siteId: string }).siteId,
         selectedOrganization(request),
+      ),
+  );
+
+  const expectedProfile = {
+    siteId: uuidSchema,
+    organizationId: uuidSchema,
+    profileRevision: nullableUuid,
+    name: text,
+    timezone: text,
+    status: text,
+  };
+  const profile = recordSchemaOf({
+    ...expectedProfile,
+    organizationName: text,
+    kind: text,
+    organizationSlug: nullableText,
+    siteSlug: nullableText,
+    address: { type: 'object', additionalProperties: true, nullable: true },
+  });
+  app.get(
+    '/api/v1/organizations/:organizationId/sites/:siteId/profile',
+    {
+      schema: {
+        operationId: 'getSiteProfile',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        response: { 200: profile, ...readErrors },
+      },
+    },
+    async (request) =>
+      service.getSiteProfile(
+        credential(request),
+        organizationId(request),
+        (request.params as { siteId: string }).siteId,
+        selectedOrganization(request),
+      ),
+  );
+  app.post(
+    '/api/v1/organizations/:organizationId/sites/:siteId/profile',
+    {
+      schema: {
+        operationId: 'updateSiteProfile',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        body: recordSchemaOf({
+          id: uuidSchema,
+          expected: recordSchemaOf(expectedProfile),
+          name: { type: 'string', minLength: 1, maxLength: 200 },
+          timezone: { type: 'string', minLength: 1, maxLength: 128 },
+        }),
+        response: { 200: profile, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const body = request.body as ProfileChange;
+      assertIdempotencyKey(request, body.id);
+      return service.updateSiteProfile(
+        credential(request),
+        organizationId(request),
+        (request.params as { siteId: string }).siteId,
+        selectedOrganization(request),
+        body,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/me/role-invitations',
+    {
+      schema: {
+        operationId: 'listMyPendingRoleInvitations',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              assignmentId: uuidSchema,
+              roleCode: text,
+              roleName: text,
+              organizationId: uuidSchema,
+              organizationName: text,
+              scopeKind: text,
+              scopeId: uuidSchema,
+            }),
+          ),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.listPendingRoles(
+        credential(request),
+        request.query as { limit?: number; cursor?: string },
       ),
   );
 

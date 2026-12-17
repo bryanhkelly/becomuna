@@ -6,7 +6,7 @@ DO $$ BEGIN
     RAISE EXCEPTION 'site profile settings require a disposable database';
   END IF;
 END $$;
-\ir site-profile-settings.sql
+-- Exercise the installed functions without candidate DDL.
 INSERT INTO organizations(id,name,status) VALUES
   ('f3420000-0000-4000-8000-000000000001','Resource owner','active'),
   ('f3420000-0000-4000-8000-000000000002','Local consumer','active');

@@ -11,7 +11,8 @@ import {
   Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { iterateCollection } from '@becomuna/sdk';
+import { useRef, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
@@ -91,8 +92,42 @@ export function InstitutionalPeoplePage() {
   const name = params.get('name') || '';
   const roleCode = params.get('roleCode') || '';
   const cursor = params.get('cursor');
+  const workspace = session?.workspace;
   const canManage =
-    session?.workspace.capabilities.includes('manage_organization') ?? false;
+    workspace?.state === 'resolved' &&
+    workspace.organizationId === organizationId &&
+    !workspace.siteScoped &&
+    workspace.capabilities.includes('manage_organization');
+  const draftIds = useRef<{
+    assignmentId: string;
+    personId: string;
+    accountId: string;
+    grantId: string;
+    contactId: string;
+  } | null>(null);
+  const invitations = useSdkQuery(
+    scopeKey + ':invitations:' + organizationId,
+    async (signal) =>
+      canManage
+        ? iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await client.GET(
+                  '/api/v1/organizations/{organizationId}/invitations',
+                  {
+                    signal,
+                    headers,
+                    params: {
+                      path: { organizationId },
+                      query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                    },
+                  },
+                ),
+              ),
+            { maxPages: 10, signal },
+          )
+        : null,
+  );
   const people = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:people:${name}:${roleCode}:${cursor || 'first'}`,
     async (signal) => {
@@ -291,6 +326,99 @@ export function InstitutionalPeoplePage() {
         />
       </Panel>
       {canManage ? (
+        <Panel title="Staff invitations">
+          {invitations.data?.complete === false ? (
+            <Notice tone="attention">
+              More invitations exist beyond this list.
+            </Notice>
+          ) : null}
+          <DirectoryTable
+            label="Staff invitations"
+            caption="Invitation status and access scope"
+            rows={invitations.data?.items ?? []}
+            rowKey={(row) => row.invitationId}
+            columns={[
+              {
+                id: 'person',
+                title: 'Recipient',
+                render: (row) => (
+                  <>
+                    {row.givenName} {row.familyName} · {row.email}
+                  </>
+                ),
+              },
+              {
+                id: 'role',
+                title: 'Access',
+                render: (row) => (
+                  <>
+                    {row.roleCode.replaceAll('_', ' ')} · {row.scopeKind}{' '}
+                    {row.scopeKind === 'organization' ? null : row.scopeId}
+                  </>
+                ),
+              },
+              { id: 'status', title: 'Status', render: (row) => row.state },
+              {
+                id: 'dates',
+                title: 'Dates',
+                render: (row) => (
+                  <>
+                    Created {new Date(row.createdAt).toLocaleString()} ·{' '}
+                    {row.withdrawnAt
+                      ? 'Withdrawn'
+                      : row.acceptedAt
+                        ? 'Accepted'
+                        : 'Expires'}{' '}
+                    {new Date(
+                      row.withdrawnAt ?? row.acceptedAt ?? row.expiresAt,
+                    ).toLocaleString()}
+                  </>
+                ),
+              },
+              {
+                id: 'withdraw',
+                title: 'Action',
+                render: (row) =>
+                  row.state === 'invited' ? (
+                    <OperationForm
+                      draftKey={row.invitationId}
+                      compact
+                      fields={[]}
+                      submitTone="danger"
+                      submitLabel={'Withdraw invitation for ' + row.email}
+                      successLabel="Invitation withdrawn."
+                      refresh={[invitations.refetch, roles.refetch]}
+                      onSubmit={async () =>
+                        unwrap(
+                          await client.POST(
+                            '/api/v1/organizations/{organizationId}/invitations/{invitationId}/withdrawal',
+                            {
+                              headers,
+                              params: {
+                                path: {
+                                  organizationId,
+                                  invitationId: row.invitationId,
+                                },
+                              },
+                              body: { assignmentId: row.assignmentId },
+                            },
+                          ),
+                        )
+                      }
+                    />
+                  ) : null,
+              },
+            ]}
+            loading={invitations.loading ? 'Loading invitations.' : false}
+            {...(invitations.error instanceof Error
+              ? { error: invitations.error.message }
+              : {})}
+            onRetry={() => void invitations.refetch()}
+            empty={<EmptyState title="No staff invitations" kind="records" />}
+          />
+        </Panel>
+      ) : null}
+      {canManage ? (
         <div className="operations-grid">
           <Panel title="Invite staff">
             <OperationForm
@@ -298,10 +426,6 @@ export function InstitutionalPeoplePage() {
                 { name: 'givenName', label: 'Given name', required: true },
                 { name: 'familyName', label: 'Family name', required: true },
                 { name: 'email', label: 'Email', required: true },
-                { name: 'personId', label: 'Person ID', required: true },
-                { name: 'accountId', label: 'Account ID', required: true },
-                { name: 'grantId', label: 'Grant ID', required: true },
-                { name: 'contactId', label: 'Contact ID', required: true },
                 {
                   name: 'roleCode',
                   label: 'Role',
@@ -322,19 +446,25 @@ export function InstitutionalPeoplePage() {
                 },
                 { name: 'scopeId', label: 'Scope ID', required: true },
               ]}
+              draftKey={scopeKey + ':invite:' + organizationId}
               submitLabel="Create invitation"
+              refresh={[roles.refetch, invitations.refetch]}
               onSubmit={async (values) => {
+                if (draftIds.current?.assignmentId !== values.idempotencyKey)
+                  draftIds.current = {
+                    assignmentId: values.idempotencyKey,
+                    personId: crypto.randomUUID(),
+                    accountId: crypto.randomUUID(),
+                    grantId: crypto.randomUUID(),
+                    contactId: crypto.randomUUID(),
+                  };
                 const response = await client.POST(
                   '/api/v1/organizations/{organizationId}/invitations',
                   {
                     headers,
                     params: { path: { organizationId } },
                     body: {
-                      assignmentId: crypto.randomUUID(),
-                      personId: formText(values['personId']),
-                      accountId: formText(values['accountId']),
-                      grantId: formText(values['grantId']),
-                      contactId: formText(values['contactId']),
+                      ...draftIds.current,
                       givenName: formText(values['givenName']),
                       familyName: formText(values['familyName']),
                       email: formText(values['email']),
@@ -356,10 +486,15 @@ export function InstitutionalPeoplePage() {
                     },
                   },
                 );
-                const result = unwrap(response);
-                await roles.refetch();
-                return result;
+                return unwrap(response);
               }}
+              renderResult={(result) => (
+                <p>
+                  Share this private code with {result.email} only. It expires{' '}
+                  {new Date(result.invitationExpiresAt).toLocaleString()}.{' '}
+                  <code>{result.invitationCode}</code>
+                </p>
+              )}
             />
           </Panel>
           <Panel title="Assign role">
@@ -422,31 +557,10 @@ export function InstitutionalPeoplePage() {
             />
           </Panel>
           <CredentialGrantAdministration organizationId={organizationId} />
-          <Panel title="Accept role assignment">
-            <OperationForm
-              fields={[
-                {
-                  name: 'assignmentId',
-                  label: 'Assignment ID',
-                  required: true,
-                },
-              ]}
-              submitLabel="Accept assignment"
-              onSubmit={async (values) => {
-                const response = await client.POST(
-                  '/api/v1/role-assignments/{assignmentId}/acceptance',
-                  {
-                    headers,
-                    params: {
-                      path: { assignmentId: formText(values['assignmentId']) },
-                    },
-                  },
-                );
-                const result = unwrap(response);
-                await roles.refetch();
-                return result;
-              }}
-            />
+          <Panel title="My role invitations">
+            <Link to="/me/role-invitation">
+              Review and accept my invitations
+            </Link>
           </Panel>
           <Panel title="Revoke role assignment">
             <OperationForm

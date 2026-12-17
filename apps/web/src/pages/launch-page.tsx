@@ -50,60 +50,46 @@ function LaunchEntry({
   const { client, scopeKey } = useScopedSdk();
   const navigate = useNavigate();
   const headers = { 'x-becomuna-organization': organizationId };
-  const operations = useSdkQuery(
-    `${scopeKey}:launch-operations:${organizationId}`,
+  const site = useSdkQuery(
+    scopeKey + ':launch-site:' + organizationId + ':' + siteId,
     async (signal) =>
       unwrap(
-        await client.GET('/api/v1/organizations/{organizationId}/operations', {
-          headers,
-          signal,
-          params: { path: { organizationId }, query: { limit: 99 } },
-        }),
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { headers, signal, params: { path: { organizationId, siteId } } },
+        ),
       ),
   );
-  const options = (operations.data?.items || []).map((item) => ({
-    label: item.name,
-    value: item.id,
-  }));
+  const operationId = site.data?.operationId;
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader eyebrow="Launch Studio" title="Site launch" />
-      <Link to={`/organizations/${organizationId}`}>Back to organization</Link>
+      <PageHeader
+        eyebrow="Launch Studio"
+        title="Site launch"
+        subtitle={site.data?.name ?? 'Site launch settings'}
+      />
+      <Link to={`/organizations/${organizationId}/sites/${siteId}/settings`}>
+        Site settings
+      </Link>
       <QueryState
-        loading={operations.loading ? 'Loading operations.' : undefined}
-        error={
-          operations.error instanceof Error
-            ? operations.error.message
-            : undefined
-        }
-        onRetry={() => void operations.refetch()}
-        isEmpty={!operations.loading && options.length === 0}
-        empty={<EmptyState title="No available operations" kind="records" />}
+        loading={site.loading ? 'Loading site.' : undefined}
+        error={site.error instanceof Error ? site.error.message : undefined}
+        onRetry={() => void site.refetch()}
       >
-        {options.length ? (
+        {operationId && site.data ? (
           <>
             <Notice tone="info">
-              Select the operation that owns this site. The server validates the
-              complete organization, operation and site scope. Existing launch
-              discovery is not yet exposed by the API.
+              {site.data.name} · {site.data.timezone} · {site.data.status}
             </Notice>
             <Panel title="Establish a launch">
               <OperationForm
-                fields={[
-                  {
-                    name: 'operationId',
-                    label: 'Operation',
-                    type: 'select',
-                    options,
-                    required: true,
-                  },
-                ]}
+                fields={[]}
                 submitLabel="Create launch"
                 onSubmit={async (values) => {
                   const scope = {
                     organizationId,
                     siteId,
-                    operationId: formText(values['operationId']),
+                    operationId,
                   };
                   const record = unwrap(
                     await client.POST(
@@ -125,13 +111,6 @@ function LaunchEntry({
             <Panel title="Open an existing launch">
               <OperationForm
                 fields={[
-                  {
-                    name: 'operationId',
-                    label: 'Operation',
-                    type: 'select',
-                    options,
-                    required: true,
-                  },
                   { name: 'launchId', label: 'Launch ID', required: true },
                 ]}
                 submitLabel="Open launch"
@@ -139,7 +118,7 @@ function LaunchEntry({
                   const scope = {
                     organizationId,
                     siteId,
-                    operationId: formText(values['operationId']),
+                    operationId,
                   };
                   const launchId = formText(values['launchId']).trim();
                   const record = unwrap(

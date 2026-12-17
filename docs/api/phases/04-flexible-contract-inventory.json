@@ -1,5 +1,21 @@
 [
   {
+    "operationId": "getSiteProfile",
+    "fields": ["200.address"],
+    "disposition": "restricted",
+    "owner": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
+    "rationale": "Read-only projection of the existing site address for authorized exact-site managers. The profile command accepts only name, time zone and concurrency metadata. No arbitrary JSON writes.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "updateSiteProfile",
+    "fields": ["200.address"],
+    "disposition": "restricted",
+    "owner": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
+    "rationale": "Read-only projection of the existing site address for authorized exact-site managers. The profile command accepts only name, time zone and concurrency metadata. No arbitrary JSON writes.",
+    "status": "candidate"
+  },
+  {
     "operationId": "listGuardianAuthorities",
     "fields": [],
     "disposition": "strict",

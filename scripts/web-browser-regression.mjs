@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
+import { createBecomunaClient } from '../packages/sdk/dist/index.js';
 import { chromium } from 'playwright';
 import { openSyntheticNativeSession } from './synthetic-native-session.mjs';
 import {
@@ -370,6 +371,9 @@ try {
           !button.disabled,
       );
     });
+    await page
+      .getByText('No pending role invitations.', { exact: true })
+      .waitFor();
     await assignment.fill(learner.assignmentId);
     const accepted = page.waitForResponse(
       (response) =>
@@ -946,6 +950,105 @@ try {
             destination: siteDestination,
             check: 'facility-create-read-reload',
           });
+          const peopleUrl =
+            '/organizations/' + scope.organizationId + '/people';
+          await managerPage.goto(new URL(peopleUrl, webUrl).toString());
+          const email = 'pending-registrar@example.test';
+          const form = managerPage.locator('form').filter({
+            has: managerPage.getByRole('button', {
+              name: 'Create invitation',
+              exact: true,
+            }),
+          });
+          await form.getByLabel(/^Given name/).fill('Pending');
+          await form.getByLabel(/^Family name/).fill('Registrar');
+          await form.getByLabel(/^Email/).fill(email);
+          await form.getByLabel(/^Role /).selectOption('registrar');
+          await form.getByLabel(/^Scope kind/).selectOption('operation');
+          await form.getByLabel(/^Scope ID/).fill(scope.operationId);
+          const issued = managerPage.waitForResponse(
+            (r) =>
+              r.request().method() === 'POST' &&
+              r.url().endsWith('/invitations'),
+          );
+          await form.getByRole('button', { name: 'Create invitation' }).click();
+          const response = await issued;
+          assert.equal(response.status(), 201);
+          const invitation = await response.json();
+          const staffRow = managerPage
+            .getByRole('row')
+            .filter({ hasText: email });
+          await staffRow.waitFor();
+          await managerPage.reload();
+          await staffRow.waitFor();
+          const guest = createBecomunaClient({ baseUrl: apiUrl });
+          const registration = await guest.POST('/api/v1/auth/registrations', {
+            body: {
+              email,
+              accessCode,
+              invitationCode: invitation.invitationCode,
+            },
+          });
+          assert.equal(registration.response.status, 201);
+          const token = registration.data.credential;
+          const personal = createBecomunaClient({
+            baseUrl: apiUrl,
+            accessToken: () => token,
+          });
+          const readPending = async () => {
+            const result = await personal.GET('/api/v1/me/role-invitations');
+            assert.equal(result.response.status, 200);
+            return result.data.items.map((item) => item.assignmentId);
+          };
+          assert.deepEqual(await readPending(), [invitation.assignmentId]);
+          const inviteContext = await browser.newContext({
+            viewport: { width: 390, height: 844 },
+          });
+          try {
+            const recipient = await inviteContext.newPage();
+            await recipient.goto(webUrl);
+            await recipient.evaluate(
+              (credential) =>
+                globalThis.sessionStorage.setItem(
+                  'becomuna.app.token',
+                  credential,
+                ),
+              token,
+            );
+            const destination = new URL(
+              '/me/role-invitation',
+              webUrl,
+            ).toString();
+            await recipient.goto(destination);
+            const accept = recipient.getByRole('button', {
+              name: /^Accept .+ at .+/,
+            });
+            await accept.waitFor();
+            assert.equal(await accept.count(), 1);
+            const acceptance = recipient.waitForResponse(
+              (r) =>
+                r.request().method() === 'POST' &&
+                r.url().endsWith('/' + invitation.assignmentId + '/acceptance'),
+            );
+            await accept.click();
+            assert.equal((await acceptance).status(), 200);
+            await recipient.waitForURL(webUrl + '/');
+            assert.deepEqual(await readPending(), []);
+            await recipient.goto(destination);
+            await recipient
+              .getByText('No pending role invitations.', { exact: true })
+              .waitFor();
+            await managerPage.reload();
+            await staffRow.getByText('accepted', { exact: true }).waitFor();
+            coverage.push({
+              persona: 'invited-registrar',
+              destination: peopleUrl,
+              check: 'staff-invitation-create-discover-accept-reload',
+            });
+          } finally {
+            await inviteContext.close();
+            await personal.DELETE('/api/v1/auth/sessions/current');
+          }
         } finally {
           await managerContext.close();
           await manager.logout();
@@ -1003,6 +1106,53 @@ try {
           ).length,
           1,
         );
+        const nameField = page.getByLabel('Site display name (required)', {
+          exact: true,
+        });
+        const revisedName = 'Harbor site profile readback';
+        await nameField.fill(revisedName);
+        const savedProfile = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/sites/' + scope.siteId + '/profile'),
+        );
+        await page
+          .getByRole('button', { name: 'Save site profile', exact: true })
+          .click();
+        assert.equal((await savedProfile).status(), 200);
+        const profile = await opened.client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
+          {
+            headers,
+            params: {
+              path: {
+                organizationId: scope.organizationId,
+                siteId: scope.siteId,
+              },
+            },
+          },
+        );
+        assert.equal(profile.data?.name, revisedName);
+        assert.ok(profile.data.profileRevision);
+        await page.reload();
+        await assertWorkspace(page);
+        assert.equal(await nameField.inputValue(), revisedName);
+        await page
+          .getByRole('link', { name: 'Open Launch Studio', exact: true })
+          .click();
+        await page
+          .getByRole('heading', { name: 'Site launch', exact: true })
+          .waitFor();
+        await page.getByText(revisedName, { exact: true }).waitFor();
+        await page
+          .getByRole('link', { name: 'Site settings', exact: true })
+          .click();
+        await nameField.waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: siteDestination,
+          check: 'site-profile-save-read-reload-launch',
+        });
         await inspect(page, 'Standard site settings delegated leader', 390);
         await inspect(page, 'Standard site settings delegated leader', 1440);
         coverage.push({

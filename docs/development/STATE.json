@@ -244,6 +244,17 @@
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
       "note": "Settings, roster, attendance, class records, enrollment placements, assignment scopes, program publishers, classification records, affiliations, report cards, certificates, credential grants, invoices, personal events, curriculum suppliers, facilitated sessions, and personal class history already link the organization, class, and site records those rows identify. Time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, and a published Brentwood archive stay recorded and are not a refactor of the current slices. Search, calendar, communications, files, and activity follow entity profiles. A person, program, and offering still have no record route."
+    },
+    {
+      "id": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
+      "status": "in_progress",
+      "title": "Complete institutional administration across standard settings and Launch Studio",
+      "dependsOn": [],
+      "pullRequests": [207],
+      "spec": "work/INSTITUTIONAL-ADMINISTRATION-CLOSURE.md",
+      "owner": "Owner-dispatched integration agent, 2026-12-16",
+      "note": "Recovered #198 and #199. Primary through 0093 and ready. Migration renumbered to 0096-institutional-administration on integration (0094 and 0095 were taken on main). Independent acceptance and deployment pending.",
+      "evidence": "log/2026-12/2026-12-16-institutional-administration.md"
     }
   ],
   "deferred": [

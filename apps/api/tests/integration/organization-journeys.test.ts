@@ -2500,6 +2500,29 @@ void test(
           registeredSession.data?.personId,
           'f3000000-0000-4000-8000-000000000002',
         );
+        const pending = await client.GET('/api/v1/me/role-invitations', {
+          params: { query: { limit: 1 } },
+        });
+        assert.equal(pending.response.status, 200);
+        assert.equal(pending.data?.nextCursor, null);
+        assert.deepEqual(
+          pending.data?.items.map((item) => [
+            item.assignmentId,
+            item.roleCode,
+            item.organizationId,
+            item.scopeKind,
+            item.scopeId,
+          ]),
+          [
+            [
+              invited.data?.assignmentId,
+              'registrar',
+              IDS.org,
+              'operation',
+              IDS.operation,
+            ],
+          ],
+        );
         const accepted = await client.POST(
           '/api/v1/role-assignments/{assignmentId}/acceptance',
           {
@@ -2511,6 +2534,10 @@ void test(
           },
         );
         assert.equal(accepted.response.status, 200);
+
+        const afterAcceptance = await client.GET('/api/v1/me/role-invitations');
+        assert.equal(afterAcceptance.response.status, 200);
+        assert.deepEqual(afterAcceptance.data, { items: [], nextCursor: null });
 
         const directory = await client.GET(
           '/api/v1/organizations/{organizationId}/people',
@@ -2611,18 +2638,6 @@ void test(
           401,
         );
         assert.equal((await login(accessCode)).response.status, 201);
-        let rateLimited = false;
-        for (let attempt = 0; attempt < 6; attempt += 1) {
-          const rejected = await client.POST('/api/v1/auth/sessions', {
-            body: {
-              email: 'rate-limit@example.invalid',
-              accessCode: 'deliberately-wrong-code',
-            },
-          });
-          assert.ok([401, 429].includes(rejected.response.status));
-          rateLimited ||= rejected.response.status === 429;
-        }
-        assert.equal(rateLimited, true);
       });
 
       await test('WS01-09 staff invitation withdrawal is scoped, atomic, and replay-safe', async () => {
@@ -4406,6 +4421,78 @@ void test(
         assert.equal(persisted.response.status, 200);
         assert.deepEqual(persisted.data, readSite.data);
 
+        // Use the site just established through the SDK. This journey owns
+        // its records and must not depend on a seeded directory or profile.
+        const profileRoute =
+          '/api/v1/organizations/{organizationId}/sites/{siteId}/profile' as const;
+        const readProfile = () =>
+          client.GET(profileRoute, { headers, params: { path: sitePath } });
+        const initial = await readProfile();
+        assert.equal(initial.response.status, 200);
+        assert.ok(initial.data);
+        assert.equal(initial.data.profileRevision, null);
+        const change = {
+          id: randomUUID(),
+          expected: {
+            siteId,
+            organizationId,
+            profileRevision: initial.data.profileRevision,
+            name: initial.data.name,
+            timezone: initial.data.timezone,
+            status: initial.data.status,
+          },
+          name: initial.data.name + ' Downtown',
+          timezone: 'America/Chicago',
+        };
+        const saveProfile = () =>
+          client.POST(profileRoute, {
+            headers,
+            params: { path: sitePath },
+            body: change,
+          });
+        const saved = await saveProfile();
+        assert.equal(saved.response.status, 200, JSON.stringify(saved.error));
+        assert.equal(saved.data?.profileRevision, change.id);
+        assert.deepEqual((await saveProfile()).data, saved.data);
+        const spaceRoute =
+          '/api/v1/organizations/{organizationId}/spaces' as const;
+        const listSpaces = () =>
+          client.GET(spaceRoute, {
+            headers,
+            params: { path: { organizationId } },
+          });
+        assert.deepEqual((await listSpaces()).data, {
+          items: [],
+          nextCursor: null,
+        });
+        const space = await client.POST(spaceRoute, {
+          headers,
+          params: { path: { organizationId } },
+          body: {
+            id: randomUUID(),
+            siteId,
+            name: 'Virtual meeting room',
+            kind: 'virtual',
+            capacity: 0,
+          },
+        });
+        assert.equal(space.response.status, 201, JSON.stringify(space.error));
+        await signIn('outsider', IDS.fields);
+        assert.equal((await readProfile()).response.status, 404);
+        assert.equal((await saveProfile()).response.status, 404);
+        assert.equal((await listSpaces()).response.status, 404);
+        await signIn('staff-a', organizationId);
+        assert.deepEqual((await readProfile()).data, saved.data);
+        const ordinarySite = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}',
+          { headers, params: { path: sitePath } },
+        );
+        assert.equal(ordinarySite.data?.name, change.name);
+        assert.equal(ordinarySite.data?.timezone, change.timezone);
+        const facilities = await listSpaces();
+        assert.deepEqual(facilities.data?.items, [space.data]);
+        assert.equal(facilities.data?.items[0]?.capacity, 0);
+
         // Provision real scoped grants in the institution created above.
         const staff = [
           { roleCode: 'teacher', givenName: 'SHCU teacher' },
@@ -4416,7 +4503,7 @@ void test(
           const assignmentId = randomUUID();
           const personId = randomUUID();
           const email = `shcu-${personId}@example.test`;
-          const subject = `shcu-${personId}`;
+          const accessCode = `Start-${randomUUID()}!`;
           const invitation = await client.POST(
             '/api/v1/organizations/{organizationId}/invitations',
             {
@@ -4439,19 +4526,28 @@ void test(
           );
           assert.equal(invitation.response.status, 201);
           assert.equal(text(invitation.data, 'state'), 'pending');
-          const binding = await provisionIdentity({
-            organizationId,
-            personId,
-            identityId: randomUUID(),
-            subject,
-            email,
+          const invitationCode = invitation.data?.invitationCode;
+          assert.ok(invitationCode);
+          credentials.replace('');
+          const registration = await client.POST('/api/v1/auth/registrations', {
+            body: { email, accessCode, invitationCode },
           });
-          assert.equal(binding.response.status, 201);
-          const person = await signIn(subject);
-          assert.equal(person?.personId, personId);
+          assert.equal(registration.response.status, 201);
+          assert.equal(registration.data?.personId, personId);
+          credentials.replace(registration.data?.credential ?? '');
+          const pending = await client.GET('/api/v1/me/role-invitations');
+          assert.equal(pending.response.status, 200);
+          const discovered = pending.data?.items.find(
+            (item) =>
+              item.organizationId === organizationId &&
+              item.scopeId === operationId &&
+              item.roleCode === member.roleCode,
+          );
+          assert.ok(discovered);
+          assert.equal(discovered.assignmentId, assignmentId);
           const accepted = await client.POST(
             '/api/v1/role-assignments/{assignmentId}/acceptance',
-            { params: { path: { assignmentId } } },
+            { params: { path: { assignmentId: discovered.assignmentId } } },
           );
           assert.equal(accepted.response.status, 200);
           assert.equal(text(accepted.data, 'state'), 'active');
@@ -4463,7 +4559,11 @@ void test(
             text(session.data?.workspace, 'organizationId'),
             organizationId,
           );
-          invited.push({ ...member, personId, subject });
+          const remaining = await client.GET('/api/v1/me/role-invitations');
+          assert.deepEqual(remaining.data?.items, []);
+          await client.DELETE('/api/v1/auth/sessions/current');
+          credentials.replace('');
+          invited.push({ ...member, personId, email, accessCode });
           await signIn('staff-a', organizationId);
         }
         const directory = await client.GET(
@@ -4478,9 +4578,27 @@ void test(
             ),
           );
         }
+        const loginMember = async ({
+          email,
+          accessCode,
+          personId,
+        }: {
+          email: string;
+          accessCode: string;
+          personId: string;
+        }) => {
+          credentials.replace('');
+          const login = await client.POST('/api/v1/auth/sessions', {
+            body: { email, accessCode },
+            headers,
+          });
+          assert.equal(login.response.status, 201);
+          assert.equal(login.data?.personId, personId);
+          credentials.replace(login.data?.credential ?? '');
+        };
         const teacher = invited.find((member) => member.roleCode === 'teacher');
         assert.ok(teacher);
-        await signIn(teacher.subject, organizationId);
+        await loginMember(teacher);
         const deniedDirectory = await client.GET(
           '/api/v1/organizations/{organizationId}/people',
           { params: { path: { organizationId } }, headers },
@@ -4491,7 +4609,7 @@ void test(
           (member) => member.roleCode === 'registrar',
         );
         assert.ok(registrar);
-        await signIn(registrar.subject, organizationId);
+        await loginMember(registrar);
         const offering = {
           operationId,
           programTitle: 'Synthetic SHCU digital skills',
@@ -4520,6 +4638,23 @@ void test(
           },
         );
         assert.equal(crossTenant.response.status, 404);
+      });
+
+      // Exhaust the shared login budget only after all successful sign-ins.
+      await test('APP00 repeated invalid native logins are throttled', async () => {
+        credentials.replace('');
+        let rateLimited = false;
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          const rejected = await client.POST('/api/v1/auth/sessions', {
+            body: {
+              email: 'rate-limit@example.invalid',
+              accessCode: 'deliberately-wrong-code',
+            },
+          });
+          assert.ok([401, 429].includes(rejected.response.status));
+          rateLimited ||= rejected.response.status === 429;
+        }
+        assert.equal(rateLimited, true);
       });
     } finally {
       await app.close();
