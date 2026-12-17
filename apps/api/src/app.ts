@@ -14,7 +14,7 @@ import {
   enterRequestSelection,
   readRequestSelection,
 } from './foundation/context.js';
-import { ApiError } from './foundation/errors.js';
+import { ApiError, sessionStateHeader } from './foundation/errors.js';
 import { uuidPattern, validationFields } from './foundation/http.js';
 import {
   createIdentityVerifier,
@@ -32,6 +32,7 @@ import { registerCommunicationsRoutes } from './modules/communications/routes.js
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
+import { registerSessionAdministrationRoutes } from './modules/identity/session-administration-routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import {
   registerFriendlySiteIdentityRoutes,
@@ -199,6 +200,7 @@ export async function createApp(
       'x-request-id',
       'x-becomuna-preview-token',
     ],
+    exposedHeaders: [sessionStateHeader],
     maxAge: 600,
   });
 
@@ -328,6 +330,9 @@ export async function createApp(
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof ApiError) {
+      if (error.headers) {
+        void reply.headers(error.headers);
+      }
       return reply.status(error.statusCode).send({
         code: error.code,
         message: error.message,
@@ -419,6 +424,9 @@ export async function createApp(
       overrides.accountEmail ?? challengeDelivery(),
     ),
   );
+  // Requires the account-session administration candidate SQL (migration
+  // allocation pending on WS-00 #119).
+  registerSessionAdministrationRoutes(app, database);
   registerOrganizationRoutes(app, database, verifier);
   registerFriendlySiteIdentityRoutes(app, database);
   registerOrganizationEventRoutes(app, database);

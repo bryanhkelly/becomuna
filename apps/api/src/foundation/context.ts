@@ -2,7 +2,7 @@ import { keysetPages } from './keyset-pages.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { QueryResultRow } from 'pg';
 import type { Database, Sql } from './database.js';
-import { ApiError } from './errors.js';
+import { ApiError, sessionEndState, sessionStateHeader } from './errors.js';
 import { uuidPattern } from './http.js';
 import { digestCredential } from './identity.js';
 
@@ -315,7 +315,16 @@ export async function resolvePrincipal(
     !row.grant_id ||
     !row.grant_kind
   ) {
-    throw new ApiError(401, 'unauthenticated', 'Authentication is required.');
+    // Only a credential that resolved to a session learns why it ended.
+    throw new ApiError(
+      401,
+      'unauthenticated',
+      'Authentication is required.',
+      undefined,
+      row?.session_id
+        ? { [sessionStateHeader]: sessionEndState(row.code) }
+        : undefined,
+    );
   }
   return {
     sessionId: row.session_id,

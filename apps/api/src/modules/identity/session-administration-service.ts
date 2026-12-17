@@ -61,5 +61,56 @@ export function createSessionAdministrationService(database: Database) {
         },
       );
     },
+    revokeAllOther(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.revokeOtherAccountSessions(
+            sql,
+            principal,
+          );
+          const revoked = result.rows[0]?.revoked;
+          if (typeof revoked !== 'number') {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'Other sessions could not be confirmed as signed out.',
+            );
+          }
+          return { revokedCount: revoked };
+        },
+      );
+    },
+    /** Idle state of the calling session; `record` is the explicit
+     * stay-signed-in action and records activity before reporting. */
+    idleState(credential: string, record: boolean) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        !record,
+        async (sql, principal) => {
+          const result = await repository.currentSessionIdleState(
+            sql,
+            principal,
+            record,
+          );
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              401,
+              'unauthenticated',
+              'Authentication is required.',
+            );
+          }
+          return {
+            lastRecordedActivityAt: row.last_activity_at.toISOString(),
+            idleTimeoutMinutes: row.idle_timeout_minutes,
+            idleExpiresAt: row.idle_expires_at?.toISOString() ?? null,
+          };
+        },
+      );
+    },
   };
 }
