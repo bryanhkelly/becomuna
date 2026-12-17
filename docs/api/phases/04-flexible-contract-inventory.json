@@ -268,7 +268,7 @@
     "fields": ["body.packs[].contract"],
     "disposition": "versioned",
     "owner": "WS-LAUNCH-STUDIO",
-    "rationale": "Platform operators who manage the selected organization install one approved release. The server validates complete release membership against the approved manifest digest and source revision before frozen 0076 persists each pack contract; 0076 accepts becomuna-website-pack/v1 only until its successor.",
+    "rationale": "An actor holding the platform permission install_website_templates who manages the selected organization installs packs of the trusted composition release. The server requires every pack to be byte-identical to the contract built from the deployed, digest-verified renderer bundle, and 0107 independently accepts only that release identity (becomuna-website-pack/v2, website-templates-reference 1.16.0). Caller-supplied digests are not trusted.",
     "status": "candidate"
   },
   {

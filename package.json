@@ -57,6 +57,7 @@
     "release:bundle": "node scripts/bundle-budget.mjs",
     "security:audit": "npm audit --omit=dev --audit-level=high",
     "status:repo": "node scripts/repository-status.mjs",
+    "ecosystem:check": "node scripts/check-ecosystem.mjs",
     "docs:check": "node scripts/check-docs.mjs",
     "docs:test": "node --test scripts/check-docs.test.mjs scripts/docs-inventory.test.mjs scripts/check-architecture.test.mjs",
     "docs:status": "node scripts/check-docs.mjs --status",

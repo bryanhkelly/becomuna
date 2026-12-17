@@ -4,7 +4,27 @@
 
 ## Current verified checkpoint — December 17, 2026
 
-Coordination reset read-only verification, December 17: primary `becomuna_v1` (Neon branch `br-quiet-surf-bedh51zp`) holds 106 ledger rows, `0001-v047` through `0106-notification-feed`, last applied 14:09:42 UTC. The MD5 digest of every `version:schema_sha256:model_sha256` row in version order is `744c85eb10df43d9564842f1b90ef24e`, identical to the same digest computed from the manifest at main `5df2701774c04beea8a76dc95159982e4c2dc4e9`. So the reconciled suffix `0098`–`0106` is applied with matching checksums. The product owner confirmed on December 17 that they authorized that application. No catalog or privilege readback from it is recorded; this paragraph is ledger evidence only. The next manifest id remains `0107`.
+Coordination reset read-only verification, December 17: primary `becomuna_v1` (Neon branch `br-quiet-surf-bedh51zp`) holds 106 ledger rows, `0001-v047` through `0106-notification-feed`, last applied 14:09:42 UTC. The MD5 digest of every `version:schema_sha256:model_sha256` row in version order is `744c85eb10df43d9564842f1b90ef24e`, identical to the same digest computed from the manifest at main `5df2701774c04beea8a76dc95159982e4c2dc4e9`. So the reconciled suffix `0098`–`0106` is applied with matching checksums. The product owner confirmed on December 17 that they authorized that application. The catalog and privilege readback below completes that verification.
+
+**Catalog and privilege readback, December 17.** A read-only fingerprint of `public` and `becomuna_auth` on primary was compared with a disposable database migrated by the canonical runner from main `167234f5` through `0106` (PostgreSQL 16.15; primary runs 18.7). Fingerprints are normalized only for the owning role's name and sorted with the `C` collation. Identical on both sides:
+
+- all 893 non-extension functions: source, security definer, `search_path` configuration, volatility, result type and ACL;
+- 38 row-level security policies: command, permissiveness, roles and expressions;
+- 141 triggers;
+- 2,041 indexes;
+- the structure of all 447 relations: kind, columns, types, nullability, RLS enabled and forced;
+- 3,167 constraints. PostgreSQL 18 additionally lists NOT NULL constraints in `pg_constraint`; those are compared through column nullability.
+
+All 447 relation ACLs match after one version normalization: PostgreSQL 17+ adds the owner's MAINTAIN privilege (`arwdDxtm` versus `arwdDxt`). The digest of the per-relation ACL list is `d3fed52abc2a77b8968a2925a568ee3c` on both sides.
+
+**Differences.** Primary grants `USAGE` on schema `becomuna_auth` to `becomuna_api_runtime` in addition to the migrated grants. That role is provisioned by deployment, not migrations, and the grant is consistent with its purpose. Role attributes are as provisioned:
+
+- `becomuna_app` and the four worker roles are `NOLOGIN NOINHERIT NOBYPASSRLS`;
+- `becomuna_api_runtime` is `LOGIN NOBYPASSRLS`, a member of `becomuna_app`.
+
+**Finding — owner action.** Primary's `becomuna_api_runtime` has `INHERIT`. Every disposable and CI environment creates it `NOINHERIT`, so the runtime connection holds `becomuna_app` privileges before the common transaction's `SET LOCAL ROLE`. RLS still applies, but this is looser than the verified design. `ALTER ROLE becomuna_api_runtime NOINHERIT` is a production role change and needs separate owner authorization; it was not made.
+
+This is catalog and privilege evidence for the applied sequence, not live HTTP acceptance.
 
 Later on December 17, owner-authorized application added `0097-session-plan-facilitators` (main `05da4854`) to primary `becomuna_v1` in the same single-transaction form. Before the apply, the ledger held 96 rows with the expected digest. The artifact SHA-256 `057c05e35fb0694e2b56c21d2b0165dbefd18e7d02611e4a9d5b2b972e879798` matched main's manifest. Readback shows 97 ledger rows ending at `0097-session-plan-facilitators`. `instruction_require_session_planner` is security definer, owned by the database owner, and executable by neither `becomuna_app` nor PUBLIC. The redefined `instruction_set_session_activity_plan` and `instruction_sync_session_activity_plan` call it and are executable by `becomuna_app`, not PUBLIC. No session plan data was written.
 
@@ -38,11 +58,13 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 | `0114-public-organization-events`     | `0105-public-organization-events`     |
 | `0099-notification-feed`              | `0106-notification-feed`              |
 
-**Next manifest id:** `0107`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
+**Allocated:** `0107-website-template-trusted-install` (coordination reset, product-owner directed, December 17). It is registered in the manifest and verified on disposable databases, and it is **not applied to primary**. Primary application needs separate owner authorization.
+
+**Next manifest id:** `0108`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0107` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
+| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0108` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
 | Launch source redaction and restricted review correction                                                            | WS-LAUNCH-STUDIO                                                       |
 | Curriculum purchase readback                                                                                        | WS-COMMERCE                                                            |
 | Class age policy                                                                                                    | WS-CLASSROOM-CONNECT                                                   |

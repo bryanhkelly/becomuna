@@ -20,11 +20,7 @@ import {
   rendererIdentity,
   sha256,
 } from './identity.mjs';
-import {
-  installedPackKind,
-  bindWebsiteSnapshot,
-  validateInstalledContract,
-} from './snapshot.mjs';
+import { installedPackKind, bindWebsiteSnapshot } from './snapshot.mjs';
 
 const { fixtures } = JSON.parse(
   readFileSync(new URL('./fixtures.json', import.meta.url), 'utf8'),
@@ -154,93 +150,6 @@ export function validateTemplateRelease(directory, approval) {
     manifestSha256: approval.manifestSha256,
     sourceRevision: approval.sourceRevision,
     packs: plan,
-    installed: false,
-  };
-}
-
-/**
- * Verify an install payload (code, displayName, contract per pack) against
- * an operator approval. Proves the payload is the complete membership of
- * one approved release, not isolated pack digests. The approval digest is
- * sha256 of the canonical JSON manifest reconstructed from the payload, so a
- * release directory must store its manifest in canonical form for the
- * directory and payload approvals to coincide. Ported from PR #174.
- */
-export function validateTemplateReleasePayload(approval, packs) {
-  exactRecord(
-    approval,
-    ['manifestSha256', 'sourceRevision'],
-    'release approval',
-  );
-  if (
-    !isDigest(approval.manifestSha256) ||
-    !isSourceRevision(approval.sourceRevision) ||
-    !Array.isArray(packs) ||
-    packs.length < 1 ||
-    packs.length > 19
-  ) {
-    throw new Error('Invalid approved release');
-  }
-  const manifestPacks = [];
-  const seen = new Set();
-  let releaseId;
-  let releaseVersion;
-  let renderer;
-  for (const item of packs) {
-    exactRecord(item, ['code', 'displayName', 'contract'], 'release pack');
-    if (
-      typeof item.displayName !== 'string' ||
-      !item.displayName.trim() ||
-      item.displayName.length > 200
-    ) {
-      throw new Error('Invalid pack display name');
-    }
-    const contract = item.contract;
-    validateInstalledContract(contract);
-    const pack = contract.pack;
-    if (item.code !== pack.id) throw new Error('Pack code mismatch');
-    if (seen.has(item.code)) throw new Error('Duplicate pack');
-    seen.add(item.code);
-    if (releaseId === undefined) {
-      releaseId = contract.release.id;
-      releaseVersion = contract.release.version;
-      renderer = contract.renderer;
-    }
-    if (
-      contract.release.id !== releaseId ||
-      contract.release.version !== releaseVersion ||
-      canonicalJson(contract.renderer) !== canonicalJson(renderer) ||
-      contract.release.sourceRevision !== approval.sourceRevision ||
-      contract.release.manifestSha256 !== approval.manifestSha256
-    ) {
-      throw new Error('Mixed release membership');
-    }
-    manifestPacks.push({
-      id: pack.id,
-      version: pack.version,
-      file: pack.id + '.json',
-      sha256: contract.release.fileSha256,
-    });
-  }
-  manifestPacks.sort((left, right) => (left.id < right.id ? -1 : 1));
-  const manifest = {
-    format: 'becomuna-template-release/v1',
-    releaseId,
-    version: releaseVersion,
-    sourceRevision: approval.sourceRevision,
-    renderer,
-    packs: manifestPacks,
-  };
-  if (sha256(canonicalJson(manifest)) !== approval.manifestSha256)
-    throw new Error('Unapproved manifest digest');
-  return {
-    manifestSha256: approval.manifestSha256,
-    sourceRevision: approval.sourceRevision,
-    packs: packs.map((item) => ({
-      id: item.code,
-      version: item.contract.pack.version,
-      contract: item.contract,
-    })),
     installed: false,
   };
 }

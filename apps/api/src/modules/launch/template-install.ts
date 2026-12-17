@@ -1,8 +1,8 @@
-import {
-  validateTemplateReleasePayload,
-  type TemplateReleaseApproval,
-  type TemplateReleasePayloadPack,
+import type {
+  TemplateReleaseApproval,
+  TemplateReleasePayloadPack,
 } from '../../../../../packages/website-renderer/release.mjs';
+import { validateSiteReleasePayload } from '../../../../../packages/website-renderer/site-release.mjs';
 import type { OrganizationCommand } from '../../foundation/context.js';
 import type { Sql } from '../../foundation/database.js';
 import {
@@ -15,10 +15,11 @@ import * as repository from './repository.js';
 export type { TemplateReleaseApproval, TemplateReleasePayloadPack };
 
 /**
- * Registers every pack of one operator-approved template release through the
- * frozen 0076 registry command. The payload must be the complete membership
- * of the approved release; template and version ids are derived from the
- * pack code and file digest so a repeated install replays.
+ * Registers packs of the trusted composition release through the 0107
+ * registry command. Every pack must be byte-identical to the contract built
+ * from the deployed, digest-verified renderer bundle; a caller-supplied
+ * manifest digest is never a source of trust. Template and version ids are
+ * derived from the pack code and file digest so a repeated install replays.
  */
 export async function installTemplateReleasePacks(
   sql: Sql,
@@ -27,7 +28,7 @@ export async function installTemplateReleasePacks(
   packs: ReadonlyArray<TemplateReleasePayloadPack>,
 ) {
   try {
-    validateTemplateReleasePayload(approval, packs);
+    validateSiteReleasePayload(approval, packs);
   } catch (error) {
     throw new ApiError(
       422,

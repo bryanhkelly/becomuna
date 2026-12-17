@@ -22,7 +22,3 @@ export function validateTemplateRelease(
   directory: string,
   approval: TemplateReleaseApproval,
 ): TemplateReleasePlan;
-export function validateTemplateReleasePayload(
-  approval: TemplateReleaseApproval,
-  packs: ReadonlyArray<TemplateReleasePayloadPack>,
-): TemplateReleasePlan;
