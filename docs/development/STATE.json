@@ -240,7 +240,7 @@
       "pullRequests": [217, 218, 219, 220],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
-      "note": "Settings follow the approved Brentwood account and organization experience with the pinned components. The application settings directory and hash index were removed. Roster, registrar, site session attendance, and official daily attendance link the class, session, and learner records those rows already identify. AccountSettingsDirectory and InstitutionalSettingsPage wait for a new approved Brentwood archive. Profile writes, other-session inventory, and AI provider settings stay with their owning work."
+      "note": "Settings follow the approved Brentwood account and organization experience with the pinned components. The application settings directory and hash index were removed. Roster, registrar, attendance, and the administrative class record link the class, session, and learner records those rows already identify. AccountSettingsDirectory and InstitutionalSettingsPage wait for a new approved Brentwood archive. Profile writes, other-session inventory, and AI provider settings stay with their owning work."
     }
   ],
   "deferred": [

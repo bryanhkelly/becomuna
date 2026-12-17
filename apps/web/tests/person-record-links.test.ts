@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  classOccurrenceLink,
+  classRosterRecordLinks,
   matchingLearner,
   personRecordLinks,
   siteSessionRecordLinks,
@@ -75,6 +77,41 @@ void test('a site session row links the class and learner records that row alrea
       { href: '/registrar?learnerId=person-1', label: 'Issued records' },
     ],
   );
+});
+
+void test('a class record links each learner and an instructional session', () => {
+  const shared = { personId: 'person-1', classId: 'class-1' };
+  assert.deepEqual(
+    classRosterRecordLinks({
+      ...shared,
+      teacher: false,
+      instructional: false,
+    }).map((link) => link.label),
+    ['Attendance', 'Issued records'],
+  );
+  assert.deepEqual(
+    classRosterRecordLinks({
+      ...shared,
+      teacher: true,
+      instructional: true,
+    }),
+    [
+      {
+        href: '/teaching/classes/class-1?view=curriculum',
+        label: 'Class curriculum',
+      },
+      { href: '/attendance?learnerId=person-1', label: 'Attendance' },
+      {
+        href: '/teaching/classes/class-1/support/person-1',
+        label: 'Support and safety',
+      },
+      { href: '/registrar?learnerId=person-1', label: 'Issued records' },
+    ],
+  );
+  assert.deepEqual(classOccurrenceLink('session-1'), {
+    href: '/sessions/session-1',
+    label: 'Session',
+  });
 });
 
 void test('attendance and transcripts filter the loaded collection by learner', () => {
