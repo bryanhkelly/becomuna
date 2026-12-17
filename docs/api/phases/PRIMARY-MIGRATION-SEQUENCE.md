@@ -16,7 +16,7 @@ A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-
 
 | Id | Reserved for | Owner | Record |
 | --- | --- | --- | --- |
-| `0095` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../packages/database/schema/closure/livekit-migration-allocation.md) |
+| `0095` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md) |
 
 Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0095-*` row.
 

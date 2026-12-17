@@ -1,22 +1,21 @@
 # LiveKit migration slot 0095 reserved
 
-Date: December 17, 2026 (Pacific).
+## Meaningful changes
 
-## Request
+Owner approved reserving manifest id **`0095`** for native LiveKit persistence and restricted realtime commands ([#212](https://github.com/bryanhkelly/becomuna/issues/212)) after confirming primary through `0094-organization-settings` and no competing reservation on main.
 
-Owner confirmed production primary through `0094-organization-settings`. Native media work passed isolated PostgreSQL 18 testing but remains unnumbered until WS-00 allocation. Owner approved reserving the next manifest id **`0095`** for LiveKit ([#212](https://github.com/bryanhkelly/becomuna/issues/212)) when no competing reservation exists.
+Added WS-00 closure ledger [`livekit-migration-allocation.md`](../../../../packages/database/schema/closure/livekit-migration-allocation.md), a pending-allocation row in [`PRIMARY-MIGRATION-SEQUENCE.md`](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md), and a cross-reference in the LiveKit foundation log.
 
 ## Verification
 
 - `packages/database/schema/migrations/manifest.json` latest entry: `0094-organization-settings`.
 - No `0095-*` forward, wrapper, or manifest row in the repository.
-- GitHub search found no competing `0095` migration reservation in open issues/PRs.
+- GitHub search found no competing `0095` migration reservation in open issues or pull requests at reservation time.
 
-## Record
+## Remaining work
 
-- [`packages/database/schema/closure/livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md)
-- [`docs/api/phases/PRIMARY-MIGRATION-SEQUENCE.md`](../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md) pending allocation table
+Integrate forward SQL, compile the logical model, pass disposable PostgreSQL 18 equivalence, then register `0095` in `manifest.json`. Primary apply remains separately authorized. Native media or other parallel streams should use `0096+` unless they renegotiate with the #212 owner.
 
-## Limitations
+## References
 
-Reservation is coordination only. Registering `0095` in `manifest.json` still requires integrated forward SQL, model compile, and disposable equivalence. Primary apply requires separate authorization. Native media or other streams must use `0096+` unless they explicitly renegotiate this reservation with the #212 owner.
+[#212](https://github.com/bryanhkelly/becomuna/issues/212), [LiveKit foundation log](2026-12-16-realtime-livekit-foundation.md), [PR #237](https://github.com/bryanhkelly/becomuna/pull/237).
