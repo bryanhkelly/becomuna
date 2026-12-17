@@ -13,6 +13,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { loadClassWorkspace, loadRegistration } from '../lib/learner-data.js';
 import { nextIncompleteActivity } from '../lib/learner-rules.js';
+import { ClassConnections } from '../components/class-connections.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 import { CurriculumPanel } from '../components/class-curriculum-panel.js';
@@ -231,6 +232,11 @@ export function ClassWorkspacePage() {
             <Link to="/learning">Back to My Learning</Link>
           </Button>
         }
+      />
+      <ClassConnections
+        classId={classId}
+        surface="learner"
+        workspace={session?.workspace}
       />
       {!workspace.loading && !workspace.error && workspace.data ? (
         <ReportingLinks

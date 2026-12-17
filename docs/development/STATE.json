@@ -231,6 +231,16 @@
       "intake": "intake/classroom-connect/README.md",
       "note": "Owner-dispatched 2026-12-16; work committed directly to main. Slice 1 (7ae87531) recovered PR #175 roster as 0092; slice 2 adds 0093 supervision reads and the facilitator-console room supervision panel that facilitated runs require. Primary through 0091; 0092–0093 need owner authorization.",
       "evidence": "log/2026-12/2026-12-16-classroom-connect-room-supervision.md"
+    },
+    {
+      "id": "WS-PRODUCT-COHESION",
+      "status": "in_progress",
+      "title": "Connect existing product capabilities into one settings and navigation experience",
+      "dependsOn": [],
+      "pullRequests": [217, 218, 219, 220, 221, 223, 224],
+      "spec": "work/PRODUCT-COHESION.md",
+      "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
+      "note": "Settings follow the approved Brentwood account and organization experience with the pinned components. The application settings directory and hash index were removed. Roster, registrar, attendance, the administrative class record, enrollment placements, and institutional assignment scopes link the class, session, learner, deployment, organization, and site records those rows already identify. AccountSettingsDirectory and InstitutionalSettingsPage wait for a new approved Brentwood archive. Profile writes, other-session inventory, and AI provider settings stay with their owning work."
     }
   ],
   "deferred": [

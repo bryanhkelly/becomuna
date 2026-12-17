@@ -281,14 +281,25 @@ void test(
         priceId: IDS.paidPrice,
         idempotencyKey: 'purchase:learner-a-paid-030',
       };
-      const purchase = await client.POST('/api/v1/purchases', {
-        body: requestBody,
-      });
+      const [purchase, concurrentPurchase] = await Promise.all([
+        client.POST('/api/v1/purchases', { body: requestBody }),
+        client.POST('/api/v1/purchases', { body: requestBody }),
+      ]);
+      assert.equal(concurrentPurchase.response.status, 200);
       assert.equal(purchase.response.status, 200);
       assert.equal(value(purchase.data, 'currency'), 'USD');
       assert.equal(value(purchase.data, 'unitAmount'), '120.000000');
       const orderId = value(purchase.data, 'orderId');
       const lineId = value(purchase.data, 'lineId');
+      assert.equal(value(concurrentPurchase.data, 'orderId'), orderId);
+      assert.equal(value(concurrentPurchase.data, 'lineId'), lineId);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM purchase_order_lines WHERE order_id='${orderId}'`,
+        ).trim(),
+        '1',
+      );
       const replay = await client.POST('/api/v1/purchases', {
         body: requestBody,
       });
@@ -325,6 +336,41 @@ void test(
          ) VALUES
            ('${IDS.eventA}', 'synthetic', 'ws08', 'event-a', '${IDS.paidPaymentA}', now(), 'payment.settled', 'digest-a', 'applied'),
            ('${IDS.eventB}', 'synthetic', 'ws08', 'event-b', '${IDS.paidPaymentB}', now(), 'payment.settled', 'digest-b', 'applied')`,
+      );
+
+      // Deliberate negative fixtures: the existing ledger must reject duplicate
+      // external events and mutation of already applied financial evidence.
+      psql(
+        DATABASE,
+        `DO $commerce$
+         BEGIN
+           BEGIN
+             INSERT INTO payment_provider_events(
+               id, provider, provider_account, external_event_id, payment_id,
+               verified_at, event_kind, payload_digest, state
+             ) VALUES (
+               gen_random_uuid(), 'synthetic', 'ws08', 'event-a',
+               '${IDS.paidPaymentA}', now(), 'payment.settled', 'digest-a', 'applied'
+             );
+             RAISE EXCEPTION 'duplicate provider event accepted';
+           EXCEPTION WHEN unique_violation THEN NULL;
+           END;
+           BEGIN
+             UPDATE payment_provider_events SET payload_digest='changed'
+             WHERE id='${IDS.eventA}';
+             RAISE EXCEPTION 'applied provider evidence changed';
+           EXCEPTION WHEN check_violation THEN NULL;
+           END;
+         END $commerce$;`,
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM payment_provider_events
+           WHERE provider='synthetic' AND provider_account='ws08'
+             AND external_event_id='event-a' AND payload_digest='digest-a'`,
+        ).trim(),
+        '1',
       );
 
       const unauthorized = await client.POST(
@@ -370,6 +416,30 @@ void test(
         value(allocationA.data, 'allocationId'),
       );
 
+      // A failed fulfillment must not leave any entitlement or consume its key.
+      await signIn('identity-token-learner-a');
+      const fulfillmentKey = 'f8000000-0000-4000-8000-000000000052';
+      const premature = await client.POST(
+        '/api/v1/purchases/{orderId}/paid-fulfillment',
+        {
+          params: { path: { orderId } },
+          body: { idempotencyKey: fulfillmentKey },
+        },
+      );
+      assert.equal(premature.response.status, 422);
+      assert.equal(
+        becomunaError(premature.error)?.code,
+        'invalid_precondition',
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM purchase_fulfillments WHERE line_id='${lineId}'`,
+        ).trim(),
+        '0',
+      );
+      await signIn('identity-token-finance-a');
+
       const allocationB = await client.POST(
         '/api/v1/purchases/{orderId}/payment-allocations',
         {
@@ -385,17 +455,33 @@ void test(
       assert.equal(value(allocationB.data, 'outstanding'), '0.000000');
 
       await signIn('identity-token-learner-a');
-      const fulfilled = await client.POST(
-        '/api/v1/purchases/{orderId}/paid-fulfillment',
-        {
+      const fulfill = () =>
+        client.POST('/api/v1/purchases/{orderId}/paid-fulfillment', {
           params: { path: { orderId } },
-          body: {
-            idempotencyKey: 'f8000000-0000-4000-8000-000000000052',
-          },
-        },
-      );
+          body: { idempotencyKey: fulfillmentKey },
+        });
+      const [fulfilled, fulfillmentReplay] = await Promise.all([
+        fulfill(),
+        fulfill(),
+      ]);
       assert.equal(fulfilled.response.status, 200);
       const entitlementId = value(fulfilled.data, 'entitlementId');
+      assert.equal(fulfillmentReplay.response.status, 200);
+      assert.equal(
+        value(fulfillmentReplay.data, 'entitlementId'),
+        entitlementId,
+      );
+      assert.equal(
+        value(fulfillmentReplay.data, 'fulfillmentId'),
+        value(fulfilled.data, 'fulfillmentId'),
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM purchase_fulfillments WHERE line_id='${lineId}'`,
+        ).trim(),
+        '1',
+      );
       assert.equal(
         psql(
           DATABASE,
@@ -481,6 +567,7 @@ void test(
       });
       assert.equal(freePurchase.response.status, 200);
       const freeOrderId = value(freePurchase.data, 'orderId');
+      const freeLineId = value(freePurchase.data, 'lineId');
       const freeFulfillment = await client.POST(
         '/api/v1/purchases/{orderId}/free-fulfillment',
         {
@@ -498,7 +585,7 @@ void test(
            JOIN invoice_lines l ON l.invoice_id=i.id
            JOIN financial_obligations o ON o.id=l.obligation_id
            WHERE o.reference='purchase-line:' ||
-             '${freeOrderId}'::text`,
+             '${freeLineId}'::text`,
         ).trim(),
         '0',
       );

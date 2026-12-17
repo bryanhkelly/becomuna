@@ -12,10 +12,20 @@ import {
   Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
-import { iterateCollection, type paths } from '@becomuna/sdk';
+import {
+  hasWorkspaceExperience,
+  iterateCollection,
+  type paths,
+} from '@becomuna/sdk';
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { OperationForm, formText } from './operation-form.js';
 import { unwrap } from '../lib/api.js';
+import {
+  matchingLearner,
+  siteSessionRecordLinks,
+} from '../lib/person-record-links.js';
+import { RecordLinks } from './person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -35,6 +45,8 @@ export function SiteSessionAttendancePage({
   siteId: string;
 }) {
   const { scopeKey, session } = useSession();
+  const [searchParams] = useSearchParams();
+  const learnerId = searchParams.get('learnerId');
   const [date, setDate] = useState(today);
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
@@ -56,12 +68,20 @@ export function SiteSessionAttendancePage({
             onChange={(event) => setDate(event.target.value)}
           />
         </Field>
+        {learnerId ? (
+          <Notice tone="info">
+            Showing loaded site session attendance for this learner. This is not
+            official daily attendance.{' '}
+            <Link to="/attendance">Show every loaded record</Link>
+          </Notice>
+        ) : null}
         {operationId && date ? (
           <SiteRoster
             key={`${scopeKey}:${operationId}:${siteId}:${date}`}
             operationId={operationId}
             siteId={siteId}
             date={date}
+            learnerId={learnerId}
           />
         ) : (
           <Notice tone="info">Select an authorized operation and date.</Notice>
@@ -75,12 +95,20 @@ function SiteRoster({
   operationId,
   siteId,
   date,
+  learnerId,
 }: {
   operationId: string;
   siteId: string;
   date: string;
+  learnerId: string | null;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
+  const { session } = useSession();
+  const teacher = hasWorkspaceExperience(session?.workspace, 'teacher');
+  const instructional = hasWorkspaceExperience(
+    session?.workspace,
+    'instructional',
+  );
   const [selection, setSelection] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
   const roster = useSdkQuery(
@@ -107,13 +135,40 @@ function SiteRoster({
   const selected = roster.data?.items.find(
     (row) => row.participantId === selection,
   );
+  const sessionLinks = (row: RosterRow) =>
+    siteSessionRecordLinks({
+      learnerId: row.learnerId,
+      classId: row.classId,
+      occurrenceId: row.occurrenceId,
+      teacher,
+      instructional,
+    });
   const columns: DirectoryColumn<RosterRow>[] = [
     {
       id: 'learner',
       title: 'Learner',
-      render: (row) => `${row.givenName} ${row.familyName}`,
+      render: (row) => (
+        <div className="page-stack">
+          <span>{`${row.givenName} ${row.familyName}`}</span>
+          <RecordLinks
+            links={sessionLinks(row).slice(1)}
+            label={`Records for ${row.givenName} ${row.familyName}`}
+          />
+        </div>
+      ),
     },
-    { id: 'class', title: 'Class', render: (row) => row.classTitle },
+    {
+      id: 'class',
+      title: 'Class',
+      render: (row) => {
+        const classLink = sessionLinks(row)[0];
+        return classLink ? (
+          <Link to={classLink.href}>{row.classTitle}</Link>
+        ) : (
+          row.classTitle
+        );
+      },
+    },
     {
       id: 'start',
       title: 'Starts',
@@ -152,7 +207,7 @@ function SiteRoster({
       <DirectoryTable
         label="Site session attendance"
         caption="Authorized native Class participants and current attendance decisions at this site."
-        rows={roster.data?.items ?? []}
+        rows={matchingLearner(roster.data?.items ?? [], learnerId)}
         columns={columns}
         rowKey={(row) => row.participantId}
         loading={roster.loading ? 'Loading site attendance.' : false}

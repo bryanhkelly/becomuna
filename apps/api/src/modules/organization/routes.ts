@@ -34,6 +34,29 @@ const organizationDetail = recordSchemaOf({
   status: text,
   entityRefId: uuidSchema,
 });
+const organizationTimezones = [
+  'America/Los_Angeles',
+  'America/Chicago',
+  'America/New_York',
+] as const;
+const organizationSettings = recordSchemaOf({
+  email: text,
+  timezone: {
+    type: 'string',
+    enum: [...organizationTimezones],
+    nullable: true,
+  },
+});
+const organizationSettingsCommand = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['id', 'email', 'timezone'],
+  properties: {
+    id: uuidSchema,
+    email: text,
+    timezone: { type: 'string', enum: [...organizationTimezones] },
+  },
+} as const;
 const operationRecord = recordSchemaOf({
   id: uuidSchema,
   organizationId: uuidSchema,
@@ -417,6 +440,61 @@ export function registerOrganizationRoutes(
         organizationId(request),
         selectedOrganization(request),
       ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/settings',
+    {
+      schema: {
+        operationId: 'getOrganizationSettings',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        response: {
+          200: organizationSettings,
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.getOrganizationSettings(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+      ),
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/settings',
+    {
+      schema: {
+        operationId: 'updateOrganizationSettings',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        body: organizationSettingsCommand,
+        response: {
+          200: organizationSettings,
+          ...writeErrors,
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        id: string;
+        email: string;
+        timezone: string;
+      };
+      assertIdempotencyKey(request, body.id);
+      return reply.send(
+        await service.updateOrganizationSettings(
+          credential(request),
+          organizationId(request),
+          selectedOrganization(request),
+          body,
+        ),
+      );
+    },
   );
 
   app.post(
