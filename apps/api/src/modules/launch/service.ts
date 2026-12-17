@@ -17,7 +17,12 @@ import {
   deterministicId,
   digestCredential,
 } from '../../foundation/identity.js';
-import { pageOf, pageInput } from '../../foundation/http.js';
+import {
+  instant,
+  numericText,
+  pageOf,
+  pageInput,
+} from '../../foundation/http.js';
 import type {
   LaunchScope,
   LaunchTarget,
@@ -1126,6 +1131,39 @@ export function createLaunchService(
         publishedAt: row.published_at.toISOString(),
         media,
       };
+    },
+    /** Public offering contract for a published website: presentation facts,
+     * current prices and the Becomuna path where a signed-in person buys or
+     * registers. Disclosure follows open-audience registration windows. */
+    async publicWebsiteOfferings(hostname: string) {
+      return database.run({ readOnly: true }, async (sql) => {
+        onePublic((await repository.publicWebsiteExists(sql, hostname)).rows);
+        const result = await repository.publicWebsiteOfferings(
+          sql,
+          hostname,
+          48,
+        );
+        return {
+          items: result.rows.map((row) => ({
+            deploymentId: row.deployment_id,
+            title: row.title,
+            description: row.description,
+            creditEligible: row.credit_eligible,
+            startsAt: instant(row.starts_at),
+            endsAt: instant(row.ends_at),
+            registrationClosesAt: instant(row.registration_closes_at),
+            prices: row.prices.map((price) => ({
+              amount: numericText(price.amount),
+              currency: price.currency,
+              validTo: instant(price.validTo),
+            })),
+            action: {
+              kind: row.prices.length ? 'purchase' : 'register',
+              path: `/discover/${row.deployment_id}`,
+            },
+          })),
+        };
+      });
     },
     createManagedGoLink(
       credential: string,

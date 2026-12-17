@@ -843,7 +843,8 @@
         "resolveWebsitePreview",
         "resolvePublicWebsite",
         "resolveWebsiteGoLink",
-        "captureWebsiteInterest"
+        "captureWebsiteInterest",
+        "listPublicWebsiteOfferings"
       ],
       "evidence_ref": "apps/api/tests/integration/programs-enrollment.test.ts",
       "verification_mode": "local-postgres",
@@ -909,6 +910,17 @@
           "test_ref": "apps/api/tests/integration/reference-workflows.test.ts",
           "positive": "assert.equal(resolved.status, 200)",
           "negative": "assert.equal(publicLink.status, action === 'resume' ? 200 : 404)"
+        },
+        {
+          "operation_id": "listPublicWebsiteOfferings",
+          "method": "get",
+          "path": "/api/v1/public/websites/{hostname}/offerings",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Public offerings resolve only for an active published website domain and disclose only deployments of the bound operation with an open, open-audience registration window and a published available offering; unknown or unpublished hosts are concealed.",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.equal(publicOfferings.response.status, 200)",
+          "negative": "assert.equal(unknownOfferings.response.status, 404)"
         }
       ]
     },
@@ -1032,7 +1044,7 @@
       "verification_mode": "disposable-postgres-and-controlled-provider",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023\u20130024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
+      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023–0024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
       "evidence": {
         "contains": "PLAT-03 authenticated SDK attachment journey with persisted readback."
       },

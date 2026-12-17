@@ -19,6 +19,11 @@ Owner decision: Becomuna is the merchant of record. One platform Stripe account 
   - Stripe `refund.*` events carrying `becomuna_refund_id` are read back against `provider_refund_terms` and recorded by the worker's `record_provider_refund` as `refund.<state>` evidence.
   - Seller finance reconciles a settled refund with the existing `reconcilePersonalPurchaseRefund`, which revokes access on a full refund.
   - `GET /api/v1/organizations/{organizationId}/purchase-payments` (`listOrganizationPurchasePayments`) backs the new `/organizations/:organizationId/online-sales` page.
+- Public offering contract: `GET /api/v1/public/websites/{hostname}/offerings` (`listPublicWebsiteOfferings`, launch module, SQL `public_website_offerings` in candidate 0098). It is unauthenticated and `no-store`.
+  - **Scope:** it resolves only an active published website domain; unknown or unpublished hosts return 404. It discloses only deployments of the website owner's active operations that the website represents (a bound operation, or operations currently serving its bound site).
+  - **Disclosure rule:** a deployment is listed only when it has an open, open-audience registration window (the existing Discover rule) and its offering is published and available.
+  - **Response:** each entry carries title, description, credit eligibility, dates, registration close, current prices and an action (`purchase` or `register`) with the Becomuna path `/discover/{deploymentId}`.
+  - **Registry and binding:** registered as a public `operation_access` record on BIZ-08. website-templates commit `0fe41ad` (branch `claude/determined-brown-s85yqv`) adds the matching pure binding.
 
 ## Verification
 
@@ -30,6 +35,7 @@ On local PostgreSQL 16.15 (CI uses 18):
 - Web helper tests passed 3/3; activity route policy, lint, architecture, `brentwood:check` and `brentwood:audit` (no violations) passed after the screens were added.
 - API unit suite passed 314/314; lint, typecheck, architecture and foundation checks passed.
 - Refund slice: the compiled schema applies on PostgreSQL 16.15. Payment-worker unit tests (5/5, including refund readback) passed, as did web and API typecheck, lint, contracts, SDK, foundation and Brentwood checks. The integration test does not yet exercise refunds, and the migration runner was not re-run after the refund functions were added.
+- Public offering slice: `launch-workflows.test.ts` passed on local PostgreSQL 16.15. It checks disclosure of the bound operation's open deployment, non-disclosure of another organization's open deployment, the action path, the response shape and 404 for an unknown host. Foundation, contracts and API typecheck/lint also passed.
 - Canonical CI, `db:scenarios`, browser and independent acceptance were not run in this session. No live Stripe call and no primary migration.
 
 ## Remaining work

@@ -1766,6 +1766,58 @@ void test(
         template.contract,
       );
       assert.deepEqual(publishedMedia.data?.brandTokens, brandBody.tokens);
+      // Public offering contract: only the bound operation's deployments with
+      // an open, open-audience registration window are disclosed.
+      const harborDeployment = 'f1000000-0000-4000-8000-000000000010';
+      const fieldsDeployment = 'f1000000-0000-4000-8000-000000000011';
+      const openWindows = [
+        'f1000000-0000-4000-8000-00000000ab01',
+        'f1000000-0000-4000-8000-00000000ab02',
+      ];
+      psql(
+        DATABASE,
+        `INSERT INTO registration_windows(id,deployment_id,opens_at,closes_at,audience,eligibility,state)
+         VALUES('${openWindows[0]}','${harborDeployment}',now()-interval '1 day',now()+interval '9 days','open','{}','open'),
+               ('${openWindows[1]}','${fieldsDeployment}',now()-interval '1 day',NULL,'open','{}','open')`,
+      );
+      const publicOfferings = await client.GET(
+        '/api/v1/public/websites/{hostname}/offerings',
+        { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      );
+      const unknownOfferings = await client.GET(
+        '/api/v1/public/websites/{hostname}/offerings',
+        { params: { path: { hostname: 'unknown-launch.example.test' } } },
+      );
+      psql(
+        DATABASE,
+        `DELETE FROM registration_windows WHERE id IN ('${openWindows[0]}','${openWindows[1]}')`,
+      );
+      assert.equal(publicOfferings.response.status, 200);
+      assert.equal(unknownOfferings.response.status, 404);
+      const disclosed = publicOfferings.data?.items.map(
+        (item) => item.deploymentId,
+      );
+      assert.ok(disclosed?.includes(harborDeployment));
+      assert.ok(!disclosed?.includes(fieldsDeployment));
+      const harborOffering = publicOfferings.data?.items.find(
+        (item) => item.deploymentId === harborDeployment,
+      );
+      assert.equal(
+        harborOffering?.action.path,
+        `/discover/${harborDeployment}`,
+      );
+      assert.ok(harborOffering?.registrationClosesAt);
+      assert.deepEqual(Object.keys(harborOffering ?? {}).sort(), [
+        'action',
+        'creditEligible',
+        'deploymentId',
+        'description',
+        'endsAt',
+        'prices',
+        'registrationClosesAt',
+        'startsAt',
+        'title',
+      ]);
       const publications = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
         {

@@ -499,3 +499,51 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.request_personal_purchase_refund(uuid,te
   becomuna_auth.organization_purchase_payments(uuid,integer) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.provider_refund_terms(uuid),
   becomuna_auth.record_provider_refund(text,text,text,text,uuid,text,text,uuid) TO becomuna_payment_worker;
+
+-- Public offering contract for published websites. A deployment is disclosed
+-- only when the represented operation has deliberately opened registration to
+-- an open audience (the same rule that makes it visible in Discover), its
+-- offering is published and available, and the website is published on an
+-- active domain. Only presentation facts and current prices are projected.
+-- Purchase and registration happen in Becomuna after sign-in.
+CREATE FUNCTION becomuna_auth.public_website_offerings(p_hostname text,p_limit integer)
+RETURNS TABLE(deployment_id uuid,title text,description text,credit_eligible boolean,
+ starts_at timestamptz,ends_at timestamptz,registration_closes_at timestamptz,prices jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT d.id,o.title,pv.description,COALESCE((ov.configuration->>'creditEligible')::boolean,false),
+  d.starts_at,d.ends_at,rw.closes_at,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('amount',pr.amount::text,'currency',pr.currency,'validTo',pr.valid_to)
+     ORDER BY pr.amount,pr.id)
+   FROM prices pr WHERE pr.offering_version_id=ov.id
+     AND pr.valid_from<=now() AND (pr.valid_to IS NULL OR pr.valid_to>now())),'[]'::jsonb)
+ FROM website_domains wd
+ JOIN websites w ON w.id=wd.website_id AND w.status='active'
+ JOIN organizations org ON org.id=w.owner_id AND org.status='active'
+ JOIN operations op ON op.operator_id=w.owner_id AND op.status='active'
+ JOIN deployments d ON d.operation_id=op.id AND d.state='active'
+ JOIN offering_versions ov ON ov.id=d.offering_version_id AND ov.state='published'
+ JOIN offerings o ON o.id=ov.offering_id AND o.status='available'
+ JOIN programs pg ON pg.id=o.program_id AND pg.status='active'
+ JOIN program_versions pv ON pv.id=ov.program_version_id
+ JOIN LATERAL (
+  SELECT CASE WHEN bool_or(x.closes_at IS NULL) THEN NULL ELSE max(x.closes_at) END AS closes_at
+  FROM registration_windows x
+  WHERE x.deployment_id=d.id AND x.state='open' AND x.audience='open'
+    AND x.opens_at<=now() AND (x.closes_at IS NULL OR x.closes_at>now())
+  HAVING count(*)>0
+ ) rw ON true
+ WHERE wd.hostname=lower(p_hostname) AND wd.state='active'
+   -- The website represents a bound operation, or every operation currently
+   -- serving its bound site.
+   AND EXISTS(SELECT 1 FROM website_bindings b JOIN entity_refs er ON er.id=b.entity_id
+     WHERE b.website_id=w.id AND (er.operation_id=op.id
+       OR (er.operation_id IS NULL AND er.site_id IS NOT NULL AND EXISTS(
+         SELECT 1 FROM operation_sites os WHERE os.site_id=er.site_id AND os.operation_id=op.id
+           AND os.valid_from<=now() AND (os.valid_to IS NULL OR os.valid_to>now())))))
+   AND EXISTS(SELECT 1 FROM website_publications p JOIN website_revisions r ON r.id=p.website_revision_id
+     WHERE p.website_id=w.id AND p.withdrawn_at IS NULL AND r.state='published')
+ ORDER BY d.starts_at NULLS LAST,o.title,d.id
+ LIMIT least(greatest(coalesce(p_limit,24),1),48)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.public_website_offerings(text,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.public_website_offerings(text,integer) TO becomuna_app;

@@ -73,6 +73,7 @@ Baseline 2434e42d4b25cd4d2dafbc54e81f38ad5b9851a7. SQL names come from the Comme
 | invoice_personal_purchase            | startPersonalPurchaseCheckout     | POST /api/v1/purchases/{orderId}/checkout                                                                     | Both            | Buyer                | Open       |
 | request_personal_purchase_refund     | requestPersonalPurchaseRefund     | POST /api/v1/purchases/{orderId}/refunds                                                                      | Both            | Organization finance | Open       |
 | organization_purchase_payments       | listOrganizationPurchasePayments  | GET /api/v1/organizations/{organizationId}/purchase-payments                                                  | Both            | Organization finance | Open       |
+| public_website_offerings             | listPublicWebsiteOfferings        | GET /api/v1/public/websites/{hostname}/offerings                                                              | Both            | Public website       | Open       |
 | (worker) record_provider_refund      | receiveStripePaymentEvent         | POST /api/v1/providers/stripe/webhook                                                                         | Both            | Payment worker       | Open       |
 | review_curriculum_supplier_payable   | reviewCurriculumSupplierPayable   | POST /api/v1/organizations/{organizationId}/curriculum-supplier-payables/{payableId}/review                   | Both            | Finance              | Open       |
 
