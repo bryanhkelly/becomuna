@@ -16,7 +16,10 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PersonRecordLinks } from '../components/person-record-links.js';
-import { matchingLearner } from '../lib/person-record-links.js';
+import {
+  deploymentRecordLink,
+  matchingLearner,
+} from '../lib/person-record-links.js';
 import {
   AcademicTranscriptRecord,
   type AcademicTranscript,
@@ -78,6 +81,15 @@ export function RegistrarPage() {
         title: 'Native Class placement',
         render: (item) => (
           <Link to={`/classes/${item.classId}`}>{item.classId}</Link>
+        ),
+      },
+      {
+        id: 'deployment',
+        title: 'Deployment',
+        render: (item) => (
+          <Link to={deploymentRecordLink(item.deploymentId).href}>
+            {item.deploymentId}
+          </Link>
         ),
       },
       {

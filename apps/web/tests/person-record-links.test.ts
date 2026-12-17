@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   classOccurrenceLink,
   classRosterRecordLinks,
+  deploymentRecordLink,
   matchingLearner,
   personRecordLinks,
   siteSessionRecordLinks,
@@ -111,6 +112,13 @@ void test('a class record links each learner and an instructional session', () =
   assert.deepEqual(classOccurrenceLink('session-1'), {
     href: '/sessions/session-1',
     label: 'Session',
+  });
+});
+
+void test('an enrollment placement opens the deployment it already names', () => {
+  assert.deepEqual(deploymentRecordLink('deployment-1'), {
+    href: '/deployments/deployment-1',
+    label: 'Deployment',
   });
 });
 
