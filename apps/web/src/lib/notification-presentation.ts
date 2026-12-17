@@ -1,0 +1,106 @@
+import {
+  classifyNotification,
+  notificationCategory,
+  notificationTitle,
+  notificationTypes,
+  type NotificationSubject,
+  type paths,
+} from '@becomuna/sdk';
+import type { NotificationItem } from '@becomuna/brentwood';
+
+export type StoredNotification =
+  paths['/api/v1/me/notifications']['get']['responses'][200]['content']['application/json']['items'][number];
+
+export interface NotificationAudience {
+  /** The workspace holds a guardian relationship, so family routes apply. */
+  family: boolean;
+}
+
+/** Application route for a classified notification; the route itself enforces access. */
+export function notificationDestination(
+  subject: NotificationSubject,
+  audience: NotificationAudience,
+): string {
+  switch (subject.type) {
+    case 'conference_booking':
+      return '/conferences';
+    case 'attendance_excuse_reviewed':
+    case 'attendance_notice_acknowledged':
+      return audience.family ? '/family/attendance' : '/learning/attendance';
+    case 'private_class_message': {
+      const query = new URLSearchParams({
+        classId: subject.classId,
+        thread: subject.threadId,
+      });
+      return `/messages?${query.toString()}`;
+    }
+    case 'report_card':
+      return subject.family ? '/family/report-cards' : '/learning/report-cards';
+    case 'learning_credential':
+      return subject.family ? '/family/credentials' : '/learning/credentials';
+  }
+}
+
+function notificationBody(subject: NotificationSubject | undefined): string {
+  switch (subject?.type) {
+    case 'conference_booking':
+      return 'Your conference booking is recorded.';
+    case 'attendance_excuse_reviewed':
+      return 'A reviewer decided an absence excuse request.';
+    case 'attendance_notice_acknowledged':
+      return 'Staff acknowledged an advance absence notice.';
+    case 'private_class_message':
+      return 'You have a new message in a Class conversation.';
+    case 'report_card':
+      return subject.family
+        ? 'A report card for a learner you support changed.'
+        : 'A report card changed.';
+    case 'learning_credential':
+      return subject.family
+        ? 'A credential for a learner you support changed.'
+        : 'A credential changed.';
+    default:
+      return 'Open the related workspace for details.';
+  }
+}
+
+function actionLabel(subject: NotificationSubject): string {
+  switch (subject.type) {
+    case 'conference_booking':
+      return 'View conferences';
+    case 'attendance_excuse_reviewed':
+    case 'attendance_notice_acknowledged':
+      return 'View attendance';
+    case 'private_class_message':
+      return 'Open conversation';
+    case 'report_card':
+      return 'View report cards';
+    case 'learning_credential':
+      return 'View credentials';
+  }
+}
+
+/** Maps a stored notification to the Brentwood feed item it is presented as. */
+export function presentNotification(
+  notification: StoredNotification,
+  audience: NotificationAudience,
+): NotificationItem {
+  const subject = classifyNotification(notification);
+  const category = notificationCategory(subject);
+  return {
+    id: notification.id,
+    title: subject ? notificationTitle(subject) : 'Notification',
+    body: notificationBody(subject),
+    occurredAt: notification.createdAt,
+    status:
+      notification.state === 'archived' ? 'dismissed' : notification.state,
+    ...(category ? { category } : {}),
+    ...(subject
+      ? {
+          href: notificationDestination(subject, audience),
+          actionLabel: actionLabel(subject),
+          priority: notificationTypes[subject.type].priority,
+        }
+      : {}),
+  };
+}

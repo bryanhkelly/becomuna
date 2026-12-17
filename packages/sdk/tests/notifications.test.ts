@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import {
+  classifyNotification,
+  notificationCategory,
+  notificationKinds,
+  notificationTitle,
+  notificationTypes,
+} from '../src/notifications.js';
+
+const forward = new URL('../../database/schema/forward/', import.meta.url);
+const candidates = new URL(
+  '../../database/schema/candidates/',
+  import.meta.url,
+);
+
+/** Function bodies that insert notifications, with their literal producer keys. */
+function producers(directory: URL, file: string) {
+  const source = readFileSync(new URL(file, directory), 'utf8');
+  return source
+    .split(/CREATE (?:OR REPLACE )?FUNCTION/i)
+    .filter((body) => /INSERT INTO (?:public\.)?notifications\s*\(/i.test(body))
+    .map((body) => ({
+      file,
+      kinds: [
+        ...body.matchAll(
+          /notifications\s*\([^)]*\)\s*VALUES\s*\([^,]+,[^,]+,\s*'([a-z]+)'/gi,
+        ),
+      ].map((match) => match[1]),
+      keys: [...body.matchAll(/'(source|event)'\s*,\s*'([a-z_.]+)'/g)].map(
+        (match) => ({ field: match[1], value: match[2] }),
+      ),
+    }));
+}
+
+void test('every notification producer in a migration is in the vocabulary', () => {
+  const found = readdirSync(forward)
+    .filter((file) => file.endsWith('.sql'))
+    .flatMap((file) => producers(forward, file));
+  assert.ok(found.length >= 5, 'expected the known notification producers');
+  const registered = Object.values(notificationTypes);
+  for (const producer of found) {
+    assert.ok(producer.keys.length > 0, `${producer.file} has no producer key`);
+    for (const kind of producer.kinds) {
+      assert.ok(
+        (notificationKinds as readonly string[]).includes(kind),
+        `${producer.file} writes unknown kind ${kind}`,
+      );
+    }
+    for (const key of producer.keys) {
+      assert.ok(
+        registered.some(
+          (definition) =>
+            definition.producerKey.field === key.field &&
+            definition.producerKey.value === key.value &&
+            producer.kinds.every((kind) => kind === definition.kind),
+        ),
+        `${producer.file} writes unregistered ${key.field} ${key.value}`,
+      );
+    }
+  }
+});
+
+void test('the candidate achievement producer writes the registered academic sources', () => {
+  const source = readFileSync(
+    new URL('achievement-notifications.sql', candidates),
+    'utf8',
+  );
+  for (const value of ['report_card', 'learning_credential']) {
+    assert.match(source, new RegExp(`'${value}'`));
+    assert.equal(
+      notificationTypes[value as 'report_card' | 'learning_credential'].kind,
+      'academic',
+    );
+  }
+});
+
+void test('stored payloads classify into typed subjects', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  assert.deepEqual(
+    classifyNotification({
+      kind: 'reminder',
+      payload: {
+        source: 'conference_booking',
+        bookingId: id,
+        eventKind: 'conference.booking.created',
+      },
+    }),
+    { type: 'conference_booking', bookingId: id },
+  );
+  const excuse = classifyNotification({
+    kind: 'workflow',
+    payload: {
+      event: 'attendance.excuse.reviewed',
+      requestId: id,
+      decision: 'denied',
+    },
+  });
+  assert.deepEqual(excuse, {
+    type: 'attendance_excuse_reviewed',
+    requestId: id,
+    decision: 'denied',
+  });
+  assert.equal(notificationTitle(excuse), 'Absence excuse declined');
+  const message = classifyNotification({
+    kind: 'message',
+    payload: {
+      source: 'private_class_message',
+      classId: id,
+      threadId: id,
+      messageId: id,
+    },
+  });
+  assert.equal(message?.type, 'private_class_message');
+  assert.equal(notificationCategory(message), 'Communications');
+  assert.deepEqual(
+    classifyNotification({
+      kind: 'academic',
+      payload: { source: 'report_card', event: 'corrected', family: true },
+    }),
+    { type: 'report_card', event: 'corrected', family: true },
+  );
+});
+
+void test('unregistered or incomplete payloads stay unclassified', () => {
+  assert.equal(
+    classifyNotification({ kind: 'message', payload: { source: 'other' } }),
+    undefined,
+  );
+  assert.equal(
+    classifyNotification({
+      kind: 'workflow',
+      payload: { event: 'attendance.excuse.reviewed', decision: 'maybe' },
+    }),
+    undefined,
+  );
+  assert.equal(
+    classifyNotification({
+      kind: 'reminder',
+      payload: { source: 'private_class_message' },
+    }),
+    undefined,
+  );
+  assert.equal(notificationCategory(undefined), undefined);
+});

@@ -21,3 +21,7 @@ Each milestone is a separate, verifiable slice. Migrations are allocated through
 7. **Product decisions recorded before implementation.** Announcements and broadcasts, the unused `announcement` thread kind, general group conversations, attachments through Files, edits, refresh strategy, retention, and adult-to-minor private messaging. CAN OS allows a teacher to message a minor privately with no observer; record whether Becomuna keeps or tightens this.
 
 Every slice runs both canonical CI jobs, `verify` and `browser-regression`, on the same proposed revision. Browser acceptance uses the production build, canonical APIs, existing migrations and synthetic personas in a disposable database, and reads back persisted results. Source presence, rendered routes and controlled-provider success are not live delivery acceptance.
+
+## Integration status
+
+Milestones 2 and 3 are in progress; see the [notification experience log](../log/2026-12/2026-12-17-notification-experience.md). Done on the work branch: the SDK notification vocabulary, with a test that keeps it matched to the migration producers; feed presentation through Brentwood `NotificationFeed` with a title, category and destination for every registered type; the shell `ProductNotificationLink`; and `/messages?thread=` links. Remaining for milestone 3: the unread count and newest-first paging. Both need [migration `0098-notification-feed`](../../../packages/database/schema/closure/notification-feed-migration-allocation.md), which waits for the LiveKit `0097` migration to land on main.
