@@ -4,6 +4,8 @@
 
 ## Current verified checkpoint — December 17, 2026
 
+Later on December 17, owner-authorized application added `0097-session-plan-facilitators` (main `05da4854`) to primary `becomuna_v1` in the same single-transaction form. Before the apply, the ledger held 96 rows with the expected digest. The artifact SHA-256 `057c05e35fb0694e2b56c21d2b0165dbefd18e7d02611e4a9d5b2b972e879798` matched main's manifest. Readback shows 97 ledger rows ending at `0097-session-plan-facilitators`. `instruction_require_session_planner` is security definer, owned by the database owner, and executable by neither `becomuna_app` nor PUBLIC. The redefined `instruction_set_session_activity_plan` and `instruction_sync_session_activity_plan` call it and are executable by `becomuna_app`, not PUBLIC. No session plan data was written.
+
 At main `8d2d1f8e`, owner-authorized application on December 17 added `0095-calendar-event-child` and `0096-institutional-administration` to primary `becomuna_v1` (Neon branch `br-quiet-surf-bedh51zp`). Each migration ran as one Neon transaction: advisory transaction lock 847300, the wrapper's predecessor and duplicate guards, the frozen forward SQL split at statement boundaries, and the ledger insert. Local artifact SHA-256 values matched the manifest before execution and no frozen artifact was edited.
 
 The same statement split was rehearsed first on disposable PostgreSQL 18.7: a catalog migrated by the canonical runner through 0094 and then given these transactions matched a catalog migrated by the runner through 0096, with an identical `pg_dump --schema-only` and ledger digest. A Neon rehearsal branch was refused by the project branch limit.
