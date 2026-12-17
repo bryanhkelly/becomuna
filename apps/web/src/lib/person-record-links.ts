@@ -32,6 +32,46 @@ export function personRecordLinks(input: {
   return links;
 }
 
+/** Links already present on a site session attendance row. */
+export function siteSessionRecordLinks(input: {
+  learnerId: string;
+  classId: string;
+  occurrenceId: string;
+  teacher: boolean;
+  instructional: boolean;
+}): PersonRecordLink[] {
+  const personId = encodeURIComponent(input.learnerId);
+  const classId = encodeURIComponent(input.classId);
+  const occurrenceId = encodeURIComponent(input.occurrenceId);
+  const links: PersonRecordLink[] = [
+    { href: `/classes/${classId}`, label: 'Class' },
+  ];
+  if (input.teacher) {
+    links.push({
+      href: `/teaching/classes/${classId}?view=curriculum`,
+      label: 'Class curriculum',
+    });
+  }
+  links.push({
+    href: `/attendance?learnerId=${personId}`,
+    label: 'Official daily attendance',
+  });
+  if (input.instructional) {
+    links.push(
+      { href: `/sessions/${occurrenceId}`, label: 'Session' },
+      {
+        href: `/sessions/${occurrenceId}/support/${personId}`,
+        label: 'Support and safety',
+      },
+    );
+  }
+  links.push({
+    href: `/registrar?learnerId=${personId}`,
+    label: 'Issued records',
+  });
+  return links;
+}
+
 export function matchingLearner<T extends { learnerId: string }>(
   items: readonly T[],
   learnerId: string | null,

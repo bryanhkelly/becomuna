@@ -16,6 +16,7 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { matchingLearner } from '../lib/person-record-links.js';
+import { PersonRecordLinks } from '../components/person-record-links.js';
 import { AttendanceOperationsPanel } from '../components/attendance-operations-panel.js';
 import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
@@ -112,7 +113,19 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
           ) : null,
       },
       { id: 'date', title: 'Date', render: (item) => item.attendanceDate },
-      { id: 'learner', title: 'Learner', render: (item) => item.learnerId },
+      {
+        id: 'learner',
+        title: 'Learner',
+        render: (item) => (
+          <div className="page-stack">
+            <span>{item.learnerId}</span>
+            <PersonRecordLinks
+              personId={item.learnerId}
+              label={`Records for learner ${item.learnerId}`}
+            />
+          </div>
+        ),
+      },
       {
         id: 'enrollment',
         title: 'Enrollment',
