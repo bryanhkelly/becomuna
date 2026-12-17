@@ -156,6 +156,30 @@ export const notificationTypes: Readonly<
   },
 };
 
+/**
+ * The `communication_preferences` purpose that holds a person's email choice
+ * for each notification category with registered producers. `conference` and
+ * `marketing` are the purposes the existing conference booking email and
+ * campaign eligibility already read; the others are read by notification
+ * email delivery once it exists. In-app notifications are not optional.
+ */
+export const notificationEmailPurposes = {
+  Learning: 'learning',
+  Communications: 'communications',
+  Schedule: 'conference',
+} as const satisfies Partial<Record<NotificationCategory, string>>;
+
+/** Purpose of the separate marketing email choice used by campaigns. */
+export const marketingEmailPurpose = 'marketing';
+
+/** Categories that at least one registered notification type belongs to. */
+export function producedNotificationCategories(): NotificationCategory[] {
+  const used = new Set(
+    Object.values(notificationTypes).map((definition) => definition.category),
+  );
+  return notificationCategories.filter((category) => used.has(category));
+}
+
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }

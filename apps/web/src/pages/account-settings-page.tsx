@@ -20,6 +20,7 @@ import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { AccountAppearance } from '../components/account-appearance.js';
+import { NotificationPreferences } from '../components/notification-preferences.js';
 import { AccountChannelChoices } from '../components/account-channel-choices.js';
 import { AccountSessionsPanel } from '../components/account-sessions-panel.js';
 import { useDeviceAppearance } from '../lib/device-appearance-context.js';
@@ -206,7 +207,10 @@ export function AccountSettingsPage() {
         <AccountAppearance />
       </Stack>
     ) : current === sections.notifications ? (
-      <AccountChannelChoices />
+      <Stack>
+        <NotificationPreferences />
+        <AccountChannelChoices />
+      </Stack>
     ) : current === sections.organizations ? (
       <Panel
         title="My organizations"

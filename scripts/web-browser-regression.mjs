@@ -433,25 +433,20 @@ try {
     await page
       .getByRole('heading', { name: 'Notifications', exact: true })
       .waitFor();
-    const preferences = page.getByRole('region', {
-      name: 'Set channel preference',
-      exact: true,
-    });
-    await preferences
-      .getByLabel('Channel (required)', { exact: true })
-      .selectOption('email');
-    await preferences
-      .getByLabel('Purpose (required)', { exact: true })
-      .fill('instruction');
-    await preferences
-      .getByLabel('Choice (required)', { exact: true })
-      .selectOption('opted_out');
+    const learningEmail = () =>
+      page
+        .getByRole('group', { name: 'Learning', exact: true })
+        .getByRole('checkbox', { name: /^Email/ });
+    await page
+      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('checkbox', { name: /^In the app \(required\)/ })
+      .waitFor();
     const preferenceSaved = page.waitForResponse(
       (response) =>
         response.request().method() === 'PUT' &&
         response.url().endsWith('/me/channel-choices'),
     );
-    await page.getByRole('button', { name: 'Save preference' }).click();
+    await learningEmail().check();
     assert.equal((await preferenceSaved).status(), 200);
     await page.reload();
     await assertWorkspace(page);
@@ -460,8 +455,12 @@ try {
       .waitFor();
     await page
       .getByRole('row')
-      .filter({ hasText: 'instruction' })
-      .filter({ hasText: 'opted_out' })
+      .filter({ hasText: 'learning' })
+      .filter({ hasText: 'opted_in' })
+      .waitFor();
+    await page
+      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('checkbox', { name: /^Email/, checked: true })
       .waitFor();
     await page
       .locator('#main-content')
