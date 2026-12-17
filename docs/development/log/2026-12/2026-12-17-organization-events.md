@@ -59,6 +59,6 @@ Not done: no committed scenario or integration test, no authorization or denial 
 
 - [WS-CALENDAR](../../work/CALENDAR.md)
 - [Room reservation exclusion](2026-12-17-room-reservation-exclusion.md)
-- [Organization events migration](../../../../packages/database/schema/forward/0103-organization-events.sql)
+- [Organization events migration](../../../../packages/database/schema/forward/0101-organization-events.sql)
 - [Capability registry](../../../capabilities/registry.csv) (CAP-017)
 - [Development coordination](../../README.md)

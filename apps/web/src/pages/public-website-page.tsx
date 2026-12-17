@@ -1,4 +1,3 @@
-import { createBecomunaClient } from '@becomuna/sdk';
 import {
   AgendaList,
   Button,
@@ -8,11 +7,9 @@ import {
   QueryState,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
-import { unwrap } from '../lib/api.js';
-import { webConfiguration } from '../lib/config.js';
+import { publicApi, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDate } from '../lib/format.js';
 import { formatPrice } from '../lib/learner-purchase.js';
@@ -37,10 +34,7 @@ export function PublicWebsitePage() {
 }
 
 function PublicWebsite({ hostname }: { hostname: string }) {
-  const client = useMemo(
-    () => createBecomunaClient(webConfiguration.apiBaseUrl),
-    [],
-  );
+  const client = publicApi();
   const website = useSdkQuery(`public-website:${hostname}`, async (signal) =>
     unwrap(
       await client.GET('/api/v1/public/websites/{hostname}', {
@@ -81,7 +75,7 @@ function PublicEvents({
   client,
   hostname,
 }: {
-  client: ReturnType<typeof createBecomunaClient>;
+  client: ReturnType<typeof publicApi>;
   hostname: string;
 }) {
   const navigate = useNavigate();
@@ -135,7 +129,7 @@ function PublicOfferings({
   client,
   hostname,
 }: {
-  client: ReturnType<typeof createBecomunaClient>;
+  client: ReturnType<typeof publicApi>;
   hostname: string;
 }) {
   const offerings = useSdkQuery(

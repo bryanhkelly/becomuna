@@ -7,16 +7,14 @@ import {
   QueryState,
   RecordFacts,
 } from '@becomuna/brentwood';
-import { createBecomunaClient, decodeUuidPathParam } from '@becomuna/sdk';
-import { useMemo } from 'react';
+import { decodeUuidPathParam } from '@becomuna/sdk';
 import { Link, useParams } from 'react-router-dom';
-import { unwrap } from '../lib/api.js';
+import { publicApi, unwrap } from '../lib/api.js';
 import {
   calendarFileName,
   calendarOccurrence,
   downloadCalendar,
 } from '../lib/calendar-download.js';
-import { webConfiguration } from '../lib/config.js';
 import { formatDateTime } from '../lib/format.js';
 import { eventPurposeLabel } from '../lib/organization-events.js';
 import { normalizePublicHostname } from '../lib/public-website.js';
@@ -27,10 +25,7 @@ export function PublicEventPage() {
   const { hostname = '', eventId: eventParam = '' } = useParams();
   const normalized = normalizePublicHostname(hostname);
   const eventId = decodeUuidPathParam(eventParam);
-  const client = useMemo(
-    () => createBecomunaClient(webConfiguration.apiBaseUrl),
-    [],
-  );
+  const client = publicApi();
   const query = useSdkQuery(
     `public-website-event:${normalized ?? ''}:${eventId ?? ''}`,
     async (signal) => {

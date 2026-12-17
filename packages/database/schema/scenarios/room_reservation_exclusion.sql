@@ -1,4 +1,4 @@
--- Requires migration 0102-room-reservation-exclusion and the core.sql fixtures.
+-- Requires migration 0100-room-reservation-exclusion and the core.sql fixtures.
 -- Kept out of older scenario files because the reporting upgrade rehearsal
 -- replays them on a catalog migrated only through 0035.
 -- Held or confirmed reservations of one space cannot overlap in time.
