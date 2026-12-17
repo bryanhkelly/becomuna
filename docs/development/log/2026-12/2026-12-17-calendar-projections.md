@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-On `cursor/calendar-projections-72d4`, continuing the personal-calendar labels. The workspace screen at `/calendar` is titled Workspace calendar. It reads learning, teaching, conferences, supervision, and facilitation for the selected workspace. Its type filter lists only those sources, and each row uses a source label. It no longer says the list is room schedules or "your calendar."
+Implementation `a185b3630974e9753772e2c30a6007714077d834`, continuing the personal-calendar labels. The workspace screen at `/calendar` is titled Workspace calendar. It reads learning, teaching, conferences, supervision, and facilitation for the selected workspace. Its type filter lists only those sources, and each row uses a source label. It no longer says the list is room schedules or "your calendar."
 
 My Calendar stays the account read: class sessions, community events, and personal appointments. Each screen states the facts that stay on the other screen and links there when that screen is available. The two reads are not combined. No migration and no new API.
 
