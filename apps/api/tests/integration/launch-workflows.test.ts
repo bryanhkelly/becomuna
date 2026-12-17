@@ -1788,11 +1788,27 @@ void test(
         '/api/v1/public/websites/{hostname}/offerings',
         { params: { path: { hostname: 'unknown-launch.example.test' } } },
       );
+      // Offering dates follow the owner organization's time zone.
+      const ownerZone = (zone: string) =>
+        psql(
+          DATABASE,
+          `UPDATE organizations SET settings_timezone=${zone}
+           WHERE id=(SELECT w.owner_id FROM website_domains wd JOIN websites w ON w.id=wd.website_id
+                     WHERE wd.hostname='harbor-launch.example.test')`,
+        );
+      ownerZone("'America/Chicago'");
+      const zonedOfferings = await client.GET(
+        '/api/v1/public/websites/{hostname}/offerings',
+        { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      );
+      ownerZone('NULL');
+      assert.equal(zonedOfferings.data?.timeZone, 'America/Chicago');
       psql(
         DATABASE,
         `DELETE FROM registration_windows WHERE id IN ('${openWindows[0]}','${openWindows[1]}')`,
       );
       assert.equal(publicOfferings.response.status, 200);
+      assert.equal(publicOfferings.data?.timeZone, 'UTC');
       assert.equal(unknownOfferings.response.status, 404);
       const disclosed = publicOfferings.data?.items.map(
         (item) => item.deploymentId,

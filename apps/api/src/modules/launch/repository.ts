@@ -706,6 +706,23 @@ export function publicWebsiteOfferings(
   );
 }
 
+export async function publicWebsiteTimeZone(
+  sql: Sql,
+  hostname: string,
+): Promise<string> {
+  const result = await sql.query<{ time_zone: string | null }>(
+    'SELECT becomuna_auth.public_website_time_zone($1) AS time_zone',
+    [hostname],
+  );
+  const zone = result.rows[0]?.time_zone ?? 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'UTC';
+  }
+}
+
 export function createGoLink(
   sql: Sql,
   input: LaunchCommand,

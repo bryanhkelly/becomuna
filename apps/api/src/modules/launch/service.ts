@@ -1191,6 +1191,7 @@ export function createLaunchService(
           const offerings = publicAppOrigin
             ? {
                 appOrigin: publicAppOrigin,
+                timeZone: await repository.publicWebsiteTimeZone(sql, hostname),
                 response: {
                   items: (
                     await repository.publicWebsiteOfferings(sql, hostname, 48)
@@ -1244,7 +1245,10 @@ export function createLaunchService(
           hostname,
           48,
         );
-        return { items: result.rows.map(publicOffering) };
+        return {
+          items: result.rows.map(publicOffering),
+          timeZone: await repository.publicWebsiteTimeZone(sql, hostname),
+        };
       });
     },
     createManagedGoLink(

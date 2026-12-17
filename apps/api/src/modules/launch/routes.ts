@@ -1225,6 +1225,11 @@ export function registerLaunchRoutes(
         }),
         response: {
           200: record({
+            timeZone: {
+              type: 'string',
+              description:
+                "IANA time zone of the website owner's organization (UTC when unset); present offering dates in it.",
+            },
             items: {
               type: 'array',
               maxItems: 48,

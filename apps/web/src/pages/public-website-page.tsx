@@ -144,6 +144,7 @@ function PublicOfferings({
       ),
   );
   const items = offerings.data?.items ?? [];
+  const timeZone = offerings.data?.timeZone ?? 'UTC';
   if (!offerings.loading && !offerings.error && items.length === 0) return null;
   return (
     <Panel
@@ -169,10 +170,10 @@ function PublicOfferings({
                 <small>
                   {[
                     offering.startsAt
-                      ? `Starts ${formatDate(offering.startsAt)}`
+                      ? `Starts ${formatDate(offering.startsAt, { timeZone })}`
                       : null,
                     offering.registrationClosesAt
-                      ? `Registration closes ${formatDate(offering.registrationClosesAt)}`
+                      ? `Registration closes ${formatDate(offering.registrationClosesAt, { timeZone })}`
                       : null,
                     price
                       ? offering.prices.length > 1

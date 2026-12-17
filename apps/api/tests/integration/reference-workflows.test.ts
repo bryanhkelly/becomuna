@@ -2029,6 +2029,10 @@ void test(
           params: { query: { limit: 10 } },
         });
         assert.equal(feed.response.status, 200);
+        assert.equal(
+          feed.response.headers.get('cache-control'),
+          'private, no-store',
+        );
         // A well-formed cursor naming no notification of this person is the
         // caller's invalid request, not a server fault.
         const foreignCursor = await client.GET('/api/v1/me/notifications', {

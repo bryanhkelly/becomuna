@@ -1,4 +1,9 @@
-import type { FastifyInstance } from 'fastify';
+import type {
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  HookHandlerDoneFunction,
+} from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
@@ -152,6 +157,16 @@ const campaignParams = {
   },
 } as const;
 
+/** Personal notification and preference responses are never cached. */
+function noStore(
+  _request: FastifyRequest,
+  reply: FastifyReply,
+  done: HookHandlerDoneFunction,
+) {
+  reply.header('Cache-Control', 'private, no-store');
+  done();
+}
+
 export function registerCommunicationsRoutes(
   app: FastifyInstance,
   database: Database,
@@ -160,6 +175,7 @@ export function registerCommunicationsRoutes(
   app.get(
     '/api/v1/me/notifications',
     {
+      onRequest: noStore,
       schema: {
         operationId: 'listMyNotifications',
         tags: ['Communications'],
@@ -182,6 +198,7 @@ export function registerCommunicationsRoutes(
   app.get(
     '/api/v1/me/notifications/summary',
     {
+      onRequest: noStore,
       schema: {
         operationId: 'getMyNotificationSummary',
         tags: ['Communications'],
@@ -196,6 +213,7 @@ export function registerCommunicationsRoutes(
   app.post(
     '/api/v1/me/notifications/:notificationId/read',
     {
+      onRequest: noStore,
       schema: {
         operationId: 'markMyNotificationRead',
         tags: ['Communications'],
@@ -218,6 +236,7 @@ export function registerCommunicationsRoutes(
     app.post(
       `/api/v1/me/notifications/:notificationId/${action}`,
       {
+        onRequest: noStore,
         schema: {
           operationId,
           tags: ['Communications'],
@@ -238,6 +257,7 @@ export function registerCommunicationsRoutes(
   app.post(
     '/api/v1/me/notifications/read-all',
     {
+      onRequest: noStore,
       schema: {
         operationId: 'markAllMyNotificationsRead',
         tags: ['Communications'],

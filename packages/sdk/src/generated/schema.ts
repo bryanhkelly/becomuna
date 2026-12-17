@@ -80234,6 +80234,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description IANA time zone of the website owner's organization (UTC when unset); present offering dates in it. */
+                        timeZone: string;
                         items: {
                             deploymentId: string;
                             title: string;
