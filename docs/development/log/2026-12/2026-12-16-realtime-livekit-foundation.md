@@ -10,7 +10,9 @@ Webhook-only PR #213 passed `verify` and `browser-regression` (run 49861251339).
 
 ## Remaining work
 
-Allocate canonical occurrence room and participant connection persistence with WS-00; integrate current restricted class/session eligibility and provider-account scope. Register the join command and durable, idempotent signed event receipt before exposing routes. Then generate OpenAPI/SDK, promote approved Brentwood controls, and prove authenticated two-client media, revocation, enrollment denials, recording consent and production readback. Provider observations are evidence, not authoritative attendance. No primary migration or production activation in this slice.
+Migration id **`0095`** is reserved for LiveKit persistence and owner commands (see [`livekit-migration-allocation.md`](../../../../packages/database/schema/closure/livekit-migration-allocation.md) and log `2026-12-17-livekit-migration-0095-allocation.md`). Register the forward artifact in `manifest.json` only after model compile and disposable PostgreSQL 18 equivalence.
+
+Then integrate current restricted class/session eligibility and provider-account scope; register join command and durable, idempotent signed event receipt before exposing routes. Generate OpenAPI/SDK, promote approved Brentwood controls, and prove authenticated two-client media, revocation, enrollment denials, recording consent and production readback. Provider observations are evidence, not authoritative attendance. No primary migration or production activation in this slice.
 
 ## References
 

@@ -10,6 +10,16 @@ The apply used one Neon transaction with the frozen forward SQL, the wrapper's p
 
 A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-broad-mode-beygztlj` was preserved. The project reports six hours of point-in-time history retention. This is migration and privilege evidence, not live HTTP acceptance. [Pull request #225](https://github.com/bryanhkelly/becomuna/pull/225) then merged to main as `15744d29916e1e0554ba164c02cc9d25ff984b98` and does not change this migration.
 
+**Next manifest id on main:** `0095` (unused in `manifest.json` as of the checkpoint above).
+
+### Pending allocation (not in manifest until forward SQL is integrated)
+
+| Id     | Reserved for                                                | Owner                                                                  | Record                                                                                                         |
+| ------ | ----------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `0095` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md) |
+
+Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0095-*` row.
+
 ## Earlier December 14 checkpoint through 0073
 
 At main `a601db1db4abcac6b10bc0ae12dd48676468c5ff`, both canonical CI jobs passed ([run 49370160337](https://github.com/bryanhkelly/becomuna/actions/runs/49370160337)). The primary `becomuna_v1` on Neon branch `br-quiet-surf-bedh51zp` now records all 73 registered manifest entries through `0073-personal-calendar-operations`. Independent post-commit readback on December 14 at 19:42:24 UTC confirmed 73/73 matching version, model and artifact hashes, no missing/extra entries and zero discrepancies.
