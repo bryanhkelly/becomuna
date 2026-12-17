@@ -1,0 +1,67 @@
+# WS-CALENDAR: Complete calendaring and organization events
+
+Status, dependencies and coordination live in [STATE.json](../STATE.json). Follow [AGENTS.md](../../../AGENTS.md), the [scheduling and calendar domain](../../product/SCHEDULING-AND-CALENDAR.md) and inspect existing work before implementation.
+
+## Outcome
+
+One owner finishes calendaring across the existing reads and commands. The account calendar (My Calendar) and the workspace calendar stay separate reads that share presentation. Organization events become a complete organizer capability: an authorized organizer creates, publishes, changes and cancels an event through canonical APIs and Brentwood screens.
+
+Organization events extend the existing `calendar_events` occurrence (kind `community_event`) and `interest_events` record. Recruitment events such as information sessions and open houses become one purpose of that record. This is not a separate events engine or a QA-only API.
+
+Event registration, waitlists and attendance are out of scope. Class registration, waitlists and session attendance already exist and belong to WS-REGISTRATION and WS-ATTENDANCE; they are tied to Class enrollment and do not fit events. If people need to answer an event, reuse the invite-and-respond participants that personal appointments already use (0073) rather than adding a registration model. Tickets, fees and payments stay with WS-COMMERCE.
+
+## Current state at main `6bf4ae8`
+
+- My Calendar reads class sessions, community events and personal appointments on the server. The workspace calendar reads learning, teaching, conferences, supervision and facilitation by fanning out SDK reads in the browser.
+- Personal appointments can be created, read and answered (migration 0073). There is no create screen and no edit, reschedule or cancel command.
+- Conferences are complete through series, slots, bookings, notes and the conferences screen.
+- Class sessions schedule, reschedule with expected times, cancel and reserve rooms. Room conflicts are checked inside commands. Slice 1 adds the database exclusion constraint on `resource_reservations` as migration 0102.
+- Slice 2 adds migration 0103: organization events with purpose, visibility and draft/published state, and organizer create, revise, reschedule, publish and cancel commands under `/api/v1/organization-events`. No function writes `interest_event_registrations`, so My Events still only shows seeded rows.
+- The SDK has RFC 5545 export (`exportCalendar`, `exportClassCalendar`) with no web consumer.
+- Web uses a local `CalendarAgenda` list. The pinned Brentwood artifact already exports `MonthCalendar`, `WeekCalendar`, `AgendaList`, `CalendarSourceFilter`, `TimeZoneField`, `RecurrenceFields` and `EventProfilePage`.
+- Brentwood's reference app models an event lifecycle that also includes capacity, waitlist and attendance; only the organizer lifecycle is in scope here. Its SDK reconciliation registers no calendar, event, conference or room family.
+- Migration `0095-calendar-event-child` is on main. Primary application needs separate owner authorization.
+
+## Slices
+
+1. **Physical resource invariant.** Add a database exclusion constraint so held or confirmed reservations of one space cannot overlap. Keep the command checks for clear errors. Prove concurrent reserve and reschedule rejection under the restricted runtime role.
+2. **Organization event records and commands.** In the owning module, generalize event creation beyond Launch. The model needs:
+   - Purpose (recruitment, community, organization) and visibility (public, organization members, invited).
+   - Publication state (draft, published) separate from the occurrence's scheduled, cancelled or completed state. Drafts stay off every calendar read.
+   - Optional site and space, with the reservation covered by slice 1.
+
+   Add commands to update, reschedule with expected current times, publish and cancel. Cancellation releases the reservation.
+
+3. **Withdrawn.** Event registration, waitlist and attendance are out of scope (see Outcome).
+4. **Personal appointments.** Add edit, reschedule (expected current times) and cancel commands, and a create and edit screen. Participants read the changed or cancelled state. Migration `0104-personal-calendar-changes`, the `changeMyCalendarEvent` and `cancelMyCalendarEvent` operations and the screens are on main; invitee selection on the create screen remains.
+5. **Brentwood screens and export.**
+   - Replace the local `CalendarAgenda` with Brentwood month, week and agenda views on both calendars.
+   - Add an organization events directory, the event editor, `EventProfilePage` and a public event page.
+   - Wire an "Add to calendar" ICS download through the existing SDK export.
+   - Register calendar, event, conference and room families in Brentwood SDK reconciliation.
+6. **Notifications.** Through the existing communications module, send reminders and reschedule or cancellation notices for events, appointments and class sessions. Respect communication preferences. Do not add a separate notification path.
+
+Later and separately assigned: a server-side workspace calendar range read, conferences and supervision on My Calendar, bounded repeating events materialized as occurrences, and a revocable subscription feed. Not in scope: event registration, waitlist and attendance, two-way external calendar sync, tickets and payments, drag-and-drop.
+
+## Dependencies and blocked actions
+
+- WS-00 allocates migration numbers. Slices 1, 2 and 4 each need an allocation; contract, fixture and test work proceeds without one.
+- Brentwood `CALENDAR` acceptance governs the calendar views. Slice 5 adopts only approved exports.
+- Primary application of 0095 and every new migration needs separate owner authorization.
+
+## Acceptance
+
+For each slice: persisted readback and audit through the generated SDK on a disposable database. Also prove:
+
+- Organizer authorization and denial for other organizations, non-organizers and learners.
+- Stale expected times are rejected.
+- Exact replay works, and a conflicting replay is refused.
+- Cancelled events release rooms.
+- Drafts never appear in calendar reads.
+
+Browser regression on the production build signs in synthetic personas to:
+
+- Create, publish, reschedule and cancel an organization event.
+- Create, answer, reschedule and cancel a personal appointment.
+
+Run scenarios SC-02-08 and SC-03-07. Both canonical CI jobs must pass on the same proposed revision. Record evidence in uniquely named log entries and update the capability and scenario registers.

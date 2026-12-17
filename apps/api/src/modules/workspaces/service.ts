@@ -251,6 +251,49 @@ export function createWorkspaceService(database: Database) {
         },
       );
     },
+    changePersonalCalendarEvent(
+      credential: string,
+      eventId: string,
+      body: {
+        expectedStartsAt: string;
+        expectedEndsAt: string;
+        title: string;
+        startsAt: string;
+        endsAt: string;
+      },
+    ) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.changePersonalCalendarEvent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            ...body,
+          });
+          return mapPersonalCalendarEvent(one(rows.rows));
+        },
+      );
+    },
+    cancelPersonalCalendarEvent(credential: string, eventId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.cancelPersonalCalendarEvent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+          });
+          return mapPersonalCalendarEvent(one(rows.rows));
+        },
+      );
+    },
     respondPersonalCalendarInvitation(
       credential: string,
       eventId: string,

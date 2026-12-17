@@ -9,6 +9,8 @@ export interface PaymentExpectation {
 
 export interface CheckoutRequest extends PaymentExpectation {
   description: string;
+  /** Added to the configured return destinations so the buyer can read the receipt. */
+  invoiceId?: string;
   idempotencyKey: string;
 }
 

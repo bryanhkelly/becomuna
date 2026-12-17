@@ -9,6 +9,7 @@ export * from './workspace-experience.js';
 export * from './external-meetings.js';
 export * from './discovery.js';
 export * from './questionnaire.js';
+export * from './notifications.js';
 export {
   compactResourceId,
   decodeUuidPathParam,
@@ -31,6 +32,8 @@ export interface BecomunaClientOptions {
   fetch?: typeof globalThis.fetch;
   /** Optional caller-owned scope identity for composite reads. */
   scopeKey?: () => string;
+  /** Observes each completed response, for example to notice a session that ended. */
+  onResponse?: (request: Request, response: Response) => void;
 }
 
 export function createBecomunaClient(
@@ -59,6 +62,10 @@ export function createBecomunaClient(
         request.headers.set('x-request-id', globalThis.crypto.randomUUID());
       }
       return request;
+    },
+    onResponse({ request, response }) {
+      options.onResponse?.(request, response);
+      return response;
     },
   };
   client.use(middleware);

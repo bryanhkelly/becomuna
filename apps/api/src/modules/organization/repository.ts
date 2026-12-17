@@ -1178,3 +1178,174 @@ export function listPendingRoles(
     [...sessionArgs(sessionId, digest), limit, after],
   );
 }
+
+export interface OrganizationEventRow extends QueryResultRow {
+  event_id: string;
+  calendar_event_id: string;
+  operation_id: string;
+  organization_id: string;
+  calendar_id: string;
+  purpose: 'recruitment' | 'community' | 'organization';
+  visibility: 'public' | 'members' | 'invited';
+  publication_state: 'draft' | 'published';
+  event_state: 'scheduled' | 'cancelled' | 'completed';
+  title: string;
+  description: string | null;
+  starts_at: Date;
+  ends_at: Date;
+  timezone: string;
+  site_id: string | null;
+  space_id: string | null;
+  reservation_id: string | null;
+  organizer_person_id: string | null;
+  revision: number;
+  created_at: Date;
+}
+
+export interface OrganizationEventInput {
+  sessionId: string;
+  digest: string;
+  operationId: string;
+  eventId: string;
+  purpose: string;
+  visibility: string;
+  title: string;
+  description: string | null;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  siteId: string | null;
+  spaceId: string | null;
+}
+
+export function createOrganizationEvent(
+  sql: Sql,
+  input: OrganizationEventInput,
+) {
+  return sql.query<OrganizationEventRow>(
+    'SELECT * FROM becomuna_auth.create_organization_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.operationId,
+      input.eventId,
+      input.purpose,
+      input.visibility,
+      input.title,
+      input.description,
+      input.startsAt,
+      input.endsAt,
+      input.timezone,
+      input.siteId,
+      input.spaceId,
+    ],
+  );
+}
+
+export function reviseOrganizationEvent(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    expectedRevision: number;
+    title: string;
+    description: string | null;
+    visibility: string;
+  },
+) {
+  return sql.query<OrganizationEventRow>(
+    'SELECT * FROM becomuna_auth.revise_organization_event($1,$2,$3,$4,$5,$6,$7)',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.eventId,
+      input.expectedRevision,
+      input.title,
+      input.description,
+      input.visibility,
+    ],
+  );
+}
+
+export function rescheduleOrganizationEvent(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    expectedStart: string;
+    expectedEnd: string;
+    startsAt: string;
+    endsAt: string;
+    spaceId: string | null;
+  },
+) {
+  return sql.query<OrganizationEventRow>(
+    'SELECT * FROM becomuna_auth.reschedule_organization_event($1,$2,$3,$4,$5,$6,$7,$8)',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.eventId,
+      input.expectedStart,
+      input.expectedEnd,
+      input.startsAt,
+      input.endsAt,
+      input.spaceId,
+    ],
+  );
+}
+
+export function publishOrganizationEvent(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    expectedRevision: number;
+  },
+) {
+  return sql.query<OrganizationEventRow>(
+    'SELECT * FROM becomuna_auth.publish_organization_event($1,$2,$3,$4)',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.eventId,
+      input.expectedRevision,
+    ],
+  );
+}
+
+export function cancelOrganizationEvent(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    expectedRevision: number;
+  },
+) {
+  return sql.query<OrganizationEventRow>(
+    'SELECT * FROM becomuna_auth.cancel_organization_event($1,$2,$3,$4)',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.eventId,
+      input.expectedRevision,
+    ],
+  );
+}
+
+export function listOrganizationEvents(
+  sql: Sql,
+  operationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<OrganizationEventRow>(
+    'SELECT * FROM becomuna_auth.list_organization_events($1,$2,$3)',
+    [operationId, limit, after],
+  );
+}
+
+export function getOrganizationEvent(sql: Sql, eventId: string) {
+  return sql.query<OrganizationEventRow>(
+    'SELECT * FROM becomuna_auth.get_organization_event($1)',
+    [eventId],
+  );
+}

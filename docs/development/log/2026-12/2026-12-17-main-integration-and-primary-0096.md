@@ -26,11 +26,13 @@
   - Required fields are labelled with "(required)".
   - The facilitator sync step was refused, because syncing a session plan requires `write_catalog`, which only the registrar role holds. The panel now shows the plan as read-only without that capability, and the regression asserts that state.
 - After these repairs the full local browser regression passed (10 personas, 49 destinations, 150 persona-route checks).
+- Owner decision: facilitators plan their own sessions. `0097-session-plan-facilitators` adds `instruction_require_session_planner` and redefines the sync and set plan commands. Session staff (teacher, instructor, facilitator) who hold `manage_delivery` for the class may plan without catalog authority and without the room check-in that opening a run requires. Catalog administrators keep the `write_catalog` path. The API no longer requires an operation `write_catalog` workspace for these two commands, and the read-only panel gating was removed. The LiveKit reservation moved to `0098`.
+- `delivery_lifecycle.sql` proves the new path: with `write_catalog` removed from the role, assigned facilitator `1300` syncs and sets the plan while a learner is refused. A mutation that disables the staff branch fails at that assertion ("catalog action not authorized"). Full `run_scenarios.py` passed, the migration runner applied `0097`, and the local browser regression passed with the teacher syncing the plan.
 
 ## Remaining work
 
 - SHCU is not yet configured in production: every organization command requires the owner's authenticated session, and publication requires a second SHCU administrator's review.
-- Product gap: no browser persona can sync a session activity plan. Facilitators reach the session page but lack `write_catalog` (frozen 0089), and registrars hold `write_catalog` but cannot open the instructional session page. Decide whether facilitators should plan sessions; that needs a successor migration or a separate planning surface.
+- `0097-session-plan-facilitators` is on main but not yet applied to primary `becomuna_v1`; it needs owner authorization.
 - v2 template packs cannot be registered until a successor to `ws06_register_installed_template_pack` accepts `becomuna-website-pack/v2`.
 - Canonical CI on `aa225cf5` failed this record's section check and a browser regression heading lookup that that became ambiguous because the session page now also renders the plan title inside its classroom presentation region; both were repaired on main.
 

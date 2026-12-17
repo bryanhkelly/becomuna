@@ -14,7 +14,7 @@ import {
   enterRequestSelection,
   readRequestSelection,
 } from './foundation/context.js';
-import { ApiError } from './foundation/errors.js';
+import { ApiError, sessionStateHeader } from './foundation/errors.js';
 import { uuidPattern, validationFields } from './foundation/http.js';
 import {
   createIdentityVerifier,
@@ -26,15 +26,24 @@ import {
   loadResendReceiptTarget,
   type ResendReceiptTarget,
 } from './modules/communications/receipt-route.js';
+import { loadPaymentProvider } from './modules/commerce/payment-configuration.js';
+import type { PaymentProvider } from './modules/commerce/payment-provider.js';
+import {
+  loadPaymentWebhookTarget,
+  registerPaymentWebhookRoute,
+  type PaymentWebhookTarget,
+} from './modules/commerce/payment-webhook-route.js';
 import { registerClassMessagingRoutes } from './modules/communications/class-messaging-routes.js';
 import { registerInternalMessagingRoutes } from './modules/communications/internal-messaging-routes.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
+import { registerSessionAdministrationRoutes } from './modules/identity/session-administration-routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import {
   registerFriendlySiteIdentityRoutes,
+  registerOrganizationEventRoutes,
   registerOrganizationRoutes,
 } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
@@ -117,6 +126,8 @@ export interface AppOverrides {
   fileStorage?: FileStorage;
   fileScanner?: FileScanner;
   resendReceiptTarget?: ResendReceiptTarget;
+  paymentProvider?: PaymentProvider | null;
+  paymentWebhookTarget?: PaymentWebhookTarget | null;
 }
 
 export async function createApp(
@@ -198,6 +209,7 @@ export async function createApp(
       'x-request-id',
       'x-becomuna-preview-token',
     ],
+    exposedHeaders: [sessionStateHeader],
     maxAge: 600,
   });
 
@@ -303,6 +315,11 @@ export async function createApp(
             in: 'header',
             name: 'svix-signature',
           },
+          stripeWebhookSignature: {
+            type: 'apiKey',
+            in: 'header',
+            name: 'stripe-signature',
+          },
           websitePreviewToken: {
             type: 'apiKey',
             in: 'header',
@@ -327,6 +344,9 @@ export async function createApp(
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof ApiError) {
+      if (error.headers) {
+        void reply.headers(error.headers);
+      }
       return reply.status(error.statusCode).send({
         code: error.code,
         message: error.message,
@@ -418,8 +438,12 @@ export async function createApp(
       overrides.accountEmail ?? challengeDelivery(),
     ),
   );
+  // Requires the account-session administration candidate SQL (migration
+  // allocation pending on WS-00 #119).
+  registerSessionAdministrationRoutes(app, database);
   registerOrganizationRoutes(app, database, verifier);
   registerFriendlySiteIdentityRoutes(app, database);
+  registerOrganizationEventRoutes(app, database);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerStudyGroupRoutes(app, database);
@@ -428,7 +452,19 @@ export async function createApp(
   registerConferenceRoutes(app, database);
   registerSisRoutes(app, database);
   registerWorkspaceRoutes(app, database);
-  registerCommerceRoutes(app, database);
+  registerCommerceRoutes(
+    app,
+    database,
+    overrides.paymentProvider === undefined
+      ? loadPaymentProvider(process.env)
+      : (overrides.paymentProvider ?? undefined),
+  );
+  await registerPaymentWebhookRoute(
+    app,
+    overrides.paymentWebhookTarget === undefined
+      ? loadPaymentWebhookTarget(process.env)
+      : (overrides.paymentWebhookTarget ?? undefined),
+  );
   registerCommunicationsRoutes(app, database);
   registerClassMessagingRoutes(app, database);
   registerInternalMessagingRoutes(app, database);

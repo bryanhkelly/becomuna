@@ -1,0 +1,373 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import {
+  classifyNotification,
+  notificationCategory,
+  notificationEmailPurposes,
+  producedNotificationCategories,
+  notificationKinds,
+  notificationTitle,
+  notificationTypes,
+  type NotificationSubject,
+} from '../src/notifications.js';
+
+const forward = new URL('../../database/schema/forward/', import.meta.url);
+const candidates = new URL(
+  '../../database/schema/candidates/',
+  import.meta.url,
+);
+
+/** Function bodies that insert notifications, with their literal producer keys. */
+function producers(directory: URL, file: string) {
+  const source = readFileSync(new URL(file, directory), 'utf8');
+  return source
+    .split(/CREATE (?:OR REPLACE )?FUNCTION/i)
+    .filter((body) => /INSERT INTO (?:public\.)?notifications\s*\(/i.test(body))
+    .map((body) => ({
+      file,
+      kinds: [
+        ...body.matchAll(
+          /notifications\s*\([^)]*\)\s*VALUES\s*\([^,]+,[^,]+,\s*'([a-z]+)'/gi,
+        ),
+      ].map((match) => match[1]),
+      keys: [...body.matchAll(/'(source|event)'\s*,\s*'([a-z_.]+)'/g)].map(
+        (match) => ({ field: match[1], value: match[2] }),
+      ),
+    }));
+}
+
+void test('every notification producer in a migration is in the vocabulary', () => {
+  const found = [
+    ...readdirSync(forward)
+      .filter((file) => file.endsWith('.sql'))
+      .flatMap((file) => producers(forward, file)),
+    ...producers(candidates, 'notification-producers.sql'),
+  ];
+  assert.ok(found.length >= 7, 'expected the known notification producers');
+  const registered = Object.values(notificationTypes);
+  for (const producer of found) {
+    assert.ok(producer.keys.length > 0, `${producer.file} has no producer key`);
+    for (const kind of producer.kinds) {
+      assert.ok(
+        (notificationKinds as readonly string[]).includes(kind),
+        `${producer.file} writes unknown kind ${kind}`,
+      );
+    }
+    for (const key of producer.keys) {
+      assert.ok(
+        registered.some(
+          (definition) =>
+            definition.producerKey.field === key.field &&
+            definition.producerKey.value === key.value &&
+            producer.kinds.every((kind) => kind === definition.kind),
+        ),
+        `${producer.file} writes unregistered ${key.field} ${key.value}`,
+      );
+    }
+  }
+});
+
+void test('the candidate achievement producer writes the registered academic sources', () => {
+  const source = readFileSync(
+    new URL('achievement-notifications.sql', candidates),
+    'utf8',
+  );
+  for (const value of ['report_card', 'learning_credential']) {
+    assert.match(source, new RegExp(`'${value}'`));
+    assert.equal(
+      notificationTypes[value as 'report_card' | 'learning_credential'].kind,
+      'academic',
+    );
+  }
+});
+
+void test('stored payloads classify into typed subjects', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  assert.deepEqual(
+    classifyNotification({
+      kind: 'reminder',
+      payload: {
+        source: 'conference_booking',
+        bookingId: id,
+        eventKind: 'conference.booking.created',
+      },
+    }),
+    { type: 'conference_booking', bookingId: id },
+  );
+  const excuse = classifyNotification({
+    kind: 'workflow',
+    payload: {
+      event: 'attendance.excuse.reviewed',
+      requestId: id,
+      decision: 'denied',
+    },
+  });
+  assert.deepEqual(excuse, {
+    type: 'attendance_excuse_reviewed',
+    requestId: id,
+    decision: 'denied',
+  });
+  assert.equal(notificationTitle(excuse), 'Absence excuse declined');
+  const message = classifyNotification({
+    kind: 'message',
+    payload: {
+      source: 'private_class_message',
+      classId: id,
+      threadId: id,
+      messageId: id,
+    },
+  });
+  assert.equal(message?.type, 'private_class_message');
+  assert.equal(notificationCategory(message), 'Communications');
+  assert.deepEqual(
+    classifyNotification({
+      kind: 'academic',
+      payload: { source: 'report_card', event: 'corrected', family: true },
+    }),
+    { type: 'report_card', event: 'corrected', family: true },
+  );
+});
+
+void test('candidate absence and enrollment payloads classify', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const absence = classifyNotification({
+    kind: 'workflow',
+    payload: {
+      event: 'attendance.absence.recorded',
+      attendanceId: id,
+      enrollmentId: id,
+      attendanceDate: '2026-12-17',
+      family: true,
+    },
+  });
+  assert.deepEqual(absence, {
+    type: 'attendance_absence_recorded',
+    attendanceId: id,
+    attendanceDate: '2026-12-17',
+  });
+  const enrollment = classifyNotification({
+    kind: 'workflow',
+    payload: {
+      event: 'enrollment.changed',
+      enrollmentId: id,
+      classId: id,
+      state: 'withdrawn',
+      family: false,
+    },
+  });
+  assert.equal(notificationTitle(enrollment!), 'Enrollment withdrawn');
+  assert.equal(
+    classifyNotification({
+      kind: 'workflow',
+      payload: {
+        event: 'enrollment.changed',
+        enrollmentId: id,
+        state: 'pending',
+      },
+    }),
+    undefined,
+  );
+});
+
+void test('the candidate grade producer writes the registered grade events', () => {
+  const source = readFileSync(
+    new URL('notification-producers.sql', candidates),
+    'utf8',
+  );
+  const body = source.slice(
+    source.indexOf('FUNCTION becomuna_auth.notify_grade_release'),
+  );
+  const events = [
+    ...body
+      .slice(body.indexOf('v_event:=CASE'), body.indexOf('END;'))
+      .matchAll(/THEN '([a-z]+)'|ELSE '([a-z]+)'/g),
+  ].map((match) => match[1] ?? match[2]);
+  assert.deepEqual(events.sort(), ['corrected', 'feedback', 'released']);
+  assert.equal(notificationTypes.grade.kind, 'academic');
+  assert.match(body, /'source','grade'/);
+  assert.doesNotMatch(body, /'(points|level|feedback|title)',/);
+});
+
+void test('guardian gradebook access keeps the 0011 read and adds guardian authority', () => {
+  const candidate = readFileSync(
+    new URL('guardian-gradebook-access.sql', candidates),
+    'utf8',
+  );
+  const original = readFileSync(
+    new URL('0011-ws04-learning.sql', forward),
+    'utf8',
+  );
+  const read = (source: string) => {
+    const start = source.indexOf(
+      'FUNCTION becomuna_auth.authorized_class_gradebook(',
+    );
+    return source
+      .slice(start, source.indexOf('$$;', start))
+      .replace(/\s+/g, ' ');
+  };
+  const before = read(original);
+  const after = read(candidate);
+  assert.equal(
+    after,
+    before.replace(
+      "'read_gradebook'))",
+      "'read_gradebook') OR becomuna_auth.can_guardian_read_gradebook(ce.person_id,ce.operation_id))",
+    ),
+  );
+  assert.match(
+    candidate,
+    /notification_guardians\(p_subject,p_operation,'gradebook'\)/,
+  );
+});
+
+void test('grade payloads classify with feedback-aware titles', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const payload = {
+    source: 'grade',
+    evaluationId: id,
+    revisionId: id,
+    classId: id,
+    family: true,
+  };
+  const released = classifyNotification({
+    kind: 'academic',
+    payload: { ...payload, event: 'released', hasFeedback: true },
+  });
+  assert.deepEqual(released, {
+    type: 'grade',
+    event: 'released',
+    evaluationId: id,
+    classId: id,
+    hasFeedback: true,
+    family: true,
+  });
+  assert.equal(notificationTitle(released), 'Grade and feedback released');
+  assert.equal(
+    notificationTitle(
+      classifyNotification({
+        kind: 'academic',
+        payload: { ...payload, event: 'feedback' },
+      })!,
+    ),
+    'New feedback',
+  );
+  assert.equal(
+    notificationTitle(
+      classifyNotification({
+        kind: 'academic',
+        payload: { ...payload, event: 'corrected' },
+      })!,
+    ),
+    'Grade updated',
+  );
+  assert.equal(
+    classifyNotification({
+      kind: 'academic',
+      payload: { source: 'grade', event: 'released', evaluationId: id },
+    }),
+    undefined,
+  );
+});
+
+void test('every produced category has an email preference purpose', () => {
+  for (const category of producedNotificationCategories()) {
+    assert.ok(
+      Object.hasOwn(notificationEmailPurposes, category),
+      `${category} has no email preference purpose`,
+    );
+  }
+  const purposes = Object.values(notificationEmailPurposes);
+  assert.equal(new Set(purposes).size, purposes.length);
+  for (const purpose of purposes) assert.ok(purpose.length <= 80);
+});
+
+void test('email titles and purposes in SQL match the SDK vocabulary', () => {
+  const source = readFileSync(
+    new URL('notification-email-delivery.sql', candidates),
+    'utf8',
+  );
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const subjects: NotificationSubject[] = [
+    { type: 'conference_booking', bookingId: id },
+    { type: 'attendance_excuse_reviewed', requestId: id, decision: 'approved' },
+    { type: 'attendance_excuse_reviewed', requestId: id, decision: 'denied' },
+    { type: 'attendance_notice_acknowledged', noticeId: id },
+    {
+      type: 'attendance_absence_recorded',
+      attendanceId: id,
+      attendanceDate: '2026-12-17',
+    },
+    ...(
+      ['active', 'withdrawn', 'transferred', 'completed', 'cancelled'] as const
+    ).map((state) => ({
+      type: 'enrollment_changed' as const,
+      enrollmentId: id,
+      state,
+      family: false,
+    })),
+    { type: 'private_class_message', classId: id, threadId: id, messageId: id },
+    ...(['published', 'corrected'] as const).map((event) => ({
+      type: 'report_card' as const,
+      event,
+      family: false,
+    })),
+    ...(['issued', 'reissued', 'revoked'] as const).map((event) => ({
+      type: 'learning_credential' as const,
+      event,
+      family: false,
+    })),
+    ...(['released', 'corrected', 'feedback'] as const).flatMap((event) =>
+      [true, false].map((hasFeedback) => ({
+        type: 'grade' as const,
+        event,
+        evaluationId: id,
+        classId: id,
+        hasFeedback,
+        family: false,
+      })),
+    ),
+  ];
+  const covered = new Set(subjects.map((subject) => subject.type));
+  assert.deepEqual(
+    [...covered].sort(),
+    Object.keys(notificationTypes).sort(),
+    'every registered type has a sample',
+  );
+  for (const subject of subjects) {
+    const title = notificationTitle(subject);
+    assert.match(source, new RegExp(`(?:THEN|ELSE) '${title}'`), title);
+  }
+  for (const [category, purpose] of Object.entries(notificationEmailPurposes)) {
+    assert.match(source, new RegExp(`THEN '${purpose}'`), category);
+  }
+  for (const definition of Object.values(notificationTypes)) {
+    assert.match(
+      source,
+      new RegExp(`'${definition.producerKey.value.replace(/\./g, '\\.')}'`),
+      definition.producerKey.value,
+    );
+  }
+});
+
+void test('unregistered or incomplete payloads stay unclassified', () => {
+  assert.equal(
+    classifyNotification({ kind: 'message', payload: { source: 'other' } }),
+    undefined,
+  );
+  assert.equal(
+    classifyNotification({
+      kind: 'workflow',
+      payload: { event: 'attendance.excuse.reviewed', decision: 'maybe' },
+    }),
+    undefined,
+  );
+  assert.equal(
+    classifyNotification({
+      kind: 'reminder',
+      payload: { source: 'private_class_message' },
+    }),
+    undefined,
+  );
+  assert.equal(notificationCategory(undefined), undefined);
+});

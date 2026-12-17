@@ -5,7 +5,7 @@ Date: December 17, 2026 (Pacific). Base: main `6bf4ae81`. Work: WS-CLASSROOM-CON
 ## Meaningful changes
 
 - Closed a safeguarding-policy defect: an adult learner who left a supervised room without a staff check-out blocked the run in two places. `instruction_record_supervision_duty` refused the primary's duty check-out ("primary cannot leave learners unattended"), and `finish_instructional_session` refused closure ("room has learners still checked in"). Finishing requires closed duty, so either refusal made closure impossible. The owner rule is that adults may leave voluntarily and no adult presence record may prevent instructional closure.
-- Migration `0097-classroom-adult-departure` (function-only; logical model unchanged):
+- Migration `0113-classroom-adult-departure` (function-only; logical model unchanged):
   - New internal `becomuna_auth.instruction_block_requires_supervision(block, at)`. It is true while a block holds an open presence that is not a verified adult. Adulthood is the canonical operation-scoped `person_operation_profiles.birth_date`, at least 18 years before the session calendar's local date, using the existing 18-year boundary. It is not executable by PUBLIC or the application role.
   - Duty check-out and run closure now use that predicate. Minors, learners with no birth date, and sessions whose calendar time zone cannot be resolved still require supervision, so no existing safeguard is weakened.
   - At closure, adults still present have `departed_at` set to the run's `ended_at` in the same transaction.
@@ -32,14 +32,14 @@ All of the following ran locally on PostgreSQL 18.7, the CI version, with Node 2
 
 ## Remaining work
 
-- **Migration allocation.** Owner decision, December 17: this change takes `0098` and follows WS-REALTIME LiveKit persistence at `0097` (#212). The branch artifact is still named `0097-classroom-adult-departure` because the wrapper's predecessor guard needs LiveKit's final version and hashes. Once LiveKit is on main, rename the files and manifest row to `0098-classroom-adult-departure`, point the wrapper's guard at the LiveKit ledger row, recompile `schema.sql`, and integrate it after LiveKit.
+- **Migration allocation.** Integrated to main as `0113-classroom-adult-departure`, guarded on the `0104-personal-calendar-changes` ledger row. The owner directed integration on main. It takes the next id after the reservations through `0112`, which are unchanged. The verification above ran when this change was numbered 0097 and followed 0096. The artifact checksum is unchanged, and the scenarios and migration equivalence were rerun on the integrated chain.
 - **Not applied to primary.** `becomuna_v1` requires separate owner authorization.
 - **Class age designation and minor pickup enforcement.** The `class-age-policy` candidate is still separate. Ordinary staff check-out still releases a minor without pickup when a Class requires it.
 - **Adult self-departure.** An adult cannot yet mark their own departure in the app; staff check-out or closure records it. The browser regression does not yet exercise closure with an adult present.
 
 ## References
 
-- `packages/database/schema/forward/0097-classroom-adult-departure.sql`
+- `packages/database/schema/forward/0113-classroom-adult-departure.sql`
 - `packages/database/schema/scenarios/classroom_adult_departure.sql`
 - `apps/api/tests/integration/instruction-delivery.test.ts`
 - [WS-CLASSROOM-CONNECT work record](../../work/CLASSROOM-CONNECT.md)

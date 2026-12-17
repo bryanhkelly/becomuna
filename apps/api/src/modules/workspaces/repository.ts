@@ -191,6 +191,46 @@ export function createPersonalCalendarEvent(
   );
 }
 
+export function changePersonalCalendarEvent(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    expectedStartsAt: string;
+    expectedEndsAt: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+  },
+) {
+  return sql.query<PersonalCalendarEventRow>(
+    `SELECT ${personalEventColumns}
+     FROM becomuna_auth.change_my_calendar_event($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.eventId,
+      input.expectedStartsAt,
+      input.expectedEndsAt,
+      input.title,
+      input.startsAt,
+      input.endsAt,
+    ],
+  );
+}
+
+export function cancelPersonalCalendarEvent(
+  sql: Sql,
+  input: { sessionId: string; digest: string; eventId: string },
+) {
+  return sql.query<PersonalCalendarEventRow>(
+    `SELECT ${personalEventColumns}
+     FROM becomuna_auth.cancel_my_calendar_event($1, $2, $3)`,
+    [input.sessionId, input.digest, input.eventId],
+  );
+}
+
 export function respondPersonalCalendarInvitation(
   sql: Sql,
   input: {

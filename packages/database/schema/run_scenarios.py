@@ -24,6 +24,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "session_assessment_reporting.sql",
     ROOT / "schema" / "scenarios" / "facilitated_integrity.sql",
     ROOT / "schema" / "scenarios" / "reservation_lifecycle.sql",
+    ROOT / "schema" / "scenarios" / "room_reservation_exclusion.sql",
     ROOT / "schema" / "scenarios" / "authorization.sql",
     ROOT / "schema" / "scenarios" / "authorized_commands.sql",
     ROOT / "schema" / "scenarios" / "persona_operations.sql",

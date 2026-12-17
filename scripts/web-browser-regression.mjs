@@ -433,25 +433,20 @@ try {
     await page
       .getByRole('heading', { name: 'Notifications', exact: true })
       .waitFor();
-    const preferences = page.getByRole('region', {
-      name: 'Set channel preference',
-      exact: true,
-    });
-    await preferences
-      .getByLabel('Channel (required)', { exact: true })
-      .selectOption('email');
-    await preferences
-      .getByLabel('Purpose (required)', { exact: true })
-      .fill('instruction');
-    await preferences
-      .getByLabel('Choice (required)', { exact: true })
-      .selectOption('opted_out');
+    const learningEmail = () =>
+      page
+        .getByRole('group', { name: 'Learning', exact: true })
+        .getByRole('checkbox', { name: /^Email/ });
+    await page
+      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('checkbox', { name: /^In the app \(required\)/ })
+      .waitFor();
     const preferenceSaved = page.waitForResponse(
       (response) =>
         response.request().method() === 'PUT' &&
         response.url().endsWith('/me/channel-choices'),
     );
-    await page.getByRole('button', { name: 'Save preference' }).click();
+    await learningEmail().check();
     assert.equal((await preferenceSaved).status(), 200);
     await page.reload();
     await assertWorkspace(page);
@@ -460,8 +455,12 @@ try {
       .waitFor();
     await page
       .getByRole('row')
-      .filter({ hasText: 'instruction' })
-      .filter({ hasText: 'opted_out' })
+      .filter({ hasText: 'learning' })
+      .filter({ hasText: 'opted_in' })
+      .waitFor();
+    await page
+      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('checkbox', { name: /^Email/, checked: true })
       .waitFor();
     await page
       .locator('#main-content')
@@ -691,8 +690,7 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
 
-        // Session activity plans are catalog administration; the facilitator
-        // sees the plan state without a command the database would refuse.
+        // Assigned session staff plan the occurrence before the run opens.
         const planDestination = `/sessions/${classroomPlanOccurrenceId}`;
         await page.goto(new URL(planDestination, webUrl).toString());
         await assertWorkspace(page);
@@ -703,21 +701,28 @@ try {
             exact: true,
           })
           .waitFor();
-        await page
-          .getByText(
-            "Staff who manage this operation's catalog plan session activities.",
-          )
-          .waitFor();
-        assert.equal(
-          await page
-            .getByRole('button', { name: 'Sync from adopted curriculum' })
-            .count(),
-          0,
+        const planSynced = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response
+              .url()
+              .endsWith(
+                `/api/v1/class-sessions/${classroomPlanOccurrenceId}/activity-plan/sync`,
+              ),
         );
+        await page
+          .getByRole('button', {
+            name: 'Sync from adopted curriculum',
+            exact: true,
+          })
+          .click();
+        const planResponse = await planSynced;
+        assert.equal(planResponse.status(), 200, await planResponse.text());
+        await page.getByText(/Session plan updated with 1 planned/i).waitFor();
         coverage.push({
           persona: persona.key,
           destination: planDestination,
-          check: 'classroom-plan-read-only',
+          check: 'classroom-plan-sync',
         });
         visited.add(planDestination);
 

@@ -20,7 +20,9 @@ import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { AccountAppearance } from '../components/account-appearance.js';
+import { NotificationPreferences } from '../components/notification-preferences.js';
 import { AccountChannelChoices } from '../components/account-channel-choices.js';
+import { AccountSessionsPanel } from '../components/account-sessions-panel.js';
 import { useDeviceAppearance } from '../lib/device-appearance-context.js';
 import { formatDateTime } from '../lib/format.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -170,30 +172,32 @@ export function AccountSettingsPage() {
         profileLabel="My profile"
       />
     ) : current === sections.security ? (
-      <Panel
-        title="Sign-in & security"
-        description="This page shows the session you are using now."
-      >
-        <SettingsList>
-          <RecordFacts
-            label="Current session"
-            columns={2}
-            items={[
-              {
-                id: 'method',
-                label: 'Sign-in method',
-                value: sessionMethodLabel(session.authenticationMethod),
-              },
-              {
-                id: 'expires',
-                label: 'Expires',
-                value: formatDateTime(session.expiresAt),
-              },
-            ]}
-          />
-        </SettingsList>
-        <p>Sign out from the account menu ends this session.</p>
-      </Panel>
+      <Stack>
+        <Panel
+          title="This session"
+          description="How you signed in on this device."
+        >
+          <SettingsList>
+            <RecordFacts
+              label="Current session"
+              columns={2}
+              items={[
+                {
+                  id: 'method',
+                  label: 'Sign-in method',
+                  value: sessionMethodLabel(session.authenticationMethod),
+                },
+                {
+                  id: 'expires',
+                  label: 'Expires',
+                  value: formatDateTime(session.expiresAt),
+                },
+              ]}
+            />
+          </SettingsList>
+        </Panel>
+        <AccountSessionsPanel />
+      </Stack>
     ) : current === sections.appearance ? (
       <Stack>
         <AccountAppearancePreview
@@ -203,7 +207,10 @@ export function AccountSettingsPage() {
         <AccountAppearance />
       </Stack>
     ) : current === sections.notifications ? (
-      <AccountChannelChoices />
+      <Stack>
+        <NotificationPreferences />
+        <AccountChannelChoices />
+      </Stack>
     ) : current === sections.organizations ? (
       <Panel
         title="My organizations"

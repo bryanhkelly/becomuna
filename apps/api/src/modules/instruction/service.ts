@@ -1407,8 +1407,13 @@ export function createInstructionService(database: Database) {
             'occurrence',
             occurrenceId,
           );
-          const scope = requireAdministrativeScope(principal);
-          await repository.syncSessionActivityPlan(sql, scope, occurrenceId);
+          // Assigned session staff or catalog administrators; the database
+          // decides which, after the workspace boundary above.
+          await repository.syncSessionActivityPlan(
+            sql,
+            principal,
+            occurrenceId,
+          );
           return readSessionActivityPlan(sql, occurrenceId);
         },
       );
@@ -1429,10 +1434,9 @@ export function createInstructionService(database: Database) {
             'occurrence',
             occurrenceId,
           );
-          const scope = requireAdministrativeScope(principal);
           await repository.setSessionActivityPlan(
             sql,
-            scope,
+            principal,
             occurrenceId,
             activityIds,
           );

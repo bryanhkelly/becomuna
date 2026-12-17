@@ -6,18 +6,40 @@ export class ApiError extends Error {
   readonly statusCode: number;
   readonly code: string;
   readonly details: ApiErrorDetails | undefined;
+  readonly headers: Readonly<Record<string, string>> | undefined;
 
   constructor(
     statusCode: number,
     code: string,
     message: string,
     details?: ApiErrorDetails,
+    headers?: Readonly<Record<string, string>>,
   ) {
     super(message);
     this.name = 'ApiError';
     this.statusCode = statusCode;
     this.code = code;
     this.details = details;
+    this.headers = headers;
+  }
+}
+
+/** Response header naming why a presented session credential stopped resolving. */
+export const sessionStateHeader = 'x-becomuna-session-state';
+
+export type SessionEndState = 'revoked' | 'expired' | 'idle' | 'ended';
+
+/** Map a `becomuna_auth.session_status` denial code to the public end state. */
+export function sessionEndState(code: string): SessionEndState {
+  switch (code) {
+    case 'session_revoked':
+      return 'revoked';
+    case 'session_expired':
+      return 'expired';
+    case 'session_idle':
+      return 'idle';
+    default:
+      return 'ended';
   }
 }
 
@@ -89,7 +111,11 @@ export function translateDatabaseError(error: unknown): ApiError {
     );
   }
 
-  if (code === '23505' || message.includes('credential conflict')) {
+  if (
+    code === '23505' ||
+    code === '23P01' ||
+    message.includes('credential conflict')
+  ) {
     return new ApiError(
       409,
       'conflict',

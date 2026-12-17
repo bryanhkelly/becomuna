@@ -16,7 +16,7 @@ Native Class events, rooms, calendar readbacks, conferences, personal and instit
 
 ## Business rules
 
-Do not double-book physical resources. A calendar event has one class session and one interest event. Self-paced work has no fabricated live session. Reschedule with expected current timestamps and valid lifecycle. Personal and institutional calendars share presentation, not authority. Meeting association is not attendance.
+Do not double-book physical resources: the database refuses overlapping held or confirmed reservations of one space, and the reserve and reschedule commands report the conflict first. A calendar event has one class session and one interest event. Self-paced work has no fabricated live session. An organization event is a draft until published; drafts are never registrable or shown on a calendar. Organizers change events against an expected revision or expected current times, and cancelling releases the room. Reschedule with expected current timestamps and valid lifecycle. Personal and institutional calendars share presentation, not authority. Meeting association is not attendance.
 
 ## Lifecycle
 
@@ -36,6 +36,7 @@ Instruction, SIS, launch and shared resource services.
 - [conferences module](../../apps/api/src/modules/conferences)
 - [resources module](../../apps/api/src/modules/resources)
 - [workspaces module](../../apps/api/src/modules/workspaces)
+- [organization module](../../apps/api/src/modules/organization) for organization events
 - [WS-03 detailed consumer contract](../api/workstreams/ws-03/consumer-contract.md)
 - [WS-05 detailed consumer contract](../api/workstreams/ws-05/consumer-contract.md)
 - [Generated OpenAPI](../../packages/contracts/openapi/openapi.json) and [SDK](../../packages/sdk).

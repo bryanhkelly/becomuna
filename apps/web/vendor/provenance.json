@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-vmoeaCHfei1z8I1YJO93e1fhdkt7ZMxLbZfjtYBFh6RBNh1K0UbgtrnHsKX1rX6Z8B1deAMVSwCCgKccVcZ3hQ==",
-  "sha256": "ada5a5767a6802ca2a17f404041a42d688dc713adfa83c2b7eff88d0e69cce85",
-  "sourceRevision": "b9a2d5c243dd0d48bfa4c22239430c1062315abf",
+  "integrity": "sha512-J0JmB5FJTeNWZwaDUTBDe3JnngRPW301JFgZ6PwlkRSPvXRuCvvymviMWc+jmDbZe4esttAJj3lbcuXscvt0TQ==",
+  "sha256": "8082524a7fc4dfcbbc19d0dbd0a62d0d5ac954526e5f6ad7cf2be7374e7d0206",
+  "sourceRevision": "c6f3a7e9883070d97e3c36baf9e4a4fbe579fdf7",
   "sourceClean": true,
-  "node": "v22.24.0",
+  "node": "v24.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local library build from Brentwood main 4b96fdc plus settings save confirmation and retained loading, error and eyebrow props; browser workflow was not rerun"
+  "verification": "local library build from pushed Brentwood main c6f3a7e (PRs #59-#64 integrated) on Node 24.24.0; installed package, typed production consumer and browser workflow at 320/1280 passed. Brentwood main CI cannot upload candidate-staging while its visual gate is unapproved, so ciRunId is null."
 }

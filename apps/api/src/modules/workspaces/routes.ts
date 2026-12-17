@@ -159,6 +159,80 @@ export function registerWorkspaceRoutes(
         },
       ),
   );
+  const personalEventParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['eventId'],
+    properties: { eventId: uuidSchema },
+  } as const;
+  const personalEventCommandResponses = {
+    200: personalCalendarEventProjection,
+    400: errorSchema,
+    401: errorSchema,
+    403: errorSchema,
+    404: errorSchema,
+    409: errorSchema,
+    422: errorSchema,
+  } as const;
+  app.post(
+    '/api/v1/me/calendar/events/:eventId/change',
+    {
+      schema: {
+        operationId: 'changeMyCalendarEvent',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'expectedStartsAt',
+            'expectedEndsAt',
+            'title',
+            'startsAt',
+            'endsAt',
+          ],
+          properties: {
+            expectedStartsAt: { type: 'string', format: 'date-time' },
+            expectedEndsAt: { type: 'string', format: 'date-time' },
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: personalEventCommandResponses,
+      },
+    },
+    async (request) =>
+      service.changePersonalCalendarEvent(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+        request.body as {
+          expectedStartsAt: string;
+          expectedEndsAt: string;
+          title: string;
+          startsAt: string;
+          endsAt: string;
+        },
+      ),
+  );
+  app.post(
+    '/api/v1/me/calendar/events/:eventId/cancellation',
+    {
+      schema: {
+        operationId: 'cancelMyCalendarEvent',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        response: personalEventCommandResponses,
+      },
+    },
+    async (request) =>
+      service.cancelPersonalCalendarEvent(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+      ),
+  );
   app.put(
     '/api/v1/me/calendar/events/:eventId/response',
     {

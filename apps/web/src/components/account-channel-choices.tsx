@@ -8,7 +8,6 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
-import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -45,8 +44,8 @@ export function AccountChannelChoices() {
     <>
       <div className="operations-grid">
         <Panel
-          title="Communication preferences"
-          description="Your saved communication choices. These do not change institutional policy."
+          title="Saved choices"
+          description="Every communication choice saved for your account, including those made outside this page. These do not change institutional policy."
         >
           <DirectoryTable
             label="Channel choices"
@@ -81,57 +80,6 @@ export function AccountChannelChoices() {
               Next page
             </Button>
           </Inline>
-        </Panel>
-        <Panel title="Set channel preference">
-          <OperationForm
-            fields={[
-              {
-                name: 'channel',
-                label: 'Channel',
-                type: 'select',
-                options: ['email', 'phone', 'mail'].map((value) => ({
-                  value,
-                  label: value,
-                })),
-                required: true,
-              },
-              {
-                name: 'purpose',
-                label: 'Purpose',
-                required: true,
-                validate: (value) =>
-                  !formText(value).trim() || formText(value).length > 80
-                    ? 'Enter a purpose of up to 80 characters.'
-                    : undefined,
-              },
-              {
-                name: 'state',
-                label: 'Choice',
-                type: 'select',
-                options: [
-                  { value: 'opted_in', label: 'Opt in' },
-                  { value: 'opted_out', label: 'Opt out' },
-                ],
-                required: true,
-              },
-            ]}
-            submitLabel="Save preference"
-            onSubmit={async (values) => {
-              const response = await client.PUT('/api/v1/me/channel-choices', {
-                body: {
-                  id: formText(values['idempotencyKey']),
-                  channel: formText(values['channel']) as
-                    'email' | 'phone' | 'mail',
-                  purpose: formText(values['purpose']),
-                  state: formText(values['state']) as 'opted_in' | 'opted_out',
-                },
-              });
-              return unwrap(response);
-            }}
-            renderResult={() => null}
-            successLabel="Communication preference saved."
-            refresh={[choices.refetch]}
-          />
         </Panel>
       </div>
     </>

@@ -696,8 +696,14 @@
         "decimal invoice balances from invoice_line_balance"
       ],
       "dependency_ids": ["AUTH-05", "DATA-04"],
-      "consumers": ["apps/api/src/modules/commerce/routes.ts"],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "consumers": [
+        "apps/api/src/modules/commerce/routes.ts",
+        "apps/api/src/modules/commerce/payment-webhook-route.ts"
+      ],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/commerce-hosted-checkout.test.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -705,7 +711,21 @@
       "limitations": null,
       "evidence": {
         "contains": "REF-06 invoices"
-      }
+      },
+      "operation_access": [
+        {
+          "operation_id": "receiveStripePaymentEvent",
+          "mode": "purpose-token",
+          "workstream": "WS-08",
+          "path": "/api/v1/providers/stripe/webhook",
+          "method": "post",
+          "security_scheme": "stripeWebhookSignature",
+          "policy": "Verify the exact raw body with the configured Stripe endpoint secret and merchant-of-record scope, read the payment back from the provider and match it to the order terms before the restricted payment worker records it.",
+          "test_ref": "apps/api/tests/integration/commerce-hosted-checkout.test.ts",
+          "positive": "assert.equal(accepted.statusCode, 204)",
+          "negative": "assert.equal(tampered.statusCode, 401)"
+        }
+      ]
     },
     {
       "id": "BIZ-06",
@@ -823,7 +843,8 @@
         "resolveWebsitePreview",
         "resolvePublicWebsite",
         "resolveWebsiteGoLink",
-        "captureWebsiteInterest"
+        "captureWebsiteInterest",
+        "listPublicWebsiteOfferings"
       ],
       "evidence_ref": "apps/api/tests/integration/programs-enrollment.test.ts",
       "verification_mode": "local-postgres",
@@ -889,6 +910,17 @@
           "test_ref": "apps/api/tests/integration/reference-workflows.test.ts",
           "positive": "assert.equal(resolved.status, 200)",
           "negative": "assert.equal(publicLink.status, action === 'resume' ? 200 : 404)"
+        },
+        {
+          "operation_id": "listPublicWebsiteOfferings",
+          "method": "get",
+          "path": "/api/v1/public/websites/{hostname}/offerings",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Public offerings resolve only for an active published website domain and disclose only deployments of the bound operation with an open, open-audience registration window and a published available offering; unknown or unpublished hosts are concealed.",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.equal(publicOfferings.response.status, 200)",
+          "negative": "assert.equal(unknownOfferings.response.status, 404)"
         }
       ]
     },

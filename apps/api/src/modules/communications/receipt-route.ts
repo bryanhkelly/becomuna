@@ -7,6 +7,11 @@ import {
 } from './dispatch-receipts.js';
 import { createCampaignDispatchRepository } from './dispatch-repository.js';
 import {
+  combinedReceiptRepository,
+  createNotificationDispatchRepository,
+  notificationEmailSettings,
+} from './notification-dispatch-repository.js';
+import {
   resendWebhookMaxBytes,
   ResendWebhookAuthenticationError,
   ResendWebhookPayloadError,
@@ -34,10 +39,19 @@ export function loadResendReceiptTarget(
     throw new Error('Resend webhook configuration is invalid');
   }
   const target = campaignWorkerTarget(environment);
+  const notifications = notificationEmailSettings(environment);
   const database = createDatabase(target.database);
+  const campaigns = createCampaignDispatchRepository(database);
   return {
     secret,
-    repository: createCampaignDispatchRepository(database),
+    // Notification receipts are matched only where notification email is on,
+    // so a deployment without it keeps the campaign-only behavior.
+    repository: notifications
+      ? combinedReceiptRepository(
+          campaigns,
+          createNotificationDispatchRepository(database, notifications),
+        )
+      : campaigns,
     close: () => database.close(),
   };
 }

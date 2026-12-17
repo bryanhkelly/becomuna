@@ -169,6 +169,13 @@ export function PersonalCalendarPage() {
         eyebrow="Personal account"
         title="My Calendar"
         subtitle={accountCalendarSummary}
+        actions={
+          isPersonalContext(session) ? (
+            <Button asChild>
+              <Link to="/me/calendar/events/new">New appointment</Link>
+            </Button>
+          ) : undefined
+        }
       />
       {workspaceCalendar ? (
         <Notice tone="info">

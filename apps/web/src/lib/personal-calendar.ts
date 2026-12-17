@@ -45,3 +45,20 @@ export function orderPersonalCalendar<
       a.id.localeCompare(b.id),
   );
 }
+
+/** Value for a `datetime-local` control, in the viewer's local time. */
+export function localDateTimeInput(value: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Instant from a `datetime-local` control value, read in the viewer's local time. */
+export function localDateTimeInstant(value: unknown): string {
+  const date = new Date(typeof value === 'string' ? value : '');
+  if (!Number.isFinite(date.getTime())) {
+    throw new Error('Choose a valid date and time.');
+  }
+  return date.toISOString();
+}

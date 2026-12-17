@@ -62,6 +62,15 @@ void test('translates database failures without echoing database text', () => {
   assert.equal(capacity.statusCode, 409);
   assert.equal(capacity.code, 'conflict');
   assert.equal(capacity.message.includes('conference'), false);
+
+  const overlap = translateDatabaseError({
+    code: '23P01',
+    message:
+      'conflicting key value violates exclusion constraint "resource_reservations_space_no_overlap"',
+  });
+  assert.equal(overlap.statusCode, 409);
+  assert.equal(overlap.code, 'conflict');
+  assert.equal(overlap.message.includes('resource_reservations'), false);
 });
 
 void test('pages on the ordering key rather than a display identifier', () => {

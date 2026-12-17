@@ -1145,6 +1145,67 @@ export function registerLaunchRoutes(
       return service.resolvePublicWebsite(request.params.hostname);
     },
   );
+  app.get<{ Params: { hostname: string } }>(
+    '/api/v1/public/websites/:hostname/offerings',
+    {
+      schema: {
+        operationId: 'listPublicWebsiteOfferings',
+        tags,
+        summary: 'Offerings a published website may present',
+        description:
+          'Public offering contract for website rendering. Lists deployments of the website operation that have an open, open-audience registration window, with current prices. The action path is a Becomuna application route where a signed-in person buys or registers; listing is not availability, eligibility or enrollment.',
+        security: [],
+        params: record({
+          hostname: { type: 'string', minLength: 4, maxLength: 253 },
+        }),
+        response: {
+          200: record({
+            items: {
+              type: 'array',
+              maxItems: 48,
+              items: record({
+                deploymentId: uuidSchema,
+                title: { type: 'string' },
+                description: { type: 'string' },
+                creditEligible: { type: 'boolean' },
+                startsAt: { type: ['string', 'null'], format: 'date-time' },
+                endsAt: { type: ['string', 'null'], format: 'date-time' },
+                registrationClosesAt: {
+                  type: ['string', 'null'],
+                  format: 'date-time',
+                },
+                prices: {
+                  type: 'array',
+                  items: record({
+                    amount: {
+                      type: 'string',
+                      pattern: '^[0-9]{1,18}(\\.[0-9]{1,6})?$',
+                    },
+                    currency: { type: 'string', pattern: '^[A-Z]{3}$' },
+                    validTo: { type: ['string', 'null'], format: 'date-time' },
+                  }),
+                },
+                action: record({
+                  kind: { type: 'string', enum: ['purchase', 'register'] },
+                  path: {
+                    type: 'string',
+                    pattern:
+                      '^/discover/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+                  },
+                }),
+              }),
+            },
+          }),
+          ...errors,
+          503: errorSchema,
+        },
+      },
+    },
+    (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.publicWebsiteOfferings(request.params.hostname);
+    },
+  );
   app.get<{ Params: { code: string } }>(
     '/api/v1/go/:code',
     {

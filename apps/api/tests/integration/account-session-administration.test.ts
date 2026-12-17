@@ -61,10 +61,7 @@ void test(
     try {
       psql(admin, ['-c', 'CREATE DATABASE ' + databaseName]);
       created = true;
-      for (const file of [
-        'schema.sql',
-        'candidates/account-session-administration.sql',
-      ]) {
+      for (const file of ['schema.sql']) {
         psql(databaseAdmin, ['-f', fileURLToPath(new URL(file, schemaRoot))]);
       }
       psql(admin, [
@@ -274,6 +271,62 @@ void test(
         '1',
       );
       assert.equal((await inventory(unrelated.credential)).statusCode, 200);
+
+      // Sign out of all other sessions keeps the caller and other accounts.
+      const revokeOthers = (credential: string) =>
+        app.inject({
+          method: 'DELETE',
+          url: url + '/others',
+          headers: headers(credential),
+        });
+      const lead = open(first);
+      const laptop = open(first);
+      const phone = open(first);
+      assert.equal((await revokeOthers(delegatedCredential)).statusCode, 403);
+      const expected = Number(
+        psql(databaseAdmin, [
+          '-At',
+          '-c',
+          `SELECT count(*) FROM public.auth_sessions WHERE account_id='${first.account}' AND id<>'${lead.sessionId}' AND revoked_at IS NULL AND expires_at>now();`,
+        ]),
+      );
+      assert.ok(expected >= 2);
+      const everywhere = await revokeOthers(lead.credential);
+      assert.equal(everywhere.statusCode, 200, everywhere.body);
+      assert.equal(everywhere.headers['cache-control'], 'no-store');
+      assert.deepEqual(everywhere.json(), { revokedCount: expected });
+      assert.equal((await inventory(laptop.credential)).statusCode, 401);
+      assert.equal((await inventory(phone.credential)).statusCode, 401);
+      assert.equal((await revokeOthers(phone.credential)).statusCode, 401);
+      const remaining = (await inventory(lead.credential)).json<Page>();
+      assert.deepEqual(
+        remaining.items.map((row) => row.id),
+        [lead.sessionId],
+      );
+      assert.equal(
+        (await inventory(unrelated.credential)).json<Page>().items.length,
+        1,
+      );
+      assert.equal(
+        psql(databaseAdmin, [
+          '-At',
+          '-c',
+          `SELECT count(*) FROM public.audit_events WHERE action='auth_session.revoked' AND auth_session_id='${lead.sessionId}' AND details->>'scope'='all_other_sessions';`,
+        ]),
+        String(expected),
+      );
+      assert.equal(
+        psql(databaseAdmin, [
+          '-At',
+          '-c',
+          `SELECT count(*) FROM public.auth_session_contexts WHERE session_id IN ('${laptop.sessionId}','${phone.sessionId}') AND ended_at IS NULL;`,
+        ]),
+        '0',
+      );
+      // A retry has no second effect.
+      assert.deepEqual((await revokeOthers(lead.credential)).json(), {
+        revokedCount: 0,
+      });
     } finally {
       try {
         await app.close();

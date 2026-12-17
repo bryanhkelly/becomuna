@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  combinedReceiptRepository,
+  notificationEmailSettings,
+  notificationEmailText,
+} from '../src/modules/communications/notification-dispatch-repository.js';
+import type { EmailDeliveryEvent } from '../src/modules/communications/email-provider.js';
+
+void test('notification email is off unless sender and origin are both set', () => {
+  assert.equal(notificationEmailSettings({}), undefined);
+  assert.deepEqual(
+    notificationEmailSettings({
+      COMMUNICATIONS_NOTIFICATION_SENDER: 'Becomuna <notify@example.test>',
+      BECOMUNA_WEB_ORIGIN: 'https://app.example.test',
+    }),
+    {
+      sender: 'Becomuna <notify@example.test>',
+      origin: 'https://app.example.test',
+    },
+  );
+  for (const environment of [
+    { COMMUNICATIONS_NOTIFICATION_SENDER: 'notify@example.test' },
+    { BECOMUNA_WEB_ORIGIN: 'https://app.example.test' },
+    {
+      COMMUNICATIONS_NOTIFICATION_SENDER: 'not an address',
+      BECOMUNA_WEB_ORIGIN: 'https://app.example.test',
+    },
+    {
+      COMMUNICATIONS_NOTIFICATION_SENDER: 'notify@example.test',
+      BECOMUNA_WEB_ORIGIN: 'http://app.example.test',
+    },
+    {
+      COMMUNICATIONS_NOTIFICATION_SENDER: 'notify@example.test',
+      BECOMUNA_WEB_ORIGIN: 'https://app.example.test/path',
+    },
+    {
+      COMMUNICATIONS_NOTIFICATION_SENDER: 'notify@example.test',
+      BECOMUNA_WEB_ORIGIN: 'https://user:pass@app.example.test',
+    },
+  ]) {
+    assert.throws(() => notificationEmailSettings(environment));
+  }
+});
+
+void test('notification email text holds only the title and fixed links', () => {
+  const text = notificationEmailText(
+    'Grade released',
+    'Learning',
+    'https://app.example.test',
+  );
+  assert.equal(
+    text,
+    [
+      'Grade released',
+      '',
+      'Sign in to Becomuna to see the details: https://app.example.test/notifications',
+      '',
+      'You receive this email because Learning email is on in your notification preferences. Change it at https://app.example.test/me/settings/notifications',
+    ].join('\n'),
+  );
+});
+
+void test('receipts try each delivery table until one matches', async () => {
+  const event: EmailDeliveryEvent = {
+    provider: 'resend',
+    eventId: 'evt_1',
+    reference: 'ref_1',
+    deliveryId: '550e8400-e29b-41d4-a716-446655440000',
+    occurredAt: '2026-12-17T12:00:00Z',
+    state: 'delivered',
+  };
+  const calls: string[] = [];
+  const repository = (name: string, matches: boolean) => ({
+    recordReceipt() {
+      calls.push(name);
+      return Promise.resolve(matches);
+    },
+  });
+  assert.equal(
+    await combinedReceiptRepository(
+      repository('campaign', false),
+      repository('notification', true),
+    ).recordReceipt(event),
+    true,
+  );
+  assert.deepEqual(calls, ['campaign', 'notification']);
+  calls.length = 0;
+  assert.equal(
+    await combinedReceiptRepository(
+      repository('campaign', true),
+      repository('notification', true),
+    ).recordReceipt(event),
+    true,
+  );
+  assert.deepEqual(calls, ['campaign']);
+  assert.equal(
+    await combinedReceiptRepository(
+      repository('campaign', false),
+      repository('notification', false),
+    ).recordReceipt(event),
+    false,
+  );
+});
