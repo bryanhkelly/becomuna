@@ -2241,14 +2241,17 @@ void test(
            ON CONFLICT (person_id,operation_id) DO UPDATE SET birth_date=EXCLUDED.birth_date`,
         );
       const leaveDuty = (suffix: string) =>
-        client.POST('/api/v1/supervision-assignments/{supervisionStaffId}/duty', {
-          params: { path: { supervisionStaffId: primaryId } },
-          body: {
-            eventId: `f4000000-0000-4000-8000-0000000000${suffix}`,
-            requestId: `f4000000-0000-4000-8000-0000000001${suffix}`,
-            action: 'check_out',
+        client.POST(
+          '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
+          {
+            params: { path: { supervisionStaffId: primaryId } },
+            body: {
+              eventId: `f4000000-0000-4000-8000-0000000000${suffix}`,
+              requestId: `f4000000-0000-4000-8000-0000000001${suffix}`,
+              action: 'check_out',
+            },
           },
-        });
+        );
       setBirthDate(18, 1);
       const minorPresent = await leaveDuty('11');
       assert.equal(minorPresent.response.status, 422);

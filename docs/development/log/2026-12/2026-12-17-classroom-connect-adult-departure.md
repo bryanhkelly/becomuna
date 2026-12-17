@@ -14,6 +14,7 @@ Date: December 17, 2026 (Pacific). Base: main `6bf4ae81`. Work: WS-CLASSROOM-CON
 ## Verification
 
 All of the following ran locally on PostgreSQL 18.7, the CI version, with Node 22.
+
 - `db:verify`, `db:scenarios` (full suite including the new rollback-only `scenarios/classroom_adult_departure.sql`), `db:migrate` through 0097 with the synthetic seed, and `db:migration-equivalence` (fresh, upgraded and compiled catalogs match).
 - The scenario drives the canonical commands under `becomuna_app` in these cases:
   - unknown birth date blocks closure
