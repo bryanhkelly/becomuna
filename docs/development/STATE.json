@@ -286,8 +286,8 @@
       "dependsOn": [],
       "pullRequests": [245],
       "spec": "work/COMMUNICATIONS.md",
-      "note": "Owner-dispatched December 17. Notification vocabulary, presentation, shell link and message deep links are on the work branch. Migration 0099-notification-feed (feed ordering, unread count, academic, absence, enrollment and grade release producers, notification email delivery) is reserved behind LiveKit 0098 and held as candidates. Coordinate with WS-PRODUCT-COHESION, Classroom Connect and realtime work for session chat.",
-      "evidence": "log/2026-12/2026-12-17-notification-email-delivery.md"
+      "note": "Owner-dispatched December 17. Notification vocabulary, presentation, shell link and message deep links are on the work branch. Migration 0099-notification-feed (feed ordering, unread count, academic, absence, enrollment and grade release producers, notification email delivery) is registered on main after 0114 (not applied to primary); the feed summary API and web unread count are next. Coordinate with WS-PRODUCT-COHESION, Classroom Connect and realtime work for session chat.",
+      "evidence": "log/2026-12/2026-12-17-notification-migration-0099.md"
     }
   ],
   "deferred": [

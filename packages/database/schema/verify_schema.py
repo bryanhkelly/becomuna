@@ -246,6 +246,13 @@ EXPECTED_TRIGGERS = {
     ("conference_bookings", "ws07_materialize_conference_notification"),
     ("conference_bookings", "conference_bookings_capacity"),
     ("evaluation_revisions", "evaluation_revisions_points"),
+    # Forward 0099 notification producers and notification email.
+    ("official_academic_grades", "notify_official_grade_change"),
+    ("credential_issuances", "notify_typed_award_change"),
+    ("daily_attendance", "notify_daily_absence"),
+    ("enrollment_lifecycle_events", "notify_enrollment_change"),
+    ("evaluation_revisions", "notify_grade_release"),
+    ("notifications", "enqueue_notification_email"),
     ("class_enrollments", "class_enrollments_capacity"),
     ("payment_line_allocations", "payment_line_allocations_balance"),
     ("seat_reservations", "seat_reservations_capacity"),
@@ -634,6 +641,9 @@ WHERE extname = 'btree_gist';
     expected_scheduling = {
         signature("on assessment_access_grants administration_id class_enrollment_id tstzrange(valid_from, valid_to, '[)') where revoked_at is null"),
         signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'campaign_delivery'"),
+        # Forward 0099 looks up notification delivery leases and attempts the
+        # same way 0030 does for campaigns.
+        signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'notification_delivery'"),
         signature("on instructional_track_policies course_adoption_id tstzrange(valid_from, valid_to, '[)') where state = 'published'"),
         signature("on resource_reservations space_id tstzrange(starts_at, ends_at, '[)') where state = any (array['held', 'confirmed'])"),
         signature("on generation_runs lane priority desc deadline_at created_at id where work_state = 'queued'"),

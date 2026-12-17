@@ -23,7 +23,7 @@ export function useNotificationAudience(): NotificationAudience {
 /**
  * One page of the personal feed, presented as Brentwood items. The current
  * API pages by notification id, not time, so items are ordered newest first
- * within the page only; candidate migration 0099 adds time ordering.
+ * within the page only; migration 0099 adds time ordering, which the API does not call yet.
  */
 export function useNotificationFeed(
   options: { limit?: number; cursor?: string } = {},

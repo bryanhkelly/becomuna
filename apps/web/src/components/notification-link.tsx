@@ -11,7 +11,7 @@ const recentLimit = 8;
 
 /**
  * Shell notification link with recent entries. The unread count waits for
- * candidate migration 0099; a count from one page would be wrong.
+ * the summary endpoint over migration 0099; a count from one page would be wrong.
  */
 export function NotificationLink() {
   const recent = useNotificationFeed();

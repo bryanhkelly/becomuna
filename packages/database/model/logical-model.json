@@ -15079,7 +15079,11 @@
             "sent",
             "delivered",
             "failed",
-            "suppressed"
+            "suppressed",
+            "bounced",
+            "accepted",
+            "unconfirmed",
+            "complained"
           ]
         },
         {
@@ -15099,7 +15103,7 @@
         {
           "name": "notification_deliveries_state_allowed",
           "kind": "check",
-          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed')"
+          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained')"
         }
       ]
     },

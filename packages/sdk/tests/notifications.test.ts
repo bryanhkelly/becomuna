@@ -13,10 +13,7 @@ import {
 } from '../src/notifications.js';
 
 const forward = new URL('../../database/schema/forward/', import.meta.url);
-const candidates = new URL(
-  '../../database/schema/candidates/',
-  import.meta.url,
-);
+const migration0099 = new URL('0099-notification-feed.sql', forward);
 
 /** Function bodies that insert notifications, with their literal producer keys. */
 function producers(directory: URL, file: string) {
@@ -26,6 +23,9 @@ function producers(directory: URL, file: string) {
     .filter((body) => /INSERT INTO (?:public\.)?notifications\s*\(/i.test(body))
     .map((body) => ({
       file,
+      // The achievement producer receives its source as a parameter; its own
+      // test checks the sources it accepts.
+      parameterized: /'source'\s*,\s*p_source\b/.test(body),
       kinds: [
         ...body.matchAll(
           /notifications\s*\([^)]*\)\s*VALUES\s*\([^,]+,[^,]+,\s*'([a-z]+)'/gi,
@@ -42,12 +42,14 @@ void test('every notification producer in a migration is in the vocabulary', () 
     ...readdirSync(forward)
       .filter((file) => file.endsWith('.sql'))
       .flatMap((file) => producers(forward, file)),
-    ...producers(candidates, 'notification-producers.sql'),
   ];
   assert.ok(found.length >= 7, 'expected the known notification producers');
   const registered = Object.values(notificationTypes);
   for (const producer of found) {
-    assert.ok(producer.keys.length > 0, `${producer.file} has no producer key`);
+    assert.ok(
+      producer.keys.length > 0 || producer.parameterized,
+      `${producer.file} has no producer key`,
+    );
     for (const kind of producer.kinds) {
       assert.ok(
         (notificationKinds as readonly string[]).includes(kind),
@@ -68,11 +70,8 @@ void test('every notification producer in a migration is in the vocabulary', () 
   }
 });
 
-void test('the candidate achievement producer writes the registered academic sources', () => {
-  const source = readFileSync(
-    new URL('achievement-notifications.sql', candidates),
-    'utf8',
-  );
+void test('the achievement producer writes the registered academic sources', () => {
+  const source = readFileSync(migration0099, 'utf8');
   for (const value of ['report_card', 'learning_credential']) {
     assert.match(source, new RegExp(`'${value}'`));
     assert.equal(
@@ -170,11 +169,8 @@ void test('candidate absence and enrollment payloads classify', () => {
   );
 });
 
-void test('the candidate grade producer writes the registered grade events', () => {
-  const source = readFileSync(
-    new URL('notification-producers.sql', candidates),
-    'utf8',
-  );
+void test('the grade producer writes the registered grade events', () => {
+  const source = readFileSync(migration0099, 'utf8');
   const body = source.slice(
     source.indexOf('FUNCTION becomuna_auth.notify_grade_release'),
   );
@@ -190,10 +186,7 @@ void test('the candidate grade producer writes the registered grade events', () 
 });
 
 void test('guardian gradebook access keeps the 0011 read and adds guardian authority', () => {
-  const candidate = readFileSync(
-    new URL('guardian-gradebook-access.sql', candidates),
-    'utf8',
-  );
+  const registered = readFileSync(migration0099, 'utf8');
   const original = readFileSync(
     new URL('0011-ws04-learning.sql', forward),
     'utf8',
@@ -207,7 +200,7 @@ void test('guardian gradebook access keeps the 0011 read and adds guardian autho
       .replace(/\s+/g, ' ');
   };
   const before = read(original);
-  const after = read(candidate);
+  const after = read(registered);
   assert.equal(
     after,
     before.replace(
@@ -216,7 +209,7 @@ void test('guardian gradebook access keeps the 0011 read and adds guardian autho
     ),
   );
   assert.match(
-    candidate,
+    registered,
     /notification_guardians\(p_subject,p_operation,'gradebook'\)/,
   );
 });
@@ -283,10 +276,7 @@ void test('every produced category has an email preference purpose', () => {
 });
 
 void test('email titles and purposes in SQL match the SDK vocabulary', () => {
-  const source = readFileSync(
-    new URL('notification-email-delivery.sql', candidates),
-    'utf8',
-  );
+  const source = readFileSync(migration0099, 'utf8');
   const id = '550e8400-e29b-41d4-a716-446655440000';
   const subjects: NotificationSubject[] = [
     { type: 'conference_booking', bookingId: id },
