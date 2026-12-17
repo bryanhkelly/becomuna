@@ -1,5 +1,5 @@
--- Unallocated WS-SESSION-ACTIVITY-MANAGEMENT candidate; not a migration.
--- Reconcile with the logical model and WS-00 before activation.
+-- Personal product activity recording (WS-SESSION-ACTIVITY-MANAGEMENT,
+-- WS-00 #204): governed page and action observations, actor-owned readback.
 -- Browser observations are not audit, learning evidence, or presence proof.
 CREATE TABLE public.product_activity_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

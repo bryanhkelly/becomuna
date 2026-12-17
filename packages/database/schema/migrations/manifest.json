@@ -1028,6 +1028,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0113-classroom-adult-departure and recorded its artifact checksum",
       "skippedMessage": "skipped 0113-classroom-adult-departure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0108-product-activity",
+      "sql": "0108-product-activity.sql",
+      "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
+      "schemaSha256": "cdf830f3d97733104cd03d567ad4a6c1ca52afb3d998d23ee9064f523f73be2c",
+      "artifact": "../forward/0108-product-activity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0108-product-activity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0108-product-activity; recorded checksum matches the forward artifact"
     }
   ]
 }

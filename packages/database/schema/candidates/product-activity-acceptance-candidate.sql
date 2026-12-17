@@ -1,5 +1,5 @@
 -- Candidate acceptance only: run after canonical schema, core fixture and
--- product-activity-candidate.sql on an approved disposable database.
+-- forward migration 0108-product-activity on an approved disposable database.
 BEGIN;
 INSERT INTO accounts(id,status) VALUES ('b9000000-0000-4000-8000-000000000001','active');
 INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)

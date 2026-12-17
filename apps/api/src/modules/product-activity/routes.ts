@@ -42,8 +42,8 @@ function itemsSchema(item: object) {
   };
 }
 
-/** Candidate registration. WS-00 must activate it only after the canonical
- * migration, rate limits, privacy policy and generated contract verification. */
+/** Personal activity ingestion and readback (migration 0108). Only governed
+ * page and action identifiers in the actor's own self context. */
 export function registerProductActivityRoutes(
   app: FastifyInstance,
   database: Database,
