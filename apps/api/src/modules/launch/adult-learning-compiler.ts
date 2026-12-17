@@ -40,8 +40,10 @@ function list<T>(
 }
 
 function color(value: unknown): string {
-  const result = text(value, 7, 'color');
-  if (!/^#[0-9a-f]{6}$/i.test(result)) throw new Error('Invalid color');
+  if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) {
+    throw new Error('Invalid color');
+  }
+  const result = value;
   return result.toUpperCase();
 }
 
