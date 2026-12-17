@@ -1,6 +1,6 @@
 # Notification actions, missing work and campaign unsubscribe (0110)
 
-WS-COMMUNICATIONS added migration `0110-notification-actions` on main by owner direction ("Start messaging 0108"). It was written as `0108` and renumbered twice, after main allocated `0108-website-template-install-renderer-identity` and then `0109-calendar-lookups` first. Base revision: `8c48ef2`. Its wrapper guards the `0109-calendar-lookups` ledger row. It is not applied to primary.
+WS-COMMUNICATIONS added migration `0110-notification-actions` on main by owner direction ("Start messaging 0108"). It was written as `0108` and renumbered twice, after main allocated `0108-website-template-install-renderer-identity` and then `0109-calendar-lookups` first. Base revision: `8c48ef2`. Its wrapper guards the `0109-calendar-lookups` ledger row. It was applied to primary later the same day ([log](2026-12-17-primary-0109-0111.md)).
 
 ## Meaningful changes
 
@@ -69,7 +69,7 @@ All runs used a disposable local PostgreSQL 16 database; CI runs PostgreSQL 18.
 - A gradebook command that records missing work.
 - One-click `List-Unsubscribe-Post`, quiet hours, scheduling the worker in the deployed runtime, and a sender-verified Resend send.
 - Messaging acceptance (milestone 1) and the milestone 7 product decisions.
-- Applying `0110` to primary needs separate owner authorization.
+- `0110` was applied to primary on December 17 ([log](2026-12-17-primary-0109-0111.md)); the deployed API and dispatch worker still need a release that includes it.
 
 ## References
 

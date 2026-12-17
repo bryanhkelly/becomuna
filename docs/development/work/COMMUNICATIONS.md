@@ -33,4 +33,4 @@ Milestones 2 and 3 are done on main; milestones 4 and 5 are in progress. See the
   - quiet hours;
   - scheduling both dispatch paths in the deployed runtime;
   - a sender-verified Resend send and receipt.
-- **Migrations.** The feed, producers, guardian grade read and email are migration [`0106-notification-feed`](../../../packages/database/schema/closure/notification-feed-migration-allocation.md); the owner authorized its application, and it is applied to primary. The feed actions, missing work and unsubscribe are `0110-notification-actions`, on main and not applied to primary.
+- **Migrations.** The feed, producers, guardian grade read and email are migration [`0106-notification-feed`](../../../packages/database/schema/closure/notification-feed-migration-allocation.md); the owner authorized its application, and it is applied to primary. The feed actions, missing work and unsubscribe are `0110-notification-actions`, on main and applied to primary ([log](../log/2026-12/2026-12-17-primary-0109-0111.md)).
