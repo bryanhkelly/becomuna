@@ -43,6 +43,7 @@ import {
   ClassroomDisplayPage,
   GoLinkPage,
   PublicWebsitePage,
+  PublicEventPage,
   AuthCallbackPage,
 } from './route-pages.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
@@ -557,9 +558,16 @@ export function App() {
     );
   }
 
-  if (matchPath('/public/websites/:hostname', location.pathname)) {
+  if (
+    matchPath('/public/websites/:hostname', location.pathname) ||
+    matchPath('/public/websites/:hostname/events/:eventId', location.pathname)
+  ) {
     return (
       <Routes>
+        <Route
+          path="/public/websites/:hostname/events/:eventId"
+          element={<PublicEventPage />}
+        />
         <Route
           path="/public/websites/:hostname"
           element={<PublicWebsitePage />}

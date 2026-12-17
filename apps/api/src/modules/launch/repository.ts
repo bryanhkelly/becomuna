@@ -650,6 +650,41 @@ export interface PublicOfferingRow {
   prices: { amount: string; currency: string; validTo: string | null }[];
 }
 
+export interface PublicEventRow {
+  event_id: string;
+  title: string;
+  description: string | null;
+  purpose: string;
+  event_state: string;
+  starts_at: Date;
+  ends_at: Date;
+  timezone: string;
+  site_name: string | null;
+}
+
+const publicEventColumns = `event_id, title, description, purpose, event_state,
+  starts_at, ends_at, timezone, site_name`;
+
+export function publicWebsiteEvents(sql: Sql, hostname: string, limit: number) {
+  return sql.query<PublicEventRow>(
+    `SELECT ${publicEventColumns}
+     FROM becomuna_auth.public_website_events($1,$2)`,
+    [hostname, limit],
+  );
+}
+
+export function publicWebsiteEvent(
+  sql: Sql,
+  hostname: string,
+  eventId: string,
+) {
+  return sql.query<PublicEventRow>(
+    `SELECT ${publicEventColumns}
+     FROM becomuna_auth.public_website_event($1,$2)`,
+    [hostname, eventId],
+  );
+}
+
 /** The hostname must already resolve to a published website. */
 export function publicWebsiteExists(sql: Sql, hostname: string) {
   return sql.query<{ website_id: string }>(

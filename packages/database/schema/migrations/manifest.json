@@ -1038,6 +1038,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0108-product-activity and recorded its artifact checksum",
       "skippedMessage": "skipped 0108-product-activity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0114-public-organization-events",
+      "sql": "0114-public-organization-events.sql",
+      "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
+      "schemaSha256": "3385a7527edf6ccea5d28ee59c870d81f83d8b43f22b639b8ad3f38032d0a764",
+      "artifact": "../forward/0114-public-organization-events.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0114-public-organization-events and recorded its artifact checksum",
+      "skippedMessage": "skipped 0114-public-organization-events; recorded checksum matches the forward artifact"
     }
   ]
 }

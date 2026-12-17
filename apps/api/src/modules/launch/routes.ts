@@ -1206,6 +1206,72 @@ export function registerLaunchRoutes(
       return service.publicWebsiteOfferings(request.params.hostname);
     },
   );
+  const publicEventSchema = record({
+    id: uuidSchema,
+    title: { type: 'string' },
+    description: { type: ['string', 'null'] },
+    purpose: {
+      type: 'string',
+      enum: ['recruitment', 'community', 'organization'],
+    },
+    state: { type: 'string', enum: ['scheduled', 'cancelled'] },
+    startsAt: { type: 'string', format: 'date-time' },
+    endsAt: { type: 'string', format: 'date-time' },
+    timezone: { type: 'string' },
+    siteName: { type: ['string', 'null'] },
+  });
+  app.get<{ Params: { hostname: string } }>(
+    '/api/v1/public/websites/:hostname/events',
+    {
+      schema: {
+        operationId: 'listPublicWebsiteEvents',
+        tags,
+        summary: 'Upcoming public events a published website may present',
+        description:
+          'Published, public, scheduled organization events of the operations the website represents, soonest first. Organizer, room, reservation and attendee details are never disclosed; drafts and member or invited events are omitted.',
+        security: [],
+        params: record({
+          hostname: { type: 'string', minLength: 4, maxLength: 253 },
+        }),
+        response: {
+          200: record({
+            items: { type: 'array', maxItems: 48, items: publicEventSchema },
+          }),
+          ...errors,
+          503: errorSchema,
+        },
+      },
+    },
+    (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.publicWebsiteEvents(request.params.hostname);
+    },
+  );
+  app.get<{ Params: { hostname: string; eventId: string } }>(
+    '/api/v1/public/websites/:hostname/events/:eventId',
+    {
+      schema: {
+        operationId: 'getPublicWebsiteEvent',
+        tags,
+        summary: 'One public event of a published website',
+        description:
+          'A published, public organization event, including a cancelled one so shared links explain what happened. Anything else reads as not found.',
+        security: [],
+        params: record({
+          hostname: { type: 'string', minLength: 4, maxLength: 253 },
+          eventId: uuidSchema,
+        }),
+        response: { 200: publicEventSchema, ...errors, 503: errorSchema },
+      },
+    },
+    (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.publicWebsiteEvent(
+        request.params.hostname,
+        request.params.eventId,
+      );
+    },
+  );
   app.get<{ Params: { code: string } }>(
     '/api/v1/go/:code',
     {

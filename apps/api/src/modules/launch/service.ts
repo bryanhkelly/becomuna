@@ -1135,6 +1135,23 @@ export function createLaunchService(
     /** Public offering contract for a published website: presentation facts,
      * current prices and the Becomuna path where a signed-in person buys or
      * registers. Disclosure follows open-audience registration windows. */
+    /** Published, public organization events of the website's operations. */
+    async publicWebsiteEvents(hostname: string) {
+      return database.run({ readOnly: true }, async (sql) => {
+        onePublic((await repository.publicWebsiteExists(sql, hostname)).rows);
+        const result = await repository.publicWebsiteEvents(sql, hostname, 48);
+        return { items: result.rows.map(publicEvent) };
+      });
+    },
+    async publicWebsiteEvent(hostname: string, eventId: string) {
+      return database.run({ readOnly: true }, async (sql) =>
+        publicEvent(
+          onePublic(
+            (await repository.publicWebsiteEvent(sql, hostname, eventId)).rows,
+          ),
+        ),
+      );
+    },
     async publicWebsiteOfferings(hostname: string) {
       return database.run({ readOnly: true }, async (sql) => {
         onePublic((await repository.publicWebsiteExists(sql, hostname)).rows);
@@ -1745,5 +1762,19 @@ export function createLaunchService(
         },
       );
     },
+  };
+}
+
+function publicEvent(row: repository.PublicEventRow) {
+  return {
+    id: row.event_id,
+    title: row.title,
+    description: row.description,
+    purpose: row.purpose,
+    state: row.event_state,
+    startsAt: row.starts_at.toISOString(),
+    endsAt: row.ends_at.toISOString(),
+    timezone: row.timezone,
+    siteName: row.site_name,
   };
 }

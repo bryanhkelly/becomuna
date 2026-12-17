@@ -10,6 +10,11 @@ import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
+import {
+  calendarFileName,
+  calendarOccurrence,
+  downloadCalendar,
+} from '../lib/calendar-download.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   eventPurposeLabel,
@@ -141,6 +146,19 @@ export function OrganizationEventPage() {
           }}
         >
           Publish
+        </Button>
+      ) : null}
+      {event && open && event.publicationState === 'published' ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            downloadCalendar(calendarFileName(event.title), [
+              calendarOccurrence(event),
+            ])
+          }
+        >
+          Add to calendar
         </Button>
       ) : null}
       {event && open ? (

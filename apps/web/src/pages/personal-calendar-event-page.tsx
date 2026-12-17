@@ -18,6 +18,11 @@ import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
+import {
+  calendarFileName,
+  calendarOccurrence,
+  downloadCalendar,
+} from '../lib/calendar-download.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import {
   localDateTimeInput,
@@ -156,6 +161,21 @@ export function PersonalCalendarEventPage() {
                   },
                 ]}
               />
+              {open ? (
+                <div className="action-row">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      downloadCalendar(calendarFileName(event.title), [
+                        calendarOccurrence(event),
+                      ])
+                    }
+                  >
+                    Add to calendar
+                  </Button>
+                </div>
+              ) : null}
               {canReply ? (
                 <div className="action-row" role="group" aria-label="Reply">
                   {responses.map(([value, label]) => (

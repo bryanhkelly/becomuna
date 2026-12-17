@@ -25,6 +25,11 @@ export const GoLinkPage = lazy(() =>
     default: module.GoLinkPage,
   })),
 );
+export const PublicEventPage = lazy(() =>
+  import('./pages/public-event-page.js').then((module) => ({
+    default: module.PublicEventPage,
+  })),
+);
 export const PublicWebsitePage = lazy(() =>
   import('./pages/public-website-page.js').then((module) => ({
     default: module.PublicWebsitePage,

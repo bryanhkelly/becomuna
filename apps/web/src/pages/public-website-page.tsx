@@ -1,5 +1,6 @@
 import { createBecomunaClient } from '@becomuna/sdk';
 import {
+  AgendaList,
   Button,
   EmptyState,
   PageFrame,
@@ -8,13 +9,14 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
 import { unwrap } from '../lib/api.js';
 import { webConfiguration } from '../lib/config.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDate } from '../lib/format.js';
 import { formatPrice } from '../lib/learner-purchase.js';
+import { organizationEventEntry } from '../lib/organization-events.js';
 import {
   normalizePublicHostname,
   publicOfferingDestination,
@@ -61,11 +63,64 @@ function PublicWebsite({ hostname }: { hostname: string }) {
         {!website.loading && !website.error && website.data ? (
           <>
             <WebsiteContent {...website.data} />
+            <PublicEvents client={client} hostname={hostname} />
             <PublicOfferings client={client} hostname={hostname} />
           </>
         ) : null}
       </QueryState>
     </PageFrame>
+  );
+}
+
+/** Upcoming public events of the website's operations, each linking to a
+ * public event page with an "Add to calendar" download. */
+function PublicEvents({
+  client,
+  hostname,
+}: {
+  client: ReturnType<typeof createBecomunaClient>;
+  hostname: string;
+}) {
+  const navigate = useNavigate();
+  const events = useSdkQuery(
+    `public-website-events:${hostname}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/public/websites/{hostname}/events', {
+          params: { path: { hostname } },
+          signal,
+          cache: 'no-store',
+        }),
+      ),
+  );
+  const items = events.data?.items ?? [];
+  if (!events.loading && !events.error && items.length === 0) return null;
+  const base = `/public/websites/${encodeURIComponent(hostname)}/events/`;
+  return (
+    <Panel title="Upcoming events">
+      <QueryState
+        loading={events.loading ? 'Loading events.' : undefined}
+        error={events.error ? 'Events are unavailable.' : undefined}
+        onRetry={() => void events.refetch()}
+      >
+        <AgendaList
+          entries={items.map((event) => ({
+            ...organizationEventEntry({
+              ...event,
+              visibility: 'public',
+              publicationState: 'published',
+            }),
+            description: event.siteName ?? '',
+            recordHref: base + encodeURIComponent(event.id),
+          }))}
+          showDate
+          headingLevel="h3"
+          onEntryOpen={(entry) => {
+            if (entry.recordHref) void navigate(entry.recordHref);
+          }}
+        />
+      </QueryState>
+    </Panel>
   );
 }
 

@@ -38,7 +38,7 @@ Event registration, waitlists and attendance are out of scope. Class registratio
    - Replace the local `CalendarAgenda` with Brentwood month, week and agenda views on both calendars.
    - Add an organization events directory, the event editor, `EventProfilePage` and a public event page.
    - Wire an "Add to calendar" ICS download through the existing SDK export.
-   - Done on main: My Calendar month view and agenda, the workspace calendar agenda, the Events directory with draft creation, and the event page on `EventProfilePage` with publish, edit, reschedule and cancel. Remaining: the week view, room choice in the event editor, a public event page, the ICS download and SDK reconciliation families.
+   - Done on main: My Calendar month view and agenda, the workspace calendar agenda, the Events directory with draft creation, and the event page on `EventProfilePage` with publish, edit, reschedule and cancel. Also done: migration `0114-public-organization-events` with `listPublicWebsiteEvents` and `getPublicWebsiteEvent`, an "Upcoming events" panel and a public event page on published websites, and "Add to calendar" downloads through the SDK `exportCalendar` on public events, organizer event pages, appointments and My Calendar months. Remaining: the week view, room choice in the event editor and SDK reconciliation families.
    - Register calendar, event, conference and room families in Brentwood SDK reconciliation.
 6. **Notifications.** Through the existing communications module, send reminders and reschedule or cancellation notices for events, appointments and class sessions. Respect communication preferences. Do not add a separate notification path.
 

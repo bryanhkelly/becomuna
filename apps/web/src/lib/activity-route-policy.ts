@@ -442,6 +442,10 @@ export const activityRoutePolicies = {
     policy: 'public',
     pageId: 'public.website',
   },
+  '/public/websites/:hostname/events/:eventId': {
+    policy: 'public',
+    pageId: 'public.website.event',
+  },
   '/classroom/display/:runId': {
     policy: 'system',
     pageId: 'system.surface',

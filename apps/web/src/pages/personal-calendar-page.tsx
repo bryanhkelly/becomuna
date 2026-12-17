@@ -15,6 +15,10 @@ import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import {
+  calendarOccurrence,
+  downloadCalendar,
+} from '../lib/calendar-download.js';
 import { calendarSources } from '../lib/calendar-sources.js';
 import {
   accountCalendarOmission,
@@ -111,6 +115,23 @@ function PersonalCalendarAgenda() {
           onClick={() => void calendar.refetch()}
         >
           Refresh
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!calendar.data || calendar.data.items.length === 0}
+          onClick={() => {
+            const seen = new Set<string>();
+            downloadCalendar(
+              `my-calendar-${range.startsAt.slice(0, 7)}.ics`,
+              orderPersonalCalendar(calendar.data?.items ?? [])
+                .filter((item) => !seen.has(item.id) && seen.add(item.id))
+                .slice(0, 500)
+                .map(calendarOccurrence),
+            );
+          }}
+        >
+          Download month (.ics)
         </Button>
       </Inline>
       <Field label="Activity type">

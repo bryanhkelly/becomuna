@@ -24,6 +24,8 @@ A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-
 
 `0113-classroom-adult-departure` (WS-CLASSROOM-CONNECT, function-only; [log](../../development/log/2026-12/2026-12-17-classroom-connect-adult-departure.md)) is in the manifest after `0104-personal-calendar-changes` by owner direction to integrate on main, after the reserved ids through `0112`. It is not applied to primary. `0108-product-activity` registered next, after `0113`, by owner direction to mount the personal activity collector; its wrapper guards on the `0113` ledger row. It is not applied to primary.
 
+`0114-public-organization-events` (WS-CALENDAR, function-only; [log](../../development/log/2026-12/2026-12-17-calendar-download-and-public-events.md)) registered next by owner direction; its wrapper guards on the `0108-product-activity` ledger row. It is not applied to primary. The next free id is `0115`.
+
 ### Pending allocation (not in manifest until forward SQL is integrated)
 
 | Id     | Reserved for                                                                                               | Owner                                                                                | Record                                                                                                                                                     |
