@@ -7,7 +7,6 @@ export function CompletionPage() {
   const { context, configured, client: api } = useApiContext();
   return (
     <WorkspaceShell
-      eyebrow="APP-02 / Completion policy"
       title="Completion and academic distinction"
       subtitle="Participation, a released grade, completion, and awarded credit are different facts."
       width="wide"

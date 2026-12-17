@@ -79,7 +79,6 @@ const packages = [
 export function OverviewPage() {
   return (
     <WorkspaceShell
-      eyebrow="APP-02"
       title="Programs, curriculum, Classes, and enrollment"
       subtitle="A shared operational workspace over canonical generated SDK contracts."
       width="wide"

@@ -67,7 +67,6 @@ function DeploymentWorkspace() {
 
   return (
     <WorkspaceShell
-      eyebrow="APP-02 / Deployment"
       title="Institutional deployments"
       subtitle="Local operating authority is a separate fact from publication, qualification, entitlement, or site discovery."
       width="wide"

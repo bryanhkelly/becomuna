@@ -8,6 +8,7 @@ Source reviewed: main `5df2701774c04beea8a76dc95159982e4c2dc4e9`. The product ow
 - Every work record's `pullRequests` list is cleared. All 34 referenced PRs, and deferred #99, are closed; none were open. Closed history stays in Git and this entry.
 - Every active and queued note is restated against verified facts: what is on main and primary, what remains, and what must not be rebuilt. Stale "primary pending" and "awaits 0071/0072" claims are removed. Owners and specifications are unchanged.
 - Corrected undated stale primary claims in the Classroom Connect, Session Activity and Calendar work records, and added ledger evidence to the primary migration sequence.
+- Removed the `WorkspaceShell` `eyebrow` from seven pages (overview, enrollments, curriculum, classes, completion, catalog, deployments). It showed internal phase codes such as "APP-02 / Catalog". Brentwood's header boundary check forbids that prop, and Brentwood main drops it from `WorkspaceShell`. The prop is optional, so this works with the current pinned archive and prepares the next promotion.
 - Recorded the one piece of closed-PR work not yet on main: the Launch Studio template install route, service and integration tests from #174 (see Remaining work).
 
 ## Verification
@@ -30,6 +31,7 @@ Source reviewed: main `5df2701774c04beea8a76dc95159982e4c2dc4e9`. The product ow
 - Recover the #174 install route, service and tests onto main with a successor migration after 0106 (never edit frozen 0076). Preserve `cursor/launch-studio-m2-m3-completion-a00f` until then.
 - No source record was found for the application of `0098`–`0106` to primary; the ledger matches, but catalog and privilege readback for that application are not recorded here.
 - Brentwood CI is red (architecture violations and bundle budgets); Website Templates CI and open PR, and SHCU integration and deployment smoke tests, are not verified here. The cross-repository release checkpoint needs those heads.
+- Becomuna still passes `eyebrow` to `PageHeader` on about ten screens. Brentwood still accepts it there, but the same rule disfavors it.
 - Ledger and CI evidence are not feature acceptance; each workstream's acceptance remains as stated in its record.
 
 ## References

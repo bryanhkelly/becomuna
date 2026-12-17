@@ -48,7 +48,6 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
 
   return (
     <WorkspaceShell
-      eyebrow="APP-02 / Enrollment operations"
       title="Admissions, capacity, and participation"
       subtitle="Application, approval, consent, reservation, enrollment, and active participation remain distinct lifecycle facts."
       width="wide"
