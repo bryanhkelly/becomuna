@@ -8,6 +8,7 @@ import {
   applyPaymentEvent,
   minorUnits,
   providerAccountLabel,
+  reconcileProviderPayments,
   recoverPaidFulfillment,
   type ProviderDisputeRecord,
   type ProviderPaymentRecord,
@@ -60,6 +61,8 @@ function repository(overrides: Partial<ProviderPaymentRepository> = {}) {
     refundTerms: () => Promise.resolve(undefined),
     recordRefund: () => Promise.reject(new Error('unused')),
     recordDispute: () => Promise.reject(new Error('unused')),
+    recordedPayments: () => Promise.resolve(new Set<string>()),
+    health: () => Promise.resolve([]),
     ...overrides,
   };
   return { value, recorded, fulfilled };
@@ -84,6 +87,7 @@ function provider(state: 'succeeded' | 'pending' = 'succeeded') {
     readRefund: () => Promise.reject(new Error('unused')),
     createRefund: () => Promise.reject(new Error('unused')),
     readDispute: () => Promise.reject(new Error('unused')),
+    listSucceededPayments: () => Promise.resolve([]),
   };
   return { value, reads };
 }
@@ -334,4 +338,63 @@ void test('dispute event records the provider readback and never fulfills', asyn
     ),
     'conflict',
   );
+});
+
+void test('reconciliation records missed payments once and reports conditions', async () => {
+  const repo = repository({
+    recordedPayments: (references) =>
+      Promise.resolve(new Set(references.filter((r) => r === 'pi_known'))),
+    health: () =>
+      Promise.resolve([
+        { signal: 'unallocated_payment', count: 1, oldestAt: null },
+      ]),
+  });
+  const pay = provider();
+  pay.value.listSucceededPayments = () =>
+    Promise.resolve([
+      { reference: 'pi_known', orderId },
+      { reference: 'pi_missed', orderId },
+    ]);
+  const report = await reconcileProviderPayments(
+    { repository: repo.value, provider: pay.value, account: 'platform:test' },
+    { sinceSeconds: 0 },
+  );
+  assert.equal(report.checked, 2);
+  assert.deepEqual(report.recovered, ['pi_missed']);
+  assert.deepEqual(report.unresolved, []);
+  assert.equal(repo.recorded.length, 1);
+  assert.equal(repo.recorded[0]?.eventId, 'reconcile_pi_missed');
+  assert.equal(repo.recorded[0]?.paymentReference, 'pi_missed');
+  assert.deepEqual(repo.fulfilled, [orderId]);
+  assert.equal(report.alert, true);
+
+  const quiet = await reconcileProviderPayments(
+    {
+      repository: repository({
+        recordedPayments: () => Promise.resolve(new Set(['pi_known'])),
+      }).value,
+      provider: {
+        ...pay.value,
+        listSucceededPayments: () =>
+          Promise.resolve([{ reference: 'pi_known', orderId }]),
+      },
+      account: 'platform:test',
+    },
+    { sinceSeconds: 0 },
+  );
+  assert.equal(quiet.alert, false);
+
+  const refused = await reconcileProviderPayments(
+    {
+      repository: repository({ terms: () => Promise.resolve(undefined) }).value,
+      provider: pay.value,
+      account: 'platform:test',
+    },
+    { sinceSeconds: 0 },
+  );
+  assert.deepEqual(refused.unresolved, [
+    { reference: 'pi_known', outcome: 'unmatched' },
+    { reference: 'pi_missed', outcome: 'unmatched' },
+  ]);
+  assert.equal(refused.alert, true);
 });

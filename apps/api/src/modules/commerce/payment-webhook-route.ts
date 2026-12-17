@@ -59,7 +59,10 @@ export function loadPaymentWebhookTarget(
       ...(connectedAccount ? { connectedAccount } : {}),
     },
     context: {
-      repository: createProviderPaymentRepository(database),
+      repository: createProviderPaymentRepository(database, {
+        provider: provider.name,
+        account: providerAccountLabel(liveMode, connectedAccount),
+      }),
       provider,
       account: providerAccountLabel(liveMode, connectedAccount),
     },

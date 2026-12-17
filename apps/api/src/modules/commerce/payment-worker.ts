@@ -1,4 +1,5 @@
 import type { Database, DatabaseTarget } from '../../foundation/database.js';
+import { createHash } from 'node:crypto';
 import { deterministicId } from '../../foundation/identity.js';
 import { uuidPattern } from '../../foundation/http.js';
 import {
@@ -93,6 +94,12 @@ export interface ProviderDisputeRecord {
   evidenceDueBy: string | null;
 }
 
+export interface PaymentHealthSignal {
+  signal: string;
+  count: number;
+  oldestAt: string | null;
+}
+
 export interface ProviderPaymentRepository {
   terms(orderId: string): Promise<ProviderPurchaseTerms | undefined>;
   record(input: ProviderPaymentRecord): Promise<RecordedProviderPayment>;
@@ -103,14 +110,46 @@ export interface ProviderPaymentRepository {
   recordDispute(
     input: ProviderDisputeRecord,
   ): Promise<{ disputeId: string; state: string; replayed: boolean }>;
+  recordedPayments(references: string[]): Promise<Set<string>>;
+  health(): Promise<PaymentHealthSignal[]>;
   fulfill(orderId: string): Promise<{ fulfillmentId: string; state: string }>;
   listUnfulfilled(limit: number): Promise<string[]>;
 }
 
 export function createProviderPaymentRepository(
   database: Database,
+  scope: { provider: string; account: string },
 ): ProviderPaymentRepository {
   return {
+    recordedPayments(references) {
+      if (references.length === 0) return Promise.resolve(new Set());
+      return database.run({ readOnly: true }, async (sql) => {
+        const result = await sql.query<{ payment_reference: string }>(
+          `SELECT payment_reference
+           FROM becomuna_auth.provider_recorded_payments($1,$2,$3::text[])`,
+          [scope.provider, scope.account, references.slice(0, 500)],
+        );
+        return new Set(result.rows.map((row) => row.payment_reference));
+      });
+    },
+    health() {
+      return database.run({ readOnly: true }, async (sql) => {
+        const result = await sql.query<{
+          signal: string;
+          item_count: string;
+          oldest_at: Date | null;
+        }>(
+          `SELECT signal, item_count::text, oldest_at
+           FROM becomuna_auth.provider_payment_health($1,$2)`,
+          [scope.provider, scope.account],
+        );
+        return result.rows.map((row) => ({
+          signal: row.signal,
+          count: Number(row.item_count),
+          oldestAt: row.oldest_at ? row.oldest_at.toISOString() : null,
+        }));
+      });
+    },
     terms(orderId) {
       return database.run({ readOnly: true }, async (sql) => {
         const result = await sql.query<{
@@ -321,6 +360,24 @@ export function createProviderPaymentRepository(
   };
 }
 
+/** Provider account scope of the payment worker, from the same configuration
+ * as the webhook endpoint. */
+export function paymentWorkerScope(environment: NodeJS.ProcessEnv): {
+  provider: string;
+  account: string;
+} {
+  const apiKey = environment['STRIPE_API_KEY'] ?? '';
+  if (!/^(sk|rk)_(test|live)_/.test(apiKey))
+    throw new Error('Payment provider configuration is incomplete');
+  return {
+    provider: 'stripe',
+    account: providerAccountLabel(
+      apiKey.split('_')[1] === 'live',
+      environment['STRIPE_CONNECTED_ACCOUNT'] || undefined,
+    ),
+  };
+}
+
 /** Exact decimal to provider minor units; refuses any loss of precision. */
 export function minorUnits(amount: string, digits: number): number {
   const match = /^(\d+)(?:\.(\d+))?$/.exec(amount);
@@ -521,4 +578,71 @@ export async function recoverPaidFulfillment(
     }
   }
   return { fulfilled, failed };
+}
+
+export interface ReconciliationReport {
+  checked: number;
+  /** Provider payments that were missing from the ledger and are now recorded. */
+  recovered: string[];
+  /** Provider payments still missing or refused; each needs a person. */
+  unresolved: { reference: string; outcome: string }[];
+  fulfillment: { fulfilled: string[]; failed: string[] };
+  signals: PaymentHealthSignal[];
+  alert: boolean;
+}
+
+/** Compare recent provider payments with the ledger. A payment whose webhook
+ * was lost is applied through the same readback path as the webhook, with a
+ * reconciliation event identity. Then retry fulfillment and report conditions
+ * that need finance. Safe to repeat. */
+export async function reconcileProviderPayments(
+  context: PaymentEventContext,
+  options: { sinceSeconds: number; limit?: number },
+): Promise<ReconciliationReport> {
+  const payments = await context.provider.listSucceededPayments(
+    options.sinceSeconds,
+    options.limit ?? 500,
+  );
+  const recorded = await context.repository.recordedPayments(
+    payments.map((payment) => payment.reference),
+  );
+  const recovered: string[] = [];
+  const unresolved: { reference: string; outcome: string }[] = [];
+  for (const payment of payments) {
+    if (recorded.has(payment.reference)) continue;
+    const eventId = 'reconcile_' + payment.reference;
+    try {
+      const outcome = await applyPaymentEvent(context, {
+        provider: context.provider.name,
+        eventId,
+        reference: payment.reference,
+        kind: 'payment_intent.succeeded',
+        liveMode: context.account.endsWith(':live'),
+        occurredAt: new Date().toISOString(),
+        replayKey: createHash('sha256').update(eventId).digest('hex'),
+        signalHash: createHash('sha256')
+          .update(JSON.stringify(['reconcile', payment.reference]))
+          .digest('hex'),
+        orderId: payment.orderId,
+      });
+      if (outcome === 'recorded' || outcome === 'replayed')
+        recovered.push(payment.reference);
+      else unresolved.push({ reference: payment.reference, outcome });
+    } catch {
+      unresolved.push({ reference: payment.reference, outcome: 'error' });
+    }
+  }
+  const fulfillment = await recoverPaidFulfillment(context.repository, 100);
+  const signals = await context.repository.health();
+  return {
+    checked: payments.length,
+    recovered,
+    unresolved,
+    fulfillment,
+    signals,
+    alert:
+      unresolved.length > 0 ||
+      fulfillment.failed.length > 0 ||
+      signals.length > 0,
+  };
 }

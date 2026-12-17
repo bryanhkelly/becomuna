@@ -1080,6 +1080,7 @@ export function createCommerceService(
             currency: row.currency,
             validTo: instant(row.valid_to),
           })),
+          policies: paymentProvider?.policies ?? null,
         };
       });
     },

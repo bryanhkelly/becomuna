@@ -120,6 +120,15 @@ future multi-tenant merchant resolution must bind the authorized seller,
 provider account, environment and ledger evidence before selecting the adapter.
 No payment endpoint or callback route is activated by configuration alone.
 
+Optional checkout settings:
+
+- `PAYMENT_TERMS_URL`, `PAYMENT_REFUND_POLICY_URL` and `PAYMENT_SUPPORT_URL` (https, owner-authored policies) are returned with deployment prices so the purchase panel links them before payment. The refund and support links also appear in the Stripe Checkout submit message, beside the merchant-of-record notice.
+- `STRIPE_AUTOMATIC_TAX=inclusive` enables Stripe Tax with tax-inclusive prices, so the checkout total stays equal to the invoice. It needs Stripe Tax registrations on the account.
+- `STRIPE_REQUIRE_TERMS=1` requires acceptance of the terms of service URL set in the Stripe dashboard.
+- Any other value fails startup.
+
+The payment worker runs `payments:reconcile` on a schedule. It uses `PAYMENT_RECONCILIATION_HOURS` (default 72) and an optional https `PAYMENT_ALERT_WEBHOOK_URL`.
+
 ## Domains (not activated)
 
 `DOMAIN_PROVIDER=cloudflare`, `CLOUDFLARE_DOMAIN_API_TOKEN` and

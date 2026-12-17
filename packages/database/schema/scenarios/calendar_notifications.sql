@@ -1,4 +1,4 @@
--- Requires migration 0113-calendar-notifications and the core.sql fixtures.
+-- Requires migration 0114-calendar-notifications and the core.sql fixtures.
 -- Reschedules and cancellations notify the audience except the actor and
 -- archive stale notices; reminders are issued once per recipient and start
 -- time; email follows the Schedule preference. Guardian recipients use the

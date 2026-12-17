@@ -17,6 +17,7 @@
     "files:reconcile": "node dist/file-maintenance.js",
     "communications:dispatch": "node dist/communications-dispatch.js",
     "payments:recover": "node dist/payment-fulfillment-recovery.js",
+    "payments:reconcile": "node dist/payment-reconciliation.js",
     "test:pdf": "tsx --test tests/pdf/*.test.ts"
   },
   "dependencies": {

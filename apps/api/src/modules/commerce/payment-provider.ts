@@ -72,8 +72,17 @@ export interface DisputeReceipt {
   evidenceDueBy: string | null;
 }
 
+/** Merchant-of-record policies shown before payment. Owner-supplied https
+ * URLs; Becomuna does not author policy text. */
+export interface CheckoutPolicies {
+  termsUrl: string | null;
+  refundPolicyUrl: string | null;
+  supportUrl: string | null;
+}
+
 export interface PaymentProvider {
   readonly name: string;
+  readonly policies?: CheckoutPolicies;
   createCheckout(input: Readonly<CheckoutRequest>): Promise<CheckoutReceipt>;
   readPayment(
     reference: string,
@@ -85,6 +94,12 @@ export interface PaymentProvider {
   ): Promise<RefundReceipt>;
   createRefund(input: Readonly<RefundRequest>): Promise<RefundReceipt>;
   readDispute(reference: string): Promise<DisputeReceipt>;
+  /** Succeeded Becomuna payments created at or after `sinceSeconds`, newest
+   * first, at most `limit`. Each is read back again before any effect. */
+  listSucceededPayments(
+    sinceSeconds: number,
+    limit: number,
+  ): Promise<{ reference: string; orderId: string }[]>;
 }
 
 export class PaymentProviderError extends Error {

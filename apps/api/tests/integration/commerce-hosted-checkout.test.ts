@@ -14,6 +14,7 @@ import type { IdentityVerifier } from '../../src/foundation/identity.js';
 import type { PaymentWebhookTarget } from '../../src/modules/commerce/payment-webhook-route.js';
 import {
   createProviderPaymentRepository,
+  reconcileProviderPayments,
   recoverPaidFulfillment,
   type ProviderPaymentRepository,
 } from '../../src/modules/commerce/payment-worker.js';
@@ -169,6 +170,18 @@ function stripeDouble() {
         }),
       );
     }
+    if (url.includes('/payment_intents?')) {
+      return Promise.resolve(
+        Response.json({
+          has_more: false,
+          data: [...intents].map(([id, intent]) => ({
+            id,
+            status: intent.status,
+            metadata: { becomuna_order_id: intent.orderId },
+          })),
+        }),
+      );
+    }
     const reference = url.split('/payment_intents/')[1];
     const intent = reference ? intents.get(reference) : undefined;
     if (!intent || !reference) {
@@ -273,7 +286,10 @@ void test(
       },
       stripe.request,
     );
-    const repository = createProviderPaymentRepository(workerDatabase);
+    const repository = createProviderPaymentRepository(workerDatabase, {
+      provider: 'stripe',
+      account: 'platform:test',
+    });
     let failFulfillment = false;
     const observed: ProviderPaymentRepository = {
       ...repository,
@@ -654,6 +670,105 @@ void test(
            WHERE l.order_id IN ('${orderId}','${recoveryOrder}')`,
         ),
         2,
+      );
+
+      // Reconciliation: every provider payment is recorded; a refused one
+      // (pi_test_checkout_b, amount mismatch) is reported, and an unresolved
+      // dispute is a finance signal.
+      stripe.intents.set('pi_test_checkout_a', {
+        orderId,
+        amount: 12000,
+        status: 'succeeded',
+      });
+      // A paid order whose webhook never arrived.
+      const missedOrder = await purchase('checkout:learner-a-004');
+      assert.equal(
+        (
+          await client.POST('/api/v1/purchases/{orderId}/checkout', {
+            params: { path: { orderId: missedOrder } },
+          })
+        ).response.status,
+        200,
+      );
+      stripe.intents.set('pi_test_checkout_d', {
+        orderId: missedOrder,
+        amount: 12000,
+        status: 'succeeded',
+      });
+      const reconciled = await reconcileProviderPayments(
+        { repository, provider, account: 'platform:test' },
+        { sinceSeconds: 0 },
+      );
+      assert.deepEqual(reconciled.recovered, ['pi_test_checkout_d']);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT state FROM purchase_orders WHERE id='${missedOrder}'`,
+        ).trim(),
+        'completed',
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT external_event_id FROM payment_provider_events e
+           JOIN payments p ON p.id=e.payment_id WHERE p.external_id='pi_test_checkout_d'`,
+        ).trim(),
+        'reconcile_pi_test_checkout_d',
+      );
+      assert.deepEqual(reconciled.unresolved, [
+        { reference: 'pi_test_checkout_b', outcome: 'error' },
+      ]);
+      assert.deepEqual(
+        reconciled.signals.map((signal) => signal.signal),
+        [],
+      );
+      assert.equal(reconciled.alert, true);
+      const again = await reconcileProviderPayments(
+        { repository, provider, account: 'platform:test' },
+        { sinceSeconds: 0 },
+      );
+      assert.deepEqual(again.recovered, []);
+      assert.equal(
+        count(
+          `SELECT count(*) FROM payments WHERE external_id='pi_test_checkout_d'`,
+        ),
+        1,
+      );
+      // Signals come from the ledger: an open dispute needs a response.
+      stripe.disputes.set('du_test_checkout_d', {
+        amount: 5000,
+        currency: 'usd',
+        payment_intent: 'pi_test_checkout_d',
+        reason: 'product_unacceptable',
+        status: 'needs_response',
+        evidence_details: { due_by: Math.floor(Date.now() / 1000) + 86400 },
+      });
+      assert.equal(
+        (
+          await deliver(
+            signedEvent(
+              'evt_test_dispute_d1',
+              'du_test_checkout_d',
+              missedOrder,
+              'charge.dispute.created',
+            ),
+          )
+        ).statusCode,
+        204,
+      );
+      assert.deepEqual(
+        (await repository.health()).map(({ signal, count }) => ({
+          signal,
+          count,
+        })),
+        [{ signal: 'dispute_needs_response', count: 1 }],
+      );
+      assert.match(
+        restricted(
+          runtimeUrl,
+          `SET ROLE becomuna_app; SELECT * FROM becomuna_auth.provider_payment_health('stripe','platform:test')`,
+        ),
+        /permission denied/,
       );
 
       // Restricted roles: the application cannot record payments, and the

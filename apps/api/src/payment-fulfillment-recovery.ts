@@ -1,6 +1,7 @@
 import { createDatabase } from './foundation/database.js';
 import {
   createProviderPaymentRepository,
+  paymentWorkerScope,
   paymentWorkerTarget,
   recoverPaidFulfillment,
 } from './modules/commerce/payment-worker.js';
@@ -15,7 +16,10 @@ async function run() {
   const database = createDatabase(paymentWorkerTarget(process.env));
   try {
     const result = await recoverPaidFulfillment(
-      createProviderPaymentRepository(database),
+      createProviderPaymentRepository(
+        database,
+        paymentWorkerScope(process.env),
+      ),
       limit,
     );
     process.stdout.write(

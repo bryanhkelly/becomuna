@@ -3,6 +3,7 @@ import { uuidPattern } from '../../foundation/http.js';
 import { stripeConnectedAccountPattern } from './stripe-account.js';
 import {
   PaymentProviderError,
+  type CheckoutPolicies,
   type CheckoutRequest,
   type DisputeState,
   type PaymentProvider,
@@ -92,6 +93,21 @@ const disputeSchema = z.object({
     .optional(),
 });
 
+const paymentListSchema = z.object({
+  has_more: z.boolean(),
+  data: z.array(
+    z.object({
+      id,
+      status: z.string(),
+      metadata: z
+        .object({ becomuna_order_id: z.string().optional() })
+        .passthrough()
+        .nullable()
+        .optional(),
+    }),
+  ),
+});
+
 function httpsUrl(value: string): URL {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password) {
@@ -155,6 +171,14 @@ export function createStripeProvider(
     successUrl: string;
     cancelUrl: string;
     connectedAccount?: string;
+    /** Inclusive Stripe Tax: tax is calculated within the listed price, so
+     * the checkout total stays equal to the invoice. Requires Stripe Tax
+     * registrations on the account. */
+    automaticTax?: boolean;
+    /** Require acceptance of the terms of service set in the Stripe
+     * dashboard. */
+    requireTerms?: boolean;
+    policies?: Partial<CheckoutPolicies>;
   },
   request: typeof fetch = fetch,
   clock: () => number = Date.now,
@@ -170,6 +194,22 @@ export function createStripeProvider(
   const liveMode = apiKey.split('_')[1] === 'live';
   const successUrl = httpsUrl(config.successUrl).href;
   const cancelUrl = httpsUrl(config.cancelUrl).href;
+  const policy = (value: string | null | undefined) =>
+    value ? httpsUrl(value).href : null;
+  const policies: CheckoutPolicies = {
+    termsUrl: policy(config.policies?.termsUrl),
+    refundPolicyUrl: policy(config.policies?.refundPolicyUrl),
+    supportUrl: policy(config.policies?.supportUrl),
+  };
+  const submitMessage = [
+    'Becomuna is the merchant of record for this purchase.',
+    policies.refundPolicyUrl
+      ? `Refunds: [refund policy](${policies.refundPolicyUrl}).`
+      : '',
+    policies.supportUrl ? `Help: [support](${policies.supportUrl}).` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   async function call(
     path: string,
@@ -244,6 +284,7 @@ export function createStripeProvider(
 
   return {
     name: 'stripe',
+    policies,
     async createCheckout(input: Readonly<CheckoutRequest>) {
       if (
         !uuidPattern.test(input.orderId) ||
@@ -284,7 +325,15 @@ export function createStripeProvider(
         'line_items[0][price_data][unit_amount]': String(input.amountMinor),
         'line_items[0][price_data][product_data][name]': input.description,
         'line_items[0][quantity]': '1',
+        'custom_text[submit][message]': submitMessage,
       });
+      if (config.automaticTax) {
+        form.set('automatic_tax[enabled]', 'true');
+        form.set('line_items[0][price_data][tax_behavior]', 'inclusive');
+      }
+      if (config.requireTerms) {
+        form.set('consent_collection[terms_of_service]', 'required');
+      }
       const result = checkoutSchema.safeParse(
         await call('checkout/sessions', form, key),
       );
@@ -402,6 +451,45 @@ export function createStripeProvider(
             ? new Date(dueBy * 1000).toISOString()
             : null,
       };
+    },
+    async listSucceededPayments(sinceSeconds, limit) {
+      if (
+        !Number.isSafeInteger(sinceSeconds) ||
+        sinceSeconds < 0 ||
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > 1000
+      )
+        throw new PaymentProviderError('invalid');
+      const found: { reference: string; orderId: string }[] = [];
+      let after: string | undefined;
+      for (let page = 0; page < 10 && found.length < limit; page += 1) {
+        const query = new URLSearchParams({
+          limit: '100',
+          'created[gte]': String(sinceSeconds),
+          ...(after ? { starting_after: after } : {}),
+        });
+        const result = paymentListSchema.safeParse(
+          await call('payment_intents?' + query.toString()),
+        );
+        if (!result.success) throw new PaymentProviderError('unconfirmed');
+        for (const intent of result.data.data) {
+          const orderId = intent.metadata?.becomuna_order_id;
+          if (
+            intent.status === 'succeeded' &&
+            /^pi_[A-Za-z0-9_]+$/.test(intent.id) &&
+            typeof orderId === 'string' &&
+            uuidPattern.test(orderId)
+          )
+            found.push({
+              reference: intent.id,
+              orderId: orderId.toLowerCase(),
+            });
+        }
+        after = result.data.data.at(-1)?.id;
+        if (!result.data.has_more || !after) break;
+      }
+      return found.slice(0, limit);
     },
   };
 }

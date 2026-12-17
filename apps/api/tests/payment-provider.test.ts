@@ -584,3 +584,116 @@ void test('dispute webhooks carry dispute references only', () => {
   assert.equal(read('payment_intent.succeeded', 'du_example'), undefined);
   assert.equal(read('refund.created', 'pi_example'), undefined);
 });
+
+void test('succeeded payment listing pages and keeps only Becomuna payments', async () => {
+  const pages = [
+    {
+      has_more: true,
+      data: [
+        {
+          id: 'pi_a',
+          status: 'succeeded',
+          metadata: { becomuna_order_id: orderId },
+        },
+        {
+          id: 'pi_b',
+          status: 'requires_payment_method',
+          metadata: { becomuna_order_id: orderId },
+        },
+        { id: 'pi_c', status: 'succeeded', metadata: {} },
+      ],
+    },
+    {
+      has_more: false,
+      data: [
+        {
+          id: 'pi_d',
+          status: 'succeeded',
+          metadata: { becomuna_order_id: refundId },
+        },
+      ],
+    },
+  ];
+  const urls: string[] = [];
+  const provider = createStripeProvider(config, (url) => {
+    urls.push(href(url));
+    return Promise.resolve(Response.json(pages.shift()));
+  });
+  assert.deepEqual(await provider.listSucceededPayments(1800000000, 50), [
+    { reference: 'pi_a', orderId },
+    { reference: 'pi_d', orderId: refundId },
+  ]);
+  assert.match(
+    urls[0] ?? '',
+    /payment_intents\?limit=100&created%5Bgte%5D=1800000000$/,
+  );
+  assert.match(urls[1] ?? '', /starting_after=pi_c$/);
+  await assert.rejects(provider.listSucceededPayments(-1, 10), {
+    code: 'invalid',
+  });
+});
+
+void test('checkout policies, inclusive tax and terms consent are opt-in', async () => {
+  const forms: URLSearchParams[] = [];
+  const request: typeof fetch = (url, init) => {
+    if (href(url).includes('/checkout/sessions?'))
+      return Promise.resolve(Response.json({ data: [] }));
+    forms.push(init?.body as URLSearchParams);
+    return Promise.resolve(Response.json(receipt));
+  };
+  const plain = createStripeProvider(config, request, clock);
+  await plain.createCheckout(checkout);
+  assert.equal(forms[0]?.get('automatic_tax[enabled]'), null);
+  assert.equal(forms[0]?.get('consent_collection[terms_of_service]'), null);
+  assert.equal(
+    forms[0]?.get('custom_text[submit][message]'),
+    'Becomuna is the merchant of record for this purchase.',
+  );
+  assert.deepEqual(plain.policies, {
+    termsUrl: null,
+    refundPolicyUrl: null,
+    supportUrl: null,
+  });
+
+  const full = createStripeProvider(
+    {
+      ...config,
+      automaticTax: true,
+      requireTerms: true,
+      policies: {
+        refundPolicyUrl: 'https://becomuna.example.test/refunds',
+        supportUrl: 'https://becomuna.example.test/help',
+      },
+    },
+    request,
+    clock,
+  );
+  await full.createCheckout(checkout);
+  assert.equal(forms[1]?.get('automatic_tax[enabled]'), 'true');
+  assert.equal(
+    forms[1]?.get('line_items[0][price_data][tax_behavior]'),
+    'inclusive',
+  );
+  assert.equal(
+    forms[1]?.get('consent_collection[terms_of_service]'),
+    'required',
+  );
+  assert.match(
+    forms[1]?.get('custom_text[submit][message]') ?? '',
+    /\[refund policy\]\(https:\/\/becomuna\.example\.test\/refunds\)/,
+  );
+  assert.throws(() =>
+    createStripeProvider({
+      ...config,
+      policies: { termsUrl: 'http://x.test' },
+    }),
+  );
+  assert.throws(() =>
+    loadPaymentProvider({
+      STRIPE_API_KEY: config.apiKey,
+      STRIPE_SUCCESS_URL: config.successUrl,
+      STRIPE_CANCEL_URL: config.cancelUrl,
+      STRIPE_AUTOMATIC_TAX: 'exclusive',
+    }),
+  );
+});
