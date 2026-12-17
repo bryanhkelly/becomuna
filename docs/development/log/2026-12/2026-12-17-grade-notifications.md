@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-WS-COMMUNICATIONS milestone 4, on `claude/friendly-galileo-xkw9wn` (PR [#245](https://github.com/bryanhkelly/becomuna/pull/245)). Like the other producers, this is candidate SQL in reserved migration `0098-notification-feed`, which waits for LiveKit `0097`.
+WS-COMMUNICATIONS milestone 4, on `claude/friendly-galileo-xkw9wn` (PR [#245](https://github.com/bryanhkelly/becomuna/pull/245)). Like the other producers, this is candidate SQL in reserved migration `0099-notification-feed`, which waits for LiveKit `0098`. The reservation was `0098` until main registered `0097-session-plan-facilitators` the same day and moved LiveKit to `0098`; this branch merged that main and renumbered the notification reservation and every forward-looking reference to `0099`. Earlier log entries keep the number they were written with.
 
 - `packages/database/schema/candidates/notification-producers.sql`:
   - `notify_grade_release` is an `AFTER INSERT OR UPDATE OF released_at` trigger on `evaluation_revisions`. It fires once, when a finalized revision first gets `released_at`. This is the moment the learner and family gradebook reads (`my_gradebook`, `authorized_class_gradebook`) first show it, so drafts and unreleased finalized revisions notify nobody.
@@ -27,10 +27,10 @@ WS-COMMUNICATIONS milestone 4, on `claude/friendly-galileo-xkw9wn` (PR [#245](ht
 ## Remaining work
 
 - Revisions a correction voids, and grade releases to learners whose enrollment has ended, use the same rule as the reads and have no special handling.
-- Execute on a disposable PostgreSQL 18 database with the other candidates before registering 0098. Cases to cover: first release, correction archive, feedback only and replay; a guardian with `gradebook` authority reads and is notified; a guardian without it, a revoked authority, or a guardian role outside the operation is denied and not notified.
+- Execute on a disposable PostgreSQL 18 database with the other candidates before registering 0099. Cases to cover: first release, correction archive, feedback only and replay; a guardian with `gradebook` authority reads and is notified; a guardian without it, a revoked authority, or a guardian role outside the operation is denied and not notified.
 
 ## References
 
 - [WS-COMMUNICATIONS](../../work/COMMUNICATIONS.md)
-- [0098 allocation](../../../../packages/database/schema/closure/notification-feed-migration-allocation.md)
+- [0099 allocation](../../../../packages/database/schema/closure/notification-feed-migration-allocation.md)
 - [Notification producers](2026-12-17-notification-producers.md)

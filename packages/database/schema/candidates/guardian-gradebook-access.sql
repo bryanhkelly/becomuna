@@ -1,4 +1,4 @@
--- Candidate for migration 0098 (WS-COMMUNICATIONS). Not applied anywhere.
+-- Candidate for migration 0099 (WS-COMMUNICATIONS). Not applied anywhere.
 --
 -- Product decision (owner, 2026-12-17): current guardian authority whose
 -- scope includes gradebook is enough for a guardian to read a learner's

@@ -1,7 +1,7 @@
--- Candidate for migration 0098-notification-feed (WS-COMMUNICATIONS).
--- 0097 is reserved for LiveKit realtime persistence (#212); this candidate is
--- registered as 0098 only after 0097 is on main, because the 0098 wrapper must
--- name the frozen 0097 ledger row. Not applied anywhere.
+-- Candidate for migration 0099-notification-feed (WS-COMMUNICATIONS).
+-- 0098 is reserved for LiveKit realtime persistence (#212); this candidate is
+-- registered as 0099 only after 0098 is on main, because the 0099 wrapper must
+-- name the frozen 0098 ledger row. Not applied anywhere.
 --
 -- The personal notification feed reads newest first. The original
 -- my_notifications orders by notification id; producers derive ids from

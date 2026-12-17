@@ -26,6 +26,19 @@ SELECT becomuna_auth.publish_curriculum('00000000-0000-4000-8000-000000001900','
 SELECT becomuna_auth.adopt_curriculum('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001a30','00000000-0000-4000-8000-000000001a51','00000000-0000-4000-8000-000000001a2b','00000000-0000-4000-8000-000000001a2c');
 SELECT becomuna_auth.instruction_sync_session_activity_plan('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001a12');
 DO $$ BEGIN IF (SELECT count(*) FROM becomuna_auth.instruction_read_session_activity_plan('00000000-0000-4000-8000-000000001a12'))<>1 THEN RAISE EXCEPTION 'session plan not synced from adopted curriculum'; END IF; END $$;
+-- 0097: assigned session staff with delivery authority plan the occurrence
+-- without catalog authority; a learner cannot.
+RESET ROLE;
+DELETE FROM role_permissions WHERE id='00000000-0000-4000-8000-000000001a2e';
+SET ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001300',false);
+SELECT becomuna_auth.instruction_sync_session_activity_plan('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001a12');
+SELECT becomuna_auth.instruction_set_session_activity_plan('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001a12',ARRAY['00000000-0000-4000-8000-000000001a54']::uuid[]);
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',false);
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.instruction_sync_session_activity_plan('00000000-0000-4000-8000-000000001702','synthetic-command-0','00000000-0000-4000-8000-000000001a12'); RAISE EXCEPTION 'learner synced a session plan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
+RESET ROLE;
+INSERT INTO role_permissions(id,role_id,permission_id) SELECT '00000000-0000-4000-8000-000000001a2e','00000000-0000-4000-8000-0000000000a5',id FROM permissions WHERE code='write_catalog';
+SET ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',false);
 DO $$ BEGIN BEGIN PERFORM becomuna_auth.open_instructional_session('00000000-0000-4000-8000-000000001702','synthetic-command-0','00000000-0000-4000-8000-000000001a12','00000000-0000-4000-8000-000000001a20'); RAISE EXCEPTION 'learner opened delivery'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
 SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',false);

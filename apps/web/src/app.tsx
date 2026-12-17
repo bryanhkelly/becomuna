@@ -543,6 +543,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
 export function App() {
   const { session, restoring, scopeKey } = useSession();
   const location = useLocation();
+  const [pairedDisplayRunId, setPairedDisplayRunId] = useState<string>();
 
   if (matchPath('/go/:code', location.pathname)) {
     return (
@@ -570,6 +571,19 @@ export function App() {
   const displayPairing =
     displayMatch?.params.runId &&
     classroomDisplayPairing(location.hash, displayMatch.params.runId);
+  // The display page removes the pairing fragment after reading it; keep the
+  // anonymous projector route for the run that arrived with a valid pairing.
+  if (
+    displayPairing &&
+    displayMatch?.params.runId &&
+    displayMatch.params.runId !== pairedDisplayRunId
+  ) {
+    setPairedDisplayRunId(displayMatch.params.runId);
+  }
+  const anonymousDisplay = Boolean(
+    displayMatch &&
+    (displayPairing || displayMatch.params.runId === pairedDisplayRunId),
+  );
 
   if (restoring) {
     return (
@@ -580,7 +594,7 @@ export function App() {
     );
   }
   if (!session) {
-    if (displayMatch && displayPairing) {
+    if (anonymousDisplay) {
       return (
         <Routes>
           <Route

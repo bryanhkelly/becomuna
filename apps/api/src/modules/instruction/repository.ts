@@ -464,7 +464,7 @@ export function sessionActivityPlan(sql: Sql, occurrenceId: string) {
 
 export function syncSessionActivityPlan(
   sql: Sql,
-  scope: CommandScope,
+  scope: Pick<CommandScope, 'sessionId' | 'digest'>,
   occurrenceId: string,
 ) {
   return sql.query<{ id: string }>(
@@ -475,7 +475,7 @@ export function syncSessionActivityPlan(
 
 export function setSessionActivityPlan(
   sql: Sql,
-  scope: CommandScope,
+  scope: Pick<CommandScope, 'sessionId' | 'digest'>,
   occurrenceId: string,
   activityIds: readonly string[],
 ) {
