@@ -3,6 +3,7 @@ import { uuidPattern } from '../../foundation/http.js';
 import { stripeConnectedAccountPattern } from './stripe-account.js';
 import {
   PaymentProviderError,
+  type CheckoutPolicies,
   type CheckoutRequest,
   type DisputeState,
   type PaymentProvider,
@@ -170,6 +171,14 @@ export function createStripeProvider(
     successUrl: string;
     cancelUrl: string;
     connectedAccount?: string;
+    /** Inclusive Stripe Tax: tax is calculated within the listed price, so
+     * the checkout total stays equal to the invoice. Requires Stripe Tax
+     * registrations on the account. */
+    automaticTax?: boolean;
+    /** Require acceptance of the terms of service set in the Stripe
+     * dashboard. */
+    requireTerms?: boolean;
+    policies?: Partial<CheckoutPolicies>;
   },
   request: typeof fetch = fetch,
   clock: () => number = Date.now,
@@ -185,6 +194,22 @@ export function createStripeProvider(
   const liveMode = apiKey.split('_')[1] === 'live';
   const successUrl = httpsUrl(config.successUrl).href;
   const cancelUrl = httpsUrl(config.cancelUrl).href;
+  const policy = (value: string | null | undefined) =>
+    value ? httpsUrl(value).href : null;
+  const policies: CheckoutPolicies = {
+    termsUrl: policy(config.policies?.termsUrl),
+    refundPolicyUrl: policy(config.policies?.refundPolicyUrl),
+    supportUrl: policy(config.policies?.supportUrl),
+  };
+  const submitMessage = [
+    'Becomuna is the merchant of record for this purchase.',
+    policies.refundPolicyUrl
+      ? `Refunds: [refund policy](${policies.refundPolicyUrl}).`
+      : '',
+    policies.supportUrl ? `Help: [support](${policies.supportUrl}).` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   async function call(
     path: string,
@@ -259,6 +284,7 @@ export function createStripeProvider(
 
   return {
     name: 'stripe',
+    policies,
     async createCheckout(input: Readonly<CheckoutRequest>) {
       if (
         !uuidPattern.test(input.orderId) ||
@@ -299,7 +325,15 @@ export function createStripeProvider(
         'line_items[0][price_data][unit_amount]': String(input.amountMinor),
         'line_items[0][price_data][product_data][name]': input.description,
         'line_items[0][quantity]': '1',
+        'custom_text[submit][message]': submitMessage,
       });
+      if (config.automaticTax) {
+        form.set('automatic_tax[enabled]', 'true');
+        form.set('line_items[0][price_data][tax_behavior]', 'inclusive');
+      }
+      if (config.requireTerms) {
+        form.set('consent_collection[terms_of_service]', 'required');
+      }
       const result = checkoutSchema.safeParse(
         await call('checkout/sessions', form, key),
       );

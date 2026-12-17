@@ -39,7 +39,7 @@ export function PurchasePanel({
           signal,
           params: { path: { deploymentId } },
         }),
-      ).items,
+      ),
   );
   const purchase = useSdkMutation<PurchaseOutcome>();
 
@@ -77,7 +77,16 @@ export function PurchasePanel({
       },
     );
 
-  const items = prices.data ?? [];
+  const items = prices.data?.items ?? [];
+  const policies = prices.data?.policies;
+  const policyLinks = [
+    { label: 'Terms', href: policies?.termsUrl },
+    { label: 'Refund policy', href: policies?.refundPolicyUrl },
+    { label: 'Support', href: policies?.supportUrl },
+  ].filter((link): link is { label: string; href: string } =>
+    Boolean(link.href),
+  );
+  const paid = items.some((price) => !isZeroAmount(price.amount));
   const result = purchase.result;
   return (
     <Panel
@@ -138,6 +147,22 @@ export function PurchasePanel({
             </li>
           ))}
         </ul>
+        {paid ? (
+          <p>
+            <small>
+              Becomuna is the merchant of record and collects payment on the
+              publisher&apos;s behalf.
+              {policyLinks.map((link) => (
+                <span key={link.label}>
+                  {' '}
+                  <a href={link.href} target="_blank" rel="noreferrer">
+                    {link.label}
+                  </a>
+                </span>
+              ))}
+            </small>
+          </p>
+        ) : null}
         {!available ? (
           <Notice tone="attention">
             Purchase opens when this opportunity is active.

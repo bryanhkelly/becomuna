@@ -119778,9 +119778,43 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
-                    "items"
+                    "items",
+                    "policies"
                   ],
                   "properties": {
+                    "policies": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Merchant-of-record policies to show before payment; null when online payment is not configured.",
+                      "additionalProperties": false,
+                      "required": [
+                        "termsUrl",
+                        "refundPolicyUrl",
+                        "supportUrl"
+                      ],
+                      "properties": {
+                        "termsUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refundPolicyUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "supportUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
                     "items": {
                       "type": "array",
                       "items": {

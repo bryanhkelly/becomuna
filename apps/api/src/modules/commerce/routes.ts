@@ -473,8 +473,21 @@ export function registerCommerceRoutes(
           200: {
             type: 'object',
             additionalProperties: false,
-            required: ['items'],
+            required: ['items', 'policies'],
             properties: {
+              policies: {
+                type: 'object',
+                nullable: true,
+                description:
+                  'Merchant-of-record policies to show before payment; null when online payment is not configured.',
+                additionalProperties: false,
+                required: ['termsUrl', 'refundPolicyUrl', 'supportUrl'],
+                properties: {
+                  termsUrl: { type: 'string', nullable: true },
+                  refundPolicyUrl: { type: 'string', nullable: true },
+                  supportUrl: { type: 'string', nullable: true },
+                },
+              },
               items: {
                 type: 'array',
                 items: {

@@ -632,3 +632,68 @@ void test('succeeded payment listing pages and keeps only Becomuna payments', as
     code: 'invalid',
   });
 });
+
+void test('checkout policies, inclusive tax and terms consent are opt-in', async () => {
+  const forms: URLSearchParams[] = [];
+  const request: typeof fetch = (url, init) => {
+    if (href(url).includes('/checkout/sessions?'))
+      return Promise.resolve(Response.json({ data: [] }));
+    forms.push(init?.body as URLSearchParams);
+    return Promise.resolve(Response.json(receipt));
+  };
+  const plain = createStripeProvider(config, request, clock);
+  await plain.createCheckout(checkout);
+  assert.equal(forms[0]?.get('automatic_tax[enabled]'), null);
+  assert.equal(forms[0]?.get('consent_collection[terms_of_service]'), null);
+  assert.equal(
+    forms[0]?.get('custom_text[submit][message]'),
+    'Becomuna is the merchant of record for this purchase.',
+  );
+  assert.deepEqual(plain.policies, {
+    termsUrl: null,
+    refundPolicyUrl: null,
+    supportUrl: null,
+  });
+
+  const full = createStripeProvider(
+    {
+      ...config,
+      automaticTax: true,
+      requireTerms: true,
+      policies: {
+        refundPolicyUrl: 'https://becomuna.example.test/refunds',
+        supportUrl: 'https://becomuna.example.test/help',
+      },
+    },
+    request,
+    clock,
+  );
+  await full.createCheckout(checkout);
+  assert.equal(forms[1]?.get('automatic_tax[enabled]'), 'true');
+  assert.equal(
+    forms[1]?.get('line_items[0][price_data][tax_behavior]'),
+    'inclusive',
+  );
+  assert.equal(
+    forms[1]?.get('consent_collection[terms_of_service]'),
+    'required',
+  );
+  assert.match(
+    forms[1]?.get('custom_text[submit][message]') ?? '',
+    /\[refund policy\]\(https:\/\/becomuna\.example\.test\/refunds\)/,
+  );
+  assert.throws(() =>
+    createStripeProvider({
+      ...config,
+      policies: { termsUrl: 'http://x.test' },
+    }),
+  );
+  assert.throws(() =>
+    loadPaymentProvider({
+      STRIPE_API_KEY: config.apiKey,
+      STRIPE_SUCCESS_URL: config.successUrl,
+      STRIPE_CANCEL_URL: config.cancelUrl,
+      STRIPE_AUTOMATIC_TAX: 'exclusive',
+    }),
+  );
+});

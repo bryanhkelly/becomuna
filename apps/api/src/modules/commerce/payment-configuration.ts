@@ -29,7 +29,20 @@ export function loadPaymentProvider(
       successUrl,
       cancelUrl,
       ...(connectedAccount !== undefined ? { connectedAccount } : {}),
+      automaticTax: flag(env['STRIPE_AUTOMATIC_TAX'], 'inclusive'),
+      requireTerms: flag(env['STRIPE_REQUIRE_TERMS'], '1'),
+      policies: {
+        termsUrl: env['PAYMENT_TERMS_URL'] || null,
+        refundPolicyUrl: env['PAYMENT_REFUND_POLICY_URL'] || null,
+        supportUrl: env['PAYMENT_SUPPORT_URL'] || null,
+      },
     },
     request,
   );
+}
+
+function flag(value: string | undefined, enabled: string): boolean {
+  if (value === undefined || value === '' || value === '0') return false;
+  if (value === enabled) return true;
+  throw new Error('Payment provider configuration is invalid');
 }

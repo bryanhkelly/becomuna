@@ -72,8 +72,17 @@ export interface DisputeReceipt {
   evidenceDueBy: string | null;
 }
 
+/** Merchant-of-record policies shown before payment. Owner-supplied https
+ * URLs; Becomuna does not author policy text. */
+export interface CheckoutPolicies {
+  termsUrl: string | null;
+  refundPolicyUrl: string | null;
+  supportUrl: string | null;
+}
+
 export interface PaymentProvider {
   readonly name: string;
+  readonly policies?: CheckoutPolicies;
   createCheckout(input: Readonly<CheckoutRequest>): Promise<CheckoutReceipt>;
   readPayment(
     reference: string,

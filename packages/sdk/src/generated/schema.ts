@@ -53593,6 +53593,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Merchant-of-record policies to show before payment; null when online payment is not configured. */
+                        policies: {
+                            termsUrl: string | null;
+                            refundPolicyUrl: string | null;
+                            supportUrl: string | null;
+                        } | null;
                         items: {
                             priceId: string;
                             amount: string;
