@@ -1818,6 +1818,133 @@ void test(
         'startsAt',
         'title',
       ]);
+      // Construct events through their canonical commands, then verify the
+      // anonymous website contract independently of the staff credential.
+      const createWebsiteEvent = async (
+        visibility: 'public' | 'members',
+        publish: boolean,
+      ) => {
+        const eventId = randomUUID();
+        const created = await client.PUT(
+          '/api/v1/organization-events/{eventId}',
+          {
+            params: { path: { eventId } },
+            headers: harborHeaders,
+            body: {
+              operationId: IDS.operation,
+              purpose: 'community',
+              visibility,
+              title: `Website event ${eventId}`,
+              startsAt: new Date(Date.now() + 48 * 3600000).toISOString(),
+              endsAt: new Date(Date.now() + 49 * 3600000).toISOString(),
+              timezone: 'UTC',
+            },
+          },
+        );
+        assert.equal(
+          created.response.status,
+          200,
+          JSON.stringify(created.error),
+        );
+        assert.equal(created.data?.publicationState, 'draft');
+        if (publish) {
+          const publishedEvent = await client.POST(
+            '/api/v1/organization-events/{eventId}/publication',
+            {
+              params: { path: { eventId } },
+              headers: harborHeaders,
+              body: { expectedRevision: 1 },
+            },
+          );
+          assert.equal(publishedEvent.response.status, 200);
+          assert.equal(publishedEvent.data?.publicationState, 'published');
+        }
+        return eventId;
+      };
+      const publishedEventId = await createWebsiteEvent('public', true);
+      const draftEventId = await createWebsiteEvent('public', false);
+      const membersEventId = await createWebsiteEvent('members', true);
+      const anonymousClient = createBecomunaClient({
+        baseUrl: `http://127.0.0.1:${bound.port}`,
+      });
+      const eventHost = 'harbor-launch.example.test';
+      const publicEvents = await anonymousClient.GET(
+        '/api/v1/public/websites/{hostname}/events',
+        { params: { path: { hostname: eventHost } } },
+      );
+      assert.equal(publicEvents.response.status, 200);
+      const publicEventIds = publicEvents.data?.items.map((item) => item.id);
+      assert.ok(publicEventIds?.includes(publishedEventId));
+      assert.ok(!publicEventIds?.includes(draftEventId));
+      assert.ok(!publicEventIds?.includes(membersEventId));
+      const unknownEvents = await anonymousClient.GET(
+        '/api/v1/public/websites/{hostname}/events',
+        { params: { path: { hostname: 'unknown-launch.example.test' } } },
+      );
+      assert.equal(unknownEvents.response.status, 404);
+      const publicEvent = await anonymousClient.GET(
+        '/api/v1/public/websites/{hostname}/events/{eventId}',
+        {
+          params: { path: { hostname: eventHost, eventId: publishedEventId } },
+        },
+      );
+      assert.equal(publicEvent.response.status, 200);
+      assert.equal(publicEvent.data?.id, publishedEventId);
+      assert.deepEqual(Object.keys(publicEvent.data ?? {}).sort(), [
+        'description',
+        'endsAt',
+        'id',
+        'purpose',
+        'siteName',
+        'startsAt',
+        'state',
+        'timezone',
+        'title',
+      ]);
+      for (const hiddenId of [draftEventId, membersEventId]) {
+        const hiddenEvent = await anonymousClient.GET(
+          '/api/v1/public/websites/{hostname}/events/{eventId}',
+          { params: { path: { hostname: eventHost, eventId: hiddenId } } },
+        );
+        assert.equal(hiddenEvent.response.status, 404);
+      }
+      const wrongEventHost = await anonymousClient.GET(
+        '/api/v1/public/websites/{hostname}/events/{eventId}',
+        {
+          params: {
+            path: {
+              hostname: 'unknown-launch.example.test',
+              eventId: publishedEventId,
+            },
+          },
+        },
+      );
+      assert.equal(wrongEventHost.response.status, 404);
+      const cancelledEvent = await client.POST(
+        '/api/v1/organization-events/{eventId}/cancellation',
+        {
+          params: { path: { eventId: publishedEventId } },
+          headers: harborHeaders,
+          body: { expectedRevision: 2 },
+        },
+      );
+      assert.equal(cancelledEvent.response.status, 200);
+      const cancelledList = await anonymousClient.GET(
+        '/api/v1/public/websites/{hostname}/events',
+        { params: { path: { hostname: eventHost } } },
+      );
+      assert.equal(cancelledList.response.status, 200);
+      assert.ok(
+        !cancelledList.data?.items.some((item) => item.id === publishedEventId),
+      );
+      const cancelledDetail = await anonymousClient.GET(
+        '/api/v1/public/websites/{hostname}/events/{eventId}',
+        {
+          params: { path: { hostname: eventHost, eventId: publishedEventId } },
+        },
+      );
+      assert.equal(cancelledDetail.response.status, 200);
+      assert.equal(cancelledDetail.data?.state, 'cancelled');
       const publications = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
         {
