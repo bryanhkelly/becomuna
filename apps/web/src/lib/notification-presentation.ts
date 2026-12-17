@@ -45,6 +45,10 @@ export function notificationDestination(
       return subject.family ? '/family/report-cards' : '/learning/report-cards';
     case 'learning_credential':
       return subject.family ? '/family/credentials' : '/learning/credentials';
+    case 'grade':
+      return subject.family
+        ? `/family/classes/${encodeURIComponent(subject.classId)}/grades`
+        : '/learning/grades';
   }
 }
 
@@ -72,6 +76,17 @@ function notificationBody(subject: NotificationSubject | undefined): string {
       return subject.family
         ? 'A credential for a learner you support changed.'
         : 'A credential changed.';
+    case 'grade': {
+      const what =
+        subject.event === 'feedback'
+          ? 'New feedback is'
+          : subject.event === 'corrected'
+            ? 'An updated grade is'
+            : 'A new grade is';
+      return subject.family
+        ? `${what} available for a learner you support.`
+        : `${what} available.`;
+    }
     default:
       return 'Open the related workspace for details.';
   }
@@ -93,6 +108,8 @@ function actionLabel(subject: NotificationSubject): string {
       return 'View report cards';
     case 'learning_credential':
       return 'View credentials';
+    case 'grade':
+      return subject.event === 'feedback' ? 'View feedback' : 'View grades';
   }
 }
 

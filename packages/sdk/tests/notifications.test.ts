@@ -167,6 +167,74 @@ void test('candidate absence and enrollment payloads classify', () => {
   );
 });
 
+void test('the candidate grade producer writes the registered grade events', () => {
+  const source = readFileSync(
+    new URL('notification-producers.sql', candidates),
+    'utf8',
+  );
+  const body = source.slice(
+    source.indexOf('FUNCTION becomuna_auth.notify_grade_release'),
+  );
+  const events = [
+    ...body
+      .slice(body.indexOf('v_event:=CASE'), body.indexOf('END;'))
+      .matchAll(/THEN '([a-z]+)'|ELSE '([a-z]+)'/g),
+  ].map((match) => match[1] ?? match[2]);
+  assert.deepEqual(events.sort(), ['corrected', 'feedback', 'released']);
+  assert.equal(notificationTypes.grade.kind, 'academic');
+  assert.match(body, /'source','grade'/);
+  assert.doesNotMatch(body, /'(points|level|feedback|title)',/);
+});
+
+void test('grade payloads classify with feedback-aware titles', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const payload = {
+    source: 'grade',
+    evaluationId: id,
+    revisionId: id,
+    classId: id,
+    family: true,
+  };
+  const released = classifyNotification({
+    kind: 'academic',
+    payload: { ...payload, event: 'released', hasFeedback: true },
+  });
+  assert.deepEqual(released, {
+    type: 'grade',
+    event: 'released',
+    evaluationId: id,
+    classId: id,
+    hasFeedback: true,
+    family: true,
+  });
+  assert.equal(notificationTitle(released), 'Grade and feedback released');
+  assert.equal(
+    notificationTitle(
+      classifyNotification({
+        kind: 'academic',
+        payload: { ...payload, event: 'feedback' },
+      })!,
+    ),
+    'New feedback',
+  );
+  assert.equal(
+    notificationTitle(
+      classifyNotification({
+        kind: 'academic',
+        payload: { ...payload, event: 'corrected' },
+      })!,
+    ),
+    'Grade updated',
+  );
+  assert.equal(
+    classifyNotification({
+      kind: 'academic',
+      payload: { source: 'grade', event: 'released', evaluationId: id },
+    }),
+    undefined,
+  );
+});
+
 void test('unregistered or incomplete payloads stay unclassified', () => {
   assert.equal(
     classifyNotification({ kind: 'message', payload: { source: 'other' } }),

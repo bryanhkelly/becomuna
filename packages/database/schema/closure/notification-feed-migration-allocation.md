@@ -21,6 +21,7 @@ Producers (December 17 scope extension within the same reservation):
 
 - `achievement-notifications.sql`: report card publication and correction, and credential issue, reissue and revocation, for the learner and guardians with `academic_records` or `credentials` authority.
 - `notification-producers.sql`: an unexcused daily absence for guardians with `attendance` authority, archived when a later current record for that enrollment and day is not an absence; and an enrollment outcome (`active`, `withdrawn`, `transferred`, `completed` or `cancelled`) for the learner and guardians with `enrollment` authority. Guardian recipients use `notification_guardians`, which applies the same rule as the family reads.
+- `notification-producers.sql` also: a grade release for the learner and for guardians who can read that class's grades. It fires when an evaluation revision is first released (`release_grade` sets `released_at`). The event is `corrected` when it supersedes an earlier released revision, which archives that recipient's still-open notices for the evaluation; `feedback` for a feedback-only revision; otherwise `released`. Grade recipients use `notification_gradebook_guardians`, which is the guardian-authority branch of `effective_grant(read_gradebook)` evaluated for each grantee.
 
 Every payload kind, source and event is registered in `packages/sdk/src/notifications.ts`. The SDK test fails on any producer that is not registered.
 

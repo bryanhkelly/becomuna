@@ -69,6 +69,14 @@ export type NotificationSubject =
       type: 'learning_credential';
       event: 'issued' | 'reissued' | 'revoked';
       family: boolean;
+    }
+  | {
+      type: 'grade';
+      event: 'released' | 'corrected' | 'feedback';
+      evaluationId: string;
+      classId: string;
+      hasFeedback: boolean;
+      family: boolean;
     };
 export type NotificationType = NotificationSubject['type'];
 
@@ -137,6 +145,12 @@ export const notificationTypes: Readonly<
   learning_credential: {
     kind: 'academic',
     producerKey: { field: 'source', value: 'learning_credential' },
+    category: 'Learning',
+    priority: 'routine',
+  },
+  grade: {
+    kind: 'academic',
+    producerKey: { field: 'source', value: 'grade' },
     category: 'Learning',
     priority: 'routine',
   },
@@ -240,6 +254,25 @@ export function classifyNotification(notification: {
         }
       : undefined;
   }
+  if (kind === 'academic' && source === 'grade') {
+    const gradeEvent = oneOf(event, [
+      'released',
+      'corrected',
+      'feedback',
+    ] as const);
+    const evaluationId = text(payload['evaluationId']);
+    const classId = text(payload['classId']);
+    return gradeEvent && evaluationId && classId
+      ? {
+          type: 'grade',
+          event: gradeEvent,
+          evaluationId,
+          classId,
+          hasFeedback: payload['hasFeedback'] === true,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
   return undefined;
 }
 
@@ -278,6 +311,14 @@ export function notificationTitle(subject: NotificationSubject): string {
         : subject.event === 'reissued'
           ? 'Credential replaced'
           : 'Credential revoked';
+    case 'grade':
+      return subject.event === 'feedback'
+        ? 'New feedback'
+        : subject.event === 'corrected'
+          ? 'Grade updated'
+          : subject.hasFeedback
+            ? 'Grade and feedback released'
+            : 'Grade released';
   }
 }
 
