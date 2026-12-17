@@ -2,7 +2,7 @@ import { URL } from 'node:url';
 import {
   isInstalledRendererContract,
   renderWebsiteSnapshot,
-} from '../../../../../packages/website-renderer/snapshot.mjs';
+} from '../../../../../packages/website-renderer/delivery.mjs';
 import { ApiError } from '../../foundation/errors.js';
 import type { SiteMediaObject } from './contracts.js';
 
