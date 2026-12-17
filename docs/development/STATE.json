@@ -5,7 +5,7 @@
   "baseline": {
     "revision": "167234f56b74c55df4fc06cfe535ebbcbbd26fbc",
     "ci": "verify and browser-regression passed on this revision (merge of #248). PR #249 (0107 template install, ecosystem check and this checkpoint) is the next integration candidate.",
-    "primaryLedger": "108 entries through 0108-website-template-install-renderer-identity; ledger digest d03e0a895e3f90b074be8f145a1cb234 equals a runner-built database through 0108. 0098-0106 were owner-authorized and read back on 2026-12-17; 0107 and 0108 were applied on 2026-12-17 on the owner's instruction (see PRIMARY-MIGRATION-SEQUENCE). Open owner finding: becomuna_api_runtime has INHERIT on primary, NOINHERIT everywhere tested.",
+    "primaryLedger": "108 entries through 0108-website-template-install-renderer-identity; ledger digest d03e0a895e3f90b074be8f145a1cb234 equals a runner-built database through 0108. 0098-0106 were owner-authorized and read back on 2026-12-17; 0107 and 0108 were applied on 2026-12-17 on the owner's instruction (see PRIMARY-MIGRATION-SEQUENCE). becomuna_api_runtime was set NOINHERIT on primary on 2026-12-17 on the owner's instruction, matching every tested environment.",
     "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity, product-owner allocated 2026-12-17) are registered and applied to primary on 2026-12-17. Next manifest id 0109; LiveKit is the next eligible consumer. Only the coordinator allocates.",
     "repositories": {
       "brentwood": "main c54e19c7 (verify green; performance job red on Whole library, Patterns, Domain and Analytics budgets, OPEN-GAPS 5). Open PR #67 brings the core entry under budget. Becomuna pins 7e7b82f0 (apps/web/vendor, sha256 6d042af1…), 7 commits behind main; promotion waits for green budgets and visual approval.",
@@ -13,7 +13,7 @@
       "shcu": "main b3028c6 (editorial preview; static pages unchanged). Its drafts validate but do not render on the served renderer: page search needs the unbound search component, page getting-started emits demonstration copy; its render rehearsal pins website-templates 0936c80, not 136004a."
     },
     "check": "npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu (BUILD-RELEASE-DEPLOYMENT). It fails today on the two SHCU findings only.",
-    "ownerDecisions": "ALTER ROLE becomuna_api_runtime NOINHERIT on primary; restore GitHub Actions billing for Website Templates; direction for Brentwood page compositions and tailwind-merge so the remaining budgets pass without raising them; SHCU search and getting-started pages.",
+    "ownerDecisions": "Restore GitHub Actions billing for Website Templates; direction for Brentwood page compositions and tailwind-merge so the remaining budgets pass without raising them; SHCU search and getting-started pages.",
     "evidence": "log/2026-12/2026-12-17-restart-checkpoint.md"
   },
   "integrationCoordinator": {
