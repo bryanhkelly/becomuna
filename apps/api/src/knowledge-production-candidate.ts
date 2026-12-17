@@ -1,6 +1,8 @@
 import { semanticDigest, sha256 } from './foundation/semantic-identity.js';
 import { inspectSpeechWave } from './modules/ai/speech-provider.js';
 import type { assembleLocalKnowledgePackage } from './modules/content-intelligence/knowledge-package.js';
+import type { IssueDecision } from './modules/content-intelligence/issue-register.js';
+import { assessLessonIssues } from './lesson-design.js';
 import { validateInstruction } from './modules/instruction/production-spec.js';
 import {
   compileProductionCandidate,
@@ -19,6 +21,7 @@ export function producePrivateLessonCandidate(
   knowledge: KnowledgePackage,
   design: unknown,
   requirements: readonly unknown[],
+  decisions: readonly IssueDecision[] = [],
 ) {
   const instruction = validateInstruction(design, knowledge);
   const compiled = requirements.map((requirement) =>
@@ -73,6 +76,15 @@ export function producePrivateLessonCandidate(
     intendedTranscript,
     assessment: { ...assessmentContent, digest: assessmentDigest },
     metrics,
+    issues: assessLessonIssues(
+      knowledge,
+      [
+        ...instruction.spec.instruction,
+        ...instruction.spec.practice,
+        ...instruction.spec.assessment,
+      ].flatMap((item) => item.knowledgeBlockIds),
+      decisions,
+    ),
     missingRequiredAssets: ['actual_narration', 'verified_actual_transcript'],
     semanticReviewRequired: true as const,
     readyForRelease: false as const,
