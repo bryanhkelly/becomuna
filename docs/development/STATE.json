@@ -246,6 +246,17 @@
       "note": "Settings, roster, attendance, class records, enrollment placements, assignment scopes, program publishers, classification records, affiliations, report cards, certificates, credential grants, invoices, personal events, curriculum suppliers, facilitated sessions, and personal class history already link the organization, class, and site records those rows identify. Time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, and a published Brentwood archive stay recorded and are not a refactor of the current slices. Search, calendar, communications, files, and activity follow entity profiles. A person, program, and offering still have no record route."
     },
     {
+      "id": "WS-SESSION-ACTIVITY-MANAGEMENT",
+      "status": "in_progress",
+      "title": "Sign-in session management and product activity across Becomuna, Brentwood and Website Templates",
+      "dependsOn": [],
+      "pullRequests": [201, 203, 236],
+      "spec": "work/SESSION-ACTIVITY-MANAGEMENT.md",
+      "owner": "Claude Code cloud session (claude/dazzling-mayer-slye76), owner dispatch 2026-12-17",
+      "note": "#201 request correlation active on main. #236 account session inventory/revocation and #203 personal activity persistence merged as unallocated candidates (routes unregistered, collector unmounted). Authenticated-use activity recording staged in the account session candidate. Migration allocation requested on #119. Brentwood session patterns and Website Templates PR #4 metadata remain unmerged.",
+      "evidence": "log/2026-12/2026-12-17-session-activity-recording-candidate.md"
+    },
+    {
       "id": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
       "status": "in_progress",
       "title": "Complete institutional administration across standard settings and Launch Studio",

@@ -98,3 +98,43 @@ REVOKE ALL ON FUNCTION becomuna_auth.list_account_sessions(uuid,text,integer,uui
   becomuna_auth.revoke_other_account_session(uuid,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_account_sessions(uuid,text,integer,uuid),
   becomuna_auth.revoke_other_account_session(uuid,text,uuid) TO becomuna_app;
+
+-- Authenticated use advances the sign-in session's last recorded activity.
+-- Today only learner study events move auth_sessions.last_activity_at, so the
+-- account inventory reports opening time and managed-device sessions reach
+-- their idle limit while in active use. The API calls this once per verified
+-- request after authentication; it is throttled, never blocks on contention,
+-- and cannot revive a session that session_status already denies (revoked,
+-- expired, idle, device or grant no longer valid). It records no page, route,
+-- address or device detail: product activity observations stay separate.
+CREATE FUNCTION becomuna_auth.record_session_activity(
+  p_session uuid, p_digest text, p_min_interval_seconds integer DEFAULT 60
+) RETURNS timestamptz
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_principal record;
+  v_interval interval := make_interval(
+    secs => greatest(1, least(coalesce(p_min_interval_seconds, 60), 900)));
+  v_at timestamptz := clock_timestamp();
+  v_recorded timestamptz;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session THEN
+    RETURN NULL;
+  END IF;
+  -- SKIP LOCKED: a concurrent request or revocation holding the row wins;
+  -- this request neither waits nor fails, and the next one records activity.
+  UPDATE public.auth_sessions s SET last_activity_at = v_at
+  WHERE s.id = (
+    SELECT t.id FROM public.auth_sessions t
+    WHERE t.id = p_session AND t.revoked_at IS NULL AND t.expires_at > v_at
+      AND t.last_activity_at <= v_at - v_interval
+    FOR UPDATE SKIP LOCKED
+  )
+  RETURNING s.last_activity_at INTO v_recorded;
+  RETURN v_recorded;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.record_session_activity(uuid,text,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_session_activity(uuid,text,integer) TO becomuna_app;
