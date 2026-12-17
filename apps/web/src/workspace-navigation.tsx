@@ -3,6 +3,10 @@ import { hasWorkspaceExperience } from '@becomuna/sdk';
 import type { SessionData } from './lib/session.js';
 import { calendarSources } from './lib/calendar-sources.js';
 import { isPersonalContext } from './lib/personal-context.js';
+import {
+  settingsContextFromSession,
+  settingsNavigation,
+} from './lib/settings-catalog.js';
 
 /** Presentation only: canonical API authorization remains unchanged. */
 export function buildWorkspaceNavigation(
@@ -65,6 +69,15 @@ export function buildWorkspaceNavigation(
           href: '/',
           current: pathname === '/',
         },
+        ...settingsNavigation(settingsContextFromSession(session)).map(
+          (item) => ({
+            id: item.id,
+            label: item.label,
+            icon: <ProductIcon name="overview" />,
+            href: item.href,
+            current: pathname === item.href,
+          }),
+        ),
         ...(canViewPersonalActivity && session.workspace.organizationId
           ? [
               {

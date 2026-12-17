@@ -1,3 +1,4 @@
+import { ClassConnections } from '../components/class-connections.js';
 import { ClassRegistrationLink } from '../components/class-registration-link.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -154,6 +155,11 @@ export function ClassDetailPage() {
           }
           main={
             <div className="record-stack">
+              <ClassConnections
+                classId={classId}
+                surface="record"
+                workspace={session?.workspace}
+              />
               <Panel title="Operational registration">
                 <RecordFacts
                   columns={3}
