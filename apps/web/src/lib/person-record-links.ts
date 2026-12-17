@@ -129,6 +129,20 @@ export function deploymentRecordLink(deploymentId: string): PersonRecordLink {
   };
 }
 
+/** The class a learner or guardian already sees on a grade or credential. */
+export function classExperienceLink(
+  classId: string,
+  family: boolean,
+): PersonRecordLink {
+  const id = encodeURIComponent(classId);
+  return family
+    ? {
+        href: `/family/classes/${id}/grades`,
+        label: 'Released grades',
+      }
+    : { href: `/learning/classes/${id}`, label: 'Class' };
+}
+
 /** The organization record already named by a publisher or assignment. */
 export function organizationRecordLink(
   organizationId: string,
