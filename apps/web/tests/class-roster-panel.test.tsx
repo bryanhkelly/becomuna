@@ -66,7 +66,6 @@ void test('a roster learner links to that person and class', () => {
         roster={{
           loading: false,
           refetch: () => Promise.resolve(),
-          setData: () => undefined,
           error: undefined,
           data: {
             nextCursor: null,

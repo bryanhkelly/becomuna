@@ -65,6 +65,10 @@ export const activityRoutePolicies = {
     policy: 'personal',
     pageId: 'me.calendar',
   },
+  '/me/calendar/events/:eventId': {
+    policy: 'personal',
+    pageId: 'me.calendar.events.by-event-id',
+  },
   '/learning': {
     policy: 'workspace',
     pageId: 'learning',
