@@ -1,0 +1,72 @@
+{
+  "source": {
+    "repository": "bryanhkelly/shcu",
+    "revision": "e763ee7b76192d43f940fb676ee1109add81cfda",
+    "pages": [
+      "index.html",
+      "about.html",
+      "programs.html",
+      "getting-started.html",
+      "contact.html",
+      "diabetes-management.html",
+      "artificial-intelligence.html",
+      "emergency-preparedness.html",
+      "community-air-health.html",
+      "small-business.html",
+      "styles.css"
+    ],
+    "drafts": [
+      "docs/development/work/shcu-editorial-draft.json",
+      "docs/development/work/shcu-brand-draft.json",
+      "docs/development/work/SHCU-WEBSITE-BRAND-DRAFT.md"
+    ],
+    "notes": [
+      "Registration is with Becomuna. Earlier copy that sent registration to GTCDC was a copy error and is not reproduced.",
+      "No schedules, instructors, curricula, credentials or session counts are asserted. The source announces classes without a year or confirmed dates.",
+      "No media is attached. The shield mark is a placeholder, and the externally hosted photographs have unverified reuse rights.",
+      "GTCDC is the community partner. Its phone and email are the source's published contact for class questions."
+    ]
+  },
+  "template": {
+    "code": "adult-learning",
+    "requiredSlots": [
+      "identity",
+      "about",
+      "programs",
+      "audiences",
+      "contact",
+      "actions"
+    ]
+  },
+  "brand": {
+    "name": "South Hayward Community University",
+    "tokens": {
+      "colors": { "primary": "#31065c", "secondary": "#f6c444" },
+      "typography": {
+        "heading": "Georgia, serif",
+        "body": "system-ui, sans-serif"
+      }
+    }
+  },
+  "content": {
+    "identity": "South Hayward Community University",
+    "about": "Learn · Grow · Thrive. South Hayward Community University (SHCU) offers free, noncredit community education in Hayward, California: learning opportunities close to home that build health, skills, opportunity and a stronger South Hayward. SHCU is a community learning initiative in partnership with Glad Tidings Community Development Corporation (GTCDC), which has worked to revitalize South Hayward since 1992. Classes are announced for the Glad Tidings Family Life Complex. The announced offerings are community education classes, not accredited degree or credit-bearing programs. Class schedules and requirements have not yet been published.",
+    "programs": [
+      "Diabetes Management: a free eight-week class focused on diabetes management. It is educational and not a substitute for individualized medical care.",
+      "Artificial Intelligence (AI): a free series of classes on artificial intelligence and what it can do for everyday life.",
+      "Emergency Preparedness: free train-the-trainer classes to help neighbors prepare for the unexpected, together.",
+      "Community Air Health Ambassadors: free classes for community air health ambassadors.",
+      "Small Business Classes: free educational opportunities for small businesses."
+    ],
+    "audiences": [
+      "South Hayward residents seeking free, locally accessible community education",
+      "Adults living with diabetes, family members and caregivers",
+      "Adults, working professionals, older adults and anyone curious about AI, regardless of their current comfort with technology",
+      "Neighborhood volunteers, community leaders and residents interested in helping others prepare for emergencies",
+      "Residents, community volunteers and people interested in neighborhood environmental health",
+      "Aspiring entrepreneurs, existing small-business owners and people exploring self-employment"
+    ],
+    "contact": "Registration for SHCU classes is through Becomuna and is not yet open; class schedules will be published before registration opens. Questions about the announced classes: Glad Tidings Community Development Corporation, (510) 783-2225, gtcdc_info@gladtidingscogic.org. Visit: Glad Tidings Family Life Complex, 27709 Tyrrell Avenue, Hayward, California.",
+    "actions": []
+  }
+}
