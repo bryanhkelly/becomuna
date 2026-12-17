@@ -36,7 +36,7 @@ All checks ran on local disposable PostgreSQL 16 (`BECOMUNA_DISPOSABLE=1`).
 
 ## Remaining work
 
-- **Primary application:** `0111` is not applied to primary `becomuna_v1` and needs separate owner authorization. `0099` and `0104` were already applied in the coordination reset.
+- **Primary application:** done. The owner authorized 0109 to 0111. This session applied 0109 at 21:33:19 UTC; a concurrent owner-authorized session applied 0110 and 0111 (see [primary 0109 to 0111](2026-12-17-primary-0109-0111.md)). This session's own readback agreed: the 111-row ledger matches a runner-built 0111, and the 0111 functions, grants and index are definition-identical to the reference. `0099` and `0104` were already applied in the coordination reset. The deployed API needs a release from a revision with `eraseMyPersonalActivity` before the route answers.
 - **Canonical CI:** the `verify` and `browser-regression` jobs have not been confirmed on this main revision.
 - **Coverage:** collection is limited to the governed self-context `me.*` page and action allowlist, by owner decision. Institutional activity reporting is separate work.
 - **Public website metadata:** Website Templates page and control metadata is deferred (`WS-PUBLIC-ACTIVITY-METADATA`). There is no anonymous visitor collection until a consent and scope contract is accepted.
