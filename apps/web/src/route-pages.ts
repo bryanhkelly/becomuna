@@ -380,6 +380,11 @@ export const PurchaseReturnPage = lazy(() =>
     default: module.PurchaseReturnPage,
   })),
 );
+export const OfferingPricesPage = lazy(() =>
+  import('./pages/offering-prices-page.js').then((module) => ({
+    default: module.OfferingPricesPage,
+  })),
+);
 export const MyPurchasesPage = lazy(() =>
   import('./pages/my-purchases-page.js').then((module) => ({
     default: module.MyPurchasesPage,

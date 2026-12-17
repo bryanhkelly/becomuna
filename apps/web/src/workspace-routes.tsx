@@ -55,6 +55,7 @@ import {
   DiscoveryPage,
   DiscoveryDetailPage,
   MyPurchasesPage,
+  OfferingPricesPage,
   MyPurchaseReceiptPage,
   PurchaseReturnPage,
   EnrollmentsPage,
@@ -476,6 +477,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   { path: '/programs', element: <OverviewPage /> },
   { path: '/catalog', element: <CatalogPage /> },
+  {
+    path: '/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices',
+    element: <OfferingPricesPage />,
+  },
   { path: '/curriculum', element: <CurriculumPage /> },
   { path: '/deployments', element: <DeploymentsPage /> },
   { path: '/deployments/:deploymentId', element: <DeploymentDetailPage /> },

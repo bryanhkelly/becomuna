@@ -277,6 +277,11 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'catalog',
   },
+  '/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices':
+    {
+      policy: 'restricted',
+      pageId: 'restricted.surface',
+    },
   '/curriculum': {
     policy: 'workspace',
     pageId: 'curriculum',

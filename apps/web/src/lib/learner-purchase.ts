@@ -90,3 +90,34 @@ export function receiptFacts(invoice: LearnerInvoice) {
     { label: 'Receipt reference', value: invoice.id },
   ];
 }
+
+export type OfferingPrice =
+  paths['/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices']['get']['responses'][200]['content']['application/json']['items'][number];
+
+export const checkoutCurrencies = ['USD', 'CAD', 'EUR', 'GBP', 'AUD'] as const;
+
+/** Normalize a publisher-entered amount without floating point. */
+export function priceAmountInput(value: string): string {
+  const amount = value.trim();
+  if (!/^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(amount))
+    throw new Error('Enter an amount such as 49 or 49.99.');
+  return amount;
+}
+
+/** Interpret a datetime-local value in the viewer's zone; blank means now. */
+export function priceInstant(value: string, label: string): string | null {
+  if (!value.trim()) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime()))
+    throw new Error(`Choose a valid ${label}.`);
+  return date.toISOString();
+}
+
+export function offeringPriceState(
+  price: Pick<OfferingPrice, 'validFrom' | 'validTo'>,
+  now = Date.now(),
+): 'scheduled' | 'current' | 'retired' {
+  if (price.validTo && Date.parse(price.validTo) <= now) return 'retired';
+  if (price.validFrom && Date.parse(price.validFrom) > now) return 'scheduled';
+  return 'current';
+}
