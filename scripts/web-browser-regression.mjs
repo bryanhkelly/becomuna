@@ -444,7 +444,8 @@ try {
       .getByRole('link', { name: 'Appearance', exact: true })
       .click();
     await page
-      .getByRole('heading', { name: 'Appearance', exact: true })
+      .locator('#main-content')
+      .getByRole('heading', { level: 1, name: 'Appearance', exact: true })
       .waitFor();
     const appearance = page.getByRole('region', {
       name: 'Appearance',
@@ -461,7 +462,8 @@ try {
     await page.reload();
     await assertWorkspace(page);
     await page
-      .getByRole('heading', { name: 'Appearance', exact: true })
+      .locator('#main-content')
+      .getByRole('heading', { level: 1, name: 'Appearance', exact: true })
       .waitFor();
     await page
       .locator('html[data-theme="dark"][data-density="compact"]')

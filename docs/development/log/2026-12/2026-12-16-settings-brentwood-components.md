@@ -10,7 +10,7 @@ The pinned Brentwood archive is local commit `b9a2d5c243dd0d48bfa4c22239430c1062
 
 ## Verification
 
-`apps/web` and `@becomuna/api` typecheck passed. Focused `tsx --test` passed the institutional, authentication, workspace-route and settings-catalog tests. `compile_schema.py --check`, `repository-status` and `check-brentwood` passed. Browser regression was not run locally. Migration `0094` was not applied to a database in this session.
+`apps/web` and `@becomuna/api` typecheck passed. Focused `tsx --test` passed the institutional, authentication, workspace-route and settings-catalog tests. `compile_schema.py --check`, `repository-status` and `check-brentwood` passed. The first browser regression reached the appearance section and stopped because the page title and the appearance panel are both headings named Appearance. The regression now waits for the level-1 page title. Migration `0094` was not applied to a database in this session.
 
 ## Remaining work
 
