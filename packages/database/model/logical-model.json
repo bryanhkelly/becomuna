@@ -11081,7 +11081,8 @@
         }
       ],
       "constraints": [
-        "ends_at > starts_at."
+        "ends_at > starts_at.",
+        "Held or confirmed reservations of one space cannot overlap in time."
       ],
       "index_candidates": [
         "event_id",
@@ -11100,6 +11101,23 @@
           "name": "resource_reservations_positive_duration",
           "kind": "check",
           "expression": "ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at"
+        },
+        {
+          "name": "resource_reservations_space_no_overlap",
+          "kind": "exclusion",
+          "method": "gist",
+          "elements": [
+            {
+              "expression": "space_id",
+              "operator": "="
+            },
+            {
+              "expression": "tstzrange(starts_at, ends_at, '[)')",
+              "operator": "&&"
+            }
+          ],
+          "predicate": "state IN ('held', 'confirmed')",
+          "requires_extension": "btree_gist"
         }
       ]
     },

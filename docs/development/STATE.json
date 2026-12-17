@@ -258,12 +258,14 @@
     },
     {
       "id": "WS-CALENDAR",
-      "status": "queued",
+      "status": "in_progress",
       "title": "Complete calendaring and organization events",
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Proposed by the product owner 2026-12-17 with organization events in scope. Not dispatched: needs an owner assignment and WS-00 migration allocations. Pairs with Brentwood CALENDAR; tickets and payments stay with WS-COMMERCE."
+      "note": "Product owner assigned 2026-12-17 with organization events in scope. Slice 1 implemented on claude/youthful-bohr-u4x5ai: candidate migration 0097-room-reservation-exclusion adds a database exclusion constraint for held or confirmed room reservations. The 0097 number needs WS-00 allocation; both canonical CI jobs, merge and primary application remain pending. Pairs with Brentwood CALENDAR; tickets and payments stay with WS-COMMERCE.",
+      "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
+      "evidence": "log/2026-12/2026-12-17-room-reservation-exclusion.md"
     }
   ],
   "deferred": [

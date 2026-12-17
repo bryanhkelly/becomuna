@@ -89,7 +89,11 @@ export function translateDatabaseError(error: unknown): ApiError {
     );
   }
 
-  if (code === '23505' || message.includes('credential conflict')) {
+  if (
+    code === '23505' ||
+    code === '23P01' ||
+    message.includes('credential conflict')
+  ) {
     return new ApiError(
       409,
       'conflict',

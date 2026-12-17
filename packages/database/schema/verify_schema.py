@@ -635,6 +635,7 @@ WHERE extname = 'btree_gist';
         signature("on assessment_access_grants administration_id class_enrollment_id tstzrange(valid_from, valid_to, '[)') where revoked_at is null"),
         signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'campaign_delivery'"),
         signature("on instructional_track_policies course_adoption_id tstzrange(valid_from, valid_to, '[)') where state = 'published'"),
+        signature("on resource_reservations space_id tstzrange(starts_at, ends_at, '[)') where state = any (array['held', 'confirmed'])"),
         signature("on generation_runs lane priority desc deadline_at created_at id where work_state = 'queued'"),
         signature("on generation_runs lease_expires_at id where lease_owner is not null"),
     }

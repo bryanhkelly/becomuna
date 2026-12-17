@@ -13,7 +13,7 @@ Organization events extend the existing `calendar_events` occurrence (kind `comm
 - My Calendar reads class sessions, community events and personal appointments on the server. The workspace calendar reads learning, teaching, conferences, supervision and facilitation by fanning out SDK reads in the browser.
 - Personal appointments can be created, read and answered (migration 0073). There is no create screen and no edit, reschedule or cancel command.
 - Conferences are complete through series, slots, bookings, notes and the conferences screen.
-- Class sessions schedule, reschedule with expected times, cancel and reserve rooms. Room conflicts are checked inside commands. `resource_reservations` has no exclusion constraint.
+- Class sessions schedule, reschedule with expected times, cancel and reserve rooms. Room conflicts are checked inside commands. Slice 1 adds the database exclusion constraint on `resource_reservations` as candidate migration 0097.
 - Community events have one command, `createLaunchInterestEvent`, scoped to a launch. No function writes `interest_event_registrations`, so My Events only shows seeded rows. Events have no publication, capacity, waitlist, change, cancellation or attendance commands.
 - The SDK has RFC 5545 export (`exportCalendar`, `exportClassCalendar`) with no web consumer.
 - Web uses a local `CalendarAgenda` list. The pinned Brentwood artifact already exports `MonthCalendar`, `WeekCalendar`, `AgendaList`, `CalendarSourceFilter`, `TimeZoneField`, `RecurrenceFields` and `EventProfilePage`.
