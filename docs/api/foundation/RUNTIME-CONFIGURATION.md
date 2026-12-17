@@ -95,6 +95,12 @@ activated by configuration alone.
 transport. Amounts are integer minor units; Commerce owns exact currency
 conversion, authorization, ledger allocation and refund limits. Signed Stripe
 events are signals for reconciliation, not authority to change a ledger.
+For a trusted single connected-account adapter, optional
+`STRIPE_CONNECTED_ACCOUNT` binds every checkout, payment read and refund
+request to the configured account. When absent, the adapter uses the platform
+account. Never choose an account from a browser request or webhook body;
+future multi-tenant merchant resolution must bind the authorized seller,
+provider account, environment and ledger evidence before selecting the adapter.
 No payment endpoint or callback route is activated by configuration alone.
 
 ## Domains (not activated)
