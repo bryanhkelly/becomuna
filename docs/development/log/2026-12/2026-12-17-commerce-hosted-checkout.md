@@ -24,6 +24,11 @@ Owner decision: Becomuna is the merchant of record. One platform Stripe account 
   - **Disclosure rule:** a deployment is listed only when it has an open, open-audience registration window (the existing Discover rule) and its offering is published and available.
   - **Response:** each entry carries title, description, credit eligibility, dates, registration close, current prices and an action (`purchase` or `register`) with the Becomuna path `/discover/{deploymentId}`.
   - **Registry and binding:** registered as a public `operation_access` record on BIZ-08. website-templates commit `0fe41ad` (branch `claude/determined-brown-s85yqv`) adds the matching pure binding.
+- Offerings on public sites:
+  - The public website page (`/public/websites/:hostname`) now lists the site's public offerings below the published document, with dates, prices and Buy or Register.
+  - **Destination guard:** the button follows only the offering's own `/discover/{deploymentId}` route; an unauthenticated visitor signs in and lands on the purchase panel.
+  - **Sandbox:** the partner document stays fully sandboxed (`sandbox=""`, in-document links only). Presenting offerings inside a design pack's own layout needs a governed renderer capability and owner design approval.
+  - **Unused binding:** the production renderer lives in Becomuna, so the website-templates binding (`reference/becomuna-offerings.mjs`) is not used in production.
 
 ## Verification
 
@@ -36,6 +41,7 @@ On local PostgreSQL 16.15 (CI uses 18):
 - API unit suite passed 314/314; lint, typecheck, architecture and foundation checks passed.
 - Refund slice: the compiled schema applies on PostgreSQL 16.15. Payment-worker unit tests (5/5, including refund readback) passed, as did web and API typecheck, lint, contracts, SDK, foundation and Brentwood checks. The integration test does not yet exercise refunds, and the migration runner was not re-run after the refund functions were added.
 - Public offering slice: `launch-workflows.test.ts` passed on local PostgreSQL 16.15. It checks disclosure of the bound operation's open deployment, non-disclosure of another organization's open deployment, the action path, the response shape and 404 for an unknown host. Foundation, contracts and API typecheck/lint also passed.
+- Public site offerings: web typecheck, lint, `brentwood:check`, `brentwood:audit` (no violations) and `public-website.test.ts` (3/3, including the destination guard) passed. Not browser-tested.
 - Canonical CI, `db:scenarios`, browser and independent acceptance were not run in this session. No live Stripe call and no primary migration.
 
 ## Remaining work

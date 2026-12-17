@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizePublicHostname } from '../src/lib/public-website.js';
+import {
+  normalizePublicHostname,
+  publicOfferingDestination,
+} from '../src/lib/public-website.js';
 
 void test('public website hostnames are normalized without changing authority', () => {
   assert.equal(
@@ -22,5 +25,23 @@ void test('public website lookup rejects URL syntax and malformed hostnames', ()
     'localhost',
   ]) {
     assert.equal(normalizePublicHostname(value), null, value);
+  }
+});
+
+void test('public offerings link only to their own in-app discover route', () => {
+  const deploymentId = '0a000000-0000-4000-8000-000000000001';
+  const offering = (path: string) => ({ deploymentId, action: { path } });
+  assert.equal(
+    publicOfferingDestination(offering(`/discover/${deploymentId}`)),
+    `/discover/${deploymentId}`,
+  );
+  for (const path of [
+    `https://evil.example/discover/${deploymentId}`,
+    `//evil.example/discover/${deploymentId}`,
+    '/discover/0a000000-0000-4000-8000-000000000002',
+    `/discover/${deploymentId}/../../me`,
+    `/me/purchases`,
+  ]) {
+    assert.equal(publicOfferingDestination(offering(path)), undefined, path);
   }
 });

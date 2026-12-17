@@ -13,3 +13,18 @@ export function normalizePublicHostname(input: string): string | null {
   }
   return hostname;
 }
+
+const discoverPath =
+  /^\/discover\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Follow only the in-app purchase or registration route the API names for
+ * this exact deployment; never an external or tenant-authored destination. */
+export function publicOfferingDestination(offering: {
+  deploymentId: string;
+  action: { path: string };
+}): string | undefined {
+  return discoverPath.test(offering.action.path) &&
+    offering.action.path === `/discover/${offering.deploymentId}`
+    ? offering.action.path
+    : undefined;
+}
