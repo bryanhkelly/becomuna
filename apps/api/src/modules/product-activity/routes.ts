@@ -6,68 +6,96 @@ import { activityBatchSchema } from './contracts.js';
 import { createProductActivityService } from './service.js';
 
 const errors = {
-  400: errorSchema, 401: errorSchema, 403: errorSchema,
-  404: errorSchema, 409: errorSchema, 422: errorSchema,
-  429: errorSchema, 500: errorSchema, 503: errorSchema,
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+  409: errorSchema,
+  422: errorSchema,
+  429: errorSchema,
+  500: errorSchema,
+  503: errorSchema,
 } as const;
 
 function itemsSchema(item: object) {
   return {
-    type: 'object', additionalProperties: false, required: ['items'],
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
     properties: { items: { type: 'array', items: item } },
   };
 }
 
 /** Candidate registration. WS-00 must activate it only after the canonical
  * migration, rate limits, privacy policy and generated contract verification. */
-export function registerProductActivityRoutes(app: FastifyInstance, database: Database): void {
+export function registerProductActivityRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
   const service = createProductActivityService(database);
-  app.post('/api/v1/me/activity-events', {
-    bodyLimit: 16384,
-    schema: {
-      operationId: 'recordPersonalActivityBatch',
-      tags: ['Identity'],
-      security: [{ bearerAuth: [] }],
-      body: activityBatchSchema,
-      response: {
-        200: itemsSchema({
-          type: 'object', additionalProperties: false, required: ['eventId', 'id'],
-          properties: { eventId: uuidSchema, id: uuidSchema },
-        }),
-        ...errors,
+  app.post(
+    '/api/v1/me/activity-events',
+    {
+      bodyLimit: 16384,
+      schema: {
+        operationId: 'recordPersonalActivityBatch',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        body: activityBatchSchema,
+        response: {
+          200: itemsSchema({
+            type: 'object',
+            additionalProperties: false,
+            required: ['eventId', 'id'],
+            properties: { eventId: uuidSchema, id: uuidSchema },
+          }),
+          ...errors,
+        },
       },
     },
-  }, async (request, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    return service.ingest(bearerCredential(request.headers.authorization), request.body);
-  });
-  app.get('/api/v1/me/activity-events', {
-    schema: {
-      operationId: 'listCurrentPersonalActivity',
-      tags: ['Identity'],
-      security: [{ bearerAuth: [] }],
-      querystring: {
-        type: 'object', additionalProperties: false,
-        properties: { limit: { type: 'integer', minimum: 1, maximum: 99 } },
-      },
-      response: {
-        200: itemsSchema({
-          type: 'object', additionalProperties: false,
-          required: ['id', 'kind', 'pageId', 'actionId', 'receivedAt'],
-          properties: {
-            id: uuidSchema,
-            kind: { type: 'string', enum: ['page_view', 'action'] },
-            pageId: { type: 'string' },
-            actionId: { type: 'string', nullable: true },
-            receivedAt: { type: 'string' },
-          },
-        }),
-        ...errors,
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.ingest(
+        bearerCredential(request.headers.authorization),
+        request.body,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/me/activity-events',
+    {
+      schema: {
+        operationId: 'listCurrentPersonalActivity',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { limit: { type: 'integer', minimum: 1, maximum: 99 } },
+        },
+        response: {
+          200: itemsSchema({
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'kind', 'pageId', 'actionId', 'receivedAt'],
+            properties: {
+              id: uuidSchema,
+              kind: { type: 'string', enum: ['page_view', 'action'] },
+              pageId: { type: 'string' },
+              actionId: { type: 'string', nullable: true },
+              receivedAt: { type: 'string' },
+            },
+          }),
+          ...errors,
+        },
       },
     },
-  }, async (request, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    return service.listCurrent(bearerCredential(request.headers.authorization),
-      (request.query as { limit?: number }).limit);
-  });
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.listCurrent(
+        bearerCredential(request.headers.authorization),
+        (request.query as { limit?: number }).limit,
+      );
+    },
+  );
 }

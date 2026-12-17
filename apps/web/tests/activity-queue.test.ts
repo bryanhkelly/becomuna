@@ -22,24 +22,21 @@ void test('retry preserves event IDs and sends only allowlisted fields', async (
     permits: (event) => event.pageId === 'me.activity',
     newId: () => String(++id),
     now: () => time,
-    send: async (batch) => {
+    send: (batch) => {
       batches.push(batch);
-      if (batches.length === 1) return { status: 'retry' };
-      return {
+      if (batches.length === 1) return Promise.resolve({ status: 'retry' });
+      return Promise.resolve({
         status: 'accepted',
         items: batch.events.map((event) => ({
           eventId: event.eventId,
           id: 'persisted-' + event.eventId,
         })),
-      };
+      });
     },
   });
   const extra = { ...observation, password: 'synthetic-secret' };
   assert.equal(queue.enqueue(extra), true);
-  assert.equal(
-    queue.enqueue({ ...observation, pageId: 'sensitive' }),
-    false,
-  );
+  assert.equal(queue.enqueue({ ...observation, pageId: 'sensitive' }), false);
   await queue.flush();
   await queue.flush();
   assert.equal(batches.length, 1);
@@ -81,9 +78,9 @@ void test('capacity and permanent context rejection bound pending work', async (
     scope,
     permits: () => true,
     newId: () => String(++id),
-    send: async (batch) => {
+    send: (batch) => {
       sent = batch.events.length;
-      return { status: 'discard' };
+      return Promise.resolve({ status: 'discard' });
     },
   });
   for (let index = 0; index < 100; index++) {

@@ -1983,6 +1983,81 @@ void test(
         ).response.status,
         200,
       );
+      // The facilitator console reads the room, block and staff with the
+      // same rules the supervision commands enforce.
+      const supervision = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/supervision',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(
+        supervision.response.status,
+        200,
+        JSON.stringify(supervision.error),
+      );
+      assert.equal(supervision.data?.eventId, eventId);
+      assert.equal(supervision.data?.room?.spaceId, IDS.space);
+      assert.equal(supervision.data?.blockId, blockId);
+      assert.equal(supervision.data?.canManage, true);
+      const blockStaff = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/staff',
+        { params: { path: { blockId } } },
+      );
+      assert.equal(
+        blockStaff.response.status,
+        200,
+        JSON.stringify(blockStaff.error),
+      );
+      assert.deepEqual(
+        blockStaff.data?.items.map((row) => ({
+          id: row.supervisionStaffId,
+          person: row.personId,
+          role: row.role,
+          duty: row.dutyState,
+          released: row.releasedAt,
+          mine: row.isActor,
+        })),
+        [
+          {
+            id: primaryId,
+            person: IDS.teacher,
+            role: 'primary',
+            duty: 'check_in',
+            released: null,
+            mine: true,
+          },
+        ],
+      );
+      const candidates = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/staff-candidates',
+        { params: { path: { blockId } } },
+      );
+      assert.equal(
+        candidates.response.status,
+        200,
+        JSON.stringify(candidates.error),
+      );
+      assert.ok(
+        !candidates.data?.items.some((row) => row.personId === IDS.teacher),
+        'a person already holding an unreleased place is not a candidate',
+      );
+      const rosterBeforeCheckIn = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/presence/roster',
+        { params: { path: { blockId } } },
+      );
+      assert.equal(
+        rosterBeforeCheckIn.response.status,
+        200,
+        JSON.stringify(rosterBeforeCheckIn.error),
+      );
+      const eligibleRow = rosterBeforeCheckIn.data?.items.find(
+        (row) => row.enrollmentId === IDS.enrollment,
+      );
+      assert.ok(
+        eligibleRow,
+        'roster must list active Class enrollees before the run opens',
+      );
+      assert.equal(eligibleRow.onSite, false);
+      assert.equal(eligibleRow.presenceId, null);
       const checkedIn = await client.POST(
         '/api/v1/supervision-blocks/{blockId}/presence/check-in',
         {
@@ -2029,13 +2104,6 @@ void test(
       );
       assert.equal(replay.response.status, 200);
       assert.deepEqual(replay.data, checkedOut.data);
-      assert.equal(
-        psql(
-          DATABASE,
-          `SELECT departed_at IS NOT NULL FROM physical_presence WHERE id='${presenceId}'`,
-        ).trim(),
-        't',
-      );
       const departedRoster = await client.GET(
         '/api/v1/supervision-blocks/{blockId}/presence/roster',
         { params: { path: { blockId } } },
@@ -2065,6 +2133,24 @@ void test(
         '/api/v1/supervision-blocks/{blockId}/presence/roster',
         { params: { path: { blockId } } },
       );
+      const deniedSupervision = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/supervision',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(deniedSupervision.response.status, 404);
+      for (const path of [
+        '/api/v1/supervision-blocks/{blockId}/staff',
+        '/api/v1/supervision-blocks/{blockId}/staff-candidates',
+      ] as const) {
+        const denied = await client.GET(path, {
+          params: { path: { blockId } },
+        });
+        assert.ok(
+          denied.response.status === 404 ||
+            (denied.response.status === 200 && denied.data?.items.length === 0),
+          `${path} leaked: ${denied.response.status}`,
+        );
+      }
       assert.ok(
         deniedRoster.response.status === 404 ||
           (deniedRoster.response.status === 200 &&

@@ -16,7 +16,7 @@ Run opening/closure, pairing, classroom display, activity release, responses and
 
 ## Business rules
 
-A facilitated run requires the authorized checked-in primary. Pairing or device contact does not prove attendance. Room presence is not attendance; the room roster is the current Class enrollment for the session sharing the supervision block's event, visible only to staff assigned to that block. Supervision applies only where a block exists, so adult classes carry no child-custody steps. Activity release and assisted responses preserve actor attribution. Do not create a second meeting/session engine.
+A facilitated run requires the authorized checked-in primary. Pairing or device contact does not prove attendance. Room presence is not attendance; the room roster is the current Class enrollment for the session sharing the supervision block's event, visible only to staff assigned to that block. Supervision applies only where a block exists, so adult classes carry no child-custody steps. A facilitated run opens only for the facilitator who is the checked-in primary on the block for the session's room; the facilitator console establishes the block, assigns eligible staff (current assignment and eligibility decision covering the session) and accepts a checked-in backup's handoff. Activity release and assisted responses preserve actor attribution. Do not create a second meeting/session engine.
 
 ## Lifecycle
 

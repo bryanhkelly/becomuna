@@ -16,15 +16,15 @@ void test('runtime is opt-in, classifies routes and deduplicates repeated render
     grantId: 'grant-a',
     personalOnly: true,
     collectionAllowed: false,
-    send: async (batch) => {
+    send: (batch) => {
       batches.push(batch);
-      return {
+      return Promise.resolve({
         status: 'accepted',
         items: batch.events.map((event) => ({
           eventId: event.eventId,
           id: 'persisted-' + event.eventId,
         })),
-      };
+      });
     },
   };
   runtime.sync(scope, '/me/activity', 'a');
@@ -54,9 +54,9 @@ void test('runtime drops old observations on credential and policy changes', asy
     grantId: 'grant-a',
     personalOnly: true,
     collectionAllowed: true,
-    send: async (batch) => {
+    send: (batch) => {
       batches.push(batch);
-      return { status: 'discard' };
+      return Promise.resolve({ status: 'discard' });
     },
   };
   runtime.sync(scope, '/me/activity', 'a');

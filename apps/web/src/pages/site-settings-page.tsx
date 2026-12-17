@@ -1,5 +1,7 @@
 import {
   Button,
+  DirectoryTable,
+  EmptyState,
   Notice,
   PageFrame,
   PageHeader,
@@ -7,12 +9,28 @@ import {
   QueryState,
   RecordFacts,
   Stack,
+  type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { iterateCollection, type paths } from '@becomuna/sdk';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+
+type Space =
+  paths['/api/v1/organizations/{organizationId}/spaces']['get']['responses'][200]['content']['application/json']['items'][number];
+
+const spaceColumns: DirectoryColumn<Space>[] = [
+  { id: 'name', title: 'Space', render: (space) => space.name },
+  { id: 'kind', title: 'Type', render: (space) => space.kind },
+  {
+    id: 'capacity',
+    title: 'Capacity',
+    render: (space) => space.capacity ?? 'Not specified',
+  },
+  { id: 'status', title: 'Status', render: (space) => space.status },
+];
 
 function slugError(value: unknown) {
   const slug = formText(value).trim();
@@ -46,6 +64,31 @@ export function SiteSettingsPage() {
   // These existing commands still require organization-level authority.
   // A delegated site leader can use site-scoped Launch Studio and branding.
   const canManageOrganization = canManageSite && !workspace.siteScoped;
+  const spaces = useSdkQuery(
+    `${scopeKey}:site-spaces:${organizationId}:${siteId}`,
+    async (signal) => {
+      if (!canManageSite)
+        return { items: [], complete: true, nextCursor: null };
+      const directory = await iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/organizations/{organizationId}/spaces', {
+              headers,
+              signal,
+              params: {
+                path: { organizationId },
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 10, signal },
+      );
+      return {
+        ...directory,
+        items: directory.items.filter((space) => space.siteId === siteId),
+      };
+    },
+  );
   const data = site.data;
 
   return (
@@ -208,8 +251,37 @@ export function SiteSettingsPage() {
                     />
                   </Panel>
                 ) : null}
+                <Panel title="Learning spaces">
+                  {spaces.data?.complete === false ? (
+                    <Notice tone="attention">
+                      Additional spaces may exist outside the loaded directory.
+                    </Notice>
+                  ) : null}
+                  <DirectoryTable
+                    label="Learning spaces"
+                    caption="Persisted spaces at this site."
+                    rows={spaces.data?.items ?? []}
+                    columns={spaceColumns}
+                    rowKey={(space) => space.id}
+                    loading={spaces.loading ? 'Loading spaces.' : false}
+                    {...(spaces.error instanceof Error
+                      ? { error: spaces.error.message }
+                      : {})}
+                    onRetry={() => void spaces.refetch()}
+                    empty={
+                      <EmptyState
+                        title={
+                          spaces.data?.complete === false
+                            ? 'No spaces in the loaded portion'
+                            : 'No learning spaces'
+                        }
+                        kind="records"
+                      />
+                    }
+                  />
+                </Panel>
                 {canManageOrganization && data.status !== 'closed' ? (
-                  <Panel title="Learning spaces">
+                  <Panel title="Create learning space">
                     <OperationForm
                       draftKey={sitePath}
                       fields={[
@@ -249,6 +321,7 @@ export function SiteSettingsPage() {
                       ]}
                       submitLabel="Create space"
                       successLabel="Space created."
+                      refresh={[spaces.refetch]}
                       onSubmit={async (values) =>
                         unwrap(
                           await client.POST(
@@ -269,6 +342,30 @@ export function SiteSettingsPage() {
                           ),
                         )
                       }
+                      renderResult={(space) => (
+                        <RecordFacts
+                          label="Created learning space"
+                          columns={2}
+                          items={[
+                            { id: 'name', label: 'Name', value: space.name },
+                            { id: 'kind', label: 'Type', value: space.kind },
+                            {
+                              id: 'status',
+                              label: 'Status',
+                              value: space.status,
+                            },
+                            {
+                              id: 'capacity',
+                              label: 'Capacity',
+                              value: space.capacity ?? 'Not specified',
+                            },
+                          ]}
+                        />
+                      )}
+                      onSuccess={(space) => {
+                        if (space.siteId !== siteId)
+                          throw new Error('Created space site mismatch.');
+                      }}
                     />
                   </Panel>
                 ) : null}

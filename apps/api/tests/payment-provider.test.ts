@@ -20,6 +20,7 @@ const checkout = {
   idempotencyKey: 'order/checkout-01',
 };
 const receipt = {
+  livemode: false,
   id: 'cs_test_example',
   url: 'https://checkout.stripe.com/c/pay/test',
   client_reference_id: orderId,
@@ -75,6 +76,7 @@ void test('payment readback preserves provider amount and state', async () => {
       Response.json({
         id: 'pi_example',
         amount: 2500,
+        livemode: false,
         amount_received: 2500,
         currency: 'usd',
         status: 'succeeded',
@@ -82,7 +84,7 @@ void test('payment readback preserves provider amount and state', async () => {
       }),
     );
   });
-  assert.deepEqual(await provider.readPayment('pi_example'), {
+  assert.deepEqual(await provider.readPayment('pi_example', checkout), {
     provider: 'stripe',
     reference: 'pi_example',
     orderId,
@@ -113,6 +115,7 @@ void test('refund remains pending until confirmed', async () => {
     refundId,
     paymentReference: 'pi_example',
     amountMinor: 500,
+    currency: 'usd',
     idempotencyKey: 'refund/example-01',
   });
   assert.equal(refund.state, 'pending');
@@ -121,6 +124,7 @@ void test('refund remains pending until confirmed', async () => {
 });
 
 void test('Stripe webhook rejects tampering and stale signatures', () => {
+  const scope = { organizationId: orderId, liveMode: false };
   const timestamp = 1796407200;
   const secret = 'whsec_synthetic_example';
   const body = Buffer.from(
@@ -138,7 +142,12 @@ void test('Stripe webhook rejects tampering and stale signatures', () => {
     .digest('hex');
   const signature = 't=' + timestamp + ',v1=' + digest;
   const now = timestamp * 1000;
-  assert.deepEqual(readStripeWebhook(body, signature, secret, now), {
+  const first = readStripeWebhook(body, signature, secret, scope, now);
+  assert.ok(first);
+  const { replayKey, signalHash, ...normalized } = first;
+  assert.match(replayKey, /^[0-9a-f]{64}$/);
+  assert.match(signalHash, /^[0-9a-f]{64}$/);
+  assert.deepEqual(normalized, {
     provider: 'stripe',
     eventId: 'evt_example',
     reference: 'pi_example',
@@ -146,15 +155,162 @@ void test('Stripe webhook rejects tampering and stale signatures', () => {
     liveMode: false,
     occurredAt: new Date(now).toISOString(),
   });
+  assert.equal(
+    readStripeWebhook(
+      body,
+      signature,
+      secret,
+      { ...scope, liveMode: true },
+      now,
+    ),
+    undefined,
+  );
   assert.throws(() =>
-    readStripeWebhook(body, signature, secret, now + 301_000),
+    readStripeWebhook(body, signature + ',t=' + timestamp, secret, scope, now),
+  );
+  assert.throws(() =>
+    readStripeWebhook(body, signature, secret, scope, now + 301_000),
   );
   assert.throws(() =>
     readStripeWebhook(
       Buffer.concat([body, Buffer.from(' ')]),
       signature,
       secret,
+      scope,
       now,
     ),
   );
+});
+
+void test('refund recovery only reads the original refund and checks all financial terms', async () => {
+  const expected = {
+    refundId,
+    paymentReference: 'pi_example',
+    amountMinor: 500,
+    currency: 'usd',
+  };
+  const original = {
+    id: 're_example',
+    payment_intent: 'pi_example',
+    amount: 500,
+    currency: 'usd',
+    status: 'succeeded',
+    metadata: { becomuna_refund_id: refundId },
+  };
+  const providerFor = (patch: Record<string, unknown>) =>
+    createStripeProvider(config, (url, init) => {
+      assert.equal(init?.method, 'GET');
+      assert.equal(url, 'https://api.stripe.com/v1/refunds/re_example');
+      return Promise.resolve(Response.json({ ...original, ...patch }));
+    });
+  assert.equal(
+    (await providerFor({}).readRefund('re_example', expected)).state,
+    'succeeded',
+  );
+  for (const patch of [
+    { id: 're_other' },
+    { payment_intent: 'pi_other' },
+    { amount: 501 },
+    { currency: 'eur' },
+    { metadata: { becomuna_refund_id: orderId } },
+    { status: 'unknown' },
+  ]) {
+    await assert.rejects(
+      providerFor(patch).readRefund('re_example', expected),
+      { code: 'unconfirmed' },
+    );
+  }
+  await assert.rejects(providerFor({}).readRefund('pi_example', expected), {
+    code: 'invalid',
+  });
+  const provider = createStripeProvider(config, () =>
+    Promise.resolve(Response.json({ ...original, currency: 'eur' })),
+  );
+  await assert.rejects(
+    provider.createRefund({ ...expected, idempotencyKey: 'refund/example-01' }),
+    { code: 'unconfirmed' },
+  );
+});
+
+void test('mixed environments and incomplete payment evidence cannot confirm a purchase', async () => {
+  const payment = {
+    id: 'pi_example',
+    amount: 2500,
+    amount_received: 2500,
+    currency: 'usd',
+    status: 'succeeded',
+    livemode: false,
+    metadata: { becomuna_order_id: orderId },
+  };
+  for (const patch of [
+    { livemode: true },
+    { currency: 'eur' },
+    { metadata: { becomuna_order_id: refundId } },
+    { amount: 2400, amount_received: 2400 },
+    { amount_received: 0 },
+    { amount_received: 2499 },
+    { amount_received: 2501 },
+  ]) {
+    const provider = createStripeProvider(config, () =>
+      Promise.resolve(Response.json({ ...payment, ...patch })),
+    );
+    await assert.rejects(provider.readPayment(payment.id, checkout), {
+      code: 'unconfirmed',
+    });
+  }
+  for (const patch of [
+    { livemode: true },
+    { url: 'http://checkout.stripe.com/pay' },
+  ]) {
+    const provider = createStripeProvider(config, () =>
+      Promise.resolve(Response.json({ ...receipt, ...patch })),
+    );
+    await assert.rejects(provider.createCheckout(checkout), {
+      code: 'unconfirmed',
+    });
+  }
+});
+
+void test('signed retries keep identity, isolate tenants and flag changed evidence', () => {
+  const timestamp = 1796407200;
+  const secret = 'whsec_synthetic_example';
+  const scope = { organizationId: orderId, liveMode: false };
+  function deliver(
+    reference: string,
+    organizationId = orderId,
+    account?: string,
+  ) {
+    const body = Buffer.from(
+      JSON.stringify({
+        id: 'evt_one',
+        created: timestamp - 10,
+        type: 'refund.updated',
+        livemode: false,
+        account,
+        data: { object: { id: reference } },
+      }),
+    );
+    const digest = createHmac('sha256', secret)
+      .update(timestamp + '.')
+      .update(body)
+      .digest('hex');
+    return readStripeWebhook(
+      body,
+      't=' + timestamp + ',v1=' + digest,
+      secret,
+      { ...scope, organizationId },
+      timestamp * 1000,
+    );
+  }
+  const first = deliver('re_original');
+  assert.ok(first);
+  assert.deepEqual(deliver('re_original'), first);
+  const changed = deliver('re_different');
+  assert.equal(changed?.replayKey, first.replayKey);
+  assert.notEqual(changed?.signalHash, first.signalHash);
+  const other = deliver('re_original', refundId);
+  assert.ok(other);
+  assert.notEqual(other.replayKey, first.replayKey);
+  assert.equal(deliver('pi_wrong'), undefined);
+  assert.equal(deliver('re_original', orderId, 'acct_other'), undefined);
 });

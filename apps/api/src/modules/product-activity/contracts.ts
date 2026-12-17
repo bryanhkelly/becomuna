@@ -57,21 +57,30 @@ export function parseActivityBatch(value: unknown): ProductActivityBatch {
     !Array.isArray(input['events']) ||
     input['events'].length < 1 ||
     input['events'].length > maxActivityBatch
-  ) invalid();
+  )
+    invalid();
   const seen = new Set<string>();
   const events = input['events'].map((value: unknown): ProductActivityEvent => {
     const event = record(value, ['eventId', 'kind', 'pageId', 'actionId']);
     const eventId = uuid(event['eventId']);
     if (seen.has(eventId)) invalid();
     seen.add(eventId);
-    if (typeof event['pageId'] !== 'string' || !pageIds.includes(event['pageId'])) invalid();
+    if (
+      typeof event['pageId'] !== 'string' ||
+      !pageIds.includes(event['pageId'])
+    )
+      invalid();
     const pageId = event['pageId'] as keyof typeof personalActivityDefinitions;
     if (event['kind'] === 'page_view' && !Object.hasOwn(event, 'actionId')) {
       return { eventId, kind: 'page_view', pageId };
     }
-    const allowedActions: readonly string[] = personalActivityDefinitions[pageId];
-    if (event['kind'] === 'action' && typeof event['actionId'] === 'string' &&
-        allowedActions.includes(event['actionId'])) {
+    const allowedActions: readonly string[] =
+      personalActivityDefinitions[pageId];
+    if (
+      event['kind'] === 'action' &&
+      typeof event['actionId'] === 'string' &&
+      allowedActions.includes(event['actionId'])
+    ) {
       return { eventId, kind: 'action', pageId, actionId: event['actionId'] };
     }
     return invalid();

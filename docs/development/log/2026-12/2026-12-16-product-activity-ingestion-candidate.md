@@ -17,3 +17,7 @@ CI reported TS4111 index-signature access errors and missing log headings. Both 
 ## References
 
 - [PR #203](https://github.com/bryanhkelly/becomuna/pull/203)
+
+## Follow-up verification
+
+Reconciled with main `8ef779431173f5a750a75eb6f076751b04e82043`. The previous candidate passed browser-regression but failed lint on five asynchronous test doubles. Corrected those with explicit promises and formatted the changed files with canonical Prettier. Local focused ESLint passed, and all nine activity contract, queue, runtime and route-policy tests passed. The coverage test now inspects the actual declared workspace route array, not unrelated SDK path parameters nested inside components. The candidate database now rejects unclassified personal page/action pairs and represented-person writes even if invoked directly under the restricted application role. The disposable HTTP rehearsal opens and revokes sessions using the existing canonical session functions instead of inserting or updating session records directly. No local PostgreSQL server is available; the restricted-role database round trip and full CI remain pending. Neither the migration nor collection is activated.

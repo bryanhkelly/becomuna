@@ -14,12 +14,31 @@ function routePatterns(file: string, source: string) {
   function visit(node: ts.Node) {
     if (
       file.endsWith('workspace-routes.tsx') &&
-      ts.isPropertyAssignment(node) &&
+      ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
-      node.name.text === 'path'
+      node.name.text === 'workspaceRoutes'
     ) {
-      assert.ok(ts.isStringLiteral(node.initializer), 'Declare a static route');
-      result.add(node.initializer.text);
+      assert.ok(
+        node.initializer && ts.isArrayLiteralExpression(node.initializer),
+        'Declare canonical workspace routes in the classified registry',
+      );
+      for (const entry of node.initializer.elements) {
+        assert.ok(
+          ts.isObjectLiteralExpression(entry),
+          'Declare a static route',
+        );
+        const path = entry.properties.find(
+          (property): property is ts.PropertyAssignment =>
+            ts.isPropertyAssignment(property) &&
+            ts.isIdentifier(property.name) &&
+            property.name.text === 'path',
+        );
+        assert.ok(
+          path && ts.isStringLiteral(path.initializer),
+          'Declare a static route',
+        );
+        result.add(path.initializer.text);
+      }
     }
     if (
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
@@ -85,7 +104,13 @@ void test('route matching never returns concrete IDs or sensitive detail', () =>
     pageId: 'public.go-link',
   });
   assert.equal(classifyPersonalActivityPage('/me/activity'), 'me.activity');
-  assert.equal(classifyPersonalActivityPage('/classes/private-class-id'), undefined);
-  assert.equal(classifyPersonalActivityPage('/student-services/safeguarding'), undefined);
+  assert.equal(
+    classifyPersonalActivityPage('/classes/private-class-id'),
+    undefined,
+  );
+  assert.equal(
+    classifyPersonalActivityPage('/student-services/safeguarding'),
+    undefined,
+  );
   assert.equal(classifyPersonalActivityPage('/unknown'), undefined);
 });

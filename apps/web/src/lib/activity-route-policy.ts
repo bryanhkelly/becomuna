@@ -1,12 +1,7 @@
 import { matchRoutes } from 'react-router-dom';
 
 export type ActivityRoutePolicy =
-  | 'personal'
-  | 'workspace'
-  | 'restricted'
-  | 'public'
-  | 'redirect'
-  | 'system';
+  'personal' | 'workspace' | 'restricted' | 'public' | 'redirect' | 'system';
 
 interface RouteActivityDefinition {
   readonly policy: ActivityRoutePolicy;
@@ -192,10 +187,12 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'website-templates',
   },
-  '/organizations/:organizationId/operations/:operationId/sites/:siteId/website': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website',
-  },
+  '/organizations/:organizationId/operations/:operationId/sites/:siteId/website':
+    {
+      policy: 'workspace',
+      pageId:
+        'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website',
+    },
   '/organizations/:organizationId/sites/:siteId/settings': {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.sites.by-site-id.settings',
@@ -204,10 +201,12 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.sites.by-site-id.launch',
   },
-  '/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.launches.by-launch-id',
-  },
+  '/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId':
+    {
+      policy: 'workspace',
+      pageId:
+        'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.launches.by-launch-id',
+    },
   '/organizations/:organizationId/surveys': {
     policy: 'restricted',
     pageId: 'restricted.surface',
@@ -412,10 +411,12 @@ export const activityRoutePolicies = {
 
 export type ActivityRoutePattern = keyof typeof activityRoutePolicies;
 
-const routes = Object.entries(activityRoutePolicies).map(([path, activity]) => ({
-  path,
-  activity,
-}));
+const routes = Object.entries(activityRoutePolicies).map(
+  ([path, activity]) => ({
+    path,
+    activity,
+  }),
+);
 
 /** Match authored route patterns, never send concrete URLs or parameters. */
 export function resolveActivityRoute(pathname: string) {

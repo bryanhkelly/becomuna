@@ -3,16 +3,31 @@ import type { Principal } from '../../foundation/context.js';
 import type { ProductActivityEvent } from './contracts.js';
 
 export function recordProductActivity(
-  sql: Sql, principal: Principal, clientId: string, event: ProductActivityEvent,
+  sql: Sql,
+  principal: Principal,
+  clientId: string,
+  event: ProductActivityEvent,
 ) {
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.record_product_activity($1,$2,$3,$4,$5,$6,$7,$8) AS id',
-    [principal.sessionId, principal.digest, principal.grantId, clientId,
-      event.eventId, event.kind, event.pageId, event.actionId ?? null],
+    [
+      principal.sessionId,
+      principal.digest,
+      principal.grantId,
+      clientId,
+      event.eventId,
+      event.kind,
+      event.pageId,
+      event.actionId ?? null,
+    ],
   );
 }
 
-export function readCurrentProductActivity(sql: Sql, digest: string, limit: number) {
+export function readCurrentProductActivity(
+  sql: Sql,
+  digest: string,
+  limit: number,
+) {
   return sql.query<{
     id: string;
     event_kind: 'page_view' | 'action';

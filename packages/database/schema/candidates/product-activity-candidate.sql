@@ -13,7 +13,11 @@ CREATE TABLE public.product_activity_events (
   page_id text NOT NULL CHECK (page_id ~ '^[a-z][a-z0-9._-]{0,95}$'),
   action_id text CHECK (action_id ~ '^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$' AND length(action_id) <= 96),
   received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  CHECK ((event_kind = 'page_view' AND action_id IS NULL) OR (event_kind = 'action' AND action_id IS NOT NULL)),
+  CHECK ((event_kind = 'page_view' AND action_id IS NULL
+       AND page_id IN ('me.activity', 'me.settings', 'me.events', 'me.calendar'))
+    OR (event_kind = 'action' AND page_id = 'me.activity'
+       AND action_id IN ('me.activity.previous', 'me.activity.next') AND action_id IS NOT NULL)),
+  CHECK (actor_person_id = represented_person_id),
   UNIQUE (auth_session_id, client_event_id),
   FOREIGN KEY (auth_session_id, actor_person_id)
     REFERENCES public.auth_sessions(id, actor_person_id),
@@ -48,7 +52,9 @@ BEGIN
   IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
      OR v_principal.session_id IS DISTINCT FROM p_session
      OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor()
-     OR v_principal.grant_id IS DISTINCT FROM p_expected_grant THEN
+     OR v_principal.grant_id IS DISTINCT FROM p_expected_grant
+     OR v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.actor_person_id IS DISTINCT FROM v_principal.represented_person_id THEN
     RAISE EXCEPTION 'invalid activity context' USING ERRCODE='insufficient_privilege';
   END IF;
   SELECT c.id INTO v_context FROM public.auth_session_contexts c

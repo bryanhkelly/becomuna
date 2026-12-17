@@ -29,23 +29,28 @@ BEGIN
      OR has_table_privilege(current_user,'public.product_activity_events','INSERT') THEN
     RAISE EXCEPTION 'raw access granted';
   END IF;
-  a := becomuna_auth.record_product_activity(s,repeat('a',64),g,c,e,'action','enrollment','enrollment.open');
-  b := becomuna_auth.record_product_activity(s,repeat('a',64),g,c,e,'action','enrollment','enrollment.open');
+  a := becomuna_auth.record_product_activity(s,repeat('a',64),g,c,e,'action','me.activity','me.activity.next');
+  b := becomuna_auth.record_product_activity(s,repeat('a',64),g,c,e,'action','me.activity','me.activity.next');
   IF a IS NULL OR a IS DISTINCT FROM b THEN RAISE EXCEPTION 'retry was not idempotent'; END IF;
   IF (SELECT count(*) FROM becomuna_auth.read_current_product_activity(repeat('a',64),50)) <> 1
     THEN RAISE EXCEPTION 'readback did not contain exactly one event'; END IF;
   BEGIN
-    PERFORM becomuna_auth.record_product_activity(s,repeat('a',64),g,c,e,'action','enrollment','enrollment.approve');
+    PERFORM becomuna_auth.record_product_activity(s,repeat('a',64),g,c,e,'action','me.activity','me.activity.previous');
     RAISE EXCEPTION 'changed replay accepted';
   EXCEPTION WHEN unique_violation THEN NULL; END;
   BEGIN
-    PERFORM becomuna_auth.record_product_activity(s,repeat('b',64),g,c,e,'action','enrollment','enrollment.open');
+    PERFORM becomuna_auth.record_product_activity(s,repeat('b',64),g,c,e,'action','me.activity','me.activity.next');
     RAISE EXCEPTION 'wrong credential accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN
-    PERFORM becomuna_auth.record_product_activity(s,repeat('a',64),e,c,e,'action','enrollment','enrollment.open');
+    PERFORM becomuna_auth.record_product_activity(s,repeat('a',64),e,c,e,'action','me.activity','me.activity.next');
     RAISE EXCEPTION 'wrong grant accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM becomuna_auth.record_product_activity(s,repeat('a',64),g,c,
+      gen_random_uuid(),'page_view','restricted.surface',NULL);
+    RAISE EXCEPTION 'unclassified page accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000000014',true);
   BEGIN
     PERFORM * FROM becomuna_auth.read_current_product_activity(repeat('a',64),50);
