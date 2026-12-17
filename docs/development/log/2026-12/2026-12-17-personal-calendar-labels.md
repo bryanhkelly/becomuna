@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-From main `7a90fa7654dc5860bbe388f684d6f233b5f8e45e`. My Calendar labeled every non-class row as a community event and linked it to My Events. A personal appointment from migration 0073 is source `personal`. It is now labeled Personal appointment and opens `/me/calendar/events/{eventId}`. Class sessions still open My Activity. Community registrations still open My Events.
+Implementation `a75044e5e3f10a19efae62b24b00580fa3f42d1a` on main `7a90fa7654dc5860bbe388f684d6f233b5f8e45e`. My Calendar labeled every non-class row as a community event and linked it to My Events. A personal appointment from migration 0073 is source `personal`. It is now labeled Personal appointment and opens `/me/calendar/events/{eventId}`. Class sessions still open My Activity. Community registrations still open My Events.
 
 The appointment page reads `GET /api/v1/me/calendar/events/{eventId}`. An invitee on a scheduled appointment that has not ended can accept, mark tentative, or decline through the existing response route. Organizers stay accepted and have no reply control. The page states that the record is not a community event and is not attendance.
 
