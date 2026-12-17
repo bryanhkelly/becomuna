@@ -17,9 +17,9 @@ const forward = new URL('../../database/schema/forward/', import.meta.url);
 const notificationMigration = new URL('0106-notification-feed.sql', forward);
 /** 0109 replaces the grade producer and the email title function. */
 const notificationActions = new URL('0110-notification-actions.sql', forward);
-/** 0112 replaces the email purpose and title functions with calendar entries. */
+/** 0113 replaces the email purpose and title functions with calendar entries. */
 const calendarNotificationMigration = new URL(
-  '0112-calendar-notifications.sql',
+  '0113-calendar-notifications.sql',
   forward,
 );
 

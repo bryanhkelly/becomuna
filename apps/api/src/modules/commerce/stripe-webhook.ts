@@ -16,7 +16,18 @@ const supported = new Set([
   'refund.created',
   'refund.updated',
   'refund.failed',
+  'charge.dispute.created',
+  'charge.dispute.updated',
+  'charge.dispute.closed',
+  'charge.dispute.funds_withdrawn',
+  'charge.dispute.funds_reinstated',
 ]);
+
+function referenceMatches(kind: string, reference: string): boolean {
+  if (kind.startsWith('payment_intent.')) return reference.startsWith('pi_');
+  if (kind.startsWith('refund.')) return reference.startsWith('re_');
+  return /^(du|dp)_/.test(reference);
+}
 
 export interface PaymentEvent {
   provider: string;
@@ -91,8 +102,8 @@ export function readStripeWebhook(
     typeof eventId !== 'string' ||
     !/^evt_[A-Za-z0-9_]{1,200}$/.test(eventId) ||
     typeof reference !== 'string' ||
-    !/^(pi|re)_[A-Za-z0-9_]{1,200}$/.test(reference) ||
-    reference.startsWith('pi_') !== kind.startsWith('payment_intent.') ||
+    !/^(pi|re|du|dp)_[A-Za-z0-9_]{1,200}$/.test(reference) ||
+    !referenceMatches(kind, reference) ||
     typeof liveMode !== 'boolean' ||
     liveMode !== scope.liveMode ||
     event?.['account'] !== scope.connectedAccount ||

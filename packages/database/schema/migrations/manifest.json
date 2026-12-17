@@ -1110,14 +1110,24 @@
       "skippedMessage": "skipped 0111-product-activity-retention; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0112-calendar-notifications",
-      "sql": "0112-calendar-notifications.sql",
-      "modelSha256": "5d3788dc48695ed18105bd67fa3b6231bf9b4e903fcc35404f20bf09cc3e9ec6",
-      "schemaSha256": "414b3cbe728cf56300069fc5069bb1cded990ef1fe3fa589250e992a48cd3cf0",
-      "artifact": "../forward/0112-calendar-notifications.sql",
+      "version": "0112-commerce-payment-disputes",
+      "sql": "0112-commerce-payment-disputes.sql",
+      "modelSha256": "f79e78e2ab7f1b67ef7024efca06bdc768ff30a1ecdaa8e09373865da865c765",
+      "schemaSha256": "97560e274e132d6b2502a05d15b9f7254421bf4ec4a603f1934a1721ef7098fe",
+      "artifact": "../forward/0112-commerce-payment-disputes.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0112-calendar-notifications and recorded its artifact checksum",
-      "skippedMessage": "skipped 0112-calendar-notifications; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0112-commerce-payment-disputes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0112-commerce-payment-disputes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0113-calendar-notifications",
+      "sql": "0113-calendar-notifications.sql",
+      "modelSha256": "f79e78e2ab7f1b67ef7024efca06bdc768ff30a1ecdaa8e09373865da865c765",
+      "schemaSha256": "414b3cbe728cf56300069fc5069bb1cded990ef1fe3fa589250e992a48cd3cf0",
+      "artifact": "../forward/0113-calendar-notifications.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0113-calendar-notifications and recorded its artifact checksum",
+      "skippedMessage": "skipped 0113-calendar-notifications; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -9,6 +9,7 @@ import {
   minorUnits,
   providerAccountLabel,
   recoverPaidFulfillment,
+  type ProviderDisputeRecord,
   type ProviderPaymentRecord,
   type ProviderPaymentRepository,
 } from '../src/modules/commerce/payment-worker.js';
@@ -58,6 +59,7 @@ function repository(overrides: Partial<ProviderPaymentRepository> = {}) {
     listUnfulfilled: () => Promise.resolve([]),
     refundTerms: () => Promise.resolve(undefined),
     recordRefund: () => Promise.reject(new Error('unused')),
+    recordDispute: () => Promise.reject(new Error('unused')),
     ...overrides,
   };
   return { value, recorded, fulfilled };
@@ -81,6 +83,7 @@ function provider(state: 'succeeded' | 'pending' = 'succeeded') {
     },
     readRefund: () => Promise.reject(new Error('unused')),
     createRefund: () => Promise.reject(new Error('unused')),
+    readDispute: () => Promise.reject(new Error('unused')),
   };
   return { value, reads };
 }
@@ -253,4 +256,82 @@ void test('refund event is read back against the requested refund and recorded',
     { ...event, kind: 'refund.updated', reference: 're_unit', refundId },
   );
   assert.equal(foreign, 'unmatched');
+});
+
+void test('dispute event records the provider readback and never fulfills', async () => {
+  const disputes: ProviderDisputeRecord[] = [];
+  const repo = repository({
+    recordDispute: (input) => {
+      disputes.push(input);
+      return Promise.resolve({
+        disputeId: '55555555-5555-4555-8555-555555555555',
+        state: input.state,
+        replayed: false,
+      });
+    },
+  });
+  const pay = provider();
+  pay.value.readDispute = (reference) =>
+    Promise.resolve({
+      provider: 'stripe',
+      reference,
+      paymentReference: 'pi_unit',
+      amountMinor: 12000,
+      currency: 'usd',
+      reason: 'fraudulent',
+      state: 'needs_response',
+      evidenceDueBy: '2027-01-20T00:00:00.000Z',
+    });
+  const dispute: PaymentEvent = {
+    ...event,
+    eventId: 'evt_dispute',
+    kind: 'charge.dispute.created',
+    reference: 'du_unit',
+  };
+  const context = {
+    repository: repo.value,
+    provider: pay.value,
+    account: 'platform:test',
+  };
+  assert.equal(await applyPaymentEvent(context, dispute), 'recorded');
+  assert.deepEqual(disputes, [
+    {
+      provider: 'stripe',
+      account: 'platform:test',
+      eventId: 'evt_dispute',
+      payloadDigest: 'a'.repeat(64),
+      paymentReference: 'pi_unit',
+      disputeReference: 'du_unit',
+      amountMinor: 12000,
+      currency: 'USD',
+      reason: 'fraudulent',
+      state: 'needs_response',
+      evidenceDueBy: '2027-01-20T00:00:00.000Z',
+    },
+  ]);
+  assert.deepEqual(repo.fulfilled, []);
+  assert.deepEqual(repo.recorded, []);
+
+  const unmatched = repository({
+    recordDispute: () =>
+      Promise.reject(Object.assign(new Error('missing'), { code: 'P0002' })),
+  });
+  assert.equal(
+    await applyPaymentEvent(
+      { ...context, repository: unmatched.value },
+      dispute,
+    ),
+    'unmatched',
+  );
+  const conflict = repository({
+    recordDispute: () =>
+      Promise.reject(Object.assign(new Error('terms'), { code: '23514' })),
+  });
+  assert.equal(
+    await applyPaymentEvent(
+      { ...context, repository: conflict.value },
+      dispute,
+    ),
+    'conflict',
+  );
 });

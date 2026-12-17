@@ -6,7 +6,7 @@
     "revision": "167234f56b74c55df4fc06cfe535ebbcbbd26fbc",
     "ci": "verify and browser-regression passed on this revision (merge of #248). PR #249 (0107 template install, ecosystem check and this checkpoint) is the next integration candidate.",
     "primaryLedger": "108 entries through 0108-website-template-install-renderer-identity; ledger digest d03e0a895e3f90b074be8f145a1cb234 equals a runner-built database through 0108. 0098-0106 were owner-authorized and read back on 2026-12-17; 0107 and 0108 were applied on 2026-12-17 on the owner's instruction (see PRIMARY-MIGRATION-SEQUENCE). becomuna_api_runtime was set NOINHERIT on primary on 2026-12-17 on the owner's instruction, matching every tested environment.",
-    "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity, product-owner allocated 2026-12-17) are registered and applied to primary on 2026-12-17. 0109 (calendar lookups) and 0110 (notification actions, WS-COMMUNICATIONS, owner directed 2026-12-17) are registered, not applied to primary. 0111 (product activity retention and erasure, WS-SESSION-ACTIVITY-MANAGEMENT, owner directed 2026-12-17) is registered, not applied to primary. Next manifest id 0112; LiveKit is the next eligible consumer. Only the coordinator allocates.",
+    "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity, product-owner allocated 2026-12-17) are registered and applied to primary on 2026-12-17. 0109 (calendar lookups) and 0110 (notification actions, WS-COMMUNICATIONS, owner directed 2026-12-17) are registered, not applied to primary. 0111 (product activity retention and erasure, WS-SESSION-ACTIVITY-MANAGEMENT, owner directed 2026-12-17) is registered, not applied to primary. 0112 (commerce payment disputes, WS-COMMERCE, owner directed 2026-12-17) is registered, not applied to primary. Next manifest id 0113; LiveKit is the next eligible consumer. Only the coordinator allocates.",
     "repositories": {
       "brentwood": "main c54e19c7 (verify green; performance job red on Whole library, Patterns, Domain and Analytics budgets, OPEN-GAPS 5). Open PR #67 brings the core entry under budget. Becomuna pins 7e7b82f0 (apps/web/vendor, sha256 6d042af1…), 7 commits behind main; promotion waits for green budgets and visual approval.",
       "websiteTemplates": "main 136004ab = renderer 1.16.0, manifest 6c2c37eb…, the release Becomuna serves and the database install trust names. Open PR #7 (0ebca23) is the single reference-1.17.0 release candidate (consolidates #4); exact-revision CI is blocked by GitHub Actions billing.",
@@ -20,7 +20,7 @@
     "authority": "Product owner (GitHub bryanhkelly)",
     "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
     "controls": [
-      "Migration numbering and every primary application. 0107-website-template-trusted-install and 0108-website-template-install-renderer-identity are allocated, registered and applied to primary; 0109-calendar-lookups and 0110-notification-actions are registered (not applied to primary); next is 0111",
+      "Migration numbering and every primary application. 0107-website-template-trusted-install and 0108-website-template-install-renderer-identity are allocated, registered and applied to primary; 0109-calendar-lookups and 0110-notification-actions, 0111-product-activity-retention and 0112-commerce-payment-disputes are registered (not applied to primary); next is 0113",
       "OpenAPI generation and the generated SDK",
       "Application shell, identity and authorization",
       "The pinned Brentwood package version",
@@ -287,7 +287,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Calendar lookups (room choice, invitee search) are 0109 and calendar notifications are 0112, on main and not on primary. Week view, public-visibility and notification scenarios are on main. Remaining: Brentwood reference calendar families (Brentwood-owned) and end-to-end acceptance.",
+      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Calendar lookups (room choice, invitee search) are 0109 and calendar notifications are 0113, on main and not on primary. Week view, public-visibility and notification scenarios are on main. Remaining: Brentwood reference calendar families (Brentwood-owned) and end-to-end acceptance.",
       "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
       "evidence": "log/2026-12/2026-12-17-calendar-notifications.md"
     },

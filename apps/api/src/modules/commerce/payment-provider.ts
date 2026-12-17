@@ -50,6 +50,28 @@ export interface RefundReceipt {
   state: 'pending' | 'succeeded' | 'failed' | 'cancelled';
 }
 
+export type DisputeState =
+  | 'warning_needs_response'
+  | 'warning_under_review'
+  | 'warning_closed'
+  | 'needs_response'
+  | 'under_review'
+  | 'won'
+  | 'lost'
+  | 'prevented';
+
+/** Current provider dispute (chargeback) state, read back from the provider. */
+export interface DisputeReceipt {
+  provider: string;
+  reference: string;
+  paymentReference: string;
+  amountMinor: number;
+  currency: string;
+  reason: string;
+  state: DisputeState;
+  evidenceDueBy: string | null;
+}
+
 export interface PaymentProvider {
   readonly name: string;
   createCheckout(input: Readonly<CheckoutRequest>): Promise<CheckoutReceipt>;
@@ -62,6 +84,7 @@ export interface PaymentProvider {
     expected: Readonly<RefundExpectation>,
   ): Promise<RefundReceipt>;
   createRefund(input: Readonly<RefundRequest>): Promise<RefundReceipt>;
+  readDispute(reference: string): Promise<DisputeReceipt>;
 }
 
 export class PaymentProviderError extends Error {

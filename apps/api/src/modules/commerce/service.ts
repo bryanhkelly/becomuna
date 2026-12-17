@@ -1179,6 +1179,32 @@ export function createCommerceService(
         };
       });
     },
+    organizationPurchaseDisputes(credential: string, organizationId: string) {
+      // Visibility is enforced by the database: non-finance staff see none.
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.organizationPurchaseDisputes(
+          sql,
+          organizationId,
+          200,
+        );
+        return {
+          items: result.rows.map((row) => ({
+            disputeId: row.dispute_id,
+            orderId: row.order_id,
+            paymentId: row.payment_id,
+            paymentReference: row.payment_reference,
+            amount: money(row.amount),
+            currency: row.currency,
+            reason: row.reason,
+            state: row.state,
+            evidenceDueBy: instant(row.evidence_due_by),
+            openedAt: instant(row.opened_at),
+            closedAt: instant(row.closed_at),
+            updatedAt: instant(row.updated_at),
+          })),
+        };
+      });
+    },
     /** Seller finance requests a provider refund of a hosted-checkout
      * purchase. The refund settles only from a verified provider event, and
      * access is revoked only by refund reconciliation. */

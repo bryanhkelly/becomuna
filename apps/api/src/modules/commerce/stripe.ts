@@ -4,6 +4,7 @@ import { stripeConnectedAccountPattern } from './stripe-account.js';
 import {
   PaymentProviderError,
   type CheckoutRequest,
+  type DisputeState,
   type PaymentProvider,
   type RefundExpectation,
   type RefundReceipt,
@@ -64,6 +65,31 @@ const refundSchema = z.object({
     'canceled',
   ]),
   metadata: z.object({ becomuna_refund_id: z.string().uuid() }),
+});
+
+const disputeStates = [
+  'warning_needs_response',
+  'warning_under_review',
+  'warning_closed',
+  'needs_response',
+  'under_review',
+  'won',
+  'lost',
+  'prevented',
+] as const satisfies readonly DisputeState[];
+
+const disputeSchema = z.object({
+  id,
+  amount: amount,
+  currency,
+  livemode: z.boolean(),
+  payment_intent: id,
+  reason: z.string().regex(/^[a-z_]{1,64}$/),
+  status: z.enum(disputeStates),
+  evidence_details: z
+    .object({ due_by: z.number().int().nonnegative().nullable().optional() })
+    .nullable()
+    .optional(),
 });
 
 function httpsUrl(value: string): URL {
@@ -345,6 +371,37 @@ export function createStripeProvider(
         expected,
         reference,
       );
+    },
+    async readDispute(reference) {
+      if (!/^(du|dp)_[A-Za-z0-9_]{1,252}$/.test(reference))
+        throw new PaymentProviderError('invalid');
+      const result = disputeSchema.safeParse(
+        await call('disputes/' + reference),
+      );
+      if (
+        !result.success ||
+        result.data.id !== reference ||
+        result.data.livemode !== liveMode ||
+        !/^pi_[A-Za-z0-9_]+$/.test(result.data.payment_intent) ||
+        !validAmount(result.data.amount)
+      ) {
+        throw new PaymentProviderError('unconfirmed');
+      }
+      const value = result.data;
+      const dueBy = value.evidence_details?.due_by;
+      return {
+        provider: 'stripe',
+        reference: value.id,
+        paymentReference: value.payment_intent,
+        amountMinor: value.amount,
+        currency: value.currency,
+        reason: value.reason,
+        state: value.status,
+        evidenceDueBy:
+          typeof dueBy === 'number' && dueBy > 0
+            ? new Date(dueBy * 1000).toISOString()
+            : null,
+      };
     },
   };
 }

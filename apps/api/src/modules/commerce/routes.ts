@@ -814,6 +814,90 @@ export function registerCommerceRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/organizations/:organizationId/purchase-disputes',
+    {
+      schema: {
+        operationId: 'listOrganizationPurchaseDisputes',
+        tags: ['Commerce'],
+        summary: 'Payment disputes on purchases sold by an organization',
+        description:
+          'Seller finance view of provider disputes (chargebacks) on hosted-checkout purchases, open disputes first. A dispute does not change access by itself. Visible only with finance authority.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'disputeId',
+                    'orderId',
+                    'paymentId',
+                    'paymentReference',
+                    'amount',
+                    'currency',
+                    'reason',
+                    'state',
+                    'evidenceDueBy',
+                    'openedAt',
+                    'closedAt',
+                    'updatedAt',
+                  ],
+                  properties: {
+                    disputeId: uuidSchema,
+                    orderId: uuidSchema,
+                    paymentId: uuidSchema,
+                    paymentReference: { type: 'string' },
+                    amount: decimalText,
+                    currency: { type: 'string' },
+                    reason: { type: 'string' },
+                    state: {
+                      type: 'string',
+                      enum: [
+                        'warning_needs_response',
+                        'warning_under_review',
+                        'warning_closed',
+                        'needs_response',
+                        'under_review',
+                        'won',
+                        'lost',
+                        'prevented',
+                      ],
+                    },
+                    evidenceDueBy: nullableInstant,
+                    openedAt: nullableInstant,
+                    closedAt: nullableInstant,
+                    updatedAt: nullableInstant,
+                  },
+                },
+              },
+            },
+          },
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { organizationId: string };
+      return service.organizationPurchaseDisputes(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+      );
+    },
+  );
+
   app.post(
     '/api/v1/benefits/:benefitId/reservations',
     {
