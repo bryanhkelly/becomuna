@@ -43,6 +43,9 @@ import {
 } from './instruction-reports.js';
 import { ExecutiveScorecard } from './executive-scorecard.js';
 import { PersonalPeriodReport } from './personal-period-report.js';
+import { useUrlChoice, useUrlText } from '../lib/url-state.js';
+
+const reportAvailabilities = ['all', 'connected'] as const;
 
 type Row = {
   id: string;
@@ -97,8 +100,12 @@ function ReportCards({ reports }: { reports: readonly ReportDefinition[] }) {
 function ReportingHome({ catalog = false }: { catalog?: boolean }) {
   const { session, operationId } = useSession();
   const { domain } = useParams();
-  const [search, setSearch] = useState('');
-  const [availability, setAvailability] = useState<'all' | 'connected'>('all');
+  const [search, setSearch] = useUrlText('q');
+  const [availability, setAvailability] = useUrlChoice(
+    'availability',
+    reportAvailabilities,
+    'all',
+  );
   if (!session) return null;
   const reports = relevantReports(session);
   const selectedDomain = reportingDomains.find((item) => item.key === domain);

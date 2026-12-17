@@ -1,12 +1,20 @@
-import { ActionFooter, Button, Grid, Stack } from '@becomuna/brentwood';
-import { useId, type FormEvent, type ReactNode } from 'react';
+import {
+  ActionFooter,
+  Button,
+  Grid,
+  Stack,
+  UnsavedChangesNotice,
+} from '@becomuna/brentwood';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiRequestError } from '../lib/api-error.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useQueryEpoch } from '../lib/query.js';
 import { MutationNotice } from './mutation-notice.js';
 import { OperationFieldControl } from './operation-field-control.js';
 import { OperationReceipt } from './operation-receipt.js';
+import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import {
+  operationDraftChanged,
   useOperationDraft,
   type OperationField,
   type OperationValues,
@@ -58,6 +66,10 @@ function OperationFormInstance<TName extends string, TResult>({
   const draft = useOperationDraft(fields);
   const mutation = useSdkMutation<TResult>();
   const { pending, accepted, result, error, refreshError } = mutation;
+  const [owner] = useState(() => Symbol('operation-form'));
+  // Accepted input is no longer at risk; failed or unsent edits still are.
+  const dirty = !accepted && operationDraftChanged(fields, draft.values);
+  useUnsavedChangesRegistration(owner, dirty);
   const serverFields =
     error instanceof ApiRequestError ? error.body?.details?.fields : undefined;
 
@@ -99,6 +111,7 @@ function OperationFormInstance<TName extends string, TResult>({
             );
           })}
         </Grid>
+        {dirty && !pending ? <UnsavedChangesNotice /> : null}
         <MutationNotice
           error={error}
           refreshError={refreshError}

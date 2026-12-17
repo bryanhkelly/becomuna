@@ -14,6 +14,7 @@ import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { formatDateTime } from '../lib/format.js';
 
 type RoleAssignment =
   paths['/api/v1/organizations/{organizationId}/role-assignments']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -47,7 +48,7 @@ const columns: DirectoryColumn<Grant>[] = [
     id: 'expiry',
     title: 'Valid until',
     render: (row) =>
-      row.validTo ? new Date(row.validTo).toLocaleString() : 'Unavailable',
+      row.validTo ? formatDateTime(row.validTo) : 'Unavailable',
   },
   {
     id: 'state',

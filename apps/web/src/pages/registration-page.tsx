@@ -24,6 +24,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { registrationActions } from '../lib/registration-state.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
+import { formatDateTime } from '../lib/format.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
 type Readback =
@@ -547,7 +548,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                     <div key={entry.waitlistId} className="form-stack">
                       <p>
                         Waitlist status: {entry.state} since{' '}
-                        {new Date(entry.queuedAt).toLocaleString()}
+                        {formatDateTime(entry.queuedAt)}
                       </p>
                       {entry.reservations.map((reservation) => (
                         <div
@@ -561,7 +562,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                               ? 'expired hold'
                               : reservation.state}
                             {reservation.state === 'held'
-                              ? ` (expires ${new Date(reservation.expiresAt).toLocaleString()})`
+                              ? ` (expires ${formatDateTime(reservation.expiresAt)})`
                               : ''}
                           </p>
                           {reservation.state === 'held' ? (

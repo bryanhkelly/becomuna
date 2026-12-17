@@ -4,6 +4,7 @@ import {
   DirectoryTable,
   EmptyState,
   Field,
+  Inline,
   Input,
   PageFrame,
   PageHeader,
@@ -17,7 +18,15 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { GuardianAuthorityGrant } from '../components/guardian-authority-grant.js';
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import {
+  CopyTextButton,
+  NativeShareButton,
+} from '../components/share-actions.js';
 import { unwrap } from '../lib/api.js';
+import { formatDateTime } from '../lib/format.js';
+import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -99,6 +108,15 @@ export function InstitutionalPeoplePage() {
     workspace.organizationId === organizationId &&
     !workspace.siteScoped &&
     workspace.capabilities.includes('manage_organization');
+  useRecordRecentDestination(useRecentDestinationScope(), {
+    path: `/organizations/${organizationId}/people`,
+    label: 'People and access',
+    kind: 'administration',
+  });
+  const organizationName =
+    workspace?.organizationId === organizationId
+      ? workspace.organizationName || 'our organization'
+      : 'our organization';
   const draftIds = useRef<{
     assignmentId: string;
     personId: string;
@@ -364,15 +382,15 @@ export function InstitutionalPeoplePage() {
                 title: 'Dates',
                 render: (row) => (
                   <>
-                    Created {new Date(row.createdAt).toLocaleString()} ·{' '}
+                    Created {formatDateTime(row.createdAt)} ·{' '}
                     {row.withdrawnAt
                       ? 'Withdrawn'
                       : row.acceptedAt
                         ? 'Accepted'
                         : 'Expires'}{' '}
-                    {new Date(
+                    {formatDateTime(
                       row.withdrawnAt ?? row.acceptedAt ?? row.expiresAt,
-                    ).toLocaleString()}
+                    )}
                   </>
                 ),
               },
@@ -415,13 +433,24 @@ export function InstitutionalPeoplePage() {
               ? { error: invitations.error.message }
               : {})}
             onRetry={() => void invitations.refetch()}
-            empty={<EmptyState title="No staff invitations" kind="records" />}
+            empty={
+              <EmptyState
+                title="No staff invitations yet"
+                description="Invite your first team member to help operate your learning site."
+                kind="first-use"
+                actions={
+                  <Button asChild variant="default">
+                    <a href="#invite-staff">Invite staff member</a>
+                  </Button>
+                }
+              />
+            }
           />
         </Panel>
       ) : null}
       {canManage ? (
         <div className="operations-grid">
-          <Panel title="Invite staff">
+          <Panel id="invite-staff" title="Invite staff">
             <OperationForm
               fields={[
                 { name: 'givenName', label: 'Given name', required: true },
@@ -489,13 +518,44 @@ export function InstitutionalPeoplePage() {
                 );
                 return unwrap(response);
               }}
-              renderResult={(result) => (
-                <p>
-                  Share this private code with {result.email} only. It expires{' '}
-                  {new Date(result.invitationExpiresAt).toLocaleString()}.{' '}
-                  <code>{result.invitationCode}</code>
-                </p>
-              )}
+              renderResult={(result) => {
+                const expires = formatDateTime(result.invitationExpiresAt);
+                const message = staffInvitationMessage({
+                  organizationName,
+                  role: result.roleCode.replaceAll('_', ' '),
+                  email: result.email,
+                  code: result.invitationCode,
+                  expiresAt: expires,
+                  signInUrl: applicationUrl('/'),
+                });
+                return (
+                  <>
+                    <p>
+                      Share this private code with {result.email} only. It
+                      expires {expires}. <code>{result.invitationCode}</code>
+                    </p>
+                    <Inline gap="compact">
+                      <CopyTextButton
+                        text={result.invitationCode}
+                        label="Copy invitation code"
+                        manualLabel="Invitation code to copy manually"
+                      />
+                      <CopyTextButton
+                        text={message}
+                        label="Copy invitation message"
+                        manualLabel="Invitation message to copy manually"
+                      />
+                      <NativeShareButton
+                        label="Share invitation…"
+                        content={{
+                          title: `Invitation to ${organizationName}`,
+                          text: message,
+                        }}
+                      />
+                    </Inline>
+                  </>
+                );
+              }}
             />
           </Panel>
           <Panel title="Assign role">

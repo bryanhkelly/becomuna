@@ -17,7 +17,39 @@ import {
 } from '../lib/managed-link.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { applicationUrl } from '../lib/share.js';
 import { OperationForm, formText } from './operation-form.js';
+import { ShareLinkActions } from './share-actions.js';
+
+/** Paused, revoked and expired links do not open registration, so they are not offered for sharing. */
+function shareableLinkState(state: string): boolean {
+  return state === 'active' || state === 'scheduled';
+}
+
+function RegistrationLinkValue({
+  code,
+  title,
+  shareable,
+}: {
+  code: string;
+  title: string;
+  shareable: boolean;
+}) {
+  const url = applicationUrl(`/go/${code}`);
+  return (
+    <Stack gap="compact">
+      <Link to={`/go/${code}`}>{url}</Link>
+      {shareable ? (
+        <ShareLinkActions
+          url={url}
+          title={title}
+          text={`Register for ${title}`}
+          copyLabel="Copy registration link"
+        />
+      ) : null}
+    </Stack>
+  );
+}
 
 export function ClassRegistrationLink({
   classId,
@@ -130,11 +162,8 @@ export function ClassRegistrationLink({
           }}
           refresh={[links.refetch]}
           renderResult={({ code }) => (
-            <p>
-              <Link to={`/go/${code}`}>
-                {new URL(`/go/${code}`, window.location.origin).href}
-              </Link>
-            </p>
+            // A new link has a future or open window, so it is active or scheduled.
+            <RegistrationLinkValue code={code} title={title} shareable />
           )}
         />
         <QueryState
@@ -149,7 +178,11 @@ export function ClassRegistrationLink({
             </Notice>
           ) : null}
           {links.data && records.length === 0 && links.data.complete ? (
-            <EmptyState title="No registration links" kind="records" />
+            <EmptyState
+              title="No registration links yet"
+              description="Create a link above, then copy or share it on your website, flyers and invitations."
+              kind="first-use"
+            />
           ) : null}
           {records.map((record) => (
             <Panel key={record.id} title={record.title}>
@@ -161,12 +194,11 @@ export function ClassRegistrationLink({
                     id: 'url',
                     label: 'Link',
                     value: (
-                      <Link to={`/go/${record.code}`}>
-                        {
-                          new URL(`/go/${record.code}`, window.location.origin)
-                            .href
-                        }
-                      </Link>
+                      <RegistrationLinkValue
+                        code={record.code}
+                        title={record.title}
+                        shareable={shareableLinkState(record.state)}
+                      />
                     ),
                   },
                   { id: 'state', label: 'Status', value: record.state },

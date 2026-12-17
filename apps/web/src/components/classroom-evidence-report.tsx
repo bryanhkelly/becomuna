@@ -20,6 +20,7 @@ import {
 } from '../lib/classroom-evidence.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
 
 type Session =
   paths['/api/v1/facilitated-sessions']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -204,12 +205,11 @@ function ClassroomEvidenceRows({
   return (
     <>
       <p>
-        Period: {new Date(startsAt).toLocaleDateString()} to{' '}
-        {new Date(endsAt).toLocaleDateString()} (exclusive).
+        Period: {formatDate(startsAt)} to {formatDate(endsAt)} (exclusive).
       </p>
       {data && (
         <p>
-          Read at {new Date(data.readAt).toLocaleString()}.{' '}
+          Read at {formatDateTime(data.readAt)}.{' '}
           {data.rows.filter((row) => row.counts !== null).length} of{' '}
           {data.rows.length} assigned occurrences have readable run evidence.
         </p>
@@ -238,7 +238,7 @@ function ClassroomEvidenceRows({
           {
             id: 'date',
             title: 'Scheduled start',
-            render: (row) => new Date(row.session.startsAt).toLocaleString(),
+            render: (row) => formatDateTime(row.session.startsAt),
           },
           {
             id: 'releases',

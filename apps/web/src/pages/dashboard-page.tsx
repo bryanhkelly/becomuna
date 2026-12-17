@@ -11,6 +11,8 @@ import {
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { requestErrorMessage } from '../lib/api-error.js';
+import { RecentDestinationsPanel } from '../components/recent-destinations-panel.js';
 import { useSdkQuery } from '../lib/query.js';
 
 export function DashboardPage() {
@@ -59,7 +61,9 @@ export function DashboardPage() {
           workspace.loading ? 'Loading your authorized workspace.' : undefined
         }
         error={
-          workspace.error instanceof Error ? workspace.error.message : undefined
+          workspace.error == null
+            ? undefined
+            : requestErrorMessage(workspace.error)
         }
         onRetry={() => void workspace.refetch()}
         isEmpty={!workspace.loading && sections.length === 0}
@@ -97,10 +101,17 @@ export function DashboardPage() {
                 ) : (
                   <EmptyState
                     title="No current Classes"
-                    description="Confirmed learning placements will appear from the authorized workspace projection."
+                    description="When you enroll in a Class, it will appear here."
+                    kind="first-use"
+                    actions={
+                      <Button asChild variant="outline" size="sm">
+                        <Link to="/discover">Find a Class</Link>
+                      </Button>
+                    }
                   />
                 )}
               </DashboardPanel>
+              <RecentDestinationsPanel />
               <DashboardPanel
                 title="Authorized work"
                 description="Other records and activities returned for this exact workspace."

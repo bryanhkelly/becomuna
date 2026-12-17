@@ -43,6 +43,21 @@ export function initialOperationValues(fields: readonly OperationField[]) {
   ) as Record<string, unknown>;
 }
 
+/** True when any field differs from its initial value. Values are compared, never stored. */
+export function operationDraftChanged(
+  fields: readonly OperationField[],
+  values: Readonly<Record<string, unknown>>,
+): boolean {
+  const initial = initialOperationValues(fields);
+  return fields.some((field) => {
+    const before = initial[field.name];
+    const after = values[field.name];
+    if (Array.isArray(before) || Array.isArray(after))
+      return JSON.stringify(before ?? []) !== JSON.stringify(after ?? []);
+    return !Object.is(before, after);
+  });
+}
+
 export function validateOperationValues(
   fields: readonly OperationField[],
   values: Readonly<Record<string, unknown>>,

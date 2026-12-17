@@ -12,6 +12,9 @@ import {
   type NotificationFilter,
 } from '../lib/notifications.js';
 import { useSession } from '../lib/session.js';
+import { useUrlChoice } from '../lib/url-state.js';
+
+const notificationFilters: readonly NotificationFilter[] = ['all', 'unread'];
 
 export function NotificationsPanel() {
   const { scopeKey } = useSession();
@@ -27,7 +30,11 @@ function canChangeStatus(
 }
 
 function ScopedNotificationsPanel() {
-  const [filter, setFilter] = useState<NotificationFilter>('all');
+  const [filter, setFilter] = useUrlChoice<NotificationFilter>(
+    'notifications',
+    notificationFilters,
+    'all',
+  );
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors[cursors.length - 1];
   const feed = useNotificationFeed(cursor ? { cursor } : {});

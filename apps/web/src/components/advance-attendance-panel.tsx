@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { OperationForm, formText } from './operation-form.js';
+import { formatDateTime } from '../lib/format.js';
 
 type Notice =
   paths['/api/v1/me/attendance-absence-notices']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -227,7 +228,7 @@ export function PersonalAdvanceAttendance({
             <StatusBadge>{notice.state}</StatusBadge>
             <p>{notice.reason}</p>
             {notice.resolvedAt ? (
-              <p>Resolved {new Date(notice.resolvedAt).toLocaleString()}</p>
+              <p>Resolved {formatDateTime(notice.resolvedAt)}</p>
             ) : null}
             {canSubmit &&
             notice.state === 'submitted' &&

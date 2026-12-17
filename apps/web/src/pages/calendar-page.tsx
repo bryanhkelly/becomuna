@@ -17,7 +17,6 @@ import {
   loadPersonalCalendar,
   type PersonalCalendarSource,
 } from '@becomuna/sdk';
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   calendarEventDestination,
@@ -36,6 +35,17 @@ import {
 } from '../lib/calendar-projections.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
+import { useUrlChoice } from '../lib/url-state.js';
+
+const calendarRanges = ['upcoming', 'all'] as const;
+const calendarSourceChoices: readonly (PersonalCalendarSource | 'all')[] = [
+  'all',
+  'learning',
+  'teaching',
+  'conference',
+  'supervision',
+  'facilitation',
+];
 
 export { calendarSources } from '../lib/calendar-sources.js';
 
@@ -76,8 +86,12 @@ export function CalendarPage() {
   const { calendar, sources, available } = usePersonalCalendar();
   const { session } = useSession();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<'upcoming' | 'all'>('upcoming');
-  const [source, setSource] = useState<PersonalCalendarSource | 'all'>('all');
+  const [filter, setFilter] = useUrlChoice('range', calendarRanges, 'upcoming');
+  const [source, setSource] = useUrlChoice<PersonalCalendarSource | 'all'>(
+    'type',
+    calendarSourceChoices,
+    'all',
+  );
   const selected =
     source === 'all' || sources.includes(source) ? source : 'all';
   const events = (calendar.data?.items ?? []).filter(

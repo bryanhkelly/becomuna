@@ -7,6 +7,7 @@ import {
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { transcriptGradeLabel } from '../lib/learner-records.js';
+import { formatDateTime } from '../lib/format.js';
 
 export type AcademicTranscript =
   paths['/api/v1/academic-transcripts']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -91,7 +92,7 @@ export function AcademicTranscriptRecord({
       <p>
         Student number: <strong>{snapshot.student_number}</strong>
       </p>
-      <p>Issued {new Date(transcript.issuedAt).toLocaleString()}</p>
+      <p>Issued {formatDateTime(transcript.issuedAt)}</p>
       <StatusBadge>
         {superseded
           ? 'Superseded in returned history'

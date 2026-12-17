@@ -1,5 +1,6 @@
 import {
   AgendaList,
+  Button,
   EmptyState,
   Notice,
   PageFrame,
@@ -11,6 +12,7 @@ import { iterateCollection } from '@becomuna/sdk';
 import { useNavigate } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
+import { requestErrorMessage } from '../lib/api-error.js';
 import { viewerTimeZone } from '../lib/format.js';
 import {
   eventPurposes,
@@ -70,14 +72,22 @@ export function OrganizationEventsPage() {
           <QueryState
             loading={events.loading ? 'Loading events.' : undefined}
             error={
-              events.error instanceof Error ? events.error.message : undefined
+              events.error == null
+                ? undefined
+                : requestErrorMessage(events.error)
             }
             onRetry={() => void events.refetch()}
             isEmpty={!events.loading && entries.length === 0}
             empty={
               <EmptyState
                 title="No events yet"
-                description="Plan the first event below."
+                description="Plan your first community, organization or recruitment event. It stays a draft until you publish it."
+                kind="first-use"
+                actions={
+                  <Button asChild variant="default">
+                    <a href="#plan-event">Plan an event</a>
+                  </Button>
+                }
               />
             }
           >
@@ -90,6 +100,7 @@ export function OrganizationEventsPage() {
             />
           </QueryState>
           <Panel
+            id="plan-event"
             title="Plan an event"
             description={`The event starts as a draft. Times use your time zone, ${timezone}.`}
           >

@@ -29,6 +29,19 @@ import {
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { isAccessRefusal, requestErrorMessage } from '../lib/api-error.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { useUrlChoice } from '../lib/url-state.js';
+
+const eventTabs = [
+  'overview',
+  'agenda',
+  'hosts',
+  'registrations',
+  'resources',
+  'updates',
+] as const;
 
 type Visibility = 'public' | 'members' | 'invited';
 
@@ -36,7 +49,9 @@ export function OrganizationEventPage() {
   const { eventId: eventParam } = useParams();
   const eventId = eventParam ? decodeUuidPathParam(eventParam) : null;
   const { client, scopeKey } = useScopedSdk();
-  const [tab, setTab] = useState('overview');
+  const [tab, selectTab] = useUrlChoice('view', eventTabs, 'overview');
+  const setTab = (id: string) =>
+    selectTab(eventTabs.find((item) => item === id) ?? 'overview');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const query = useSdkQuery(
     `${scopeKey}:organization-event:${eventId ?? 'invalid'}`,
@@ -53,6 +68,12 @@ export function OrganizationEventPage() {
   const publication = useSdkMutation<typeof query.data>();
   const cancellation = useSdkMutation<typeof query.data>();
   const event = query.data;
+  useRecordRecentDestination(
+    useRecentDestinationScope(),
+    event && eventId
+      ? { path: `/events/${eventId}`, label: event.title, kind: 'event' }
+      : null,
+  );
   const open =
     event?.state === 'scheduled' && Date.parse(event.endsAt) > Date.now();
   const start = event ? new Date(event.startsAt) : undefined;
@@ -61,11 +82,11 @@ export function OrganizationEventPage() {
     ? ({ kind: 'loading' } as const)
     : query.error instanceof Error || !event
       ? ({
-          kind: 'error',
+          kind: isAccessRefusal(query.error) ? 'restricted' : 'error',
           message:
-            query.error instanceof Error
-              ? query.error.message
-              : 'Event unavailable.',
+            query.error == null
+              ? 'Event unavailable.'
+              : requestErrorMessage(query.error, 'Event unavailable.'),
         } as const)
       : ({
           kind: 'ready',

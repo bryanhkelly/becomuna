@@ -10,3 +10,37 @@ export class ApiRequestError extends Error {
     this.body = body;
   }
 }
+
+const accessGuidance: Partial<Record<BecomunaErrorBody['code'], string>> = {
+  forbidden:
+    'You do not have permission for this in the current workspace. Ask an organization administrator for access, or switch to a workspace where you hold this role.',
+  unauthenticated: 'Your session has ended. Sign in again to continue.',
+  context_required:
+    'Choose the organization or operation this applies to, then try again.',
+};
+
+/** True for an authorization, session or workspace-selection refusal. */
+export function isAccessRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError &&
+    error.body !== undefined &&
+    error.body.code in accessGuidance
+  );
+}
+
+/**
+ * Plain-language explanation of a failed request. Access refusals say what the
+ * person can do next; the server remains the authority on what was refused.
+ * Other failures keep the server's message. A correlation ID is appended when
+ * the server supplied one so support can trace the exact request.
+ */
+export function requestErrorMessage(
+  error: unknown,
+  fallback = 'The request could not be completed.',
+): string {
+  if (error instanceof ApiRequestError && error.body) {
+    const guidance = accessGuidance[error.body.code] ?? error.message;
+    return `${guidance} (Reference ${error.body.correlationId})`;
+  }
+  return error instanceof Error && error.message ? error.message : fallback;
+}

@@ -18,6 +18,8 @@ import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 
 type Operation = {
   id: string;
@@ -122,6 +124,17 @@ export function OrganizationPage() {
       { id: 'status', title: 'Status', render: (item) => item.status },
     ],
     [organizationId],
+  );
+
+  useRecordRecentDestination(
+    useRecentDestinationScope(),
+    record.data
+      ? {
+          path: `/organizations/${organizationId}`,
+          label: record.data.name,
+          kind: 'organization',
+        }
+      : null,
   );
 
   return (
