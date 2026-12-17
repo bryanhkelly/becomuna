@@ -26,6 +26,10 @@ const apiUrl = 'http://127.0.0.1:3418';
 const webUrl = 'http://127.0.0.1:4173';
 const evidence = '/tmp/becomuna-brentwood-browser';
 const attendanceSessionId = '1000000c-0000-4000-8000-000000000002';
+const classroomConnectOccurrenceId = '1000000d-0000-4000-8000-000000000031';
+const classroomConnectRunId = '1000000d-0000-4000-8000-000000000050';
+/** @type {string | undefined} */
+let classroomJoinLink;
 const runtimePassword = randomBytes(24).toString('hex');
 const accessCode = randomBytes(24).toString('hex');
 const runtime = new URL(owner);
@@ -278,6 +282,19 @@ try {
       '-X',
       '-f',
       'packages/database/schema/fixtures/session_attendance_browser.sql',
+    ],
+    { stdio: 'inherit' },
+  );
+  execFileSync(
+    'psql',
+    [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-f',
+      'packages/database/schema/fixtures/classroom_connect_browser.sql',
     ],
     { stdio: 'inherit' },
   );
@@ -665,6 +682,79 @@ try {
         }
         await inspect(page, persona.key + ' session attendance', 1440);
         coverage.push({ persona: persona.key, destination });
+        visited.add(destination);
+
+        const connectDestination = `/sessions/${classroomConnectOccurrenceId}`;
+        await page.goto(new URL(connectDestination, webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', {
+            name: 'Browser classroom connect',
+            exact: true,
+          })
+          .waitFor();
+        await page
+          .getByRole('button', { name: 'Open pairing', exact: true })
+          .click();
+        await page
+          .getByText('Pairing window opened', { exact: false })
+          .waitFor();
+        const pairingDisplay = await page
+          .locator('.pairing-receipt code')
+          .innerText();
+        const pairingToken = pairingDisplay.replace(/\s/g, '');
+        const joinCode = [
+          classroomConnectOccurrenceId,
+          classroomConnectRunId,
+          pairingToken,
+        ].join('.');
+        classroomJoinLink = new URL('/learning/classroom-connect', webUrl);
+        classroomJoinLink.hash = `code=${joinCode}`;
+        classroomJoinLink = classroomJoinLink.toString();
+        coverage.push({
+          persona: persona.key,
+          destination: connectDestination,
+          check: 'classroom-pairing',
+        });
+        visited.add(connectDestination);
+      }
+      if (persona.key === 'learner-harbor' && classroomJoinLink) {
+        const destination = '/learning/classroom-connect';
+        await page.goto(classroomJoinLink);
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', { name: 'Classroom Connect', exact: true })
+          .waitFor();
+        await page
+          .getByLabel('Learning location', { exact: true })
+          .selectOption({ label: 'Harbor Hall' });
+        await page
+          .getByLabel('Personal device', { exact: true })
+          .selectOption('laptop');
+        const joined = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response
+              .url()
+              .includes(
+                `/api/v1/class-runs/${classroomConnectRunId}/personal-device-connections`,
+              ),
+        );
+        await page
+          .getByRole('button', { name: 'Join classroom', exact: true })
+          .click();
+        assert.equal((await joined).status(), 200);
+        await page
+          .getByText('Your classroom connection is recorded by the server.', {
+            exact: true,
+          })
+          .waitFor();
+        await inspect(page, persona.key + ' Classroom Connect', 1440);
+        coverage.push({
+          persona: persona.key,
+          destination,
+          check: 'classroom-learner-pair',
+        });
         visited.add(destination);
       }
       if (persona.key === 'site-leader') {
