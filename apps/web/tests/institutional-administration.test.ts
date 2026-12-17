@@ -25,8 +25,8 @@ const settings = readFileSync(
   new URL('src/pages/institutional-settings-page.tsx', root),
   'utf8',
 );
-const settingsCatalog = readFileSync(
-  new URL('src/lib/settings-catalog.ts', root),
+const accountSettings = readFileSync(
+  new URL('src/pages/account-settings-page.tsx', root),
   'utf8',
 );
 
@@ -80,11 +80,23 @@ void test('institutional administration uses the canonical supported operations'
 });
 
 void test('personal choices are not institutional policy', () => {
-  assert.ok(settingsCatalog.includes('/me/settings'));
-  assert.match(settingsCatalog, /do not change institutional policy/);
+  assert.match(accountSettings, /do not change institutional policy/);
+  assert.match(accountSettings, /AccountSettingsDirectory/);
+  assert.match(accountSettings, /AccountPageNavigation/);
+  assert.match(accountSettings, /AccountIdentityCard/);
+  assert.match(accountSettings, /AccountAppearancePreview/);
+  assert.match(settings, /InstitutionalSettingsPage/);
+  assert.match(
+    settings,
+    /\/api\/v1\/organizations\/\{organizationId\}\/settings/,
+  );
   assert.doesNotMatch(
-    settings + siteSettings + settingsCatalog,
+    settings + siteSettings,
     /\/api\/v1\/me\/channel-choices/,
+  );
+  assert.doesNotMatch(
+    settings + siteSettings,
+    /SettingsDirectory|SettingsPageIndex/,
   );
 });
 
@@ -130,6 +142,13 @@ void test('reviewed administration and registration contracts have explicit fiel
           visible: 'name legalName status',
           internal: 'id entityRefId',
         },
+      },
+      getOrganizationSettings: {
+        output: { visible: 'email timezone' },
+      },
+      updateOrganizationSettings: {
+        input: { visible: 'email timezone', internal: 'id' },
+        output: { visible: 'email timezone' },
       },
       listSites: {
         output: {

@@ -237,10 +237,10 @@
       "status": "in_progress",
       "title": "Connect existing product capabilities into one settings and navigation experience",
       "dependsOn": [],
-      "pullRequests": [217],
+      "pullRequests": [217, 219],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
-      "note": "Settings directory, hash sections and class cross-links use existing routes and capability gates. Organization and site profile writes, other-session inventory, and AI provider settings stay with their owning work until a canonical API exists."
+      "note": "Settings follow the approved Brentwood account and organization experience with the pinned components. The application settings directory and hash index were removed. AccountSettingsDirectory and InstitutionalSettingsPage wait for a new approved Brentwood archive. Profile writes, other-session inventory, and AI provider settings stay with their owning work."
     }
   ],
   "deferred": [
