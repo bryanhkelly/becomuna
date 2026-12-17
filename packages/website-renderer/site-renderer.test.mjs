@@ -33,7 +33,7 @@ const clone = (value) => globalThis.structuredClone(value);
 const evidence = JSON.parse(
   readFileSync(
     new URL(
-      './evidence/reference-1.15.0-consumer-evidence.json',
+      './evidence/reference-1.16.0-consumer-evidence.json',
       import.meta.url,
     ),
     'utf8',
@@ -188,7 +188,7 @@ test('vendored bundle is byte-identical to the pinned release manifest', () => {
     bundleManifestPath,
     bundleManifestSha256,
   );
-  assert.equal(result.manifest.version, 'reference-1.15.0');
+  assert.equal(result.manifest.version, 'reference-1.16.0');
   assert.equal(result.manifest.inventoryDigest, evidence.inventoryDigest);
   assert.equal(result.manifest.rendererDigest, evidence.rendererDigest);
 });
@@ -441,4 +441,96 @@ test('install payload names only exact packs from the pinned release', async () 
       payload.packs,
     ),
   );
+});
+
+const offeringId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const liveOfferings = {
+  appOrigin: 'https://app.becomuna.test',
+  timeZone: 'America/Los_Angeles',
+  response: {
+    items: [
+      {
+        deploymentId: offeringId,
+        title: 'Spreadsheet <fundamentals>',
+        description: 'Four guided evenings.',
+        creditEligible: true,
+        startsAt: '2027-02-03T18:00:00.000Z',
+        endsAt: null,
+        registrationClosesAt: '2027-01-29T07:00:00.000Z',
+        prices: [{ amount: '149.00', currency: 'USD', validTo: null }],
+        action: { kind: 'purchase', path: '/discover/' + offeringId },
+      },
+      { deploymentId: 'not-a-uuid', title: 'Omitted' },
+    ],
+  },
+};
+const harborWithOfferings = {
+  ...harbor,
+  pages: harbor.pages.map((page) =>
+    page.id === 'programs' ? { ...page, offerings: 'open-registration' } : page,
+  ),
+};
+
+test('live offerings render inside the bound page with one governed action', () => {
+  for (const id of listReleasePacks()) {
+    const plain = renderSiteSnapshot(snapshot(id, harborWithOfferings));
+    assert.equal(plain.offerings, undefined);
+    assert.doesNotMatch(plain.html, /class="wt-offer/);
+    const live = renderSiteSnapshot(snapshot(id, harborWithOfferings), {
+      offerings: liveOfferings,
+    });
+    assert.deepEqual(live.offerings, { pageIds: ['programs'], count: 1 });
+    // Offerings are delivery data: the snapshot identity is unchanged.
+    assert.equal(live.definitionDigest, plain.definitionDigest);
+    const actions = [
+      ...live.html.matchAll(/<a class="wt-btn wt-offer__action"[^>]*>/g),
+    ];
+    assert.equal(actions.length, 1);
+    assert.equal(
+      actions[0][0],
+      '<a class="wt-btn wt-offer__action" href="https://app.becomuna.test/discover/' +
+        offeringId +
+        '" target="_top" rel="noopener noreferrer">',
+    );
+    assert.match(live.html, /Spreadsheet &lt;fundamentals&gt;/);
+    assert.match(live.html, /USD 149\.00/);
+    assert.match(live.html, /Jan 28, 2027/);
+    assert.match(live.html, /Credit eligible/);
+    assert.doesNotMatch(live.html, /Omitted/);
+  }
+});
+
+test('offerings without a bound page, or for an unbound site, change nothing', () => {
+  const plain = renderSiteSnapshot(snapshot('classic'));
+  const live = renderSiteSnapshot(snapshot('classic'), {
+    offerings: liveOfferings,
+  });
+  assert.equal(live.html, plain.html);
+  assert.equal(live.offerings, undefined);
+});
+
+test('tenants cannot author offers, links or other bindings', () => {
+  const withOffer = clone(harbor);
+  withOffer.items[0].offer = {
+    facts: [],
+    action: { kind: 'purchase', href: 'https://evil.test/discover/x' },
+  };
+  assert.throws(() => renderSiteSnapshot(snapshot('classic', withOffer)));
+  const otherBinding = clone(harborWithOfferings);
+  otherBinding.pages[1].offerings = 'all';
+  assert.throws(
+    () => renderSiteSnapshot(snapshot('classic', otherBinding)),
+    /offerings binding/,
+  );
+  for (const appOrigin of [
+    'http://app.becomuna.test',
+    'https://app.becomuna.test/path',
+    'https://user@app.becomuna.test',
+  ]) {
+    assert.throws(() =>
+      renderSiteSnapshot(snapshot('classic', harborWithOfferings), {
+        offerings: { ...liveOfferings, appOrigin },
+      }),
+    );
+  }
 });

@@ -20,7 +20,7 @@ export function isInstalledRendererContract(contract) {
 
 export function renderWebsiteSnapshot(snapshot, options = {}) {
   if (isInstalledSiteContract(snapshot?.templateContract)) {
-    return renderSiteSnapshot(snapshot);
+    return renderSiteSnapshot(snapshot, { offerings: options.offerings });
   }
   return renderCandidateSnapshot(snapshot, options);
 }

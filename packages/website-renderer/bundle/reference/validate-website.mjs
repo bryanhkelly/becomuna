@@ -1,6 +1,7 @@
 import { staticPageFile } from './links.mjs';
 import { normalizeSession } from './schedule.mjs';
 import { LIMITS } from './limits.mjs';
+import { offerError } from './offer.mjs';
 
 export const WEBSITE_LIMITS=Object.freeze({
   pages:256, items:4096, navigationNodes:512, navigationDepth:12,
@@ -68,6 +69,7 @@ export function validateWebsiteSpec(website) {
     if(item.summary!==undefined&&typeof item.summary!=='string')fail('Invalid item summary: '+item.id);
     if(item.durationMinutes!==undefined&&(!Number.isFinite(item.durationMinutes)||item.durationMinutes<=0))fail('Invalid item duration: '+item.id);
     if(item.body!==undefined&&(!Array.isArray(item.body)||!item.body.every(p=>typeof p==='string')))fail('Invalid item body: '+item.id);
+    if(item.offer!==undefined){const problem=offerError(item.offer);if(problem)fail(problem+': '+item.id);}
   }
   const pageIds=new Set();
   const arrayOf=(v,predicate)=>v===undefined||Array.isArray(v)&&v.every(predicate);

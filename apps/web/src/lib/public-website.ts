@@ -28,3 +28,21 @@ export function publicOfferingDestination(offering: {
     ? offering.action.path
     : undefined;
 }
+
+/** Whether the server-rendered site document already presents live
+ * offerings inside the site's own design (renderer 1.16.0 page binding). */
+export function renderedSiteEmbedsOfferings(
+  content: Record<string, unknown>,
+): boolean {
+  const rendered = content['renderedWebsite'];
+  if (!rendered || typeof rendered !== 'object' || Array.isArray(rendered)) {
+    return false;
+  }
+  const offerings = (rendered as Record<string, unknown>)['offerings'];
+  return (
+    !!offerings &&
+    typeof offerings === 'object' &&
+    !Array.isArray(offerings) &&
+    Array.isArray((offerings as Record<string, unknown>)['pageIds'])
+  );
+}

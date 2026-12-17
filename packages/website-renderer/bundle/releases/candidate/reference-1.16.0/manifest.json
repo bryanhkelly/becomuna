@@ -1,7 +1,7 @@
 {
   "format": "website-templates-reference-release/v2",
-  "version": "reference-1.15.0",
-  "rendererVersion": "1.15.0",
+  "version": "reference-1.16.0",
+  "rendererVersion": "1.16.0",
   "contractVersion": "reference-1.1.0",
   "registryCounts": {
     "packs": 12,
@@ -378,7 +378,7 @@
     },
     {
       "path": "contracts/reference-contract.json",
-      "sha256": "507c8d91476b2c5cabf748057e3f6b10192f6aa7d61d96b6aaa3ce7500c6e890",
+      "sha256": "c6218c4a662a2b6091ad33d5374e0528152b709540d07d1d61deb22b8dafec37",
       "bytes": 835
     },
     {
@@ -405,6 +405,11 @@
       "path": "fixtures/canonical/shcu-demo.json",
       "sha256": "2ff346fac8be9796ab09f01788f9d4f8951fc5bb2960b8b78df3414dc6f08074",
       "bytes": 6732
+    },
+    {
+      "path": "reference/becomuna-offerings.mjs",
+      "sha256": "ed3e08f4c96a4927890612ce56c91dbf9a1830649b20da5afa9ccd833a47cada",
+      "bytes": 5828
     },
     {
       "path": "reference/brand-colors.mjs",
@@ -507,6 +512,11 @@
       "bytes": 1309
     },
     {
+      "path": "reference/offer.mjs",
+      "sha256": "1afdb88868429c5d1440bbb2d24907f4e0b5966291315a7c1661c3e0ffb8735d",
+      "bytes": 4039
+    },
+    {
       "path": "reference/presentation.mjs",
       "sha256": "4ad6855287e67da567093c6b6f3b27931bb3704808c13c9a5e21dc1def1f4eaf",
       "bytes": 7243
@@ -518,8 +528,8 @@
     },
     {
       "path": "reference/render-components.mjs",
-      "sha256": "35cd2944feb76ad12c8113e25697f036a033878b490afdbe75ea1ba1c47c49f7",
-      "bytes": 28178
+      "sha256": "e1d97fa7f074a7d8f7e134f0ca4a92654803632b1c8519da12b7e4a2a817cd72",
+      "bytes": 28312
     },
     {
       "path": "reference/render-tree.mjs",
@@ -573,8 +583,8 @@
     },
     {
       "path": "reference/validate-website.mjs",
-      "sha256": "d34296da4702728f6ae83d4b6ec525b2a6627d6da803422a1f16378bb6a7c670",
-      "bytes": 7382
+      "sha256": "1bb726ce7c1618b45d144a56de941e55447f054bcf18aeafac22b4ef6e76a85b",
+      "bytes": 7532
     },
     {
       "path": "reference/webp.mjs",
@@ -583,7 +593,7 @@
     },
     {
       "path": "registry/manifest.json",
-      "sha256": "23fab164882ca87f3df864dfd63f3e658440114a5dd99d9be962c0f7b63d601e",
+      "sha256": "32693bb19bd0e9c2380533b47483d914cfdad47cec10c585a52ce01e750677c8",
       "bytes": 565
     },
     {
@@ -647,6 +657,6 @@
       "bytes": 1470
     }
   ],
-  "inventoryDigest": "ed6ad9087b39eea79bcfa9350d6120a6da37cafd080495ca77cefc5bb2ff06cf",
-  "rendererDigest": "4dff3d785a993d51a01ccc7f333a7c0cd8ff54b71ccaef9c29cf49ce933171a3"
+  "inventoryDigest": "2b7521c3c5e52df56d465952b345ce3fb083052cb857798d84e920c757d35fa3",
+  "rendererDigest": "cf25874527e535f7ce0bc20dd105b64665e1fa657bae78fadaf089c273b3cf0a"
 }

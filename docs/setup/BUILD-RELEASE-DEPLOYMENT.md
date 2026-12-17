@@ -45,6 +45,19 @@ Set `CORS_ORIGINS` on the API to the approved browser origins (scheme and
 host, including a non-default port if needed), without paths or trailing
 slashes. Preserve existing authorized origins; do not allow arbitrary origins.
 
+Set `PUBLIC_APP_ORIGIN` on the API to the bare HTTPS origin of the Becomuna
+web application (for example `https://app.example.org`). Published composition
+websites then show live open-registration offerings on their bound Programs
+page, linking to `/discover/{deploymentId}` there. Unset, sites embed no
+offerings and the public website page lists them below the site instead.
+
+Renderer 1.16.0 changed the composition renderer identity. Reinstall every
+installed `becomuna-website-pack/v2` design pack (`node
+scripts/website-template-install.mjs --bundle`, then the governed install job);
+until then their websites fail closed with "pinned website renderer or revision
+is unavailable". Recompile website revisions from the brief to add the bound
+Programs page.
+
 Before accepting password recovery or email-code sign-in in production,
 confirm the coordinated native email challenge migration is applied and the
 API has `AUTH_EMAIL_FROM` (a verified sender), `RESEND_API_KEY` and

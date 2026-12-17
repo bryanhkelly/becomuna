@@ -25,6 +25,25 @@ const configSchema = z
       .default('becomuna_app'),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
     CORS_ORIGINS: z.string().default(''),
+    // Bare HTTPS origin of the Becomuna web application. Public websites
+    // link offerings there (/discover/{id}); unset embeds no offerings.
+    PUBLIC_APP_ORIGIN: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .url()
+        .refine((value) => {
+          const url = new URL(value);
+          return (
+            url.protocol === 'https:' &&
+            url.origin === value.replace(/\/$/, '') &&
+            !url.username &&
+            !url.password
+          );
+        }, 'must be a bare HTTPS origin')
+        .transform((value) => new URL(value).origin)
+        .optional(),
+    ),
     OIDC_ISSUER: z.preprocess(emptyToUndefined, z.string().url().optional()),
     OIDC_AUDIENCE: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     OIDC_JWKS_URI: z.preprocess(emptyToUndefined, z.string().url().optional()),

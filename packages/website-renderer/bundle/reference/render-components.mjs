@@ -1,5 +1,6 @@
 import { escapeHtml, pageItems, firstItem, itemMap } from './util.mjs';
 import { LIMITS } from './limits.mjs';
+import { offerHtml, offerStyles, offerText } from './offer.mjs';
 import { packSkin } from './tokens.mjs';
 import { heroInnerHtml } from './hero-layouts.mjs';
 import { detailContent, detailInnerHtml } from './detail-layouts.mjs';
@@ -173,12 +174,13 @@ export function itemCollection(variant, _node, ctx) {
     const image = mediaHtml(ctx, 'card', item, {page:false});
     const summary = item.summary?.trim();
     const duration = Number.isFinite(item.durationMinutes) && item.durationMinutes > 0 ? item.durationMinutes + ' min' : '';
-    return `<article class="${cardCls}" data-wt-entry data-kind="${escapeHtml(item.kind)}" data-in-scope="${sectionIds.has(item.id)}" data-text="${escapeHtml([item.title, item.summary, item.kind, duration].filter(Boolean).join(' ').slice(0, LIMITS.maxStringLength))}">
+    return `<article class="${cardCls}" data-wt-entry data-kind="${escapeHtml(item.kind)}" data-in-scope="${sectionIds.has(item.id)}" data-text="${escapeHtml([item.title, item.summary, item.kind, duration, offerText(item)].filter(Boolean).join(' ').slice(0, LIMITS.maxStringLength))}">
         ${image ? `<div class="wt-item__media">${image}</div>` : ''}
         <div class="wt-item__body">
           <p class="wt-item__meta"><span>${escapeHtml(item.kind)}</span>${duration ? `<span class="wt-item__duration">${escapeHtml(duration)}</span>` : ''}</p>
           <h2 class="wt-display">${href ? `<a href="${href}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h2>
           ${summary ? `<p class="wt-item__summary">${escapeHtml(summary)}</p>` : ''}
+          ${offerHtml(item)}
         </div>
       </article>`;
   });
@@ -346,7 +348,7 @@ function itemLink(ctx, item) {
 }
 
 export function componentStyles() {
-  return `
+  return offerStyles() + '\n' + `
 .wt-footer__nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:1.25rem;margin-bottom:1.25rem}
 .wt-footer__nav h2{font-size:1rem;margin:.25rem 0 .5rem}
 .wt-footer__nav ul{list-style:none;padding:0;margin:0;display:grid;gap:.4rem}

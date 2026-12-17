@@ -20,6 +20,7 @@ import { organizationEventEntry } from '../lib/organization-events.js';
 import {
   normalizePublicHostname,
   publicOfferingDestination,
+  renderedSiteEmbedsOfferings,
 } from '../lib/public-website.js';
 
 export function PublicWebsitePage() {
@@ -64,7 +65,9 @@ function PublicWebsite({ hostname }: { hostname: string }) {
           <>
             <WebsiteContent {...website.data} />
             <PublicEvents client={client} hostname={hostname} />
-            <PublicOfferings client={client} hostname={hostname} />
+            {renderedSiteEmbedsOfferings(website.data.content) ? null : (
+              <PublicOfferings client={client} hostname={hostname} />
+            )}
           </>
         ) : null}
       </QueryState>

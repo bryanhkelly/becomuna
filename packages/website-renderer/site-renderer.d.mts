@@ -30,6 +30,20 @@ export function listReleasePacks(): string[];
 export function buildInstalledSiteContract(
   packId: string,
 ): Record<string, unknown> & { kind: 'becomuna-website-pack/v2' };
+export const offeringsBinding: 'open-registration';
+export interface SiteOfferingsInput {
+  /** Current listPublicWebsiteOfferings response body for this website. */
+  response: { items: readonly unknown[] };
+  /** Configured bare HTTPS Becomuna application origin. */
+  appOrigin: string;
+  /** IANA time zone for displayed dates; default UTC. */
+  timeZone?: string;
+}
+export interface EmbeddedOfferings {
+  pageIds: string[];
+  count: number;
+}
 export function renderSiteSnapshot(
   snapshot: SiteSnapshot,
-): RenderedWebsite | null;
+  options?: { offerings?: SiteOfferingsInput },
+): (RenderedWebsite & { offerings?: EmbeddedOfferings }) | null;

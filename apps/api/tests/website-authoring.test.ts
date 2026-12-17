@@ -125,6 +125,11 @@ void test('reference candidate compiles confirmed brief data without fixture ide
     candidate.website.pages.some((page) => page.intent === 'form'),
     false,
   );
+  const programs = candidate.website.pages.find(
+    (page) => page.id === 'programs',
+  );
+  assert.equal(programs?.intent, 'collection');
+  assert.equal(programs?.offerings, 'open-registration');
   assert.throws(() =>
     compileReferenceWebsiteCandidate(
       'website_brand',

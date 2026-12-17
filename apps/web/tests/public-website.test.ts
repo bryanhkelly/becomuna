@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   normalizePublicHostname,
   publicOfferingDestination,
+  renderedSiteEmbedsOfferings,
 } from '../src/lib/public-website.js';
 
 void test('public website hostnames are normalized without changing authority', () => {
@@ -44,4 +45,18 @@ void test('public offerings link only to their own in-app discover route', () =>
   ]) {
     assert.equal(publicOfferingDestination(offering(path)), undefined, path);
   }
+});
+
+void test('only a server-rendered site with an offerings page embeds offerings', () => {
+  assert.equal(renderedSiteEmbedsOfferings({}), false);
+  assert.equal(
+    renderedSiteEmbedsOfferings({ renderedWebsite: { html: '' } }),
+    false,
+  );
+  assert.equal(
+    renderedSiteEmbedsOfferings({
+      renderedWebsite: { offerings: { pageIds: ['programs'], count: 0 } },
+    }),
+    true,
+  );
 });

@@ -87,8 +87,9 @@ export function registerLaunchRoutes(
   app: FastifyInstance,
   database: Database,
   signMedia?: SiteMediaSigner,
+  publicAppOrigin?: string,
 ) {
-  const service = createLaunchService(database, signMedia);
+  const service = createLaunchService(database, signMedia, publicAppOrigin);
   registerReleasedProfessionalProfileRoutes(app, service);
   registerManagedGoLinkRoutes(app, service);
   registerLaunchWorkspaceRoutes(app, database);

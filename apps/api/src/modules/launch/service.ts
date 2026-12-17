@@ -70,9 +70,32 @@ function publicWebsiteContent(content: Record<string, unknown>) {
   return { ...safeContent, siteStory: projected };
 }
 
+/** One public offering contract item (listPublicWebsiteOfferings). */
+function publicOffering(row: repository.PublicOfferingRow) {
+  return {
+    deploymentId: row.deployment_id,
+    title: row.title,
+    description: row.description,
+    creditEligible: row.credit_eligible,
+    startsAt: instant(row.starts_at),
+    endsAt: instant(row.ends_at),
+    registrationClosesAt: instant(row.registration_closes_at),
+    prices: row.prices.map((price) => ({
+      amount: numericText(price.amount),
+      currency: price.currency,
+      validTo: instant(price.validTo),
+    })),
+    action: {
+      kind: row.prices.length ? 'purchase' : 'register',
+      path: `/discover/${row.deployment_id}`,
+    },
+  };
+}
+
 export function createLaunchService(
   database: Database,
   signMedia?: SiteMediaSigner,
+  publicAppOrigin?: string,
 ) {
   function deliverMedia(items: SiteMediaObject[], expiresAt?: Date) {
     if (items.length === 0) return [];
@@ -1156,8 +1179,26 @@ export function createLaunchService(
       };
     },
     async resolvePublicWebsite(hostname: string) {
-      const row = await database.run({ readOnly: true }, async (sql) =>
-        onePublic((await repository.resolvePublicWebsite(sql, hostname)).rows),
+      const { row, offerings } = await database.run(
+        { readOnly: true },
+        async (sql) => {
+          const row = onePublic(
+            (await repository.resolvePublicWebsite(sql, hostname)).rows,
+          );
+          // Live offerings are delivery data for pages bound to them; they
+          // never enter the immutable published snapshot.
+          const offerings = publicAppOrigin
+            ? {
+                appOrigin: publicAppOrigin,
+                response: {
+                  items: (
+                    await repository.publicWebsiteOfferings(sql, hostname, 48)
+                  ).rows.map(publicOffering),
+                },
+              }
+            : undefined;
+          return { row, offerings };
+        },
       );
       const media = deliverMedia(row.media);
       return {
@@ -1166,7 +1207,7 @@ export function createLaunchService(
         revisionId: row.revision_id,
         revision: row.revision,
         content:
-          projectRenderedWebsite(row, media) ??
+          projectRenderedWebsite(row, media, offerings) ??
           publicWebsiteContent(row.content),
         templateContract: row.template_contract,
         brandTokens: row.brand_tokens,
@@ -1202,26 +1243,7 @@ export function createLaunchService(
           hostname,
           48,
         );
-        return {
-          items: result.rows.map((row) => ({
-            deploymentId: row.deployment_id,
-            title: row.title,
-            description: row.description,
-            creditEligible: row.credit_eligible,
-            startsAt: instant(row.starts_at),
-            endsAt: instant(row.ends_at),
-            registrationClosesAt: instant(row.registration_closes_at),
-            prices: row.prices.map((price) => ({
-              amount: numericText(price.amount),
-              currency: price.currency,
-              validTo: instant(price.validTo),
-            })),
-            action: {
-              kind: row.prices.length ? 'purchase' : 'register',
-              path: `/discover/${row.deployment_id}`,
-            },
-          })),
-        };
+        return { items: result.rows.map(publicOffering) };
       });
     },
     createManagedGoLink(

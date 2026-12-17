@@ -336,8 +336,7 @@ export function compileReferenceWebsiteCandidate(
     readWebsiteAuthoring(authoring, websiteId);
   const brand = buildVersionedBrand(brandValues);
   const id = 'site-' + websiteId.toLowerCase();
-  const required = ['home', 'editorial'];
-  if (programs.length) required.push('collection');
+  const required = ['home', 'editorial', 'collection'];
   for (const intent of required) {
     const composition = patterns[intent];
     if (
@@ -377,7 +376,13 @@ export function compileReferenceWebsiteCandidate(
       summary: 'Details to be confirmed.',
     })),
   ];
-  const pages = [
+  const pages: {
+    id: string;
+    intent: string;
+    title: string;
+    items: string[];
+    offerings?: 'open-registration';
+  }[] = [
     {
       id: 'home',
       intent: 'home',
@@ -397,14 +402,15 @@ export function compileReferenceWebsiteCandidate(
       items: ['contact'],
     },
   ];
-  if (programs.length) {
-    pages.splice(2, 0, {
-      id: 'programs',
-      intent: 'collection',
-      title: 'Planned programs',
-      items: programs.map((_, index) => 'program-' + (index + 1)),
-    });
-  }
+  // Live open-registration offerings are merged into this page at public
+  // delivery, ahead of the brief's planned programs.
+  pages.splice(2, 0, {
+    id: 'programs',
+    intent: 'collection',
+    title: 'Programs',
+    items: programs.map((_, index) => 'program-' + (index + 1)),
+    offerings: 'open-registration',
+  });
   return {
     website: {
       format: 'website-templates-website/v1',

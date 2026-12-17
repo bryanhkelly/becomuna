@@ -9,20 +9,26 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  *
  * The executable modules, governed compositions, component vocabulary and
  * design packs live in ./bundle, imported byte-for-byte from the
- * website-templates reference release 1.15.0 and pinned by the manifest
+ * website-templates reference release 1.16.0 and pinned by the manifest
  * digest below. Becomuna owns this copy; this adapter owns the production
  * delivery boundary: strict tenant input, no scripts or remote resources,
  * one sandboxed embedded document, and fail-closed handling of reference
  * demonstration behavior that has no operational binding.
+ *
+ * Live public offerings are delivery input, not snapshot content: the API
+ * passes the current listPublicWebsiteOfferings response at render time and
+ * the pinned bundle binding turns it into governed offers on pages marked
+ * `offerings: 'open-registration'`. Tenant content can never author an offer
+ * or an external link.
  */
 export const installedSiteKind = 'becomuna-website-pack/v2';
-export const siteRendererVersion = '1.15.0';
+export const siteRendererVersion = '1.16.0';
 export const bundleManifestPath =
-  'releases/candidate/reference-1.15.0/manifest.json';
+  'releases/candidate/reference-1.16.0/manifest.json';
 export const bundleManifestSha256 =
-  '4ec4e55ef77156a7ae32707d3c5399a9975941abd31d49fe9afc1f27666beb68';
+  '6c2c37eb46eb1c7e17e0155fd171b12a2525c02234313d9f8aaa5604eea4415e';
 /** Upstream website-templates commit the bundle bytes were imported from. */
-export const bundleSourceRevision = '0936c8099f23cd44eef2a5049927ee310dbff0a4';
+export const bundleSourceRevision = '136004abd40d73dac6a9a5d7161ecd9b95c68056';
 export const bundleReleaseId = 'website-templates-reference';
 export const bundleRoot = fileURLToPath(new URL('./bundle/', import.meta.url));
 
@@ -51,6 +57,7 @@ try {
     brandModule,
     contractModule,
     validateRegistryModule,
+    offeringsModule,
   ] = await Promise.all(
     [
       'registry.mjs',
@@ -66,6 +73,7 @@ try {
       'brand-colors.mjs',
       'component-contract.mjs',
       'validate-registry.mjs',
+      'becomuna-offerings.mjs',
     ].map((name) => load('reference/' + name)),
   );
   const registry = registryModule.loadReferenceRegistry(bundleRoot);
@@ -101,6 +109,8 @@ try {
     brandColors: brandModule.brandColors,
     assertComponentNode: contractModule.assertComponentNode,
     assertRegion: contractModule.assertRegion,
+    bindPublicOfferings: offeringsModule.bindPublicOfferings,
+    applicationOrigin: offeringsModule.applicationOrigin,
   };
 } catch (error) {
   runtimeError = error;
@@ -289,7 +299,10 @@ const pageKeys = [
   'facts',
   'questions',
   'media',
+  'offerings',
 ];
+/** The only page binding: append live open-registration offerings. */
+export const offeringsBinding = 'open-registration';
 const itemKeys = [
   'id',
   'kind',
@@ -320,7 +333,12 @@ export function validateSiteWebsite(website) {
       throw new Error('Unresolved item person');
     }
   }
-  for (const page of website.pages) allowedKeys(page, pageKeys, 'page');
+  for (const page of website.pages) {
+    allowedKeys(page, pageKeys, 'page');
+    if (page.offerings !== undefined && page.offerings !== offeringsBinding) {
+      throw new Error('Invalid page offerings binding');
+    }
+  }
   if (!website.pages.some((page) => page.id === 'home')) {
     throw new Error('Website requires a home page');
   }
@@ -455,7 +473,7 @@ function namespaceIds(html, pageId) {
 }
 
 /** Defense in depth over the assembled document; any violation fails closed. */
-function assertDeliverable(html) {
+function assertDeliverable(html, appOrigin) {
   // Tenant text is escaped, so markup and quoted attributes come only from
   // governed templates; these checks cannot be satisfied by content.
   const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
@@ -469,10 +487,34 @@ function assertDeliverable(html) {
   ) {
     throw new Error('Rendered website contains unsafe markup');
   }
-  for (const [, href] of html.matchAll(/\shref="([^"]*)"/g)) {
-    if (!/^about:srcdoc#site-page-[a-z0-9-]+$/.test(href)) {
-      throw new Error('Rendered website contains an unapproved link');
+  // In-document navigation, or a governed offer action: exactly the
+  // configured Becomuna origin and /discover/{deploymentId}, leaving the
+  // frame only on activation and without referrer or opener.
+  const offerHref = appOrigin
+    ? new RegExp(
+        '^' +
+          appOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+          '/discover/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      )
+    : null;
+  for (const [tag, href] of html.matchAll(
+    /<a\s(?:[^>]*\s)?href="([^"]*)"[^>]*>/g,
+  )) {
+    if (/^about:srcdoc#site-page-[a-z0-9-]+$/.test(href)) continue;
+    if (
+      offerHref?.test(href) &&
+      tag.includes(' target="_top"') &&
+      tag.includes(' rel="noopener noreferrer"')
+    ) {
+      continue;
     }
+    throw new Error('Rendered website contains an unapproved link');
+  }
+  if (
+    [...html.matchAll(/\shref="/g)].length !==
+    [...html.matchAll(/<a\s(?:[^>]*\s)?href="/g)].length
+  ) {
+    throw new Error('Rendered website contains an unapproved link');
   }
   const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]);
   if (new Set(ids).size !== ids.length) {
@@ -541,7 +583,10 @@ export function bindSiteSnapshot({ templateContract, brandTokens, content }) {
  * One script-free, self-contained document holding every page. Navigation
  * uses in-document fragments so it works inside a sandboxed srcdoc frame.
  */
-export function renderSiteDocument({ pack, brand, website }) {
+export function renderSiteDocument(
+  { pack, brand, website },
+  { appOrigin } = {},
+) {
   const rt = requireRuntime();
   const pageIds = new Set(website.pages.map((page) => page.id));
   const pageHref = (pageId) =>
@@ -642,19 +687,67 @@ export function renderSiteDocument({ pack, brand, website }) {
     '">' +
     articles.join('\n') +
     '</body></html>\n';
-  assertDeliverable(html);
+  assertDeliverable(html, appOrigin);
   return html;
 }
 
-export function renderSiteSnapshot(snapshot) {
+/**
+ * Merge live offerings into pages bound to them. The snapshot definition
+ * and its digest are unchanged; offerings are current delivery data.
+ */
+function withOfferings(website, offerings, rt) {
+  const bound = website.pages.filter(
+    (page) => page.offerings === offeringsBinding,
+  );
+  if (!bound.length || !offerings) return { website, embedded: null };
+  const { items } = rt.bindPublicOfferings(offerings.response, {
+    appOrigin: offerings.appOrigin,
+    timeZone: offerings.timeZone ?? 'UTC',
+  });
+  const ids = items.map((item) => item.id);
+  const merged = {
+    ...website,
+    items: [...items, ...(website.items ?? [])],
+    pages: website.pages.map((page) =>
+      page.offerings === offeringsBinding
+        ? { ...page, items: [...ids, ...(page.items ?? [])] }
+        : page,
+    ),
+  };
+  rt.requireWebsiteSpec(merged);
+  return {
+    website: merged,
+    embedded: { pageIds: bound.map((page) => page.id), count: items.length },
+  };
+}
+
+/**
+ * Options: `offerings` is `{ response, appOrigin, timeZone? }`, where
+ * response is the current listPublicWebsiteOfferings body for this website
+ * and appOrigin the configured bare HTTPS Becomuna application origin.
+ */
+export function renderSiteSnapshot(snapshot, { offerings } = {}) {
   const bound = bindSiteSnapshot(snapshot);
   if (!bound) return null;
-  const html = renderSiteDocument(bound.definition);
+  const rt = requireRuntime();
+  const appOrigin = offerings
+    ? rt.applicationOrigin(offerings.appOrigin)
+    : null;
+  const { website, embedded } = withOfferings(
+    bound.definition.website,
+    offerings,
+    rt,
+  );
+  const html = renderSiteDocument(
+    { ...bound.definition, website },
+    appOrigin ? { appOrigin } : {},
+  );
   if (html.length > 1500000) throw new Error('Rendered website exceeds bounds');
   return {
     version: siteRendererVersion,
     title: bound.definition.website.name,
     definitionDigest: bound.definitionDigest,
     html,
+    ...(embedded ? { offerings: embedded } : {}),
   };
 }

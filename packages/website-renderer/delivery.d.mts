@@ -4,6 +4,10 @@ export type {
   WebsiteMediaBinding,
 } from './snapshot.mjs';
 import type {
+  EmbeddedOfferings,
+  SiteOfferingsInput,
+} from './site-renderer.mjs';
+import type {
   RenderedWebsite,
   WebsiteSnapshot,
   WebsiteMediaBinding,
@@ -14,5 +18,6 @@ export function renderWebsiteSnapshot(
   options?: {
     mediaOrigins?: readonly string[];
     media?: readonly WebsiteMediaBinding[];
+    offerings?: SiteOfferingsInput;
   },
-): RenderedWebsite | null;
+): (RenderedWebsite & { offerings?: EmbeddedOfferings }) | null;

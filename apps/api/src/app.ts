@@ -484,6 +484,7 @@ export async function createApp(
       ? (object, expiresInSeconds) =>
           fileStorage.createDownload(object, expiresInSeconds)
       : undefined,
+    config.PUBLIC_APP_ORIGIN,
   );
 
   const resourceAccessKeys =

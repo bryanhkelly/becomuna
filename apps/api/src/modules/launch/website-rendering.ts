@@ -3,6 +3,7 @@ import {
   isInstalledRendererContract,
   renderWebsiteSnapshot,
 } from '../../../../../packages/website-renderer/delivery.mjs';
+import type { SiteOfferingsInput } from '../../../../../packages/website-renderer/site-renderer.mjs';
 import { ApiError } from '../../foundation/errors.js';
 import type { SiteMediaObject } from './contracts.js';
 
@@ -24,6 +25,7 @@ export function projectRenderedWebsite(
     media: SiteMediaObject[];
   },
   delivered: DeliveredMedia[],
+  offerings?: SiteOfferingsInput,
 ): Record<string, unknown> | null {
   if (!isInstalledRendererContract(snapshot.template_contract)) {
     const kind = snapshot.template_contract['kind'];
@@ -62,7 +64,7 @@ export function projectRenderedWebsite(
         brandTokens: snapshot.brand_tokens,
         content: snapshot.content,
       },
-      { media, mediaOrigins },
+      { media, mediaOrigins, ...(offerings ? { offerings } : {}) },
     );
     if (!renderedWebsite) throw new Error('Renderer binding unavailable');
     return { renderedWebsite };

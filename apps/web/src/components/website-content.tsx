@@ -1,6 +1,7 @@
 import { Notice, Panel } from '@becomuna/brentwood';
 import { FeaturedPeople } from './featured-people.js';
 import { parseFeaturedPeople } from '../lib/featured-people.js';
+import { renderedSiteEmbedsOfferings } from '../lib/public-website.js';
 
 type WebsiteContentProps = {
   content: Record<string, unknown>;
@@ -53,12 +54,18 @@ export function WebsiteContent({
       return <Notice tone="danger">Website preview unavailable.</Notice>;
     }
     // This is the public partner document, not authenticated app styling.
-    // No scripts, same-origin access, forms, popups or top-level navigation.
+    // No scripts, same-origin access, forms or popups. A document that
+    // embeds live offerings may navigate the top level only on a person's
+    // click; the server allows such links solely to Becomuna /discover/{id}.
     return (
       <iframe
         key={result['definitionDigest']}
         title={result['title']}
-        sandbox=""
+        sandbox={
+          renderedSiteEmbedsOfferings(content)
+            ? 'allow-top-navigation-by-user-activation'
+            : ''
+        }
         referrerPolicy="no-referrer"
         srcDoc={result['html']}
         style={{ width: '100%', minHeight: '75vh' }}
