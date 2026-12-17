@@ -58,9 +58,19 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 | `0114-public-organization-events`     | `0105-public-organization-events`     |
 | `0099-notification-feed`              | `0106-notification-feed`              |
 
-**Allocated:** `0107-website-template-trusted-install` (coordination reset, product-owner directed, December 17). It is registered in the manifest and verified on disposable databases, and it is **not applied to primary**. Primary application needs separate owner authorization.
+**Allocated and applied:** `0107-website-template-trusted-install` (coordination reset, product-owner directed, December 17). Applied to primary on December 17; see below.
 
-**Allocated:** `0108-website-template-install-renderer-identity` (product owner, December 17). A template pack version is identified by its pack file together with the renderer and release, and a new install retires the template's older v2 versions. It is registered and verified on disposable databases, and **not applied to primary**. Primary application needs separate owner authorization. Apply it with or after 0107.
+**Allocated and applied:** `0108-website-template-install-renderer-identity` (product owner, December 17). A template pack version is identified by its pack file together with the renderer and release, and a new install retires the template's older v2 versions.
+
+**Primary application of 0107 and 0108, December 17 (owner-authorized "Apply to primary").** Target: `becomuna_v1`, Neon project `bitter-shadow-86164679`, branch `br-quiet-surf-bedh51zp`, PostgreSQL 18.7.
+
+- **Preflight:** 106 ledger rows ending at `0106-notification-feed`, with the model and schema digests the 0107 guard requires. Neither 0107 nor 0108 was present.
+- **Transport:** the same as earlier applies. One Neon transaction per migration: advisory transaction lock 847300, the wrapper's predecessor and duplicate guards, the frozen forward SQL split at statement boundaries, and the ledger insert. Artifact SHA-256 values matched the manifest before execution.
+- **Rehearsal:** the same statement lists ran on a disposable PostgreSQL 16 database that the canonical runner had migrated through 0106. The result matched a runner-built catalog through 0108: identical `pg_dump --schema-only` apart from the dump's session tokens, and an identical ledger digest.
+- **0107:** the transaction was refused by its own duplicate guard. Readback showed 0107 recorded at 21:13:38 UTC, about a minute earlier, with the manifest digests and no other active sessions. This is consistent with a transport retry of the same call. `ws06_register_installed_template_pack` and `ws06_trusted_template_release` are definition-identical (`pg_get_functiondef` MD5) to a runner-built database at 0107. `platform_operator` holds `install_website_templates`, `becomuna_app` can execute the register function, and PUBLIC cannot execute the trust check.
+- **0108:** applied at 21:15:50 UTC.
+- **Readback:** 108 ledger rows. The ledger digest `d03e0a895e3f90b074be8f145a1cb234` is identical to the runner reference through 0108. The register function is definition-identical to the reference, executable by `becomuna_app` and not by PUBLIC.
+- No template pack is installed yet (0 v2 versions). No snapshot was taken. This is migration and privilege evidence, not live HTTP acceptance.
 
 **Allocated:** `0109-calendar-lookups` (WS-CALENDAR, December 17). It adds the `organization_event_rooms` and `personal_calendar_invitee_search` functions only, is registered in the manifest and verified on disposable databases, and is **not applied to primary**. Primary application needs separate owner authorization.
 
