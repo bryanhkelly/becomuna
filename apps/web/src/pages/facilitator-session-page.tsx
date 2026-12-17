@@ -39,6 +39,7 @@ import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel.js';
 import { ClassroomSessionPlanPanel } from '../components/classroom-session-plan-panel.js';
+import { ClassroomSupervisionPanel } from '../components/classroom-supervision-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -711,6 +712,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 { label: 'Run', value: activeRunId || 'Not open' },
               ]}
             />
+            <ClassroomSupervisionPanel occurrenceId={occurrenceId} />
             <ClassroomSessionPlanPanel
               occurrenceId={occurrenceId}
               enabled={planEditingEnabled}
@@ -816,6 +818,62 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 onAccepted={() => void classroom.refetch()}
               />
             )}
+            {verification.data?.requiresVerification ? (
+              <Panel
+                title="Independent verification"
+                description="Facilitated attendance requires the exact run and your own explanation while verification is open."
+              >
+                <RecordFacts
+                  columns={2}
+                  items={[
+                    {
+                      label: 'Verification window',
+                      value: verification.data.verificationOpen
+                        ? 'Open'
+                        : 'Closed',
+                    },
+                    {
+                      label: 'Required run',
+                      value: verification.data.runId ?? 'Not assigned',
+                    },
+                    {
+                      label: 'Closes',
+                      value: verification.data.closesAt
+                        ? dateTime(verification.data.closesAt)
+                        : 'No close time',
+                    },
+                  ]}
+                />
+              </Panel>
+            ) : null}
+            {attendanceHistory.data?.items.length ? (
+              <Panel
+                title="Persisted attendance receipts"
+                description="Corrections name the current revision as their expected head."
+              >
+                <ul className="workspace-list">
+                  {attendanceHistory.data.items.map((item) => {
+                    const participant = participants.data?.items.find(
+                      (entry) => entry.id === item.participantId,
+                    );
+                    const name = participant
+                      ? `${participant.givenName} ${participant.familyName}`
+                      : item.participantId;
+                    return (
+                      <li key={item.revisionId}>
+                        <StatusBadge>
+                          {item.isCurrent ? 'Current' : 'Superseded'}
+                        </StatusBadge>
+                        <strong>{name}</strong>
+                        <small>{item.state}</small>
+                        <small>Revision {item.revisionId}</small>
+                        <small>{dateTime(item.observedAt)}</small>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Panel>
+            ) : null}
             <MutationNotice
               error={attendanceMutation.error}
               refreshError={attendanceMutation.refreshError}

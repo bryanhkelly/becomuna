@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import ts from 'typescript';
 
 const root = new URL('../', import.meta.url);
 const routes = readFileSync(new URL('src/workspace-routes.tsx', root), 'utf8');
@@ -80,4 +81,203 @@ void test('personal choices are not institutional policy', () => {
     settings + siteSettings,
     /\/api\/v1\/me\/channel-choices/,
   );
+});
+
+/** This is a drift check, not runtime acceptance. Gaps are deliberately
+ * retained in the disposition until the owning experience is implemented.
+ */
+void test('reviewed administration and registration contracts have explicit field dispositions', () => {
+  const document = JSON.parse(
+    readFileSync(
+      new URL('../../packages/contracts/openapi/openapi.json', root),
+      'utf8',
+    ),
+  ) as {
+    paths: Record<
+      string,
+      Record<
+        string,
+        {
+          operationId?: string;
+          parameters?: { in: string; name: string }[];
+          requestBody?: { content: Record<string, { schema: WireSchema }> };
+          responses?: Record<
+            string,
+            { content?: Record<string, { schema: WireSchema }> }
+          >;
+        }
+      >
+    >;
+  };
+  type Disposition = {
+    visible?: string;
+    internal?: string;
+    gap?: string;
+  };
+  type WireSchema = {
+    properties?: Record<string, WireSchema>;
+    items?: WireSchema;
+  };
+  const reviewed: Record<string, { input?: Disposition; output: Disposition }> =
+    {
+      getOrganization: {
+        output: {
+          visible: 'name legalName status',
+          internal: 'id entityRefId',
+        },
+      },
+      listSites: {
+        output: {
+          visible: 'items.name items.kind items.timezone items.status',
+          internal:
+            'items.id items.organizationId items.entityRefId nextCursor',
+        },
+      },
+      getSite: {
+        output: {
+          visible: 'name kind timezone status',
+          internal: 'id organizationId operationId entityRefId revision',
+        },
+      },
+      transitionSite: {
+        input: { visible: 'action', internal: 'id expectedRevision' },
+        output: {
+          visible: 'name kind timezone status',
+          internal: 'id organizationId operationId entityRefId revision',
+        },
+      },
+      listSpaces: {
+        output: {
+          visible: 'items.name items.kind items.status items.capacity',
+          internal: 'items.id items.siteId nextCursor',
+        },
+      },
+      createSpace: {
+        input: { visible: 'name kind capacity', internal: 'id siteId' },
+        output: {
+          visible: 'name kind status capacity',
+          internal: 'id siteId',
+        },
+      },
+      claimFriendlySiteIdentity: {
+        input: { visible: 'organizationSlug siteSlug' },
+        output: {
+          internal: 'organizationId siteId organizationSlug siteSlug',
+        },
+      },
+      resolveFriendlySiteIdentity: {
+        output: {
+          internal: 'organizationId siteId organizationSlug siteSlug',
+        },
+      },
+      createManagedGoLink: {
+        input: {
+          visible: 'code startsAt expiresAt',
+          internal: 'title siteId classId idempotencyKey',
+        },
+        output: { internal: 'id' },
+      },
+      listManagedGoLinks: {
+        output: {
+          visible:
+            'items.code items.title items.state items.startsAt items.expiresAt items.revokedAt',
+          internal: 'items.id items.kind items.classId items.siteId nextCursor',
+        },
+      },
+      transitionManagedGoLink: {
+        input: { visible: 'action' },
+        output: { visible: 'state', internal: 'id' },
+      },
+      resolveGoLinkDestination: {
+        output: {
+          internal: 'id kind websiteId destination siteId classId',
+        },
+      },
+    };
+
+  function fields(schema: WireSchema | undefined, prefix = ''): string[] {
+    return Object.entries(schema?.properties ?? {}).flatMap(([name, field]) => {
+      const path = prefix + name;
+      const child = field.items ?? field;
+      return child.properties ? fields(child, path + '.') : [path];
+    });
+  }
+  function declared(disposition: Disposition | undefined) {
+    return Object.values(disposition ?? {}).flatMap((value) =>
+      value.split(/\s+/).filter(Boolean),
+    );
+  }
+  // Read executable SDK calls. Type aliases, comments and route constants alone
+  // cannot establish a production binding.
+  const calls = new Set<string>();
+  for (const source of [
+    settings,
+    siteSettings,
+    overview,
+    ...['components/class-registration-link.tsx', 'pages/go-link-page.tsx'].map(
+      (file) => readFileSync(new URL('src/' + file, root), 'utf8'),
+    ),
+  ]) {
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression) &&
+        node.expression.expression.text === 'client'
+      ) {
+        const path = node.arguments[0];
+        if (path && ts.isStringLiteral(path))
+          calls.add(node.expression.name.text + ' ' + path.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile('consumer.tsx', source, ts.ScriptTarget.Latest));
+  }
+  // Scope headers are supplied by the scoped SDK. Path identities select
+  // records, cursor and limit drive traversal. Organization-wide free-text
+  // search is intentionally omitted on a single class's links.
+  const scope = ['organization', 'operation', 'site'].map(
+    (name) => 'header.x-becomuna-' + name,
+  );
+  const remaining = new Set(Object.keys(reviewed));
+  for (const [path, methods] of Object.entries(document.paths)) {
+    for (const [method, operation] of Object.entries(methods)) {
+      const id = operation.operationId;
+      if (!id || !reviewed[id]) continue;
+      assert.ok(
+        calls.has(method.toUpperCase() + ' ' + path),
+        id + ': missing production SDK call',
+      );
+      const review = reviewed[id];
+      const expected = [
+        ...scope,
+        ...Array.from(path.matchAll(/\{(\w+)\}/g), (m) => 'path.' + m[1]),
+      ];
+      if (review.output.internal?.split(' ').includes('nextCursor'))
+        expected.push('query.limit', 'query.cursor');
+      if (id === 'listManagedGoLinks') expected.push('query.search');
+      assert.deepEqual(
+        (operation.parameters ?? []).map((p) => p.in + '.' + p.name).sort(),
+        expected.sort(),
+        id + ': parameter disposition drift',
+      );
+      const input = operation.requestBody?.content['application/json']?.schema;
+      const response =
+        operation.responses?.['200'] ?? operation.responses?.['201'];
+      const output = response?.content?.['application/json']?.schema;
+      assert.ok(output?.properties, `${id}: review changed response shape`);
+      assert.deepEqual(
+        fields(input).sort(),
+        declared(review.input).sort(),
+        `${id}: input field disposition drift`,
+      );
+      assert.deepEqual(
+        fields(output).sort(),
+        declared(review.output).sort(),
+        `${id}: output field disposition drift`,
+      );
+      remaining.delete(id);
+    }
+  }
+  assert.deepEqual([...remaining], [], 'reviewed operation removed or renamed');
 });

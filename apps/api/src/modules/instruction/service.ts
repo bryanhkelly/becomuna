@@ -1146,6 +1146,165 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    sessionSupervision(credential: string, occurrenceId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+          const row = requireVisibleResult(
+            (await repository.sessionSupervision(sql, occurrenceId)).rows,
+          );
+          return {
+            occurrenceId: row.occurrence_id,
+            eventId: row.event_id,
+            deliveryMode: row.delivery_mode,
+            startsAt: instant(row.starts_at) as string,
+            endsAt: instant(row.ends_at) as string,
+            room:
+              row.space_id && row.space_name
+                ? { spaceId: row.space_id, name: row.space_name }
+                : null,
+            blockId: row.block_id,
+            // Facilitated runs open only for a checked-in primary on the block.
+            supervisionRequired: row.delivery_mode === 'facilitated',
+            canManage: row.can_manage,
+          };
+        },
+      );
+    },
+    supervisionBlockStaff(
+      credential: string,
+      blockId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'block',
+            blockId,
+          );
+          const rows = await repository.supervisionBlockStaff(
+            sql,
+            blockId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(
+            rows.rows,
+            limit,
+            (row) => row.supervision_staff_id,
+          );
+          return {
+            items: page.items.map((row) => ({
+              supervisionStaffId: row.supervision_staff_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              role: row.role,
+              assignedAt: instant(row.assigned_at) as string,
+              releasedAt: instant(row.released_at),
+              dutyState: row.duty_state,
+              replacesId: row.replaces_id,
+              isActor: row.person_id === principal.actorPersonId,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    supervisionStaffCandidates(
+      credential: string,
+      blockId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'block',
+            blockId,
+          );
+          const rows = await repository.supervisionStaffCandidates(
+            sql,
+            blockId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(
+            rows.rows,
+            limit,
+            (row) => row.staff_assignment_id,
+          );
+          return {
+            items: page.items.map((row) => ({
+              staffAssignmentId: row.staff_assignment_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              staffRole: row.staff_role,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    supervisionBlockPresenceRoster(
+      credential: string,
+      blockId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'block',
+            blockId,
+          );
+          const rows = await repository.supervisionBlockRoster(
+            sql,
+            blockId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
+          return {
+            items: page.items.map((row) => ({
+              enrollmentId: row.enrollment_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              presenceId: row.presence_id,
+              arrivedAt: instant(row.arrived_at),
+              onSite: row.on_site,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     teaching(credential: string, query: { limit?: number; cursor?: string }) {
       const { limit, after } = pageInput(query);
       return withAttributedPrincipal(

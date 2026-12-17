@@ -26,6 +26,8 @@ Order, allocate/reconcile payment, fulfill entitlement, refund or correct; publi
 
 Buyer/beneficiary identity and seller-scoped finance/funding grants; conceal unauthorized resources.
 
+Provider readback must match the authorized order, expected payment amount in minor units and currency. A refund retry reads the existing refund by reference and verifies payment, refund ID, currency and amount. Signed signals bind the configured organization, account and environment to an event ID. Compare normalized signal hashes on replay. Persist deduplication and the business effect atomically before acknowledging processing. The adapter alone provides no persistence or settlement.
+
 ## Dependencies
 
 Programs, marketplace, reporting and identity.

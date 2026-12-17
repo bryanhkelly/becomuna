@@ -373,6 +373,135 @@ const sessionActivityPlanSchema = {
   },
 } as const;
 
+const supervisionBlockRosterCollection = {
+  ...collection,
+  properties: {
+    ...collection.properties,
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'enrollmentId',
+          'personId',
+          'givenName',
+          'familyName',
+          'onSite',
+        ],
+        properties: {
+          enrollmentId: uuidSchema,
+          personId: uuidSchema,
+          givenName: { type: 'string' },
+          familyName: { type: 'string' },
+          presenceId: { ...uuidSchema, nullable: true },
+          arrivedAt: { type: 'string', format: 'date-time', nullable: true },
+          onSite: { type: 'boolean' },
+        },
+      },
+    },
+  },
+} as const;
+
+const sessionSupervisionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'occurrenceId',
+    'eventId',
+    'deliveryMode',
+    'startsAt',
+    'endsAt',
+    'room',
+    'blockId',
+    'supervisionRequired',
+    'canManage',
+  ],
+  properties: {
+    occurrenceId: uuidSchema,
+    eventId: uuidSchema,
+    deliveryMode: { type: 'string' },
+    startsAt: { type: 'string', format: 'date-time' },
+    endsAt: { type: 'string', format: 'date-time' },
+    room: {
+      type: 'object',
+      nullable: true,
+      additionalProperties: false,
+      required: ['spaceId', 'name'],
+      properties: { spaceId: uuidSchema, name: { type: 'string' } },
+    },
+    blockId: { ...uuidSchema, nullable: true },
+    supervisionRequired: { type: 'boolean' },
+    canManage: { type: 'boolean' },
+  },
+} as const;
+
+const supervisionBlockStaffCollection = {
+  ...collection,
+  properties: {
+    ...collection.properties,
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'supervisionStaffId',
+          'personId',
+          'givenName',
+          'familyName',
+          'role',
+          'assignedAt',
+          'releasedAt',
+          'dutyState',
+          'replacesId',
+          'isActor',
+        ],
+        properties: {
+          supervisionStaffId: uuidSchema,
+          personId: uuidSchema,
+          givenName: { type: 'string' },
+          familyName: { type: 'string' },
+          role: { type: 'string', enum: ['primary', 'backup', 'additional'] },
+          assignedAt: { type: 'string', format: 'date-time' },
+          releasedAt: { type: 'string', format: 'date-time', nullable: true },
+          dutyState: { type: 'string', nullable: true },
+          replacesId: { ...uuidSchema, nullable: true },
+          isActor: { type: 'boolean' },
+        },
+      },
+    },
+  },
+} as const;
+
+const supervisionStaffCandidateCollection = {
+  ...collection,
+  properties: {
+    ...collection.properties,
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'staffAssignmentId',
+          'personId',
+          'givenName',
+          'familyName',
+          'staffRole',
+        ],
+        properties: {
+          staffAssignmentId: uuidSchema,
+          personId: uuidSchema,
+          givenName: { type: 'string' },
+          familyName: { type: 'string' },
+          staffRole: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const;
+
 const facilitatedSessionCollection = {
   ...collection,
   properties: {
@@ -696,6 +825,136 @@ export function registerInstructionRoutes(
           runId?: string | null;
           explanation?: string | null;
         },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/class-sessions/:occurrenceId/supervision',
+    {
+      schema: {
+        operationId: 'getSessionSupervision',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        response: {
+          200: sessionSupervisionSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      return service.sessionSupervision(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/supervision-blocks/:blockId/staff',
+    {
+      schema: {
+        operationId: 'listSupervisionBlockStaff',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['blockId'],
+          properties: { blockId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: supervisionBlockStaffCollection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { blockId } = request.params as { blockId: string };
+      return service.supervisionBlockStaff(
+        bearerCredential(request.headers.authorization),
+        blockId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/supervision-blocks/:blockId/staff-candidates',
+    {
+      schema: {
+        operationId: 'listSupervisionStaffCandidates',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['blockId'],
+          properties: { blockId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: supervisionStaffCandidateCollection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { blockId } = request.params as { blockId: string };
+      return service.supervisionStaffCandidates(
+        bearerCredential(request.headers.authorization),
+        blockId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/supervision-blocks/:blockId/presence/roster',
+    {
+      schema: {
+        operationId: 'listSupervisionBlockPresenceRoster',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['blockId'],
+          properties: { blockId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: supervisionBlockRosterCollection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { blockId } = request.params as { blockId: string };
+      return service.supervisionBlockPresenceRoster(
+        bearerCredential(request.headers.authorization),
+        blockId,
+        request.query as { limit?: number; cursor?: string },
       );
     },
   );

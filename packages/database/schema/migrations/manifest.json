@@ -908,6 +908,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0091-native-email-challenge and recorded its artifact checksum",
       "skippedMessage": "skipped 0091-native-email-challenge; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0092-instruction-supervision-block-roster",
+      "sql": "0092-instruction-supervision-block-roster.sql",
+      "modelSha256": "864e778d1e69ce3684a64f2ab884ad2e004c7b2f8bfeb014f6988a27de0b476d",
+      "schemaSha256": "6c05d3060fea86644275fbf01aaf86ba458b53133fb317b1bff43fd5d24bc37a",
+      "artifact": "../forward/0092-instruction-supervision-block-roster.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0092-instruction-supervision-block-roster and recorded its artifact checksum",
+      "skippedMessage": "skipped 0092-instruction-supervision-block-roster; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0093-instruction-session-supervision-reads",
+      "sql": "0093-instruction-session-supervision-reads.sql",
+      "modelSha256": "864e778d1e69ce3684a64f2ab884ad2e004c7b2f8bfeb014f6988a27de0b476d",
+      "schemaSha256": "fa9053f87df472a971fafcf444959d917935d3faf79f53a124094012c5e11a2b",
+      "artifact": "../forward/0093-instruction-session-supervision-reads.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0093-instruction-session-supervision-reads and recorded its artifact checksum",
+      "skippedMessage": "skipped 0093-instruction-session-supervision-reads; recorded checksum matches the forward artifact"
     }
   ]
 }

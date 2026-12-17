@@ -519,6 +519,30 @@ void test(
           },
         );
         assert.equal(space.response.status, 201);
+        const spaces = await client.GET(
+          '/api/v1/organizations/{organizationId}/spaces',
+          {
+            params: { path: { organizationId: IDS.org }, query: { limit: 1 } },
+          },
+        );
+        assert.equal(spaces.response.status, 200);
+        assert.deepEqual(spaces.data?.items, [space.data]);
+        assert.equal(spaces.data?.nextCursor, null);
+        const forgedSpaces = await client.GET(
+          '/api/v1/organizations/{organizationId}/spaces',
+          {
+            headers: { 'X-Becomuna-Organization': IDS.unrelated },
+            params: { path: { organizationId: IDS.org } },
+          },
+        );
+        assert.equal(forgedSpaces.response.status, 404);
+        await signIn('teacher-a', IDS.harbor);
+        const foreignSpaces = await client.GET(
+          '/api/v1/organizations/{organizationId}/spaces',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(foreignSpaces.response.status, 404);
+        await signIn('staff-a', IDS.org);
 
         const invite = await client.POST(
           '/api/v1/organizations/{organizationId}/invitations',

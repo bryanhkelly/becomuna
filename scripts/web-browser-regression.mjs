@@ -658,6 +658,90 @@ try {
         const headers = { 'x-becomuna-organization': scope.organizationId };
         const settingsDestination = `/organizations/${scope.organizationId}/settings`;
         const siteDestination = `/organizations/${scope.organizationId}/sites/${scope.siteId}/settings`;
+        // A separate authorized organization manager creates a facility
+        // through the UI. The site leader then reads that same persisted row.
+        const manager = await openSyntheticNativeSession({
+          personaKey: 'platform-administrator',
+          organizationId: scope.organizationId,
+          baseUrl: apiUrl,
+          accessCode,
+        });
+        const managerContext = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+        });
+        const facilityName = 'Browser readback learning space';
+        try {
+          const managerPage = await managerContext.newPage();
+          await managerPage.goto(webUrl);
+          await managerPage.evaluate(
+            ({ credential, configuration }) => {
+              globalThis.sessionStorage.setItem(
+                'becomuna.app.token',
+                credential,
+              );
+              globalThis.localStorage.setItem(
+                'becomuna.app.context',
+                JSON.stringify(configuration),
+              );
+            },
+            {
+              credential: manager.credentials.accessToken(),
+              configuration: {
+                baseUrl: apiUrl,
+                organizationId: scope.organizationId,
+                operationId: manager.session.workspace.operationId || '',
+                siteId: manager.session.workspace.siteId || '',
+              },
+            },
+          );
+          await managerPage.goto(new URL(siteDestination, webUrl).toString());
+          await assertWorkspace(managerPage);
+          await managerPage
+            .getByLabel('Space name (required)', { exact: true })
+            .fill(facilityName);
+          await managerPage
+            .getByLabel('Space type (required)', { exact: true })
+            .selectOption('classroom');
+          await managerPage.getByLabel('Capacity', { exact: true }).fill('24');
+          await managerPage
+            .getByRole('button', { name: 'Create space', exact: true })
+            .click();
+          const row = managerPage
+            .getByRole('row')
+            .filter({ hasText: facilityName });
+          await row.waitFor();
+          await row.getByRole('cell', { name: '24', exact: true }).waitFor();
+          const readback = await manager.client.GET(
+            '/api/v1/organizations/{organizationId}/spaces',
+            {
+              headers,
+              params: {
+                path: { organizationId: scope.organizationId },
+                query: { limit: 99 },
+              },
+            },
+          );
+          assert.equal(readback.response.status, 200);
+          const persisted = readback.data?.items.filter(
+            (space) => space.name === facilityName,
+          );
+          assert.equal(persisted?.length, 1);
+          assert.equal(persisted[0].siteId, scope.siteId);
+          assert.equal(persisted[0].kind, 'classroom');
+          assert.equal(persisted[0].capacity, 24);
+          await managerPage.reload();
+          await assertWorkspace(managerPage);
+          await row.waitFor();
+          await row.getByRole('cell', { name: '24', exact: true }).waitFor();
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: siteDestination,
+            check: 'facility-create-read-reload',
+          });
+        } finally {
+          await managerContext.close();
+          await manager.logout();
+        }
         await page.goto(new URL(settingsDestination, webUrl).toString());
         await assertWorkspace(page);
         await page
@@ -685,6 +769,31 @@ try {
             .getByRole('button', { name: 'Create space', exact: true })
             .count(),
           0,
+        );
+        const delegatedFacility = page
+          .getByRole('row')
+          .filter({ hasText: facilityName });
+        await delegatedFacility.waitFor();
+        await delegatedFacility
+          .getByRole('cell', { name: '24', exact: true })
+          .waitFor();
+        const delegatedRead = await opened.client.GET(
+          '/api/v1/organizations/{organizationId}/spaces',
+          {
+            headers,
+            params: {
+              path: { organizationId: scope.organizationId },
+              query: { limit: 99 },
+            },
+          },
+        );
+        assert.equal(delegatedRead.response.status, 200);
+        assert.equal(
+          delegatedRead.data?.items.filter(
+            (space) =>
+              space.name === facilityName && space.siteId === scope.siteId,
+          ).length,
+          1,
         );
         await inspect(page, 'Standard site settings delegated leader', 390);
         await inspect(page, 'Standard site settings delegated leader', 1440);
