@@ -7,6 +7,7 @@ import {
   signedBodyDigest,
   webhookObject,
 } from '../../foundation/webhooks.js';
+import { stripeConnectedAccountPattern } from './stripe-account.js';
 
 const supported = new Set([
   'payment_intent.succeeded',
@@ -49,7 +50,7 @@ export function readStripeWebhook(
   if (
     !uuidPattern.test(scope.organizationId) ||
     (scope.connectedAccount !== undefined &&
-      !/^acct_[A-Za-z0-9]{1,200}$/.test(scope.connectedAccount)) ||
+      !stripeConnectedAccountPattern.test(scope.connectedAccount)) ||
     body.byteLength > 256 * 1024 ||
     parts.filter((part) => part.startsWith('t=')).length !== 1 ||
     !secret.startsWith('whsec_') ||

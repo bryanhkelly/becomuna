@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { uuidPattern } from '../../foundation/http.js';
+import { stripeConnectedAccountPattern } from './stripe-account.js';
 import {
   PaymentProviderError,
   type CheckoutRequest,
@@ -106,11 +107,20 @@ function refundReceipt(
 
 /** All amounts and return destinations must originate from authorized owners. */
 export function createStripeProvider(
-  config: { apiKey: string; successUrl: string; cancelUrl: string },
+  config: {
+    apiKey: string;
+    successUrl: string;
+    cancelUrl: string;
+    connectedAccount?: string;
+  },
   request: typeof fetch = fetch,
 ): PaymentProvider {
-  const { apiKey } = config;
-  if (!/^(sk|rk)_(test|live)_[A-Za-z0-9_]+$/.test(apiKey)) {
+  const { apiKey, connectedAccount } = config;
+  if (
+    !/^(sk|rk)_(test|live)_[A-Za-z0-9_]+$/.test(apiKey) ||
+    (connectedAccount !== undefined &&
+      !stripeConnectedAccountPattern.test(connectedAccount))
+  ) {
     throw new Error('Payment provider configuration is invalid');
   }
   const liveMode = apiKey.split('_')[1] === 'live';
@@ -129,6 +139,7 @@ export function createStripeProvider(
         signal: AbortSignal.timeout(30_000),
         headers: {
           Authorization: 'Bearer ' + apiKey,
+          ...(connectedAccount ? { 'Stripe-Account': connectedAccount } : {}),
           ...(form
             ? { 'Content-Type': 'application/x-www-form-urlencoded' }
             : {}),
