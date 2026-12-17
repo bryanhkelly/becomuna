@@ -26,7 +26,7 @@ Every payload kind, source and event is registered in `packages/sdk/src/notifica
 
 No table, constraint or index changes, so the logical model digest is unchanged.
 
-Known limitation: `establish_guardian_authority` accepts only `attendance`, `conference`, `custody`, `enrollment`, `gradebook`, `health`, `instruction`, `learning`, `purchase` and `support`. It cannot grant `academic_records` or `credentials`, which the family report card and credential reads require. Until identity ownership reconciles those keys, academic notifications reach learners but not guardians, matching what guardians can read today.
+Guardian scopes: migration `0057-report-cards-credentials` already lets `establish_guardian_authority` grant `academic_records` and `credentials`, and the API guardian scope schema accepts both, so guardians with those scopes receive academic notifications. The web app has no screen that establishes guardian authority (it only lists and revokes), so granting it currently needs the API.
 
 ## Registration, once 0097 is on main
 

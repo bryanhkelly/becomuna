@@ -25,7 +25,7 @@ WS-COMMUNICATIONS milestone 4, on `claude/friendly-galileo-xkw9wn` (PR [#245](ht
 ## Remaining work
 
 - Execute all three candidates on a disposable PostgreSQL 18 database through the canonical scenario runner, then register 0098 once 0097 is on main. Cases to cover: recipients, non-recipient denial, guardian revocation, replay, and absence correction.
-- `establish_guardian_authority` cannot grant the `academic_records` or `credentials` scope that family achievement reads and notifications require. Identity ownership needs to reconcile those keys.
+- Correction to an earlier statement in this session: `establish_guardian_authority` does accept `academic_records` and `credentials`. Migration `0057-report-cards-credentials` added them, and the API scope schema and contract include them. The earlier reading came from the superseded `0040` definition. The remaining gap is that no web screen establishes guardian authority; the web app only lists and revokes it.
 - Not yet built:
   - Grade and assignment feedback producers, which need the learner-facing grade release point identified.
   - Class announcements and school-family alerts, which wait on the product decision in the specification.
