@@ -4,7 +4,7 @@ Owner-directed coordination on main.
 
 ## Migration allocation
 
-Every candidate that was still waiting for a number now has one: ids `0102`–`0109` in [the primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md). The next free id is `0110`. Main's existing numbers stand: `0098` LiveKit, `0099` notification feed, and `0100` and `0101` registered. To find the waiting candidates, the definitions in every candidate SQL file were checked against the compiled `schema.sql`. Candidates that are already absorbed by earlier migrations need no id.
+Every candidate that was still waiting for a number now has one: ids `0105`–`0112` in [the primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md). The next free id is `0113`. Main's existing numbers stand: `0098` LiveKit and `0099` notification feed reserved, with `0100`–`0104` registered. To find the waiting candidates, the definitions in every candidate SQL file were checked against the compiled `schema.sql`. Candidates that are already absorbed by earlier migrations need no id.
 
 ## Brentwood pin
 
