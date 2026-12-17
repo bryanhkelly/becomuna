@@ -65,6 +65,29 @@ export function OrganizationEventPage() {
       );
     },
   );
+  const rooms = useSdkQuery(
+    `${scopeKey}:organization-event-rooms:${eventId ?? ''}:${query.data?.startsAt ?? ''}:${query.data?.endsAt ?? ''}`,
+    async (signal) => {
+      const current = query.data;
+      if (!eventId || !current) return [];
+      return unwrap(
+        await client.GET('/api/v1/organization-events/rooms', {
+          signal,
+          params: {
+            query: {
+              operationId: current.operationId,
+              startsAt: current.startsAt,
+              endsAt: current.endsAt,
+              eventId,
+            },
+          },
+        }),
+      ).items;
+    },
+  );
+  const currentRoom = rooms.data?.find(
+    (room) => room.spaceId === query.data?.spaceId,
+  );
   const publication = useSdkMutation<typeof query.data>();
   const cancellation = useSdkMutation<typeof query.data>();
   const event = query.data;
@@ -131,7 +154,11 @@ export function OrganizationEventPage() {
               },
               {
                 label: 'Room',
-                value: event.spaceId ? 'Reserved' : 'No room',
+                value: event.spaceId
+                  ? currentRoom
+                    ? `${currentRoom.name}, ${currentRoom.siteName}`
+                    : 'Reserved'
+                  : 'No room',
               },
             ],
           },
@@ -256,6 +283,59 @@ export function OrganizationEventPage() {
               />
             </Panel>
             <Panel
+              title="Room"
+              description="Rooms at sites serving this operation that are free for the event's current times."
+            >
+              {rooms.error instanceof Error ? (
+                <Notice tone="attention">{rooms.error.message}</Notice>
+              ) : null}
+              <OperationForm
+                draftKey={`${eventId}:room:${event.spaceId ?? ''}:${event.startsAt}:${event.endsAt}:${rooms.data?.length ?? 0}`}
+                fields={[
+                  {
+                    name: 'space',
+                    label: 'Room',
+                    type: 'select',
+                    initialValue: event.spaceId ?? '',
+                    options: [
+                      { value: '', label: 'No room' },
+                      ...(rooms.data ?? [])
+                        .filter(
+                          (room) =>
+                            (!event.siteId || room.siteId === event.siteId) &&
+                            (room.available || room.spaceId === event.spaceId),
+                        )
+                        .map((room) => ({
+                          value: room.spaceId,
+                          label: `${room.name}, ${room.siteName}${room.capacity ? ` (${room.capacity} people)` : ''}`,
+                        })),
+                    ],
+                  },
+                ]}
+                submitLabel="Save room"
+                successLabel="Room updated."
+                refresh={[query.refetch, rooms.refetch]}
+                onSubmit={async (values) => {
+                  const space = formText(values.space);
+                  return unwrap(
+                    await client.POST(
+                      '/api/v1/organization-events/{eventId}/reschedule',
+                      {
+                        params: { path: { eventId } },
+                        body: {
+                          expectedStart: event.startsAt,
+                          expectedEnd: event.endsAt,
+                          startsAt: event.startsAt,
+                          endsAt: event.endsAt,
+                          spaceId: space || null,
+                        },
+                      },
+                    ),
+                  );
+                }}
+              />
+            </Panel>
+            <Panel
               title="Reschedule"
               description="Times are in your local time. A reserved room moves with the event when it is free."
             >
@@ -279,7 +359,7 @@ export function OrganizationEventPage() {
                 ]}
                 submitLabel="Reschedule"
                 successLabel="Event rescheduled."
-                refresh={[query.refetch]}
+                refresh={[query.refetch, rooms.refetch]}
                 onSubmit={async (values) =>
                   unwrap(
                     await client.POST(

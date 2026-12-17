@@ -1671,6 +1671,41 @@ export function organizationEventRecord(row: repository.OrganizationEventRow) {
 
 export function createOrganizationEventService(database: Database) {
   return {
+    rooms(
+      credential: string,
+      query: {
+        operationId: string;
+        startsAt: string;
+        endsAt: string;
+        eventId?: string;
+      },
+    ) {
+      return withWorkspacePrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperationWorkspace(principal, query.operationId);
+          const rows = await repository.listOrganizationEventRooms(sql, {
+            operationId: query.operationId,
+            startsAt: query.startsAt,
+            endsAt: query.endsAt,
+            eventId: query.eventId ?? null,
+          });
+          return {
+            items: rows.rows.map((row) => ({
+              spaceId: row.space_id,
+              name: row.space_name,
+              kind: row.space_kind,
+              capacity: row.capacity,
+              siteId: row.site_id,
+              siteName: row.site_name,
+              available: row.available,
+            })),
+          };
+        },
+      );
+    },
     list(
       credential: string,
       query: { operationId: string; limit?: number; cursor?: string },

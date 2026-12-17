@@ -251,6 +251,30 @@ export function createWorkspaceService(database: Database) {
         },
       );
     },
+    searchPersonalCalendarInvitees(
+      credential: string,
+      query: { operationId: string; query: string },
+    ) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          requireOperationWorkspace(principal, query.operationId);
+          const rows = await repository.searchPersonalCalendarInvitees(
+            sql,
+            query,
+          );
+          return {
+            items: rows.rows.map((row) => ({
+              personId: row.person_id,
+              displayName: row.display_name,
+            })),
+          };
+        },
+      );
+    },
     changePersonalCalendarEvent(
       credential: string,
       eventId: string,

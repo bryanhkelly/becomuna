@@ -156,3 +156,57 @@ export function accountCalendarEntry(item: {
     ...(item.state === 'cancelled' ? { status: 'Cancelled' } : {}),
   };
 }
+
+/** Local date from a `YYYY-MM-DD` key; today when the key is malformed. */
+export function dateFromKey(key: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  return match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date();
+}
+
+/** The Sunday-first week containing a date: range, label and day headings. */
+export function personalCalendarWeek(date: Date, locale?: string) {
+  const start = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() - date.getDay(),
+  );
+  const end = new Date(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate() + 7,
+  );
+  const labelFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+  const shortFormat = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+  });
+  const range = new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const today = localDateKey(new Date());
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      start.getDate() + index,
+    );
+    const key = localDateKey(day);
+    return {
+      date: key,
+      label: labelFormat.format(day),
+      shortLabel: shortFormat.format(day),
+      ...(key === today ? { today: true } : {}),
+    };
+  });
+  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+  return {
+    startsAt: start.toISOString(),
+    endsAt: end.toISOString(),
+    label: `Week of ${range.format(start)} – ${range.format(last)}`,
+    days,
+  };
+}

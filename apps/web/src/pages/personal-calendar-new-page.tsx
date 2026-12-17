@@ -1,5 +1,7 @@
 import { Button, Notice, PageFrame, PageHeader } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
 import { formText, OperationForm } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { viewerTimeZone } from '../lib/format.js';
@@ -14,6 +16,7 @@ export function PersonalCalendarNewPage() {
   const navigate = useNavigate();
   const operationId = session?.workspace.operationId;
   const timezone = viewerTimeZone();
+  const [invitees, setInvitees] = useState<Invitee[]>([]);
 
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
@@ -37,47 +40,58 @@ export function PersonalCalendarNewPage() {
           operation you are working in.
         </Notice>
       ) : (
-        <OperationForm
-          fields={[
-            {
-              name: 'title',
-              label: 'Title',
-              required: true,
-            },
-            {
-              name: 'start',
-              label: 'Start (local time)',
-              type: 'datetime-local',
-              required: true,
-            },
-            {
-              name: 'end',
-              label: 'End (local time)',
-              type: 'datetime-local',
-              required: true,
-            },
-          ]}
-          submitLabel="Add appointment"
-          successLabel="Appointment added."
-          onSubmit={async (values) =>
-            unwrap(
-              await client.PUT('/api/v1/me/calendar/events/{eventId}', {
-                params: { path: { eventId: formText(values.idempotencyKey) } },
-                body: {
-                  operationId,
-                  title: formText(values.title),
-                  startsAt: localDateTimeInstant(values.start),
-                  endsAt: localDateTimeInstant(values.end),
-                  timezone,
-                  inviteePersonIds: [],
-                },
-              }),
-            )
-          }
-          onSuccess={(event) =>
-            void navigate(`/me/calendar/events/${encodeURIComponent(event.id)}`)
-          }
-        />
+        <section className="page-stack">
+          <InviteePicker
+            operationId={operationId}
+            value={invitees}
+            onChange={setInvitees}
+          />
+          <OperationForm
+            fields={[
+              {
+                name: 'title',
+                label: 'Title',
+                required: true,
+              },
+              {
+                name: 'start',
+                label: 'Start (local time)',
+                type: 'datetime-local',
+                required: true,
+              },
+              {
+                name: 'end',
+                label: 'End (local time)',
+                type: 'datetime-local',
+                required: true,
+              },
+            ]}
+            submitLabel="Add appointment"
+            successLabel="Appointment added."
+            onSubmit={async (values) =>
+              unwrap(
+                await client.PUT('/api/v1/me/calendar/events/{eventId}', {
+                  params: {
+                    path: { eventId: formText(values.idempotencyKey) },
+                  },
+                  body: {
+                    operationId,
+                    title: formText(values.title),
+                    startsAt: localDateTimeInstant(values.start),
+                    endsAt: localDateTimeInstant(values.end),
+                    timezone,
+                    inviteePersonIds: invitees.map((person) => person.personId),
+                  },
+                }),
+              )
+            }
+            onSuccess={(event) =>
+              void navigate(
+                `/me/calendar/events/${encodeURIComponent(event.id)}`,
+              )
+            }
+          />
+        </section>
       )}
     </PageFrame>
   );

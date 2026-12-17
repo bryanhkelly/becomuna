@@ -60,7 +60,9 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0107-website-template-trusted-install` (coordination reset, product-owner directed, December 17). It is registered in the manifest and verified on disposable databases, and it is **not applied to primary**. Primary application needs separate owner authorization.
 
-**Next manifest id:** `0108`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
+**Allocated:** `0108-calendar-lookups` (WS-CALENDAR, December 17). It adds the `organization_event_rooms` and `personal_calendar_invitee_search` functions only, is registered in the manifest and verified on disposable databases, and is **not applied to primary**. Primary application needs separate owner authorization.
+
+**Next manifest id:** `0109`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

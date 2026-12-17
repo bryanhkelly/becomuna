@@ -191,6 +191,17 @@ export function createPersonalCalendarEvent(
   );
 }
 
+export function searchPersonalCalendarInvitees(
+  sql: Sql,
+  input: { operationId: string; query: string },
+) {
+  return sql.query<{ person_id: string; display_name: string }>(
+    `SELECT person_id, display_name
+     FROM becomuna_auth.personal_calendar_invitee_search($1, $2, 10)`,
+    [input.operationId, input.query],
+  );
+}
+
 export function changePersonalCalendarEvent(
   sql: Sql,
   input: {

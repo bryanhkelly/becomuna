@@ -174,6 +174,58 @@ export function registerWorkspaceRoutes(
     409: errorSchema,
     422: errorSchema,
   } as const;
+  app.get(
+    '/api/v1/me/calendar/invitees',
+    {
+      schema: {
+        operationId: 'searchMyCalendarInvitees',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'People the actor may invite to a personal appointment in the operation, by name. Returns display names only, never the actor, and nothing for queries shorter than two characters.',
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'query'],
+          properties: {
+            operationId: uuidSchema,
+            query: { type: 'string', minLength: 2, maxLength: 100 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                maxItems: 25,
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['personId', 'displayName'],
+                  properties: {
+                    personId: uuidSchema,
+                    displayName: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.searchPersonalCalendarInvitees(
+        bearerCredential(request.headers.authorization),
+        request.query as { operationId: string; query: string },
+      ),
+  );
   app.post(
     '/api/v1/me/calendar/events/:eventId/change',
     {

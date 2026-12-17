@@ -2037,6 +2037,76 @@ export function registerOrganizationEventRoutes(
   );
 
   app.get(
+    '/api/v1/organization-events/rooms',
+    {
+      schema: {
+        operationId: 'listOrganizationEventRooms',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          "Active rooms at sites serving the operation for the whole interval, with availability. Excludes the given event's own reservation. Empty when the actor cannot plan events in the operation.",
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'startsAt', 'endsAt'],
+          properties: {
+            operationId: uuidSchema,
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+            eventId: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                maxItems: 200,
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'spaceId',
+                    'name',
+                    'kind',
+                    'capacity',
+                    'siteId',
+                    'siteName',
+                    'available',
+                  ],
+                  properties: {
+                    spaceId: uuidSchema,
+                    name: { type: 'string' },
+                    kind: { type: 'string' },
+                    capacity: { type: ['integer', 'null'] },
+                    siteId: uuidSchema,
+                    siteName: { type: 'string' },
+                    available: { type: 'boolean' },
+                  },
+                },
+              },
+            },
+          },
+          ...eventReadErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.rooms(
+        credential(request),
+        request.query as {
+          operationId: string;
+          startsAt: string;
+          endsAt: string;
+          eventId?: string;
+        },
+      ),
+  );
+
+  app.get(
     '/api/v1/organization-events/:eventId',
     {
       schema: {

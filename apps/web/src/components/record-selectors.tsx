@@ -33,7 +33,7 @@ function withSelected(
   return [selected, ...options];
 }
 
-function useDebounced(value: string, delay = 250) {
+export function useDebounced(value: string, delay = 250) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(value), delay);

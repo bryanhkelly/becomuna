@@ -1331,6 +1331,32 @@ export function cancelOrganizationEvent(
   );
 }
 
+export interface OrganizationEventRoomRow {
+  space_id: string;
+  space_name: string;
+  space_kind: string;
+  capacity: number | null;
+  site_id: string;
+  site_name: string;
+  available: boolean;
+}
+
+export function listOrganizationEventRooms(
+  sql: Sql,
+  input: {
+    operationId: string;
+    startsAt: string;
+    endsAt: string;
+    eventId: string | null;
+  },
+) {
+  return sql.query<OrganizationEventRoomRow>(
+    `SELECT space_id, space_name, space_kind, capacity, site_id, site_name, available
+     FROM becomuna_auth.organization_event_rooms($1,$2,$3,$4)`,
+    [input.operationId, input.startsAt, input.endsAt, input.eventId],
+  );
+}
+
 export function listOrganizationEvents(
   sql: Sql,
   operationId: string,

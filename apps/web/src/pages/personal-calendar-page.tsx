@@ -5,6 +5,8 @@ import {
   Button,
   MonthCalendar,
   PageFrame,
+  SegmentedControl,
+  WeekCalendar,
   PageHeader,
   Notice,
   Select,
@@ -26,10 +28,12 @@ import {
 } from '../lib/calendar-projections.js';
 import {
   accountCalendarEntry,
+  dateFromKey,
   localDateKey,
   monthCalendarGrid,
   orderPersonalCalendar,
   personalCalendarMonth,
+  personalCalendarWeek,
   type AccountCalendarSource,
 } from '../lib/personal-calendar.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -38,17 +42,19 @@ import { useSession } from '../lib/session.js';
 
 function PersonalCalendarAgenda() {
   const { client, session, scopeKey } = useScopedSdk();
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
+  const [view, setView] = useState<'month' | 'week'>('month');
   const [source, setSource] = useState<'all' | AccountCalendarSource>('all');
   const [selectedDate, setSelectedDate] = useState(() =>
     localDateKey(new Date()),
   );
   const navigate = useNavigate();
-  const grid = monthCalendarGrid(month.year, month.month);
-  const range = personalCalendarMonth(month.year, month.month);
+  const anchor = dateFromKey(selectedDate);
+  const grid = monthCalendarGrid(anchor.getFullYear(), anchor.getMonth());
+  const week = personalCalendarWeek(anchor);
+  const range =
+    view === 'week'
+      ? week
+      : personalCalendarMonth(anchor.getFullYear(), anchor.getMonth());
   const calendar = useSdkQuery(
     `${scopeKey}:universal-calendar:${range.startsAt}:${range.endsAt}`,
     async (signal) => {
@@ -80,34 +86,46 @@ function PersonalCalendarAgenda() {
     ),
   ).map(accountCalendarEntry);
 
-  function moveMonth(amount: number) {
-    setMonth((current) => {
-      const next = new Date(current.year, current.month + amount, 1);
-      setSelectedDate(localDateKey(next));
-      return { year: next.getFullYear(), month: next.getMonth() };
-    });
+  function move(amount: number) {
+    const next =
+      view === 'week'
+        ? new Date(
+            anchor.getFullYear(),
+            anchor.getMonth(),
+            anchor.getDate() + amount * 7,
+          )
+        : new Date(anchor.getFullYear(), anchor.getMonth() + amount, 1);
+    setSelectedDate(localDateKey(next));
   }
+  const unit = view === 'week' ? 'week' : 'month';
 
   return (
     <>
-      <Inline role="group" aria-label="Calendar month">
-        <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
-          Previous month
+      <SegmentedControl
+        label="Calendar view"
+        value={view}
+        options={[
+          { value: 'month', label: 'Month' },
+          { value: 'week', label: 'Week' },
+        ]}
+        onValueChange={(value) => {
+          if (value === 'month' || value === 'week') setView(value);
+        }}
+      />
+      <Inline role="group" aria-label={`Calendar ${unit}`}>
+        <Button type="button" variant="outline" onClick={() => move(-1)}>
+          Previous {unit}
         </Button>
         <strong>{range.label}</strong>
-        <Button type="button" variant="outline" onClick={() => moveMonth(1)}>
-          Next month
+        <Button type="button" variant="outline" onClick={() => move(1)}>
+          Next {unit}
         </Button>
         <Button
           type="button"
           variant="secondary"
-          onClick={() => {
-            const now = new Date();
-            setMonth({ year: now.getFullYear(), month: now.getMonth() });
-            setSelectedDate(localDateKey(now));
-          }}
+          onClick={() => setSelectedDate(localDateKey(new Date()))}
         >
-          This month
+          This {unit}
         </Button>
         <Button
           type="button"
@@ -123,7 +141,7 @@ function PersonalCalendarAgenda() {
           onClick={() => {
             const seen = new Set<string>();
             downloadCalendar(
-              `my-calendar-${range.startsAt.slice(0, 7)}.ics`,
+              `my-calendar-${view}-${localDateKey(new Date(range.startsAt))}.ics`,
               orderPersonalCalendar(calendar.data?.items ?? [])
                 .filter((item) => !seen.has(item.id) && seen.add(item.id))
                 .slice(0, 500)
@@ -131,7 +149,7 @@ function PersonalCalendarAgenda() {
             );
           }}
         >
-          Download month (.ics)
+          Download {unit} (.ics)
         </Button>
       </Inline>
       <Field label="Activity type">
@@ -155,19 +173,33 @@ function PersonalCalendarAgenda() {
           <option value="personal">Personal appointments</option>
         </Select>
       </Field>
-      <MonthCalendar
-        label={range.label}
-        weekdays={grid.weekdays}
-        cells={grid.cells}
-        entries={entries}
-        selectedDate={selectedDate}
-        onDateChange={setSelectedDate}
-        onEntryOpen={(entry) => {
-          if (entry.recordHref) void navigate(entry.recordHref);
-        }}
-        showSelectedAgenda
-        hideHeading
-      />
+      {view === 'week' ? (
+        <WeekCalendar
+          label={range.label}
+          days={week.days}
+          entries={entries}
+          selectedDate={selectedDate}
+          onDateChange={setSelectedDate}
+          onEntryOpen={(entry) => {
+            if (entry.recordHref) void navigate(entry.recordHref);
+          }}
+          presentation="time-grid"
+        />
+      ) : (
+        <MonthCalendar
+          label={range.label}
+          weekdays={grid.weekdays}
+          cells={grid.cells}
+          entries={entries}
+          selectedDate={selectedDate}
+          onDateChange={setSelectedDate}
+          onEntryOpen={(entry) => {
+            if (entry.recordHref) void navigate(entry.recordHref);
+          }}
+          showSelectedAgenda
+          hideHeading
+        />
+      )}
       <CollectionState
         query={calendar}
         itemCount={entries.length}
@@ -177,7 +209,11 @@ function PersonalCalendarAgenda() {
       >
         <AgendaList
           entries={entries}
-          days={grid.cells.filter((cell) => cell !== null)}
+          days={
+            view === 'week'
+              ? week.days
+              : grid.cells.filter((cell) => cell !== null)
+          }
           showDate
           headingLevel="h3"
           onEntryOpen={(entry) => {
