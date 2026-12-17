@@ -191,6 +191,9 @@ export function createCanonicalAiJobRegistry(): AiJobRegistry {
       inputSchema: instructionJobInput,
       requirements: {
         ...sharedRequirements,
+        // Lesson design carries authored items and block cautions.
+        maximumOutputTokens: 12_000,
+        minimumContextCharacters: 64_000,
         outputProfile: 'instruction-spec/v1',
       },
       lane: 'standard',
