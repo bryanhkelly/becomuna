@@ -81,7 +81,7 @@ Database → domain service → API → OpenAPI → SDK → UI → acceptance. A
 ## Open gaps (priority order)
 
 1. Browser regression: facilitator plan sync, pairing, activity release, unauthenticated presentation display, and learner connect/response are covered; supervision console and remaining UI rows are not.
-2. Run controls do not yet pre-check the facilitated-run precondition (checked-in primary); the server refuses and the console reports it.
+2. Run controls now pre-check the facilitated-run precondition (checked-in primary on the session's block) from the same shared supervision reads the room supervision panel uses; the server remains authoritative. Not yet browser-exercised.
 3. Authorized pickup (`authorizeLearnerCheckout`) with guardian/custody readback; site device registration.
 4. HTTP assertions for attendance verification/history readback, device pairing by code and media downloads.
 5. Teacher effectiveness, student experience and classroom intelligence enhancements per the execution brief, after the gaps above.

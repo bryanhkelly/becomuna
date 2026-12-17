@@ -7,7 +7,7 @@ export interface ClassroomRunControlsProps {
   retryOpen: boolean;
   retryFinish: boolean;
   openBlocked?: boolean;
-  openBlockedReason?: string;
+  openBlockedReason?: string | undefined;
   onOpen: () => void;
   onFinish: () => void;
 }

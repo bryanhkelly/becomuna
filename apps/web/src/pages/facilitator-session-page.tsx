@@ -47,7 +47,10 @@ import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel.js';
 import { ClassroomSessionPlanPanel } from '../components/classroom-session-plan-panel.js';
-import { ClassroomSupervisionPanel } from '../components/classroom-supervision-panel.js';
+import {
+  ClassroomSupervisionPanel,
+  useFacilitatedRunReadiness,
+} from '../components/classroom-supervision-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import {
   classRecordLink,
@@ -282,6 +285,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       ? [occurrenceId, activeRunId, pairingToken].join('.')
       : undefined;
   const joinQr = useClassroomJoinQr(joinCode);
+  const runReadiness = useFacilitatedRunReadiness(occurrenceId);
   const groupedPairingToken = pairingToken?.match(/.{1,4}/g)?.join(' ');
   const pairingOffer: PairingOffer =
     joinCode && groupedPairingToken
@@ -792,8 +796,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               pending={pending}
               retryOpen={Boolean(openAttempt)}
               retryFinish={Boolean(finishAttempt)}
-              openBlocked={planEditingEnabled && !planReady}
-              openBlockedReason="Sync the session activity plan before opening the live run."
+              openBlocked={
+                (planEditingEnabled && !planReady) || !runReadiness.ready
+              }
+              openBlockedReason={
+                planEditingEnabled && !planReady
+                  ? 'Sync the session activity plan before opening the live run.'
+                  : runReadiness.reason
+              }
               onOpen={() => void openSession()}
               onFinish={() => void finishSession()}
             />
