@@ -97,6 +97,8 @@ import {
   PersonalCalendarPage,
   PersonalCalendarEventPage,
   PersonalCalendarNewPage,
+  OrganizationEventsPage,
+  OrganizationEventPage,
   ProfessionalProfilePage,
   AccountSettingsPage,
 } from './route-pages.js';
@@ -412,6 +414,8 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <Navigate to="/teaching/gradebook" replace />,
   },
   { path: '/calendar', element: <CalendarPage /> },
+  { path: '/events', element: <OrganizationEventsPage /> },
+  { path: '/events/:eventId', element: <OrganizationEventPage /> },
   { path: '/calendar/:source/:eventId', element: <CalendarEventPage /> },
   { path: '/messages', element: <InternalMessagesPage /> },
   { path: '/notifications', element: <NotificationsPage /> },

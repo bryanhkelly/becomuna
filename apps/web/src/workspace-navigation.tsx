@@ -133,6 +133,20 @@ export function buildWorkspaceNavigation(
               },
             ]
           : []),
+        ...((session.workspace.capabilities.includes('manage_organization') ||
+          session.workspace.capabilities.includes('write_event')) &&
+        session.workspace.operationId
+          ? [
+              {
+                id: 'organization-events',
+                label: 'Events',
+                icon: <ProductIcon name="calendar" />,
+                href: '/events',
+                current:
+                  pathname === '/events' || pathname.startsWith('/events/'),
+              },
+            ]
+          : []),
         ...(canUseCalendar
           ? [
               {

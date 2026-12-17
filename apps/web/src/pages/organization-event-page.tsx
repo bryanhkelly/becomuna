@@ -1,0 +1,310 @@
+import {
+  ActionDialog,
+  Button,
+  EventProfilePage,
+  Notice,
+  Panel,
+} from '@becomuna/brentwood';
+import { decodeUuidPathParam } from '@becomuna/sdk';
+import { useState } from 'react';
+import { Link as RouterLink, useParams } from 'react-router-dom';
+import { formText, OperationForm } from '../components/operation-form.js';
+import { unwrap } from '../lib/api.js';
+import { formatDateTime } from '../lib/format.js';
+import {
+  eventPurposeLabel,
+  eventStatus,
+  eventVisibilities,
+  eventVisibilityLabel,
+} from '../lib/organization-events.js';
+import {
+  localDateTimeInput,
+  localDateTimeInstant,
+} from '../lib/personal-calendar.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+
+type Visibility = 'public' | 'members' | 'invited';
+
+export function OrganizationEventPage() {
+  const { eventId: eventParam } = useParams();
+  const eventId = eventParam ? decodeUuidPathParam(eventParam) : null;
+  const { client, scopeKey } = useScopedSdk();
+  const [tab, setTab] = useState('overview');
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const query = useSdkQuery(
+    `${scopeKey}:organization-event:${eventId ?? 'invalid'}`,
+    async (signal) => {
+      if (!eventId) throw new Error('Event unavailable.');
+      return unwrap(
+        await client.GET('/api/v1/organization-events/{eventId}', {
+          signal,
+          params: { path: { eventId } },
+        }),
+      );
+    },
+  );
+  const publication = useSdkMutation<typeof query.data>();
+  const cancellation = useSdkMutation<typeof query.data>();
+  const event = query.data;
+  const open =
+    event?.state === 'scheduled' && Date.parse(event.endsAt) > Date.now();
+  const start = event ? new Date(event.startsAt) : undefined;
+
+  const state = query.loading
+    ? ({ kind: 'loading' } as const)
+    : query.error instanceof Error || !event
+      ? ({
+          kind: 'error',
+          message:
+            query.error instanceof Error
+              ? query.error.message
+              : 'Event unavailable.',
+        } as const)
+      : ({
+          kind: 'ready',
+          record: {
+            name: event.title,
+            subtitle: eventPurposeLabel(event.purpose),
+            ...(start
+              ? {
+                  date: {
+                    month: new Intl.DateTimeFormat(undefined, {
+                      month: 'short',
+                      timeZone: event.timezone,
+                    }).format(start),
+                    day: new Intl.DateTimeFormat(undefined, {
+                      day: 'numeric',
+                      timeZone: event.timezone,
+                    }).format(start),
+                  },
+                }
+              : {}),
+            status: eventStatus(event),
+            ...(event.description ? { description: event.description } : {}),
+            facts: [
+              {
+                label: 'Starts',
+                value: formatDateTime(event.startsAt, {
+                  timeZone: event.timezone,
+                  dateStyle: 'full',
+                }),
+              },
+              {
+                label: 'Ends',
+                value: formatDateTime(event.endsAt, {
+                  timeZone: event.timezone,
+                  dateStyle: 'full',
+                }),
+              },
+              { label: 'Time zone', value: event.timezone },
+              {
+                label: 'Who can see it',
+                value: eventVisibilityLabel(event.visibility),
+              },
+              {
+                label: 'Room',
+                value: event.spaceId ? 'Reserved' : 'No room',
+              },
+            ],
+          },
+        } as const);
+
+  const actions = (
+    <>
+      <Button asChild variant="outline">
+        <RouterLink to="/events">All events</RouterLink>
+      </Button>
+      {event && open && event.publicationState === 'draft' ? (
+        <Button
+          type="button"
+          disabled={publication.pending}
+          onClick={() => {
+            if (!eventId) return;
+            void publication.execute(
+              async () =>
+                unwrap(
+                  await client.POST(
+                    '/api/v1/organization-events/{eventId}/publication',
+                    {
+                      params: { path: { eventId } },
+                      body: { expectedRevision: event.revision },
+                    },
+                  ),
+                ),
+              {
+                intent: `${eventId}:publish:${event.revision}`,
+                refresh: [query.refetch],
+              },
+            );
+          }}
+        >
+          Publish
+        </Button>
+      ) : null}
+      {event && open ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setConfirmCancel(true)}
+        >
+          Cancel event
+        </Button>
+      ) : null}
+    </>
+  );
+
+  const overviewContent =
+    event && eventId ? (
+      <>
+        {publication.error instanceof Error ? (
+          <Notice tone="attention">{publication.error.message}</Notice>
+        ) : null}
+        {open ? (
+          <>
+            <Panel
+              title="Edit details"
+              description="Changes apply to the current version of the event."
+            >
+              <OperationForm
+                draftKey={`${eventId}:details:${event.revision}`}
+                fields={[
+                  {
+                    name: 'title',
+                    label: 'Title',
+                    required: true,
+                    initialValue: event.title,
+                  },
+                  {
+                    name: 'visibility',
+                    label: 'Who can see it',
+                    type: 'select',
+                    required: true,
+                    initialValue: event.visibility,
+                    options: eventVisibilities.map(([value, label]) => ({
+                      value,
+                      label,
+                    })),
+                  },
+                  {
+                    name: 'description',
+                    label: 'Description',
+                    type: 'textarea',
+                    initialValue: event.description ?? '',
+                  },
+                ]}
+                submitLabel="Save details"
+                successLabel="Event updated."
+                refresh={[query.refetch]}
+                onSubmit={async (values) => {
+                  const description = formText(values.description).trim();
+                  return unwrap(
+                    await client.POST(
+                      '/api/v1/organization-events/{eventId}/revision',
+                      {
+                        params: { path: { eventId } },
+                        body: {
+                          expectedRevision: event.revision,
+                          title: formText(values.title),
+                          description: description || null,
+                          visibility: formText(values.visibility) as Visibility,
+                        },
+                      },
+                    ),
+                  );
+                }}
+              />
+            </Panel>
+            <Panel
+              title="Reschedule"
+              description="Times are in your local time. A reserved room moves with the event when it is free."
+            >
+              <OperationForm
+                draftKey={`${eventId}:times:${event.startsAt}:${event.endsAt}`}
+                fields={[
+                  {
+                    name: 'start',
+                    label: 'Start (local time)',
+                    type: 'datetime-local',
+                    required: true,
+                    initialValue: localDateTimeInput(event.startsAt),
+                  },
+                  {
+                    name: 'end',
+                    label: 'End (local time)',
+                    type: 'datetime-local',
+                    required: true,
+                    initialValue: localDateTimeInput(event.endsAt),
+                  },
+                ]}
+                submitLabel="Reschedule"
+                successLabel="Event rescheduled."
+                refresh={[query.refetch]}
+                onSubmit={async (values) =>
+                  unwrap(
+                    await client.POST(
+                      '/api/v1/organization-events/{eventId}/reschedule',
+                      {
+                        params: { path: { eventId } },
+                        body: {
+                          expectedStart: event.startsAt,
+                          expectedEnd: event.endsAt,
+                          startsAt: localDateTimeInstant(values.start),
+                          endsAt: localDateTimeInstant(values.end),
+                          spaceId: event.spaceId ?? null,
+                        },
+                      },
+                    ),
+                  )
+                }
+              />
+            </Panel>
+          </>
+        ) : null}
+        <ActionDialog
+          open={confirmCancel}
+          title="Cancel this event?"
+          description="The event leaves every calendar and any reserved room is released."
+          confirmLabel="Cancel event"
+          destructive
+          pending={cancellation.pending}
+          onConfirm={() => {
+            void cancellation.execute(
+              async () =>
+                unwrap(
+                  await client.POST(
+                    '/api/v1/organization-events/{eventId}/cancellation',
+                    {
+                      params: { path: { eventId } },
+                      body: { expectedRevision: event.revision },
+                    },
+                  ),
+                ),
+              {
+                intent: `${eventId}:cancel:${event.revision}`,
+                refresh: [query.refetch],
+                onAccepted: () => setConfirmCancel(false),
+              },
+            );
+          }}
+          onClose={() => setConfirmCancel(false)}
+        >
+          {cancellation.error instanceof Error ? (
+            <Notice tone="danger">{cancellation.error.message}</Notice>
+          ) : null}
+        </ActionDialog>
+      </>
+    ) : undefined;
+
+  return (
+    <EventProfilePage
+      state={state}
+      selectedTab={tab}
+      onTabChange={setTab}
+      actions={actions}
+      overviewContent={overviewContent}
+      onRetry={() => void query.refetch()}
+    />
+  );
+}
