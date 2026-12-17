@@ -55,7 +55,7 @@ SELECT becomuna_auth.attach_event_virtual_meeting(
   'f3200000-0000-4000-8000-000000000018','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021',
   'f3200000-0000-4000-8000-000000000079','f3200000-0000-4000-8000-000000000078');
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000005',true);
-DO $
+DO $$
 BEGIN
   IF (SELECT count(*) FROM becomuna_auth.authorize_class_session_meeting_launch(
     'f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000060',
@@ -71,7 +71,7 @@ BEGIN
     RAISE EXCEPTION 'authorized external link accepted as native room';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-END $;
+END $$;
 RESET ROLE;
 UPDATE public.event_virtual_meetings SET detached_at=clock_timestamp()
   WHERE id='f3200000-0000-4000-8000-000000000079';

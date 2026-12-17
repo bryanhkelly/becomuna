@@ -251,7 +251,7 @@ BEGIN
      OR (SELECT count(*) FROM audit_events WHERE object_id='f3200000-0000-4000-8000-000000000020' AND action='resource.registered' AND auth_session_id='f3200000-0000-4000-8000-000000000032')<>1 THEN
     RAISE EXCEPTION 'persisted resource, meeting, association or replay evidence mismatch';
   END IF;
-END $;
+END $$;
 -- Unallocated native media rehearsal executes only after installed assertions.
 \ir ../candidates/native-meeting-join-scenario.sql
 ROLLBACK;
