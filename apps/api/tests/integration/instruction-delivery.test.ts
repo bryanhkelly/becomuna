@@ -2215,6 +2215,60 @@ void test(
       assert.equal(departedRow?.onSite, false);
       assert.equal(departedRow?.presenceId, null);
 
+      // Adults may leave voluntarily: a minor still in the room keeps the
+      // primary on duty, while an adult does not. The eighteenth birthday is
+      // evaluated on the session calendar's local date.
+      const returnId = 'f4000000-0000-4000-8000-000000000010';
+      const returned = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/presence/check-in',
+        {
+          params: { path: { blockId } },
+          body: { enrollmentId: IDS.enrollment, presenceId: returnId },
+        },
+      );
+      assert.equal(
+        returned.response.status,
+        200,
+        JSON.stringify(returned.error),
+      );
+      const setBirthDate = (yearsAgo: number, extraDays: number) =>
+        psql(
+          DATABASE,
+          `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
+           SELECT gen_random_uuid(),'${IDS.learner}','${IDS.operation}','Learner',
+             ((now() AT TIME ZONE cal.timezone)::date-interval '${yearsAgo} years'+interval '${extraDays} days')::date
+           FROM calendars cal WHERE cal.id='${IDS.calendar}'
+           ON CONFLICT (person_id,operation_id) DO UPDATE SET birth_date=EXCLUDED.birth_date`,
+        );
+      const leaveDuty = (suffix: string) =>
+        client.POST('/api/v1/supervision-assignments/{supervisionStaffId}/duty', {
+          params: { path: { supervisionStaffId: primaryId } },
+          body: {
+            eventId: `f4000000-0000-4000-8000-0000000000${suffix}`,
+            requestId: `f4000000-0000-4000-8000-0000000001${suffix}`,
+            action: 'check_out',
+          },
+        });
+      setBirthDate(18, 1);
+      const minorPresent = await leaveDuty('11');
+      assert.equal(minorPresent.response.status, 422);
+      setBirthDate(18, 0);
+      const adultPresent = await leaveDuty('12');
+      assert.equal(
+        adultPresent.response.status,
+        200,
+        JSON.stringify(adultPresent.error),
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT (SELECT departed_at IS NULL FROM physical_presence WHERE id='${returnId}')
+             || '|' || (SELECT released_at IS NOT NULL FROM supervision_staff WHERE id='${primaryId}')
+             || '|' || (SELECT count(*) FROM pickup_events WHERE presence_id='${returnId}')`,
+        ).trim(),
+        'true|true|0',
+      );
+
       await signIn('outsider');
       const denied = await client.POST(
         '/api/v1/supervision-blocks/{blockId}/presence/check-out',

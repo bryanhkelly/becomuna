@@ -17,6 +17,8 @@ Classroom Connect is a production-quality, integrated classroom management, inst
 
 Owner clarification, 2026-12-16: support 18+, under 18 and all ages as explicit Class designations. Preserve adult voluntary departure, including facilitated delivery and staffed rooms. The current API derives `supervisionRequired` from delivery mode, so full separation is not yet implemented.
 
+- Adult voluntary departure (migration `0097-classroom-adult-departure`, proposed allocation; see the [development log](../log/2026-12/2026-12-17-classroom-connect-adult-departure.md)): an open presence for a learner whose operation-scoped birth date makes them 18 on the session's local date no longer blocks the primary's duty check-out or run closure; closure records their departure. Minors, unknown birth dates and unresolvable session time zones still block. Verified by a rollback-only database scenario and HTTP assertions; allocation against the LiveKit `0097` reservation and primary application need owner decision.
+
 - Candidate: `packages/database/schema/candidates/class-age-policy.sql` defines proposed Class fields and a deterministic eligibility/departure evaluator; its companion scenario covers boundary dates, unknown age, all three designations and in-person versus remote safeguarding. Candidate only; no migration number, production schema, route or UI change.
 - Next: reconcile candidate with the logical model, coordinate migration allocation, implement canonical authorized defaults and Class settings mutation, enforce eligibility on every enrollment path and resolve policy for pickup/presence/run closure. Generate API and SDK from routes and wire Brentwood controls. Do not activate age-restricted or pickup workflows without end-to-end proof.
 - Verify age-specific and mixed-age lifecycle scenarios and no guardian/staff release for adults. Do not treat the candidate as operational acceptance.
@@ -86,4 +88,4 @@ Database → domain service → API → OpenAPI → SDK → UI → acceptance. A
 
 ## Integration status
 
-Slice 1 (2026-12-16) recovers the unmerged, conflicted work of PR #175 as migration 0092 with a corrected roster eligibility rule; see the development log. Slice 2 adds migration 0093 supervision reads and the facilitator-console room supervision panel, closing the gap that made facilitated runs impossible to open through the application. Primary database remains without 0092–0093 until owner authorization.
+Slice 1 (2026-12-16) recovers the unmerged, conflicted work of PR #175 as migration 0092 with a corrected roster eligibility rule; see the development log. Slice 2 adds migration 0093 supervision reads and the facilitator-console room supervision panel, closing the gap that made facilitated runs impossible to open through the application. Primary database remains without 0092–0093 until owner authorization. On December 17, migration 0097 (proposed) lets adults leave without blocking duty check-out or run closure.
