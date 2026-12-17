@@ -3,6 +3,7 @@ import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
+  Notice,
   PageFrame,
   PageHeader,
   QueryState,
@@ -26,6 +27,13 @@ import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { calendarSources } from '../lib/calendar-sources.js';
+import {
+  workspaceCalendarOmission,
+  workspaceCalendarSourceLabel,
+  workspaceCalendarSummary,
+  workspaceCalendarTitle,
+} from '../lib/calendar-projections.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 export { calendarSources } from '../lib/calendar-sources.js';
@@ -58,17 +66,21 @@ function usePersonalCalendar() {
   );
   return {
     calendar,
+    sources,
     available: Boolean(context.organizationId && sources.length),
   };
 }
 
 export function CalendarPage() {
-  const { calendar, available } = usePersonalCalendar();
+  const { calendar, sources, available } = usePersonalCalendar();
+  const { session } = useSession();
   const [filter, setFilter] = useState<'upcoming' | 'all'>('upcoming');
   const [source, setSource] = useState<PersonalCalendarSource | 'all'>('all');
+  const selected =
+    source === 'all' || sources.includes(source) ? source : 'all';
   const events = (calendar.data?.items ?? []).filter(
     (event) =>
-      (source === 'all' || event.source === source) &&
+      (selected === 'all' || event.source === selected) &&
       (filter === 'all' || Date.parse(event.endsAt) >= Date.now()),
   );
 
@@ -76,8 +88,8 @@ export function CalendarPage() {
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
         eyebrow="Workspace"
-        title="Calendar"
-        subtitle="Your authorized learning, teaching, conference and room schedules in local time."
+        title={workspaceCalendarTitle}
+        subtitle={workspaceCalendarSummary}
         actions={
           <Button
             type="button"
@@ -106,28 +118,31 @@ export function CalendarPage() {
               if (value === 'upcoming' || value === 'all') setFilter(value);
             }}
           />
+          {isPersonalContext(session) ? (
+            <Notice tone="info">
+              {workspaceCalendarOmission}{' '}
+              <Link to="/me/calendar">Open My Calendar</Link>
+            </Notice>
+          ) : null}
           <Field label="Event type">
             <Select
-              value={source}
+              value={selected}
               onChange={(event) => {
                 const next = event.target.value;
                 if (
                   next === 'all' ||
-                  next === 'learning' ||
-                  next === 'teaching' ||
-                  next === 'conference' ||
-                  next === 'supervision' ||
-                  next === 'facilitation'
-                )
-                  setSource(next);
+                  sources.includes(next as PersonalCalendarSource)
+                ) {
+                  setSource(next as PersonalCalendarSource | 'all');
+                }
               }}
             >
               <option value="all">All types</option>
-              <option value="learning">Learning</option>
-              <option value="teaching">Teaching</option>
-              <option value="conference">Conferences</option>
-              <option value="supervision">Supervision</option>
-              <option value="facilitation">Facilitation</option>
+              {sources.map((item) => (
+                <option key={item} value={item}>
+                  {workspaceCalendarSourceLabel(item)}
+                </option>
+              ))}
             </Select>
           </Field>
           <CalendarAgenda
@@ -137,12 +152,12 @@ export function CalendarPage() {
               title: event.title,
               titleHref: calendarEventPath(event),
               state: event.state.replaceAll('_', ' '),
-              source: event.source,
+              source: workspaceCalendarSourceLabel(event.source),
               startsAt: event.startsAt,
               endsAt: event.endsAt,
               destination: calendarEventDestination(event),
             }))}
-            loadingLabel="Loading your authorized calendar."
+            loadingLabel="Loading the workspace calendar."
             incompleteLabel="This calendar read is incomplete. Additional events may exist."
             emptyLabel="No events in this range"
           />
@@ -160,11 +175,11 @@ export function CalendarEventPage() {
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <PageHeader
-        eyebrow="Calendar"
+        eyebrow={workspaceCalendarTitle}
         title="Event details"
         actions={
           <Button asChild variant="outline">
-            <Link to="/calendar">Back to Calendar</Link>
+            <Link to="/calendar">Back to workspace calendar</Link>
           </Button>
         }
       />
@@ -173,7 +188,7 @@ export function CalendarEventPage() {
       ) : (
         <QueryState
           loading={
-            calendar.loading ? 'Loading your authorized event.' : undefined
+            calendar.loading ? 'Loading this workspace event.' : undefined
           }
           error={
             calendar.error instanceof Error ? calendar.error.message : undefined
@@ -186,7 +201,7 @@ export function CalendarEventPage() {
               description={
                 calendar.data?.complete === false
                   ? 'The calendar read was incomplete. Refresh before concluding this event is absent.'
-                  : 'No matching event was returned for the current account and workspace.'
+                  : 'No matching event was returned for this workspace calendar.'
               }
             />
           }
@@ -196,7 +211,10 @@ export function CalendarEventPage() {
               <h2>{event.title}</h2>
               <RecordFacts
                 items={[
-                  { label: 'Type', value: event.source },
+                  {
+                    label: 'Type',
+                    value: workspaceCalendarSourceLabel(event.source),
+                  },
                   { label: 'Status', value: event.state.replaceAll('_', ' ') },
                   {
                     label: 'Starts',

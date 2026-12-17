@@ -128,7 +128,7 @@ export function buildWorkspaceNavigation(
           ? [
               {
                 id: 'calendar',
-                label: 'Calendar',
+                label: 'Workspace calendar',
                 icon: <ProductIcon name="calendar" />,
                 href: '/calendar',
                 current:

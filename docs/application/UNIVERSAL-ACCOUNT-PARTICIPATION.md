@@ -101,8 +101,10 @@ The self-only `GET /api/v1/me/calendar` endpoint accepts a positive range of
 up to 93 days and paginates by canonical event UUID. My Calendar requests the
 selected month and sorts the collected pages by start time. It reports
 incomplete reads rather than claiming all records are present. The workspace
-calendar remains a separate read of learning, teaching, conferences,
-supervision, and facilitation.
+calendar is a separate read of learning, teaching, conferences, supervision,
+and facilitation for the selected workspace. Its screen is titled Workspace
+calendar. It does not include personal appointments or community events, and
+My Calendar does not include conferences, supervision, or facilitation.
 
 Migration 0073 includes a personal appointment when the actor is a participant
 on an owner calendar. Its source is `personal`. My Calendar labels that source
