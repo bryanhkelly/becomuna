@@ -11,7 +11,13 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { calendarSources } from '../lib/calendar-sources.js';
+import {
+  accountCalendarOmission,
+  accountCalendarSummary,
+} from '../lib/calendar-projections.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
   accountCalendarDestination,
@@ -141,7 +147,7 @@ function PersonalCalendarAgenda() {
             destination,
           };
         })}
-        loadingLabel="Loading your calendar."
+        loadingLabel="Loading your account calendar."
         incompleteLabel="This calendar range is incomplete. Additional activities may exist."
         emptyLabel="No scheduled activities in this range"
       />
@@ -151,18 +157,30 @@ function PersonalCalendarAgenda() {
 
 export function PersonalCalendarPage() {
   const { session } = useSession();
+  const workspaceCalendar =
+    Boolean(session?.workspace.organizationId) &&
+    calendarSources(
+      session?.workspace.capabilities ?? [],
+      session?.workspace.roles ?? [],
+    ).length > 0;
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
         eyebrow="Personal account"
         title="My Calendar"
-        subtitle="Your authorized Class sessions, registered community events, and personal appointments, shown in local time."
+        subtitle={accountCalendarSummary}
       />
+      {workspaceCalendar ? (
+        <Notice tone="info">
+          {accountCalendarOmission}{' '}
+          <Link to="/calendar">Open the workspace calendar</Link>
+        </Notice>
+      ) : null}
       {isPersonalContext(session) ? (
         <PersonalCalendarAgenda />
       ) : (
         <Notice tone="info">
-          Switch to your own account context to see your calendar.
+          Switch to your own account context to see My Calendar.
         </Notice>
       )}
     </PageFrame>
