@@ -938,6 +938,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0094-organization-settings and recorded its artifact checksum",
       "skippedMessage": "skipped 0094-organization-settings; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0095-calendar-event-child",
+      "sql": "0095-calendar-event-child.sql",
+      "modelSha256": "210c6f8ade4d72f99906f399d4f126e996273e9981b2c0827c277e0a39df7a10",
+      "schemaSha256": "60c1159856ced0cec6c6700cd60ee456d385aacd111e7d74c9295eb743f4069e",
+      "artifact": "../forward/0095-calendar-event-child.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0095-calendar-event-child and recorded its artifact checksum",
+      "skippedMessage": "skipped 0095-calendar-event-child; recorded checksum matches the forward artifact"
     }
   ]
 }

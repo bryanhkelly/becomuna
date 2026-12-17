@@ -5713,7 +5713,8 @@
       "constraints": [
         "actual_end > actual_start when both non-null.",
         "state in scheduled, in_progress, completed, cancelled.",
-        "A self-paced class has no session. Participation there is a course attempt under the class enrollment."
+        "A self-paced class has no session. Participation there is a course attempt under the class enrollment.",
+        "A calendar event has one class session."
       ],
       "index_candidates": [
         "class_id",
@@ -5751,6 +5752,9 @@
         [
           "id",
           "delivery_mode"
+        ],
+        [
+          "event_id"
         ]
       ]
     },
@@ -13968,10 +13972,17 @@
           "nullable": false
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "A calendar event has one interest event."
+      ],
       "index_candidates": [
         "deployment_id",
         "event_id"
+      ],
+      "unique": [
+        [
+          "event_id"
+        ]
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
