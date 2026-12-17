@@ -15,7 +15,7 @@ Classroom Connect is a production-quality, integrated classroom management, inst
 
 ## Traceability
 
-Database → domain service → API → OpenAPI → SDK → UI → acceptance. All operations below are registered Fastify routes in the instruction (or resources, for meeting launch) module, emitted into the generated OpenAPI and SDK. "HTTP acceptance" means a disposable-database integration test calls the path. No Classroom Connect route is yet exercised by `scripts/web-browser-regression.mjs`; browser acceptance is an open gap for every row.
+Database → domain service → API → OpenAPI → SDK → UI → acceptance. All operations below are registered Fastify routes in the instruction (or resources, for meeting launch) module, emitted into the generated OpenAPI and SDK. "HTTP acceptance" means a disposable-database integration test calls the path. `scripts/web-browser-regression.mjs` now covers facilitator pairing and learner personal-device Classroom Connect on the production build (`classroom_connect_browser.sql`); remaining rows are not yet browser-exercised.
 
 | Operation                                  | Method and path                                                                 | UI consumer                                                                                                                          | HTTP acceptance | Disposition                         |
 | ------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------- | ----------------------------------- |
@@ -70,7 +70,7 @@ Database → domain service → API → OpenAPI → SDK → UI → acceptance. A
 
 ## Open gaps (priority order)
 
-1. Browser regression: none of the facilitator, learner or supervision routes is covered.
+1. Browser regression: facilitator plan sync, pairing, activity release, unauthenticated presentation display, and learner connect/response are covered; supervision console and remaining UI rows are not.
 2. Run controls do not yet pre-check the facilitated-run precondition (checked-in primary); the server refuses and the console reports it.
 3. Authorized pickup (`authorizeLearnerCheckout`) with guardian/custody readback; site device registration.
 4. HTTP assertions for attendance verification/history readback, device pairing by code and media downloads.
