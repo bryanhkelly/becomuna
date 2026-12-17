@@ -138,6 +138,18 @@ export function translateDatabaseError(error: unknown): ApiError {
     );
   }
 
+  // Restricted functions reject caller-supplied values they cannot accept
+  // (an unreadable cursor, an unsupported option) with invalid_parameter_value.
+  // That is the caller's request, not a server fault; the database message
+  // stays private.
+  if (code === '22023') {
+    return new ApiError(
+      400,
+      'invalid_request',
+      'The request contains a value that is not valid.',
+    );
+  }
+
   if (code === '25006') {
     return new ApiError(500, 'internal_error', 'An unexpected error occurred.');
   }

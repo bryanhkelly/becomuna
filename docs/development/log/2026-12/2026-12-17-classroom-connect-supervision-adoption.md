@@ -27,7 +27,7 @@ The browser regression was not run.
 
 ## Remaining work
 
-- A roster read contract that resolves departure (the adult rule from `0113`) and verified pickup (authorized collectors plus `instruction_checkout_presence`). Room check-out currently records departure for any learner.
+- A roster read contract that resolves departure (the adult rule from `0103`) and verified pickup (authorized collectors plus `instruction_checkout_presence`). Room check-out currently records departure for any learner.
 - The device registry read for `InstructionDeviceTable`.
 - A CI-built Brentwood candidate. Brentwood's size and visual gates block one.
 

@@ -152,98 +152,199 @@ interface ScopeRecords {
   site: ComboboxOption[];
   class: ComboboxOption[];
   deployment: ComboboxOption[];
+  /** Kinds whose read failed (for example, not authorized here). */
+  failed: RecordKind[];
+  /** Kinds whose read stopped before the last page or detail. */
+  incomplete: RecordKind[];
 }
 
-export type RecordKind = keyof ScopeRecords;
+export type RecordKind =
+  'organization' | 'operation' | 'site' | 'class' | 'deployment';
 
-/** Authorized organization, operation, site and class choices, read once per scope. */
-export function useScopeRecords(organizationId: string, enabled = true) {
+const allRecordKinds: readonly RecordKind[] = [
+  'organization',
+  'operation',
+  'site',
+  'class',
+  'deployment',
+];
+/** Pages read per list; the selector says when a list is longer than this. */
+const scopePageLimit = 10;
+/** Program offering details read for their classes, a few at a time. */
+const classDetailLimit = 60;
+const classDetailConcurrency = 6;
+
+async function settle<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError')
+      throw error;
+    return undefined;
+  }
+}
+
+/**
+ * Authorized organization, operation, site, program offering and class
+ * choices, read once per scope. Each list is read on its own, so a list the
+ * person may not read leaves the others usable; only the requested kinds are
+ * read, and class choices read a bounded number of offering details.
+ */
+export function useScopeRecords(
+  organizationId: string,
+  enabled = true,
+  kinds: readonly RecordKind[] = allRecordKinds,
+) {
   const { client, context } = useApiContext();
   const { scopeKey } = useSession();
+  const wanted = new Set<RecordKind>(kinds);
   return useSdkQuery<ScopeRecords | null>(
-    `${scopeKey}:scope-records:${organizationId}:${enabled}`,
+    `${scopeKey}:scope-records:${organizationId}:${enabled}:${[...wanted].sort().join(',')}`,
     async (signal) => {
       if (!enabled || !organizationId) return null;
       const headers = {
         ...apiHeaders(context),
         'x-becomuna-organization': organizationId,
       };
+      const failed: RecordKind[] = [];
+      const incomplete: RecordKind[] = [];
+      const needsDeployments = wanted.has('deployment') || wanted.has('class');
       const [organizations, operations, sites, deployments] = await Promise.all(
         [
-          iterateCollection(
-            async (cursor) =>
-              unwrap(
-                await client.GET('/api/v1/organizations', {
-                  signal,
-                  headers,
-                  params: {
-                    query: { limit: 99, ...(cursor ? { cursor } : {}) },
-                  },
-                }),
-              ),
-            { maxPages: 3, signal },
-          ),
-          iterateCollection(
-            async (cursor) =>
-              unwrap(
-                await client.GET(
-                  '/api/v1/organizations/{organizationId}/operations',
-                  {
-                    signal,
-                    headers,
-                    params: {
-                      path: { organizationId },
-                      query: { limit: 99, ...(cursor ? { cursor } : {}) },
-                    },
-                  },
+          wanted.has('organization')
+            ? settle(() =>
+                iterateCollection(
+                  async (cursor) =>
+                    unwrap(
+                      await client.GET('/api/v1/organizations', {
+                        signal,
+                        headers,
+                        params: {
+                          query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                        },
+                      }),
+                    ),
+                  { maxPages: scopePageLimit, signal },
                 ),
-              ),
-            { maxPages: 3, signal },
-          ),
-          iterateCollection(
-            async (cursor) =>
-              unwrap(
-                await client.GET(
-                  '/api/v1/organizations/{organizationId}/sites',
-                  {
-                    signal,
-                    headers,
-                    params: {
-                      path: { organizationId },
-                      query: { limit: 99, ...(cursor ? { cursor } : {}) },
-                    },
-                  },
+              )
+            : undefined,
+          wanted.has('operation')
+            ? settle(() =>
+                iterateCollection(
+                  async (cursor) =>
+                    unwrap(
+                      await client.GET(
+                        '/api/v1/organizations/{organizationId}/operations',
+                        {
+                          signal,
+                          headers,
+                          params: {
+                            path: { organizationId },
+                            query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                          },
+                        },
+                      ),
+                    ),
+                  { maxPages: scopePageLimit, signal },
                 ),
-              ),
-            { maxPages: 3, signal },
-          ),
-          iterateCollection(
-            async (cursor) =>
-              unwrap(
-                await client.GET('/api/v1/deployments', {
-                  signal,
-                  headers,
-                  params: {
-                    query: { limit: 99, ...(cursor ? { cursor } : {}) },
-                  },
-                }),
-              ),
-            { maxPages: 3, signal },
-          ),
+              )
+            : undefined,
+          wanted.has('site')
+            ? settle(() =>
+                iterateCollection(
+                  async (cursor) =>
+                    unwrap(
+                      await client.GET(
+                        '/api/v1/organizations/{organizationId}/sites',
+                        {
+                          signal,
+                          headers,
+                          params: {
+                            path: { organizationId },
+                            query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                          },
+                        },
+                      ),
+                    ),
+                  { maxPages: scopePageLimit, signal },
+                ),
+              )
+            : undefined,
+          needsDeployments
+            ? settle(() =>
+                iterateCollection(
+                  async (cursor) =>
+                    unwrap(
+                      await client.GET('/api/v1/deployments', {
+                        signal,
+                        headers,
+                        params: {
+                          query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                        },
+                      }),
+                    ),
+                  { maxPages: scopePageLimit, signal },
+                ),
+              )
+            : undefined,
         ],
       );
-      const details = await Promise.all(
-        deployments.items.map(async (deployment) =>
-          unwrap(
-            await client.GET('/api/v1/deployments/{deploymentId}', {
-              signal,
-              headers,
-              params: { path: { deploymentId: deployment.id } },
-            }),
-          ),
-        ),
-      );
-      const organization = organizations.items.find(
+      const track = (
+        kind: RecordKind,
+        result: { complete: boolean } | undefined,
+      ) => {
+        if (!wanted.has(kind)) return;
+        if (!result) failed.push(kind);
+        else if (!result.complete) incomplete.push(kind);
+      };
+      track('organization', organizations);
+      track('operation', operations);
+      track('site', sites);
+      track('deployment', deployments);
+
+      // Classes are published only on offering details: read a bounded
+      // number, a few at a time, and keep whichever details succeed.
+      const classes: ComboboxOption[] = [];
+      if (wanted.has('class')) {
+        if (!deployments) failed.push('class');
+        else {
+          const listed = deployments.items.slice(0, classDetailLimit);
+          if (!deployments.complete || listed.length < deployments.items.length)
+            incomplete.push('class');
+          let missing = false;
+          for (let at = 0; at < listed.length; at += classDetailConcurrency) {
+            const details = await Promise.all(
+              listed.slice(at, at + classDetailConcurrency).map((deployment) =>
+                settle(async () =>
+                  unwrap(
+                    await client.GET('/api/v1/deployments/{deploymentId}', {
+                      signal,
+                      headers,
+                      params: { path: { deploymentId: deployment.id } },
+                    }),
+                  ),
+                ),
+              ),
+            );
+            for (const detail of details) {
+              if (!detail) {
+                missing = true;
+                continue;
+              }
+              classes.push(
+                ...detail.classes.map((item) => ({
+                  value: item.id,
+                  label: item.title,
+                  description: detail.name,
+                })),
+              );
+            }
+          }
+          if (missing && !incomplete.includes('class'))
+            incomplete.push('class');
+        }
+      }
+      const organization = organizations?.items.find(
         (item) => item.id === organizationId,
       );
       return {
@@ -253,28 +354,26 @@ export function useScopeRecords(organizationId: string, enabled = true) {
             label: organization?.name ?? 'This organization',
           },
         ],
-        operation: operations.items.map((item) => ({
+        operation: (operations?.items ?? []).map((item) => ({
           value: item.id,
           label: item.name,
           description: readableCode(item.kind),
         })),
-        site: sites.items.map((item) => ({
+        site: (sites?.items ?? []).map((item) => ({
           value: item.id,
           label: item.name,
           description: readableCode(item.kind),
         })),
-        deployment: details.map((deployment) => ({
-          value: deployment.id,
-          label: deployment.name,
-          description: readableCode(deployment.state),
-        })),
-        class: details.flatMap((deployment) =>
-          deployment.classes.map((item) => ({
-            value: item.id,
-            label: item.title,
-            description: deployment.name,
-          })),
-        ),
+        deployment: wanted.has('deployment')
+          ? (deployments?.items ?? []).map((deployment) => ({
+              value: deployment.id,
+              label: deployment.name,
+              description: readableCode(deployment.state),
+            }))
+          : [],
+        class: classes,
+        failed,
+        incomplete,
       };
     },
   );
@@ -295,11 +394,15 @@ export function ScopeSelector({
   scopeKind,
   ...props
 }: SelectorProps & { organizationId: string; scopeKind: string }) {
+  const kind = scopeKind as ScopeKind | RecordKind;
+  const recordKind = (allRecordKinds as readonly string[]).includes(scopeKind)
+    ? (scopeKind as RecordKind)
+    : undefined;
   const records = useScopeRecords(
     organizationId,
-    scopeKind !== '' && scopeKind !== 'network',
+    recordKind !== undefined,
+    recordKind ? [recordKind] : [],
   );
-  const kind = scopeKind as ScopeKind | RecordKind;
   if (scopeKind === 'network')
     // No network directory is published yet; networks are entered by id.
     return (
@@ -312,8 +415,9 @@ export function ScopeSelector({
         onChange={(event) => props.onChange(event.target.value)}
       />
     );
-  const options =
-    kind in scopeNoun && kind !== 'network' ? (records.data?.[kind] ?? []) : [];
+  const options = recordKind ? (records.data?.[recordKind] ?? []) : [];
+  const unread = recordKind && records.data?.failed.includes(recordKind);
+  const partial = recordKind && records.data?.incomplete.includes(recordKind);
   return (
     <Combobox
       id={props.id}
@@ -328,9 +432,11 @@ export function ScopeSelector({
       emptyMessage={
         records.loading
           ? 'Loading...'
-          : records.error
-            ? 'Records could not be loaded.'
-            : `No ${scopeNoun[kind] ?? 'record'} is available.`
+          : records.error || unread
+            ? `The ${scopeNoun[kind] ?? 'record'} list could not be loaded.`
+            : partial
+              ? `No matching ${scopeNoun[kind] ?? 'record'} among those loaded; not every ${scopeNoun[kind] ?? 'record'} could be listed.`
+              : `No ${scopeNoun[kind] ?? 'record'} is available.`
       }
       disabled={props.disabled || !scopeKind}
       {...(props.required ? { required: true } : {})}

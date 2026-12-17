@@ -13,6 +13,7 @@ import { createBecomunaClient } from '@becomuna/sdk';
 import { apiHeaders, createApi, unwrap } from './api.js';
 import { useApiContext } from './api-context.js';
 import { clearQueryCache } from './query.js';
+import { clearAllRecentDestinations } from './recent-destinations.js';
 import { namedScope } from './session-scope.js';
 import {
   createSessionEndMonitor,
@@ -176,6 +177,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         cause instanceof Error
           ? cause
           : new Error('The session could not be restored.');
+      clearAllRecentDestinations();
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
@@ -194,6 +196,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // server already ended it or its expiry has passed.
   const endLocally = useCallback(
     (reason: SessionEndReason = 'ended') => {
+      clearAllRecentDestinations();
       clearQueryCache();
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
@@ -387,6 +390,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         ),
       );
     } finally {
+      clearAllRecentDestinations();
       clearQueryCache();
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);

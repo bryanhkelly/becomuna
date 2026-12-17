@@ -143,11 +143,7 @@ export function InstitutionalPeoplePage() {
     workspace.organizationId === organizationId &&
     !workspace.siteScoped &&
     workspace.capabilities.includes('manage_organization');
-  useRecordRecentDestination(useRecentDestinationScope(), {
-    path: `/organizations/${organizationId}/people`,
-    label: 'People and access',
-    kind: 'administration',
-  });
+  const recentScope = useRecentDestinationScope();
   const organizationName =
     workspace?.organizationId === organizationId
       ? workspace.organizationName || 'our organization'
@@ -203,6 +199,18 @@ export function InstitutionalPeoplePage() {
       );
       return unwrap(response);
     },
+  );
+  // Record the page only once the organization's people read has succeeded,
+  // so a denied or failed visit never enters the account's recent list.
+  useRecordRecentDestination(
+    recentScope,
+    people.data
+      ? {
+          path: `/organizations/${organizationId}/people`,
+          label: 'People and access',
+          kind: 'administration',
+        }
+      : null,
   );
   const roles = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:roles`,

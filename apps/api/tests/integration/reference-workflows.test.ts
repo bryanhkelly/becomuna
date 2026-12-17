@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
@@ -2029,6 +2029,18 @@ void test(
           params: { query: { limit: 10 } },
         });
         assert.equal(feed.response.status, 200);
+        // A well-formed cursor naming no notification of this person is the
+        // caller's invalid request, not a server fault.
+        const foreignCursor = await client.GET('/api/v1/me/notifications', {
+          params: {
+            query: {
+              limit: 10,
+              cursor: Buffer.from(randomUUID(), 'utf8').toString('base64url'),
+            },
+          },
+        });
+        assert.equal(foreignCursor.response.status, 400);
+        assert.equal(foreignCursor.error?.code, 'invalid_request');
         const notification = feed.data?.items.find(
           (item) => item.payload['bookingId'] === bookingId,
         );

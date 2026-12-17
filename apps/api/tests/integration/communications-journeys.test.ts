@@ -1209,9 +1209,8 @@ void test(
         },
       );
       // The restricted function rejects this with SQLSTATE 22023, which the
-      // foundation error translator does not map, so the HTTP status is not
-      // asserted beyond rejection.
-      assert.ok(badChoice.response.status >= 400);
+      // foundation error translator reports as the caller's invalid request.
+      assert.equal(badChoice.response.status, 400);
       assert.equal(
         scalar(
           `SELECT count(*) FROM survey_questions WHERE version_id='${versionId}'`,

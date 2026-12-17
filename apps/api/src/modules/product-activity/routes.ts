@@ -42,7 +42,7 @@ function itemsSchema(item: object) {
   };
 }
 
-/** Personal activity ingestion and readback (migration 0108). Only governed
+/** Personal activity ingestion and readback (migration 0104). Only governed
  * page and action identifiers in the actor's own self context. */
 export function registerProductActivityRoutes(
   app: FastifyInstance,

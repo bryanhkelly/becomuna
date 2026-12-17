@@ -355,14 +355,18 @@ void test(
         headers,
         body: siteReleaseInstallPayload(),
       });
-      assert.ok([403, 404].includes(denied.response.status));
+      // The service checks both capabilities before the database permission
+      // gate and conceals the operation, so the denial is exactly 404.
+      assert.equal(denied.response.status, 404);
+      assert.equal(denied.error?.code, 'not_found');
       await signIn('teacher-a');
       const teacher = await client.POST(INSTALL, {
         params,
         headers,
         body: siteReleaseInstallPayload(),
       });
-      assert.ok([403, 404].includes(teacher.response.status));
+      assert.equal(teacher.response.status, 404);
+      assert.equal(teacher.error?.code, 'not_found');
       assert.equal(
         scalar('SELECT count(*) FROM website_template_versions'),
         before,

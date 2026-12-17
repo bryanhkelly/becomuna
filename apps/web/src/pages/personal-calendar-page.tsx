@@ -13,7 +13,8 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { unwrap } from '../lib/api.js';
 import {
   calendarOccurrence,
@@ -46,7 +47,7 @@ function PersonalCalendarAgenda() {
   const [selectedDate, setSelectedDate] = useState(() =>
     localDateKey(new Date()),
   );
-  const navigate = useNavigate();
+  const navigate = useGuardedNavigate();
   const grid = monthCalendarGrid(month.year, month.month);
   const range = personalCalendarMonth(month.year, month.month);
   const calendar = useSdkQuery(

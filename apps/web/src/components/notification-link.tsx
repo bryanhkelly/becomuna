@@ -16,7 +16,7 @@ const recentLimit = 8;
  */
 export function NotificationLink() {
   const recent = useNotificationFeed({ limit: recentLimit });
-  const unread = useUnreadNotificationCount();
+  const unread = useUnreadNotificationCount({ live: true });
   const read = useMarkNotificationRead();
   return (
     <ProductNotificationLink
