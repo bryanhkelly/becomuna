@@ -1,6 +1,7 @@
 import {
   Button,
   EmptyState,
+  InstructionalMedia,
   Notice,
   Panel,
   QueryState,
@@ -127,27 +128,31 @@ export function ClassroomRehearsalPanel({
           </ul>
           {selected && isPlayable(selected.contentType) ? (
             <div className="form-stack">
-              {preview.loading ? <p>Loading preview…</p> : null}
-              {preview.error ? (
-                <Notice tone="attention">
-                  {messageOf(preview.error, 'Preview unavailable.')}
-                </Notice>
-              ) : null}
-              {preview.data ? (
-                <video
-                  ref={videoRef}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  src={preview.data}
-                  aria-label={selected.title}
-                  onError={() => setPreviewError('Playback failed.')}
-                  style={{ width: '100%', maxHeight: '24rem' }}
-                />
-              ) : null}
-              {previewError ? (
-                <Notice tone="attention">{previewError}</Notice>
-              ) : null}
+              <InstructionalMedia
+                title={selected.title}
+                showTitle={false}
+                state={
+                  preview.error
+                    ? {
+                        kind: 'error',
+                        message: messageOf(
+                          preview.error,
+                          'Preview unavailable.',
+                        ),
+                      }
+                    : previewError
+                      ? { kind: 'error', message: previewError }
+                      : preview.data
+                        ? { kind: 'ready', src: preview.data }
+                        : { kind: 'loading' }
+                }
+                onActivate={() => {
+                  setPreviewError('');
+                  void preview.refetch();
+                }}
+                videoRef={videoRef}
+                onError={() => setPreviewError('Playback failed.')}
+              />
               <Notice tone="info">
                 Rehearsal preview does not open pairing, record attendance, or
                 start synchronized classroom playback.
