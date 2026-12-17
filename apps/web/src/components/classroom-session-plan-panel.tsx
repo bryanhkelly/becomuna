@@ -197,21 +197,10 @@ export function ClassroomSessionPlanPanel({
             onRetry={() => void plan.refetch()}
             isEmpty={!plan.loading && !items.length}
             empty={
-              <div className="page-stack">
-                <EmptyState
-                  title="No planned activities"
-                  description="Sync from the adopted curriculum to plan this occurrence."
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  loading={pending === 'sync'}
-                  disabled={Boolean(pending)}
-                  onClick={() => void syncFromAdoption()}
-                >
-                  Sync from adopted curriculum
-                </Button>
-              </div>
+              <EmptyState
+                title="No planned activities"
+                description="Sync from the adopted curriculum to plan this occurrence."
+              />
             }
           >
             <ul className="workspace-list">
