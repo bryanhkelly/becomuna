@@ -40,6 +40,7 @@ import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { registerSessionAdministrationRoutes } from './modules/identity/session-administration-routes.js';
+import { registerProductActivityRoutes } from './modules/product-activity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import {
   registerFriendlySiteIdentityRoutes,
@@ -441,6 +442,7 @@ export async function createApp(
   // Requires the account-session administration candidate SQL (migration
   // allocation pending on WS-00 #119).
   registerSessionAdministrationRoutes(app, database);
+  registerProductActivityRoutes(app, database);
   registerOrganizationRoutes(app, database, verifier);
   registerFriendlySiteIdentityRoutes(app, database);
   registerOrganizationEventRoutes(app, database);

@@ -35,6 +35,7 @@ import {
 } from './lib/classroom-code.js';
 
 import { IdleSessionWarning } from './components/idle-session-warning.js';
+import { usePersonalActivityCollection } from './lib/personal-activity-collection.js';
 import { NotificationLink } from './components/notification-link.js';
 import { isPersonalContext } from './lib/personal-context.js';
 
@@ -467,6 +468,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const { session, signOut, scopeKey } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
+  usePersonalActivityCollection();
   const groups = useMemo(
     () => (session ? buildWorkspaceNavigation(session, location.pathname) : []),
     [session, location.pathname],
