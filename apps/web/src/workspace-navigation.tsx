@@ -118,7 +118,9 @@ export function buildWorkspaceNavigation(
                 label: 'My Calendar',
                 icon: <ProductIcon name="calendar" />,
                 href: '/me/calendar',
-                current: pathname === '/me/calendar',
+                current:
+                  pathname === '/me/calendar' ||
+                  pathname.startsWith('/me/calendar/'),
               },
             ]
           : []),

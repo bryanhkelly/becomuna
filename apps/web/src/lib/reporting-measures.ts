@@ -82,9 +82,12 @@ export function progressMeasureValues(source: ProgressSource) {
   };
 }
 
-/** Only a complete, unique personal calendar read can support a period count. */
+/** Class and community counts from a complete, unique calendar read.
+ * Personal appointments stay out of those counts. An unknown source
+ * withholds the measure.
+ */
 export function calendarPeriodCounts(
-  items: readonly { id: string; source: 'learning' | 'event' | 'personal' }[],
+  items: readonly { id: string; source: string }[],
   complete: boolean,
 ) {
   if (
@@ -93,10 +96,14 @@ export function calendarPeriodCounts(
   ) {
     return null;
   }
-  if (
-    items.some((item) => item.source !== 'learning' && item.source !== 'event')
-  )
-    return null;
-  const learning = items.filter((item) => item.source === 'learning').length;
-  return { total: items.length, learning, events: items.length - learning };
+  let learning = 0;
+  let events = 0;
+  let personal = 0;
+  for (const item of items) {
+    if (item.source === 'learning') learning += 1;
+    else if (item.source === 'event') events += 1;
+    else if (item.source === 'personal') personal += 1;
+    else return null;
+  }
+  return { total: learning + events, learning, events, personal };
 }

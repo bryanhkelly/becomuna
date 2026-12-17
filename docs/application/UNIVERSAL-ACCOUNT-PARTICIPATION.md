@@ -100,7 +100,15 @@ bounded by the effective placement dates; it does not imply attendance.
 The self-only `GET /api/v1/me/calendar` endpoint accepts a positive range of
 up to 93 days and paginates by canonical event UUID. My Calendar requests the
 selected month and sorts the collected pages by start time. It reports
-incomplete reads rather than claiming all records are present. The existing
-institutional calendar remains unchanged. Personal invitations, conference
-bookings, staff duties, generic event administration, and other participation
-sources are not yet included in this projection.
+incomplete reads rather than claiming all records are present. The workspace
+calendar remains a separate read of learning, teaching, conferences,
+supervision, and facilitation.
+
+Migration 0073 includes a personal appointment when the actor is a participant
+on an owner calendar. Its source is `personal`. My Calendar labels that source
+Personal appointment and opens the appointment record, where an invitee can
+respond. Class sessions stay Class session and open My Activity. Community
+registrations stay Community event and open My Events. Period counts of class
+sessions and community events omit personal appointments. Conference bookings,
+supervision, staff duties, generic event administration, and public
+registration remain outside this account read.

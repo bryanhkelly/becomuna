@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
+  accountCalendarSourceLabel,
   orderPersonalCalendar,
   personalCalendarMonth,
 } from '../lib/personal-calendar.js';
@@ -78,7 +79,7 @@ export function PersonalPeriodReport() {
   const measure = {
     id: 'personal-calendar.occurrences',
     definition:
-      'Distinct returned calendar events overlapping the selected month.',
+      'Distinct Class sessions and community events overlapping the selected month. Personal appointments are omitted from this count.',
     unit: 'count' as const,
     population: 'Calendar events authorized for the actor in self context',
     aggregation: 'Count of distinct canonical event IDs in a complete read',
@@ -142,6 +143,12 @@ export function PersonalPeriodReport() {
           counts are unavailable.
         </Notice>
       ) : null}
+      {current && current.personal > 0 ? (
+        <Notice tone="info">
+          Personal appointments are listed in the evidence table and omitted
+          from the class and community counts.
+        </Notice>
+      ) : null}
       {result && compare && !prior ? (
         <Notice tone="attention">
           Prior-month comparison is unavailable. Current-month evidence remains
@@ -183,7 +190,17 @@ export function PersonalPeriodReport() {
                 ...measure,
                 id: 'personal-calendar.community-events',
                 definition:
-                  'Calendar occurrences classified as community events.',
+                  'Calendar occurrences classified as community events. Personal appointments are excluded.',
+              }}
+            />
+            <MetricCard
+              label="Personal appointments"
+              value={current?.personal ?? 'Unavailable'}
+              measureContext={{
+                ...measure,
+                id: 'personal-calendar.personal-appointments',
+                definition:
+                  'Owner-calendar appointments where the actor is a participant. Omitted from the class and community counts.',
               }}
             />
           </div>
@@ -237,12 +254,7 @@ export function PersonalPeriodReport() {
           {
             id: 'source',
             title: 'Type',
-            render: (row) =>
-              row.source === 'learning'
-                ? 'Class session'
-                : row.source === 'event'
-                  ? 'Community event'
-                  : 'Personal event',
+            render: (row) => accountCalendarSourceLabel(row.source),
           },
           { id: 'state', title: 'State', render: (row) => row.state },
           {
