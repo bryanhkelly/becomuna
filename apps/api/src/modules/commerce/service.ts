@@ -1073,7 +1073,9 @@ export function createCommerceService(
           sql,
           deploymentId,
         );
+        const seat = await repository.deploymentHasOpenSeat(sql, deploymentId);
         return {
+          seatsAvailable: seat.rows[0]?.open === true,
           items: result.rows.map((row) => ({
             priceId: row.price_id,
             amount: money(row.amount),
@@ -1093,6 +1095,16 @@ export function createCommerceService(
           503,
           'unavailable',
           'Online payment is unavailable.',
+        );
+      }
+      const seat = await withSessionSql(database, credential, true, (sql) =>
+        repository.purchaseOrderHasOpenSeat(sql, orderId),
+      );
+      if (seat.rows[0]?.open === false) {
+        throw new ApiError(
+          409,
+          'conflict',
+          'This opportunity is full. No payment was taken.',
         );
       }
       const issued = await service.invoicePersonalPurchase(credential, orderId);

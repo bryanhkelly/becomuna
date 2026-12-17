@@ -1168,6 +1168,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0117-public-website-time-zone and recorded its artifact checksum",
       "skippedMessage": "skipped 0117-public-website-time-zone; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0118-commerce-deployment-seat-check",
+      "sql": "0118-commerce-deployment-seat-check.sql",
+      "modelSha256": "f79e78e2ab7f1b67ef7024efca06bdc768ff30a1ecdaa8e09373865da865c765",
+      "schemaSha256": "b67b1fafcce8540dd0909f89e2c43e2441a5ec31a33032c89c411750125a1725",
+      "artifact": "../forward/0118-commerce-deployment-seat-check.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0118-commerce-deployment-seat-check and recorded its artifact checksum",
+      "skippedMessage": "skipped 0118-commerce-deployment-seat-check; recorded checksum matches the forward artifact"
     }
   ]
 }

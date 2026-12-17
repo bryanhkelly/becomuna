@@ -90,11 +90,13 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0117-public-website-time-zone` (WS-COMMERCE, product-owner directed, December 17). It adds `public_website_time_zone`, which discloses the owner organization's configured time zone (UTC when unset) for an active website on an active domain. Written as 0116 and renumbered as WS-CLASSROOM-CONNECT allocated 0116 first. It is registered in the manifest and verified on disposable databases, and is **not applied to primary**. Primary application needs separate owner authorization.
 
-**Next manifest id:** `0118`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
+**Allocated:** `0118-commerce-deployment-seat-check` (WS-COMMERCE, product-owner directed, December 17). deployment seat check for purchase It is registered in the manifest and verified on disposable databases (fresh install, historical upgrade and compiled catalog match), and is **not applied to primary**. Primary application needs separate owner authorization.
+
+**Next manifest id:** `0119`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0118` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
+| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0119` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
 | Launch source redaction and restricted review correction                                                            | WS-LAUNCH-STUDIO                                                       |
 | Curriculum purchase readback                                                                                        | WS-COMMERCE                                                            |
 | Class age policy                                                                                                    | WS-CLASSROOM-CONNECT                                                   |

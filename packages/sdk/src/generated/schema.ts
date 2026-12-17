@@ -53716,6 +53716,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Whether an open Class of this deployment still has room. A check, not a hold: enrollment enforces capacity. */
+                        seatsAvailable: boolean;
                         /** @description Merchant-of-record policies to show before payment; null when online payment is not configured. */
                         policies: {
                             termsUrl: string | null;
