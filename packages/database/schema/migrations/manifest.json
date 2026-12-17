@@ -978,6 +978,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0098-organization-events and recorded its artifact checksum",
       "skippedMessage": "skipped 0098-organization-events; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0099-personal-calendar-changes",
+      "sql": "0099-personal-calendar-changes.sql",
+      "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
+      "schemaSha256": "2989296f11c7802826b2fa7e02154d78ae1ed4e143f62d9efcbece1ff4d98d7d",
+      "artifact": "../forward/0099-personal-calendar-changes.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0099-personal-calendar-changes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0099-personal-calendar-changes; recorded checksum matches the forward artifact"
     }
   ]
 }

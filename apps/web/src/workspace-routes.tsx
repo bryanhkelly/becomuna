@@ -91,6 +91,7 @@ import {
   PersonalEventsPage,
   PersonalCalendarPage,
   PersonalCalendarEventPage,
+  PersonalCalendarNewPage,
   ProfessionalProfilePage,
   AccountSettingsPage,
 } from './route-pages.js';
@@ -284,6 +285,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/me/activity', element: <PersonalActivityPage /> },
   { path: '/me/events', element: <PersonalEventsPage /> },
   { path: '/me/calendar', element: <PersonalCalendarPage /> },
+  {
+    path: '/me/calendar/events/new',
+    element: <PersonalCalendarNewPage />,
+  },
   {
     path: '/me/calendar/events/:eventId',
     element: <PersonalCalendarEventPage />,

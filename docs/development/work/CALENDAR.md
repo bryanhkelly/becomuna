@@ -33,7 +33,7 @@ Event registration, waitlists and attendance are out of scope. Class registratio
    Add commands to update, reschedule with expected current times, publish and cancel. Cancellation releases the reservation.
 
 3. **Withdrawn.** Event registration, waitlist and attendance are out of scope (see Outcome).
-4. **Personal appointments.** Add edit, reschedule (expected current times) and cancel commands, and a create and edit screen. Participants read the changed or cancelled state.
+4. **Personal appointments.** Add edit, reschedule (expected current times) and cancel commands, and a create and edit screen. Participants read the changed or cancelled state. Candidate `0099-personal-calendar-changes`, the `changeMyCalendarEvent` and `cancelMyCalendarEvent` operations and the screens are implemented on the branch; invitee selection on the create screen remains.
 5. **Brentwood screens and export.**
    - Replace the local `CalendarAgenda` with Brentwood month, week and agenda views on both calendars.
    - Add an organization events directory, the event editor, `EventProfilePage` and a public event page.
