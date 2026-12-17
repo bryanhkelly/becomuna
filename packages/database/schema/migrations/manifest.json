@@ -1052,7 +1052,7 @@
     {
       "version": "0106-notification-feed",
       "sql": "0106-notification-feed.sql",
-      "modelSha256": "9661cfbb64ebb78339a4772a2cce1a02baec6384171dd12181eeb6001f0db06e",
+      "modelSha256": "7c107c902d7a45c530fa42422b4cc9784677365e0ea406eccafb799a3d64d60a",
       "schemaSha256": "d2be94959558aa7599924622fd6b1967eeac528f11156cb50909fbf6e9800061",
       "artifact": "../forward/0106-notification-feed.sql",
       "recordChecksums": true,

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -226,6 +227,24 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
                 f"  CONSTRAINT {q(fk_name)} FOREIGN KEY ({q(column['name'])}) "
                 f"REFERENCES {q(target_table)} ({q(target_column)})"
             )
+        # Forward-owned tables are still part of the logical model. Preserve
+        # their existing migration DDL (including catalog names and index
+        # ordering) in the compiled schema rather than creating them twice.
+        forward_name = table.get("introduced_by_forward")
+        if forward_name:
+            if not re.fullmatch(r"[0-9]{4}-[a-z0-9-]+\.sql", forward_name):
+                raise SystemExit(f"{name} has invalid forward ownership: {forward_name}")
+            source = ROOT / "schema" / "forward" / forward_name
+            if not source.is_file() or not re.search(
+                rf"CREATE TABLE public\.{re.escape(name)}\s*\(", source.read_text()
+            ):
+                raise SystemExit(f"{name} is not created by {forward_name}")
+            for index in table.get("structured_indexes") or []:
+                if not set(index["columns"]) <= known or not set(index.get("descending", [])) <= set(index["columns"]):
+                    raise SystemExit(f"{name} has an invalid structured index")
+            continue
+        if table.get("structured_indexes"):
+            raise SystemExit(f"{name} has structured indexes without forward ownership")
         lines.append(f"CREATE TABLE {q(name)} (")
         lines.append(",\n".join(body))
         lines.append(");")

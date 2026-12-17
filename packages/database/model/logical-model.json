@@ -33580,6 +33580,161 @@
       "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
       "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
     },
+    "product_activity_events": {
+      "domain": "01 Foundation",
+      "meaning": "Governed personal product activity observations, distinct from audit and learning evidence",
+      "introduced_by_forward": "0104-product-activity.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "auth_session_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "actor_person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "session_context_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "represented_person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "client_instance_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "client_event_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "page_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "action_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "auth_session_id",
+          "client_event_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "product_activity_events_event_kind_check",
+          "kind": "check",
+          "expression": "event_kind IN ('page_view', 'action')"
+        },
+        {
+          "name": "product_activity_events_page_id_check",
+          "kind": "check",
+          "expression": "page_id ~ '^[a-z][a-z0-9._-]{0,95}$'"
+        },
+        {
+          "name": "product_activity_events_action_id_check",
+          "kind": "check",
+          "expression": "action_id ~ '^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+$' AND length(action_id) <= 96"
+        },
+        {
+          "name": "product_activity_events_check",
+          "kind": "check",
+          "expression": "(event_kind = 'page_view' AND action_id IS NULL AND page_id IN ('me.activity', 'me.settings', 'me.events', 'me.calendar')) OR (event_kind = 'action' AND page_id = 'me.activity' AND action_id IN ('me.activity.previous', 'me.activity.next') AND action_id IS NOT NULL)"
+        },
+        {
+          "name": "product_activity_events_check1",
+          "kind": "check",
+          "expression": "actor_person_id = represented_person_id"
+        },
+        {
+          "name": "product_activity_events_auth_session_id_actor_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "auth_session_id",
+            "actor_person_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id",
+            "actor_person_id"
+          ]
+        },
+        {
+          "name": "product_activity_events_session_context_id_auth_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "session_context_id",
+            "auth_session_id",
+            "represented_person_id"
+          ],
+          "target_table": "auth_session_contexts",
+          "target_columns": [
+            "id",
+            "session_id",
+            "represented_person_id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Only self-context, governed page/action identifiers; replay-safe client events."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "auth_session_id",
+            "received_at"
+          ],
+          "descending": [
+            "received_at"
+          ]
+        },
+        {
+          "columns": [
+            "actor_person_id",
+            "received_at",
+            "id"
+          ],
+          "descending": [
+            "received_at",
+            "id"
+          ]
+        }
+      ],
+      "verbs": "record, read current actor activity",
+      "history": "Immutable observations; not evidence of attendance, learning, or audit.",
+      "security": "No direct access by runtime, application role, or public. Restricted actor-scoped functions only."
+    },
     "auth_session_contexts": {
       "domain": "01 Foundation",
       "meaning": "Explicit time-limited representation within authenticated session",
