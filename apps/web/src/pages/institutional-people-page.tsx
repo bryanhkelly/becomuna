@@ -16,6 +16,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
+import { institutionalScopeLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 
 type PersonRow = {
@@ -62,6 +63,19 @@ function isoDateTime(value: unknown): string {
   const text = formText(value);
   if (!text) return text;
   return new Date(text).toISOString();
+}
+
+function scopeRecord(
+  organizationId: string,
+  item: { scopeKind: string; scopeId: string },
+) {
+  const text = `${item.scopeKind}: ${item.scopeId}`;
+  const link = institutionalScopeLink({
+    organizationId,
+    scopeKind: item.scopeKind,
+    scopeId: item.scopeId,
+  });
+  return link ? <Link to={link.href}>{text}</Link> : text;
 }
 
 export function InstitutionalPeoplePage() {
@@ -127,7 +141,7 @@ export function InstitutionalPeoplePage() {
       {
         id: 'scope',
         title: 'Scope',
-        render: (item) => `${item.scopeKind}: ${item.scopeId}`,
+        render: (item) => scopeRecord(organizationId, item),
       },
       {
         id: 'person',
@@ -135,7 +149,7 @@ export function InstitutionalPeoplePage() {
         render: (item) => <code>{item.personId}</code>,
       },
     ],
-    [],
+    [organizationId],
   );
   const roleColumns = useMemo<DirectoryColumn<RoleRow>[]>(
     () => [
@@ -149,7 +163,7 @@ export function InstitutionalPeoplePage() {
       {
         id: 'scope',
         title: 'Scope',
-        render: (item) => `${item.scopeKind}: ${item.scopeId}`,
+        render: (item) => scopeRecord(organizationId, item),
       },
       {
         id: 'assignment',
@@ -163,7 +177,7 @@ export function InstitutionalPeoplePage() {
           `${item.validFrom || 'pending'} - ${item.validTo || 'open'}`,
       },
     ],
-    [],
+    [organizationId],
   );
 
   function filterPeople() {

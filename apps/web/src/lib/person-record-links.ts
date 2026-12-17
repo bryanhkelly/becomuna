@@ -128,3 +128,29 @@ export function deploymentRecordLink(deploymentId: string): PersonRecordLink {
     label: 'Deployment',
   };
 }
+
+/**
+ * The record page for an institutional assignment scope.
+ * Operation and network scopes have no record route, so they stay text.
+ */
+export function institutionalScopeLink(input: {
+  organizationId: string;
+  scopeKind: string;
+  scopeId: string;
+}): PersonRecordLink | null {
+  const scopeId = encodeURIComponent(input.scopeId);
+  const organizationId = encodeURIComponent(input.organizationId);
+  if (input.scopeKind === 'organization') {
+    return { href: `/organizations/${scopeId}`, label: 'Organization' };
+  }
+  if (input.scopeKind === 'class') {
+    return { href: `/classes/${scopeId}`, label: 'Class' };
+  }
+  if (input.scopeKind === 'site') {
+    return {
+      href: `/organizations/${organizationId}/sites/${scopeId}/settings`,
+      label: 'Site',
+    };
+  }
+  return null;
+}

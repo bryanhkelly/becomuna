@@ -4,6 +4,7 @@ import {
   classOccurrenceLink,
   classRosterRecordLinks,
   deploymentRecordLink,
+  institutionalScopeLink,
   matchingLearner,
   personRecordLinks,
   siteSessionRecordLinks,
@@ -120,6 +121,53 @@ void test('an enrollment placement opens the deployment it already names', () =>
     href: '/deployments/deployment-1',
     label: 'Deployment',
   });
+});
+
+void test('an institutional assignment opens the scope record that already exists', () => {
+  const organizationId = 'org-1';
+  assert.deepEqual(
+    institutionalScopeLink({
+      organizationId,
+      scopeKind: 'organization',
+      scopeId: 'org-2',
+    }),
+    { href: '/organizations/org-2', label: 'Organization' },
+  );
+  assert.deepEqual(
+    institutionalScopeLink({
+      organizationId,
+      scopeKind: 'class',
+      scopeId: 'class-1',
+    }),
+    { href: '/classes/class-1', label: 'Class' },
+  );
+  assert.deepEqual(
+    institutionalScopeLink({
+      organizationId,
+      scopeKind: 'site',
+      scopeId: 'site-1',
+    }),
+    {
+      href: '/organizations/org-1/sites/site-1/settings',
+      label: 'Site',
+    },
+  );
+  assert.equal(
+    institutionalScopeLink({
+      organizationId,
+      scopeKind: 'operation',
+      scopeId: 'operation-1',
+    }),
+    null,
+  );
+  assert.equal(
+    institutionalScopeLink({
+      organizationId,
+      scopeKind: 'network',
+      scopeId: 'network-1',
+    }),
+    null,
+  );
 });
 
 void test('attendance and transcripts filter the loaded collection by learner', () => {
