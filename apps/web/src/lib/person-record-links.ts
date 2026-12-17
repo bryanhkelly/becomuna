@@ -129,6 +129,14 @@ export function deploymentRecordLink(deploymentId: string): PersonRecordLink {
   };
 }
 
+/** The class record already named by a staff credential grant. */
+export function classRecordLink(classId: string): PersonRecordLink {
+  return {
+    href: `/classes/${encodeURIComponent(classId)}`,
+    label: 'Class',
+  };
+}
+
 /** The class a learner or guardian already sees on a grade or credential. */
 export function classExperienceLink(
   classId: string,

@@ -240,7 +240,7 @@
       "pullRequests": [217, 218, 219, 220, 221, 223, 224, 225, 226, 228],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
-      "note": "Settings, roster, attendance, class records, enrollment placements, assignment scopes, program publishers, classification records, affiliations, report cards, and certificates already link the organization, class, and site records those rows identify. Time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, and a published Brentwood archive stay recorded and are not a refactor of the current slices. Search, calendar, communications, files, and activity follow entity profiles. A person, program, and offering still have no record route."
+      "note": "Settings, roster, attendance, class records, enrollment placements, assignment scopes, program publishers, classification records, affiliations, report cards, certificates, and credential grants already link the organization, class, and site records those rows identify. Time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, and a published Brentwood archive stay recorded and are not a refactor of the current slices. Search, calendar, communications, files, and activity follow entity profiles. A person, program, and offering still have no record route."
     }
   ],
   "deferred": [

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   classExperienceLink,
   classOccurrenceLink,
+  classRecordLink,
   classRosterRecordLinks,
   deploymentRecordLink,
   institutionalScopeLink,
@@ -122,6 +123,13 @@ void test('an enrollment placement opens the deployment it already names', () =>
   assert.deepEqual(deploymentRecordLink('deployment-1'), {
     href: '/deployments/deployment-1',
     label: 'Deployment',
+  });
+});
+
+void test('a credential grant opens the class it already names', () => {
+  assert.deepEqual(classRecordLink('class-1'), {
+    href: '/classes/class-1',
+    label: 'Class',
   });
 });
 
