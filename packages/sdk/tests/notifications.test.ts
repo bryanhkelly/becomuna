@@ -17,16 +17,15 @@ const forward = new URL('../../database/schema/forward/', import.meta.url);
 const notificationMigration = new URL('0106-notification-feed.sql', forward);
 /** 0109 replaces the grade producer and the email title function. */
 const notificationActions = new URL('0110-notification-actions.sql', forward);
-/** 0114 replaces the email purpose and title functions with calendar entries. */
-const calendarNotificationMigration = new URL(
-  '0114-calendar-notifications.sql',
-  forward,
-);
-/** 0115 adds purchase producers and replaces the purpose and title again. */
-const purchaseNotificationMigration = new URL(
-  '0115-commerce-purchase-notifications.sql',
-  forward,
-);
+
+/** Forward migrations that define a function, oldest first. */
+function definitions(name: string): string[] {
+  return readdirSync(forward)
+    .filter((entry) => entry.endsWith('.sql'))
+    .sort()
+    .map((entry) => readFileSync(new URL(entry, forward), 'utf8'))
+    .filter((source) => source.includes(`FUNCTION becomuna_auth.${name}(`));
+}
 
 /** Function bodies that insert notifications, with their literal producer keys. */
 function producers(directory: URL, file: string) {
@@ -295,12 +294,14 @@ void test('every produced category has an email preference purpose', () => {
 
 void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   // The latest definitions of the email purpose and title functions.
-  const source = readFileSync(purchaseNotificationMigration, 'utf8');
-  const titles = source.slice(
-    source.indexOf('FUNCTION becomuna_auth.notification_email_title'),
+  const source = definitions('notification_email_purpose').at(-1) ?? '';
+  const titleSources = definitions('notification_email_title');
+  const latestTitles = titleSources.at(-1) ?? '';
+  const titles = latestTitles.slice(
+    latestTitles.indexOf('FUNCTION becomuna_auth.notification_email_title'),
   );
   // Every earlier title branch survives the replacement.
-  const previous = readFileSync(calendarNotificationMigration, 'utf8');
+  const previous = titleSources.at(-2) ?? '';
   const previousTitles = previous.slice(
     previous.indexOf('FUNCTION becomuna_auth.notification_email_title'),
   );
@@ -313,24 +314,37 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   const subjects: NotificationSubject[] = [
     { type: 'conference_booking', bookingId: id },
     ...(['rescheduled', 'cancelled'] as const).flatMap((change) =>
-      (['appointment', 'class_session'] as const).map((context) => ({
-        type: 'calendar_change' as const,
-        change,
+      (['appointment', 'class_session', 'organization_event'] as const).map(
+        (context) => ({
+          type: 'calendar_change' as const,
+          change,
+          context,
+          eventId: id,
+          classId: id,
+          startsAt,
+          family: false,
+        }),
+      ),
+    ),
+    {
+      type: 'calendar_change',
+      change: 'invited',
+      context: 'organization_event',
+      eventId: id,
+      startsAt,
+      family: false,
+    },
+    ...(['appointment', 'class_session', 'organization_event'] as const).map(
+      (context) => ({
+        type: 'calendar_reminder' as const,
+        lead: 'P1D' as const,
         context,
         eventId: id,
         classId: id,
         startsAt,
         family: false,
-      })),
+      }),
     ),
-    ...(['appointment', 'class_session'] as const).map((context) => ({
-      type: 'calendar_reminder' as const,
-      context,
-      eventId: id,
-      classId: id,
-      startsAt,
-      family: false,
-    })),
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'approved' },
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'denied' },
     { type: 'attendance_notice_acknowledged', noticeId: id },

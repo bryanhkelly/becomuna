@@ -5,6 +5,7 @@ import {
   type NotificationPreference,
 } from '@becomuna/brentwood';
 import {
+  defaultOnEmailPurposes,
   iterateCollection,
   marketingEmailPurpose,
   notificationEmailPurposes,
@@ -22,7 +23,7 @@ const categoryDescriptions: Record<string, string> = {
     'Grades, attendance, enrollment, report cards and credentials for you or a learner you support.',
   Communications: 'New messages in your Class conversations.',
   Schedule:
-    'Conference bookings, appointment and class session changes, and reminders.',
+    'Invitations, changes, cancellations and reminders for appointments, events, class sessions and conferences. Email is on unless you turn it off.',
 };
 
 const inApp = {
@@ -36,7 +37,8 @@ const email = { id: 'email', label: 'Email' } as const;
 /**
  * Per-category channel choices. In-app notifications are always on; the email
  * choice for each category is a `communication_preferences` row for the email
- * channel and that category's purpose. A category with no saved row is off.
+ * channel and that category's purpose. A category with no saved row uses its
+ * default: Schedule email is on, every other category is off.
  */
 export function NotificationPreferences() {
   const { client, scopeKey } = useScopedSdk();
@@ -81,9 +83,11 @@ export function NotificationPreferences() {
           label: category,
           description: categoryDescriptions[category] ?? '',
           channels: [inApp, email],
-          enabled: emailChoices.get(purpose)?.on
-            ? [inApp.id, email.id]
-            : [inApp.id],
+          enabled:
+            (emailChoices.get(purpose)?.on ??
+            defaultOnEmailPurposes.has(purpose))
+              ? [inApp.id, email.id]
+              : [inApp.id],
         };
       });
     purposeOf.set('marketing', marketingEmailPurpose);
@@ -122,7 +126,7 @@ export function NotificationPreferences() {
   return (
     <Panel
       title="Notification preferences"
-      description="In-app notifications are always on. Email is off until you turn it on for a category. Conference and marketing email follow these choices now; email for the other categories starts when notification email delivery is enabled."
+      description="In-app notifications are always on. Schedule email is on unless you turn it off; email for other categories is off until you turn it on. Marketing email also needs the organization's consent."
     >
       <NotificationPreferenceFields
         items={rows.items}

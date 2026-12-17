@@ -16,6 +16,7 @@
     "test:integration": "tsx --test --test-concurrency=1 --test-force-exit tests/integration/*.test.ts",
     "files:reconcile": "node dist/file-maintenance.js",
     "communications:dispatch": "node dist/communications-dispatch.js",
+    "calendar:reminders": "node dist/calendar-reminders.js",
     "payments:recover": "node dist/payment-fulfillment-recovery.js",
     "payments:reconcile": "node dist/payment-reconciliation.js",
     "test:pdf": "tsx --test tests/pdf/*.test.ts"

@@ -1669,8 +1669,81 @@ export function organizationEventRecord(row: repository.OrganizationEventRow) {
   };
 }
 
+function organizationEventInvitees(
+  rows: repository.OrganizationEventInviteeRow[],
+) {
+  return {
+    items: rows.map((row) => ({
+      participantId: row.participant_id,
+      personId: row.person_id,
+      displayName: row.display_name,
+      responseState: row.response_state,
+      respondedAt: row.responded_at ? instant(row.responded_at) : null,
+    })),
+  };
+}
+
 export function createOrganizationEventService(database: Database) {
   return {
+    inviteeCandidates(
+      credential: string,
+      query: { operationId: string; query: string; limit?: number },
+    ) {
+      return withWorkspacePrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperationWorkspace(principal, query.operationId);
+          const rows = await repository.searchOrganizationEventInvitees(
+            sql,
+            query.operationId,
+            query.query,
+            query.limit ?? 10,
+          );
+          return {
+            items: rows.rows.map((row) => ({
+              personId: row.person_id,
+              displayName: row.display_name,
+            })),
+          };
+        },
+      );
+    },
+
+    invitees(credential: string, eventId: string) {
+      return withWorkspacePrincipal(database, credential, true, async (sql) => {
+        one((await repository.getOrganizationEvent(sql, eventId)).rows);
+        return organizationEventInvitees(
+          (await repository.listOrganizationEventInvitees(sql, eventId)).rows,
+        );
+      });
+    },
+
+    changeInvitee(
+      credential: string,
+      eventId: string,
+      personId: string,
+      action: 'invite' | 'remove',
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) =>
+          organizationEventInvitees(
+            (
+              await repository.changeOrganizationEventInvitee(sql, action, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                eventId,
+                personId,
+              })
+            ).rows,
+          ),
+      );
+    },
+
     rooms(
       credential: string,
       query: {

@@ -16,6 +16,18 @@ Empty strings are treated as unset. Logs redact `authorization`, `cookie`, acces
 
 The isolated test issuer in the integration harness is not a production value. A future approved provider changes the three OIDC variables without changing the canonical session contract or downstream consumers.
 
+## Calendar reminders
+
+`npm run calendar:reminders -w @becomuna/api` issues due calendar reminders as
+in-app notifications. It uses the same explicit communications worker target
+as dispatch (`BECOMUNA_COMMUNICATIONS_WORKER_ENABLED=1`,
+`COMMUNICATIONS_WORKER_DATABASE_URL`, `COMMUNICATIONS_WORKER_DATABASE_NAME`)
+and needs no email provider. Schedule it at least every 15 minutes: reminders
+go one day and one hour before an event, and a reminder more than its grace
+past due is skipped rather than sent late. The dispatch pass also issues
+reminders first, so an opted-in one-day reminder's email is queued promptly.
+Only the count is logged.
+
 ## Email transport and bounded dispatch (not activated)
 
 The communications module provides the Resend transport and a durable dispatch

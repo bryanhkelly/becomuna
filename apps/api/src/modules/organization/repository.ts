@@ -1375,3 +1375,57 @@ export function getOrganizationEvent(sql: Sql, eventId: string) {
     [eventId],
   );
 }
+
+export interface OrganizationEventInviteeRow extends QueryResultRow {
+  participant_id: string;
+  person_id: string;
+  display_name: string;
+  response_state: 'invited' | 'accepted' | 'declined' | 'tentative' | null;
+  responded_at: Date | null;
+}
+
+const inviteeColumns =
+  'participant_id, person_id, display_name, response_state, responded_at';
+
+export function listOrganizationEventInvitees(sql: Sql, eventId: string) {
+  return sql.query<OrganizationEventInviteeRow>(
+    `SELECT ${inviteeColumns} FROM becomuna_auth.organization_event_invitees($1)`,
+    [eventId],
+  );
+}
+
+export function changeOrganizationEventInvitee(
+  sql: Sql,
+  action: 'invite' | 'remove',
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    personId: string;
+  },
+) {
+  const command =
+    action === 'invite'
+      ? 'invite_organization_event_person'
+      : 'remove_organization_event_invitee';
+  return sql.query<OrganizationEventInviteeRow>(
+    `SELECT ${inviteeColumns} FROM becomuna_auth.${command}($1,$2,$3,$4)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.eventId,
+      input.personId,
+    ],
+  );
+}
+
+export function searchOrganizationEventInvitees(
+  sql: Sql,
+  operationId: string,
+  query: string,
+  limit: number,
+) {
+  return sql.query<{ person_id: string; display_name: string }>(
+    'SELECT person_id, display_name FROM becomuna_auth.organization_event_invitee_search($1,$2,$3)',
+    [operationId, query, limit],
+  );
+}

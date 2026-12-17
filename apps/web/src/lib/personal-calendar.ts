@@ -13,12 +13,21 @@ export function accountCalendarSourceLabel(
 export function accountCalendarDestination(item: {
   source: AccountCalendarSource;
   id: string;
+  participantId?: string | null;
 }): { href: string; label: string } {
   if (item.source === 'learning') {
     return { href: '/me/activity', label: 'My Activity' };
   }
-  if (item.source === 'event') {
+  // An event the person was invited to opens like an appointment, where they
+  // can answer the invitation; registered events stay with My Events.
+  if (item.source === 'event' && !item.participantId) {
     return { href: '/me/events', label: 'My Events' };
+  }
+  if (item.source === 'event') {
+    return {
+      href: `/me/calendar/events/${encodeURIComponent(item.id)}`,
+      label: 'Open event',
+    };
   }
   return {
     href: `/me/calendar/events/${encodeURIComponent(item.id)}`,
@@ -125,6 +134,7 @@ export function accountCalendarEntry(item: {
   startsAt: string;
   endsAt: string;
   organizationName?: string | null;
+  participantId?: string | null;
 }) {
   const start = new Date(item.startsAt);
   const end = new Date(item.endsAt);

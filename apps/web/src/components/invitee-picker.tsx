@@ -16,41 +16,52 @@ export interface Invitee {
 }
 
 /**
- * Choose up to 25 appointment invitees by name. Options come from the
- * server-side invitee search, which only returns people the appointment rule
- * accepts and never the organizer.
+ * Choose invitees by name. Options come from a server-side search that only
+ * returns people the invitation rule accepts: appointment invitees (never the
+ * organizer, at most 25) or organization event invitees (organizers only, at
+ * most 500).
  */
 export function InviteePicker({
   operationId,
   value,
   onChange,
   disabled = false,
+  kind = 'appointment',
 }: {
   operationId: string;
   value: readonly Invitee[];
   onChange: (next: Invitee[]) => void;
   disabled?: boolean;
+  kind?: 'appointment' | 'organization-event';
 }) {
   const { client, scopeKey } = useScopedSdk();
   const [query, setQuery] = useState('');
   const name = useDebounced(query.trim());
   const search = useSdkQuery(
-    `${scopeKey}:invitee-search:${operationId}:${name}`,
-    async (signal) =>
-      name.length < 2
-        ? []
-        : unwrap(
+    `${scopeKey}:invitee-search:${kind}:${operationId}:${name}`,
+    async (signal) => {
+      if (name.length < 2) return [];
+      const params = { query: { operationId, query: name } };
+      return kind === 'appointment'
+        ? unwrap(
             await client.GET('/api/v1/me/calendar/invitees', {
               signal,
-              params: { query: { operationId, query: name } },
+              params,
             }),
-          ).items,
+          ).items
+        : unwrap(
+            await client.GET('/api/v1/organization-events/invitee-candidates', {
+              signal,
+              params,
+            }),
+          ).items;
+    },
   );
   const chosen = new Set(value.map((person) => person.personId));
   const options: ComboboxOption[] = (search.data ?? [])
     .filter((person) => !chosen.has(person.personId))
     .map((person) => ({ value: person.personId, label: person.displayName }));
-  const full = value.length >= 25;
+  const full = value.length >= (kind === 'appointment' ? 25 : 500);
 
   return (
     <div
@@ -62,7 +73,11 @@ export function InviteePicker({
     >
       <Field
         label="Invitees"
-        description="Search by name. Invitees see the organizer and themselves, not each other."
+        description={
+          kind === 'appointment'
+            ? 'Search by name. Invitees see the organizer and themselves, not each other.'
+            : 'Search people in this operation by name. Invitees see the event on My Calendar once it is published, and are told about changes.'
+        }
       >
         <Combobox
           options={options}

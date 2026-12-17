@@ -38,7 +38,7 @@ export type NotificationSubject =
   | { type: 'conference_booking'; bookingId: string }
   | {
       type: 'calendar_change';
-      change: 'rescheduled' | 'cancelled';
+      change: 'rescheduled' | 'cancelled' | 'invited';
       context: CalendarNotificationContext;
       eventId: string;
       classId?: string;
@@ -47,6 +47,8 @@ export type NotificationSubject =
     }
   | {
       type: 'calendar_reminder';
+      /** ISO 8601 lead time: one day (`P1D`) or one hour (`PT1H`). */
+      lead: CalendarReminderLead;
       context: CalendarNotificationContext;
       eventId: string;
       classId?: string;
@@ -99,9 +101,17 @@ export type NotificationSubject =
     };
 export type NotificationType = NotificationSubject['type'];
 
-const calendarContexts = ['appointment', 'class_session'] as const;
-/** What a calendar notice is about: a personal appointment or a class session. */
+const calendarContexts = [
+  'appointment',
+  'class_session',
+  'organization_event',
+] as const;
+/** What a calendar notice is about. */
 export type CalendarNotificationContext = (typeof calendarContexts)[number];
+
+const calendarReminderLeads = ['P1D', 'PT1H'] as const;
+/** Reminder lead times: one day (in-app and email) and one hour (in-app). */
+export type CalendarReminderLead = (typeof calendarReminderLeads)[number];
 
 const enrollmentStates = [
   'active',
@@ -207,17 +217,25 @@ export const notificationTypes: Readonly<
 
 /**
  * The `communication_preferences` purpose that holds a person's email choice
- * for each notification category with registered producers. `conference` and
- * `marketing` are the purposes the existing conference booking email and
- * campaign eligibility already read; the others are read by notification
- * email delivery once it exists. In-app notifications are not optional.
+ * for each notification category with registered producers. In-app
+ * notifications are not optional.
  */
 export const notificationEmailPurposes = {
   Learning: 'learning',
   Communications: 'communications',
-  Schedule: 'conference',
+  Schedule: 'schedule',
   Commercial: 'purchases',
 } as const satisfies Partial<Record<NotificationCategory, string>>;
+
+/**
+ * Email purposes that are on until the person turns them off. Schedule
+ * notices (bookings, changes, cancellations, invitations, reminders) are
+ * transactional, so they follow the common practice of opt-out email. Other
+ * categories, and marketing, stay off until turned on.
+ */
+export const defaultOnEmailPurposes: ReadonlySet<string> = new Set([
+  notificationEmailPurposes.Schedule,
+]);
 
 /** Purpose of the separate marketing email choice used by campaigns. */
 export const marketingEmailPurpose = 'marketing';
@@ -276,10 +294,18 @@ export function classifyNotification(notification: {
       startsAt,
       family: payload['family'] === true,
     };
-    if (kind === 'reminder') return { type: 'calendar_reminder', ...common };
+    if (kind === 'reminder') {
+      // Reminders issued before lead times existed were one day ahead.
+      const lead =
+        payload['lead'] === undefined
+          ? 'P1D'
+          : oneOf(payload['lead'], calendarReminderLeads);
+      return lead ? { type: 'calendar_reminder', lead, ...common } : undefined;
+    }
     const change = oneOf(payload['change'], [
       'rescheduled',
       'cancelled',
+      'invited',
     ] as const);
     return change ? { type: 'calendar_change', change, ...common } : undefined;
   }
@@ -394,17 +420,22 @@ const enrollmentTitles: Record<EnrollmentNotificationState, string> = {
   cancelled: 'Enrollment cancelled',
 };
 
+const calendarSubjectNames: Record<CalendarNotificationContext, string> = {
+  appointment: 'Appointment',
+  class_session: 'Class session',
+  organization_event: 'Event',
+};
+
 /** A short, plain title for a classified notification. */
 export function notificationTitle(subject: NotificationSubject): string {
   switch (subject.type) {
     case 'conference_booking':
       return 'Conference booked';
     case 'calendar_change':
-      return `${subject.context === 'appointment' ? 'Appointment' : 'Class session'} ${subject.change}`;
+      if (subject.change === 'invited') return 'Event invitation';
+      return `${calendarSubjectNames[subject.context]} ${subject.change}`;
     case 'calendar_reminder':
-      return subject.context === 'appointment'
-        ? 'Upcoming appointment'
-        : 'Upcoming class session';
+      return `Upcoming ${calendarSubjectNames[subject.context].toLowerCase()}`;
     case 'attendance_excuse_reviewed':
       return subject.decision === 'approved'
         ? 'Absence excuse approved'
