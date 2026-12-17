@@ -255,6 +255,16 @@
       "owner": "Owner-dispatched integration agent, 2026-12-16",
       "note": "Recovered #198 and #199. Primary through 0093 and ready. Migration renumbered to 0096-institutional-administration on integration (0094 and 0095 were taken on main). Independent acceptance and deployment pending.",
       "evidence": "log/2026-12/2026-12-16-institutional-administration.md"
+    },
+    {
+      "id": "WS-COMMUNICATIONS",
+      "status": "queued",
+      "title": "Complete messaging, notifications and communication delivery",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/COMMUNICATIONS.md",
+      "note": "Proposed for coordinator registration; not dispatched. Internal messaging (0056) is registered with SDK and web consumers but has no recorded acceptance. Notifications have three producers, one linked kind whose producer is candidate-only, no unread count, and no external delivery. Campaign email dispatch exists but is not activated. Brentwood communications journeys are unbound to canonical operations. Coordinate with WS-PRODUCT-COHESION, which sequences communications after entity profiles, and with Classroom Connect and realtime work for session chat.",
+      "evidence": "log/2026-12/2026-12-17-communications-review.md"
     }
   ],
   "deferred": [
