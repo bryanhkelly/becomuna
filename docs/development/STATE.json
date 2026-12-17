@@ -237,7 +237,7 @@
       "status": "in_progress",
       "title": "Connect existing product capabilities into one settings and navigation experience",
       "dependsOn": [],
-      "pullRequests": [217],
+      "pullRequests": [217, 218],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
       "note": "Settings directory, hash sections, class cross-links, and roster or registrar person links use existing routes and the loaded attendance and transcript collections. Organization and site profile writes, other-session inventory, and AI provider settings stay with their owning work until a canonical API exists."
