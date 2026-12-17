@@ -16,13 +16,43 @@ export interface SessionEndMonitor {
   setCredential(credential: string): void;
 }
 
+/** Why the server stopped accepting the credential, from `x-becomuna-session-state`. */
+export type SessionEndReason = 'revoked' | 'expired' | 'idle' | 'ended';
+
+export const sessionStateHeader = 'x-becomuna-session-state';
+
 export const sessionEndedMessage =
   'Your session has ended. Sign in again to continue.';
 
+const sessionEndMessages: Record<SessionEndReason, string> = {
+  ended: sessionEndedMessage,
+  expired: 'Your session expired. Sign in again to continue.',
+  revoked:
+    'This session was signed out from another device. Sign in again to continue.',
+  idle: 'You were signed out after a period of inactivity on this device. Sign in again to continue.',
+};
+
+export function sessionEndMessage(reason: SessionEndReason): string {
+  return sessionEndMessages[reason];
+}
+
+/** Read the end reason the API attached to a 401; unknown values mean `ended`. */
+export function sessionEndReason(response: Response): SessionEndReason {
+  const value = response.headers.get(sessionStateHeader);
+  return value === 'revoked' || value === 'expired' || value === 'idle'
+    ? value
+    : 'ended';
+}
+
+export interface SessionConfirmation {
+  status: number;
+  reason?: SessionEndReason;
+}
+
 export function createSessionEndMonitor(options: {
-  /** Status of the canonical current-session read for this credential. */
-  confirm: (credential: string) => Promise<number>;
-  onEnded: (credential: string) => void;
+  /** Outcome of the canonical current-session read for this credential. */
+  confirm: (credential: string) => Promise<number | SessionConfirmation>;
+  onEnded: (credential: string, reason: SessionEndReason) => void;
 }): SessionEndMonitor {
   let credential = '';
   const pending = new Map<string, Promise<void>>();
@@ -33,9 +63,11 @@ export function createSessionEndMonitor(options: {
     }
     const check = options
       .confirm(candidate)
-      .then((status) => {
+      .then((outcome) => {
+        const { status, reason = 'ended' } =
+          typeof outcome === 'number' ? { status: outcome } : outcome;
         if (status === 401 && candidate === credential) {
-          options.onEnded(candidate);
+          options.onEnded(candidate, reason);
         }
       })
       // A network failure is not evidence the session ended.

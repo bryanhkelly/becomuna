@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSessionEndMonitor } from '../src/lib/session-ended.js';
+import {
+  createSessionEndMonitor,
+  sessionEndMessage,
+  sessionEndReason,
+} from '../src/lib/session-ended.js';
 
 const credential = 'current-credential-0123456789';
 const request = (token?: string) =>
@@ -138,4 +142,37 @@ void test('SDK requests observed through onResponse report a server-ended sessio
     uninstall();
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+void test('the confirmed end reason reaches the session provider', async () => {
+  const reasons: string[] = [];
+  const monitor = createSessionEndMonitor({
+    confirm: () =>
+      Promise.resolve({
+        status: 401,
+        reason: sessionEndReason(
+          new Response(null, {
+            status: 401,
+            headers: { 'x-becomuna-session-state': 'revoked' },
+          }),
+        ),
+      }),
+    onEnded: (_token, reason) => reasons.push(reason),
+  });
+  monitor.setCredential('token-reason');
+  monitor.observe(
+    new Request('http://api.test/x', {
+      headers: { Authorization: 'Bearer token-reason' },
+    }),
+    new Response(null, { status: 401 }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(reasons, ['revoked']);
+  assert.match(sessionEndMessage('revoked'), /another device/);
+  assert.equal(
+    sessionEndReason(
+      new Response(null, { headers: { 'x-becomuna-session-state': 'x' } }),
+    ),
+    'ended',
+  );
 });

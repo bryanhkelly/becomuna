@@ -17,7 +17,9 @@ import { namedScope } from './session-scope.js';
 import {
   createSessionEndMonitor,
   installSessionEndMonitor,
-  sessionEndedMessage,
+  sessionEndMessage,
+  sessionEndReason,
+  type SessionEndReason,
 } from './session-ended.js';
 
 export type SessionData =
@@ -190,14 +192,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // Ends the session on this page without a server call: used when the
   // server already ended it or its expiry has passed.
-  const endLocally = useCallback(() => {
-    clearQueryCache();
-    update({ accessToken: '', organizationId: '', operationId: '' });
-    setSession(undefined);
-    setContexts([]);
-    setOperations([]);
-    setError(new Error(sessionEndedMessage));
-  }, [update]);
+  const endLocally = useCallback(
+    (reason: SessionEndReason = 'ended') => {
+      clearQueryCache();
+      update({ accessToken: '', organizationId: '', operationId: '' });
+      setSession(undefined);
+      setContexts([]);
+      setOperations([]);
+      setError(new Error(sessionEndMessage(reason)));
+    },
+    [update],
+  );
 
   const baseUrl = context.baseUrl;
   const [endMonitor] = useState(() => {
@@ -209,10 +214,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           baseUrl: confirmation.baseUrl.replace(/\/$/, ''),
           accessToken: () => credential,
         });
-        const result = await probe.GET('/api/v1/auth/sessions/current');
-        return result.response.status;
+        const { response } = await probe.GET('/api/v1/auth/sessions/current');
+        return {
+          status: response.status,
+          reason: sessionEndReason(response),
+        };
       },
-      onEnded: () => ended.current(),
+      onEnded: (_credential, reason) => ended.current(reason),
     });
     return { monitor, confirmation };
   });
@@ -228,11 +236,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!session) return;
     const remaining = new Date(session.expiresAt).getTime() - Date.now();
     if (remaining <= 0) {
-      endLocally();
+      endLocally('expired');
       return;
     }
     const timer = window.setTimeout(
-      endLocally,
+      () => endLocally('expired'),
       Math.min(remaining, 2_147_000_000),
     );
     return () => window.clearTimeout(timer);

@@ -26,3 +26,7 @@ The API returns the same 401 for every ended-session cause, so the browser canno
 - [Work specification](../../work/SESSION-ACTIVITY-MANAGEMENT.md)
 - [Session activity recording candidate](2026-12-17-session-activity-recording-candidate.md)
 - [Web application composition](../../../engineering/WEB-APPLICATION-COMPOSITION.md)
+
+## Session end reason
+
+`resolvePrincipal` now attaches `x-becomuna-session-state` to the 401 it raises when the presented credential resolves to a session that `session_status` denies: `session_revoked` → `revoked`, `session_expired` → `expired`, `session_idle` → `idle`, anything else → `ended`. A credential that matches no session gets no header, so it reveals nothing about unknown tokens. `ApiError` carries optional response headers, both error paths send them, and CORS exposes the header. The browser's confirming read takes the reason from that header, and the provider shows a message for each reason; when the local expiry timer fires, the provider uses `expired`. Evidence: API and web typecheck, plus `apps/web/tests/session-ended.test.ts` (7 passing). No database integration run was done for the header. The OpenAPI error responses do not declare the header yet.

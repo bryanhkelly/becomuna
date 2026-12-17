@@ -14,7 +14,7 @@ import {
   enterRequestSelection,
   readRequestSelection,
 } from './foundation/context.js';
-import { ApiError } from './foundation/errors.js';
+import { ApiError, sessionStateHeader } from './foundation/errors.js';
 import { uuidPattern, validationFields } from './foundation/http.js';
 import {
   createIdentityVerifier,
@@ -198,6 +198,7 @@ export async function createApp(
       'x-request-id',
       'x-becomuna-preview-token',
     ],
+    exposedHeaders: [sessionStateHeader],
     maxAge: 600,
   });
 
@@ -327,6 +328,9 @@ export async function createApp(
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof ApiError) {
+      if (error.headers) {
+        void reply.headers(error.headers);
+      }
       return reply.status(error.statusCode).send({
         code: error.code,
         message: error.message,
