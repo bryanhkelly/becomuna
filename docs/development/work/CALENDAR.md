@@ -20,7 +20,7 @@ Event registration, waitlists and attendance are out of scope. Class registratio
 - The SDK has RFC 5545 export (`exportCalendar`, `exportClassCalendar`) with no web consumer.
 - My Calendar uses Brentwood `MonthCalendar` and `AgendaList`, and the workspace calendar uses `AgendaList`; the local `CalendarAgenda` is removed. The pinned Brentwood artifact already exports `MonthCalendar`, `WeekCalendar`, `AgendaList`, `CalendarSourceFilter`, `TimeZoneField`, `RecurrenceFields` and `EventProfilePage`.
 - Brentwood's reference app models an event lifecycle that also includes capacity, waitlist and attendance; only the organizer lifecycle is in scope here. Its SDK reconciliation registers no calendar, event, conference or room family.
-- Migration `0095-calendar-event-child` is on main. Primary application needs separate owner authorization.
+- Migration `0095-calendar-event-child` is on main and, as of the December 17 coordination reset, on primary.
 
 ## Slices
 
