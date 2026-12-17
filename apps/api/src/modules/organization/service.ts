@@ -115,6 +115,81 @@ export function createOrganizationService(
       );
     },
 
+    getOrganizationSettings(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.getOrganizationSettings(
+            sql,
+            organizationId,
+          );
+          const row = one(rows.rows);
+          return {
+            email: row.contact_email ?? '',
+            timezone: row.settings_timezone,
+          };
+        },
+      );
+    },
+
+    updateOrganizationSettings(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      body: { id: string; email: string; timezone: string },
+    ) {
+      assertOrganization(header, organizationId);
+      const email = body.email.trim().toLowerCase();
+      const timezones = [
+        'America/Los_Angeles',
+        'America/Chicago',
+        'America/New_York',
+      ] as const;
+      if (
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        !timezones.includes(body.timezone as (typeof timezones)[number])
+      ) {
+        throw new ApiError(
+          422,
+          'invalid_request',
+          'Enter an organization contact email and a supported time zone.',
+          {
+            fields: {
+              email: ['Enter an email address like office@example.org.'],
+              timezone: ['Choose Pacific, Central or Eastern.'],
+            },
+          },
+        );
+      }
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const rows = await repository.updateOrganizationSettings(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            eventId: body.id,
+            email,
+            timezone: body.timezone,
+          });
+          const row = one(rows.rows);
+          return {
+            email: row.contact_email ?? '',
+            timezone: row.settings_timezone,
+          };
+        },
+      );
+    },
+
     async createOperation(
       credential: string,
       organizationId: string,
