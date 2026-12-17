@@ -765,6 +765,31 @@ try {
           .click();
         assert.equal((await released).status(), 200);
 
+        const displayLink = page.getByRole('link', {
+          name: 'Open presentation window',
+          exact: true,
+        });
+        await displayLink.waitFor();
+        const displayPath = await displayLink.getAttribute('href');
+        assert.ok(displayPath?.startsWith('/classroom/display/'));
+        const projector = await context.newPage();
+        try {
+          await projector.goto(new URL(displayPath, webUrl).toString());
+          await projector
+            .getByText(classroomActivityTitle, { exact: true })
+            .waitFor({ timeout: 60_000 });
+          await projector
+            .getByText(classroomActivityPrompt, { exact: true })
+            .waitFor();
+          coverage.push({
+            persona: persona.key,
+            destination: displayPath.split('#')[0],
+            check: 'classroom-display-pairing',
+          });
+        } finally {
+          await projector.close();
+        }
+
         coverage.push({
           persona: persona.key,
           destination: connectDestination,
