@@ -14,8 +14,10 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { OperationForm, formText } from './operation-form.js';
 import { unwrap } from '../lib/api.js';
+import { matchingLearner } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -35,6 +37,8 @@ export function SiteSessionAttendancePage({
   siteId: string;
 }) {
   const { scopeKey, session } = useSession();
+  const [searchParams] = useSearchParams();
+  const learnerId = searchParams.get('learnerId');
   const [date, setDate] = useState(today);
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
@@ -56,12 +60,20 @@ export function SiteSessionAttendancePage({
             onChange={(event) => setDate(event.target.value)}
           />
         </Field>
+        {learnerId ? (
+          <Notice tone="info">
+            Showing loaded site session attendance for this learner. This is not
+            official daily attendance.{' '}
+            <Link to="/attendance">Show every loaded record</Link>
+          </Notice>
+        ) : null}
         {operationId && date ? (
           <SiteRoster
             key={`${scopeKey}:${operationId}:${siteId}:${date}`}
             operationId={operationId}
             siteId={siteId}
             date={date}
+            learnerId={learnerId}
           />
         ) : (
           <Notice tone="info">Select an authorized operation and date.</Notice>
@@ -75,10 +87,12 @@ function SiteRoster({
   operationId,
   siteId,
   date,
+  learnerId,
 }: {
   operationId: string;
   siteId: string;
   date: string;
+  learnerId: string | null;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const [selection, setSelection] = useState<string>();
@@ -152,7 +166,7 @@ function SiteRoster({
       <DirectoryTable
         label="Site session attendance"
         caption="Authorized native Class participants and current attendance decisions at this site."
-        rows={roster.data?.items ?? []}
+        rows={matchingLearner(roster.data?.items ?? [], learnerId)}
         columns={columns}
         rowKey={(row) => row.participantId}
         loading={roster.loading ? 'Loading site attendance.' : false}

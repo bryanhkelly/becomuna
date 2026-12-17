@@ -14,7 +14,9 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { PersonRecordLinks } from '../components/person-record-links.js';
+import { matchingLearner } from '../lib/person-record-links.js';
 import {
   AcademicTranscriptRecord,
   type AcademicTranscript,
@@ -41,6 +43,8 @@ type AcademicStudent =
 
 export function RegistrarPage() {
   const { client, headers, scopeKey, operationId } = useScopedSdk();
+  const [searchParams] = useSearchParams();
+  const learnerId = searchParams.get('learnerId');
   const placements = useEnrollmentPlacements();
   const students = useSdkQuery(
     `${scopeKey}:registrar:academic-students`,
@@ -93,7 +97,19 @@ export function RegistrarPage() {
         title: 'Student number',
         render: (item) => item.studentNumber,
       },
-      { id: 'person', title: 'Person', render: (item) => item.personId },
+      {
+        id: 'person',
+        title: 'Person',
+        render: (item) => (
+          <div className="page-stack">
+            <span>{item.personId}</span>
+            <PersonRecordLinks
+              personId={item.personId}
+              label={`Records for student ${item.studentNumber}`}
+            />
+          </div>
+        ),
+      },
       { id: 'status', title: 'Status', render: (item) => item.status },
     ],
     [],
@@ -146,7 +162,15 @@ export function RegistrarPage() {
         actions={
           <div className="inline-actions">
             <Button asChild variant="secondary">
-              <Link to="/attendance">Attendance</Link>
+              <Link
+                to={
+                  learnerId
+                    ? `/attendance?learnerId=${encodeURIComponent(learnerId)}`
+                    : '/attendance'
+                }
+              >
+                Attendance
+              </Link>
             </Button>
             <Button asChild variant="secondary">
               <Link to="/student-services">Restricted services</Link>
@@ -166,6 +190,12 @@ export function RegistrarPage() {
         enrollment, and the browser never calculates official credit or
         graduation eligibility.
       </Notice>
+      {learnerId ? (
+        <Notice tone="info">
+          Showing loaded academic students and issued transcripts for this
+          learner. <Link to="/registrar">Show every loaded record</Link>
+        </Notice>
+      ) : null}
       <div className="operations-grid">
         <Panel
           title="Enrollment placements"
@@ -203,7 +233,9 @@ export function RegistrarPage() {
           <DirectoryTable
             label="Academic students"
             caption="Authorized academic student records; credit status is established elsewhere."
-            rows={students.data?.items || []}
+            rows={(students.data?.items ?? []).filter(
+              (item) => !learnerId || item.personId === learnerId,
+            )}
             columns={studentColumns}
             rowKey={(item) => item.id}
             loading={students.loading ? 'Loading academic students.' : false}
@@ -230,7 +262,7 @@ export function RegistrarPage() {
         <DirectoryTable
           label="Academic transcripts"
           caption="Immutable server-issued transcript snapshots and revision lineage."
-          rows={transcripts.data?.items || []}
+          rows={matchingLearner(transcripts.data?.items ?? [], learnerId)}
           columns={transcriptColumns}
           rowKey={(item) => item.id}
           loading={transcripts.loading ? 'Loading issued transcripts.' : false}

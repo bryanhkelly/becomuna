@@ -14,6 +14,8 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { matchingLearner } from '../lib/person-record-links.js';
 import { AttendanceOperationsPanel } from '../components/attendance-operations-panel.js';
 import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
@@ -47,6 +49,8 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const { client, headers, scopeKey, session } = useScopedSdk();
   const [correctionId, setCorrectionId] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
+  const [searchParams] = useSearchParams();
+  const learnerId = searchParams.get('learnerId');
   const [dateFilter, setDateFilter] = useState('');
   const [stateFilter, setStateFilter] = useState('');
   const [historyFilter, setHistoryFilter] = useState('current');
@@ -81,7 +85,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const correction = attendance.data?.items.find(
     (item) => item.id === correctionId && item.isCurrent,
   );
-  const visibleRows = (attendance.data?.items ?? [])
+  const visibleRows = matchingLearner(attendance.data?.items ?? [], learnerId)
     .filter(
       (item) =>
         (!dateFilter || item.attendanceDate === dateFilter) &&
@@ -189,6 +193,12 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
             </Select>
           </Field>
         </div>
+        {learnerId ? (
+          <Notice tone="info">
+            Showing loaded official attendance for this learner.{' '}
+            <Link to="/attendance">Show every loaded record</Link>
+          </Notice>
+        ) : null}
         <p>
           {visibleRows.length} matching loaded records. This is not an
           expected-attendance count or rate.

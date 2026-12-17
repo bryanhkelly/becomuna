@@ -1,0 +1,41 @@
+export type PersonRecordLink = {
+  href: string;
+  label: string;
+};
+
+export function personRecordLinks(input: {
+  personId: string;
+  classId?: string;
+}): PersonRecordLink[] {
+  const personId = encodeURIComponent(input.personId);
+  const links: PersonRecordLink[] = [
+    {
+      href: `/attendance?learnerId=${personId}`,
+      label: 'Attendance',
+    },
+  ];
+  if (input.classId) {
+    const classId = encodeURIComponent(input.classId);
+    links.unshift({
+      href: `/teaching/classes/${classId}?view=curriculum`,
+      label: 'Class curriculum',
+    });
+    links.push({
+      href: `/teaching/classes/${classId}/support/${personId}`,
+      label: 'Support and safety',
+    });
+  }
+  links.push({
+    href: `/registrar?learnerId=${personId}`,
+    label: 'Issued records',
+  });
+  return links;
+}
+
+export function matchingLearner<T extends { learnerId: string }>(
+  items: readonly T[],
+  learnerId: string | null,
+): T[] {
+  if (!learnerId) return items.slice();
+  return items.filter((item) => item.learnerId === learnerId);
+}
