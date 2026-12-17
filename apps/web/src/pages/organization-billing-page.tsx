@@ -68,6 +68,9 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
         <Link to={`/organizations/${organizationId}`}>
           Organization overview
         </Link>
+        <Link to={`/organizations/${organizationId}/online-sales`}>
+          Online sales
+        </Link>
         {session?.workspace.capabilities.includes('write_finance') ? (
           <Link to={`/organizations/${organizationId}/purchasing`}>
             Purchasing and licensing

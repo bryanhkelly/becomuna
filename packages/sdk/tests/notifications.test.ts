@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import {
   classifyNotification,
   notificationCategory,
+  notificationEmailPurposes,
+  producedNotificationCategories,
   notificationKinds,
   notificationTitle,
   notificationTypes,
@@ -265,6 +267,18 @@ void test('grade payloads classify with feedback-aware titles', () => {
     }),
     undefined,
   );
+});
+
+void test('every produced category has an email preference purpose', () => {
+  for (const category of producedNotificationCategories()) {
+    assert.ok(
+      Object.hasOwn(notificationEmailPurposes, category),
+      `${category} has no email preference purpose`,
+    );
+  }
+  const purposes = Object.values(notificationEmailPurposes);
+  assert.equal(new Set(purposes).size, purposes.length);
+  for (const purpose of purposes) assert.ok(purpose.length <= 80);
 });
 
 void test('unregistered or incomplete payloads stay unclassified', () => {

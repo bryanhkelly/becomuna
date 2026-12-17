@@ -1,0 +1,581 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import {
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
+import { createDatabase } from '../../src/foundation/database.js';
+import type { IdentityVerifier } from '../../src/foundation/identity.js';
+import type { PaymentWebhookTarget } from '../../src/modules/commerce/payment-webhook-route.js';
+import {
+  createProviderPaymentRepository,
+  recoverPaidFulfillment,
+  type ProviderPaymentRepository,
+} from '../../src/modules/commerce/payment-worker.js';
+import { createStripeProvider } from '../../src/modules/commerce/stripe.js';
+
+const DATABASE = 'becomuna_test_ws08_checkout';
+const ISSUER = 'https://identity.test.becomuna.local';
+const PASSWORD = 'foundation-test';
+const WEBHOOK_PATH = '/api/v1/providers/stripe/webhook';
+const SECRET = 'whsec_syntheticcheckoutsecret01';
+const MERCHANT = 'f9000000-0000-4000-8000-000000000001';
+const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
+
+const IDS = {
+  harborDeployment: 'f1000000-0000-4000-8000-000000000010',
+  offeringVersion: 'f1000000-0000-4000-8000-00000000000e',
+  learner: 'f1000000-0000-4000-8000-000000000020',
+  paidPrice: 'f9000000-0000-4000-8000-000000000010',
+} as const;
+
+function databaseUrl(user: string, password: string): string {
+  const url = new URL(adminUrl ?? 'postgresql://127.0.0.1:5432/postgres');
+  url.username = user;
+  url.password = password;
+  url.pathname = `/${DATABASE}`;
+  return url.toString();
+}
+
+function assertDisposable(name: string): void {
+  if (!name.startsWith('becomuna_test_') || name === 'becomuna_v1') {
+    throw new Error(`Refusing to use database ${name}.`);
+  }
+  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
+    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
+  }
+}
+
+function psql(database: string, sql: string, file?: string): string {
+  if (database !== 'postgres') assertDisposable(database);
+  if (!adminUrl) throw new Error('BECOMUNA_ADMIN_URL is required.');
+  const url = new URL(adminUrl);
+  url.pathname = `/${database}`;
+  const command = file ? ['-f', file] : ['-At', '-c', sql];
+  return execFileSync(
+    'psql',
+    ['-v', 'ON_ERROR_STOP=1', '-X', '-d', url.toString(), ...command],
+    { encoding: 'utf8' },
+  );
+}
+
+/** Runs as a restricted login; returns the error text or '' on success. */
+function restricted(url: string, sql: string): string {
+  try {
+    execFileSync(
+      'psql',
+      ['-v', 'ON_ERROR_STOP=1', '-X', '-At', '-d', url, '-c', sql],
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    return '';
+  } catch (error) {
+    return String((error as { stderr?: unknown }).stderr ?? error);
+  }
+}
+
+function resetDatabase(): void {
+  assertDisposable(DATABASE);
+  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  psql('postgres', `CREATE DATABASE ${DATABASE}`);
+  const migrationUrl = new URL(adminUrl ?? '');
+  migrationUrl.pathname = `/${DATABASE}`;
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: migrationUrl.toString(),
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
+  psql(
+    DATABASE,
+    `DO $$ BEGIN
+       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
+         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+     EXCEPTION WHEN duplicate_object THEN
+       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
+     END $$;
+     DO $$ BEGIN
+       CREATE ROLE becomuna_payment_worker_runtime LOGIN PASSWORD '${PASSWORD}'
+         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+     EXCEPTION WHEN duplicate_object THEN
+       ALTER ROLE becomuna_payment_worker_runtime PASSWORD '${PASSWORD}';
+     END $$;
+     GRANT becomuna_app TO becomuna_api_runtime;
+     GRANT becomuna_payment_worker TO becomuna_payment_worker_runtime;
+     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime, becomuna_payment_worker_runtime;`,
+  );
+  const seed = fileURLToPath(
+    new URL(
+      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
+      import.meta.url,
+    ),
+  );
+  psql(DATABASE, '', seed);
+  psql(
+    DATABASE,
+    `INSERT INTO prices(id, offering_version_id, currency, amount, valid_from)
+     VALUES ('${IDS.paidPrice}', '${IDS.offeringVersion}', 'USD', 120, now() - interval '1 day')`,
+  );
+}
+
+function count(sql: string): number {
+  return Number(psql(DATABASE, sql).trim());
+}
+
+/** Controlled Stripe test double: checkout sessions and payment intents. */
+function stripeDouble() {
+  const intents = new Map<
+    string,
+    { orderId: string; amount: number; status: string }
+  >();
+  const checkouts: URLSearchParams[] = [];
+  const request: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (url === 'https://api.stripe.com/v1/checkout/sessions') {
+      const body = init?.body as URLSearchParams;
+      checkouts.push(body);
+      const orderId = body.get('client_reference_id') ?? '';
+      return Promise.resolve(
+        Response.json({
+          id: 'cs_test_' + orderId.replaceAll('-', ''),
+          livemode: false,
+          url:
+            'https://checkout.stripe.com/c/pay/cs_test_' + orderId.slice(0, 8),
+          client_reference_id: orderId,
+          amount_total: Number(
+            body.get('line_items[0][price_data][unit_amount]'),
+          ),
+          currency: body.get('line_items[0][price_data][currency]'),
+        }),
+      );
+    }
+    const reference = url.split('/payment_intents/')[1];
+    const intent = reference ? intents.get(reference) : undefined;
+    if (!intent || !reference) {
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    }
+    return Promise.resolve(
+      Response.json({
+        id: reference,
+        amount: intent.amount,
+        amount_received: intent.status === 'succeeded' ? intent.amount : 0,
+        livemode: false,
+        currency: 'usd',
+        status: intent.status,
+        metadata: { becomuna_order_id: intent.orderId },
+      }),
+    );
+  };
+  return { intents, checkouts, request };
+}
+
+function signedEvent(eventId: string, reference: string, orderId: string) {
+  const payload = JSON.stringify({
+    id: eventId,
+    type: 'payment_intent.succeeded',
+    livemode: false,
+    created: Math.floor(Date.now() / 1000) - 5,
+    data: {
+      object: {
+        id: reference,
+        object: 'payment_intent',
+        metadata: { becomuna_order_id: orderId },
+      },
+    },
+  });
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = createHmac('sha256', SECRET)
+    .update(timestamp + '.')
+    .update(payload)
+    .digest('hex');
+  return {
+    payload,
+    headers: {
+      'content-type': 'application/json',
+      'stripe-signature': `t=${timestamp},v1=${signature}`,
+    },
+  };
+}
+
+void test(
+  'WS-COMMERCE hosted checkout records one verified payment and recovers fulfillment',
+  {
+    skip:
+      process.env['BECOMUNA_DISPOSABLE'] === '1' && adminUrl
+        ? false
+        : 'disposable database not requested',
+  },
+  async () => {
+    resetDatabase();
+    const runtimeUrl = databaseUrl('becomuna_api_runtime', PASSWORD);
+    const workerUrl = databaseUrl('becomuna_payment_worker_runtime', PASSWORD);
+    const subjects = new Map([
+      ['identity-token-learner-a', 'learner-a'],
+      ['identity-token-guardian-a', 'guardian-a'],
+    ]);
+    const verifier: IdentityVerifier = {
+      verify(token) {
+        const subject = subjects.get(token);
+        if (!subject) throw new Error(`Unexpected identity token ${token}`);
+        return Promise.resolve({
+          issuer: ISSUER,
+          subject,
+          expiresAt: new Date(Date.now() + 60_000),
+          emailVerified: false,
+        });
+      },
+    };
+    const database = createDatabase({
+      connectionString: runtimeUrl,
+      runtimeRole: 'becomuna_api_runtime',
+      appRole: 'becomuna_app',
+      databaseName: DATABASE,
+      poolMax: 3,
+    });
+    const workerDatabase = createDatabase({
+      connectionString: workerUrl,
+      runtimeRole: 'becomuna_payment_worker_runtime',
+      appRole: 'becomuna_payment_worker',
+      databaseName: DATABASE,
+      poolMax: 3,
+    });
+    const stripe = stripeDouble();
+    const provider = createStripeProvider(
+      {
+        apiKey: 'sk_test_synthetic',
+        successUrl: 'https://learn.example.test/purchases/complete',
+        cancelUrl: 'https://learn.example.test/purchases/cancelled',
+      },
+      stripe.request,
+    );
+    const repository = createProviderPaymentRepository(workerDatabase);
+    let failFulfillment = false;
+    const observed: ProviderPaymentRepository = {
+      ...repository,
+      fulfill(orderId) {
+        if (failFulfillment) {
+          return Promise.reject(new Error('synthetic fulfillment outage'));
+        }
+        return repository.fulfill(orderId);
+      },
+    };
+    const webhookTarget: PaymentWebhookTarget = {
+      secret: SECRET,
+      scope: { organizationId: MERCHANT, liveMode: false },
+      context: { repository: observed, provider, account: 'platform:test' },
+    };
+    const app = await createApp(
+      loadConfig({
+        NODE_ENV: 'test',
+        HOST: '127.0.0.1',
+        PORT: '3000',
+        LOG_LEVEL: 'fatal',
+        DATABASE_URL: runtimeUrl,
+        DATABASE_NAME: DATABASE,
+        DB_POOL_MAX: '3',
+      }),
+      {
+        database,
+        verifier,
+        paymentProvider: provider,
+        paymentWebhookTarget: webhookTarget,
+      },
+    );
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const address = app.server.address();
+    if (!address || typeof address === 'string') {
+      throw new Error('API did not bind to a TCP port.');
+    }
+    const credentials = credentialStore();
+    const client = createBecomunaClient({
+      baseUrl: `http://127.0.0.1:${address.port}`,
+      accessToken: credentials.accessToken,
+    });
+    const signIn = async (token: string) => {
+      const opened = await client.POST('/api/v1/auth/sessions', {
+        body: { idToken: token },
+      });
+      assert.equal(opened.response.status, 201);
+      credentials.replace(opened.data?.credential ?? '');
+    };
+    const purchase = async (key: string) => {
+      const submitted = await client.POST('/api/v1/purchases', {
+        body: {
+          deploymentId: IDS.harborDeployment,
+          priceId: IDS.paidPrice,
+          idempotencyKey: key,
+        },
+      });
+      assert.equal(submitted.response.status, 200);
+      return submitted.data?.orderId ?? '';
+    };
+    const deliver = (event: ReturnType<typeof signedEvent>) =>
+      app.inject({
+        method: 'POST',
+        url: WEBHOOK_PATH,
+        headers: event.headers,
+        payload: event.payload,
+      });
+
+    try {
+      await signIn('identity-token-learner-a');
+      const orderId = await purchase('checkout:learner-a-001');
+
+      // Checkout opens a hosted page for the exact invoice total.
+      const checkout = await client.POST(
+        '/api/v1/purchases/{orderId}/checkout',
+        {
+          params: { path: { orderId } },
+        },
+      );
+      assert.equal(checkout.response.status, 200);
+      assert.equal(checkout.data?.total, '120.000000');
+      assert.equal(checkout.data?.currency, 'USD');
+      assert.match(
+        checkout.data?.checkoutUrl ?? '',
+        /^https:\/\/checkout\.stripe\.com\//,
+      );
+      const sent = stripe.checkouts[0];
+      assert.equal(
+        sent?.get('line_items[0][price_data][unit_amount]'),
+        '12000',
+      );
+      assert.equal(
+        new URL(sent?.get('success_url') ?? '').searchParams.get('order'),
+        orderId,
+      );
+      const reopened = await client.POST(
+        '/api/v1/purchases/{orderId}/checkout',
+        {
+          params: { path: { orderId } },
+        },
+      );
+      assert.equal(reopened.response.status, 200);
+      assert.equal(reopened.data?.invoiceId, checkout.data?.invoiceId);
+      assert.equal(
+        count(
+          `SELECT count(*) FROM invoice_lines l
+           JOIN financial_obligations o ON o.id=l.obligation_id
+           JOIN purchase_order_lines pl ON o.reference='purchase-line:'||pl.id::text
+           WHERE pl.order_id='${orderId}'`,
+        ),
+        1,
+      );
+
+      // Another person cannot open checkout for the learner's order.
+      await signIn('identity-token-guardian-a');
+      const foreign = await client.POST(
+        '/api/v1/purchases/{orderId}/checkout',
+        {
+          params: { path: { orderId } },
+        },
+      );
+      assert.equal(foreign.response.status, 404);
+      await signIn('identity-token-learner-a');
+
+      // A forged signature has no financial effect.
+      stripe.intents.set('pi_test_checkout_a', {
+        orderId,
+        amount: 12000,
+        status: 'succeeded',
+      });
+      const event = signedEvent(
+        'evt_test_checkout_a',
+        'pi_test_checkout_a',
+        orderId,
+      );
+      const tampered = await app.inject({
+        method: 'POST',
+        url: WEBHOOK_PATH,
+        headers: event.headers,
+        payload: event.payload.replace(
+          'payment_intent.succeeded',
+          'payment_intent.canceled',
+        ),
+      });
+      assert.equal(tampered.statusCode, 401);
+      assert.equal(
+        count(`SELECT count(*) FROM payments WHERE provider='stripe'`),
+        0,
+      );
+
+      // One verified event settles, allocates and fulfills.
+      const accepted = await deliver(event);
+      assert.equal(accepted.statusCode, 204);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT p.state || '|' || p.amount || '|' || p.provider_account || '|' || e.state || '|' || e.event_kind
+           FROM payments p JOIN payment_provider_events e ON e.payment_id=p.id
+           WHERE p.external_id='pi_test_checkout_a'`,
+        ).trim(),
+        'settled|120.000000|platform:test|applied|payment.settled',
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT o.state || '|' || l.state || '|' || e.state || '|' || e.person_id
+           FROM purchase_orders o JOIN purchase_order_lines l ON l.order_id=o.id
+           JOIN purchase_fulfillments f ON f.line_id=l.id
+           JOIN entitlements e ON e.id=f.entitlement_id WHERE o.id='${orderId}'`,
+        ).trim(),
+        `completed|fulfilled|active|${IDS.learner}`,
+      );
+
+      // Duplicate and parallel deliveries change nothing.
+      const replays = await Promise.all([
+        deliver(event),
+        deliver(event),
+        deliver(event),
+      ]);
+      assert.deepEqual(
+        replays.map((reply) => reply.statusCode),
+        [204, 204, 204],
+      );
+      // A different event about the same payment adds evidence, not money.
+      const second = await deliver(
+        signedEvent('evt_test_checkout_a2', 'pi_test_checkout_a', orderId),
+      );
+      assert.equal(second.statusCode, 204);
+      assert.equal(
+        count(`SELECT count(*) FROM payments WHERE provider='stripe'`),
+        1,
+      );
+      assert.equal(
+        count(
+          `SELECT count(*) FROM payment_provider_events WHERE provider='stripe'`,
+        ),
+        2,
+      );
+      assert.equal(
+        count(
+          `SELECT count(*) FROM payment_line_allocations x
+           JOIN payments p ON p.id=x.payment_id WHERE p.provider='stripe'`,
+        ),
+        1,
+      );
+      assert.equal(
+        count(
+          `SELECT count(*) FROM purchase_fulfillments f
+           JOIN purchase_order_lines l ON l.id=f.line_id WHERE l.order_id='${orderId}'`,
+        ),
+        1,
+      );
+
+      // A provider readback that disagrees with the order is never recorded.
+      const mismatchOrder = await purchase('checkout:learner-a-002');
+      const mismatchCheckout = await client.POST(
+        '/api/v1/purchases/{orderId}/checkout',
+        { params: { path: { orderId: mismatchOrder } } },
+      );
+      assert.equal(mismatchCheckout.response.status, 200);
+      stripe.intents.set('pi_test_checkout_b', {
+        orderId: mismatchOrder,
+        amount: 100,
+        status: 'succeeded',
+      });
+      const mismatch = await deliver(
+        signedEvent('evt_test_checkout_b', 'pi_test_checkout_b', mismatchOrder),
+      );
+      assert.equal(mismatch.statusCode, 503);
+      assert.equal(
+        count(
+          `SELECT count(*) FROM payments WHERE external_id='pi_test_checkout_b'`,
+        ),
+        0,
+      );
+
+      // Payment succeeds while fulfillment is down; recovery completes it once.
+      const recoveryOrder = await purchase('checkout:learner-a-003');
+      const recoveryCheckout = await client.POST(
+        '/api/v1/purchases/{orderId}/checkout',
+        { params: { path: { orderId: recoveryOrder } } },
+      );
+      assert.equal(recoveryCheckout.response.status, 200);
+      stripe.intents.set('pi_test_checkout_c', {
+        orderId: recoveryOrder,
+        amount: 12000,
+        status: 'succeeded',
+      });
+      failFulfillment = true;
+      const deferred = await deliver(
+        signedEvent('evt_test_checkout_c', 'pi_test_checkout_c', recoveryOrder),
+      );
+      assert.equal(deferred.statusCode, 204);
+      failFulfillment = false;
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT state FROM purchase_orders WHERE id='${recoveryOrder}'`,
+        ).trim(),
+        'accepted',
+      );
+      assert.deepEqual(await repository.listUnfulfilled(20), [recoveryOrder]);
+      const recovered = await recoverPaidFulfillment(repository, 20);
+      assert.deepEqual(recovered, { fulfilled: [recoveryOrder], failed: [] });
+      assert.deepEqual(await recoverPaidFulfillment(repository, 20), {
+        fulfilled: [],
+        failed: [],
+      });
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT state FROM purchase_orders WHERE id='${recoveryOrder}'`,
+        ).trim(),
+        'completed',
+      );
+      assert.equal(
+        count(
+          `SELECT count(*) FROM purchase_fulfillments f
+           JOIN purchase_order_lines l ON l.id=f.line_id
+           WHERE l.order_id IN ('${orderId}','${recoveryOrder}')`,
+        ),
+        2,
+      );
+
+      // Restricted roles: the application cannot record payments, and the
+      // worker cannot read or write ledger tables directly.
+      assert.match(
+        restricted(
+          runtimeUrl,
+          `SET ROLE becomuna_app; SELECT * FROM becomuna_auth.record_provider_payment('stripe','platform:test','evt_x','${'0'.repeat(64)}','${orderId}','pi_x',120,'USD',gen_random_uuid(),gen_random_uuid(),gen_random_uuid())`,
+        ),
+        /permission denied/,
+      );
+      assert.match(
+        restricted(
+          runtimeUrl,
+          `SET ROLE becomuna_app; SELECT * FROM becomuna_auth.list_unfulfilled_settled_purchases(5)`,
+        ),
+        /permission denied/,
+      );
+      assert.match(
+        restricted(
+          workerUrl,
+          `SET ROLE becomuna_payment_worker; SELECT count(*) FROM payments`,
+        ),
+        /permission denied/,
+      );
+      assert.match(
+        restricted(
+          workerUrl,
+          `SET ROLE becomuna_payment_worker; SELECT * FROM becomuna_auth.fulfill_paid_personal_purchase_as('${IDS.learner}','${orderId}',gen_random_uuid(),gen_random_uuid(),gen_random_uuid())`,
+        ),
+        /permission denied/,
+      );
+    } finally {
+      await app.close();
+      await workerDatabase.close();
+    }
+  },
+);

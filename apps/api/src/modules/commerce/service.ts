@@ -16,13 +16,25 @@ import {
   pageInput,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
+import {
+  PaymentProviderError,
+  type PaymentProvider,
+} from './payment-provider.js';
+import { minorUnits } from './payment-worker.js';
+
+// Hosted checkout currencies with two minor units. Others fail closed until
+// their provider minor-unit rules are verified.
+const hostedCheckoutCurrencies = new Set(['USD', 'CAD', 'EUR', 'GBP', 'AUD']);
 
 function money(value: string): string {
   return numericText(value);
 }
 
-export function createCommerceService(database: Database) {
-  return {
+export function createCommerceService(
+  database: Database,
+  paymentProvider?: PaymentProvider,
+) {
+  const service = {
     submitPersonalPurchase(
       credential: string,
       body: { deploymentId: string; priceId: string; idempotencyKey: string },
@@ -1055,5 +1067,202 @@ export function createCommerceService(database: Database) {
         },
       );
     },
+    deploymentPurchasePrices(credential: string, deploymentId: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.deploymentPurchasePrices(
+          sql,
+          deploymentId,
+        );
+        return {
+          items: result.rows.map((row) => ({
+            priceId: row.price_id,
+            amount: money(row.amount),
+            currency: row.currency,
+            validTo: instant(row.valid_to),
+          })),
+        };
+      });
+    },
+    /** Issue the buyer's invoice if needed and open a hosted checkout for
+     * exactly its total. Payment is recorded only from a verified provider
+     * event; this response is not payment or enrollment success. */
+    async startPersonalPurchaseCheckout(credential: string, orderId: string) {
+      if (!paymentProvider) {
+        throw new ApiError(
+          503,
+          'unavailable',
+          'Online payment is unavailable.',
+        );
+      }
+      const issued = await service.invoicePersonalPurchase(credential, orderId);
+      const invoice = await service.invoice(credential, issued.invoiceId);
+      if (invoice.payerOrganizationId || !invoice.payerPersonId) {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'Online payment supports personal purchases only.',
+        );
+      }
+      if (
+        invoice.state !== 'issued' ||
+        !/^0(?:\.0+)?$/.test(invoice.allocated)
+      ) {
+        throw new ApiError(
+          409,
+          'conflict',
+          'This invoice already has payments or is no longer open.',
+        );
+      }
+      if (!hostedCheckoutCurrencies.has(issued.currency)) {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'Online payment is not available in this currency.',
+        );
+      }
+      try {
+        const receipt = await paymentProvider.createCheckout({
+          orderId,
+          amountMinor: minorUnits(issued.total, 2),
+          currency: issued.currency.toLowerCase(),
+          description: 'Becomuna purchase',
+          invoiceId: issued.invoiceId,
+          idempotencyKey: `checkout/${orderId}/${issued.invoiceId}`,
+        });
+        return {
+          orderId,
+          invoiceId: issued.invoiceId,
+          currency: issued.currency,
+          total: issued.total,
+          provider: receipt.provider,
+          checkoutUrl: receipt.url,
+        };
+      } catch (error) {
+        if (error instanceof PaymentProviderError) {
+          throw new ApiError(
+            503,
+            'unavailable',
+            'Online payment is temporarily unavailable.',
+          );
+        }
+        throw error;
+      }
+    },
+    organizationPurchasePayments(credential: string, organizationId: string) {
+      // Visibility is enforced by the database: non-finance staff see none.
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.organizationPurchasePayments(
+          sql,
+          organizationId,
+          200,
+        );
+        return {
+          items: result.rows.map((row) => ({
+            orderId: row.order_id,
+            invoiceId: row.invoice_id,
+            buyerPersonId: row.buyer_person_id,
+            lineState: row.line_state,
+            paymentId: row.payment_id,
+            paymentReference: row.payment_reference,
+            paid: money(row.paid),
+            currency: row.currency,
+            settledAt: instant(row.settled_at),
+            refundable: money(row.refundable),
+            refunds: row.refunds.map((refund) => ({
+              refundId: refund.refundId,
+              amount: money(refund.amount),
+              state: refund.state,
+              occurredAt: instant(refund.occurredAt),
+              reconciled: money(refund.reconciled),
+            })),
+          })),
+        };
+      });
+    },
+    /** Seller finance requests a provider refund of a hosted-checkout
+     * purchase. The refund settles only from a verified provider event, and
+     * access is revoked only by refund reconciliation. */
+    async requestPersonalPurchaseRefund(
+      credential: string,
+      orderId: string,
+      body: { amount?: string; idempotencyKey: string },
+    ) {
+      if (!paymentProvider) {
+        throw new ApiError(
+          503,
+          'unavailable',
+          'Online refunds are unavailable.',
+        );
+      }
+      const requested = await withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const refundId = deterministicId([
+            'provider-refund',
+            principal.actorPersonId,
+            orderId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.requestPersonalPurchaseRefund(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            orderId,
+            refundId,
+            amount: body.amount ?? null,
+          });
+          return requireMutationResult(result.rows);
+        },
+      );
+      const amount = money(requested.amount);
+      const response = {
+        orderId,
+        refundId: requested.refund_id,
+        amount,
+        currency: requested.currency,
+        state: requested.state,
+      };
+      if (requested.state !== 'pending') return response;
+      try {
+        const receipt = await paymentProvider.createRefund({
+          refundId: requested.refund_id,
+          paymentReference: requested.payment_reference,
+          amountMinor: minorUnits(requested.amount, requested.minor_units),
+          currency: requested.currency.toLowerCase(),
+          idempotencyKey: `refund/${requested.refund_id}`,
+        });
+        return {
+          ...response,
+          state: receipt.state === 'failed' ? 'failed' : 'pending',
+        };
+      } catch (error) {
+        if (!(error instanceof PaymentProviderError)) throw error;
+        if (error.code === 'unconfirmed') {
+          throw new ApiError(
+            503,
+            'unavailable',
+            'The refund outcome is not confirmed yet. Retry with the same request.',
+          );
+        }
+        await withCommandAttributionBoundary(
+          database,
+          credential,
+          false,
+          (sql, principal) =>
+            repository.abandonPersonalPurchaseRefund(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              refundId: requested.refund_id,
+            }),
+        );
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The payment provider declined this refund.',
+        );
+      }
+    },
   };
+  return service;
 }

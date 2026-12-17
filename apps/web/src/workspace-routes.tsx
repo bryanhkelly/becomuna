@@ -39,6 +39,7 @@ import {
   FundingWorkspacePage,
   InstitutionalPurchasingPage,
   OrganizationBillingPage,
+  OrganizationOnlineSalesPage,
   OrganizationInvoicePage,
   AttendancePage,
   AssessmentScoringPage,
@@ -54,6 +55,10 @@ import {
   DeploymentsPage,
   DiscoveryPage,
   DiscoveryDetailPage,
+  MyPurchasesPage,
+  OfferingPricesPage,
+  MyPurchaseReceiptPage,
+  PurchaseReturnPage,
   EnrollmentsPage,
   FacilitatorSessionPage,
   FamilyPage,
@@ -283,6 +288,9 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/me/settings', element: <AccountSettingsPage /> },
   { path: '/me/settings/:section', element: <AccountSettingsPage /> },
   { path: '/me/activity', element: <PersonalActivityPage /> },
+  { path: '/me/purchases', element: <MyPurchasesPage /> },
+  { path: '/me/purchases/:invoiceId', element: <MyPurchaseReceiptPage /> },
+  { path: '/purchases/:outcome', element: <PurchaseReturnPage /> },
   { path: '/me/events', element: <PersonalEventsPage /> },
   { path: '/me/calendar', element: <PersonalCalendarPage /> },
   {
@@ -475,6 +483,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   { path: '/programs', element: <OverviewPage /> },
   { path: '/catalog', element: <CatalogPage /> },
+  {
+    path: '/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices',
+    element: <OfferingPricesPage />,
+  },
   { path: '/curriculum', element: <CurriculumPage /> },
   { path: '/deployments', element: <DeploymentsPage /> },
   { path: '/deployments/:deploymentId', element: <DeploymentDetailPage /> },
@@ -539,6 +551,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   {
     path: '/organizations/:organizationId/billing',
     element: <OrganizationBillingPage />,
+  },
+  {
+    path: '/organizations/:organizationId/online-sales',
+    element: <OrganizationOnlineSalesPage />,
   },
   {
     path: '/organizations/:organizationId/billing/:invoiceId',

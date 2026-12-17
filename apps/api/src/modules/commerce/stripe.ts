@@ -174,10 +174,22 @@ export function createStripeProvider(
       ) {
         throw new PaymentProviderError('invalid');
       }
+      // Return destinations are fixed by configuration; only the order is added.
+      const success = new URL(successUrl);
+      success.searchParams.set('order', input.orderId);
+      const cancel = new URL(cancelUrl);
+      cancel.searchParams.set('order', input.orderId);
+      if (input.invoiceId !== undefined) {
+        if (!uuidPattern.test(input.invoiceId)) {
+          throw new PaymentProviderError('invalid');
+        }
+        success.searchParams.set('invoice', input.invoiceId);
+        cancel.searchParams.set('invoice', input.invoiceId);
+      }
       const form = new URLSearchParams({
         mode: 'payment',
-        success_url: successUrl,
-        cancel_url: cancelUrl,
+        success_url: success.href,
+        cancel_url: cancel.href,
         client_reference_id: input.orderId,
         'payment_intent_data[metadata][becomuna_order_id]': input.orderId,
         'line_items[0][price_data][currency]': input.currency,

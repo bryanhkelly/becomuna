@@ -847,3 +847,95 @@ export function recordClassCompletion(
     ],
   );
 }
+
+export interface DeploymentPriceRow extends QueryResultRow {
+  price_id: string;
+  amount: string;
+  currency: string;
+  valid_to: Date | null;
+}
+
+export function deploymentPurchasePrices(sql: Sql, deploymentId: string) {
+  return sql.query<DeploymentPriceRow>(
+    `SELECT price_id, amount::text, currency, valid_to
+     FROM becomuna_auth.deployment_purchase_prices($1)`,
+    [deploymentId],
+  );
+}
+
+export interface RefundRequestRow extends QueryResultRow {
+  refund_id: string;
+  payment_reference: string;
+  amount: string;
+  currency: string;
+  minor_units: number;
+  state: string;
+  replayed: boolean;
+}
+
+export function requestPersonalPurchaseRefund(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    orderId: string;
+    refundId: string;
+    amount: string | null;
+  },
+) {
+  return sql.query<RefundRequestRow>(
+    `SELECT refund_id, payment_reference, amount::text, currency, minor_units, state, replayed
+     FROM becomuna_auth.request_personal_purchase_refund($1,$2,$3,$4,$5::numeric)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.orderId,
+      input.refundId,
+      input.amount,
+    ],
+  );
+}
+
+export function abandonPersonalPurchaseRefund(
+  sql: Sql,
+  input: { sessionId: string; digest: string; refundId: string },
+) {
+  return sql.query(
+    'SELECT becomuna_auth.abandon_personal_purchase_refund($1,$2,$3)',
+    [input.sessionId, input.digest, input.refundId],
+  );
+}
+
+export interface PurchasePaymentRow extends QueryResultRow {
+  order_id: string;
+  invoice_id: string;
+  buyer_person_id: string;
+  line_state: string;
+  payment_id: string;
+  payment_reference: string;
+  paid: string;
+  currency: string;
+  settled_at: Date | null;
+  refundable: string;
+  refunds: {
+    refundId: string;
+    amount: string;
+    state: string;
+    occurredAt: string;
+    reconciled: string;
+  }[];
+}
+
+export function organizationPurchasePayments(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+) {
+  return sql.query<PurchasePaymentRow>(
+    `SELECT order_id, invoice_id, buyer_person_id, line_state, payment_id,
+            payment_reference, paid::text, currency, settled_at,
+            refundable::text, refunds
+     FROM becomuna_auth.organization_purchase_payments($1,$2)`,
+    [organizationId, limit],
+  );
+}

@@ -52,6 +52,9 @@ export function CatalogPage() {
         }),
       ),
   );
+  const publisherByProgram = new Map(
+    (programs.data?.items ?? []).map((row) => [row.id, row.publisherId]),
+  );
   function refresh() {
     void programs.refetch();
     void offerings.refetch();
@@ -191,6 +194,22 @@ export function CatalogPage() {
                       Deploy
                     </Link>
                   ),
+                },
+                {
+                  id: 'prices',
+                  title: 'Prices',
+                  render: (row) => {
+                    const publisherId = publisherByProgram.get(row.programId);
+                    return publisherId ? (
+                      <Link
+                        to={`/catalog/organizations/${encodeURIComponent(publisherId)}/offering-versions/${encodeURIComponent(row.offeringVersionId)}/prices`}
+                      >
+                        Prices
+                      </Link>
+                    ) : (
+                      'Publisher not loaded'
+                    );
+                  },
                 },
               ]}
               empty={

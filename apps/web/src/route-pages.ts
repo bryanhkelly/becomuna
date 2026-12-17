@@ -101,6 +101,11 @@ export const OrganizationBillingPage = lazy(() =>
     default: module.OrganizationBillingPage,
   })),
 );
+export const OrganizationOnlineSalesPage = lazy(() =>
+  import('./pages/organization-online-sales-page.js').then((module) => ({
+    default: module.OrganizationOnlineSalesPage,
+  })),
+);
 export const OrganizationInvoicePage = lazy(() =>
   import('./pages/organization-billing-page.js').then((module) => ({
     default: module.OrganizationInvoicePage,
@@ -378,5 +383,25 @@ export const ProfessionalProfilePage = lazy(() =>
 export const AccountSettingsPage = lazy(() =>
   import('./pages/account-settings-page.js').then((module) => ({
     default: module.AccountSettingsPage,
+  })),
+);
+export const PurchaseReturnPage = lazy(() =>
+  import('./pages/purchase-return-page.js').then((module) => ({
+    default: module.PurchaseReturnPage,
+  })),
+);
+export const OfferingPricesPage = lazy(() =>
+  import('./pages/offering-prices-page.js').then((module) => ({
+    default: module.OfferingPricesPage,
+  })),
+);
+export const MyPurchasesPage = lazy(() =>
+  import('./pages/my-purchases-page.js').then((module) => ({
+    default: module.MyPurchasesPage,
+  })),
+);
+export const MyPurchaseReceiptPage = lazy(() =>
+  import('./pages/my-purchases-page.js').then((module) => ({
+    default: module.MyPurchaseReceiptPage,
   })),
 );

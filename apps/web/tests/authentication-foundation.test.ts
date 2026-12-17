@@ -79,8 +79,13 @@ void test('personal profile and settings are reachable from the account shell', 
     'utf8',
   );
   assert.ok(choices.includes("client.GET('/api/v1/me/channel-choices'"));
-  assert.ok(choices.includes("client.PUT('/api/v1/me/channel-choices'"));
-  assert.ok(choices.includes("id: formText(values['idempotencyKey'])"));
-  assert.ok(choices.includes('refresh={[choices.refetch]}'));
-  assert.doesNotMatch(choices, /crypto\.randomUUID/);
+  const preferences = readFileSync(
+    new URL('src/components/notification-preferences.tsx', root),
+    'utf8',
+  );
+  assert.ok(preferences.includes("client.GET('/api/v1/me/channel-choices'"));
+  assert.ok(preferences.includes("client.PUT('/api/v1/me/channel-choices'"));
+  assert.ok(preferences.includes('existing?.id ?? idempotencyKey'));
+  assert.ok(preferences.includes('refresh: [saved.refetch]'));
+  assert.doesNotMatch(preferences + choices, /crypto\.randomUUID/);
 });

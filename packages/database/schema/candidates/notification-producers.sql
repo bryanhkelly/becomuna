@@ -1,4 +1,4 @@
--- Candidate notification producers for migration 0102 (WS-COMMUNICATIONS).
+-- Candidate notification producers for migration 0099 (WS-COMMUNICATIONS).
 -- Not applied anywhere. In-app intents only: no email or SMS delivery claim,
 -- and no grades, reasons, names or free text in payloads.
 --

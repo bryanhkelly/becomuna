@@ -15,8 +15,8 @@ Event registration, waitlists and attendance are out of scope. Class registratio
 - My Calendar reads class sessions, community events and personal appointments on the server. The workspace calendar reads learning, teaching, conferences, supervision and facilitation by fanning out SDK reads in the browser.
 - Personal appointments can be created, read and answered (migration 0073). There is no create screen and no edit, reschedule or cancel command.
 - Conferences are complete through series, slots, bookings, notes and the conferences screen.
-- Class sessions schedule, reschedule with expected times, cancel and reserve rooms. Room conflicts are checked inside commands. Slice 1 adds the database exclusion constraint on `resource_reservations` as migration 0098.
-- Slice 2 adds migration 0099: organization events with purpose, visibility and draft/published state, and organizer create, revise, reschedule, publish and cancel commands under `/api/v1/organization-events`. No function writes `interest_event_registrations`, so My Events still only shows seeded rows.
+- Class sessions schedule, reschedule with expected times, cancel and reserve rooms. Room conflicts are checked inside commands. Slice 1 adds the database exclusion constraint on `resource_reservations` as migration 0101.
+- Slice 2 adds migration 0102: organization events with purpose, visibility and draft/published state, and organizer create, revise, reschedule, publish and cancel commands under `/api/v1/organization-events`. No function writes `interest_event_registrations`, so My Events still only shows seeded rows.
 - The SDK has RFC 5545 export (`exportCalendar`, `exportClassCalendar`) with no web consumer.
 - Web uses a local `CalendarAgenda` list. The pinned Brentwood artifact already exports `MonthCalendar`, `WeekCalendar`, `AgendaList`, `CalendarSourceFilter`, `TimeZoneField`, `RecurrenceFields` and `EventProfilePage`.
 - Brentwood's reference app models an event lifecycle that also includes capacity, waitlist and attendance; only the organizer lifecycle is in scope here. Its SDK reconciliation registers no calendar, event, conference or room family.
@@ -33,7 +33,7 @@ Event registration, waitlists and attendance are out of scope. Class registratio
    Add commands to update, reschedule with expected current times, publish and cancel. Cancellation releases the reservation.
 
 3. **Withdrawn.** Event registration, waitlist and attendance are out of scope (see Outcome).
-4. **Personal appointments.** Add edit, reschedule (expected current times) and cancel commands, and a create and edit screen. Participants read the changed or cancelled state. Migration `0100-personal-calendar-changes`, the `changeMyCalendarEvent` and `cancelMyCalendarEvent` operations and the screens are on main; invitee selection on the create screen remains.
+4. **Personal appointments.** Add edit, reschedule (expected current times) and cancel commands, and a create and edit screen. Participants read the changed or cancelled state. Migration `0103-personal-calendar-changes`, the `changeMyCalendarEvent` and `cancelMyCalendarEvent` operations and the screens are on main; invitee selection on the create screen remains.
 5. **Brentwood screens and export.**
    - Replace the local `CalendarAgenda` with Brentwood month, week and agenda views on both calendars.
    - Add an organization events directory, the event editor, `EventProfilePage` and a public event page.

@@ -27,6 +27,10 @@ export interface PaymentEvent {
   occurredAt: string;
   replayKey: string;
   signalHash: string;
+  /** Order named in the signed payment metadata; verified again by readback. */
+  orderId?: string;
+  /** Becomuna refund named in the signed refund metadata. */
+  refundId?: string;
 }
 
 /** Normalize a signed signal; retrieve the current provider object before
@@ -76,7 +80,11 @@ export function readStripeWebhook(
   const liveMode = event?.['livemode'];
   const created = event?.['created'];
   const data = webhookObject(event?.['data']);
-  const reference = webhookObject(data?.['object'])?.['id'];
+  const object = webhookObject(data?.['object']);
+  const reference = object?.['id'];
+  const metadata = webhookObject(object?.['metadata']);
+  const orderId = metadata?.['becomuna_order_id'];
+  const refundId = metadata?.['becomuna_refund_id'];
   if (
     typeof kind !== 'string' ||
     !supported.has(kind) ||
@@ -121,5 +129,11 @@ export function readStripeWebhook(
     kind,
     liveMode,
     occurredAt: new Date(created * 1000).toISOString(),
+    ...(typeof orderId === 'string' && uuidPattern.test(orderId)
+      ? { orderId: orderId.toLowerCase() }
+      : {}),
+    ...(typeof refundId === 'string' && uuidPattern.test(refundId)
+      ? { refundId: refundId.toLowerCase() }
+      : {}),
   };
 }

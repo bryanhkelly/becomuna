@@ -4,7 +4,7 @@
 
 WS-CALENDAR slice 4 on branch `claude/youthful-bohr-u4x5ai`, after `7c2ff1ec`.
 
-- Candidate migration `0100-personal-calendar-changes` requires the 0098 ledger row and changes no tables. It adds two organizer-only commands on personal calendars:
+- Candidate migration `0103-personal-calendar-changes` requires the 0098 ledger row and changes no tables. It adds two organizer-only commands on personal calendars:
   - `change_my_calendar_event` sets the title and times against the expected current times. Stale expected times fail as a serialization conflict. When the times move, every invitee answer returns to invited, because an answer to the old time no longer holds. A title-only change keeps answers. An exact replay returns the current record.
   - `cancel_my_calendar_event` marks the appointment cancelled. A repeat is a no-op.
   - Only the calendar owner can act. Invitees and other people get not found. Both commands audit `personal_calendar.event_changed` or `personal_calendar.event_cancelled`.
@@ -31,7 +31,7 @@ WS-CALENDAR slice 4 on branch `claude/youthful-bohr-u4x5ai`, after `7c2ff1ec`.
 
 ## Integration
 
-At the product owner's direction, WS-CALENDAR slices 1, 2 and 4 merged to main after main took `0097-session-plan-facilitators`. The candidates were renumbered: room exclusion is `0098-room-reservation-exclusion`, organization events `0099-organization-events` and personal appointment changes `0100-personal-calendar-changes`. The wrappers and manifest now chain from 0097. The numbered chain applied 0001 through 0100 on a fresh disposable database. Canonical CI runs on main after the merge.
+At the product owner's direction, WS-CALENDAR slices 1, 2 and 4 merged to main. Main had registered `0097-session-plan-facilitators` and `0100-commerce-provider-payments`, and holds `0098` for LiveKit and `0099` for the notification feed. Following the commerce precedent, the calendar migrations take the next free ids after the latest registered one, and chain from `0100-commerce-provider-payments`: room exclusion is `0101-room-reservation-exclusion`, organization events `0102-organization-events` and personal appointment changes `0103-personal-calendar-changes`. The reservations are unchanged. Canonical CI runs on main after the merge.
 
 ## Remaining work
 
