@@ -205,7 +205,7 @@
       "spec": "work/PROGRAMS-ADMISSIONS-PATHWAYS.md",
       "owner": "WS-PROGRAMS-ADMISSIONS-PATHWAYS implementing owner (cursor dispatch)",
       "intake": "intake/programs-admissions-pathways/README.md",
-      "note": "Slices 1–2 merged (#167 read, #171 lifecycle, #172 manifest 0076–0078, #169 registrar bindings). Slice 3 (#173, recovered from #152 via #170) integrated on main by WS-ECOSYSTEM-STABILIZATION and adds disposable lifecycle integration; Launch Studio owns 0076 correction separately. Primary apply of 0077+ deferred. Brentwood reference and PAP-05/07–08 remain open.",
+      "note": "Slices 1\u20132 merged (#167 read, #171 lifecycle, #172 manifest 0076\u20130078, #169 registrar bindings). Slice 3 (#173, recovered from #152 via #170) integrated on main by WS-ECOSYSTEM-STABILIZATION and adds disposable lifecycle integration; Launch Studio owns 0076 correction separately. Primary apply of 0077+ deferred. Brentwood reference and PAP-05/07\u201308 remain open.",
       "evidence": "log/2026-12/2026-12-15-programs-admissions-pathways-slice3.md"
     },
     {
@@ -216,9 +216,9 @@
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
       "intake": "intake/ecosystem-stabilization/README.md",
-      "note": "Owner-authorized 2026-12-15. Main verify and browser-regression green again at 07e9f3dc (CI run 49660910018) after ledger, attribution-boundary and delivery-plan repairs. Now reconciling overlapping PRs onto main. APP-00 recovery candidate and verification recorded in log/2026-12/2026-12-15-native-email-recovery.md. Production activation pending.",
+      "note": "Recover current main after parallel agents paused: preserve 0097 applied prefix, reconcile unapplied suffix 0098\u20130106, repair frontend architecture and browser acceptance; pending exact CI and separately authorized production migration. See dated baseline recovery log.",
       "evidence": "log/2026-12/2026-12-15-ecosystem-stabilization-becomuna-repair.md",
-      "owner": "Claude Code cloud session (claude/clever-euler-r6p0z4), dispatched 2026-12-15"
+      "owner": "Owner-dispatched Codex integration owner (2026-12-17 baseline recovery)"
     },
     {
       "id": "WS-CLASSROOM-CONNECT",
@@ -229,7 +229,7 @@
       "spec": "work/CLASSROOM-CONNECT.md",
       "owner": "WS-CLASSROOM-CONNECT accountable agent (Claude Code cloud session, owner dispatch 2026-12-16)",
       "intake": "intake/classroom-connect/README.md",
-      "note": "Owner-dispatched 2026-12-16; work committed directly to main. Slice 1 (7ae87531) recovered PR #175 roster as 0092; slice 2 adds 0093 supervision reads and the facilitator-console room supervision panel that facilitated runs require. Primary through 0091; 0092–0093 need owner authorization.",
+      "note": "Primary through 0097; adult departure 0103 registered in source and Brentwood supervision patterns adopted. Class age policy and native LiveKit remain unregistered candidates. Canonical CI and primary 0103 application pending.",
       "evidence": "log/2026-12/2026-12-16-classroom-connect-room-supervision.md"
     },
     {
@@ -253,7 +253,7 @@
       "pullRequests": [201, 203, 236],
       "spec": "work/SESSION-ACTIVITY-MANAGEMENT.md",
       "owner": "Claude Code cloud session (claude/dazzling-mayer-slye76), owner dispatch 2026-12-17",
-      "note": "#201 request correlation active on main. #236 account session inventory/revocation and #203 personal activity persistence merged as unallocated candidates (routes unregistered, collector unmounted). Authenticated-use activity recording and sign-out-all staged in the account session candidate; web confirms and handles server-ended sessions. Migration allocation requested on #119. Brentwood session patterns and Website Templates PR #4 metadata remain unmerged.",
+      "note": "Session administration 0099 and product activity 0104 are registered, common request tracking and self-context collector mounted. Broader action coverage, retention and canonical CI/primary acceptance remain open.",
       "evidence": "log/2026-12/2026-12-17-personal-activity-collector.md"
     },
     {
@@ -274,7 +274,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Product owner assigned 2026-12-17 with organization events in scope. Merged to main by product owner direction: slice 1 0102-room-reservation-exclusion (database room exclusion) and slice 2 0103-organization-events (event record, write_event permission, create/revise/reschedule/publish/cancel commands and seven Organization API operations; event registration, waitlist and attendance are out of scope), and slice 4 0104-personal-calendar-changes (organizer change and cancel commands for personal appointments, two Workspaces operations, create and edit screens). Numbers 0102-0104 chain from 0101-account-session-administration; 0098 and 0099 stay reserved for LiveKit and the notification feed; committed HTTP evidence, canonical CI confirmation and primary application remain pending. Pairs with Brentwood CALENDAR; tickets and payments stay with WS-COMMERCE.",
+      "note": "Organization events, room exclusion, personal appointments and public events integrated as 0100, 0101, 0102 and 0105 in the reconciled manifest. Canonical CI and primary application pending.",
       "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
       "evidence": "log/2026-12/2026-12-17-calendar-download-and-public-events.md"
     },
@@ -286,7 +286,7 @@
       "dependsOn": [],
       "pullRequests": [245],
       "spec": "work/COMMUNICATIONS.md",
-      "note": "Owner-dispatched December 17. Notification vocabulary, presentation, shell link and message deep links are on the work branch. Migration 0099-notification-feed (feed ordering, unread count, academic, absence, enrollment and grade release producers, notification email delivery) is registered on main after 0114 (not applied to primary); the feed summary API and web unread count are next. Coordinate with WS-PRODUCT-COHESION, Classroom Connect and realtime work for session chat.",
+      "note": "Notification feed, producers and email worker integrated in source as 0106 after 0105. Primary application and end-to-end delivery acceptance pending.",
       "evidence": "log/2026-12/2026-12-17-notification-migration-0099.md"
     }
   ],

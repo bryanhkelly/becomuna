@@ -441,13 +441,22 @@ try {
       .getByRole('group', { name: 'Learning', exact: true })
       .getByRole('checkbox', { name: /^In the app \(required\)/ })
       .waitFor();
-    const preferenceSaved = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'PUT' &&
-        response.url().endsWith('/me/channel-choices'),
-    );
-    await learningEmail().check();
-    assert.equal((await preferenceSaved).status(), 200);
+    // The controlled preference remains unchanged until the mutation and
+    // canonical readback complete. A Playwright check() requires a synchronous
+    // state change; click and await the real command instead.
+    const [preferenceSaved] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().endsWith('/me/channel-choices'),
+      ),
+      learningEmail().click(),
+    ]);
+    assert.equal(preferenceSaved.status(), 200);
+    await page
+      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('checkbox', { name: /^Email/, checked: true })
+      .waitFor();
     await page.reload();
     await assertWorkspace(page);
     await page

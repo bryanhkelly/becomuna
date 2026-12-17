@@ -970,94 +970,94 @@
       "skippedMessage": "skipped 0097-session-plan-facilitators; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0100-commerce-provider-payments",
-      "sql": "0100-commerce-provider-payments.sql",
+      "version": "0098-commerce-provider-payments",
+      "sql": "0098-commerce-provider-payments.sql",
       "modelSha256": "210c6f8ade4d72f99906f399d4f126e996273e9981b2c0827c277e0a39df7a10",
       "schemaSha256": "4ffacfeca8c002a7e47166fb1b38f46ad8dd785ac5bf4a5c1af9bb3f1618e8b2",
-      "artifact": "../forward/0100-commerce-provider-payments.sql",
+      "artifact": "../forward/0098-commerce-provider-payments.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0100-commerce-provider-payments and recorded its artifact checksum",
-      "skippedMessage": "skipped 0100-commerce-provider-payments; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0098-commerce-provider-payments and recorded its artifact checksum",
+      "skippedMessage": "skipped 0098-commerce-provider-payments; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0101-account-session-administration",
-      "sql": "0101-account-session-administration.sql",
+      "version": "0099-account-session-administration",
+      "sql": "0099-account-session-administration.sql",
       "modelSha256": "210c6f8ade4d72f99906f399d4f126e996273e9981b2c0827c277e0a39df7a10",
       "schemaSha256": "b4d856e189311d5281811c228cb191b8179610790d9ae44b165806cee0986f0d",
-      "artifact": "../forward/0101-account-session-administration.sql",
+      "artifact": "../forward/0099-account-session-administration.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0101-account-session-administration and recorded its artifact checksum",
-      "skippedMessage": "skipped 0101-account-session-administration; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0099-account-session-administration and recorded its artifact checksum",
+      "skippedMessage": "skipped 0099-account-session-administration; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0102-room-reservation-exclusion",
-      "sql": "0102-room-reservation-exclusion.sql",
+      "version": "0100-room-reservation-exclusion",
+      "sql": "0100-room-reservation-exclusion.sql",
       "modelSha256": "2325ccff93b320f4ec360e59b583b9c12b3daa2e9e0b5471f926e09dd3ce573a",
       "schemaSha256": "b670e339edc2862a2b2595c047b3ca85c774c115b8f9756b89ecbbf27d1e832b",
-      "artifact": "../forward/0102-room-reservation-exclusion.sql",
+      "artifact": "../forward/0100-room-reservation-exclusion.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0102-room-reservation-exclusion and recorded its artifact checksum",
-      "skippedMessage": "skipped 0102-room-reservation-exclusion; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0100-room-reservation-exclusion and recorded its artifact checksum",
+      "skippedMessage": "skipped 0100-room-reservation-exclusion; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0103-organization-events",
-      "sql": "0103-organization-events.sql",
+      "version": "0101-organization-events",
+      "sql": "0101-organization-events.sql",
       "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
       "schemaSha256": "d6767968db8aacadbd4b9324b55865d70f0ded63bffb115934bbf21e8863a9b0",
-      "artifact": "../forward/0103-organization-events.sql",
+      "artifact": "../forward/0101-organization-events.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0103-organization-events and recorded its artifact checksum",
-      "skippedMessage": "skipped 0103-organization-events; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0101-organization-events and recorded its artifact checksum",
+      "skippedMessage": "skipped 0101-organization-events; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0104-personal-calendar-changes",
-      "sql": "0104-personal-calendar-changes.sql",
+      "version": "0102-personal-calendar-changes",
+      "sql": "0102-personal-calendar-changes.sql",
       "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
       "schemaSha256": "2989296f11c7802826b2fa7e02154d78ae1ed4e143f62d9efcbece1ff4d98d7d",
-      "artifact": "../forward/0104-personal-calendar-changes.sql",
+      "artifact": "../forward/0102-personal-calendar-changes.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0104-personal-calendar-changes and recorded its artifact checksum",
-      "skippedMessage": "skipped 0104-personal-calendar-changes; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0102-personal-calendar-changes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0102-personal-calendar-changes; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0113-classroom-adult-departure",
-      "sql": "0113-classroom-adult-departure.sql",
+      "version": "0103-classroom-adult-departure",
+      "sql": "0103-classroom-adult-departure.sql",
       "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
       "schemaSha256": "14aa47ea32959e75b850ddcf7bb8227cc7a93e0cb7b88dd9bca53e98653e7d99",
-      "artifact": "../forward/0113-classroom-adult-departure.sql",
+      "artifact": "../forward/0103-classroom-adult-departure.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0113-classroom-adult-departure and recorded its artifact checksum",
-      "skippedMessage": "skipped 0113-classroom-adult-departure; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0103-classroom-adult-departure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0103-classroom-adult-departure; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0108-product-activity",
-      "sql": "0108-product-activity.sql",
+      "version": "0104-product-activity",
+      "sql": "0104-product-activity.sql",
       "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
       "schemaSha256": "cdf830f3d97733104cd03d567ad4a6c1ca52afb3d998d23ee9064f523f73be2c",
-      "artifact": "../forward/0108-product-activity.sql",
+      "artifact": "../forward/0104-product-activity.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0108-product-activity and recorded its artifact checksum",
-      "skippedMessage": "skipped 0108-product-activity; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0104-product-activity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0104-product-activity; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0114-public-organization-events",
-      "sql": "0114-public-organization-events.sql",
+      "version": "0105-public-organization-events",
+      "sql": "0105-public-organization-events.sql",
       "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
       "schemaSha256": "3385a7527edf6ccea5d28ee59c870d81f83d8b43f22b639b8ad3f38032d0a764",
-      "artifact": "../forward/0114-public-organization-events.sql",
+      "artifact": "../forward/0105-public-organization-events.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0114-public-organization-events and recorded its artifact checksum",
-      "skippedMessage": "skipped 0114-public-organization-events; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0105-public-organization-events and recorded its artifact checksum",
+      "skippedMessage": "skipped 0105-public-organization-events; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0099-notification-feed",
-      "sql": "0099-notification-feed.sql",
-      "modelSha256": "9661cfbb64ebb78339a4772a2cce1a02baec6384171dd12181eeb6001f0db06e",
+      "version": "0106-notification-feed",
+      "sql": "0106-notification-feed.sql",
+      "modelSha256": "7c107c902d7a45c530fa42422b4cc9784677365e0ea406eccafb799a3d64d60a",
       "schemaSha256": "d2be94959558aa7599924622fd6b1967eeac528f11156cb50909fbf6e9800061",
-      "artifact": "../forward/0099-notification-feed.sql",
+      "artifact": "../forward/0106-notification-feed.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0099-notification-feed and recorded its artifact checksum",
-      "skippedMessage": "skipped 0099-notification-feed; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0106-notification-feed and recorded its artifact checksum",
+      "skippedMessage": "skipped 0106-notification-feed; recorded checksum matches the forward artifact"
     }
   ]
 }

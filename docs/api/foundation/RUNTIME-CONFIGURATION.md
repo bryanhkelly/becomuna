@@ -46,7 +46,7 @@ verified with the provider) and `BECOMUNA_WEB_ORIGIN` (the https web origin
 used for links) are set; setting only one is a configuration error. It is
 skipped when the campaign pass stops. With both set, provider receipts are
 matched against notification deliveries as well as campaign deliveries.
-Migration `0099-notification-feed` must be applied to the target first.
+Migration `0106-notification-feed` must be applied to the target first.
 
 ## Private storage provider
 

@@ -538,7 +538,7 @@ WHERE extname = 'btree_gist';
     enabled = {name for name, (rls, _force) in tables.items() if rls in {"t", "true"}}
     if enabled != PROTECTED | PRIVATE_EVIDENCE:
         raise SystemExit(f"unexpected row-level security coverage: {sorted(enabled)}")
-    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"native_access_credentials", "native_access_invitations", "native_login_attempts"}))
+    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"product_activity_events", "native_access_credentials", "native_access_invitations", "native_login_attempts"}))
     exposed = run(
         "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
         f"AND relname IN ({private_names}) AND "
@@ -641,7 +641,7 @@ WHERE extname = 'btree_gist';
     expected_scheduling = {
         signature("on assessment_access_grants administration_id class_enrollment_id tstzrange(valid_from, valid_to, '[)') where revoked_at is null"),
         signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'campaign_delivery'"),
-        # Forward 0099 looks up notification delivery leases and attempts the
+        # Forward 0106 looks up notification delivery leases and attempts the
         # same way 0030 does for campaigns.
         signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'notification_delivery'"),
         signature("on instructional_track_policies course_adoption_id tstzrange(valid_from, valid_to, '[)') where state = 'published'"),
@@ -659,6 +659,11 @@ WHERE extname = 'btree_gist';
         for candidate in table.get("index_candidates") or []:
             if candidate != pk:
                 expected_plain.append(signature(f"on {name} {candidate}"))
+        for index in table.get("structured_indexes") or []:
+            descending = set(index.get("descending", []))
+            keys = " ".join(column + (" desc" if column in descending else "")
+                            for column in index["columns"])
+            expected_plain.append(signature(f"on {name} {keys}"))
     # DB-01 measured composite calendar range and pagination index.
     expected_plain.append(signature("on calendar_events calendar_id starts_at id"))
     # Forward 0039 owns the composite participant scope index.

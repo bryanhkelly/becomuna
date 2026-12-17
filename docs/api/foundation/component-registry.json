@@ -844,7 +844,9 @@
         "resolvePublicWebsite",
         "resolveWebsiteGoLink",
         "captureWebsiteInterest",
-        "listPublicWebsiteOfferings"
+        "listPublicWebsiteOfferings",
+        "listPublicWebsiteEvents",
+        "getPublicWebsiteEvent"
       ],
       "evidence_ref": "apps/api/tests/integration/programs-enrollment.test.ts",
       "verification_mode": "local-postgres",
@@ -921,6 +923,28 @@
           "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
           "positive": "assert.equal(publicOfferings.response.status, 200)",
           "negative": "assert.equal(unknownOfferings.response.status, 404)"
+        },
+        {
+          "operation_id": "listPublicWebsiteEvents",
+          "method": "get",
+          "path": "/api/v1/public/websites/{hostname}/events",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Only upcoming scheduled, published public events of a website's bound operation are disclosed; draft, members-only and cancelled events are omitted and unknown hosts are concealed.",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.ok(publicEventIds?.includes(publishedEventId))",
+          "negative": "assert.ok(!publicEventIds?.includes(membersEventId))"
+        },
+        {
+          "operation_id": "getPublicWebsiteEvent",
+          "method": "get",
+          "path": "/api/v1/public/websites/{hostname}/events/{eventId}",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Only a published public event on a matching active published website may be read, including cancelled events for shared-link continuity. Draft and member events are concealed; staff and reservation fields are not disclosed.",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.equal(publicEvent.response.status, 200)",
+          "negative": "assert.equal(hiddenEvent.response.status, 404)"
         }
       ]
     },

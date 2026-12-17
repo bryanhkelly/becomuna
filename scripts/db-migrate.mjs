@@ -24,6 +24,24 @@ const manifest = JSON.parse(
   readFileSync(new URL('manifest.json', migrationsDir), 'utf8'),
 );
 
+// Validate the whole source manifest before any migration can write. A
+// reserved-but-absent number must never shift the execution order or allow a
+// partial apply before an invalid later entry is discovered.
+for (const [index, migration] of manifest.migrations.entries()) {
+  const match = /^(\d{4})-[a-z0-9-]+$/.exec(migration.version);
+  if (!match || Number(match[1]) !== index + 1) {
+    throw new Error(`Invalid migration sequence: ${migration.version}`);
+  }
+  const artifactPath = fileURLToPath(
+    new URL(migration.artifact, migrationsDir),
+  );
+  if (digest(artifactPath) !== migration.schemaSha256) {
+    throw new Error(
+      `${migration.version} artifact checksum does not match the frozen manifest. Refusing to migrate.`,
+    );
+  }
+}
+
 const peerDatabase = databaseUrl.startsWith('postgresql:///')
   ? databaseUrl.slice('postgresql:///'.length).split('?')[0]
   : '';
@@ -125,6 +143,30 @@ lock.stdin.write(`SELECT pg_advisory_lock(847300); SELECT 'LOCKED';\n`);
 await locked;
 
 try {
+  // Refuse divergent histories before writing; applied ledger entries must
+  // form an exact prefix of the current manifest, including both digests.
+  if (
+    query(
+      `SELECT to_regclass('public.becomuna_migration_history') IS NOT NULL`,
+    ) === 't'
+  ) {
+    const ledger = query(
+      `SELECT version || '|' || model_sha256 || '|' || schema_sha256
+       FROM public.becomuna_migration_history ORDER BY version`,
+    );
+    for (const [index, row] of (ledger ? ledger.split('\n') : []).entries()) {
+      const expected = manifest.migrations[index];
+      if (
+        !expected ||
+        row !==
+          `${expected.version}|${expected.modelSha256}|${expected.schemaSha256}`
+      ) {
+        throw new Error(
+          `Migration ledger checksum mismatch or unexpected version at row ${index + 1}; refusing to migrate.`,
+        );
+      }
+    }
+  }
   for (const migration of manifest.migrations) {
     const artifactPath = fileURLToPath(
       new URL(migration.artifact, migrationsDir),

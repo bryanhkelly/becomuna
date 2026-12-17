@@ -1,14 +1,14 @@
-# Migration allocation — notification feed (0099)
+# Migration allocation — notification feed (0106)
 
-**Status:** Registered on main on December 17, 2026, by owner direction, as `0099-notification-feed` after `0114-public-organization-events`, without waiting for LiveKit `0098`. Not applied to primary. The id was reserved earlier the same day and renumbered from `0098` when main registered `0097-session-plan-facilitators`. `0098` stays reserved for LiveKit realtime persistence ([#212](https://github.com/bryanhkelly/becomuna/issues/212)).
+**Status:** Registered on main on December 17, 2026, by owner direction, as `0106-notification-feed` after `0105-public-organization-events`, without activating LiveKit. Not applied to primary. The id was reserved earlier the same day and renumbered from `0098` when main registered `0097-session-plan-facilitators`. LiveKit remains pending its next contiguous allocation ([#212](https://github.com/bryanhkelly/becomuna/issues/212)).
 
 | Field                | Value                                                                                               |
 | -------------------- | --------------------------------------------------------------------------------------------------- |
-| Migration id         | `0099`                                                                                              |
-| Version              | `0099-notification-feed`                                                                            |
+| Migration id         | `0106`                                                                                              |
+| Version              | `0106-notification-feed`                                                                            |
 | Owner                | [WS-COMMUNICATIONS](../../../../docs/development/work/COMMUNICATIONS.md)                            |
-| Predecessor ledger   | `0114-public-organization-events`                                                                   |
-| Artifact             | [`forward/0099-notification-feed.sql`](../forward/0099-notification-feed.sql), wrapper [`migrations/0099-notification-feed.sql`](../migrations/0099-notification-feed.sql) |
+| Predecessor ledger   | `0105-public-organization-events`                                                                   |
+| Artifact             | [`forward/0106-notification-feed.sql`](../forward/0106-notification-feed.sql), wrapper [`migrations/0106-notification-feed.sql`](../migrations/0106-notification-feed.sql) |
 
 ## Scope
 
@@ -39,7 +39,7 @@ Guardian scopes: migration `0057-report-cards-credentials` already lets `establi
 
 Done on December 17, 2026:
 
-1. `forward/0099-notification-feed.sql` holds the five candidates in order: feed, achievement producers, record producers, guardian gradebook access, notification email. The candidates were removed. The `notification_deliveries` state constraint in `logical-model.json` lists the campaign states in campaign order. The wrapper requires the `0114-public-organization-events` ledger row. The manifest entry follows `0114`.
+1. `forward/0106-notification-feed.sql` holds the five candidates in order: feed, achievement producers, record producers, guardian gradebook access, notification email. The candidates were removed. The `notification_deliveries` state constraint in `logical-model.json` lists the campaign states in campaign order. The wrapper requires the `0105-public-organization-events` ledger row. The manifest entry follows `0105`.
 2. `compile_schema.py --write`, `db:verify`, `db:apply`, `db:scenarios` and `db:migration-equivalence` passed on a disposable local PostgreSQL 16 cluster; CI runs PostgreSQL 18.
 
 Remaining:

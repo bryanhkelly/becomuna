@@ -43,5 +43,5 @@ Not run: the API integration run was stopped before it finished, at the product 
 
 - [WS-CALENDAR](../../work/CALENDAR.md)
 - [Scheduling and calendar](../../../product/SCHEDULING-AND-CALENDAR.md)
-- [Room reservation exclusion migration](../../../../packages/database/schema/forward/0102-room-reservation-exclusion.sql)
+- [Room reservation exclusion migration](../../../../packages/database/schema/forward/0100-room-reservation-exclusion.sql)
 - [Development coordination](../../README.md)
