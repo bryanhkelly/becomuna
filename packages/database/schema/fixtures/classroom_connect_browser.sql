@@ -115,8 +115,8 @@ INSERT INTO activities(
 ) VALUES (
   '1000000d-0000-4000-8000-000000000024',
   '1000000d-0000-4000-8000-000000000023',
-  'Browser reflection',
-  'reflection',
+  'Browser discussion',
+  'discussion',
   1,
   '{}'
 );
