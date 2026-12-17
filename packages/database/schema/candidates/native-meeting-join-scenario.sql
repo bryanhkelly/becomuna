@@ -177,6 +177,7 @@ BEGIN
     RAISE EXCEPTION 'native authorization evidence or idempotency mismatch';
   END IF;
 END $$;
+\ir native-media-observations-scenario.sql
 UPDATE public.provider_connections SET state='revoked',revoked_at=clock_timestamp()
   WHERE id='f3200000-0000-4000-8000-000000000074';
 SET LOCAL ROLE becomuna_app;

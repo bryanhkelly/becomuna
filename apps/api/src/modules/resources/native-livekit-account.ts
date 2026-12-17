@@ -1,8 +1,7 @@
 import { loadLiveKitConfiguration } from '../../foundation/livekit.js';
 import type { NativeLiveKitAccountResolver } from './native-meeting-join.js';
 
-const uuid =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Explicit single-project hosting binding. Credentials are never a default

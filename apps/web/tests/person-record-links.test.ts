@@ -5,6 +5,7 @@ import {
   classRosterRecordLinks,
   deploymentRecordLink,
   institutionalScopeLink,
+  organizationRecordLink,
   matchingLearner,
   personRecordLinks,
   siteSessionRecordLinks,
@@ -120,6 +121,13 @@ void test('an enrollment placement opens the deployment it already names', () =>
   assert.deepEqual(deploymentRecordLink('deployment-1'), {
     href: '/deployments/deployment-1',
     label: 'Deployment',
+  });
+});
+
+void test('a catalog publisher opens the organization it already names', () => {
+  assert.deepEqual(organizationRecordLink('org-1'), {
+    href: '/organizations/org-1',
+    label: 'Organization',
   });
 });
 

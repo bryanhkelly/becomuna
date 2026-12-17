@@ -6,7 +6,7 @@ Connect the pending native-room command to the existing authenticated and worksp
 
 ## Verification
 
-The preceding rollback-only SQL candidate passed both canonical CI jobs at 4c1b3257 (run 49943345179). The new API candidate includes signed credential and account boundary tests. Verify this combined proposed integration revision in canonical CI; no active route, HTTP/SDK acceptance, provider acceptance or production application is claimed.
+The preceding rollback-only SQL candidate passed both canonical CI jobs at 4c1b3257 (run 49943345179). Local SDK build, API TypeScript check, focused lint, docs, architecture and schema checks passed. All 14 focused native media, credential and webhook tests passed using the actual signed JWT implementation. Isolated PostgreSQL 18.7 successfully applied the canonical compiled schema and ran the existing resource grant/meeting scenario including native join and receipt rollback assertions. Verify this combined proposed integration revision in canonical CI; no active route, HTTP/SDK acceptance, provider acceptance or production application is claimed.
 
 ## Remaining work
 
