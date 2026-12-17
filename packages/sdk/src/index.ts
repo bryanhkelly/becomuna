@@ -9,6 +9,7 @@ export * from './workspace-experience.js';
 export * from './external-meetings.js';
 export * from './discovery.js';
 export * from './questionnaire.js';
+export * from './notifications.js';
 export {
   compactResourceId,
   decodeUuidPathParam,

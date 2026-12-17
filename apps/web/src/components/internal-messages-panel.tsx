@@ -638,9 +638,16 @@ export function SessionConversation({
   );
 }
 
-function AuthorizedMessages({ classId }: { classId?: string }) {
+function AuthorizedMessages({
+  classId,
+  threadId,
+}: {
+  classId?: string;
+  threadId?: string;
+}) {
   const { scopeKey, session } = useSession();
-  const [selectedId, setSelectedId] = useState('');
+  // A linked thread opens only if the authorized inbox returns it.
+  const [selectedId, setSelectedId] = useState(threadId ?? '');
   const inbox = useInternalInbox();
   const threads = (inbox.data?.items ?? [])
     .filter((thread) => !classId || thread.classId === classId)
@@ -738,7 +745,13 @@ function AuthorizedMessages({ classId }: { classId?: string }) {
   );
 }
 
-export function InternalMessagesPanel({ classId }: { classId?: string }) {
+export function InternalMessagesPanel({
+  classId,
+  threadId,
+}: {
+  classId?: string;
+  threadId?: string;
+}) {
   const { scopeKey, session } = useSession();
   if (!isPersonalContext(session) || !session?.workspace.organizationId) {
     return (
@@ -751,8 +764,9 @@ export function InternalMessagesPanel({ classId }: { classId?: string }) {
   }
   return (
     <AuthorizedMessages
-      key={`${scopeKey}:${classId ?? 'all'}`}
+      key={`${scopeKey}:${classId ?? 'all'}:${threadId ?? ''}`}
       {...(classId ? { classId } : {})}
+      {...(threadId ? { threadId } : {})}
     />
   );
 }
