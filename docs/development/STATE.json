@@ -2,7 +2,26 @@
   "schemaVersion": 1,
   "initiative": "consolidation",
   "integrationBranch": "main",
-  "coordination": "Main is the sole durable integration target. Integration owner serializes shared state changes and migration allocation. Work from current main in coherent, verifiable slices; use scoped verification refs only when required for pre-merge CI, never as parallel integration baselines or long-lived work. Both canonical jobs must pass on the proposed integration revision; preserve protections and coordinate any shared changes. Queued means no confirmed active dispatch, not absence of implementation. Record existing evidence before dispatch; continue independent authorized work through documented blockers.",
+  "baseline": {
+    "revision": "5df2701774c04beea8a76dc95159982e4c2dc4e9",
+    "ci": "verify and browser-regression passed on this revision",
+    "primaryLedger": "106 entries through 0106-notification-feed; ledger digest equals the main manifest. Owner confirmed on 2026-12-17 that they authorized applying 0098-0106.",
+    "evidence": "log/2026-12/2026-12-17-coordination-reset.md"
+  },
+  "integrationCoordinator": {
+    "authority": "Product owner (GitHub bryanhkelly)",
+    "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
+    "controls": [
+      "Migration numbering (next 0107) and every primary application",
+      "OpenAPI generation and the generated SDK",
+      "Application shell, identity and authorization",
+      "The pinned Brentwood package version",
+      "The shared public website renderer",
+      "Cross-repository integration and merges to main"
+    ],
+    "rule": "Workstream agents own their work end to end across repositories but propose changes to these surfaces to the coordinator; they do not allocate, regenerate, repin or merge them on their own."
+  },
+  "coordination": "Main is the sole durable integration target. Integration owner serializes shared state changes and migration allocation. Work from current main in coherent, verifiable slices; use scoped verification refs only when required for pre-merge CI, never as parallel integration baselines or long-lived work. Both canonical jobs must pass on the proposed integration revision; preserve protections and coordinate any shared changes. Queued means no confirmed active dispatch, not absence of implementation. Record existing evidence before dispatch; continue independent authorized work through documented blockers. Coordination reset on 2026-12-17: all registered pull requests are closed and the baseline above is the shared starting point. Before resuming, every owner rereads its refreshed record; pullRequests lists open PRs only, and closed PR history lives in Git and the dated log.",
   "work": [
     {
       "id": "WS-COMMERCE",
@@ -10,10 +29,10 @@
       "owner": "Codex, WS-COMMERCE implementation owner dispatched 2026-12-16",
       "title": "Payment evidence and educational commerce",
       "dependsOn": [],
-      "pullRequests": [205, 206],
+      "pullRequests": [],
       "spec": "work/COMMERCE.md",
       "intake": "intake/commerce/README.md",
-      "note": "Cross-repository owner assignment. See the work record for verification and pending acceptance."
+      "note": "#205 and #206 merged; 0098 commerce provider payments is on main and primary. See the work record for remaining provider and acceptance work. Do not rebuild payment evidence or receipts."
     },
     {
       "id": "WS-ATTENDANCE",
@@ -22,7 +41,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/ATTENDANCE.md",
-      "note": "PR #83 merged; #86 closed without merge but recovered in consolidation (0064 and stable correction revision). Remaining facilitated-run and advance-notice/site/personal browser mutation evidence; owner confirmation required.",
+      "note": "#83 merged; #86 recovered as 0064; #175 supervision presence recovered as 0092. All are on main and primary. Remaining: facilitated-run and advance-notice/site/personal browser mutation evidence. Owner confirmation required before dispatch.",
       "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
     },
     {
@@ -32,7 +51,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/URLS.md",
-      "note": "Closed PRs #55/#56 recovered as 0062/0063; REF-09/10 API and SDK evidence exists. Verify public/preview separation, reserved paths and remaining web consumers; no duplicate URL engine.",
+      "note": "Closed PRs #55/#56 recovered as 0062/0063 and applied on primary; REF-09/10 API and SDK evidence exists. Remaining: public/preview separation, reserved paths and remaining web consumers. No duplicate URL engine.",
       "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
     },
     {
@@ -42,7 +61,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/REGISTRATION.md",
-      "note": "Closed PR #72 recovered as 0061 with consent/readback; remaining guardian and browser mutation acceptance. Confirm current ownership before dispatch.",
+      "note": "Closed PR #72 recovered as 0061 with consent/readback, applied on primary. Remaining: guardian and browser mutation acceptance. Confirm ownership before dispatch.",
       "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
     },
     {
@@ -52,7 +71,7 @@
       "dependsOn": ["WS-ATTENDANCE", "WS-URLS", "WS-REGISTRATION"],
       "pullRequests": [],
       "spec": "work/ACCEPTANCE.md",
-      "note": "PR #104 merged December 6. Baseline integration is not blanket closure of remaining dependencies. Both CI jobs passed at 609178d3 (49276237784); reconcile exact remaining scenarios and acceptance.",
+      "note": "Baseline integration is not blanket closure of its dependencies. Main 5df2701 passed both canonical jobs. Reconcile exact remaining scenarios and acceptance once dependencies close.",
       "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
     },
     {
@@ -64,7 +83,7 @@
       "spec": "work/LAUNCH-FOUNDATION.md",
       "owner": "WS-LAUNCH-FOUNDATION implementing owner (issue #118)",
       "intake": "intake/launch-foundation/README.md",
-      "note": "Owner-dispatched; 0068 and 19 Launch operations implemented on main and primary migration applied. Independent full assignment acceptance remains.",
+      "note": "0068 and 19 Launch operations are on main and primary. Independent full assignment acceptance remains.",
       "evidence": "log/2026-12/2026-12-10-launch-foundation-0068.md"
     },
     {
@@ -75,18 +94,18 @@
       "pullRequests": [],
       "spec": "work/LAUNCH-INTELLIGENCE.md",
       "intake": "intake/launch-intelligence/README.md",
-      "note": "Revision 3 brief requires accepted Foundation envelope and shared provider execution. No dedicated current execution/acceptance evidence confirmed in this audit; verify owner and overlap before dispatch."
+      "note": "Revision 3 brief requires accepted Foundation envelope and shared provider execution. No current execution or acceptance evidence; verify owner and overlap before dispatch."
     },
     {
       "id": "WS-LAUNCH-STUDIO",
       "status": "in_progress",
       "title": "End-to-end Launch Studio recovery, integration and completion",
       "dependsOn": ["WS-LAUNCH-FOUNDATION"],
-      "pullRequests": [114, 163, 164, 165],
+      "pullRequests": [],
       "spec": "work/LAUNCH-STUDIO.md",
       "owner": "WS-LAUNCH-STUDIO integration owner (Cursor dispatch 2026-12-15)",
       "intake": "intake/launch-studio/README.md",
-      "note": "Revision 5 owner dispatch active on main. M1: consolidate #163/#164; follow MILESTONES for renderer, manual website, intelligence and parity. #114 remains source evidence only. Live provider, production publication and independent acceptance remain separately gated.",
+      "note": "M1 consolidated (#163/#164 merged). Payload validation, release declarations and the dry-run install script from #114/#174 are on main (8d2d1f8e). Unrecovered: the template install route, service and integration tests from #174 (branch cursor/launch-studio-m2-m3-completion-a00f, preserved). They need a successor migration after 0106; never edit frozen 0076. Live provider, production publication and independent acceptance remain separately gated.",
       "evidence": "log/2026-12/2026-12-15-launch-studio-revision5-dispatch.md"
     },
     {
@@ -97,7 +116,7 @@
       "pullRequests": [],
       "spec": "work/WEBSITE-RENDERER.md",
       "intake": "intake/website-renderer/README.md",
-      "note": "PR #113 introduced intake, not renderer acceptance. Confirm current renderer implementation/ownership and exact acceptance evidence before dependent installation."
+      "note": "Canonical composition renderer is on main (8d2d1f8e). Confirm exact renderer acceptance evidence and ownership across Becomuna and Website Templates before dependent installation."
     },
     {
       "id": "WS-TEMPLATE-INSTALL",
@@ -107,7 +126,7 @@
       "pullRequests": [],
       "spec": "work/TEMPLATE-INSTALL.md",
       "intake": "intake/template-install/README.md",
-      "note": "PR #113 was intake only. Requires accepted renderer and approved portfolio/artifact; verify these before activation."
+      "note": "0076 install function is on primary. Install route, service and tests remain unrecovered on the preserved #174 branch and need a successor migration (see WS-LAUNCH-STUDIO). Requires accepted renderer and approved portfolio before activation."
     },
     {
       "id": "WS-KNOWLEDGE-TO-PRODUCT",
@@ -118,7 +137,7 @@
       "spec": "work/KNOWLEDGE-TO-PRODUCT.md",
       "owner": "WS-KNOWLEDGE-TO-PRODUCT implementing owner (issue #118)",
       "intake": "intake/knowledge-to-product/README.md",
-      "note": "0066 execution accounting and 0067 production persistence on main and primary. Source extraction and adapter work recorded; native lesson lifecycle and provider acceptance remain. Gloo/Seed recovery and job routing extend existing shared AI architecture, not a separate service.",
+      "note": "0066 and 0067 are on main and primary. Source extraction and adapter work recorded; native lesson lifecycle and provider acceptance remain. Gloo/Seed recovery and job routing extend the shared AI architecture, not a separate service.",
       "evidence": "log/2026-12/2026-12-10-knowledge-production-0067.md"
     },
     {
@@ -126,11 +145,11 @@
       "status": "in_progress",
       "title": "Reconcile Brentwood reference journeys with canonical API and SDK",
       "dependsOn": [],
-      "pullRequests": [138, 143],
+      "pullRequests": [],
       "spec": "work/API-RECONCILIATION.md",
       "owner": "WS-API-RECONCILIATION implementing owner (issue #119)",
       "intake": "intake/api-reconciliation/README.md",
-      "note": "Site lifecycle WS01-08 and operational scorecard integrated; 0069/0070 primary applied. Draft #138 (0072) remains preserved and awaits 0071. Draft #143 implements personal calendar 0073 with migration correction 74ef1eb and SQL execution correction 0ec09c8; the complete local PostgreSQL 18.7 generated-SDK journey passed 13/13 with persisted WS01-10 readback. Reference drift remains 15/440 bindings without contract drift. Canonical same-head acceptance remains pending while 0071/0072 are absent.",
+      "note": "Site lifecycle WS01-08 and operational scorecard integrated. #138 (0072) and #143 (0073) merged; 0071-0073 are on primary, so the earlier 0071/0072 blocker is resolved. Remaining: re-measure reference drift (last recorded 15/440 bindings) against current main and complete canonical same-head acceptance.",
       "evidence": "log/2026-12/2026-12-14-api-reconciliation-personal-calendar.md"
     },
     {
@@ -179,9 +198,9 @@
       "owner": "marketplace integration owner (issue #134)",
       "title": "Register, verify and integrate canonical curriculum marketplace",
       "dependsOn": [],
-      "pullRequests": [139],
+      "pullRequests": [],
       "spec": "work/CURRICULUM-MARKETPLACE.md",
-      "note": "0071 generated and both CI jobs green at PR #139 head 5935ff32 (49280739900). Main and primary still through 0070; independent integration/primary acceptance pending. No payout/provider activation or parallel UI work.",
+      "note": "#139 merged; 0071 is on main and primary. Independent integration acceptance remains. No payout/provider activation or parallel UI work.",
       "evidence": "log/2026-12/2026-12-14-documentation-reconciliation.md"
     },
     {
@@ -189,11 +208,11 @@
       "status": "in_progress",
       "title": "Build canonical job-aware provider-independent AI execution foundation",
       "dependsOn": [],
-      "pullRequests": [142],
+      "pullRequests": [],
       "spec": "work/AI-EXECUTION-FOUNDATION.md",
       "owner": "owner-dispatched WS-AI-EXECUTION-FOUNDATION implementing owner",
       "intake": "intake/ai-execution-foundation/README.md",
-      "note": "0074 durable runs/attempts/dependencies/provider projection and typed restricted dispatch are implemented, reviewed and integrated to main with both canonical jobs green on the integration head. Primary 0074 application, live providers, native readback, remaining lifecycle commands and the PR #145 amendment remain open; deployment and worker activation are not performed.",
+      "note": "0074 durable runs, attempts, dependencies and provider projection are on main and primary. #142 merged; #145 amendment content is already on main. Remaining: live providers, native readback, remaining lifecycle commands. Deployment and worker activation not performed.",
       "evidence": "log/2026-12/2026-12-15-ai-execution-foundation-handoff.md"
     },
     {
@@ -201,11 +220,11 @@
       "status": "in_progress",
       "title": "Programs, admissions and pathways (joint Becomuna and Brentwood)",
       "dependsOn": [],
-      "pullRequests": [167, 169, 171, 172, 173],
+      "pullRequests": [],
       "spec": "work/PROGRAMS-ADMISSIONS-PATHWAYS.md",
       "owner": "WS-PROGRAMS-ADMISSIONS-PATHWAYS implementing owner (cursor dispatch)",
       "intake": "intake/programs-admissions-pathways/README.md",
-      "note": "Slices 1\u20132 merged (#167 read, #171 lifecycle, #172 manifest 0076\u20130078, #169 registrar bindings). Slice 3 (#173, recovered from #152 via #170) integrated on main by WS-ECOSYSTEM-STABILIZATION and adds disposable lifecycle integration; Launch Studio owns 0076 correction separately. Primary apply of 0077+ deferred. Brentwood reference and PAP-05/07\u201308 remain open.",
+      "note": "Slices 1-3 are on main (#167, #169, #171, #172 merged; #173 recovered in 0c375a56). Their migrations (0077 onward) are on primary. Remaining: Brentwood reference and PAP-05/07-08.",
       "evidence": "log/2026-12/2026-12-15-programs-admissions-pathways-slice3.md"
     },
     {
@@ -216,7 +235,7 @@
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
       "intake": "intake/ecosystem-stabilization/README.md",
-      "note": "Recover current main after parallel agents paused: preserve 0097 applied prefix, reconcile unapplied suffix 0098\u20130106, repair frontend architecture and browser acceptance; pending exact CI and separately authorized production migration. See dated baseline recovery log.",
+      "note": "Becomuna restored: main 5df2701 passed both canonical jobs and primary is through 0106 matching the manifest. Remaining: Brentwood CI (architecture violations and bundle budgets), Website Templates CI and open PR, SHCU integration and deployment smoke tests, and the cross-repository release checkpoint.",
       "evidence": "log/2026-12/2026-12-15-ecosystem-stabilization-becomuna-repair.md",
       "owner": "Owner-dispatched Codex integration owner (2026-12-17 baseline recovery)"
     },
@@ -229,7 +248,7 @@
       "spec": "work/CLASSROOM-CONNECT.md",
       "owner": "WS-CLASSROOM-CONNECT accountable agent (Claude Code cloud session, owner dispatch 2026-12-16)",
       "intake": "intake/classroom-connect/README.md",
-      "note": "Primary through 0097; adult departure 0103 registered in source and Brentwood supervision patterns adopted. Class age policy and native LiveKit remain unregistered candidates. Canonical CI and primary 0103 application pending.",
+      "note": "0103 adult departure and Brentwood supervision patterns are on main and primary. Class age policy and native LiveKit remain unregistered candidates.",
       "evidence": "log/2026-12/2026-12-16-classroom-connect-room-supervision.md"
     },
     {
@@ -237,23 +256,20 @@
       "status": "in_progress",
       "title": "Connect existing product capabilities into one settings and navigation experience",
       "dependsOn": [],
-      "pullRequests": [
-        217, 218, 219, 220, 221, 223, 224, 225, 226, 228, 229, 230, 231, 232,
-        233, 234
-      ],
+      "pullRequests": [],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
-      "note": "Settings, roster, attendance, class records, enrollment placements, assignment scopes, program publishers, classification records, affiliations, report cards, certificates, credential grants, invoices, personal events, curriculum suppliers, facilitated sessions, and personal class history already link the organization, class, and site records those rows identify. Time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, and a published Brentwood archive stay recorded and are not a refactor of the current slices. Search, calendar, communications, files, and activity follow entity profiles. A person, program, and offering still have no record route."
+      "note": "All slices are on main; #226 and #228-#233 were squashed into 761103a0. Settings, roster, attendance, class, enrollment, scope, program, classification, affiliation, report card, certificate, credential, invoice, personal event, curriculum supplier, facilitated session and class history rows link their organization, class and site records. Recorded follow-ups: time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, published Brentwood archive. Search, calendar, communications, files and activity follow entity profiles. A person, program and offering still have no record route."
     },
     {
       "id": "WS-SESSION-ACTIVITY-MANAGEMENT",
       "status": "in_progress",
       "title": "Sign-in session management and product activity across Becomuna, Brentwood and Website Templates",
       "dependsOn": [],
-      "pullRequests": [201, 203, 236],
+      "pullRequests": [],
       "spec": "work/SESSION-ACTIVITY-MANAGEMENT.md",
       "owner": "Claude Code cloud session (claude/dazzling-mayer-slye76), owner dispatch 2026-12-17",
-      "note": "Session administration 0099 and product activity 0104 are registered, common request tracking and self-context collector mounted. Broader action coverage, retention and canonical CI/primary acceptance remain open.",
+      "note": "#201, #203 and #236 merged; 0099 session administration and 0104 product activity are on main and primary. Remaining: broader action coverage, retention and acceptance.",
       "evidence": "log/2026-12/2026-12-17-personal-activity-collector.md"
     },
     {
@@ -261,10 +277,10 @@
       "status": "in_progress",
       "title": "Complete institutional administration across standard settings and Launch Studio",
       "dependsOn": [],
-      "pullRequests": [207],
+      "pullRequests": [],
       "spec": "work/INSTITUTIONAL-ADMINISTRATION-CLOSURE.md",
       "owner": "Owner-dispatched integration agent, 2026-12-16",
-      "note": "Recovered #198 and #199. Primary through 0093 and ready. Migration renumbered to 0096-institutional-administration on integration (0094 and 0095 were taken on main). Independent acceptance and deployment pending.",
+      "note": "#207 merged (recovering #198/#199); 0096 is on main and primary. Independent acceptance and deployment remain.",
       "evidence": "log/2026-12/2026-12-16-institutional-administration.md"
     },
     {
@@ -274,7 +290,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Organization events, room exclusion, personal appointments and public events integrated as 0100, 0101, 0102 and 0105 in the reconciled manifest. Canonical CI and primary application pending.",
+      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Remaining: end-to-end acceptance.",
       "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
       "evidence": "log/2026-12/2026-12-17-calendar-download-and-public-events.md"
     },
@@ -284,17 +300,17 @@
       "owner": "WS-COMMUNICATIONS implementing owner (Claude Code cloud session, owner dispatch 2026-12-17)",
       "title": "Complete messaging, notifications and communication delivery",
       "dependsOn": [],
-      "pullRequests": [245],
+      "pullRequests": [],
       "spec": "work/COMMUNICATIONS.md",
-      "note": "Notification feed, producers and email worker integrated in source as 0106 after 0105. Primary application and end-to-end delivery acceptance pending.",
+      "note": "#245 merged; notification feed, producers and email worker are 0106 on main and primary. Remaining: end-to-end delivery acceptance.",
       "evidence": "log/2026-12/2026-12-17-notification-migration-0099.md"
     }
   ],
   "deferred": [
     {
       "id": "WS-TOOLCHAIN",
-      "pullRequests": [99],
-      "reason": "Major compiler and lint upgrades belong to separate compatibility work."
+      "pullRequests": [],
+      "reason": "Major compiler and lint upgrades belong to separate compatibility work. Dependabot #99 and #109 are closed unmerged."
     }
   ]
 }

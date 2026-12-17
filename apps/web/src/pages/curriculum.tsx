@@ -21,7 +21,7 @@ function CurriculumWorkspace() {
   const [publishedVersion, setPublishedVersion] = useState('');
   if (!configured)
     return (
-      <WorkspaceShell eyebrow="APP-02 / Curriculum" title="Curriculum Studio">
+      <WorkspaceShell title="Curriculum Studio">
         <EmptyState
           title="Connect an authorized session"
           description="Authoring, review, publication, and adoption are protected operations."
@@ -31,7 +31,6 @@ function CurriculumWorkspace() {
 
   return (
     <WorkspaceShell
-      eyebrow="APP-02 / Curriculum"
       title="Curriculum Studio"
       subtitle="Governed asset rights, independent review, immutable versions, and explicit Class adoption."
       width="wide"

@@ -62,7 +62,6 @@ export function CatalogPage() {
 
   return (
     <WorkspaceShell
-      eyebrow="APP-02 / Catalog"
       title="Programs and offerings"
       subtitle="Published institutional selections, immutable offering versions, and deployment-ready availability."
       width="wide"

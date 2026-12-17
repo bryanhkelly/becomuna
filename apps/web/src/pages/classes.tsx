@@ -58,7 +58,6 @@ export function ClassesPage() {
 
   return (
     <WorkspaceShell
-      eyebrow="APP-02 / Native Class"
       title="Class directory"
       subtitle="One native Class model for credit and noncredit participation. Schedule and staffing remain APP-04 facts."
       width="wide"
