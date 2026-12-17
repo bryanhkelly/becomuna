@@ -758,10 +758,10 @@ try {
         classroomJoinLink = classroomJoinLink.toString();
 
         await page
-          .getByLabel('Prompt title (required)', { exact: true })
+          .getByLabel('Activity title', { exact: true })
           .fill(classroomActivityTitle);
         await page
-          .getByLabel('Prompt (required)', { exact: true })
+          .getByLabel('Question', { exact: true })
           .fill(classroomActivityPrompt);
         const released = page.waitForResponse(
           (response) =>
@@ -773,7 +773,7 @@ try {
               ),
         );
         await page
-          .getByRole('button', { name: 'Release activity', exact: true })
+          .getByRole('button', { name: 'Release question', exact: true })
           .click();
         assert.equal((await released).status(), 200);
 

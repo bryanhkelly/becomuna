@@ -29,7 +29,7 @@ void test('release is unavailable outside a running session or with invalid poll
   };
   const view = render(<ClassroomActivityRelease {...props} />);
   const button = () =>
-    view.getByRole('button', { name: 'Release activity' }) as HTMLButtonElement;
+    view.getByRole('button', { name: 'Release question' }) as HTMLButtonElement;
   assert.equal(button().disabled, true);
   view.rerender(<ClassroomActivityRelease {...props} running />);
   assert.equal(button().disabled, true);
@@ -48,8 +48,8 @@ void test('release is unavailable outside a running session or with invalid poll
     <ClassroomActivityRelease {...props} running pollValid retryRelease />,
   );
   const title = view.getByRole('textbox', {
-    name: /prompt title/i,
+    name: /activity title/i,
   }) as HTMLInputElement;
   assert.equal(title.disabled, true);
-  assert.ok(view.getByRole('button', { name: 'Retry activity release' }));
+  assert.ok(view.getByRole('button', { name: 'Retry release' }));
 });

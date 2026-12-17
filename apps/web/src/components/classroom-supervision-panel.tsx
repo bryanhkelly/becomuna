@@ -5,9 +5,10 @@ import {
   Notice,
   Panel,
   QueryState,
+  RoomHandoffPanel,
   Select,
+  Stack,
   StatusBadge,
-  Textarea,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useId, useRef, useState } from 'react';
@@ -510,7 +511,6 @@ function RoomHandoff({
   onAccepted: () => void;
 }) {
   const { client, headers } = useScopedSdk();
-  const reasonId = useId();
   const [reason, setReason] = useState('');
   const attempt = useRef<
     { newPrimaryId: string; eventId: string; requestId: string } | undefined
@@ -548,37 +548,26 @@ function RoomHandoff({
   }
 
   return (
-    <form
-      className="form-stack"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void accept();
-      }}
-    >
-      <Field label="Reason for taking over" required>
-        <Textarea
-          id={reasonId}
-          required
-          maxLength={1000}
-          value={reason}
-          readOnly={mutation.pending}
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </Field>
-      <div className="action-row">
-        <Button
-          type="submit"
-          loading={mutation.pending}
-          disabled={!reason.trim() || mutation.pending}
-        >
-          Take over as primary from {outgoingName}
-        </Button>
-      </div>
-      {mutation.result ? <small>{mutation.result}</small> : null}
+    <Stack gap="standard">
+      <RoomHandoffPanel
+        responsibleAdult={outgoingName}
+        command={
+          mutation.pending
+            ? { kind: 'pending' }
+            : mutation.result
+              ? { kind: 'accepted', detail: mutation.result }
+              : { kind: 'idle' }
+        }
+        takeover={{
+          reason,
+          onReasonChange: setReason,
+          onTakeOver: () => void accept(),
+        }}
+      />
       <MutationNotice
         error={mutation.error}
         refreshError={mutation.refreshError}
       />
-    </form>
+    </Stack>
   );
 }

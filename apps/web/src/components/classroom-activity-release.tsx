@@ -1,12 +1,4 @@
-import {
-  Button,
-  Field,
-  Input,
-  Select,
-  Textarea,
-  Panel,
-} from '@becomuna/brentwood';
-import { useId } from 'react';
+import { ClassroomPromptComposer } from '@becomuna/brentwood';
 
 interface ActivityReleaseProps {
   running: boolean;
@@ -24,7 +16,7 @@ interface ActivityReleaseProps {
   onRelease: () => void;
 }
 
-/** Display-only release controls; the parent owns the canonical command and retry receipt. */
+/** Brentwood release controls; the parent owns the canonical command and retry receipt. */
 export function ClassroomActivityRelease({
   running,
   pending,
@@ -40,72 +32,27 @@ export function ClassroomActivityRelease({
   setPollOptions,
   onRelease,
 }: ActivityReleaseProps) {
-  const formId = useId();
   return (
-    <Panel
-      title="Release instructional activity"
-      description="The prompt is submitted as an explicit, accepted release. Learner responses remain a separate record type."
-    >
-      <div className="form-stack">
-        <Field label="Activity type" required>
-          <Select
-            id={formId + '-kind'}
-            disabled={Boolean(pending) || retryRelease}
-            value={promptKind}
-            onChange={(event) =>
-              setPromptKind(
-                event.target.value === 'poll' ? 'poll' : 'reflection',
-              )
-            }
-          >
-            <option value="reflection">Written response</option>
-            <option value="poll">Single-choice poll</option>
-          </Select>
-        </Field>
-        <Field label="Prompt title" required>
-          <Input
-            id={formId + '-title'}
-            disabled={Boolean(pending) || retryRelease}
-            value={promptTitle}
-            onChange={(event) => setPromptTitle(event.target.value)}
-          />
-        </Field>
-        <Field label="Prompt" required>
-          <Textarea
-            id={formId + '-body'}
-            disabled={Boolean(pending) || retryRelease}
-            value={promptBody}
-            onChange={(event) => setPromptBody(event.target.value)}
-          />
-        </Field>
-        {promptKind === 'poll' && (
-          <Field label="Options (2–8 unique choices, one per line)" required>
-            <Textarea
-              id={formId + '-options'}
-              disabled={Boolean(pending) || retryRelease}
-              value={pollOptions}
-              onChange={(event) => setPollOptions(event.target.value)}
-              rows={5}
-            />
-          </Field>
-        )}
-        <div>
-          <Button
-            type="button"
-            onClick={onRelease}
-            loading={pending === 'release'}
-            disabled={
-              !running ||
-              Boolean(pending) ||
-              !promptTitle.trim() ||
-              !promptBody.trim() ||
-              (promptKind === 'poll' && !pollValid)
-            }
-          >
-            {retryRelease ? 'Retry activity release' : 'Release activity'}
-          </Button>
-        </div>
-      </div>
-    </Panel>
+    <ClassroomPromptComposer
+      value={{
+        title: promptTitle,
+        prompt: promptBody,
+        kind: promptKind === 'poll' ? 'single' : 'text',
+        choices: pollOptions,
+      }}
+      onChange={(draft) => {
+        if (draft.title !== promptTitle) setPromptTitle(draft.title);
+        if (draft.prompt !== promptBody) setPromptBody(draft.prompt);
+        if (draft.choices !== pollOptions) setPollOptions(draft.choices);
+        const kind = draft.kind === 'single' ? 'poll' : 'reflection';
+        if (kind !== promptKind) setPromptKind(kind);
+      }}
+      command={pending === 'release' ? { kind: 'pending' } : { kind: 'idle' }}
+      onRelease={onRelease}
+      canRelease={running}
+      valid={promptKind !== 'poll' || pollValid}
+      disabled={Boolean(pending) && pending !== 'release'}
+      retry={retryRelease}
+    />
   );
 }

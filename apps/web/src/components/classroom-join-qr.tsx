@@ -1,4 +1,4 @@
-import { QRCodePanel, type QRCodeState } from '@becomuna/brentwood';
+import type { QRCodeState } from '@becomuna/brentwood';
 import qrcode from 'qrcode-generator';
 import { useMemo } from 'react';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
@@ -43,15 +43,4 @@ export function useClassroomJoinQr(code: string | undefined): QRCodeState {
       };
     }
   }, [code]);
-}
-
-export function ClassroomJoinQr({ code }: { code: string }) {
-  const state = useClassroomJoinQr(code);
-  return (
-    <QRCodePanel
-      title="Classroom join link"
-      state={state}
-      downloadName="classroom-join-qr.png"
-    />
-  );
 }

@@ -1,11 +1,9 @@
 import {
-  DirectoryTable,
-  EmptyState,
   Notice,
+  RoomSupervisionRoster,
   Stack,
-  StatusBadge,
-  Typography,
-  type DirectoryColumn,
+  type QueryViewState,
+  type RoomRosterLearner,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { iterateCollection } from '@becomuna/sdk';
@@ -81,25 +79,24 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
     }
   }
 
-  const columns: readonly DirectoryColumn<RosterItem>[] = [
-    {
-      id: 'learner',
-      title: 'Learner',
-      render: (item) => `${item.givenName} ${item.familyName}`,
-    },
-    {
-      id: 'room',
-      title: 'Room',
-      render: (item) => (
-        <StatusBadge>{item.onSite ? 'In room' : 'Not in room'}</StatusBadge>
-      ),
-    },
-    {
-      id: 'arrived',
-      title: 'Checked in',
-      render: (item) => (item.arrivedAt ? dateTime(item.arrivedAt) : '—'),
-    },
-  ];
+  const learners: RoomRosterLearner[] = (roster.data?.items ?? []).map(
+    (item) => ({
+      id: item.enrollmentId,
+      name: `${item.givenName} ${item.familyName}`,
+      status: item.onSite ? 'here' : item.presenceId ? 'departed' : 'expected',
+      ...(item.onSite && item.arrivedAt
+        ? { sinceLabel: dateTime(item.arrivedAt) }
+        : {}),
+    }),
+  );
+  const byId = new Map(
+    (roster.data?.items ?? []).map((item) => [item.enrollmentId, item]),
+  );
+  const state: QueryViewState | undefined = roster.loading
+    ? { kind: 'loading', message: 'Loading learner room roster.' }
+    : roster.error instanceof Error
+      ? { kind: 'error', message: roster.error.message }
+      : undefined;
 
   return (
     <Stack gap="standard">
@@ -114,47 +111,28 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
           The roster may be incomplete. Load again before checkout decisions.
         </Notice>
       ) : null}
-      <DirectoryTable
-        label="Learner room presence"
-        caption="Active Class enrollees on this room reservation and whether they are in the room."
-        rows={roster.data?.items ?? []}
-        columns={columns}
-        rowKey={(item) => item.enrollmentId}
-        rowLabel={(item) => `${item.givenName} ${item.familyName}`}
-        loading={roster.loading ? 'Loading learner room roster.' : false}
-        {...(roster.error instanceof Error
-          ? { error: roster.error.message }
-          : {})}
+      <RoomSupervisionRoster
+        title="Learner room presence"
+        learners={learners}
+        {...(state ? { state } : {})}
         onRetry={() => void roster.refetch()}
-        empty={
-          <EmptyState
-            title="No eligible learners"
-            description="Confirm the supervised session shares this room event and learners are actively enrolled with room presence authority."
-          />
+        canRecord
+        command={
+          mutation.pending
+            ? { kind: 'pending' }
+            : mutation.result
+              ? { kind: 'accepted', detail: mutation.result }
+              : { kind: 'idle' }
         }
-        rowActionsPresentation="inline"
-        rowActions={[
-          {
-            id: 'check-in',
-            label: 'Check in',
-            allowed: (item) => !item.onSite,
-            disabled: () => mutation.pending,
-            onClick: (item) => void recordPresence(item, false),
-          },
-          {
-            id: 'check-out',
-            label: 'Check out',
-            allowed: (item) => item.onSite,
-            disabled: () => mutation.pending,
-            onClick: (item) => void recordPresence(item, true),
-          },
-        ]}
+        onCheckIn={(learner) => {
+          const item = byId.get(learner.id);
+          if (item) void recordPresence(item, false);
+        }}
+        onCheckOut={(learner) => {
+          const item = byId.get(learner.id);
+          if (item) void recordPresence(item, true);
+        }}
       />
-      {mutation.result ? (
-        <Typography as="p" variant="caption" tone="muted">
-          {mutation.result}
-        </Typography>
-      ) : null}
       <MutationNotice
         error={mutation.error}
         refreshError={mutation.refreshError}
