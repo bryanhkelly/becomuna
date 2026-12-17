@@ -4,7 +4,7 @@
 
 Owner decision: Becomuna is the merchant of record. One platform Stripe account receives buyer payments; seller organizations keep their existing invoices, allocations and fulfillment records.
 
-- Candidate migration `0099-commerce-provider-payments` adds the restricted `becomuna_payment_worker` role and four worker-only commands: `provider_purchase_terms`, `record_provider_payment`, `fulfill_settled_personal_purchase` and `list_unfulfilled_settled_purchases`. The existing paid fulfillment body moves unchanged into internal `fulfill_paid_personal_purchase_as`; the buyer command keeps its signature and grant.
+- Candidate migration `0100-commerce-provider-payments` adds the restricted `becomuna_payment_worker` role and four worker-only commands: `provider_purchase_terms`, `record_provider_payment`, `fulfill_settled_personal_purchase` and `list_unfulfilled_settled_purchases`. The existing paid fulfillment body moves unchanged into internal `fulfill_paid_personal_purchase_as`; the buyer command keeps its signature and grant.
 - `record_provider_payment` deduplicates by provider event, records one settled payment per provider payment, writes applied `payment.settled` evidence and allocates to the issued invoice in one transaction. A cancelled, overpaid or refunding order keeps the money unallocated for finance review.
 - `POST /api/v1/purchases/{orderId}/checkout` (`startPersonalPurchaseCheckout`) issues the buyer's invoice when needed and opens hosted checkout for its exact total. The return URLs carry the order.
 - `POST /api/v1/providers/stripe/webhook` (`receiveStripePaymentEvent`) verifies the raw body and the merchant scope. It reads the payment back from Stripe against database order terms, records it through the worker role and then attempts fulfillment separately.
@@ -13,13 +13,13 @@ Owner decision: Becomuna is the merchant of record. One platform Stripe account 
 - Web: the Discover detail page has a Purchase panel. Free prices are fulfilled directly; paid prices continue to hosted checkout. `/purchases/complete` and `/purchases/cancelled` wait for the verified payment in the invoice ledger, show the receipt and can reopen checkout for the same order. `/me/purchases` and `/me/purchases/:invoiceId` list the person's receipts and appear as My Purchases in personal navigation. All three routes are classified restricted. Built only from public Brentwood components, with no new styles.
 - Publisher price setup: `/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices` lists, publishes and retires prices through the existing price commands. It is linked from the catalog's offering table.
 - My Purchases also lists the person's entitlements (`listMyEntitlements`).
-- Provider refunds (candidate 0099 additions):
+- Provider refunds (candidate 0100 additions):
   - `request_personal_purchase_refund` lets seller finance create a pending refund against the provider-collected payment, up to the refundable remainder. `POST /api/v1/purchases/{orderId}/refunds` (`requestPersonalPurchaseRefund`) then calls Stripe with an idempotency key derived from the refund.
   - A definitive provider rejection releases the pending refund (`abandon_personal_purchase_refund`). An ambiguous outcome returns 503 and is retried with the same key.
   - Stripe `refund.*` events carrying `becomuna_refund_id` are read back against `provider_refund_terms` and recorded by the worker's `record_provider_refund` as `refund.<state>` evidence.
   - Seller finance reconciles a settled refund with the existing `reconcilePersonalPurchaseRefund`, which revokes access on a full refund.
   - `GET /api/v1/organizations/{organizationId}/purchase-payments` (`listOrganizationPurchasePayments`) backs the new `/organizations/:organizationId/online-sales` page.
-- Public offering contract: `GET /api/v1/public/websites/{hostname}/offerings` (`listPublicWebsiteOfferings`, launch module, SQL `public_website_offerings` in candidate 0099). It is unauthenticated and `no-store`.
+- Public offering contract: `GET /api/v1/public/websites/{hostname}/offerings` (`listPublicWebsiteOfferings`, launch module, SQL `public_website_offerings` in candidate 0100). It is unauthenticated and `no-store`.
   - **Scope:** it resolves only an active published website domain; unknown or unpublished hosts return 404. It discloses only deployments of the website owner's active operations that the website represents (a bound operation, or operations currently serving its bound site).
   - **Disclosure rule:** a deployment is listed only when it has an open, open-audience registration window (the existing Discover rule) and its offering is published and available.
   - **Response:** each entry carries title, description, credit eligibility, dates, registration close, current prices and an action (`purchase` or `register`) with the Becomuna path `/discover/{deploymentId}`.
@@ -29,7 +29,7 @@ Owner decision: Becomuna is the merchant of record. One platform Stripe account 
 
 On local PostgreSQL 16.15 (CI uses 18):
 
-- `db:apply` and migration runner apply through 0098 (now renumbered 0099); `db:migration-equivalence` matched fresh, upgraded and compiled catalogs.
+- `db:apply` and migration runner apply through 0098 (now renumbered 0100); `db:migration-equivalence` matched fresh, upgraded and compiled catalogs.
 - New `commerce-hosted-checkout.test.ts` passed with a controlled Stripe test double. It covers exact-total checkout, reopen idempotency, foreign-user denial and forged-signature rejection. It also covers single settlement, allocation and entitlement, three parallel duplicates plus a second event for the same payment, a disagreeing provider readback (nothing recorded), fulfillment outage with recovery, and restricted-role denials.
 - `commerce-lifecycle.test.ts` still passes.
 - Web helper tests passed 3/3; activity route policy, lint, architecture, `brentwood:check` and `brentwood:audit` (no violations) passed after the screens were added.
@@ -40,7 +40,7 @@ On local PostgreSQL 16.15 (CI uses 18):
 
 ## Remaining work
 
-- WS-00 confirmation of `0099`; renumbered from 0098 because main reserved 0098 for LiveKit after integrating 0097. Predecessor guard now requires 0097.
+- WS-00 confirmation of `0100`; renumbered from 0098 because main reserved 0098 (LiveKit) and 0099 (notification feed) after integrating 0097. Predecessor guard now requires 0097.
 - Stripe test-mode credentials and endpoint secret, plus deployment of the worker runtime role and recovery schedule.
 - Integration coverage for the refund path; failed-payment events.
 - Guardian and institutional hosted checkout; currencies beyond the two-decimal allowlist; missed-webhook polling.

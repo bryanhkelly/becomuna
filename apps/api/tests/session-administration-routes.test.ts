@@ -31,6 +31,9 @@ void test('session inventory routes fail before database access on invalid or mi
       ['/api/v1/auth/sessions?limit=100', 'GET', 400],
       ['/api/v1/auth/sessions?unexpected=1', 'GET', 400],
       ['/api/v1/auth/sessions/not-a-uuid', 'DELETE', 400],
+      ['/api/v1/auth/sessions/others', 'DELETE', 401],
+      ['/api/v1/auth/sessions/current/idle', 'GET', 401],
+      ['/api/v1/auth/sessions/current/activity', 'POST', 401],
       [
         '/api/v1/auth/sessions/11111111-1111-4111-8111-111111111111',
         'DELETE',

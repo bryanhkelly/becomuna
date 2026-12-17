@@ -56331,7 +56331,7 @@ END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.instruction_sync_session_activity_plan(uuid,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_sync_session_activity_plan(uuid,text,uuid) TO becomuna_app;
 
--- forward/0099-commerce-provider-payments.sql
+-- forward/0100-commerce-provider-payments.sql
 -- WS-COMMERCE: hosted payment receipts for the Becomuna merchant of record.
 --
 -- Becomuna is the merchant of record. One platform provider account receives

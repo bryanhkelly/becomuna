@@ -249,6 +249,9 @@ export function sendError(
   request: FastifyRequest,
   error: ApiError,
 ): FastifyReply {
+  if (error.headers) {
+    void reply.headers(error.headers);
+  }
   return reply.status(error.statusCode).send({
     code: error.code,
     message: error.message,

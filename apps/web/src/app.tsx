@@ -34,6 +34,7 @@ import {
   classroomFragmentAfterSignIn,
 } from './lib/classroom-code.js';
 
+import { NotificationLink } from './components/notification-link.js';
 import { isPersonalContext } from './lib/personal-context.js';
 
 import {
@@ -462,7 +463,7 @@ function ContextControls() {
 }
 
 function AuthenticatedShell({ children }: { children: ReactNode }) {
-  const { session, signOut } = useSession();
+  const { session, signOut, scopeKey } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
   const groups = useMemo(
@@ -486,6 +487,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       groups={groups}
       onNavigate={navigateApp}
       context={<ContextControls />}
+      actions={<NotificationLink key={scopeKey} />}
       account={
         <div className="account-summary">
           <strong>{`${session.actor.givenName} ${session.actor.familyName}`}</strong>

@@ -1,189 +1,87 @@
-import { formatDateTime } from '../lib/format.js';
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
-  DirectoryTable,
-  EmptyState,
+  NotificationFeed,
   Notice,
   Panel,
-  type DirectoryColumn,
+  type NotificationItem,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { unwrap } from '../lib/api.js';
-
-import { useSdkQuery } from '../lib/query.js';
+import {
+  useMarkNotificationRead,
+  useNotificationFeed,
+  type NotificationFilter,
+} from '../lib/notifications.js';
 import { useSession } from '../lib/session.js';
-
-type Notification = {
-  id: string;
-  kind: string;
-  state: 'unread' | 'read' | 'archived';
-  payload: Record<string, unknown>;
-  createdAt: string;
-};
-
-function achievementNotice(
-  item: Notification,
-): { label: string; destination: string } | null {
-  if (item.kind !== 'academic') return null;
-  const { source, event, family } = item.payload;
-  if (
-    source === 'report_card' &&
-    (event === 'published' || event === 'corrected')
-  ) {
-    return {
-      label:
-        event === 'corrected'
-          ? 'Academic grade corrected'
-          : 'Academic grade published',
-      destination:
-        family === true ? '/family/report-cards' : '/learning/report-cards',
-    };
-  }
-  if (
-    source === 'learning_credential' &&
-    (event === 'issued' || event === 'reissued' || event === 'revoked')
-  ) {
-    return {
-      label:
-        event === 'issued'
-          ? 'Credential issued'
-          : event === 'reissued'
-            ? 'Credential replaced'
-            : 'Credential revoked',
-      destination:
-        family === true ? '/family/credentials' : '/learning/credentials',
-    };
-  }
-  return null;
-}
 
 export function NotificationsPanel() {
   const { scopeKey } = useSession();
   return <ScopedNotificationsPanel key={scopeKey} />;
 }
 
+/** Only unread to read is a persisted transition; other feed actions stay off. */
+function canChangeStatus(
+  item: NotificationItem,
+  next: NotificationItem['status'],
+): boolean {
+  return item.status === 'unread' && next === 'read';
+}
+
 function ScopedNotificationsPanel() {
-  const { client, organizationHeaders, scopeKey } = useScopedSdk();
-  const [pending, setPending] = useState<string>();
-  const [error, setError] = useState<string>();
-  const [cursor, setCursor] = useState<string>();
-  const notifications = useSdkQuery(
-    `${scopeKey}:notifications:${cursor || 'first'}`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/me/notifications', {
-          headers: organizationHeaders,
-          signal,
-          params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-        }),
-      ),
-  );
-
-  async function markRead(notificationId: string) {
-    if (pending) return;
-    setPending(notificationId);
-    setError(undefined);
-    try {
-      unwrap(
-        await client.POST('/api/v1/me/notifications/{notificationId}/read', {
-          headers: organizationHeaders,
-          params: { path: { notificationId } },
-        }),
-      );
-      await notifications.refetch();
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'Read state was not updated.',
-      );
-    } finally {
-      setPending(undefined);
-    }
-  }
-
-  const columns: DirectoryColumn<Notification>[] = [
-    {
-      id: 'kind',
-      title: 'Notification',
-      render: (item) => achievementNotice(item)?.label ?? item.kind,
-    },
-    {
-      id: 'created',
-      title: 'Created',
-      render: (item) => formatDateTime(item.createdAt),
-    },
-    { id: 'state', title: 'Read state', render: (item) => item.state },
-    {
-      id: 'action',
-      title: 'Action',
-      render: (item) => (
-        <div className="action-row">
-          {achievementNotice(item) ? (
-            <Button asChild variant="ghost" size="sm">
-              <Link to={achievementNotice(item)!.destination}>
-                View records
-              </Link>
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={item.state !== 'unread' || Boolean(pending)}
-            loading={pending === item.id}
-            onClick={() => void markRead(item.id)}
-          >
-            Mark read
-          </Button>
-        </div>
-      ),
-    },
-  ];
+  const [filter, setFilter] = useState<NotificationFilter>('all');
+  const [cursors, setCursors] = useState<string[]>([]);
+  const cursor = cursors[cursors.length - 1];
+  const feed = useNotificationFeed(cursor ? { cursor } : {});
+  const read = useMarkNotificationRead();
 
   return (
     <Panel
       title="Notifications"
-      description="Authorized notification receipts for the current actor. Read state is not proof of external delivery."
+      description="Read state is not proof of external delivery."
     >
-      {error ? (
+      {read.error ? (
         <Notice tone="danger" announcement="assertive">
-          {error}
+          {read.error}
         </Notice>
       ) : null}
-      <DirectoryTable
-        label="Notifications"
-        caption="Canonical notification entries"
-        rows={notifications.data?.items || []}
-        columns={columns}
-        rowKey={(item) => item.id}
-        loading={notifications.loading ? 'Loading notifications.' : false}
-        {...(notifications.error instanceof Error
-          ? { error: notifications.error.message }
-          : {})}
-        onRetry={() => void notifications.refetch()}
-        empty={<EmptyState title="No notifications" kind="records" />}
+      {feed.error instanceof Error ? (
+        <Notice tone="danger" announcement="assertive">
+          {feed.error.message}{' '}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void feed.refetch()}
+          >
+            Retry
+          </Button>
+        </Notice>
+      ) : null}
+      <NotificationFeed
+        items={feed.items}
+        filter={filter}
+        onFilterChange={setFilter}
+        busy={feed.loading || Boolean(read.pending)}
+        canChangeStatus={canChangeStatus}
+        onStatusChange={(id, status) => {
+          if (status === 'read') void read.markRead(id, feed.refetch);
+        }}
       />
       <div className="action-row">
         <Button
           type="button"
           variant="outline"
-          disabled={!cursor || notifications.loading || Boolean(pending)}
-          onClick={() => setCursor(undefined)}
+          disabled={!cursor || feed.loading || Boolean(read.pending)}
+          onClick={() => setCursors([])}
         >
           First page
         </Button>
         <Button
           type="button"
           variant="outline"
-          disabled={
-            !notifications.data?.nextCursor ||
-            notifications.loading ||
-            Boolean(pending)
+          disabled={!feed.nextCursor || feed.loading || Boolean(read.pending)}
+          onClick={() =>
+            feed.nextCursor && setCursors([...cursors, feed.nextCursor])
           }
-          onClick={() => setCursor(notifications.data?.nextCursor || undefined)}
         >
           Next page
         </Button>
