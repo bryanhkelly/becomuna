@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-Extended `scripts/web-browser-regression.mjs` with a facilitated-session pairing flow (teacher persona) and personal-device join flow (learner-harbor) on the production web build against the canonical disposable migration database.
+Extended `scripts/web-browser-regression.mjs` with scheduled-session activity plan sync, facilitated-session pairing and activity release (teacher), and personal-device join plus reflection response (learner-harbor) on the production web build against the canonical disposable migration database.
 
 Added `packages/database/schema/fixtures/classroom_connect_browser.sql` on top of the existing study-groups and session-attendance fixtures: facilitated class, adopted reflection activity, session plan row, room reservation, supervision duty, site device policy, and an already-open delivery run.
 
@@ -16,4 +16,4 @@ Browser coverage for supervision presence, classroom display, activity release/p
 
 ## References
 
-[CLASSROOM-CONNECT work record](../work/CLASSROOM-CONNECT.md), fixture `classroom_connect_browser.sql`.
+[CLASSROOM-CONNECT work record](../../work/CLASSROOM-CONNECT.md), fixture `classroom_connect_browser.sql`.

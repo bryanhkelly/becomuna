@@ -163,6 +163,49 @@ VALUES (
 INSERT INTO calendar_events(
   id, calendar_id, title, kind, starts_at, ends_at, state
 ) VALUES (
+  '1000000d-0000-4000-8000-000000000060',
+  '1000000a-0000-4000-8000-000000003001',
+  'Browser plan sync',
+  'instruction',
+  now() + interval '2 hours',
+  now() + interval '3 hours',
+  'scheduled'
+);
+
+INSERT INTO class_sessions(
+  id, class_id, delivery_mode, event_id, state
+) VALUES (
+  '1000000d-0000-4000-8000-000000000061',
+  '1000000d-0000-4000-8000-000000000001',
+  'facilitated',
+  '1000000d-0000-4000-8000-000000000060',
+  'scheduled'
+);
+
+INSERT INTO session_staff(id, session_id, person_id, role)
+VALUES (
+  '1000000d-0000-4000-8000-000000000062',
+  '1000000d-0000-4000-8000-000000000061',
+  '10000000-0000-4000-8000-000000001003',
+  'facilitator'
+);
+
+INSERT INTO resource_reservations(
+  id, event_id, space_id, starts_at, ends_at, state
+)
+SELECT
+  '1000000d-0000-4000-8000-000000000063',
+  id,
+  '1000000d-0000-4000-8000-000000000010',
+  starts_at,
+  ends_at,
+  'confirmed'
+FROM calendar_events
+WHERE id = '1000000d-0000-4000-8000-000000000060';
+
+INSERT INTO calendar_events(
+  id, calendar_id, title, kind, starts_at, ends_at, state
+) VALUES (
   '1000000d-0000-4000-8000-000000000030',
   '1000000a-0000-4000-8000-000000003001',
   'Browser classroom connect',

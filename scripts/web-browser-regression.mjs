@@ -26,8 +26,11 @@ const apiUrl = 'http://127.0.0.1:3418';
 const webUrl = 'http://127.0.0.1:4173';
 const evidence = '/tmp/becomuna-brentwood-browser';
 const attendanceSessionId = '1000000c-0000-4000-8000-000000000002';
+const classroomPlanOccurrenceId = '1000000d-0000-4000-8000-000000000061';
 const classroomConnectOccurrenceId = '1000000d-0000-4000-8000-000000000031';
 const classroomConnectRunId = '1000000d-0000-4000-8000-000000000050';
+const classroomActivityTitle = 'Browser check-in';
+const classroomActivityPrompt = 'Name one thing you learned today.';
 /** @type {string | undefined} */
 let classroomJoinLink;
 const runtimePassword = randomBytes(24).toString('hex');
@@ -684,6 +687,36 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
 
+        const planDestination = `/sessions/${classroomPlanOccurrenceId}`;
+        await page.goto(new URL(planDestination, webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', { name: 'Browser plan sync', exact: true })
+          .waitFor();
+        const planSynced = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response
+              .url()
+              .endsWith(
+                `/api/v1/class-sessions/${classroomPlanOccurrenceId}/activity-plan/sync`,
+              ),
+        );
+        await page
+          .getByRole('button', {
+            name: 'Sync from adopted curriculum',
+            exact: true,
+          })
+          .click();
+        assert.equal((await planSynced).status(), 200);
+        await page.getByText(/Session plan updated with 1 planned/i).waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: planDestination,
+          check: 'classroom-plan-sync',
+        });
+        visited.add(planDestination);
+
         const connectDestination = `/sessions/${classroomConnectOccurrenceId}`;
         await page.goto(new URL(connectDestination, webUrl).toString());
         await assertWorkspace(page);
@@ -711,10 +744,31 @@ try {
         classroomJoinLink = new URL('/learning/classroom-connect', webUrl);
         classroomJoinLink.hash = `code=${joinCode}`;
         classroomJoinLink = classroomJoinLink.toString();
+
+        await page
+          .getByLabel('Prompt title', { exact: true })
+          .fill(classroomActivityTitle);
+        await page
+          .getByLabel('Prompt', { exact: true })
+          .fill(classroomActivityPrompt);
+        const released = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response
+              .url()
+              .includes(
+                `/api/v1/class-runs/${classroomConnectRunId}/activities`,
+              ),
+        );
+        await page
+          .getByRole('button', { name: 'Release activity', exact: true })
+          .click();
+        assert.equal((await released).status(), 200);
+
         coverage.push({
           persona: persona.key,
           destination: connectDestination,
-          check: 'classroom-pairing',
+          check: 'classroom-pairing-release',
         });
         visited.add(connectDestination);
       }
@@ -749,11 +803,31 @@ try {
             exact: true,
           })
           .waitFor();
+        await page
+          .getByText('Recent device contact confirmed.', { exact: true })
+          .waitFor({ timeout: 90_000 });
+        await page.getByText(classroomActivityPrompt, { exact: true }).waitFor({
+          timeout: 60_000,
+        });
+        await page
+          .getByLabel('Your response', { exact: true })
+          .fill('Browser acceptance response.');
+        const responded = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().includes('/api/v1/activity-releases/') &&
+            response.url().endsWith('/responses'),
+        );
+        await page
+          .getByRole('button', { name: 'Submit response', exact: true })
+          .click();
+        assert.equal((await responded).status(), 200);
+        await page.getByText('Response recorded.', { exact: true }).waitFor();
         await inspect(page, persona.key + ' Classroom Connect', 1440);
         coverage.push({
           persona: persona.key,
           destination,
-          check: 'classroom-learner-pair',
+          check: 'classroom-learner-pair-response',
         });
         visited.add(destination);
       }
