@@ -54,9 +54,37 @@ export interface RecordedProviderPayment {
   replayed: boolean;
 }
 
+export interface ProviderRefundTerms {
+  refundId: string;
+  paymentReference: string;
+  provider: string;
+  account: string;
+  amount: string;
+  currency: string;
+  minorUnits: number;
+  state: string;
+}
+
+export type ProviderRefundState =
+  'pending' | 'settled' | 'failed' | 'cancelled';
+
+export interface ProviderRefundRecord {
+  provider: string;
+  account: string;
+  eventId: string;
+  payloadDigest: string;
+  refundId: string;
+  refundReference: string;
+  state: ProviderRefundState;
+}
+
 export interface ProviderPaymentRepository {
   terms(orderId: string): Promise<ProviderPurchaseTerms | undefined>;
   record(input: ProviderPaymentRecord): Promise<RecordedProviderPayment>;
+  refundTerms(refundId: string): Promise<ProviderRefundTerms | undefined>;
+  recordRefund(
+    input: ProviderRefundRecord,
+  ): Promise<{ state: string; replayed: boolean }>;
   fulfill(orderId: string): Promise<{ fulfillmentId: string; state: string }>;
   listUnfulfilled(limit: number): Promise<string[]>;
 }
@@ -138,6 +166,63 @@ export function createProviderPaymentRepository(
           outstanding: row.outstanding,
           replayed: row.replayed,
         };
+      });
+    },
+    refundTerms(refundId) {
+      return database.run({ readOnly: true }, async (sql) => {
+        const result = await sql.query<{
+          refund_id: string;
+          payment_reference: string;
+          provider: string;
+          provider_account: string;
+          amount: string;
+          currency: string;
+          minor_units: number;
+          state: string;
+        }>(
+          `SELECT refund_id, payment_reference, provider, provider_account,
+                  amount::text, currency, minor_units, state
+           FROM becomuna_auth.provider_refund_terms($1)`,
+          [refundId],
+        );
+        const row = result.rows[0];
+        if (!row || result.rows.length !== 1) return undefined;
+        return {
+          refundId: row.refund_id,
+          paymentReference: row.payment_reference,
+          provider: row.provider,
+          account: row.provider_account,
+          amount: row.amount,
+          currency: row.currency,
+          minorUnits: Number(row.minor_units),
+          state: row.state,
+        };
+      });
+    },
+    recordRefund(input) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{ state: string; replayed: boolean }>(
+          `SELECT state, replayed
+           FROM becomuna_auth.record_provider_refund($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [
+            input.provider,
+            input.account,
+            input.eventId,
+            input.payloadDigest,
+            input.refundId,
+            input.refundReference,
+            input.state,
+            deterministicId([
+              'provider-payment-event',
+              input.provider,
+              input.account,
+              input.eventId,
+            ]),
+          ],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error('Provider refund was not recorded');
+        return { state: row.state, replayed: row.replayed };
       });
     },
     fulfill(orderId) {
@@ -223,6 +308,7 @@ export async function applyPaymentEvent(
   context: PaymentEventContext,
   event: PaymentEvent,
 ): Promise<PaymentEventOutcome> {
+  if (event.kind.startsWith('refund.')) return applyRefundEvent(context, event);
   if (event.kind !== 'payment_intent.succeeded') return 'ignored';
   const orderId = event.orderId;
   if (!orderId || !uuidPattern.test(orderId)) return 'ignored';
@@ -263,6 +349,55 @@ export async function applyPaymentEvent(
     }
   }
   return recorded.replayed ? 'replayed' : 'recorded';
+}
+
+const refundStates: Record<string, ProviderRefundState> = {
+  pending: 'pending',
+  succeeded: 'settled',
+  failed: 'failed',
+  cancelled: 'cancelled',
+};
+
+/** Record the provider's current refund state, read back against the refund
+ * Becomuna requested. Access is revoked only by finance reconciliation. */
+async function applyRefundEvent(
+  context: PaymentEventContext,
+  event: PaymentEvent,
+): Promise<PaymentEventOutcome> {
+  const refundId = event.refundId;
+  if (!refundId || !uuidPattern.test(refundId)) return 'ignored';
+  const terms = await context.repository.refundTerms(refundId);
+  if (
+    !terms ||
+    terms.provider !== context.provider.name ||
+    terms.account !== context.account
+  )
+    return 'unmatched';
+  const receipt = await context.provider.readRefund(event.reference, {
+    refundId,
+    paymentReference: terms.paymentReference,
+    amountMinor: minorUnits(terms.amount, terms.minorUnits),
+    currency: terms.currency.toLowerCase(),
+  });
+  const state = refundStates[receipt.state];
+  if (!state) return 'ignored';
+  try {
+    const recorded = await context.repository.recordRefund({
+      provider: context.provider.name,
+      account: context.account,
+      eventId: event.eventId,
+      payloadDigest: event.signalHash,
+      refundId,
+      refundReference: receipt.reference,
+      state,
+    });
+    return recorded.replayed ? 'replayed' : 'recorded';
+  } catch (error) {
+    const code = databaseCode(error);
+    if (code === 'P0002') return 'unmatched';
+    if (code === '23505' || code === '23514') return 'conflict';
+    throw error;
+  }
 }
 
 /** Complete fulfillment for settled orders whose fulfillment did not finish. */

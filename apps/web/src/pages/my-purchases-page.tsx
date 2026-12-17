@@ -30,6 +30,16 @@ export function MyPurchasesPage() {
         }),
       ),
   );
+  const entitlements = useSdkQuery(
+    `${scopeKey}:my-entitlements`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/entitlements', {
+          signal,
+          params: { query: { limit: 100 } },
+        }),
+      ),
+  );
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
@@ -37,6 +47,48 @@ export function MyPurchasesPage() {
         title="My purchases"
         subtitle="Receipts and balances for purchases you made."
       />
+      <Panel
+        title="My access"
+        description="Offerings you are entitled to use. Access is granted only after the server records payment or a free purchase."
+      >
+        <QueryState
+          loading={entitlements.loading ? 'Loading your access.' : undefined}
+          error={
+            entitlements.error instanceof Error
+              ? entitlements.error.message
+              : undefined
+          }
+          onRetry={() => void entitlements.refetch()}
+          isEmpty={
+            !entitlements.loading && entitlements.data?.items.length === 0
+          }
+          empty={
+            <EmptyState
+              title="No access yet"
+              description="Completed purchases grant access here."
+              kind="records"
+            />
+          }
+        >
+          <ul className="workspace-list">
+            {entitlements.data?.items.map((entitlement) => (
+              <li key={entitlement.id}>
+                <strong>{entitlement.title}</strong>
+                <StatusBadge
+                  tone={entitlement.state === 'active' ? 'success' : 'neutral'}
+                >
+                  {entitlement.state}
+                </StatusBadge>
+                <small>
+                  {entitlement.validTo
+                    ? `Until ${formatDate(entitlement.validTo)}`
+                    : 'No end date'}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </QueryState>
+      </Panel>
       <Panel title="Receipts">
         <QueryState
           loading={invoices.loading ? 'Loading your purchases.' : undefined}

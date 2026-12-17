@@ -101,6 +101,11 @@ export const OrganizationBillingPage = lazy(() =>
     default: module.OrganizationBillingPage,
   })),
 );
+export const OrganizationOnlineSalesPage = lazy(() =>
+  import('./pages/organization-online-sales-page.js').then((module) => ({
+    default: module.OrganizationOnlineSalesPage,
+  })),
+);
 export const OrganizationInvoicePage = lazy(() =>
   import('./pages/organization-billing-page.js').then((module) => ({
     default: module.OrganizationInvoicePage,

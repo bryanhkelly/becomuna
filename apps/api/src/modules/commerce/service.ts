@@ -1148,6 +1148,121 @@ export function createCommerceService(
         throw error;
       }
     },
+    organizationPurchasePayments(credential: string, organizationId: string) {
+      // Visibility is enforced by the database: non-finance staff see none.
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.organizationPurchasePayments(
+          sql,
+          organizationId,
+          200,
+        );
+        return {
+          items: result.rows.map((row) => ({
+            orderId: row.order_id,
+            invoiceId: row.invoice_id,
+            buyerPersonId: row.buyer_person_id,
+            lineState: row.line_state,
+            paymentId: row.payment_id,
+            paymentReference: row.payment_reference,
+            paid: money(row.paid),
+            currency: row.currency,
+            settledAt: instant(row.settled_at),
+            refundable: money(row.refundable),
+            refunds: row.refunds.map((refund) => ({
+              refundId: refund.refundId,
+              amount: money(refund.amount),
+              state: refund.state,
+              occurredAt: instant(refund.occurredAt),
+              reconciled: money(refund.reconciled),
+            })),
+          })),
+        };
+      });
+    },
+    /** Seller finance requests a provider refund of a hosted-checkout
+     * purchase. The refund settles only from a verified provider event, and
+     * access is revoked only by refund reconciliation. */
+    async requestPersonalPurchaseRefund(
+      credential: string,
+      orderId: string,
+      body: { amount?: string; idempotencyKey: string },
+    ) {
+      if (!paymentProvider) {
+        throw new ApiError(
+          503,
+          'unavailable',
+          'Online refunds are unavailable.',
+        );
+      }
+      const requested = await withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const refundId = deterministicId([
+            'provider-refund',
+            principal.actorPersonId,
+            orderId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.requestPersonalPurchaseRefund(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            orderId,
+            refundId,
+            amount: body.amount ?? null,
+          });
+          return requireMutationResult(result.rows);
+        },
+      );
+      const amount = money(requested.amount);
+      const response = {
+        orderId,
+        refundId: requested.refund_id,
+        amount,
+        currency: requested.currency,
+        state: requested.state,
+      };
+      if (requested.state !== 'pending') return response;
+      try {
+        const receipt = await paymentProvider.createRefund({
+          refundId: requested.refund_id,
+          paymentReference: requested.payment_reference,
+          amountMinor: minorUnits(requested.amount, requested.minor_units),
+          currency: requested.currency.toLowerCase(),
+          idempotencyKey: `refund/${requested.refund_id}`,
+        });
+        return {
+          ...response,
+          state: receipt.state === 'failed' ? 'failed' : 'pending',
+        };
+      } catch (error) {
+        if (!(error instanceof PaymentProviderError)) throw error;
+        if (error.code === 'unconfirmed') {
+          throw new ApiError(
+            503,
+            'unavailable',
+            'The refund outcome is not confirmed yet. Retry with the same request.',
+          );
+        }
+        await withCommandAttributionBoundary(
+          database,
+          credential,
+          false,
+          (sql, principal) =>
+            repository.abandonPersonalPurchaseRefund(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              refundId: requested.refund_id,
+            }),
+        );
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The payment provider declined this refund.',
+        );
+      }
+    },
   };
   return service;
 }

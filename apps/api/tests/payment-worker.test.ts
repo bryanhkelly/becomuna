@@ -56,6 +56,8 @@ function repository(overrides: Partial<ProviderPaymentRepository> = {}) {
       return Promise.resolve({ fulfillmentId: id, state: 'active' });
     },
     listUnfulfilled: () => Promise.resolve([]),
+    refundTerms: () => Promise.resolve(undefined),
+    recordRefund: () => Promise.reject(new Error('unused')),
     ...overrides,
   };
   return { value, recorded, fulfilled };
@@ -186,4 +188,69 @@ void test('fulfillment failure keeps the recorded payment and recovery retries',
     fulfilled: [],
     failed: [orderId],
   });
+});
+
+void test('refund event is read back against the requested refund and recorded', async () => {
+  const refundId = '55555555-5555-4555-8555-555555555555';
+  const records: unknown[] = [];
+  const reads: unknown[] = [];
+  const repo = repository({
+    refundTerms: () =>
+      Promise.resolve({
+        refundId,
+        paymentReference: 'pi_unit',
+        provider: 'stripe',
+        account: 'platform:test',
+        amount: '40.000000',
+        currency: 'USD',
+        minorUnits: 2,
+        state: 'pending',
+      }),
+    recordRefund: (input) => {
+      records.push(input);
+      return Promise.resolve({ state: input.state, replayed: false });
+    },
+  });
+  const stripe = provider();
+  stripe.value.readRefund = (reference, expected) => {
+    reads.push({ reference, ...expected });
+    return Promise.resolve({
+      provider: 'stripe',
+      reference,
+      refundId: expected.refundId,
+      paymentReference: expected.paymentReference,
+      amountMinor: expected.amountMinor,
+      currency: expected.currency,
+      state: 'succeeded',
+    });
+  };
+  const outcome = await applyPaymentEvent(
+    {
+      repository: repo.value,
+      provider: stripe.value,
+      account: 'platform:test',
+    },
+    {
+      ...event,
+      kind: 'refund.updated',
+      reference: 're_unit',
+      refundId,
+    },
+  );
+  assert.equal(outcome, 'recorded');
+  assert.deepEqual(reads, [
+    {
+      reference: 're_unit',
+      refundId,
+      paymentReference: 'pi_unit',
+      amountMinor: 4000,
+      currency: 'usd',
+    },
+  ]);
+  assert.equal((records[0] as { state: string }).state, 'settled');
+  const foreign = await applyPaymentEvent(
+    { repository: repo.value, provider: stripe.value, account: 'acct_x:test' },
+    { ...event, kind: 'refund.updated', reference: 're_unit', refundId },
+  );
+  assert.equal(foreign, 'unmatched');
 });

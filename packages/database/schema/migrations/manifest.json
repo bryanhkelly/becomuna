@@ -963,7 +963,7 @@
       "version": "0098-commerce-provider-payments",
       "sql": "0098-commerce-provider-payments.sql",
       "modelSha256": "210c6f8ade4d72f99906f399d4f126e996273e9981b2c0827c277e0a39df7a10",
-      "schemaSha256": "8c822faa0c9b793bd635258d11fc2d2d41cb627c7859b7d26f027e4eb2b4622d",
+      "schemaSha256": "e51d06e210a2c916c394a7534e36535f148754bc058f8e65cee4b0189615b7a7",
       "artifact": "../forward/0098-commerce-provider-payments.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0098-commerce-provider-payments and recorded its artifact checksum",

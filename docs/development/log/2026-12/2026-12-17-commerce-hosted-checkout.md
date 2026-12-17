@@ -11,6 +11,14 @@ Owner decision: Becomuna is the merchant of record. One platform Stripe account 
 - `npm run payments:recover -w @becomuna/api` completes settled purchases whose fulfillment failed (scenario 16).
 - `GET /api/v1/deployments/{deploymentId}/prices` (`listDeploymentPurchasePrices`, SQL `deployment_purchase_prices`) lists current prices for a deployment the actor can see, under the same availability rules as purchase submission. Checkout return URLs now also carry the invoice.
 - Web: the Discover detail page has a Purchase panel. Free prices are fulfilled directly; paid prices continue to hosted checkout. `/purchases/complete` and `/purchases/cancelled` wait for the verified payment in the invoice ledger, show the receipt and can reopen checkout for the same order. `/me/purchases` and `/me/purchases/:invoiceId` list the person's receipts and appear as My Purchases in personal navigation. All three routes are classified restricted. Built only from public Brentwood components, with no new styles.
+- Publisher price setup: `/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices` lists, publishes and retires prices through the existing price commands. It is linked from the catalog's offering table.
+- My Purchases also lists the person's entitlements (`listMyEntitlements`).
+- Provider refunds (candidate 0098 additions):
+  - `request_personal_purchase_refund` lets seller finance create a pending refund against the provider-collected payment, up to the refundable remainder. `POST /api/v1/purchases/{orderId}/refunds` (`requestPersonalPurchaseRefund`) then calls Stripe with an idempotency key derived from the refund.
+  - A definitive provider rejection releases the pending refund (`abandon_personal_purchase_refund`). An ambiguous outcome returns 503 and is retried with the same key.
+  - Stripe `refund.*` events carrying `becomuna_refund_id` are read back against `provider_refund_terms` and recorded by the worker's `record_provider_refund` as `refund.<state>` evidence.
+  - Seller finance reconciles a settled refund with the existing `reconcilePersonalPurchaseRefund`, which revokes access on a full refund.
+  - `GET /api/v1/organizations/{organizationId}/purchase-payments` (`listOrganizationPurchasePayments`) backs the new `/organizations/:organizationId/online-sales` page.
 
 ## Verification
 
@@ -21,13 +29,14 @@ On local PostgreSQL 16.15 (CI uses 18):
 - `commerce-lifecycle.test.ts` still passes.
 - Web helper tests passed 3/3; activity route policy, lint, architecture, `brentwood:check` and `brentwood:audit` (no violations) passed after the screens were added.
 - API unit suite passed 314/314; lint, typecheck, architecture and foundation checks passed.
+- Refund slice: the compiled schema applies on PostgreSQL 16.15. Payment-worker unit tests (5/5, including refund readback) passed, as did web and API typecheck, lint, contracts, SDK, foundation and Brentwood checks. The integration test does not yet exercise refunds, and the migration runner was not re-run after the refund functions were added.
 - Canonical CI, `db:scenarios`, browser and independent acceptance were not run in this session. No live Stripe call and no primary migration.
 
 ## Remaining work
 
 - WS-00 confirmation of `0098` and ordering with reserved `0097`.
 - Stripe test-mode credentials and endpoint secret, plus deployment of the worker runtime role and recovery schedule.
-- Refund and failed-payment events.
+- Integration coverage for the refund path; failed-payment events.
 - Guardian and institutional hosted checkout; currencies beyond the two-decimal allowlist; missed-webhook polling.
 - Browser acceptance of the purchase panel, return and receipt screens against the production build.
 - `STRIPE_SUCCESS_URL` and `STRIPE_CANCEL_URL` must point to the web `/purchases/complete` and `/purchases/cancelled` routes.

@@ -121,3 +121,17 @@ export function offeringPriceState(
   if (price.validFrom && Date.parse(price.validFrom) > now) return 'scheduled';
   return 'current';
 }
+
+/** A provider-settled refund not yet fully applied to the invoice. */
+export function pendingReconciliation(refund: {
+  state: string;
+  amount: string;
+  reconciled: string;
+}): boolean {
+  if (refund.state !== 'settled') return false;
+  const scale = (value: string) => {
+    const [whole = '0', fraction = ''] = value.split('.');
+    return BigInt(whole + fraction.padEnd(6, '0').slice(0, 6));
+  };
+  return scale(refund.reconciled) < scale(refund.amount);
+}

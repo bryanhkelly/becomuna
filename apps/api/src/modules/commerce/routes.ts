@@ -659,6 +659,162 @@ export function registerCommerceRoutes(
   );
 
   app.post(
+    '/api/v1/purchases/:orderId/refunds',
+    {
+      schema: {
+        operationId: 'requestPersonalPurchaseRefund',
+        tags: ['Commerce'],
+        summary: 'Request a provider refund of a hosted-checkout purchase',
+        description:
+          'Seller finance requests a refund through the payment provider. The refund settles only from a verified provider event; reconcile the settled refund to revoke access. Omit amount to refund the remaining refundable amount.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['orderId'],
+          properties: { orderId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['idempotencyKey'],
+          properties: {
+            amount: {
+              type: 'string',
+              pattern: '^[0-9]{1,12}(\\.[0-9]{1,6})?$',
+            },
+            idempotencyKey: idempotencyKeySchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['orderId', 'refundId', 'amount', 'currency', 'state'],
+            properties: {
+              orderId: uuidSchema,
+              refundId: uuidSchema,
+              amount: decimalText,
+              currency: { type: 'string' },
+              state: {
+                type: 'string',
+                enum: ['pending', 'settled', 'failed', 'cancelled'],
+              },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as { amount?: string; idempotencyKey: string };
+      assertIdempotencyKey(request, body.idempotencyKey);
+      return service.requestPersonalPurchaseRefund(
+        bearerCredential(request.headers.authorization),
+        orderId,
+        body,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/purchase-payments',
+    {
+      schema: {
+        operationId: 'listOrganizationPurchasePayments',
+        tags: ['Commerce'],
+        summary: 'Hosted-checkout purchases sold by an organization',
+        description:
+          'Seller finance view of provider-collected personal purchases with their refunds. Visible only with finance authority.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'orderId',
+                    'invoiceId',
+                    'buyerPersonId',
+                    'lineState',
+                    'paymentId',
+                    'paymentReference',
+                    'paid',
+                    'currency',
+                    'settledAt',
+                    'refundable',
+                    'refunds',
+                  ],
+                  properties: {
+                    orderId: uuidSchema,
+                    invoiceId: uuidSchema,
+                    buyerPersonId: uuidSchema,
+                    lineState: { type: 'string' },
+                    paymentId: uuidSchema,
+                    paymentReference: { type: 'string' },
+                    paid: decimalText,
+                    currency: { type: 'string' },
+                    settledAt: nullableInstant,
+                    refundable: decimalText,
+                    refunds: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        required: [
+                          'refundId',
+                          'amount',
+                          'state',
+                          'occurredAt',
+                          'reconciled',
+                        ],
+                        properties: {
+                          refundId: uuidSchema,
+                          amount: decimalText,
+                          state: { type: 'string' },
+                          occurredAt: nullableInstant,
+                          reconciled: decimalText,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { organizationId: string };
+      return service.organizationPurchasePayments(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+      );
+    },
+  );
+
+  app.post(
     '/api/v1/benefits/:benefitId/reservations',
     {
       schema: {

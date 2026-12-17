@@ -56537,4 +56537,183 @@ $$;
 REVOKE ALL ON FUNCTION becomuna_auth.deployment_purchase_prices(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.deployment_purchase_prices(uuid) TO becomuna_app;
 
+-- Provider refunds. Becomuna is merchant of record: a seller finance actor
+-- requests a refund of a provider-collected personal purchase, the provider
+-- confirms it by verified event, and finance then reconciles the settled
+-- refund with reconcile_personal_purchase_refund, which revokes access.
+-- A pending refund carries a placeholder reference until the provider names it.
+CREATE FUNCTION becomuna_auth.request_personal_purchase_refund(
+ p_session uuid,p_digest text,p_order uuid,p_refund uuid,p_amount numeric
+) RETURNS TABLE(refund_id uuid,payment_reference text,amount numeric,currency text,
+ minor_units smallint,state text,replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE; pay payments%ROWTYPE;
+ rf refunds%ROWTYPE; minor smallint; used numeric; wanted numeric;
+BEGIN
+ IF p_order IS NULL OR p_refund IS NULL OR (p_amount IS NOT NULL AND p_amount<=0) THEN
+  RAISE EXCEPTION 'invalid refund request' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+ IF NOT FOUND OR po.buyer_person_id IS NULL
+    OR (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order)<>1 THEN
+  RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ PERFORM becomuna_auth.require_finance_actor(p_session,p_digest,po.seller_organization_id);
+ SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order;
+ SELECT p.* INTO pay FROM payments p
+  JOIN invoice_lines l ON l.invoice_id=p.invoice_id
+  JOIN financial_obligations o ON o.id=l.obligation_id
+  WHERE o.issuer_id=po.seller_organization_id AND o.reference='purchase-line:'||pl.id::text
+    AND o.payer_person_id=po.buyer_person_id AND p.state='settled'
+    AND EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.payment_id=p.id
+      AND e.state='applied' AND e.event_kind='payment.settled')
+  ORDER BY p.settled_at,p.id LIMIT 1 FOR UPDATE OF p;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'no provider payment to refund' USING ERRCODE='check_violation';
+ END IF;
+ SELECT c.minor_units INTO minor FROM currencies c WHERE c.code=pay.currency;
+ SELECT * INTO rf FROM refunds r WHERE r.id=p_refund FOR UPDATE;
+ IF FOUND THEN
+  IF rf.payment_id IS DISTINCT FROM pay.id OR (p_amount IS NOT NULL AND rf.amount<>p_amount) THEN
+   RAISE EXCEPTION 'refund request conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN QUERY SELECT rf.id,pay.external_id,rf.amount,pay.currency,minor,rf.state,true;
+  RETURN;
+ END IF;
+ SELECT COALESCE(sum(r.amount),0) INTO used FROM refunds r
+  WHERE r.payment_id=pay.id AND r.state IN ('pending','settled');
+ wanted:=COALESCE(p_amount,pay.amount-used);
+ IF wanted<=0 OR wanted>pay.amount-used OR wanted<>round(wanted,minor) THEN
+  RAISE EXCEPTION 'refund exceeds refundable amount' USING ERRCODE='check_violation';
+ END IF;
+ INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
+ VALUES(p_refund,pay.id,'becomuna:'||p_refund::text,wanted,'pending',now());
+ RETURN QUERY SELECT p_refund,pay.external_id,wanted,pay.currency,minor,'pending'::text,false;
+END $$;
+
+-- Release a pending refund the provider definitively rejected before naming it.
+-- Never call this for an ambiguous provider outcome.
+CREATE FUNCTION becomuna_auth.abandon_personal_purchase_refund(
+ p_session uuid,p_digest text,p_refund uuid
+) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE rf refunds%ROWTYPE; seller uuid;
+BEGIN
+ SELECT r.* INTO rf FROM refunds r WHERE r.id=p_refund FOR UPDATE;
+ SELECT o.issuer_id INTO seller FROM payments p JOIN invoices o ON o.id=p.invoice_id WHERE p.id=rf.payment_id;
+ IF rf.id IS NULL OR seller IS NULL THEN
+  RAISE EXCEPTION 'refund not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ PERFORM becomuna_auth.require_finance_actor(p_session,p_digest,seller);
+ IF rf.state='pending' AND rf.external_id='becomuna:'||rf.id::text THEN
+  UPDATE refunds SET state='cancelled' WHERE id=rf.id;
+ END IF;
+END $$;
+
+CREATE FUNCTION becomuna_auth.provider_refund_terms(p_refund uuid)
+RETURNS TABLE(refund_id uuid,payment_reference text,provider text,provider_account text,
+ amount numeric,currency text,minor_units smallint,state text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT r.id,p.external_id,p.provider,p.provider_account,r.amount,p.currency,c.minor_units,r.state
+ FROM refunds r JOIN payments p ON p.id=r.payment_id JOIN currencies c ON c.code=p.currency
+ WHERE r.id=p_refund
+$$;
+
+-- Record one verified provider refund event after readback. A settled refund
+-- is immutable; failed and cancelled refunds release the refundable amount.
+CREATE FUNCTION becomuna_auth.record_provider_refund(
+ p_provider text,p_account text,p_event_id text,p_payload_digest text,
+ p_refund uuid,p_refund_reference text,p_state text,p_event uuid
+) RETURNS TABLE(refund_id uuid,state text,replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE rf refunds%ROWTYPE; pay payments%ROWTYPE; ev payment_provider_events%ROWTYPE;
+BEGIN
+ IF coalesce(p_provider,'')!~'^[a-z][a-z0-9_]{1,31}$' OR coalesce(p_account,'')='' OR length(p_account)>255
+    OR coalesce(p_event_id,'')='' OR length(p_event_id)>255
+    OR coalesce(p_payload_digest,'')!~'^[a-f0-9]{64}$' OR p_refund IS NULL OR p_event IS NULL
+    OR coalesce(p_refund_reference,'')='' OR length(p_refund_reference)>255
+    OR p_refund_reference LIKE 'becomuna:%'
+    OR p_state IS NULL OR p_state NOT IN ('pending','settled','failed','cancelled') THEN
+  RAISE EXCEPTION 'invalid provider refund' USING ERRCODE='check_violation';
+ END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('provider-refund:'||p_refund::text,0));
+ SELECT * INTO ev FROM payment_provider_events
+  WHERE provider=p_provider AND provider_account=p_account AND external_event_id=p_event_id;
+ IF FOUND THEN
+  IF ev.payload_digest IS DISTINCT FROM p_payload_digest OR ev.refund_id IS DISTINCT FROM p_refund THEN
+   RAISE EXCEPTION 'provider event conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN QUERY SELECT r.id,r.state,true FROM refunds r WHERE r.id=p_refund;
+  RETURN;
+ END IF;
+ SELECT * INTO rf FROM refunds r WHERE r.id=p_refund FOR UPDATE;
+ SELECT * INTO pay FROM payments p WHERE p.id=rf.payment_id;
+ IF rf.id IS NULL OR pay.provider IS DISTINCT FROM p_provider OR pay.provider_account IS DISTINCT FROM p_account THEN
+  RAISE EXCEPTION 'provider refund not found' USING ERRCODE='no_data_found';
+ END IF;
+ IF rf.external_id<>'becomuna:'||rf.id::text AND rf.external_id<>p_refund_reference THEN
+  RAISE EXCEPTION 'provider refund reference conflict' USING ERRCODE='unique_violation';
+ END IF;
+ IF rf.state='pending' OR (rf.state='cancelled' AND rf.external_id='becomuna:'||rf.id::text) THEN
+  -- A refund abandoned after an ambiguous request that the provider later
+  -- accepted is recorded as the provider reports it.
+  UPDATE refunds SET external_id=p_refund_reference,state=p_state,occurred_at=now() WHERE id=rf.id;
+ ELSIF rf.state<>p_state AND rf.state='settled' THEN
+  RAISE EXCEPTION 'settled refund is immutable' USING ERRCODE='check_violation';
+ END IF;
+ INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,refund_id,
+   verified_at,event_kind,payload_digest,state)
+ VALUES(p_event,p_provider,p_account,p_event_id,rf.id,now(),'refund.'||p_state,p_payload_digest,'applied');
+ RETURN QUERY SELECT r.id,r.state,false FROM refunds r WHERE r.id=rf.id;
+END $$;
+
+-- Provider-collected personal purchases sold by an organization, with refunds,
+-- for seller finance. Read authority is write_finance or read_finance.
+CREATE FUNCTION becomuna_auth.organization_purchase_payments(p_organization uuid,p_limit integer)
+RETURNS TABLE(order_id uuid,invoice_id uuid,buyer_person_id uuid,line_state text,
+ payment_id uuid,payment_reference text,paid numeric,currency text,settled_at timestamptz,
+ refundable numeric,refunds jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT po.id,p.invoice_id,po.buyer_person_id,pl.state,p.id,p.external_id,p.amount,p.currency,p.settled_at,
+  p.amount-COALESCE((SELECT sum(r.amount) FROM refunds r WHERE r.payment_id=p.id AND r.state IN ('pending','settled')),0),
+  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+     'refundId',r.id,'amount',r.amount::text,'state',r.state,'occurredAt',r.occurred_at,
+     'reconciled',COALESCE((SELECT sum(x.amount) FROM payment_line_allocations x WHERE x.refund_id=r.id),0)::text)
+     ORDER BY r.occurred_at,r.id) FROM refunds r WHERE r.payment_id=p.id),'[]'::jsonb)
+ FROM purchase_orders po
+ JOIN purchase_order_lines pl ON pl.order_id=po.id
+ JOIN financial_obligations o ON o.issuer_id=po.seller_organization_id
+   AND o.reference='purchase-line:'||pl.id::text AND o.payer_person_id=po.buyer_person_id
+ JOIN invoice_lines l ON l.obligation_id=o.id
+ JOIN payments p ON p.invoice_id=l.invoice_id AND p.state='settled'
+ WHERE po.seller_organization_id=p_organization AND po.buyer_person_id IS NOT NULL
+   AND (becomuna_auth.actor_has_organization_permission(p_organization,'read_finance')
+     OR becomuna_auth.actor_has_organization_permission(p_organization,'write_finance'))
+   AND EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.payment_id=p.id
+     AND e.state='applied' AND e.event_kind='payment.settled')
+ ORDER BY p.settled_at DESC,p.id
+ LIMIT least(greatest(coalesce(p_limit,50),1),200)
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.request_personal_purchase_refund(uuid,text,uuid,uuid,numeric),
+  becomuna_auth.abandon_personal_purchase_refund(uuid,text,uuid),
+  becomuna_auth.organization_purchase_payments(uuid,integer),
+  becomuna_auth.provider_refund_terms(uuid),
+  becomuna_auth.record_provider_refund(text,text,text,text,uuid,text,text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.provider_refund_terms(uuid),
+  becomuna_auth.record_provider_refund(text,text,text,text,uuid,text,text,uuid) FROM becomuna_app;
+DO $acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.provider_refund_terms(uuid),
+      becomuna_auth.record_provider_refund(text,text,text,text,uuid,text,text,uuid) FROM becomuna_api_runtime;
+  END IF;
+END $acl$;
+GRANT EXECUTE ON FUNCTION becomuna_auth.request_personal_purchase_refund(uuid,text,uuid,uuid,numeric),
+  becomuna_auth.abandon_personal_purchase_refund(uuid,text,uuid),
+  becomuna_auth.organization_purchase_payments(uuid,integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.provider_refund_terms(uuid),
+  becomuna_auth.record_provider_refund(text,text,text,text,uuid,text,text,uuid) TO becomuna_payment_worker;
+
 COMMIT;

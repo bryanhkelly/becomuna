@@ -390,6 +390,10 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  '/organizations/:organizationId/online-sales': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/organizations/:organizationId/billing/:invoiceId': {
     policy: 'restricted',
     pageId: 'restricted.surface',

@@ -39,6 +39,7 @@ import {
   FundingWorkspacePage,
   InstitutionalPurchasingPage,
   OrganizationBillingPage,
+  OrganizationOnlineSalesPage,
   OrganizationInvoicePage,
   AttendancePage,
   AssessmentScoringPage,
@@ -545,6 +546,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   {
     path: '/organizations/:organizationId/billing',
     element: <OrganizationBillingPage />,
+  },
+  {
+    path: '/organizations/:organizationId/online-sales',
+    element: <OrganizationOnlineSalesPage />,
   },
   {
     path: '/organizations/:organizationId/billing/:invoiceId',
