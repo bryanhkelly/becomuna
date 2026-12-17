@@ -1,9 +1,9 @@
-import { Typography } from '@becomuna/brentwood';
+import { ReportChart } from '@becomuna/brentwood';
 
+/** Public-safe aggregate counts per choice; no individual responses. */
 export function ClassroomPollResults({
   results,
   total,
-  presentation = false,
 }: {
   results: { option: string; count: number }[];
   total?: number;
@@ -17,15 +17,23 @@ export function ClassroomPollResults({
       results.reduce((sum, item) => sum + item.count, 0),
     );
   return (
-    <ul className="workspace-list" aria-label="Poll results">
-      {results.map((result) => (
-        <li key={result.option}>
-          <Typography variant={presentation ? 'section' : 'body'}>
-            {result.option}: {result.count}
-          </Typography>
-          <meter min={0} max={pollTotal} value={result.count} />
-        </li>
-      ))}
-    </ul>
+    <ReportChart
+      compact
+      spec={{
+        kind: 'comparison',
+        orientation: 'horizontal',
+        title: 'Poll results',
+        description:
+          'Responses for each choice. Individual answers are not shown.',
+        valueLabel: 'Responses',
+        format: 'count',
+        axisMax: pollTotal,
+        points: results.map((result, index) => ({
+          id: `choice-${index}`,
+          label: result.option,
+          value: result.count,
+        })),
+      }}
+    />
   );
 }

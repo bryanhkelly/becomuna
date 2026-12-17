@@ -38,6 +38,86 @@ function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
 
+/** The session's room, block and whether supervision is required. Shared by
+ * key with every consumer of the same session. */
+export function useSessionSupervision(occurrenceId: string) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return useSdkQuery(
+    `${scopeKey}:session-supervision:${occurrenceId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/class-sessions/{occurrenceId}/supervision', {
+          headers,
+          signal,
+          params: { path: { occurrenceId } },
+        }),
+      ),
+  );
+}
+
+/** Placements on a supervision block with their latest duty state. */
+export function useSupervisionBlockStaff(blockId: string | null) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return useSdkQuery(
+    `${scopeKey}:supervision-block-staff:${blockId ?? 'none'}`,
+    async (signal) =>
+      blockId
+        ? iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await client.GET('/api/v1/supervision-blocks/{blockId}/staff', {
+                  headers,
+                  signal,
+                  params: {
+                    path: { blockId },
+                    query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                  },
+                }),
+              ),
+            { signal, maxPages: 10 },
+          )
+        : { items: [], complete: true },
+  );
+}
+
+/**
+ * Whether the actor may open a facilitated run: the server requires the
+ * checked-in primary on the session's supervision block. Unsupervised
+ * sessions are always ready; unknown state does not block, because the
+ * server remains authoritative.
+ */
+export function useFacilitatedRunReadiness(occurrenceId: string): {
+  ready: boolean;
+  reason?: string;
+} {
+  const supervision = useSessionSupervision(occurrenceId);
+  const blockId = supervision.data?.blockId ?? null;
+  const staff = useSupervisionBlockStaff(blockId);
+  const data = supervision.data;
+  if (!data || !data.supervisionRequired) return { ready: true };
+  if (!blockId) {
+    return {
+      ready: false,
+      reason:
+        'Facilitated runs open only for the checked-in primary. Establish room supervision first.',
+    };
+  }
+  if (!staff.data) return { ready: true };
+  const mine = staff.data.items.find(
+    (item) => item.isActor && !item.releasedAt,
+  );
+  if (mine?.role === 'primary' && mine.dutyState === 'check_in') {
+    return { ready: true };
+  }
+  return {
+    ready: false,
+    reason:
+      mine?.role === 'primary'
+        ? 'Check in for room duty before opening the facilitated run.'
+        : 'Facilitated runs open only for the checked-in primary on this room. Ask the primary to open the run or take over through handoff.',
+  };
+}
+
 /**
  * Room supervision for one Class session: the confirmed room, its supervision
  * block, assigned staff with duty state, staff assignment for supervision
@@ -53,18 +133,8 @@ export function ClassroomSupervisionPanel({
   occurrenceId: string;
   onChanged?: () => void;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const supervision = useSdkQuery(
-    `${scopeKey}:session-supervision:${occurrenceId}`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/class-sessions/{occurrenceId}/supervision', {
-          headers,
-          signal,
-          params: { path: { occurrenceId } },
-        }),
-      ),
-  );
+  const { client, headers } = useScopedSdk();
+  const supervision = useSessionSupervision(occurrenceId);
   const [adding, setAdding] = useState(false);
   const blockAttempt = useRef<string | undefined>(undefined);
   const createBlock = useSdkMutation<string>();
@@ -194,25 +264,7 @@ function SupervisionBlockStaff({
   canManage: boolean;
   onChanged: (() => void) | undefined;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const staff = useSdkQuery(
-    `${scopeKey}:supervision-block-staff:${blockId}`,
-    async (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/supervision-blocks/{blockId}/staff', {
-              headers,
-              signal,
-              params: {
-                path: { blockId },
-                query: { limit: 99, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { signal, maxPages: 10 },
-      ),
-  );
+  const staff = useSupervisionBlockStaff(blockId);
   const refresh = () => {
     void staff.refetch();
     onChanged?.();

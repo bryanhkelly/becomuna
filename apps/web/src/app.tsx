@@ -34,6 +34,7 @@ import {
   classroomFragmentAfterSignIn,
 } from './lib/classroom-code.js';
 
+import { IdleSessionWarning } from './components/idle-session-warning.js';
 import { NotificationLink } from './components/notification-link.js';
 import { isPersonalContext } from './lib/personal-context.js';
 
@@ -536,6 +537,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       }
     >
       {children}
+      <IdleSessionWarning key={scopeKey} />
     </ProductShell>
   );
 }

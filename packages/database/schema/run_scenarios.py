@@ -31,6 +31,7 @@ SCENARIOS = [
     ROOT / "schema" / "candidates" / "joint03-acceptance.sql",
     ROOT / "schema" / "scenarios" / "grade_release.sql",
     ROOT / "schema" / "scenarios" / "delivery_lifecycle.sql",
+    ROOT / "schema" / "scenarios" / "classroom_adult_departure.sql",
     ROOT / "schema" / "scenarios" / "assessed_delivery.sql",
     ROOT / "schema" / "scenarios" / "academic_issuance.sql",
     ROOT / "schema" / "scenarios" / "benefit_ledger.sql",

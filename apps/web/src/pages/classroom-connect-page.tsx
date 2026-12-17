@@ -10,6 +10,9 @@ import {
   Textarea,
   Notice,
   Panel,
+  ClassroomConnectionStatus,
+  Inline,
+  type ClassroomConnectionState,
 } from '@becomuna/brentwood';
 import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -214,10 +217,30 @@ function ClassroomConnect() {
     connectionId: string;
     confirmed: boolean;
   }>();
+  const ended = state?.state === 'ended' || state?.state === 'cancelled';
   const contactConfirmed =
     Boolean(connectionId) &&
     heartbeat?.connectionId === connectionId &&
     heartbeat?.confirmed === true;
+  const connectionState: ClassroomConnectionState = ended
+    ? { kind: 'ended', detail: 'This session has ended.' }
+    : classroom.error
+      ? {
+          kind: 'unavailable',
+          detail:
+            'Classroom state could not be verified. Check your account or organization. The application will retry.',
+        }
+      : connected
+        ? {
+            kind: 'connected',
+            roomLabel: 'Your classroom connection is recorded by the server.',
+            observedLabel: contactConfirmed
+              ? 'Recent device contact confirmed.'
+              : 'Checking device contact and policy. Activities are paused until confirmed.',
+          }
+        : runId && !state && classroom.loading
+          ? { kind: 'checking' }
+          : { kind: 'not-connected' };
 
   useEffect(() => {
     if (!connectionId) return;
@@ -420,37 +443,25 @@ function ClassroomConnect() {
           </Button>
         }
       />
-      <Panel title="Classroom connection">
-        {runId && !state && classroom.loading && <p>Checking classroom…</p>}
-        {Boolean(classroom.error) && (
-          <Notice tone="attention">
-            Classroom state could not be verified. Check your account or
-            organization. The application will retry.
-          </Notice>
-        )}
-        {state?.state === 'ended' || state?.state === 'cancelled' ? (
-          <Notice tone="info">This session has ended.</Notice>
-        ) : connected ? (
-          <div className="form-stack">
-            <Notice tone="success">
-              Your classroom connection is recorded by the server.
-            </Notice>
-            <p>
-              {contactConfirmed
-                ? 'Recent device contact confirmed.'
-                : 'Checking device contact and policy. Activities are paused until confirmed.'}
-            </p>
-            <Button
-              type="button"
-              variant="secondary"
-              loading={pending}
-              disabled={pending}
-              onClick={() => void disconnect()}
-            >
-              Leave classroom
-            </Button>
-          </div>
-        ) : (
+      <ClassroomConnectionStatus
+        state={connectionState}
+        onRecheck={() => void classroom.refetch()}
+        disabled={pending}
+      />
+      {connected ? (
+        <Inline gap="compact">
+          <Button
+            type="button"
+            variant="secondary"
+            loading={pending}
+            disabled={pending}
+            onClick={() => void disconnect()}
+          >
+            Leave classroom
+          </Button>
+        </Inline>
+      ) : ended ? null : (
+        <Panel title="Join a classroom">
           <form
             className="form-stack"
             onSubmit={(event) => {
@@ -561,8 +572,8 @@ function ClassroomConnect() {
               </Button>
             </div>
           </form>
-        )}
-      </Panel>
+        </Panel>
+      )}
       {notice && <Notice tone="success">{notice}</Notice>}
       {error && (
         <Notice tone="danger" announcement="assertive">

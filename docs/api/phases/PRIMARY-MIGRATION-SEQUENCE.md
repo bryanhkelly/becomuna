@@ -22,6 +22,8 @@ A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-
 
 **Next manifest id on main:** `0108` (`0098` and `0099` remain reserved). By owner direction WS-CALENDAR registered `0102-room-reservation-exclusion`, `0103-organization-events` and `0104-personal-calendar-changes` after `0101-account-session-administration`. On December 17 `0095-calendar-event-child` and `0096-institutional-administration` were integrated to main, and the owner directed `0097-session-plan-facilitators` so assigned session staff can plan their sessions.
 
+`0113-classroom-adult-departure` (WS-CLASSROOM-CONNECT, function-only; [log](../../development/log/2026-12/2026-12-17-classroom-connect-adult-departure.md)) is in the manifest after `0104-personal-calendar-changes` by owner direction to integrate on main, after the reserved ids through `0112`. It is not applied to primary.
+
 ### Pending allocation (not in manifest until forward SQL is integrated)
 
 | Id     | Reserved for                                                                                               | Owner                                                                                | Record                                                                                                                                                     |

@@ -1,4 +1,12 @@
-import { Button, Notice, Panel, Typography } from '@becomuna/brentwood';
+import {
+  Button,
+  Inline,
+  InstructionalMedia,
+  Panel,
+  Stack,
+  Typography,
+  type InstructionalMediaState,
+} from '@becomuna/brentwood';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { publicApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -99,31 +107,38 @@ export function ClassroomVideo({
     return () => window.clearTimeout(timer);
   }, [error, loading, mediaError, refetch, retries]);
 
+  function retryVideo() {
+    setRetries(0);
+    setMediaError(false);
+    source.setData(undefined);
+    void source.refetch();
+  }
+
+  const mediaState: InstructionalMediaState =
+    source.error || mediaError
+      ? {
+          kind: 'error',
+          message: 'Video unavailable. Request a fresh authorized video link.',
+        }
+      : source.data && !source.loading
+        ? { kind: 'ready', src: source.data }
+        : { kind: 'loading' };
+
   const video = (
-    <>
-      {source.error || mediaError ? (
-        <Notice tone="attention">
-          Video unavailable. Request a fresh authorized video link.
-        </Notice>
-      ) : null}
-      {source.data && !mediaError && !source.loading ? (
-        <video
-          ref={videoRef}
-          src={source.data}
-          aria-label={playback.title}
-          muted={muted}
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={synchronize}
-          onPlaying={() => setRetries(0)}
-          onError={() => setMediaError(true)}
-          style={{
-            width: '100%',
-            maxHeight: presentation ? 'min(85vh, 56rem)' : '70vh',
-          }}
-        />
-      ) : null}
-      <div className="action-row">
+    <Stack gap="standard">
+      <InstructionalMedia
+        title={playback.title}
+        showTitle={false}
+        state={mediaState}
+        onActivate={retryVideo}
+        videoRef={videoRef}
+        controls={false}
+        muted={muted}
+        onLoadedMetadata={synchronize}
+        onPlay={() => setRetries(0)}
+        onError={() => setMediaError(true)}
+      />
+      <Inline gap="compact">
         <Button
           type="button"
           variant="secondary"
@@ -137,37 +152,29 @@ export function ClassroomVideo({
           </Button>
         )}
         {(source.error || mediaError) && (
-          <Button
-            type="button"
-            onClick={() => {
-              setRetries(0);
-              setMediaError(false);
-              source.setData(undefined);
-              void source.refetch();
-            }}
-          >
+          <Button type="button" onClick={retryVideo}>
             Retry video
           </Button>
         )}
-      </div>
+      </Inline>
       {!presentation ? (
-        <p>
+        <Typography as="p">
           {playback.playing
             ? 'Following classroom playback'
             : 'Paused by facilitator'}
-        </p>
+        </Typography>
       ) : null}
-    </>
+    </Stack>
   );
 
   if (presentation) {
     return (
-      <div>
-        <Typography as="h3" variant="page" style={{ marginBottom: '0.75rem' }}>
+      <Stack gap="standard">
+        <Typography as="h3" variant="page">
           {playback.title}
         </Typography>
         {video}
-      </div>
+      </Stack>
     );
   }
 

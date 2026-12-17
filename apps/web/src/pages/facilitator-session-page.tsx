@@ -12,9 +12,17 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
+  Inline,
   Notice,
+  PairingCodePanel,
   Panel,
+  PresentationDisplay,
+  QRCodePanel,
+  Stack,
   StatusBadge,
+  Typography,
+  type PairingOffer,
+  type PresentationDisplayState,
 } from '@becomuna/brentwood';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -34,12 +42,15 @@ import {
 import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
-import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
+import { useClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel.js';
 import { ClassroomSessionPlanPanel } from '../components/classroom-session-plan-panel.js';
-import { ClassroomSupervisionPanel } from '../components/classroom-supervision-panel.js';
+import {
+  ClassroomSupervisionPanel,
+  useFacilitatedRunReadiness,
+} from '../components/classroom-supervision-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import {
   classRecordLink,
@@ -121,7 +132,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     eventId: string;
     requestId: string;
   }>();
-  const displayRef = useRef<HTMLElement>(null);
+  const displayRef = useRef<HTMLDivElement>(null);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const [explanations, setExplanations] = useState<Record<string, string>>({});
   const [attendanceTarget, setAttendanceTarget] = useState<string>();
@@ -273,6 +284,35 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     pairingRemaining > 0
       ? [occurrenceId, activeRunId, pairingToken].join('.')
       : undefined;
+  const joinQr = useClassroomJoinQr(joinCode);
+  const runReadiness = useFacilitatedRunReadiness(occurrenceId);
+  const groupedPairingToken = pairingToken?.match(/.{1,4}/g)?.join(' ');
+  const pairingOffer: PairingOffer =
+    joinCode && groupedPairingToken
+      ? {
+          kind: 'active',
+          code: groupedPairingToken,
+          expiresLabel: `in ${pairingRemaining} seconds`,
+          qr: joinQr,
+        }
+      : running && pairingToken && pairingRunId === activeRunId
+        ? {
+            kind: 'expired',
+            detail:
+              'The pairing code expired. Generate a new code so more devices can join.',
+          }
+        : {
+            kind: 'unavailable',
+            detail: running
+              ? 'No unexpired pairing code is available in this console.'
+              : 'Pairing opens while the instructional session is running.',
+          };
+  const displayState: PresentationDisplayState = running
+    ? { kind: 'ready' }
+    : {
+        kind: 'waiting',
+        detail: 'The session is not currently verified as running.',
+      };
 
   useEffect(() => {
     if (!pairingExpiry) return;
@@ -756,8 +796,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               pending={pending}
               retryOpen={Boolean(openAttempt)}
               retryFinish={Boolean(finishAttempt)}
-              openBlocked={planEditingEnabled && !planReady}
-              openBlockedReason="Sync the session activity plan before opening the live run."
+              openBlocked={
+                (planEditingEnabled && !planReady) || !runReadiness.ready
+              }
+              openBlockedReason={
+                planEditingEnabled && !planReady
+                  ? 'Sync the session activity plan before opening the live run.'
+                  : runReadiness.reason
+              }
               onOpen={() => void openSession()}
               onFinish={() => void finishSession()}
             />
@@ -942,36 +988,17 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               onRecordAttendance={(id) => void recordAttendance(id)}
               onRecordParticipation={(id) => void recordParticipation(id)}
             />
+            <PairingCodePanel
+              offer={pairingOffer}
+              onGenerate={() => void openPairing()}
+              disabled={!running || Boolean(pending)}
+            />
             <Panel
-              title="Classroom Connect"
-              description="Open a short-lived pairing window for eligible personal or registered devices. The join code exists only in this page state."
+              title="Share Classroom Connect"
+              description="The join code exists only in this page state. Learners open this classroom before entering the pairing code."
               actions={
-                <Button
-                  type="button"
-                  onClick={() => void openPairing()}
-                  loading={pending === 'pairing'}
-                  disabled={!running || Boolean(pending)}
-                >
-                  Open pairing
-                </Button>
-              }
-            >
-              {joinCode ? (
-                <div className="pairing-receipt">
-                  <StatusBadge>Classroom pairing code</StatusBadge>
-                  <code>{pairingToken?.match(/.{1,4}/g)?.join(' ')}</code>
-                  <p>Open this classroom before entering the pairing code.</p>
-                  {activeRunId && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => void copyClassroomEntry()}
-                    >
-                      Copy classroom entry link
-                    </Button>
-                  )}
-                  <small>Expires in {pairingRemaining} seconds.</small>
-                  <div>
+                joinCode ? (
+                  <Inline gap="compact">
                     <Button
                       type="button"
                       variant="secondary"
@@ -986,21 +1013,31 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     >
                       Copy join link
                     </Button>
-                  </div>
-                </div>
-              ) : (
-                <p>No unexpired pairing code is available in this console.</p>
-              )}
-              <p>
-                Learners scan the QR code or open the full join link. They can
-                also open the classroom entry page and enter the pairing code.
-                Sign-in and eligible device selection are still required.
-              </p>
-              <Notice tone="attention">
-                Device policies determine whether personal or registered devices
-                can join. An open connection is not attendance or a learning
-                outcome.
-              </Notice>
+                    {activeRunId ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => void copyClassroomEntry()}
+                      >
+                        Copy classroom entry link
+                      </Button>
+                    ) : null}
+                  </Inline>
+                ) : undefined
+              }
+            >
+              <Stack gap="compact">
+                <Typography as="p">
+                  Learners scan the QR code or open the full join link. They can
+                  also open the classroom entry page and enter the pairing code.
+                  Sign-in and eligible device selection are still required.
+                </Typography>
+                <Notice tone="attention">
+                  Device policies determine whether personal or registered
+                  devices can join. An open connection is not attendance or a
+                  learning outcome.
+                </Notice>
+              </Stack>
             </Panel>
             {state && (state.state === 'running' || state.state === 'ended') ? (
               <SessionConversation
@@ -1048,41 +1085,35 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 </div>
               }
             >
-              <section
-                ref={displayRef}
-                aria-label="Classroom presentation"
-                style={{
-                  padding: 'clamp(1rem, 4vw, 3rem)',
-                  overflow: 'auto',
-                }}
-              >
-                <h2>{session.title}</h2>
-                {running ? (
-                  <>
-                    {state && <ClassroomPresentationContent state={state} />}
-                    {joinCode && (
-                      <div>
-                        <h3>Join Classroom Connect</h3>
-                        <ClassroomJoinQr code={joinCode} />
-                        <p>
+              <div ref={displayRef}>
+                <PresentationDisplay title={session.title} state={displayState}>
+                  <Stack gap="relaxed">
+                    {state ? (
+                      <ClassroomPresentationContent state={state} />
+                    ) : null}
+                    {joinCode && groupedPairingToken ? (
+                      <Stack gap="compact">
+                        <Typography as="h3" variant="subheading">
+                          Join Classroom Connect
+                        </Typography>
+                        <QRCodePanel
+                          title="Classroom join link"
+                          state={joinQr}
+                          allowed
+                        />
+                        <Typography as="p" variant="section">
+                          {groupedPairingToken}
+                        </Typography>
+                        <Typography as="p" tone="muted">
                           Scan the QR code or open the classroom entry link on
-                          your eligible device before entering the code.
-                        </p>
-                        <code
-                          style={{
-                            overflowWrap: 'anywhere',
-                          }}
-                        >
-                          {pairingToken?.match(/.{1,4}/g)?.join(' ')}
-                        </code>
-                        <p>Code expires in {pairingRemaining} seconds.</p>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <p>The session is not currently verified as running.</p>
-                )}
-              </section>
+                          your eligible device before entering the code. Code
+                          expires in {pairingRemaining} seconds.
+                        </Typography>
+                      </Stack>
+                    ) : null}
+                  </Stack>
+                </PresentationDisplay>
+              </div>
             </Panel>
             {notice ? <Notice tone="success">{notice}</Notice> : null}
             {error ? (

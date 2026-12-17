@@ -1018,6 +1018,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0104-personal-calendar-changes and recorded its artifact checksum",
       "skippedMessage": "skipped 0104-personal-calendar-changes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0113-classroom-adult-departure",
+      "sql": "0113-classroom-adult-departure.sql",
+      "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
+      "schemaSha256": "14aa47ea32959e75b850ddcf7bb8227cc7a93e0cb7b88dd9bca53e98653e7d99",
+      "artifact": "../forward/0113-classroom-adult-departure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0113-classroom-adult-departure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0113-classroom-adult-departure; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1,14 +1,14 @@
-import { Notice, Panel } from '@becomuna/brentwood';
+import { QRCodePanel, type QRCodeState } from '@becomuna/brentwood';
 import qrcode from 'qrcode-generator';
 import { useMemo } from 'react';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
 
-/** Render the join secret locally. No QR service, fetch, or persistent cache. */
-export function ClassroomJoinQr({ code }: { code: string }) {
-  const state = useMemo<
-    | { kind: 'ready'; imageSrc: string }
-    | { kind: 'unavailable'; detail: string }
-  >(() => {
+/** Encode the join secret locally as a PNG for Brentwood QR surfaces. No QR
+ * service, fetch, or persistent cache. Dark-on-light modules are the QR
+ * encoding itself, not application styling. */
+export function useClassroomJoinQr(code: string | undefined): QRCodeState {
+  return useMemo<QRCodeState>(() => {
+    if (!code) return { kind: 'idle' };
     try {
       const qr = qrcode(0, 'M');
       qr.addData(classroomJoinUrl(window.location.origin, code), 'Byte');
@@ -38,25 +38,20 @@ export function ClassroomJoinQr({ code }: { code: string }) {
       return { kind: 'ready', imageSrc: canvas.toDataURL('image/png') };
     } catch {
       return {
-        kind: 'unavailable',
+        kind: 'failed',
         detail: 'QR encoding unavailable. Enter the classroom code manually.',
       };
     }
   }, [code]);
+}
 
+export function ClassroomJoinQr({ code }: { code: string }) {
+  const state = useClassroomJoinQr(code);
   return (
-    <Panel title="Classroom join link">
-      {state.kind === 'ready' ? (
-        <img
-          src={state.imageSrc}
-          alt="Scan to open Classroom Connect"
-          width={240}
-          height={240}
-          style={{ maxWidth: '100%', height: 'auto' }}
-        />
-      ) : (
-        <Notice tone="attention">{state.detail}</Notice>
-      )}
-    </Panel>
+    <QRCodePanel
+      title="Classroom join link"
+      state={state}
+      downloadName="classroom-join-qr.png"
+    />
   );
 }
