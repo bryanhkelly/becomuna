@@ -1,4 +1,4 @@
-import { Typography } from '@becomuna/brentwood';
+import { Stack, Typography } from '@becomuna/brentwood';
 import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 import type { ClassroomState } from '../lib/classroom-state.js';
 import { ClassroomPollResults } from './classroom-poll-results.js';
@@ -18,7 +18,11 @@ export function ClassroomPresentationContent({
     state.state !== 'running' ||
     (state.role !== 'facilitator' && state.role !== 'presentation')
   ) {
-    return <p>The session is not currently verified as running.</p>;
+    return (
+      <Typography as="p">
+        The session is not currently verified as running.
+      </Typography>
+    );
   }
   const activity = state.activities.find((item) => !item.closedAt);
   if (state.playback && classroomMediaInFocus(state.playback, activity)) {
@@ -43,12 +47,8 @@ export function ClassroomPresentationContent({
   const showPollAggregate =
     pollResults.length > 0 && activity.options.length > 0;
   return (
-    <div>
-      <Typography
-        as="h3"
-        variant={presentation ? 'page' : 'subheading'}
-        style={{ marginBottom: '0.75rem' }}
-      >
+    <Stack gap="standard">
+      <Typography as="h3" variant={presentation ? 'page' : 'subheading'}>
         {activity.title}
       </Typography>
       <Typography
@@ -74,6 +74,6 @@ export function ClassroomPresentationContent({
           ))}
         </ol>
       ) : null}
-    </div>
+    </Stack>
   );
 }

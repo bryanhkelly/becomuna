@@ -735,13 +735,15 @@ try {
           })
           .waitFor();
         await page
-          .getByRole('button', { name: 'Open pairing', exact: true })
+          .getByRole('button', { name: 'Generate new code', exact: true })
           .click();
         await page
           .getByText('Pairing window opened', { exact: false })
           .waitFor();
         const pairingDisplay = await page
-          .locator('.pairing-receipt code')
+          .getByText('Pairing code', { exact: true })
+          .first()
+          .locator('xpath=following-sibling::p[1]')
           .innerText();
         const pairingToken = pairingDisplay.replace(/\s/g, '');
         const joinCode = [

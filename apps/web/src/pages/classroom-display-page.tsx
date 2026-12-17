@@ -1,4 +1,14 @@
-import { Button, Notice, PageFrame, Typography } from '@becomuna/brentwood';
+import {
+  Button,
+  Notice,
+  PageFrame,
+  PageHeader,
+  PresentationDisplay,
+  Stack,
+  Surface,
+  Typography,
+  type PresentationDisplayState,
+} from '@becomuna/brentwood';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useClassroomState } from '../lib/classroom-state.js';
@@ -72,7 +82,7 @@ function ClassroomDisplay({
     if (pairingToken) void presentation.refetch();
   };
 
-  const displayRef = useRef<HTMLElement>(null);
+  const displayRef = useRef<HTMLDivElement>(null);
   const [fullscreenError, setFullscreenError] = useState(false);
   const showPairing =
     !error &&
@@ -92,81 +102,71 @@ function ClassroomDisplay({
     }
   }
 
+  const displayState: PresentationDisplayState =
+    error || (!loading && !state)
+      ? {
+          kind: 'unavailable',
+          detail: pairingToken
+            ? 'Classroom display unavailable. Check the pairing code or ask the facilitator for a new presentation link.'
+            : 'Classroom display unavailable. Sign in as the facilitator or open the presentation link from the console.',
+        }
+      : loading && !state
+        ? { kind: 'waiting', detail: 'Checking classroom…' }
+        : state?.state !== 'running'
+          ? { kind: 'ended', detail: 'This instructional session has ended.' }
+          : { kind: 'ready' };
+
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          marginBottom: '0.75rem',
-        }}
-      >
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => void fullscreen()}
-        >
-          Fullscreen
-        </Button>
-      </div>
+      <PageHeader
+        title="Classroom display"
+        subtitle="Watch together. Answer on your own device."
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void fullscreen()}
+          >
+            Fullscreen
+          </Button>
+        }
+      />
       {fullscreenError && (
         <Notice tone="attention">
           Fullscreen is unavailable in this browser.
         </Notice>
       )}
-      <section
-        ref={displayRef}
-        aria-label="Classroom presentation"
-        style={{
-          minHeight: '70vh',
-          padding: 'clamp(1.25rem, 5vw, 4rem)',
-          overflow: 'auto',
-        }}
-      >
-        {error || (!loading && !state) ? (
-          <div>
-            <Typography as="p" variant="section">
-              {pairingToken
-                ? 'Classroom display unavailable. Check the pairing code or ask the facilitator for a new presentation link.'
-                : 'Classroom display unavailable. Sign in as the facilitator or open the presentation link from the console.'}
-            </Typography>
-            <Button type="button" onClick={() => refetch()}>
-              Retry connection
-            </Button>
-          </div>
-        ) : loading && !state ? (
-          <Typography as="p" variant="section">
-            Checking classroom…
-          </Typography>
-        ) : state?.state !== 'running' ? (
-          <Typography as="h2" variant="page">
-            This instructional session has ended.
-          </Typography>
-        ) : (
-          <ClassroomPresentationContent
-            state={state}
-            presentation
-            {...(pairingToken ? { pairingToken } : {})}
-          />
-        )}
-        {showPairing && pairingCode && (
-          <div
-            style={{
-              marginTop: 'clamp(2rem, 6vw, 4rem)',
-              textAlign: 'center',
-            }}
+      <div ref={displayRef}>
+        <Surface tone="plain" padding="relaxed">
+          <PresentationDisplay
+            title="Classroom presentation"
+            state={displayState}
+            onRecheck={refetch}
           >
-            <Typography as="h3" variant="section">
-              Join on your device
-            </Typography>
-            <ClassroomJoinQr code={pairing.code} />
-            <Typography as="p" variant="reading">
-              Scan to join Classroom Connect. Ask the facilitator for a new code
-              if pairing expires.
-            </Typography>
-          </div>
-        )}
-      </section>
+            <Stack gap="section">
+              {state ? (
+                <ClassroomPresentationContent
+                  state={state}
+                  presentation
+                  {...(pairingToken ? { pairingToken } : {})}
+                />
+              ) : null}
+              {showPairing && pairingCode ? (
+                <Stack gap="compact" align="center">
+                  <Typography as="h3" variant="section">
+                    Join on your device
+                  </Typography>
+                  <ClassroomJoinQr code={pairing.code} />
+                  <Typography as="p" variant="reading">
+                    Scan to join Classroom Connect. Ask the facilitator for a
+                    new code if pairing expires.
+                  </Typography>
+                </Stack>
+              ) : null}
+            </Stack>
+          </PresentationDisplay>
+        </Surface>
+      </div>
     </PageFrame>
   );
 }
