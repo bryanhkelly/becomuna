@@ -43,6 +43,18 @@ export type NotificationSubject =
     }
   | { type: 'attendance_notice_acknowledged'; noticeId: string }
   | {
+      type: 'attendance_absence_recorded';
+      attendanceId: string;
+      attendanceDate: string;
+    }
+  | {
+      type: 'enrollment_changed';
+      enrollmentId: string;
+      classId?: string;
+      state: EnrollmentNotificationState;
+      family: boolean;
+    }
+  | {
       type: 'private_class_message';
       classId: string;
       threadId: string;
@@ -59,6 +71,15 @@ export type NotificationSubject =
       family: boolean;
     };
 export type NotificationType = NotificationSubject['type'];
+
+const enrollmentStates = [
+  'active',
+  'withdrawn',
+  'transferred',
+  'completed',
+  'cancelled',
+] as const;
+export type EnrollmentNotificationState = (typeof enrollmentStates)[number];
 
 export interface NotificationTypeDefinition {
   kind: NotificationKind;
@@ -86,6 +107,18 @@ export const notificationTypes: Readonly<
   attendance_notice_acknowledged: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'attendance.notice.acknowledged' },
+    category: 'Learning',
+    priority: 'routine',
+  },
+  attendance_absence_recorded: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'attendance.absence.recorded' },
+    category: 'Learning',
+    priority: 'action-required',
+  },
+  enrollment_changed: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'enrollment.changed' },
     category: 'Learning',
     priority: 'routine',
   },
@@ -154,6 +187,27 @@ export function classifyNotification(notification: {
       ? { type: 'attendance_notice_acknowledged', noticeId }
       : undefined;
   }
+  if (kind === 'workflow' && event === 'attendance.absence.recorded') {
+    const attendanceId = text(payload['attendanceId']);
+    const attendanceDate = text(payload['attendanceDate']);
+    return attendanceId && attendanceDate
+      ? { type: 'attendance_absence_recorded', attendanceId, attendanceDate }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'enrollment.changed') {
+    const enrollmentId = text(payload['enrollmentId']);
+    const classId = text(payload['classId']);
+    const state = oneOf(payload['state'], enrollmentStates);
+    return enrollmentId && state
+      ? {
+          type: 'enrollment_changed',
+          enrollmentId,
+          ...(classId ? { classId } : {}),
+          state,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
   if (kind === 'message' && source === 'private_class_message') {
     const classId = text(payload['classId']);
     const threadId = text(payload['threadId']);
@@ -189,6 +243,14 @@ export function classifyNotification(notification: {
   return undefined;
 }
 
+const enrollmentTitles: Record<EnrollmentNotificationState, string> = {
+  active: 'Enrollment confirmed',
+  withdrawn: 'Enrollment withdrawn',
+  transferred: 'Enrollment transferred',
+  completed: 'Enrollment completed',
+  cancelled: 'Enrollment cancelled',
+};
+
 /** A short, plain title for a classified notification. */
 export function notificationTitle(subject: NotificationSubject): string {
   switch (subject.type) {
@@ -200,6 +262,10 @@ export function notificationTitle(subject: NotificationSubject): string {
         : 'Absence excuse declined';
     case 'attendance_notice_acknowledged':
       return 'Absence notice acknowledged';
+    case 'attendance_absence_recorded':
+      return 'Absence recorded';
+    case 'enrollment_changed':
+      return enrollmentTitles[subject.state];
     case 'private_class_message':
       return 'New message';
     case 'report_card':

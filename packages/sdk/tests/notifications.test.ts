@@ -35,10 +35,13 @@ function producers(directory: URL, file: string) {
 }
 
 void test('every notification producer in a migration is in the vocabulary', () => {
-  const found = readdirSync(forward)
-    .filter((file) => file.endsWith('.sql'))
-    .flatMap((file) => producers(forward, file));
-  assert.ok(found.length >= 5, 'expected the known notification producers');
+  const found = [
+    ...readdirSync(forward)
+      .filter((file) => file.endsWith('.sql'))
+      .flatMap((file) => producers(forward, file)),
+    ...producers(candidates, 'notification-producers.sql'),
+  ];
+  assert.ok(found.length >= 7, 'expected the known notification producers');
   const registered = Object.values(notificationTypes);
   for (const producer of found) {
     assert.ok(producer.keys.length > 0, `${producer.file} has no producer key`);
@@ -120,6 +123,47 @@ void test('stored payloads classify into typed subjects', () => {
       payload: { source: 'report_card', event: 'corrected', family: true },
     }),
     { type: 'report_card', event: 'corrected', family: true },
+  );
+});
+
+void test('candidate absence and enrollment payloads classify', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const absence = classifyNotification({
+    kind: 'workflow',
+    payload: {
+      event: 'attendance.absence.recorded',
+      attendanceId: id,
+      enrollmentId: id,
+      attendanceDate: '2026-12-17',
+      family: true,
+    },
+  });
+  assert.deepEqual(absence, {
+    type: 'attendance_absence_recorded',
+    attendanceId: id,
+    attendanceDate: '2026-12-17',
+  });
+  const enrollment = classifyNotification({
+    kind: 'workflow',
+    payload: {
+      event: 'enrollment.changed',
+      enrollmentId: id,
+      classId: id,
+      state: 'withdrawn',
+      family: false,
+    },
+  });
+  assert.equal(notificationTitle(enrollment!), 'Enrollment withdrawn');
+  assert.equal(
+    classifyNotification({
+      kind: 'workflow',
+      payload: {
+        event: 'enrollment.changed',
+        enrollmentId: id,
+        state: 'pending',
+      },
+    }),
+    undefined,
   );
 });
 

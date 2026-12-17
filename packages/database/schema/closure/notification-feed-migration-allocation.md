@@ -8,7 +8,7 @@
 | Proposed version     | `0098-notification-feed`                                                                            |
 | Owner                | [WS-COMMUNICATIONS](../../../../docs/development/work/COMMUNICATIONS.md)                            |
 | Prerequisite ledger  | The `0097` LiveKit migration, once it is on main with its final name and checksums                  |
-| Candidate            | [`candidates/notification-feed.sql`](../candidates/notification-feed.sql)                           |
+| Candidates           | [`notification-feed.sql`](../candidates/notification-feed.sql), [`achievement-notifications.sql`](../candidates/achievement-notifications.sql), [`notification-producers.sql`](../candidates/notification-producers.sql) |
 
 ## Scope
 
@@ -17,11 +17,20 @@ Two read-only `becomuna_auth` functions, executable by `becomuna_app` and not by
 - `my_notification_feed(limit, before, unread_only)`: the actor's notifications, newest first by `created_at` then `id`. The cursor is the last notification id of the previous page and must belong to the actor. `my_notifications` orders by id, and producers derive ids from message ids and digests, so its first page does not hold the newest notifications.
 - `my_unread_notification_count()`: the actor's unread count, for the product shell's notification link.
 
+Producers (December 17 scope extension within the same reservation):
+
+- `achievement-notifications.sql`: report card publication and correction, and credential issue, reissue and revocation, for the learner and guardians with `academic_records` or `credentials` authority.
+- `notification-producers.sql`: an unexcused daily absence for guardians with `attendance` authority, archived when a later current record for that enrollment and day is not an absence; and an enrollment outcome (`active`, `withdrawn`, `transferred`, `completed` or `cancelled`) for the learner and guardians with `enrollment` authority. Guardian recipients use `notification_guardians`, which applies the same rule as the family reads.
+
+Every payload kind, source and event is registered in `packages/sdk/src/notifications.ts`. The SDK test fails on any producer that is not registered.
+
 No table, constraint or index changes, so the logical model digest is unchanged.
+
+Known limitation: `establish_guardian_authority` accepts only `attendance`, `conference`, `custody`, `enrollment`, `gradebook`, `health`, `instruction`, `learning`, `purchase` and `support`. It cannot grant `academic_records` or `credentials`, which the family report card and credential reads require. Until identity ownership reconciles those keys, academic notifications reach learners but not guardians, matching what guardians can read today.
 
 ## Registration, once 0097 is on main
 
-1. Move the candidate to `forward/0098-notification-feed.sql`. Add the wrapper `migrations/0098-notification-feed.sql`, requiring the frozen `0097` ledger row. Add the manifest entry, then run `compile_schema.py --write` and `db:verify`.
+1. Make `forward/0098-notification-feed.sql` from the three candidates. Add the wrapper `migrations/0098-notification-feed.sql`, requiring the frozen `0097` ledger row. Add the manifest entry, then run `compile_schema.py --write` and `db:verify`.
 2. Add `state=unread` to `listMyNotifications`, call `my_notification_feed`, add `GET /api/v1/me/notifications/summary` (`getMyNotificationSummary`), list it on PLAT-01 in the component registry, and regenerate OpenAPI and the SDK.
 3. In the web app, give the shell notification link its `unread` count, filter unread on the server, and remove the within-page sort.
 4. No primary application without separate owner authorization.

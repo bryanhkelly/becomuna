@@ -27,6 +27,13 @@ export function notificationDestination(
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
       return audience.family ? '/family/attendance' : '/learning/attendance';
+    case 'attendance_absence_recorded':
+      return '/family/attendance';
+    case 'enrollment_changed':
+      if (subject.family) return '/family';
+      return subject.state === 'active' && subject.classId
+        ? `/learning/classes/${encodeURIComponent(subject.classId)}`
+        : '/learning';
     case 'private_class_message': {
       const query = new URLSearchParams({
         classId: subject.classId,
@@ -49,6 +56,12 @@ function notificationBody(subject: NotificationSubject | undefined): string {
       return 'A reviewer decided an absence excuse request.';
     case 'attendance_notice_acknowledged':
       return 'Staff acknowledged an advance absence notice.';
+    case 'attendance_absence_recorded':
+      return `A learner you support was recorded absent on ${subject.attendanceDate}.`;
+    case 'enrollment_changed':
+      return subject.family
+        ? 'An enrollment for a learner you support changed.'
+        : 'Your enrollment changed.';
     case 'private_class_message':
       return 'You have a new message in a Class conversation.';
     case 'report_card':
@@ -70,7 +83,10 @@ function actionLabel(subject: NotificationSubject): string {
       return 'View conferences';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
+    case 'attendance_absence_recorded':
       return 'View attendance';
+    case 'enrollment_changed':
+      return subject.family ? 'Open family' : 'Open learning';
     case 'private_class_message':
       return 'Open conversation';
     case 'report_card':
