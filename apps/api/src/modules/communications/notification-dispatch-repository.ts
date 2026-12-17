@@ -1,0 +1,174 @@
+import type { Database } from '../../foundation/database.js';
+import { optionalWorkerRow, workerRecorded } from '../../foundation/errors.js';
+import type { CampaignReceiptRepository } from './dispatch-receipts.js';
+import type { CampaignDispatchRepository } from './dispatch-worker.js';
+
+/** Sender and web origin for notification email; both come from deployment. */
+export interface NotificationEmailSettings {
+  sender: string;
+  origin: string;
+}
+
+const senderPattern =
+  /^(?:[^<>@\r\n]{1,100} <[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63}>|[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63})$/;
+
+/**
+ * Notification email is off unless both settings are present. The origin must
+ * be an https origin with no path, so links cannot point anywhere else.
+ */
+export function notificationEmailSettings(
+  environment: NodeJS.ProcessEnv,
+): NotificationEmailSettings | undefined {
+  const sender = environment['COMMUNICATIONS_NOTIFICATION_SENDER']?.trim();
+  const origin = environment['BECOMUNA_WEB_ORIGIN']?.trim();
+  if (!sender && !origin) return undefined;
+  if (!sender || !origin || !senderPattern.test(sender)) {
+    throw new Error('Notification email configuration is invalid');
+  }
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    throw new Error('Notification email configuration is invalid');
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.origin !== origin.replace(/\/$/, '') ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error('Notification email configuration is invalid');
+  }
+  return { sender, origin: url.origin };
+}
+
+/**
+ * The whole email: the stored title and two fixed links. Nothing from the
+ * notification payload, so no grade, name or message text leaves the product.
+ */
+export function notificationEmailText(
+  title: string,
+  category: string,
+  origin: string,
+): string {
+  return [
+    title,
+    '',
+    `Sign in to Becomuna to see the details: ${origin}/notifications`,
+    '',
+    `You receive this email because ${category} email is on in your notification preferences. Change it at ${origin}/me/settings/notifications`,
+  ].join('\n');
+}
+
+/** A dedicated worker connection, never an ordinary application principal. */
+export function createNotificationDispatchRepository(
+  database: Database,
+  settings: NotificationEmailSettings,
+): CampaignDispatchRepository & CampaignReceiptRepository {
+  return {
+    claimNext(claimId, provider) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{
+          delivery_id: string;
+          claim_id: string;
+          expires_at: Date;
+        }>('SELECT * FROM becomuna_auth.claim_notification_delivery($1,$2)', [
+          claimId,
+          provider,
+        ]);
+        const row = optionalWorkerRow(result.rows);
+        return row
+          ? {
+              deliveryId: row.delivery_id,
+              claimId: row.claim_id,
+              expiresAt: row.expires_at,
+            }
+          : undefined;
+      });
+    },
+    beginAttempt(claim, provider) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{
+          attempt_id: string;
+          provider: string;
+          destination: string;
+          subject: string;
+          category: string;
+          idempotency_key: string;
+        }>(
+          'SELECT * FROM becomuna_auth.begin_notification_delivery($1,$2,$3)',
+          [claim.deliveryId, claim.claimId, provider],
+        );
+        const row = optionalWorkerRow(result.rows);
+        return row
+          ? {
+              attemptId: row.attempt_id,
+              provider: row.provider,
+              message: {
+                from: settings.sender,
+                to: row.destination,
+                subject: row.subject,
+                text: notificationEmailText(
+                  row.subject,
+                  row.category,
+                  settings.origin,
+                ),
+                deliveryId: claim.deliveryId,
+                idempotencyKey: row.idempotency_key,
+              },
+            }
+          : undefined;
+      });
+    },
+    recordOutcome(claim, attemptId, outcome) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{ recorded: boolean }>(
+          'SELECT becomuna_auth.record_notification_delivery_outcome($1,$2,$3,$4,$5,$6,$7) AS recorded',
+          [
+            claim.deliveryId,
+            claim.claimId,
+            attemptId,
+            outcome.provider,
+            outcome.state,
+            outcome.state === 'accepted' ? outcome.reference : null,
+            outcome.state === 'rejected' && outcome.retryable,
+          ],
+        );
+        return workerRecorded(result.rows[0]?.recorded);
+      });
+    },
+    recordReceipt(event) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{ recorded: boolean }>(
+          'SELECT becomuna_auth.record_notification_delivery_receipt($1,$2,$3,$4,$5,$6) AS recorded',
+          [
+            event.deliveryId,
+            event.provider,
+            event.eventId,
+            event.reference,
+            event.occurredAt,
+            event.state,
+          ],
+        );
+        return workerRecorded(result.rows[0]?.recorded);
+      });
+    },
+  };
+}
+
+/**
+ * Receipts carry only the delivery id. Campaign and notification deliveries
+ * are separate tables with random ids, so each receipt matches at most one.
+ */
+export function combinedReceiptRepository(
+  ...repositories: CampaignReceiptRepository[]
+): CampaignReceiptRepository {
+  return {
+    async recordReceipt(event) {
+      for (const repository of repositories) {
+        if (await repository.recordReceipt(event)) return true;
+      }
+      return false;
+    },
+  };
+}

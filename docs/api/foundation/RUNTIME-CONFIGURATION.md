@@ -39,6 +39,15 @@ endpoint verifies exact request bytes and all three Svix headers before writing.
 Bind the secret to the intended Resend account; do not enable the callback
 until migrations and the intended deployment have been verified.
 
+Notification email is a second pass in the same command, with the same role,
+provider and batch size. It runs only when both
+`COMMUNICATIONS_NOTIFICATION_SENDER` (an address, or `Name <address>`,
+verified with the provider) and `BECOMUNA_WEB_ORIGIN` (the https web origin
+used for links) are set; setting only one is a configuration error. It is
+skipped when the campaign pass stops. With both set, provider receipts are
+matched against notification deliveries as well as campaign deliveries.
+Migration 0099 must be on the target first.
+
 ## Private storage provider
 
 `FILE_STORAGE_PROVIDER=r2` explicitly selects the existing R2 adapter. Legacy

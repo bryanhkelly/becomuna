@@ -9,6 +9,7 @@ import {
   notificationKinds,
   notificationTitle,
   notificationTypes,
+  type NotificationSubject,
 } from '../src/notifications.js';
 
 const forward = new URL('../../database/schema/forward/', import.meta.url);
@@ -279,6 +280,74 @@ void test('every produced category has an email preference purpose', () => {
   const purposes = Object.values(notificationEmailPurposes);
   assert.equal(new Set(purposes).size, purposes.length);
   for (const purpose of purposes) assert.ok(purpose.length <= 80);
+});
+
+void test('email titles and purposes in SQL match the SDK vocabulary', () => {
+  const source = readFileSync(
+    new URL('notification-email-delivery.sql', candidates),
+    'utf8',
+  );
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const subjects: NotificationSubject[] = [
+    { type: 'conference_booking', bookingId: id },
+    { type: 'attendance_excuse_reviewed', requestId: id, decision: 'approved' },
+    { type: 'attendance_excuse_reviewed', requestId: id, decision: 'denied' },
+    { type: 'attendance_notice_acknowledged', noticeId: id },
+    {
+      type: 'attendance_absence_recorded',
+      attendanceId: id,
+      attendanceDate: '2026-12-17',
+    },
+    ...(
+      ['active', 'withdrawn', 'transferred', 'completed', 'cancelled'] as const
+    ).map((state) => ({
+      type: 'enrollment_changed' as const,
+      enrollmentId: id,
+      state,
+      family: false,
+    })),
+    { type: 'private_class_message', classId: id, threadId: id, messageId: id },
+    ...(['published', 'corrected'] as const).map((event) => ({
+      type: 'report_card' as const,
+      event,
+      family: false,
+    })),
+    ...(['issued', 'reissued', 'revoked'] as const).map((event) => ({
+      type: 'learning_credential' as const,
+      event,
+      family: false,
+    })),
+    ...(['released', 'corrected', 'feedback'] as const).flatMap((event) =>
+      [true, false].map((hasFeedback) => ({
+        type: 'grade' as const,
+        event,
+        evaluationId: id,
+        classId: id,
+        hasFeedback,
+        family: false,
+      })),
+    ),
+  ];
+  const covered = new Set(subjects.map((subject) => subject.type));
+  assert.deepEqual(
+    [...covered].sort(),
+    Object.keys(notificationTypes).sort(),
+    'every registered type has a sample',
+  );
+  for (const subject of subjects) {
+    const title = notificationTitle(subject);
+    assert.match(source, new RegExp(`(?:THEN|ELSE) '${title}'`), title);
+  }
+  for (const [category, purpose] of Object.entries(notificationEmailPurposes)) {
+    assert.match(source, new RegExp(`THEN '${purpose}'`), category);
+  }
+  for (const definition of Object.values(notificationTypes)) {
+    assert.match(
+      source,
+      new RegExp(`'${definition.producerKey.value.replace(/\./g, '\\.')}'`),
+      definition.producerKey.value,
+    );
+  }
 });
 
 void test('unregistered or incomplete payloads stay unclassified', () => {
