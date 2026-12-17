@@ -99,7 +99,7 @@ export function SiteSettingsPage() {
         breadcrumbs={
           <nav aria-label="Breadcrumb">
             <Link to={`/organizations/${organizationId}/settings`}>
-              Institutional settings
+              Organization settings
             </Link>
             <span aria-hidden="true"> / </span>
             <span aria-current="page">Site settings</span>
@@ -120,7 +120,11 @@ export function SiteSettingsPage() {
                 items={[
                   { id: 'name', label: 'Site name', value: data.name },
                   { id: 'kind', label: 'Site type', value: data.kind },
-                  { id: 'timezone', label: 'Time zone', value: data.timezone },
+                  {
+                    id: 'timezone',
+                    label: 'Time zone',
+                    value: data.timezone,
+                  },
                   { id: 'status', label: 'Status', value: data.status },
                 ]}
               />
@@ -131,15 +135,17 @@ export function SiteSettingsPage() {
             </Panel>
             {canManageSite ? (
               <>
-                <Panel title="Brand and website">
-                  <Button asChild variant="secondary">
-                    <Link
-                      to={`/organizations/${organizationId}/operations/${data.operationId}/sites/${siteId}/website`}
-                    >
-                      Manage website and brand
-                    </Link>
-                  </Button>
-                </Panel>
+                {data.operationId ? (
+                  <Panel title="Brand and website">
+                    <Button asChild variant="secondary">
+                      <Link
+                        to={`/organizations/${organizationId}/operations/${data.operationId}/sites/${siteId}/website`}
+                      >
+                        Manage website and brand
+                      </Link>
+                    </Button>
+                  </Panel>
+                ) : null}
                 {canManageOrganization && data.status !== 'closed' ? (
                   <Panel
                     title="Site URL identity"
@@ -369,6 +375,11 @@ export function SiteSettingsPage() {
                     />
                   </Panel>
                 ) : null}
+                <Panel title="Launch Studio">
+                  <Button asChild variant="secondary">
+                    <Link to={`${sitePath}/launch`}>Open Launch Studio</Link>
+                  </Button>
+                </Panel>
                 {canManageOrganization ? (
                   <Panel title="People and access">
                     <Button asChild variant="secondary">
@@ -388,11 +399,6 @@ export function SiteSettingsPage() {
                     staff commands require an organization administrator.
                   </Notice>
                 )}
-                <Panel title="Launch Studio">
-                  <Button asChild variant="secondary">
-                    <Link to={`${sitePath}/launch`}>Open Launch Studio</Link>
-                  </Button>
-                </Panel>
               </>
             ) : (
               <Notice tone="attention">

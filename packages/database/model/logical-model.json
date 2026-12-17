@@ -1194,6 +1194,16 @@
           "name": "route_slug",
           "type": "text",
           "nullable": true
+        },
+        {
+          "name": "contact_email",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "settings_timezone",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -1211,6 +1221,16 @@
           "name": "organizations_route_slug_format",
           "kind": "check",
           "expression": "route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80 AND route_slug COLLATE \"C\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$')"
+        },
+        {
+          "name": "organizations_contact_email_format",
+          "kind": "check",
+          "expression": "contact_email IS NULL OR (contact_email = lower(contact_email) AND contact_email ~ '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')"
+        },
+        {
+          "name": "organizations_settings_timezone_allowed",
+          "kind": "check",
+          "expression": "settings_timezone IS NULL OR settings_timezone IN ('America/Los_Angeles', 'America/Chicago', 'America/New_York')"
         }
       ],
       "unique": [

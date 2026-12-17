@@ -10,6 +10,7 @@ import {
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { deploymentRecordLink } from '../lib/person-record-links.js';
 import { OperationForm } from '../components/operation-form';
 import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
 import { apiHeaders, unwrap } from '../lib/api';
@@ -103,7 +104,11 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 {
                   id: 'deployment',
                   title: 'Deployment',
-                  render: (row) => <code>{row.deploymentId}</code>,
+                  render: (row) => (
+                    <Link to={deploymentRecordLink(row.deploymentId).href}>
+                      <code>{row.deploymentId}</code>
+                    </Link>
+                  ),
                 },
               ]}
               empty={

@@ -928,6 +928,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0093-instruction-session-supervision-reads and recorded its artifact checksum",
       "skippedMessage": "skipped 0093-instruction-session-supervision-reads; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0094-organization-settings",
+      "sql": "0094-organization-settings.sql",
+      "modelSha256": "53c8773d513b5cf3230bfd64299c8dd278b3749dfbe0ccb5171f57b781c4d39b",
+      "schemaSha256": "ffd1a3b8b13405ee61237a64ee32b153ae1a068f9e4663f70cb23df902788cf4",
+      "artifact": "../forward/0094-organization-settings.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0094-organization-settings and recorded its artifact checksum",
+      "skippedMessage": "skipped 0094-organization-settings; recorded checksum matches the forward artifact"
     }
   ]
 }

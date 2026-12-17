@@ -2,16 +2,18 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
+  InstitutionalSettingsPage as OrganizationSettings,
   Notice,
   PageFrame,
   PageHeader,
   Panel,
   QueryState,
   RecordFacts,
+  Stack,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -20,10 +22,30 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 type Site =
   paths['/api/v1/organizations/{organizationId}/sites']['get']['responses'][200]['content']['application/json']['items'][number];
 
+const timezones = [
+  'America/Los_Angeles',
+  'America/Chicago',
+  'America/New_York',
+] as const;
+
+type OrganizationTimezone = (typeof timezones)[number];
+
+function isTimezone(value: string): value is OrganizationTimezone {
+  return timezones.some((timezone) => timezone === value);
+}
+
 export function InstitutionalSettingsPage() {
   const { organizationId = '' } = useParams();
-  const { client, scopeKey } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
+  const command = useRef<string | undefined>(undefined);
   const headers = { 'x-becomuna-organization': organizationId };
+  const canManageOrganization = Boolean(
+    session &&
+    session.workspace.state === 'resolved' &&
+    session.workspace.organizationId === organizationId &&
+    !session.workspace.siteScoped &&
+    session.workspace.capabilities.includes('manage_organization'),
+  );
   const organization = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:settings-profile`,
     async (signal) =>
@@ -34,6 +56,19 @@ export function InstitutionalSettingsPage() {
           params: { path: { organizationId } },
         }),
       ),
+  );
+  const settings = useSdkQuery(
+    `${scopeKey}:organization:${organizationId}:settings:${canManageOrganization}`,
+    async (signal) => {
+      if (!canManageOrganization) return null;
+      return unwrap(
+        await client.GET('/api/v1/organizations/{organizationId}/settings', {
+          headers,
+          signal,
+          params: { path: { organizationId } },
+        }),
+      );
+    },
   );
   const sites = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:settings-sites`,
@@ -72,111 +107,170 @@ export function InstitutionalSettingsPage() {
     ],
     [organizationId],
   );
-
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        title="Institutional settings"
-        subtitle="Manage the organization and its sites independently of Launch Studio."
-        breadcrumbs={
-          <nav aria-label="Breadcrumb">
-            <Link to="/organizations">Organizations</Link>
-            <span aria-hidden="true"> / </span>
-            <Link to={`/organizations/${organizationId}`}>Organization</Link>
-            <span aria-hidden="true"> / </span>
-            <span aria-current="page">Settings</span>
-          </nav>
+  const breadcrumbs = (
+    <nav aria-label="Breadcrumb">
+      <Link to="/organizations">Organizations</Link>
+      <span aria-hidden="true"> / </span>
+      <Link to={`/organizations/${organizationId}`}>Organization</Link>
+      <span aria-hidden="true"> / </span>
+      <span aria-current="page">Organization settings</span>
+    </nav>
+  );
+  const sitesPanel = (
+    <Panel title="Sites" description="Select a site to manage its settings.">
+      {sites.data?.complete === false ? (
+        <Notice tone="attention">
+          Additional sites may exist. This directory displays only the bounded
+          portion returned so far.
+        </Notice>
+      ) : null}
+      <DirectoryTable
+        label="Site settings"
+        caption="Authorized sites for the current organization."
+        rows={sites.data?.items ?? []}
+        columns={columns}
+        rowKey={(site) => site.id}
+        loading={sites.loading ? 'Loading sites.' : false}
+        {...(sites.error instanceof Error
+          ? { error: sites.error.message }
+          : {})}
+        onRetry={() => void sites.refetch()}
+        empty={
+          <EmptyState
+            title={
+              sites.data?.complete === false
+                ? 'No sites in the loaded portion'
+                : 'No sites found'
+            }
+            kind="records"
+          />
         }
       />
-      <Panel title="General">
+      <Button asChild variant="secondary">
+        <Link to={`/organizations/${organizationId}`}>
+          Manage organization and create sites
+        </Link>
+      </Button>
+    </Panel>
+  );
+  const storedTimezone = settings.data?.timezone;
+  const timezone =
+    storedTimezone && isTimezone(storedTimezone)
+      ? storedTimezone
+      : 'America/Los_Angeles';
+
+  if (
+    canManageOrganization &&
+    organization.data &&
+    settings.data &&
+    !settings.error
+  ) {
+    return (
+      <OrganizationSettings
+        organization={organization.data.name}
+        settings={{ email: settings.data.email, timezone }}
+        breadcrumbs={breadcrumbs}
+        onSave={async (next) => {
+          if (!isTimezone(next.timezone)) {
+            throw new Error('Choose Pacific, Central or Eastern.');
+          }
+          command.current ??= crypto.randomUUID();
+          unwrap(
+            await client.PUT(
+              '/api/v1/organizations/{organizationId}/settings',
+              {
+                headers: { ...headers, 'Idempotency-Key': command.current },
+                params: { path: { organizationId } },
+                body: {
+                  id: command.current,
+                  email: next.email,
+                  timezone: next.timezone,
+                },
+              },
+            ),
+          );
+          command.current = undefined;
+          await settings.refetch();
+        }}
+      >
+        {session && session.workspace.organizationId !== organizationId ? (
+          <Notice tone="info">
+            This profile and site list are for the organization in this address.
+          </Notice>
+        ) : null}
+        {sitesPanel}
+      </OrganizationSettings>
+    );
+  }
+
+  return (
+    <PageFrame id="main-content" width="standard" tabIndex={-1}>
+      <PageHeader
+        title="Organization settings"
+        subtitle={
+          organization.data?.name ||
+          'Organization profile and the sites that belong to it.'
+        }
+        breadcrumbs={breadcrumbs}
+      />
+      <Stack>
+        {session && session.workspace.organizationId !== organizationId ? (
+          <Notice tone="info">
+            This profile and site list are for the organization in this address.
+          </Notice>
+        ) : null}
         <QueryState
-          loading={organization.loading ? 'Reading organization.' : undefined}
+          loading={
+            organization.loading || (canManageOrganization && settings.loading)
+              ? 'Reading organization settings.'
+              : undefined
+          }
           error={
             organization.error instanceof Error
               ? organization.error.message
-              : undefined
+              : settings.error instanceof Error
+                ? settings.error.message
+                : undefined
           }
-          onRetry={() => void organization.refetch()}
+          onRetry={() => {
+            void organization.refetch();
+            void settings.refetch();
+          }}
         >
           {organization.data ? (
-            <RecordFacts
-              label="Institutional profile"
-              columns={2}
-              items={[
-                {
-                  id: 'name',
-                  label: 'Organization name',
-                  value: organization.data.name,
-                },
-                {
-                  id: 'legalName',
-                  label: 'Legal name',
-                  value: organization.data.legalName || 'Not specified',
-                },
-                {
-                  id: 'status',
-                  label: 'Status',
-                  value: organization.data.status,
-                },
-              ]}
-            />
+            <Panel title="General">
+              <RecordFacts
+                label="Institutional profile"
+                columns={2}
+                items={[
+                  {
+                    id: 'name',
+                    label: 'Organization name',
+                    value: organization.data.name,
+                  },
+                  {
+                    id: 'legalName',
+                    label: 'Legal name',
+                    value: organization.data.legalName || 'Not specified',
+                  },
+                  {
+                    id: 'status',
+                    label: 'Status',
+                    value: organization.data.status,
+                  },
+                ]}
+              />
+              {canManageOrganization ? null : (
+                <Notice tone="info">
+                  Saving the organization contact email and time zone requires
+                  organization management.
+                </Notice>
+              )}
+            </Panel>
           ) : null}
         </QueryState>
-        <Notice tone="info">
-          Institutional contact email, default time zone and profile editing are
-          not yet available. Site time zones are managed separately.
-        </Notice>
-      </Panel>
-      <Panel title="Sites" description="Select a site to manage its settings.">
-        {sites.data?.complete === false ? (
-          <Notice tone="attention">
-            Additional sites may exist. This directory displays only the bounded
-            portion returned so far.
-          </Notice>
-        ) : null}
-        <DirectoryTable
-          label="Site settings"
-          caption="Authorized sites for the current organization."
-          rows={sites.data?.items ?? []}
-          columns={columns}
-          rowKey={(site) => site.id}
-          loading={sites.loading ? 'Loading sites.' : false}
-          {...(sites.error instanceof Error
-            ? { error: sites.error.message }
-            : {})}
-          onRetry={() => void sites.refetch()}
-          empty={
-            <EmptyState
-              title={
-                sites.data?.complete === false
-                  ? 'No sites in the loaded portion'
-                  : 'No sites found'
-              }
-              kind="records"
-            />
-          }
-        />
-        <Button asChild variant="secondary">
-          <Link to={`/organizations/${organizationId}`}>
-            Manage organization and create sites
-          </Link>
-        </Button>
-      </Panel>
-      <Panel title="People and access">
-        <Button asChild variant="secondary">
-          <Link to={`/organizations/${organizationId}/people`}>
-            Manage staff and permissions
-          </Link>
-        </Button>
-      </Panel>
-      <Panel
-        title="Personal preferences"
-        description="Your personal preferences do not change institutional policy."
-      >
-        <Button asChild variant="ghost">
-          <Link to="/me/settings">Personal settings</Link>
-        </Button>
-      </Panel>
+        {sitesPanel}
+      </Stack>
     </PageFrame>
   );
 }
