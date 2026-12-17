@@ -3,16 +3,16 @@
   "initiative": "consolidation",
   "integrationBranch": "main",
   "baseline": {
-    "revision": "5df2701774c04beea8a76dc95159982e4c2dc4e9",
-    "ci": "verify and browser-regression passed on this revision",
-    "primaryLedger": "106 entries through 0106-notification-feed; ledger digest equals the main manifest. Owner confirmed on 2026-12-17 that they authorized applying 0098-0106.",
-    "evidence": "log/2026-12/2026-12-17-coordination-reset.md"
+    "revision": "167234f56b74c55df4fc06cfe535ebbcbbd26fbc",
+    "ci": "verify and browser-regression passed on this revision (merge of #248)",
+    "primaryLedger": "106 entries through 0106-notification-feed; ledger digest equals the main manifest. Owner confirmed on 2026-12-17 that they authorized applying 0098-0106. Catalog and privilege readback on 2026-12-17 matches a runner-built 0106 catalog (see PRIMARY-MIGRATION-SEQUENCE); open owner finding: becomuna_api_runtime has INHERIT on primary.",
+    "evidence": "log/2026-12/2026-12-17-template-install-and-primary-catalog.md"
   },
   "integrationCoordinator": {
     "authority": "Product owner (GitHub bryanhkelly)",
     "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
     "controls": [
-      "Migration numbering (next 0107) and every primary application",
+      "Migration numbering and every primary application. 0107-website-template-trusted-install is allocated and registered (not applied to primary); next is 0108",
       "OpenAPI generation and the generated SDK",
       "Application shell, identity and authorization",
       "The pinned Brentwood package version",
@@ -105,7 +105,7 @@
       "spec": "work/LAUNCH-STUDIO.md",
       "owner": "WS-LAUNCH-STUDIO integration owner (Cursor dispatch 2026-12-15)",
       "intake": "intake/launch-studio/README.md",
-      "note": "M1 consolidated (#163/#164 merged). Payload validation, release declarations and the dry-run install script from #114/#174 are on main (8d2d1f8e). Unrecovered: the template install route, service and integration tests from #174 (branch cursor/launch-studio-m2-m3-completion-a00f, preserved). They need a successor migration after 0106; never edit frozen 0076. Live provider, production publication and independent acceptance remain separately gated.",
+      "note": "M1 consolidated (#163/#164 merged). Template installation is repaired on main by the coordination reset: one install path for the pinned becomuna-website-pack/v2 release (11 packs), platform permission install_website_templates, and successor migration 0107 (registered, not applied to primary). Integration tests from #174 are recovered and extended to install, preview, publish and serve all 11 packs. Authoring from a brief still targets v1 candidate contracts only; v2 sites are authored through the generic revision route. Live provider, production publication and independent acceptance remain separately gated.",
       "evidence": "log/2026-12/2026-12-15-launch-studio-revision5-dispatch.md"
     },
     {

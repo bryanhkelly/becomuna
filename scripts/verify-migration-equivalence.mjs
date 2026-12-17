@@ -528,7 +528,7 @@ for (const name of [fresh, upgraded, compiled]) {
   ]).trim();
   if (
     platformRole !==
-    'platform_operator|Platform Super Administrator|administer_accounts,establish_organization|0'
+    'platform_operator|Platform Super Administrator|administer_accounts,establish_organization,install_website_templates|0'
   ) {
     throw new Error(
       `Unexpected platform role catalog or assignment in ${name}.`,

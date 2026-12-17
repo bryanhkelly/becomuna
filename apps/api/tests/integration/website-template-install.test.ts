@@ -1,0 +1,475 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { SignJWT } from 'jose';
+import {
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { siteReleaseInstallPayload } from '../../../../packages/website-renderer/site-release.mjs';
+import {
+  psql,
+  resetDisposableDatabase,
+  seedPublicationEvidence,
+  startDisposableOidcApi,
+} from './support/disposable-launch-harness.js';
+
+// Platform template installation (0107) and publication of every pack in the
+// pinned composition release through the canonical public routes.
+const DATABASE = 'becomuna_test_template_install';
+const IDS = {
+  organization: 'f1000000-0000-4000-8000-000000000001',
+  operation: 'f1000000-0000-4000-8000-000000000006',
+  site: 'f1000000-0000-4000-8000-000000000004',
+  teacher: 'f1000000-0000-4000-8000-000000000021',
+  staff: 'f1000000-0000-4000-8000-000000000026',
+  evidence: 'f5100000-0000-4000-8000-000000000003',
+} as const;
+const INSTALL =
+  '/api/v1/organizations/{organizationId}/website-template-releases' as const;
+const disposable =
+  process.env['BECOMUNA_DISPOSABLE'] === '1'
+    ? false
+    : 'disposable database not requested';
+
+const website = {
+  format: 'website-templates-website/v1',
+  id: 'harbor-learning',
+  version: '1.0.0',
+  name: 'Harbor Learning Collective',
+  notice: 'Offerings and schedules are confirmed each term.',
+  tagline: 'Learning by the water',
+  items: [
+    {
+      id: 'welcome',
+      kind: 'article',
+      title: 'Welcome aboard',
+      summary: 'Free classes for working adults.',
+    },
+    {
+      id: 'boat-repair',
+      kind: 'program',
+      title: 'Boat repair basics',
+      summary: 'Hands-on repair skills.',
+      body: ['Eight evenings in the community workshop.'],
+      person: 'kai',
+    },
+    {
+      id: 'kai',
+      kind: 'person',
+      title: 'Kai Moreno',
+      summary: 'Workshop lead.',
+    },
+  ],
+  pages: [
+    {
+      id: 'home',
+      intent: 'home',
+      title: 'Welcome aboard',
+      items: ['welcome', 'boat-repair'],
+    },
+    {
+      id: 'programs',
+      intent: 'collection',
+      title: 'Programs',
+      items: ['boat-repair'],
+    },
+    { id: 'people', intent: 'directory', title: 'Instructors', items: ['kai'] },
+    {
+      id: 'contact',
+      intent: 'contact',
+      title: 'Visit the workshop',
+      description: 'Pier 4, open weekday evenings.',
+    },
+  ],
+  nav: [
+    { id: 'home' },
+    { id: 'programs' },
+    { id: 'people' },
+    { id: 'contact' },
+  ],
+};
+const brandTokens = {
+  format: 'website-templates-brand/v1',
+  id: 'harbor-brand',
+  version: '1.0.0',
+  typography: 'humanist-sans',
+  colors: { ink: '#1f2933', canvas: '#ffffff', accent: '#0b6e4f' },
+};
+
+function scalar(sql: string): string {
+  return psql(DATABASE, sql);
+}
+
+function field(row: unknown, key: string): string {
+  const value = (row as Record<string, unknown> | undefined)?.[key];
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    throw new Error(`Missing ${key} on ${JSON.stringify(row)}`);
+  }
+  return String(value);
+}
+
+async function session() {
+  const runtimeUrl = resetDisposableDatabase(DATABASE);
+  const api = await startDisposableOidcApi(
+    DATABASE,
+    runtimeUrl,
+    'template-install',
+  );
+  const credentials = credentialStore();
+  const client = createBecomunaClient({
+    baseUrl: api.baseUrl,
+    accessToken: credentials.accessToken,
+  });
+  const signIn = async (subject: string) => {
+    const idToken = await new SignJWT({ sub: subject })
+      .setProtectedHeader({ alg: 'RS256', kid: 'template-install' })
+      .setIssuer(api.issuer)
+      .setAudience(api.audience)
+      .setIssuedAt()
+      .setExpirationTime('1h')
+      .sign(api.privateKey);
+    const created = await client.POST('/api/v1/auth/sessions', {
+      body: { idToken },
+    });
+    assert.equal(created.response.status, 201, subject);
+    credentials.replace(field(created.data, 'credential'));
+  };
+  const close = async () => {
+    await api.app.close();
+    await new Promise<void>((resolve) => api.jwks.close(() => resolve()));
+  };
+  return { client, signIn, close };
+}
+
+const headers = { 'X-Becomuna-Organization': IDS.organization };
+const params = { path: { organizationId: IDS.organization } };
+
+void test(
+  'platform operator installs the pinned release; replay, tamper and trust',
+  { skip: disposable },
+  async () => {
+    const { client, signIn, close } = await session();
+    try {
+      await signIn('staff-a');
+      const body = siteReleaseInstallPayload();
+      assert.equal(body.packs.length, 11);
+      const before = Number(scalar('SELECT count(*) FROM website_templates'));
+
+      for (const mutate of [
+        (p: typeof body) => {
+          p.manifestSha256 = 'f'.repeat(64);
+        },
+        (p: typeof body) => {
+          (p.packs[0]!.contract['pack'] as Record<string, unknown>)[
+            'displayName'
+          ] = 'Changed';
+        },
+        (p: typeof body) => {
+          (p.packs[0]!.contract['release'] as Record<string, unknown>)[
+            'fileSha256'
+          ] = 'a'.repeat(64);
+        },
+        (p: typeof body) => {
+          p.packs[0]!.contract['kind'] = 'becomuna-website-pack/v1';
+        },
+      ]) {
+        const changed = structuredClone(body);
+        mutate(changed);
+        const refused = await client.POST(INSTALL, {
+          params,
+          headers,
+          body: changed,
+        });
+        assert.equal(refused.response.status, 422, String(mutate));
+      }
+      assert.equal(
+        Number(scalar('SELECT count(*) FROM website_templates')),
+        before,
+      );
+
+      const installed = await client.POST(INSTALL, { params, headers, body });
+      assert.equal(
+        installed.response.status,
+        200,
+        JSON.stringify(installed.error ?? installed.data),
+      );
+      const rows = installed.data?.installed ?? [];
+      assert.deepEqual(
+        rows.map((row) => row.code),
+        body.packs.map((pack) => pack.code),
+      );
+      assert.ok(rows.every((row) => !row.replayed && row.revision === 1));
+      const replay = await client.POST(INSTALL, { params, headers, body });
+      assert.equal(replay.response.status, 200);
+      assert.ok((replay.data?.installed ?? []).every((row) => row.replayed));
+      assert.deepEqual(
+        (replay.data?.installed ?? []).map((row) => row.versionId),
+        rows.map((row) => row.versionId),
+      );
+      // A curated subset of the same release is still trusted and replays.
+      const subset = await client.POST(INSTALL, {
+        params,
+        headers,
+        body: { ...body, packs: body.packs.slice(0, 2) },
+      });
+      assert.equal(subset.response.status, 200);
+      assert.ok((subset.data?.installed ?? []).every((row) => row.replayed));
+
+      const listed = await client.GET('/api/v1/website-templates', {
+        headers,
+      });
+      assert.equal(listed.response.status, 200);
+      for (const pack of body.packs) {
+        const template = listed.data?.find((row) => row.code === pack.code);
+        assert.ok(template, pack.code);
+        assert.deepEqual(template.contract, pack.contract);
+      }
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM website_template_versions
+           WHERE contract->>'kind' = 'becomuna-website-pack/v2'`,
+        ),
+        '11',
+      );
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM audit_events
+           WHERE action = 'website_template_version.published'`,
+        ),
+        '11',
+      );
+
+      // The database trust check is independent of the API validator.
+      const contract = JSON.stringify(body.packs[0]!.contract).replaceAll(
+        "'",
+        "''",
+      );
+      assert.equal(
+        scalar(
+          `SELECT becomuna_auth.ws06_trusted_template_release('${contract}'::jsonb)`,
+        ),
+        't',
+      );
+      for (const change of [
+        `jsonb_set(c, '{kind}', '"becomuna-website-pack/v1"')`,
+        `jsonb_set(c, '{release,manifestSha256}', '"${'e'.repeat(64)}"')`,
+        `jsonb_set(c, '{release,version}', '"1.17.0"')`,
+        `c - 'packSha256'`,
+      ]) {
+        assert.equal(
+          scalar(
+            `SELECT becomuna_auth.ws06_trusted_template_release(${change})
+             FROM (SELECT '${contract}'::jsonb AS c) source`,
+          ),
+          'f',
+          change,
+        );
+      }
+    } finally {
+      await close();
+    }
+  },
+);
+
+void test(
+  'organization manager without the platform permission cannot install',
+  { skip: disposable },
+  async () => {
+    const { client, signIn, close } = await session();
+    try {
+      psql(
+        DATABASE,
+        `DELETE FROM role_assignments
+         WHERE person_id = '${IDS.staff}'
+           AND role_id = (SELECT id FROM roles WHERE code = 'platform_operator')`,
+      );
+      await signIn('staff-a');
+      const before = scalar('SELECT count(*) FROM website_template_versions');
+      const denied = await client.POST(INSTALL, {
+        params,
+        headers,
+        body: siteReleaseInstallPayload(),
+      });
+      assert.ok([403, 404].includes(denied.response.status));
+      await signIn('teacher-a');
+      const teacher = await client.POST(INSTALL, {
+        params,
+        headers,
+        body: siteReleaseInstallPayload(),
+      });
+      assert.ok([403, 404].includes(teacher.response.status));
+      assert.equal(
+        scalar('SELECT count(*) FROM website_template_versions'),
+        before,
+      );
+    } finally {
+      await close();
+    }
+  },
+);
+
+void test(
+  'every installed pack previews, publishes and serves publicly',
+  { skip: disposable },
+  async () => {
+    const { client, signIn, close } = await session();
+    try {
+      psql(DATABASE, seedPublicationEvidence(IDS.organization, IDS.evidence));
+      // An independent reviewer, as in the launch journey.
+      psql(
+        DATABASE,
+        `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+         VALUES('f5100000-0000-4000-8000-000000000099','${IDS.teacher}',
+           'f1000000-0000-4000-8000-0000000000e6',
+           'f1000000-0000-4000-8000-0000000000e1',now())
+         ON CONFLICT DO NOTHING`,
+      );
+      await signIn('staff-a');
+      const body = siteReleaseInstallPayload();
+      const installed = await client.POST(INSTALL, { params, headers, body });
+      assert.equal(installed.response.status, 200);
+      const path = {
+        organizationId: IDS.organization,
+        operationId: IDS.operation,
+        siteId: IDS.site,
+      };
+      const brand = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands',
+        {
+          params: { path },
+          headers,
+          body: {
+            name: 'Harbor design system',
+            tokens: brandTokens,
+            parentVersionId: null,
+            idempotencyKey: 'template-install-brand',
+          },
+        },
+      );
+      assert.equal(brand.response.status, 200);
+      const brandVersionId = field(brand.data, 'versionId');
+
+      const published: Array<{ code: string; hostname: string; id: string }> =
+        [];
+      for (const row of installed.data?.installed ?? []) {
+        const site = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+          {
+            params: { path },
+            headers,
+            body: {
+              name: `Harbor on ${row.code}`,
+              idempotencyKey: `template-install-website-${row.code}`,
+            },
+          },
+        );
+        assert.equal(site.response.status, 200, row.code);
+        const websiteId = field(site.data, 'id');
+        const revision = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+          {
+            params: { path: { ...path, websiteId } },
+            headers,
+            body: {
+              templateVersionId: row.versionId,
+              brandVersionId,
+              content: { website },
+              idempotencyKey: `template-install-revision-${row.code}`,
+            },
+          },
+        );
+        assert.equal(revision.response.status, 200, row.code);
+        const revisionId = field(revision.data, 'id');
+        const grant = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/preview-grants',
+          {
+            params: { path: { ...path, websiteId, revisionId } },
+            headers,
+            body: {
+              expiresAt: new Date(Date.now() + 300_000).toISOString(),
+              idempotencyKey: `template-install-preview-${row.code}`,
+            },
+          },
+        );
+        assert.equal(grant.response.status, 200, row.code);
+        const preview = await client.GET('/api/v1/public/website-preview', {
+          headers: { 'X-Becomuna-Preview-Token': field(grant.data, 'token') },
+        });
+        assert.equal(preview.response.status, 200, row.code);
+        const rendered = (
+          preview.data as { content?: { renderedWebsite?: unknown } }
+        ).content?.renderedWebsite as Record<string, unknown> | undefined;
+        assert.ok(rendered, row.code);
+        assert.match(String(rendered['html']), /Harbor Learning Collective/);
+        assert.match(String(rendered['definitionDigest']), /^[a-f0-9]{64}$/);
+
+        const hostname = `${row.code}.templates.example.test`;
+        const domain = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
+          {
+            params: { path: { ...path, websiteId } },
+            headers,
+            body: {
+              hostname,
+              idempotencyKey: `template-install-domain-${row.code}`,
+            },
+          },
+        );
+        assert.equal(domain.response.status, 200, row.code);
+        await signIn('teacher-a');
+        const review = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
+          {
+            params: { path: { ...path, websiteId, revisionId } },
+            headers,
+            body: {
+              evidenceId: IDS.evidence,
+              idempotencyKey: `template-install-review-${row.code}`,
+            },
+          },
+        );
+        assert.equal(review.response.status, 200, row.code);
+        await signIn('staff-a');
+        const publication = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
+          {
+            params: { path: { ...path, websiteId, revisionId } },
+            headers,
+            body: {
+              idempotencyKey: `template-install-publication-${row.code}`,
+            },
+          },
+        );
+        assert.equal(publication.response.status, 200, row.code);
+        published.push({ code: row.code, hostname, id: websiteId });
+      }
+      assert.equal(published.length, 11);
+
+      // Controlled domain-verification fixture, not a live DNS assertion.
+      psql(
+        DATABASE,
+        `UPDATE website_domains SET state='active',verified_at=now()
+         WHERE hostname LIKE '%.templates.example.test'`,
+      );
+      const digests = new Set<string>();
+      for (const item of published) {
+        const pack = body.packs.find((entry) => entry.code === item.code)!;
+        const read = await client.GET('/api/v1/public/websites/{hostname}', {
+          params: { path: { hostname: item.hostname } },
+        });
+        assert.equal(read.response.status, 200, item.code);
+        const data = read.data as Record<string, unknown>;
+        assert.deepEqual(data['templateContract'], pack.contract, item.code);
+        const rendered = (data['content'] as Record<string, unknown>)[
+          'renderedWebsite'
+        ] as Record<string, unknown>;
+        assert.match(String(rendered['html']), /Harbor Learning Collective/);
+        digests.add(String(rendered['definitionDigest']));
+      }
+      // Each pack yields its own rendered definition of the same content.
+      assert.equal(digests.size, 11);
+    } finally {
+      await close();
+    }
+  },
+);

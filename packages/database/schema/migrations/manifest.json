@@ -1058,6 +1058,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0106-notification-feed and recorded its artifact checksum",
       "skippedMessage": "skipped 0106-notification-feed; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0107-website-template-trusted-install",
+      "sql": "0107-website-template-trusted-install.sql",
+      "modelSha256": "7c107c902d7a45c530fa42422b4cc9784677365e0ea406eccafb799a3d64d60a",
+      "schemaSha256": "b745809701a9f3fb95683ac851251f0752092833d715cf0bb3ee4f94f64100a8",
+      "artifact": "../forward/0107-website-template-trusted-install.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0107-website-template-trusted-install and recorded its artifact checksum",
+      "skippedMessage": "skipped 0107-website-template-trusted-install; recorded checksum matches the forward artifact"
     }
   ]
 }

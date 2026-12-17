@@ -1,13 +1,13 @@
-# Migration allocation — LiveKit native realtime (next eligible 0107)
+# Migration allocation — LiveKit native realtime (next eligible 0108)
 
 **Status:** Pending, not registered. Earlier 0098 reservation is superseded by the December 17 baseline reconciliation. Allocate the next contiguous manifest id when ready.
 
 | Field | Value |
 | ----- | ----- |
-| Migration id | Next eligible `0107` (confirm before registration) |
-| Proposed version name | `0107-realtime-livekit-persistence` (final slug follows forward artifact) |
+| Migration id | Next eligible `0108` (confirm before registration; `0107` went to the template install repair) |
+| Proposed version name | `0108-realtime-livekit-persistence` (final slug follows forward artifact) |
 | Owner | WS-REALTIME / native LiveKit integration ([#212](https://github.com/bryanhkelly/becomuna/issues/212)) |
-| Prerequisite ledger | Latest registered manifest entry, currently `0106-notification-feed` |
+| Prerequisite ledger | Latest registered manifest entry, currently `0107-website-template-trusted-install` |
 | Allocator | WS-00 coordination (recorded December 17, 2026 Pacific) |
 
 ## Scope intent

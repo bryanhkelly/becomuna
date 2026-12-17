@@ -551,9 +551,10 @@ export function createLaunchService(
       );
     },
     /**
-     * Template releases are global, so only a platform operator who manages
-     * the selected organization may install one. Frozen 0076 re-checks
-     * organization management in the database.
+     * Template releases are global, so only an actor holding the platform
+     * permission install_website_templates who also manages the selected
+     * organization (the audit scope) may install one. 0107 re-checks both
+     * and the trusted release identity in the database.
      */
     installWebsiteTemplateRelease(
       credential: string,
@@ -570,7 +571,7 @@ export function createLaunchService(
           const capabilities = principal.workspace.capabilities;
           if (
             !capabilities.includes('manage_organization') ||
-            !capabilities.includes('establish_organization')
+            !capabilities.includes('install_website_templates')
           ) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
