@@ -40,6 +40,17 @@ function CurriculumWorkspace() {
         Author and reviewer authority is enforced by the API. Publishing an
         approved curriculum never silently repins an existing Class.
       </Notice>
+      <Panel
+        title="Import curriculum plan"
+        description="Start with a complete external plan, inspect the course and asset inventory, and prepare the private manifest for ingestion."
+      >
+        <CurriculumAssetUpload manifest onActivated={setAssetId} />
+        <Notice tone="attention">
+          File preparation is available. Creating native curriculum drafts from
+          the uploaded plan and loading content batches require the pending
+          ingestion API. Grant content rights before importing.
+        </Notice>
+      </Panel>
       <div className="operations-grid">
         <Panel
           title="Upload curriculum asset"
@@ -392,9 +403,9 @@ function CurriculumWorkspace() {
         </Panel>
       </div>
       <Notice tone="attention">
-        Blueprint authoring, import/export, teacher guides, and standards
-        mapping remain owner handoffs because this generated contract exposes no
-        supported write operation for them.
+        Blueprint authoring, native plan ingestion, content batch fulfillment,
+        export, teacher guides, and standards mapping require additional
+        registered API operations.
       </Notice>
     </WorkspaceShell>
   );

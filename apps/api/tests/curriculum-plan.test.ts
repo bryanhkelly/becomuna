@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseNativeCurriculumPlan } from '../src/modules/programs/curriculum-command-service.js';
+import {
+  parseNativeCurriculumPlan,
+  projectNativeCurriculumReadiness,
+} from '../src/modules/programs/curriculum-command-service.js';
 import {
   previewCurriculumContentBatch,
   previewCurriculumImport,
@@ -487,7 +490,21 @@ void test('native readback must match its immutable plan digest and import ident
     planDigest: previewCurriculumImport(plan).planDigest,
     plan,
     sourceRightsCurrent: true,
-    inventory: [],
+    inventory: plan.assets.map((asset) => ({
+      assetKey: asset.key,
+      kind: asset.kind,
+      assetId: null,
+      digest: null,
+      batchImportId: null,
+      receiptPresent: false,
+      managedActivationVerified: false,
+      rightsCurrent: false,
+      expectedPlacements: 0,
+      linkedPlacements: 0,
+      nativePlacementComplete: false,
+      bytesReverified: false,
+      editorialApproved: false,
+    })),
     publicationAuthorized: false,
     releaseBlocked: true,
   };
@@ -507,6 +524,61 @@ void test('native readback must match its immutable plan digest and import ident
   assert.throws(() =>
     parseNativeCurriculumPlan(
       { ...receipt, publicationAuthorized: true },
+      importId,
+    ),
+  );
+  assert.throws(
+    () => parseNativeCurriculumPlan({ ...receipt, inventory: [] }, importId),
+    /inventory incomplete/,
+  );
+  assert.throws(
+    () =>
+      parseNativeCurriculumPlan(
+        {
+          ...receipt,
+          inventory: [receipt.inventory[0], receipt.inventory[0]],
+        },
+        importId,
+      ),
+    /inventory mismatch/,
+  );
+  const projection = projectNativeCurriculumReadiness(receipt, importId);
+  assert.equal(projection.publicationAuthorized, false);
+  assert.equal(projection.courses[0]!.deliveryPlans[0]!.contentReady, false);
+  assert.equal(
+    projection.courses[0]!.deliveryPlans[0]!.required[0]!.status,
+    'missing',
+  );
+  const fulfilled = {
+    ...receipt,
+    inventory: receipt.inventory.map((item) => ({
+      ...item,
+      assetId: '32345678-1234-4234-8234-123456789abc',
+      digest: 'c'.repeat(64),
+      batchImportId: '42345678-1234-4234-8234-123456789abc',
+      receiptPresent: true,
+      managedActivationVerified: true,
+      rightsCurrent: true,
+      expectedPlacements: 1,
+      linkedPlacements: 1,
+      nativePlacementComplete: true,
+    })),
+  };
+  const stillBlocked = projectNativeCurriculumReadiness(fulfilled, importId);
+  assert.equal(stillBlocked.courses[0]!.deliveryPlans[0]!.contentReady, false);
+  assert.equal(
+    stillBlocked.courses[0]!.deliveryPlans[0]!.required[0]!.status,
+    'unverified',
+  );
+  assert.throws(() =>
+    parseNativeCurriculumPlan(
+      {
+        ...fulfilled,
+        inventory: fulfilled.inventory.map((item) => ({
+          ...item,
+          bytesReverified: true,
+        })),
+      },
       importId,
     ),
   );
