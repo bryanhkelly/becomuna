@@ -57,6 +57,18 @@ export const activityRoutePolicies = {
     policy: 'personal',
     pageId: 'me.activity',
   },
+  '/me/purchases': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/me/purchases/:invoiceId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/purchases/:outcome': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/me/events': {
     policy: 'personal',
     pageId: 'me.events',
@@ -265,6 +277,11 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'catalog',
   },
+  '/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices':
+    {
+      policy: 'restricted',
+      pageId: 'restricted.surface',
+    },
   '/curriculum': {
     policy: 'workspace',
     pageId: 'curriculum',
@@ -370,6 +387,10 @@ export const activityRoutePolicies = {
     pageId: 'organizations.by-organization-id.purchasing',
   },
   '/organizations/:organizationId/billing': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/organizations/:organizationId/online-sales': {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },

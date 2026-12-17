@@ -4,6 +4,10 @@
 
 Use the existing Commerce service, WS-08 SQL contracts and scoped SDK. Bind signed signals to trusted endpoint configuration. Reconcile provider objects before applying financial effects. Keep admission, entitlement and enrollment independent.
 
+## Merchant of record
+
+Becomuna is the merchant of record (owner decision, December 17). One platform provider account receives payments; seller organizations keep their invoice, allocation and fulfillment records. See [hosted checkout](../log/2026-12/2026-12-17-commerce-hosted-checkout.md).
+
 ## Acceptance
 
 Follow the [assignment](../intake/commerce/README.md). Reconcile every consumer against the scoped API. Require persisted readback, denied access, retry and recovery evidence for applicable workflows. Keep synthetic and live evidence separate. See the [initial review](../log/2026-12/2026-12-16-commerce-recovery.md).
@@ -64,6 +68,13 @@ Baseline 2434e42d4b25cd4d2dafbc54e81f38ad5b9851a7. SQL names come from the Comme
 | list_curriculum_revenue_shares       | listCurriculumRevenueShares       | GET /api/v1/organizations/{organizationId}/curriculum-revenue-shares                                          | Both            | Finance              | Open       |
 | list_curriculum_supplier_payables    | listCurriculumSupplierPayables    | GET /api/v1/organizations/{organizationId}/curriculum-supplier-payables                                       | Both            | Finance              | Open       |
 | accrue_curriculum_supplier_payable   | accrueCurriculumSupplierPayable   | POST /api/v1/organizations/{organizationId}/curriculum-supplier-payables/accrual                              | Both            | Finance              | Open       |
+| (worker) record_provider_payment     | receiveStripePaymentEvent         | POST /api/v1/providers/stripe/webhook                                                                         | Both            | Payment worker       | Open       |
+| deployment_purchase_prices           | listDeploymentPurchasePrices      | GET /api/v1/deployments/{deploymentId}/prices                                                                 | Both            | Buyer                | Open       |
+| invoice_personal_purchase            | startPersonalPurchaseCheckout     | POST /api/v1/purchases/{orderId}/checkout                                                                     | Both            | Buyer                | Open       |
+| request_personal_purchase_refund     | requestPersonalPurchaseRefund     | POST /api/v1/purchases/{orderId}/refunds                                                                      | Both            | Organization finance | Open       |
+| organization_purchase_payments       | listOrganizationPurchasePayments  | GET /api/v1/organizations/{organizationId}/purchase-payments                                                  | Both            | Organization finance | Open       |
+| public_website_offerings             | listPublicWebsiteOfferings        | GET /api/v1/public/websites/{hostname}/offerings                                                              | Both            | Public website       | Open       |
+| (worker) record_provider_refund      | receiveStripePaymentEvent         | POST /api/v1/providers/stripe/webhook                                                                         | Both            | Payment worker       | Open       |
 | review_curriculum_supplier_payable   | reviewCurriculumSupplierPayable   | POST /api/v1/organizations/{organizationId}/curriculum-supplier-payables/{payableId}/review                   | Both            | Finance              | Open       |
 
-Provider transport is system-only. payment-provider.test.ts covers evidence checks. No HTTP endpoint, SDK operation, ledger write or UI success is implied.
+Provider transport is system-only. payment-provider.test.ts and payment-worker.test.ts cover evidence checks; commerce-hosted-checkout.test.ts covers the candidate 0100 worker path. Web consumers: purchase-panel.tsx (prices, purchase, free fulfillment, checkout), purchase-return-page.tsx and my-purchases-page.tsx (invoice list and detail), offering-prices-page.tsx (publisher list, publish and retire prices, linked from the catalog), organization-online-sales-page.tsx (seller finance refund request and reconciliation, linked from Billing); My Purchases also lists entitlements. No live provider, browser acceptance or primary migration is implied.

@@ -22,12 +22,13 @@ A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-
 
 ### Pending allocation (not in manifest until forward SQL is integrated)
 
-| Id     | Reserved for                                                | Owner                                                                  | Record                                                                                                                             |
-| ------ | ----------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `0098` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md)                     |
-| `0099` | Newest-first personal notification feed and unread count    | WS-COMMUNICATIONS                                                      | [`notification-feed-migration-allocation.md`](../../../packages/database/schema/closure/notification-feed-migration-allocation.md) |
+| Id     | Reserved for                                                                                               | Owner                                                                  | Record                                                                                                                             |
+| ------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `0098` | Native LiveKit persistence and restricted realtime commands                                                | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md)                     |
+| `0099` | Newest-first personal notification feed and unread count                                                   | WS-COMMUNICATIONS                                                      | [`notification-feed-migration-allocation.md`](../../../packages/database/schema/closure/notification-feed-migration-allocation.md) |
+| `0100` | Commerce payment worker role, provider payments and refunds, settled fulfillment, public website offerings | WS-COMMERCE                                                            | [`2026-12-17-commerce-hosted-checkout.md`](../../development/log/2026-12/2026-12-17-commerce-hosted-checkout.md)                   |
 
-Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0098-*` row.
+Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0098-*` row. `0100-commerce-provider-payments` is in the manifest with a `0097` predecessor guard; when `0098` or `0099` integrates first, re-point the `0100` wrapper guard to the latest prior ledger row. Not applied to primary.
 
 ## Earlier December 14 checkpoint through 0073
 

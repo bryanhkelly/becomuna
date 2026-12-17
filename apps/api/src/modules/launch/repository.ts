@@ -639,6 +639,38 @@ export function resolvePublicWebsite(sql: Sql, hostname: string) {
   ]);
 }
 
+export interface PublicOfferingRow {
+  deployment_id: string;
+  title: string;
+  description: string;
+  credit_eligible: boolean;
+  starts_at: Date | null;
+  ends_at: Date | null;
+  registration_closes_at: Date | null;
+  prices: { amount: string; currency: string; validTo: string | null }[];
+}
+
+/** The hostname must already resolve to a published website. */
+export function publicWebsiteExists(sql: Sql, hostname: string) {
+  return sql.query<{ website_id: string }>(
+    'SELECT website_id FROM becomuna_auth.ws06_resolve_public_website($1)',
+    [hostname],
+  );
+}
+
+export function publicWebsiteOfferings(
+  sql: Sql,
+  hostname: string,
+  limit: number,
+) {
+  return sql.query<PublicOfferingRow>(
+    `SELECT deployment_id, title, description, credit_eligible, starts_at,
+            ends_at, registration_closes_at, prices
+     FROM becomuna_auth.public_website_offerings($1,$2)`,
+    [hostname, limit],
+  );
+}
+
 export function createGoLink(
   sql: Sql,
   input: LaunchCommand,
