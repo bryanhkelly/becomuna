@@ -25,6 +25,10 @@ const settings = readFileSync(
   new URL('src/pages/institutional-settings-page.tsx', root),
   'utf8',
 );
+const settingsCatalog = readFileSync(
+  new URL('src/lib/settings-catalog.ts', root),
+  'utf8',
+);
 
 const siteSettings = readFileSync(
   new URL('src/pages/site-settings-page.tsx', root),
@@ -76,9 +80,10 @@ void test('institutional administration uses the canonical supported operations'
 });
 
 void test('personal choices are not institutional policy', () => {
-  assert.ok(settings.includes('/me/settings'));
+  assert.ok(settingsCatalog.includes('/me/settings'));
+  assert.match(settingsCatalog, /do not change institutional policy/);
   assert.doesNotMatch(
-    settings + siteSettings,
+    settings + siteSettings + settingsCatalog,
     /\/api\/v1\/me\/channel-choices/,
   );
 });

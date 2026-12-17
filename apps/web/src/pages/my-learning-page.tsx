@@ -54,6 +54,9 @@ export function MyLearningPage() {
         {[
           { href: '/learning/support', label: 'Support and wellbeing' },
           { href: '/learning/attendance', label: 'Attendance' },
+          { href: '/learning/classroom-connect', label: 'Classroom Connect' },
+          { href: '/learning/assignments', label: 'Assignments' },
+          { href: '/learning/grades', label: 'Released grades' },
           { href: '/learning/records', label: 'Issued academic records' },
           { href: '/learning/report-cards', label: 'Report cards' },
           { href: '/learning/credentials', label: 'Certificates and badges' },
@@ -91,9 +94,11 @@ export function MyLearningPage() {
               </Button>
               <Inline>
                 {[
+                  { view: 'curriculum', label: 'Curriculum' },
                   { view: 'assignments', label: 'Assignments' },
                   { view: 'grades', label: 'Released grades' },
                   { view: 'schedule', label: 'Schedule' },
+                  { view: 'messages', label: 'Messages' },
                 ].map((action) => (
                   <Link asChild key={action.view}>
                     <RouterLink to={`${item.href}?view=${action.view}`}>
