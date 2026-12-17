@@ -178,6 +178,40 @@ export function authorizeMeetingLaunch(
   );
 }
 
+/** Pending canonical native-media authorization command. */
+export interface NativeMeetingJoinRow {
+  owner_organization_id: string;
+  room_instance_id: string;
+  actor_person_id: string;
+  connection_id: string;
+  provider_connection_id: string;
+  participation: 'viewer' | 'participant' | 'presenter';
+  provider_room_name: string;
+  provider_identity: string;
+}
+
+export function authorizeNativeMeetingJoin(
+  sql: Sql,
+  command: ResourceCommand,
+  occurrenceId: string,
+  operationId: string,
+  siteId: string | null,
+  requestId: string,
+) {
+  return sql.query<NativeMeetingJoinRow>(
+    'SELECT * FROM becomuna_auth.authorize_native_class_session_media_join($1,$2,$3,$4,$5,$6,$7)',
+    [
+      command.sessionId,
+      command.digest,
+      occurrenceId,
+      command.organizationId,
+      operationId,
+      siteId,
+      requestId,
+    ],
+  );
+}
+
 interface ResourceGrantRow {
   grant_id: string;
   resource_id: string;

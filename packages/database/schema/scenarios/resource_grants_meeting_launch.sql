@@ -252,5 +252,7 @@ BEGIN
     RAISE EXCEPTION 'persisted resource, meeting, association or replay evidence mismatch';
   END IF;
 END $$;
+-- Unallocated native media rehearsal executes only after installed assertions.
+\ir ../candidates/native-meeting-join-scenario.sql
 ROLLBACK;
 SELECT 'Resource grant lifecycle and Class Session launch scenarios passed' AS evidence;
