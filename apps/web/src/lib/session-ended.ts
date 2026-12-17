@@ -67,11 +67,7 @@ export function installSessionEndMonitor(monitor: SessionEndMonitor) {
   };
 }
 
-/** Fetch used by bearer-authenticated SDK clients. */
-export const observedFetch: typeof globalThis.fetch = (input, init) => {
-  const request = new Request(input, init);
-  return globalThis.fetch(request).then((response) => {
-    active?.observe(request, response);
-    return response;
-  });
-};
+/** Response observer for bearer-authenticated SDK clients. */
+export function observeSessionResponse(request: Request, response: Response) {
+  active?.observe(request, response);
+}

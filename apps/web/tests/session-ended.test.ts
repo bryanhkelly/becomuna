@@ -85,10 +85,10 @@ void test('signing in again during confirmation does not end the new session', a
   assert.deepEqual(ended, []);
 });
 
-void test('SDK requests through the observed fetch report a server-ended session', async () => {
+void test('SDK requests observed through onResponse report a server-ended session', async () => {
   const { createServer } = await import('node:http');
   const { createBecomunaClient } = await import('@becomuna/sdk');
-  const { installSessionEndMonitor, observedFetch } =
+  const { installSessionEndMonitor, observeSessionResponse } =
     await import('../src/lib/session-ended.js');
   const seen: string[] = [];
   const server = createServer((incoming, outgoing) => {
@@ -122,7 +122,7 @@ void test('SDK requests through the observed fetch report a server-ended session
     const client = createBecomunaClient({
       baseUrl,
       accessToken: () => credential,
-      fetch: observedFetch,
+      onResponse: observeSessionResponse,
     });
     const result = await client.GET('/api/v1/auth/contexts');
     assert.equal(result.response.status, 401);

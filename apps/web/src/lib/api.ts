@@ -2,7 +2,7 @@ import { createBecomunaClient } from '@becomuna/sdk';
 import { ApiRequestError } from './api-error.js';
 export { ApiRequestError } from './api-error.js';
 import { webConfiguration } from './config.js';
-import { observedFetch } from './session-ended.js';
+import { observeSessionResponse } from './session-ended.js';
 
 export interface ApiContextValue {
   baseUrl: string;
@@ -32,7 +32,7 @@ export function createApi(context: ApiContextValue) {
     baseUrl,
     accessToken: () => context.accessToken || undefined,
     // Lets the session provider notice a session that ended on the server.
-    fetch: observedFetch,
+    onResponse: observeSessionResponse,
   });
   scopedClients.set(context, { baseUrl, client });
   return client;
