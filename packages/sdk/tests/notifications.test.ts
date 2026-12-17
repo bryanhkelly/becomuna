@@ -186,6 +186,38 @@ void test('the candidate grade producer writes the registered grade events', () 
   assert.doesNotMatch(body, /'(points|level|feedback|title)',/);
 });
 
+void test('guardian gradebook access keeps the 0011 read and adds guardian authority', () => {
+  const candidate = readFileSync(
+    new URL('guardian-gradebook-access.sql', candidates),
+    'utf8',
+  );
+  const original = readFileSync(
+    new URL('0011-ws04-learning.sql', forward),
+    'utf8',
+  );
+  const read = (source: string) => {
+    const start = source.indexOf(
+      'FUNCTION becomuna_auth.authorized_class_gradebook(',
+    );
+    return source
+      .slice(start, source.indexOf('$$;', start))
+      .replace(/\s+/g, ' ');
+  };
+  const before = read(original);
+  const after = read(candidate);
+  assert.equal(
+    after,
+    before.replace(
+      "'read_gradebook'))",
+      "'read_gradebook') OR becomuna_auth.can_guardian_read_gradebook(ce.person_id,ce.operation_id))",
+    ),
+  );
+  assert.match(
+    candidate,
+    /notification_guardians\(p_subject,p_operation,'gradebook'\)/,
+  );
+});
+
 void test('grade payloads classify with feedback-aware titles', () => {
   const id = '550e8400-e29b-41d4-a716-446655440000';
   const payload = {

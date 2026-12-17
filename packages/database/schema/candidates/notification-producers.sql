@@ -124,6 +124,8 @@ FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_enrollment_change();
 -- a current role assignment holding the permission and by current guardian
 -- authority whose scope includes gradebook, with both grant and role in scope
 -- for the class. Staff grants on other bases are not family recipients.
+-- Kept alongside notification_guardians for guardians whose read access
+-- comes from such a grant rather than from a guardian role in the operation.
 CREATE FUNCTION becomuna_auth.notification_gradebook_guardians(
   p_subject uuid, p_operation uuid, p_deployment uuid, p_class uuid
 ) RETURNS SETOF uuid
@@ -148,13 +150,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
 $$;
 
 -- A released grade notifies the learner and the guardians who can read that
--- class's grades (notification_gradebook_guardians). Release is the moment
--- the learner and family reads first show the revision, so drafts and
--- unreleased finalized revisions notify nobody. A release that supersedes an
--- earlier released revision is a correction, and archives the recipient's
--- still-open notifications about that evaluation. A feedback-only revision is
--- announced as feedback. Payloads carry identifiers only: no points, level,
--- item title or feedback text.
+-- class's grades: those with gradebook guardian authority and a guardian
+-- role (notification_guardians, the rule guardian-gradebook-access.sql adds
+-- to authorized_class_gradebook), and those with an existing guardian-basis
+-- grant (notification_gradebook_guardians). Release is the moment the learner
+-- and family reads first show the revision, so drafts and unreleased
+-- finalized revisions notify nobody. A release that supersedes an earlier
+-- released revision is a correction, and archives the recipient's still-open
+-- notifications about that evaluation. A feedback-only revision is announced
+-- as feedback. Payloads carry identifiers only: no points, level, item title
+-- or feedback text.
 CREATE FUNCTION becomuna_auth.notify_grade_release()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $$
@@ -187,6 +192,8 @@ BEGIN
   END;
   FOR v_recipient IN
     SELECT v_learner
+    UNION
+    SELECT becomuna_auth.notification_guardians(v_learner,v_operation,'gradebook')
     UNION
     SELECT becomuna_auth.notification_gradebook_guardians(
       v_learner,v_operation,v_deployment,NEW.class_id)

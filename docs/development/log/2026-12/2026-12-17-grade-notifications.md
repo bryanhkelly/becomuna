@@ -1,4 +1,4 @@
-# Candidate grade release notifications
+# Candidate grade release notifications and guardian grade access
 
 ## Meaningful changes
 
@@ -12,17 +12,22 @@ WS-COMMUNICATIONS milestone 4, on `claude/friendly-galileo-xkw9wn` (PR [#245](ht
 - `packages/sdk/src/notifications.ts`: a `grade` type (`academic`, source `grade`) with titles "Grade released", "Grade and feedback released", "New feedback" and "Grade updated".
 - `apps/web/src/lib/notification-presentation.ts`: a learner grade notice opens `/learning/grades`, a family notice opens `/family/classes/{classId}/grades`, with a body and action label for each event.
 
+- Owner decision, same day: `gradebook` guardian authority is enough for a guardian to read grades.
+  - Before this, the family grade read (`authorized_class_gradebook`) required a `read_gradebook` individual access grant with basis `guardian_authority`. Migration `0035` validates such grants, but no command or API route creates them, so guardians could not read grades.
+  - `packages/database/schema/candidates/guardian-gradebook-access.sql` adds `can_guardian_read_gradebook(subject, operation)`. It is true when the actor has current guardian authority over the learner including `gradebook`, and a current guardian role in scope for the operation. This is the rule the report card and credential family reads use. `authorized_class_gradebook` is replaced with only that branch added to its access check. The shared `effective_grant` rule, staff access and existing grants are unchanged.
+  - The grade trigger's recipients are now `notification_guardians(learner, operation, 'gradebook')`, plus the grant-based `notification_gradebook_guardians`, so they match the widened read.
+  - The family page already links each class to `/family/classes/{classId}/grades`, so no web or API change was needed.
+
 ## Verification
 
-- SDK notification tests: 7 pass. They now check that the trigger's events are exactly the registered ones and that the payload carries no grade content.
+- SDK notification tests: 8 pass. A new test checks that the replacement gradebook read equals the `0011` definition apart from the added guardian branch. They now check that the trigger's events are exactly the registered ones and that the payload carries no grade content.
 - SDK build, `sdk:check`, web typecheck, ESLint and Prettier pass.
 - The SQL has not been executed. No PostgreSQL server is available in this session.
 
 ## Remaining work
 
-- Product gap found while matching recipients: the family grade read requires a `read_gradebook` individual access grant with basis `guardian_authority`. Migration `0035` validates such grants, but no command or API route creates them. Until one does, guardians receive no grade notifications and cannot open family grades, even with `gradebook` guardian authority. Whether guardian authority with `gradebook` should be enough on its own is a product decision for the owner of the learning access model.
 - Revisions a correction voids, and grade releases to learners whose enrollment has ended, use the same rule as the reads and have no special handling.
-- Execute on a disposable PostgreSQL 18 database with the other candidates before registering 0098. Cases to cover: first release, correction archive, feedback only, replay, and a guardian without a grant.
+- Execute on a disposable PostgreSQL 18 database with the other candidates before registering 0098. Cases to cover: first release, correction archive, feedback only and replay; a guardian with `gradebook` authority reads and is notified; a guardian without it, a revoked authority, or a guardian role outside the operation is denied and not notified.
 
 ## References
 
