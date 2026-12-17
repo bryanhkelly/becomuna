@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { QueryResultRow } from 'pg';
 import type { Database, Sql } from './database.js';
 import { ApiError, sessionEndState, sessionStateHeader } from './errors.js';
+import { recordSessionActivity } from './session-activity.js';
 import { uuidPattern } from './http.js';
 import { digestCredential } from './identity.js';
 
@@ -443,30 +444,37 @@ async function withPrincipal<T>(
 ): Promise<T> {
   const digest = digestCredential(credential);
   const selected = activeSelection(organizationId);
-  return database.run(
-    { readOnly, ...(isolation ? { isolation } : {}) },
-    async (sql) => {
-      const session = await resolvePrincipal(sql, digest);
-      await sql.query(
-        `SELECT set_config('becomuna.actor_person_id', $1, true)`,
-        [session.actorPersonId],
-      );
-      const workspaces = await listActorWorkspaces(sql);
-      const projected = projectWorkspace(workspaces.rows, selected);
-      await sql.query(
-        `SELECT
+  let resolved: { sessionId: string; digest: string } | undefined;
+  try {
+    return await database.run(
+      { readOnly, ...(isolation ? { isolation } : {}) },
+      async (sql) => {
+        const session = await resolvePrincipal(sql, digest);
+        resolved = { sessionId: session.sessionId, digest };
+        await sql.query(
+          `SELECT set_config('becomuna.actor_person_id', $1, true)`,
+          [session.actorPersonId],
+        );
+        const workspaces = await listActorWorkspaces(sql);
+        const projected = projectWorkspace(workspaces.rows, selected);
+        await sql.query(
+          `SELECT
          set_config('becomuna.workspace_organization_id', $1, true),
          set_config('becomuna.workspace_operation_ids', $2, true),
          set_config('becomuna.workspace_organization_wide', $3, true)`,
-        [
-          projected.workspace.organizationId ?? '',
-          projected.workspace.operationIds.join(','),
-          String(projected.workspace.organizationWide),
-        ],
-      );
-      return work(sql, { ...session, ...projected });
-    },
-  );
+          [
+            projected.workspace.organizationId ?? '',
+            projected.workspace.operationIds.join(','),
+            String(projected.workspace.organizationWide),
+          ],
+        );
+        return work(sql, { ...session, ...projected });
+      },
+    );
+  } finally {
+    // Authenticated use, including a denied command, is session activity.
+    if (resolved) await recordSessionActivity(database, resolved);
+  }
 }
 
 /** Session-scoped SQL with RLS runtime applied; no attribution or workspace guards. */
