@@ -1299,8 +1299,36 @@ export function createInstructionService(database: Database) {
               presenceId: row.presence_id,
               arrivedAt: instant(row.arrived_at),
               onSite: row.on_site,
+              departure: row.departure,
             })),
             nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    presenceReleaseCollectors(credential: string, presenceId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'presence',
+            presenceId,
+          );
+          const rows = await repository.presenceReleaseCollectors(
+            sql,
+            presenceId,
+          );
+          return {
+            items: rows.rows.map((row) => ({
+              authorizationId: row.authorization_id,
+              collectorId: row.collector_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+            })),
           };
         },
       );

@@ -152,6 +152,7 @@ export interface SupervisionBlockRosterRow extends QueryResultRow {
   presence_id: string | null;
   arrived_at: Date | null;
   on_site: boolean;
+  departure: 'self' | 'release_required';
 }
 
 export function supervisionBlockRoster(
@@ -161,9 +162,26 @@ export function supervisionBlockRoster(
   after: string | null,
 ) {
   return sql.query<SupervisionBlockRosterRow>(
-    `SELECT enrollment_id,person_id,given_name,family_name,presence_id,arrived_at,on_site
+    `SELECT enrollment_id,person_id,given_name,family_name,presence_id,arrived_at,on_site,
+            departure
      FROM becomuna_auth.instruction_supervision_block_roster($1,$2,$3)`,
     [blockId, limit, after],
+  );
+}
+
+export interface ReleaseCollectorRow extends QueryResultRow {
+  authorization_id: string;
+  collector_id: string;
+  given_name: string;
+  family_name: string;
+}
+
+/** Verified collectors for an open presence that requires release (0116). */
+export function presenceReleaseCollectors(sql: Sql, presenceId: string) {
+  return sql.query<ReleaseCollectorRow>(
+    `SELECT authorization_id,collector_id,given_name,family_name
+     FROM becomuna_auth.instruction_presence_release_collectors($1)`,
+    [presenceId],
   );
 }
 

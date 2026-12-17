@@ -388,6 +388,7 @@ const supervisionBlockRosterCollection = {
           'givenName',
           'familyName',
           'onSite',
+          'departure',
         ],
         properties: {
           enrollmentId: uuidSchema,
@@ -397,6 +398,9 @@ const supervisionBlockRosterCollection = {
           presenceId: { ...uuidSchema, nullable: true },
           arrivedAt: { type: 'string', format: 'date-time', nullable: true },
           onSite: { type: 'boolean' },
+          // A verified adult leaves on their own; anyone else is released to
+          // a verified collector through authorizeLearnerCheckout.
+          departure: { type: 'string', enum: ['self', 'release_required'] },
         },
       },
     },
@@ -2136,6 +2140,63 @@ export function registerInstructionDeliveryRoutes(
       return service.disconnectDevice(
         bearerCredential(request.headers.authorization),
         connectionId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/room-presence/:presenceId/release-collectors',
+    {
+      schema: {
+        operationId: 'listLearnerReleaseCollectors',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['presenceId'],
+          properties: { presenceId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                maxItems: 50,
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'authorizationId',
+                    'collectorId',
+                    'givenName',
+                    'familyName',
+                  ],
+                  properties: {
+                    authorizationId: uuidSchema,
+                    collectorId: uuidSchema,
+                    givenName: { type: 'string' },
+                    familyName: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { presenceId } = request.params as { presenceId: string };
+      return service.presenceReleaseCollectors(
+        bearerCredential(request.headers.authorization),
+        presenceId,
       );
     },
   );

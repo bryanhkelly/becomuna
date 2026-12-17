@@ -47,12 +47,24 @@ DO $$ BEGIN BEGIN PERFORM becomuna_auth.record_room_presence('00000000-0000-4000
 SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001300',false);
 SELECT becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001831','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000001848',false);
 SELECT becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001831','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000001848',false);
-SELECT becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001831','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000001848',true);
-SELECT becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001831','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000001848',true);
+-- Learner 000b has no recorded birth date, so direct check-out is refused
+-- (0116) and the learner leaves through release to a verified collector.
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001831','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000001848',true); RAISE EXCEPTION 'unknown-age learner checked out without release'; EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE '%requires release%' THEN RAISE; END IF; END; END $$;
 RESET ROLE;
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES ('00000000-0000-4000-8000-00000000184c','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000000b','{"kind":"care","instruction":true}','00000000-0000-4000-8000-00000000000c',now()-interval '1 day');
+INSERT INTO pickup_authorizations(id,dependent_id,collector_id,guardian_authority_id,valid_from) VALUES ('00000000-0000-4000-8000-00000000184a','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000184c',now()-interval '1 day');
+SET ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001300',false);
+SELECT becomuna_auth.instruction_checkout_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001848','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000184a','00000000-0000-4000-8000-00000000184b');
+SELECT becomuna_auth.instruction_checkout_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001848','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000184a','00000000-0000-4000-8000-00000000184b');
+RESET ROLE;
+-- The release pins this authorization; retire it so later scenarios start
+-- without a standing collector for learner 000b.
+UPDATE pickup_authorizations SET revoked_at=now() WHERE id='00000000-0000-4000-8000-00000000184a';
 COMMIT;
 DO $$ BEGIN
  IF (SELECT count(*) FROM conference_bookings WHERE id IN ('00000000-0000-4000-8000-000000001841','00000000-0000-4000-8000-000000001843') AND state='cancelled')<>2 THEN RAISE EXCEPTION 'conference journey persistence failed'; END IF;
  IF NOT EXISTS(SELECT 1 FROM class_enrollments new JOIN class_enrollments old ON old.id=new.previous_id WHERE new.id='00000000-0000-4000-8000-000000001846' AND new.state='active' AND old.state='transferred' AND new.person_id=old.person_id AND old.ends_at=new.starts_at) THEN RAISE EXCEPTION 'transfer provenance failed'; END IF;
  IF NOT EXISTS(SELECT 1 FROM physical_presence WHERE id='00000000-0000-4000-8000-000000001848' AND person_id='00000000-0000-4000-8000-00000000000b' AND recorded_by='00000000-0000-4000-8000-000000001300' AND departed_at>=arrived_at) THEN RAISE EXCEPTION 'room presence persistence failed'; END IF;
+ IF (SELECT count(*) FROM pickup_events WHERE presence_id='00000000-0000-4000-8000-000000001848' AND collector_id='00000000-0000-4000-8000-00000000000e' AND decision='released')<>1 THEN RAISE EXCEPTION 'room release persistence failed'; END IF;
 END $$;

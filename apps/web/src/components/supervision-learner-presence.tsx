@@ -1,4 +1,5 @@
 import {
+  LearnerReleasePanel,
   Notice,
   RoomSupervisionRoster,
   Stack,
@@ -7,7 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { iterateCollection } from '@becomuna/sdk';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { requestId, unwrap } from '../lib/api.js';
 import { MutationNotice } from './mutation-notice.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -23,6 +24,7 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
   const mutation = useSdkMutation<string>();
   const busy = useRef(false);
   const pendingArrivals = useRef(new Map<string, string>());
+  const [releasing, setReleasing] = useState<RosterItem | null>(null);
 
   const roster = useSdkQuery(
     `${scopeKey}:supervision-block-roster:${blockId}`,
@@ -84,6 +86,9 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
       id: item.enrollmentId,
       name: `${item.givenName} ${item.familyName}`,
       status: item.onSite ? 'here' : item.presenceId ? 'departed' : 'expected',
+      // The API resolves departure from the canonical adult rule; learners
+      // who require release are routed to the release panel, not check-out.
+      departure: item.departure === 'self' ? 'self' : 'release-required',
       ...(item.onSite && item.arrivedAt
         ? { sinceLabel: dateTime(item.arrivedAt) }
         : {}),
@@ -101,10 +106,11 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
   return (
     <Stack gap="standard">
       <Notice tone="info">
-        Learner room presence is separate from staff duty check-in, session
-        attendance, and authorized pickup. The roster lists active Class
-        enrollees on the same room reservation who may receive room check-in,
-        including before the facilitated run opens.
+        Learner room presence is separate from staff duty check-in and session
+        attendance. The roster lists active Class enrollees on the same room
+        reservation who may receive room check-in, including before the
+        facilitated run opens. Adults may leave on their own; every other
+        learner leaves only when released to a verified authorized adult.
       </Notice>
       {roster.data && !roster.data.complete ? (
         <Notice tone="attention">
@@ -132,11 +138,124 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
           const item = byId.get(learner.id);
           if (item) void recordPresence(item, true);
         }}
+        onRelease={(learner) => {
+          const item = byId.get(learner.id);
+          if (item?.presenceId) {
+            mutation.reset();
+            setReleasing(item);
+          }
+        }}
       />
+      {releasing?.presenceId ? (
+        <LearnerRelease
+          key={releasing.presenceId}
+          learner={releasing}
+          presenceId={releasing.presenceId}
+          onDone={() => {
+            setReleasing(null);
+            void roster.refetch();
+          }}
+          onCancel={() => setReleasing(null)}
+        />
+      ) : null}
       <MutationNotice
         error={mutation.error}
         refreshError={mutation.refreshError}
       />
     </Stack>
+  );
+}
+
+/**
+ * Release of one learner to a collector the canonical read verifies. The
+ * collector list is owner data; an empty list blocks release.
+ */
+function LearnerRelease({
+  learner,
+  presenceId,
+  onDone,
+  onCancel,
+}: {
+  learner: RosterItem;
+  presenceId: string;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const release = useSdkMutation<string>();
+  const [authorizationId, setAuthorizationId] = useState('');
+  const [verified, setVerified] = useState(false);
+  // One event id per release attempt, so a retried confirmation replays.
+  const eventId = useRef(requestId());
+  const collectors = useSdkQuery(
+    `${scopeKey}:room-presence-release-collectors:${presenceId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/room-presence/{presenceId}/release-collectors',
+          { headers, signal, params: { path: { presenceId } } },
+        ),
+      ),
+  );
+  const items = collectors.data?.items ?? [];
+  const chosen = items.find((item) => item.authorizationId === authorizationId);
+  const name = `${learner.givenName} ${learner.familyName}`;
+
+  async function confirm() {
+    if (!chosen || !verified || release.pending) return;
+    await release.execute(
+      async () => {
+        unwrap(
+          await client.POST(
+            '/api/v1/room-presence/{presenceId}/authorized-checkout',
+            {
+              headers,
+              params: { path: { presenceId } },
+              body: {
+                collectorId: chosen.collectorId,
+                authorizationId: chosen.authorizationId,
+                eventId: eventId.current,
+              },
+            },
+          ),
+        );
+        return `${name} was released to ${chosen.givenName} ${chosen.familyName}.`;
+      },
+      { onAccepted: onDone },
+    );
+  }
+
+  const error =
+    release.error instanceof Error
+      ? release.error.message
+      : collectors.error instanceof Error
+        ? collectors.error.message
+        : undefined;
+
+  return (
+    <LearnerReleasePanel
+      learnerName={name}
+      adults={items.map((item) => ({
+        id: item.authorizationId,
+        name: `${item.givenName} ${item.familyName}`,
+      }))}
+      adultId={authorizationId}
+      onAdultChange={(id) => {
+        setAuthorizationId(id);
+        setVerified(false);
+      }}
+      verified={verified}
+      onVerifiedChange={setVerified}
+      command={
+        release.pending || collectors.loading
+          ? { kind: 'pending' }
+          : release.result
+            ? { kind: 'accepted', detail: release.result }
+            : { kind: 'idle' }
+      }
+      onConfirm={() => void confirm()}
+      onCancel={onCancel}
+      {...(error ? { error } : {})}
+    />
   );
 }

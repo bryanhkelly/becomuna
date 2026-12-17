@@ -1,4 +1,4 @@
--- 0097: adults may leave voluntarily; an adult's open room presence never
+-- 0103 and 0116: adults may leave voluntarily; an adult's open room presence never
 -- prevents instructional closure. Minors, unknown birth dates and an
 -- unresolvable session time zone still block closure until staff record
 -- departure. Runs after delivery_lifecycle.sql (adopted curriculum, class
@@ -64,14 +64,18 @@ DO $$ BEGIN BEGIN PERFORM becomuna_auth.finish_instructional_session('00000000-0
 RESET ROLE;
 ROLLBACK TO SAVEPOINT unresolved_zone;
 
--- Mixed room: the minor leaves through ordinary staff departure, the adult
--- never checks out, and the run closes.
+-- Mixed room: the minor cannot be checked out directly (0116) and leaves
+-- through release to a verified collector; the adult never checks out, and
+-- the run closes.
 SAVEPOINT mixed_room;
 UPDATE person_operation_profiles SET birth_date=(SELECT birth FROM adult_departure_case WHERE name='minor_until_tomorrow')
 WHERE person_id='00000000-0000-4000-8000-00000000000b' AND operation_id='00000000-0000-4000-8000-000000000004';
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES ('00000000-0000-4000-8000-000000002b40','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000000b','{"kind":"care","instruction":true}','00000000-0000-4000-8000-00000000000c',now()-interval '1 day');
+INSERT INTO pickup_authorizations(id,dependent_id,collector_id,guardian_authority_id,valid_from) VALUES ('00000000-0000-4000-8000-000000002b41','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-000000002b40',now()-interval '1 day');
 SET ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001300',false);
-SELECT becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000002b16','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000002b26',true);
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000002b16','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000002b26',true); RAISE EXCEPTION 'minor was checked out without release'; EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE '%requires release%' THEN RAISE; END IF; END; END $$;
+SELECT becomuna_auth.instruction_checkout_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000002b26','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-000000002b41','00000000-0000-4000-8000-000000002b42');
 SELECT becomuna_auth.instruction_record_supervision_duty('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000002b17','00000000-0000-4000-8000-000000002b32','00000000-0000-4000-8000-000000002b33','check_out');
 SELECT becomuna_auth.finish_instructional_session('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000002b20','00000000-0000-4000-8000-000000002b21','00000000-0000-4000-8000-000000002b22');
 SELECT becomuna_auth.finish_instructional_session('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000002b20','00000000-0000-4000-8000-000000002b21','00000000-0000-4000-8000-000000002b22');
@@ -85,11 +89,75 @@ DO $$ BEGIN
  THEN RAISE EXCEPTION 'mixed room closure evidence incomplete'; END IF;
  IF (SELECT count(*) FROM session_control_events WHERE run_id='00000000-0000-4000-8000-000000002b20' AND command='end')<>1
  THEN RAISE EXCEPTION 'closure replay was not idempotent'; END IF;
- IF EXISTS(SELECT 1 FROM pickup_events pe JOIN physical_presence pp ON pp.id=pe.presence_id
-  WHERE pp.block_id='00000000-0000-4000-8000-000000002b16')
+ IF EXISTS(SELECT 1 FROM pickup_events pe WHERE pe.presence_id='00000000-0000-4000-8000-000000002b27')
  THEN RAISE EXCEPTION 'adult departure required a pickup release'; END IF;
+ IF (SELECT count(*) FROM pickup_events pe WHERE pe.presence_id='00000000-0000-4000-8000-000000002b26' AND pe.decision='released')<>1
+ THEN RAISE EXCEPTION 'minor release was not recorded'; END IF;
 END $$;
 ROLLBACK TO SAVEPOINT mixed_room;
+
+-- 0116 safe pickup reads: the roster states each learner's departure rule,
+-- and supervising staff read only currently verified collectors for a
+-- learner who requires release. A custody hold, an adult, a revoked
+-- authorization or an actor outside the block's staff yields none.
+SAVEPOINT safe_pickup_reads;
+UPDATE person_operation_profiles SET birth_date=(SELECT birth FROM adult_departure_case WHERE name='minor_until_tomorrow')
+WHERE person_id='00000000-0000-4000-8000-00000000000b' AND operation_id='00000000-0000-4000-8000-000000000004';
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES ('00000000-0000-4000-8000-000000002b50','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000000b','{"kind":"care","instruction":true}','00000000-0000-4000-8000-00000000000c',now()-interval '1 day');
+INSERT INTO pickup_authorizations(id,dependent_id,collector_id,guardian_authority_id,valid_from,revoked_at) VALUES
+ ('00000000-0000-4000-8000-000000002b51','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-000000002b50',now()-interval '1 day',NULL),
+ ('00000000-0000-4000-8000-000000002b52','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-00000000000c','00000000-0000-4000-8000-000000002b50',now()-interval '1 day',now()-interval '1 hour');
+SET ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001300',false);
+DO $$ BEGIN
+ IF (SELECT departure FROM becomuna_auth.instruction_supervision_block_roster('00000000-0000-4000-8000-000000002b16',100,NULL)
+     WHERE person_id='00000000-0000-4000-8000-00000000000b') IS DISTINCT FROM 'release_required'
+ THEN RAISE EXCEPTION 'minor roster row does not require release'; END IF;
+ IF (SELECT string_agg(authorization_id::text||'/'||collector_id::text,',')
+     FROM becomuna_auth.instruction_presence_release_collectors('00000000-0000-4000-8000-000000002b26'))
+    IS DISTINCT FROM '00000000-0000-4000-8000-000000002b51/00000000-0000-4000-8000-00000000000e'
+ THEN RAISE EXCEPTION 'release collectors are not exactly the verified collector'; END IF;
+ IF EXISTS(SELECT 1 FROM becomuna_auth.instruction_presence_release_collectors('00000000-0000-4000-8000-000000002b27'))
+ THEN RAISE EXCEPTION 'an adult presence listed release collectors'; END IF;
+END $$;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',false);
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM becomuna_auth.instruction_presence_release_collectors('00000000-0000-4000-8000-000000002b26'))
+ THEN RAISE EXCEPTION 'an actor outside the block staff read release collectors'; END IF;
+ IF EXISTS(SELECT 1 FROM becomuna_auth.instruction_supervision_block_roster('00000000-0000-4000-8000-000000002b16',100,NULL))
+ THEN RAISE EXCEPTION 'an actor outside the block staff read the roster'; END IF;
+END $$;
+RESET ROLE;
+-- On the eighteenth birthday (session local date) the same learner leaves on
+-- their own and has no release collectors.
+UPDATE person_operation_profiles SET birth_date=(SELECT birth FROM adult_departure_case WHERE name='eighteenth_birthday')
+WHERE person_id='00000000-0000-4000-8000-00000000000b' AND operation_id='00000000-0000-4000-8000-000000000004';
+SET ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001300',false);
+DO $$ BEGIN
+ IF (SELECT departure FROM becomuna_auth.instruction_supervision_block_roster('00000000-0000-4000-8000-000000002b16',100,NULL)
+     WHERE person_id='00000000-0000-4000-8000-00000000000b') IS DISTINCT FROM 'self'
+ THEN RAISE EXCEPTION 'adult roster row is not self departure'; END IF;
+ IF EXISTS(SELECT 1 FROM becomuna_auth.instruction_presence_release_collectors('00000000-0000-4000-8000-000000002b26'))
+ THEN RAISE EXCEPTION 'an adult listed release collectors'; END IF;
+END $$;
+RESET ROLE;
+UPDATE person_operation_profiles SET birth_date=(SELECT birth FROM adult_departure_case WHERE name='minor_until_tomorrow')
+WHERE person_id='00000000-0000-4000-8000-00000000000b' AND operation_id='00000000-0000-4000-8000-000000000004';
+INSERT INTO custody_holds(id,dependent_id,recorded_by,reason,valid_from) VALUES ('00000000-0000-4000-8000-000000002b53','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-00000000000c','Court order',now()-interval '1 hour');
+SET ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001300',false);
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM becomuna_auth.instruction_presence_release_collectors('00000000-0000-4000-8000-000000002b26'))
+ THEN RAISE EXCEPTION 'a custody hold still listed release collectors'; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+ IF has_function_privilege('becomuna_app','becomuna_auth.instruction_learner_is_adult(uuid,uuid,timestamptz)','EXECUTE')
+  OR has_function_privilege('public','becomuna_auth.instruction_presence_release_collectors(uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'safe pickup function privileges are too broad'; END IF;
+END $$;
+ROLLBACK TO SAVEPOINT safe_pickup_reads;
 
 -- Learner 000b turns eighteen today (session local date): both adults stay
 -- in the room and the run still closes.

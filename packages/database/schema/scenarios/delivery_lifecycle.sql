@@ -60,12 +60,22 @@ SELECT becomuna_auth.accept_room_handoff('00000000-0000-4000-8000-000000001900',
 SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001300',false);
 DO $$ BEGIN BEGIN PERFORM becomuna_auth.finish_instructional_session('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000001a20','00000000-0000-4000-8000-000000001a21','00000000-0000-4000-8000-000000001a22'); RAISE EXCEPTION 'released primary closed delivery'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
 SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',false);
-SELECT becomuna_auth.record_room_presence('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001a16','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000001a26',true);
+-- Learner 000b has no recorded birth date: direct check-out is refused
+-- (0116), and the learner is released to a verified collector.
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.record_room_presence('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001a16','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000001a26',true); RAISE EXCEPTION 'unknown-age learner checked out without release'; EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE '%requires release%' THEN RAISE; END IF; END; END $$;
+RESET ROLE;
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES ('00000000-0000-4000-8000-000000001a40','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000000b','{"kind":"care","instruction":true}','00000000-0000-4000-8000-00000000000c',now()-interval '1 day');
+INSERT INTO pickup_authorizations(id,dependent_id,collector_id,guardian_authority_id,valid_from) VALUES ('00000000-0000-4000-8000-000000001a41','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-000000001a40',now()-interval '1 day');
+SET ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',false);
+SELECT becomuna_auth.instruction_checkout_presence('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001a26','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-000000001a41','00000000-0000-4000-8000-000000001a42');
 SELECT becomuna_auth.instruction_record_supervision_duty('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001a23','00000000-0000-4000-8000-000000001a32','00000000-0000-4000-8000-000000001a33','check_out');
 SELECT becomuna_auth.finish_instructional_session('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001a20','00000000-0000-4000-8000-000000001a21','00000000-0000-4000-8000-000000001a22');
 SELECT becomuna_auth.finish_instructional_session('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001a20','00000000-0000-4000-8000-000000001a21','00000000-0000-4000-8000-000000001a22');
 RESET ROLE;
 UPDATE site_device_registrations SET state='active' WHERE id='00000000-0000-4000-8000-000000001201';
+-- Retire the collector so later scenarios start without one for 000b.
+UPDATE pickup_authorizations SET revoked_at=now() WHERE id='00000000-0000-4000-8000-000000001a41';
 COMMIT;
 DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM class_sessions s JOIN session_delivery_runs r ON r.session_id=s.id

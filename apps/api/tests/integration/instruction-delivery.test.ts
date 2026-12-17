@@ -1497,6 +1497,42 @@ void test(
         ).trim(),
         '1|0',
       );
+      // The room's current supervising staff read exactly the currently
+      // verified collectors: the revoked authorization is gone, a custody
+      // hold hides every collector, and an outsider reads nothing.
+      const pickupPresenceId = 'f3000000-0000-4000-8000-000000000011';
+      const readCollectors = () =>
+        client.GET('/api/v1/room-presence/{presenceId}/release-collectors', {
+          params: { path: { presenceId: pickupPresenceId } },
+        });
+      const collectors = await readCollectors();
+      assert.equal(
+        collectors.response.status,
+        200,
+        JSON.stringify(collectors.error),
+      );
+      assert.deepEqual(
+        collectors.data?.items.map((item) => [
+          item.authorizationId,
+          item.collectorId,
+        ]),
+        [[IDS.pickupAuthorization, IDS.collector]],
+      );
+      const holdId = 'f2000000-0000-4000-8000-000000000093';
+      psql(
+        DATABASE,
+        `INSERT INTO custody_holds(id,dependent_id,recorded_by,reason,valid_from)
+         SELECT '${holdId}',person_id,'${IDS.teacher}','Court order',now()-interval '1 minute'
+         FROM physical_presence WHERE id='${pickupPresenceId}'`,
+      );
+      const heldCollectors = await readCollectors();
+      assert.equal(heldCollectors.response.status, 200);
+      assert.deepEqual(heldCollectors.data?.items, []);
+      psql(DATABASE, `DELETE FROM custody_holds WHERE id='${holdId}'`);
+      await signIn('outsider');
+      const outsiderCollectors = await readCollectors();
+      assert.equal(outsiderCollectors.response.status, 404);
+      await signIn('staff-a', true);
       assert.equal(
         (
           await client.POST(
@@ -2177,6 +2213,55 @@ void test(
       );
       assert.ok(rosterRow?.onSite);
       assert.equal(rosterRow?.presenceId, presenceId);
+      // With no recorded birth date the learner is not a verified adult: the
+      // roster requires release, and direct check-out is refused.
+      assert.equal(rosterRow?.departure, 'release_required');
+      const refusedCheckOut = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/presence/check-out',
+        {
+          params: { path: { blockId } },
+          body: { enrollmentId: IDS.enrollment, presenceId },
+        },
+      );
+      assert.equal(refusedCheckOut.response.status, 422);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT departed_at IS NULL FROM physical_presence WHERE id='${presenceId}'`,
+        ).trim(),
+        't',
+      );
+      const setBirthDate = (yearsAgo: number, extraDays: number) =>
+        psql(
+          DATABASE,
+          `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
+           SELECT gen_random_uuid(),'${IDS.learner}','${IDS.operation}','Learner',
+             ((now() AT TIME ZONE cal.timezone)::date-interval '${yearsAgo} years'+interval '${extraDays} days')::date
+           FROM calendars cal WHERE cal.id='${IDS.calendar}'
+           ON CONFLICT (person_id,operation_id) DO UPDATE SET birth_date=EXCLUDED.birth_date`,
+        );
+      // A learner who is 18 on the session's local date leaves on their own.
+      setBirthDate(18, 0);
+      const adultRoster = await client.GET(
+        '/api/v1/supervision-blocks/{blockId}/presence/roster',
+        { params: { path: { blockId }, query: { limit: 99 } } },
+      );
+      assert.equal(
+        adultRoster.data?.items.find(
+          (row) => row.enrollmentId === IDS.enrollment,
+        )?.departure,
+        'self',
+      );
+      const adultCollectors = await client.GET(
+        '/api/v1/room-presence/{presenceId}/release-collectors',
+        { params: { path: { presenceId } } },
+      );
+      assert.equal(
+        adultCollectors.response.status,
+        200,
+        JSON.stringify(adultCollectors.error),
+      );
+      assert.deepEqual(adultCollectors.data?.items, []);
       const checkedOut = await client.POST(
         '/api/v1/supervision-blocks/{blockId}/presence/check-out',
         {
@@ -2231,15 +2316,6 @@ void test(
         200,
         JSON.stringify(returned.error),
       );
-      const setBirthDate = (yearsAgo: number, extraDays: number) =>
-        psql(
-          DATABASE,
-          `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
-           SELECT gen_random_uuid(),'${IDS.learner}','${IDS.operation}','Learner',
-             ((now() AT TIME ZONE cal.timezone)::date-interval '${yearsAgo} years'+interval '${extraDays} days')::date
-           FROM calendars cal WHERE cal.id='${IDS.calendar}'
-           ON CONFLICT (person_id,operation_id) DO UPDATE SET birth_date=EXCLUDED.birth_date`,
-        );
       const leaveDuty = (suffix: string) =>
         client.POST(
           '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
