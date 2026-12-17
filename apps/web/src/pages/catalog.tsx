@@ -8,6 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { organizationRecordLink } from '../lib/person-record-links.js';
 import { OperationForm } from '../components/operation-form';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -103,7 +104,11 @@ export function CatalogPage() {
                 {
                   id: 'publisher',
                   title: 'Publisher',
-                  render: (row) => <code>{row.publisherId}</code>,
+                  render: (row) => (
+                    <Link to={organizationRecordLink(row.publisherId).href}>
+                      <code>{row.publisherId}</code>
+                    </Link>
+                  ),
                 },
               ]}
               empty={
