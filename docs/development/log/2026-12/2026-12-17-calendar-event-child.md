@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-`0095-calendar-event-child` gives `class_sessions.event_id` and `interest_events.event_id` the same unique key `study_group_sessions.event_id` already has. The account calendar looked those children up with a scalar subquery, so a second child aborted the whole read. The migration refuses to add the key when a duplicate is already stored. `my_calendar_range` also takes one child id in `id` order, so that lookup cannot raise a cardinality error. The command paths already create one child per event. No API change.
+Implementation `3b6383d504cea6fece8971bc097f9429baa6ff45`. `0095-calendar-event-child` gives `class_sessions.event_id` and `interest_events.event_id` the same unique key `study_group_sessions.event_id` already has. The account calendar looked those children up with a scalar subquery, so a second child aborted the whole read. The migration refuses to add the key when a duplicate is already stored. `my_calendar_range` also takes one child id in `id` order, so that lookup cannot raise a cardinality error. The command paths already create one child per event. No API change.
 
 ## Verification
 
