@@ -26,10 +26,13 @@ type PlanItem = {
 export function ClassroomSessionPlanPanel({
   occurrenceId,
   enabled,
+  canManage,
   onPlanUpdated,
 }: {
   occurrenceId: string;
   enabled: boolean;
+  /** Plan changes require operation catalog authority (`write_catalog`). */
+  canManage: boolean;
   onPlanUpdated?: () => void;
 }) {
   const { client } = useApiContext();
@@ -147,7 +150,7 @@ export function ClassroomSessionPlanPanel({
       title="Session activity plan"
       description="Choose which adopted curriculum activities belong to this scheduled occurrence before rehearsal, video playback, or opening the live run."
       actions={
-        enabled ? (
+        enabled && canManage ? (
           <div className="action-row">
             <Button
               type="button"
@@ -174,6 +177,10 @@ export function ClassroomSessionPlanPanel({
         <Notice tone="info">
           The activity plan can only be edited while this session is scheduled
           and no live run is open.
+        </Notice>
+      ) : !canManage ? (
+        <Notice tone="info">
+          Staff who manage this operation's catalog plan session activities.
         </Notice>
       ) : (
         <>
