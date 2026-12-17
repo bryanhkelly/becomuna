@@ -1,9 +1,11 @@
 import {
-  Button,
+  DirectoryTable,
   EmptyState,
   Notice,
-  QueryState,
+  Stack,
   StatusBadge,
+  Typography,
+  type DirectoryColumn,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { iterateCollection } from '@becomuna/sdk';
@@ -79,74 +81,84 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
     }
   }
 
+  const columns: readonly DirectoryColumn<RosterItem>[] = [
+    {
+      id: 'learner',
+      title: 'Learner',
+      render: (item) => `${item.givenName} ${item.familyName}`,
+    },
+    {
+      id: 'room',
+      title: 'Room',
+      render: (item) => (
+        <StatusBadge>{item.onSite ? 'In room' : 'Not in room'}</StatusBadge>
+      ),
+    },
+    {
+      id: 'arrived',
+      title: 'Checked in',
+      render: (item) => (item.arrivedAt ? dateTime(item.arrivedAt) : '—'),
+    },
+  ];
+
   return (
-    <div className="page-stack">
+    <Stack gap="standard">
       <Notice tone="info">
         Learner room presence is separate from staff duty check-in, session
         attendance, and authorized pickup. The roster lists active Class
         enrollees on the same room reservation who may receive room check-in,
         including before the facilitated run opens.
       </Notice>
-      <QueryState
-        loading={roster.loading ? 'Loading learner room roster.' : undefined}
-        error={roster.error instanceof Error ? roster.error.message : undefined}
+      {roster.data && !roster.data.complete ? (
+        <Notice tone="attention">
+          The roster may be incomplete. Load again before checkout decisions.
+        </Notice>
+      ) : null}
+      <DirectoryTable
+        label="Learner room presence"
+        caption="Active Class enrollees on this room reservation and whether they are in the room."
+        rows={roster.data?.items ?? []}
+        columns={columns}
+        rowKey={(item) => item.enrollmentId}
+        rowLabel={(item) => `${item.givenName} ${item.familyName}`}
+        loading={roster.loading ? 'Loading learner room roster.' : false}
+        {...(roster.error instanceof Error
+          ? { error: roster.error.message }
+          : {})}
         onRetry={() => void roster.refetch()}
-        isEmpty={!roster.loading && !roster.data?.items.length}
         empty={
           <EmptyState
             title="No eligible learners"
             description="Confirm the supervised session shares this room event and learners are actively enrolled with room presence authority."
           />
         }
-      >
-        {roster.data && !roster.data.complete ? (
-          <Notice tone="attention">
-            The roster may be incomplete. Load again before checkout decisions.
-          </Notice>
-        ) : null}
-        <ul className="workspace-list">
-          {roster.data?.items.map((item) => (
-            <li key={item.enrollmentId}>
-              <strong>{`${item.givenName} ${item.familyName}`}</strong>
-              <StatusBadge>
-                {item.onSite ? 'In room' : 'Not in room'}
-              </StatusBadge>
-              {item.arrivedAt ? (
-                <small>Checked in {dateTime(item.arrivedAt)}</small>
-              ) : null}
-              <div className="action-row">
-                {item.onSite ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    loading={mutation.pending}
-                    disabled={mutation.pending}
-                    onClick={() => void recordPresence(item, true)}
-                  >
-                    Check out
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    loading={mutation.pending}
-                    disabled={mutation.pending}
-                    onClick={() => void recordPresence(item, false)}
-                  >
-                    Check in
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </QueryState>
-      {mutation.result ? <small>{mutation.result}</small> : null}
+        rowActionsPresentation="inline"
+        rowActions={[
+          {
+            id: 'check-in',
+            label: 'Check in',
+            allowed: (item) => !item.onSite,
+            disabled: () => mutation.pending,
+            onClick: (item) => void recordPresence(item, false),
+          },
+          {
+            id: 'check-out',
+            label: 'Check out',
+            allowed: (item) => item.onSite,
+            disabled: () => mutation.pending,
+            onClick: (item) => void recordPresence(item, true),
+          },
+        ]}
+      />
+      {mutation.result ? (
+        <Typography as="p" variant="caption" tone="muted">
+          {mutation.result}
+        </Typography>
+      ) : null}
       <MutationNotice
         error={mutation.error}
         refreshError={mutation.refreshError}
       />
-    </div>
+    </Stack>
   );
 }
