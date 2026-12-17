@@ -32,12 +32,21 @@ void test('payment configuration fails closed', () => {
   assert.equal(loadPaymentProvider({}), undefined);
   assert.throws(() => loadPaymentProvider({ PAYMENT_PROVIDER: 'stripe' }));
   assert.throws(() => loadPaymentProvider({ PAYMENT_PROVIDER: 'other' }));
+  assert.throws(() =>
+    loadPaymentProvider({ STRIPE_CONNECTED_ACCOUNT: 'acct_synthetic' }),
+  );
+  for (const connectedAccount of ['', 'acct_', 'wrong', 'acct_bad\r\nHeader']) {
+    assert.throws(() => createStripeProvider({ ...config, connectedAccount }), {
+      message: 'Payment provider configuration is invalid',
+    });
+  }
 });
 
 void test('checkout pins order, amount and stable request key', async () => {
   const provider = createStripeProvider(config, (url, init) => {
     assert.equal(url, 'https://api.stripe.com/v1/checkout/sessions');
     assert.equal(init?.method, 'POST');
+    assert.equal(new Headers(init.headers).get('Stripe-Account'), null);
     assert.ok(init?.body instanceof URLSearchParams);
     assert.equal(init.body.get('client_reference_id'), orderId);
     const amount = init.body.get('line_items[0][price_data][unit_amount]');
@@ -313,4 +322,79 @@ void test('signed retries keep identity, isolate tenants and flag changed eviden
   assert.notEqual(other.replayKey, first.replayKey);
   assert.equal(deliver('pi_wrong'), undefined);
   assert.equal(deliver('re_original', orderId, 'acct_other'), undefined);
+});
+
+void test('connected account is immutable across checkout, payment and refund transport', async () => {
+  const expectedRefund = {
+    refundId,
+    paymentReference: 'pi_example',
+    amountMinor: 500,
+    currency: 'usd',
+    idempotencyKey: 'refund/example-01',
+  };
+  const account = 'acct_syntheticA';
+  const calls: string[] = [];
+  const provider = loadPaymentProvider(
+    {
+      PAYMENT_PROVIDER: 'stripe',
+      STRIPE_API_KEY: config.apiKey,
+      STRIPE_SUCCESS_URL: config.successUrl,
+      STRIPE_CANCEL_URL: config.cancelUrl,
+      STRIPE_CONNECTED_ACCOUNT: account,
+    },
+    (url, init) => {
+      assert.equal(new Headers(init?.headers).get('Stripe-Account'), account);
+      const path = String(url).replace('https://api.stripe.com/v1/', '');
+      calls.push(path);
+      if (path === 'checkout/sessions') {
+        return Promise.resolve(Response.json(receipt));
+      }
+      if (path === 'payment_intents/pi_example') {
+        return Promise.resolve(
+          Response.json({
+            id: 'pi_example',
+            amount: 2500,
+            amount_received: 2500,
+            currency: 'usd',
+            livemode: false,
+            status: 'succeeded',
+            metadata: { becomuna_order_id: orderId },
+          }),
+        );
+      }
+      assert.ok(path === 'refunds' || path === 'refunds/re_example');
+      return Promise.resolve(
+        Response.json({
+          id: 're_example',
+          amount: 500,
+          currency: 'usd',
+          payment_intent: 'pi_example',
+          status: 'succeeded',
+          metadata: { becomuna_refund_id: refundId },
+        }),
+      );
+    },
+  );
+  assert.ok(provider);
+  await provider.createCheckout(checkout);
+  await provider.readPayment('pi_example', checkout);
+  await provider.createRefund(expectedRefund);
+  await provider.readRefund('re_example', expectedRefund);
+  assert.deepEqual(calls, [
+    'checkout/sessions',
+    'payment_intents/pi_example',
+    'refunds',
+    'refunds/re_example',
+  ]);
+
+  const mutableConfig = { ...config, connectedAccount: 'acct_syntheticB' };
+  const isolated = createStripeProvider(mutableConfig, (_url, init) => {
+    assert.equal(
+      new Headers(init?.headers).get('Stripe-Account'),
+      'acct_syntheticB',
+    );
+    return Promise.resolve(Response.json(receipt));
+  });
+  mutableConfig.connectedAccount = account;
+  await isolated.createCheckout(checkout);
 });

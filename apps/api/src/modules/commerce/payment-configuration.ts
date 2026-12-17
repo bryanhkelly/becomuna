@@ -9,7 +9,12 @@ export function loadPaymentProvider(
   const apiKey = env['STRIPE_API_KEY'];
   const successUrl = env['STRIPE_SUCCESS_URL'];
   const cancelUrl = env['STRIPE_CANCEL_URL'];
-  if ([selected, apiKey, successUrl, cancelUrl].every((v) => v === undefined)) {
+  const connectedAccount = env['STRIPE_CONNECTED_ACCOUNT'];
+  if (
+    [selected, apiKey, successUrl, cancelUrl, connectedAccount].every(
+      (v) => v === undefined,
+    )
+  ) {
     return undefined;
   }
   if ((selected ?? 'stripe') !== 'stripe') {
@@ -18,5 +23,13 @@ export function loadPaymentProvider(
   if (!apiKey || !successUrl || !cancelUrl) {
     throw new Error('Payment provider configuration is incomplete');
   }
-  return createStripeProvider({ apiKey, successUrl, cancelUrl }, request);
+  return createStripeProvider(
+    {
+      apiKey,
+      successUrl,
+      cancelUrl,
+      ...(connectedAccount !== undefined ? { connectedAccount } : {}),
+    },
+    request,
+  );
 }
