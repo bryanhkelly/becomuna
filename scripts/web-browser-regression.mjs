@@ -691,6 +691,7 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
 
+        // Assigned session staff plan the occurrence before the run opens.
         const planDestination = `/sessions/${classroomPlanOccurrenceId}`;
         await page.goto(new URL(planDestination, webUrl).toString());
         await assertWorkspace(page);
@@ -716,7 +717,8 @@ try {
             exact: true,
           })
           .click();
-        assert.equal((await planSynced).status(), 200);
+        const planResponse = await planSynced;
+        assert.equal(planResponse.status(), 200, await planResponse.text());
         await page.getByText(/Session plan updated with 1 planned/i).waitFor();
         coverage.push({
           persona: persona.key,
@@ -730,6 +732,7 @@ try {
         await assertWorkspace(page);
         await page
           .getByRole('heading', {
+            level: 1,
             name: 'Browser classroom connect',
             exact: true,
           })
@@ -754,10 +757,10 @@ try {
         classroomJoinLink = classroomJoinLink.toString();
 
         await page
-          .getByLabel('Prompt title', { exact: true })
+          .getByLabel('Prompt title (required)', { exact: true })
           .fill(classroomActivityTitle);
         await page
-          .getByLabel('Prompt', { exact: true })
+          .getByLabel('Prompt (required)', { exact: true })
           .fill(classroomActivityPrompt);
         const released = page.waitForResponse(
           (response) =>
@@ -843,7 +846,7 @@ try {
           timeout: 60_000,
         });
         await page
-          .getByLabel('Your response', { exact: true })
+          .getByLabel('Your response (required)', { exact: true })
           .fill('Browser acceptance response.');
         const responded = page.waitForResponse(
           (response) =>

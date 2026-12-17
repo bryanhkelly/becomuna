@@ -18,16 +18,16 @@ The apply used one Neon transaction with the frozen forward SQL, the wrapper's p
 
 A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-broad-mode-beygztlj` was preserved. The project reports six hours of point-in-time history retention. This is migration and privilege evidence, not live HTTP acceptance. [Pull request #225](https://github.com/bryanhkelly/becomuna/pull/225) then merged to main as `15744d29916e1e0554ba164c02cc9d25ff984b98` and does not change this migration.
 
-**Next manifest id on main:** `0097`. On December 17 `0095-calendar-event-child` and `0096-institutional-administration` were integrated to main.
+**Next manifest id on main:** `0098`. On December 17 `0095-calendar-event-child` and `0096-institutional-administration` were integrated to main, and the owner directed `0097-session-plan-facilitators` so assigned session staff can plan their sessions.
 
 ### Pending allocation (not in manifest until forward SQL is integrated)
 
-| Id     | Reserved for                                                                            | Owner                                                                  | Record                                                                                                           |
-| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `0097` | Native LiveKit persistence and restricted realtime commands                             | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md)   |
-| `0098` | Commerce payment worker role, verified provider payment receipt and settled fulfillment | WS-COMMERCE                                                            | [`2026-12-17-commerce-hosted-checkout.md`](../../development/log/2026-12/2026-12-17-commerce-hosted-checkout.md) |
+| Id     | Reserved for                                                                                               | Owner                                                                  | Record                                                                                                           |
+| ------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `0098` | Native LiveKit persistence and restricted realtime commands                                                | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md)   |
+| `0099` | Commerce payment worker role, provider payments and refunds, settled fulfillment, public website offerings | WS-COMMERCE                                                            | [`2026-12-17-commerce-hosted-checkout.md`](../../development/log/2026-12/2026-12-17-commerce-hosted-checkout.md) |
 
-Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0097-*` row. The `0098` candidate is on branch `claude/determined-brown-s85yqv` with a `0096` predecessor guard; whichever of `0097` and `0098` integrates second re-points its wrapper guard to the other's frozen ledger row. Not applied to primary.
+Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0098-*` row. `0099-commerce-provider-payments` is in the manifest with a `0097` predecessor guard; when `0098` integrates, re-point the `0099` wrapper guard to `0098`'s ledger row. Not applied to primary.
 
 ## Earlier December 14 checkpoint through 0073
 
