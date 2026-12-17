@@ -7,8 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * server and may have moved it, in which case the warning is rescheduled
  * instead of shown. "Stay signed in" is an explicit activity record.
  *
- * Candidate: mounts in the product shell with Brentwood `IdleTimeoutDialog`
- * once the idle-state routes are registered and present in the SDK.
+ * Mounted in the product shell by `IdleSessionWarning`.
  */
 export interface IdleState {
   idleExpiresAt: string | null;
@@ -42,8 +41,8 @@ export interface IdleWarningOptions {
   load: () => Promise<IdleState>;
   /** Explicit stay-signed-in action; records activity and returns the new state. */
   extend: () => Promise<IdleState>;
-  /** The idle deadline passed; the session provider confirms and ends it. */
-  onIdle: () => void;
+  /** The idle deadline passed and the server read did not move it. */
+  onIdle?: () => void;
   /** Disabled while signed out. */
   enabled: boolean;
   warnBeforeMs?: number;
@@ -109,7 +108,9 @@ export function useIdleWarning(options: IdleWarningOptions): IdleWarning {
       return () => window.clearTimeout(timer);
     }
     if (kind === 'ended') {
-      latest.current.onIdle();
+      // Read again: a 401 here ends the session through the session-end
+      // monitor with the server's reason; activity elsewhere moves the deadline.
+      void refresh().then(() => latest.current.onIdle?.());
     }
     return undefined;
   }, [kind, delayMs, refresh]);
