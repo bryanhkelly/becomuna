@@ -9,7 +9,9 @@ import {
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { organizationRecordLink } from '../lib/person-record-links.js';
 import { formatDateTime } from '../lib/format.js';
 import { useSdkQuery, type QueryResult } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -248,9 +250,17 @@ export function CurriculumMarketplaceDirectory({
             <li key={item.listingId}>
               <strong>{item.title}</strong>
               <p>
-                Version {item.revision} · {item.supplierName}
+                Version {item.revision} ·{' '}
+                <Link to={organizationRecordLink(item.supplierId).href}>
+                  {item.supplierName}
+                </Link>
               </p>
-              <p>Distributed by {item.distributorName}</p>
+              <p>
+                Distributed by{' '}
+                <Link to={organizationRecordLink(item.distributorId).href}>
+                  {item.distributorName}
+                </Link>
+              </p>
               <p>
                 Price: {item.currency} {item.unitAmount}
               </p>
@@ -281,7 +291,10 @@ export function CurriculumMarketplaceDirectory({
             <li key={item.licenseId}>
               <strong>{item.title}</strong>
               <p>
-                Version {item.revision} · {item.supplierName}
+                Version {item.revision} ·{' '}
+                <Link to={organizationRecordLink(item.supplierId).href}>
+                  {item.supplierName}
+                </Link>
               </p>
               <p>
                 {item.licenseEffective

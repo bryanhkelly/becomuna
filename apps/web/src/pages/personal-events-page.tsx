@@ -10,7 +10,9 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { organizationRecordLink } from '../lib/person-record-links.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -49,7 +51,9 @@ export function PersonalEventHistory() {
           {events.data?.items.map((item) => (
             <li key={item.id}>
               <strong>{item.title}</strong>
-              <small>{item.organizationName}</small>
+              <Link to={organizationRecordLink(item.organizationId).href}>
+                {item.organizationName}
+              </Link>
               <StatusBadge>
                 Registration: {item.registrationState.replaceAll('_', ' ')}
               </StatusBadge>

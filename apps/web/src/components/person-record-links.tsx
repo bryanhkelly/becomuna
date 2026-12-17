@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import {
+  institutionalScopeLink,
   personRecordLinks,
   type PersonRecordLink,
 } from '../lib/person-record-links.js';
@@ -21,6 +22,22 @@ export function RecordLinks({
       ))}
     </nav>
   );
+}
+
+export function ScopeRecordLink({
+  organizationId,
+  scopeKind,
+  scopeId,
+  children,
+}: {
+  organizationId: string;
+  scopeKind: string;
+  scopeId: string | null;
+  children: string;
+}) {
+  if (!scopeId) return children;
+  const link = institutionalScopeLink({ organizationId, scopeKind, scopeId });
+  return link ? <Link to={link.href}>{children}</Link> : children;
 }
 
 export function PersonRecordLinks({

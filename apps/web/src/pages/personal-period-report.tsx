@@ -13,6 +13,7 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
   orderPersonalCalendar,
   personalCalendarMonth,
@@ -227,7 +228,11 @@ export function PersonalPeriodReport() {
           {
             id: 'organization',
             title: 'Organization',
-            render: (row) => row.organizationName,
+            render: (row) => (
+              <Link to={organizationRecordLink(row.organizationId).href}>
+                {row.organizationName}
+              </Link>
+            ),
           },
           {
             id: 'source',
