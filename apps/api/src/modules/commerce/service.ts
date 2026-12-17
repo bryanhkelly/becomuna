@@ -1218,6 +1218,138 @@ export function createCommerceService(
         };
       });
     },
+    /** Seller payout account in the configured provider scope. Visible only
+     * with finance authority; `available` is false when payouts are not
+     * configured. */
+    payoutAccount(credential: string, organizationId: string) {
+      const payouts = paymentProvider?.payouts;
+      if (!payouts) {
+        return Promise.resolve({ available: false, account: null });
+      }
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.organizationPayoutAccount(
+          sql,
+          organizationId,
+          { provider: paymentProvider.name, account: payouts.account },
+        );
+        const row = result.rows[0];
+        return {
+          available: true,
+          account: row
+            ? {
+                accountId: row.account_id,
+                state: row.state,
+                payoutsEnabled: row.payouts_enabled,
+                feeBasisPoints: row.fee_basis_points,
+                updatedAt: instant(row.updated_at),
+              }
+            : null,
+        };
+      });
+    },
+    organizationSellerTransfers(credential: string, organizationId: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.organizationSellerTransfers(
+          sql,
+          organizationId,
+          200,
+        );
+        return {
+          items: result.rows.map((row) => ({
+            transferId: row.transfer_id,
+            orderId: row.order_id,
+            paymentReference: row.payment_reference,
+            transferReference: row.transfer_reference,
+            gross: money(row.gross),
+            fee: money(row.fee),
+            net: money(row.net),
+            reversed: money(row.reversed),
+            currency: row.currency,
+            createdAt: instant(row.created_at),
+          })),
+        };
+      });
+    },
+    /** Seller finance opens (once) the organization's connected provider
+     * account and receives a single-use onboarding page. The account is
+     * usable for payouts only after the worker reads it back as enabled. */
+    async startPayoutOnboarding(credential: string, organizationId: string) {
+      const payouts = paymentProvider?.payouts;
+      if (!paymentProvider || !payouts) {
+        throw new ApiError(
+          503,
+          'unavailable',
+          'Seller payouts are unavailable.',
+        );
+      }
+      const scope = {
+        provider: paymentProvider.name,
+        account: payouts.account,
+      };
+      const existing = await withSessionSql(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const allowed = await repository.canManagePayouts(
+            sql,
+            organizationId,
+          );
+          if (allowed.rows[0]?.allowed !== true) {
+            throw new ApiError(404, 'not_found', 'Organization not found.');
+          }
+          const found = await repository.organizationPayoutAccount(
+            sql,
+            organizationId,
+            scope,
+          );
+          return found.rows[0]?.external_id;
+        },
+      );
+      try {
+        let reference = existing;
+        if (!reference) {
+          const created = await payouts.createAccount(organizationId);
+          reference = await withCommandAttributionBoundary(
+            database,
+            credential,
+            false,
+            async (sql, principal) => {
+              const result = await repository.recordSellerPayoutAccount(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                provider: scope.provider,
+                account: scope.account,
+                reference: created.reference,
+                feeBasisPoints: payouts.feeBasisPoints,
+                accountId: deterministicId([
+                  'payout-account',
+                  organizationId,
+                  scope.provider,
+                  scope.account,
+                ]),
+              });
+              return requireMutationResult(result.rows).external_id;
+            },
+          );
+        }
+        const link = await payouts.createOnboardingLink(
+          reference,
+          organizationId,
+        );
+        return { onboardingUrl: link.url };
+      } catch (error) {
+        if (error instanceof PaymentProviderError) {
+          throw new ApiError(
+            503,
+            'unavailable',
+            'The payout provider is temporarily unavailable. Try again.',
+          );
+        }
+        throw error;
+      }
+    },
     /** Seller finance requests a provider refund of a hosted-checkout
      * purchase. The refund settles only from a verified provider event, and
      * access is revoked only by refund reconciliation. */

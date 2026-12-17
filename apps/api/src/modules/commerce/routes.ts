@@ -916,6 +916,185 @@ export function registerCommerceRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/organizations/:organizationId/payout-account',
+    {
+      schema: {
+        operationId: 'getOrganizationPayoutAccount',
+        tags: ['Commerce'],
+        summary: "An organization's seller payout account",
+        description:
+          'Becomuna collects online payments as merchant of record and pays each seller through its own connected provider account. Visible only with finance authority; `account` is null until finance opens one.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['available', 'account'],
+            properties: {
+              available: {
+                type: 'boolean',
+                description: 'Whether seller payouts are configured.',
+              },
+              account: {
+                type: 'object',
+                nullable: true,
+                additionalProperties: false,
+                required: [
+                  'accountId',
+                  'state',
+                  'payoutsEnabled',
+                  'feeBasisPoints',
+                  'updatedAt',
+                ],
+                properties: {
+                  accountId: uuidSchema,
+                  state: {
+                    type: 'string',
+                    enum: ['onboarding', 'restricted', 'active'],
+                  },
+                  payoutsEnabled: { type: 'boolean' },
+                  feeBasisPoints: {
+                    type: 'integer',
+                    minimum: 0,
+                    maximum: 10000,
+                    description: 'Platform fee on each sale; 100 is 1%.',
+                  },
+                  updatedAt: nullableInstant,
+                },
+              },
+            },
+          },
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { organizationId: string };
+      return service.payoutAccount(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/payout-account/onboarding',
+    {
+      schema: {
+        operationId: 'startOrganizationPayoutOnboarding',
+        tags: ['Commerce'],
+        summary: 'Open payout onboarding for an organization',
+        description:
+          "Opens the organization's connected provider account when it has none, then returns a single-use provider onboarding page. Payouts start only after the provider reports the account enabled. Requires finance authority.",
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['onboardingUrl'],
+            properties: {
+              onboardingUrl: { type: 'string', format: 'uri' },
+            },
+          },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { organizationId: string };
+      assertIdempotencyKey(request, params.organizationId);
+      return service.startPayoutOnboarding(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/seller-transfers',
+    {
+      schema: {
+        operationId: 'listOrganizationSellerTransfers',
+        tags: ['Commerce'],
+        summary: 'Seller payout statement',
+        description:
+          "Transfers of the organization's net share of each online sale, newest first: gross sale after earlier refunds, platform fee, net transferred and the part reversed for later refunds. Visible only with finance authority.",
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'transferId',
+                    'orderId',
+                    'paymentReference',
+                    'transferReference',
+                    'gross',
+                    'fee',
+                    'net',
+                    'reversed',
+                    'currency',
+                    'createdAt',
+                  ],
+                  properties: {
+                    transferId: uuidSchema,
+                    orderId: uuidSchema,
+                    paymentReference: { type: 'string' },
+                    transferReference: { type: 'string' },
+                    gross: decimalText,
+                    fee: decimalText,
+                    net: decimalText,
+                    reversed: decimalText,
+                    currency: { type: 'string' },
+                    createdAt: nullableInstant,
+                  },
+                },
+              },
+            },
+          },
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { organizationId: string };
+      return service.organizationSellerTransfers(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+      );
+    },
+  );
+
   app.post(
     '/api/v1/benefits/:benefitId/reservations',
     {

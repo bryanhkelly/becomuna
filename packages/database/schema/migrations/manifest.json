@@ -1198,6 +1198,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0120-calendar-invitations-and-schedule-email and recorded its artifact checksum",
       "skippedMessage": "skipped 0120-calendar-invitations-and-schedule-email; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0121-commerce-seller-payouts",
+      "sql": "0121-commerce-seller-payouts.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "b58c421b87d4529b0935e8c82762987a80c1bd57beeb037d47e92a81b2036fc3",
+      "artifact": "../forward/0121-commerce-seller-payouts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0121-commerce-seller-payouts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0121-commerce-seller-payouts; recorded checksum matches the forward artifact"
     }
   ]
 }

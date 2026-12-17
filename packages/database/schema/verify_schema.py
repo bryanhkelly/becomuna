@@ -236,6 +236,8 @@ EXPECTED_TRIGGERS = {
     ("refunds", "refunds_payment_total"),
     # Forward 0114 calendar notifications.
     ("calendar_events", "notify_calendar_event_change"),
+    ("class_enrollments", "class_enrollments_age_policy"),
+    ("interest_events", "notify_organization_event_publication"),
     # Forward 0115 purchase notifications.
     ("purchase_fulfillments", "notify_purchase_fulfilled"),
     ("refunds", "notify_purchase_refunded"),

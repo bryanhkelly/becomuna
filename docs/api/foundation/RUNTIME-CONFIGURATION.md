@@ -141,6 +141,12 @@ Optional checkout settings:
 
 The payment worker runs `payments:reconcile` on a schedule. It uses `PAYMENT_RECONCILIATION_HOURS` (default 72) and an optional https `PAYMENT_ALERT_WEBHOOK_URL`.
 
+Seller payouts (Stripe Connect, separate charges and transfers):
+
+- `STRIPE_CONNECT_RETURN_URL` (https) enables payouts. Point it at the web app's `/finance/payout-return`; Stripe onboarding returns there with the organization, and the app continues on that organization's Online sales page. It cannot be combined with `STRIPE_CONNECTED_ACCOUNT`.
+- `PAYMENT_PLATFORM_FEE_BPS` is the platform fee in basis points (default 0, at most 10000; 750 is 7.5%). It is copied onto each seller account when the account is opened, so a later change applies to new accounts only.
+- The payment worker runs `payments:payout` daily. `PAYMENT_PAYOUT_HOLD_HOURS` (default 168) is how long a settled sale waits before its net share is transferred. Exit code 2 means an item failed and will be retried by the next pass.
+
 ## Domains (not activated)
 
 `DOMAIN_PROVIDER=cloudflare`, `CLOUDFLARE_DOMAIN_API_TOKEN` and

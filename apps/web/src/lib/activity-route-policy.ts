@@ -406,6 +406,11 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  // Redirect only; the query carries an organization id.
+  '/finance/payout-return': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
   '/organizations/:organizationId/billing/:invoiceId': {
     policy: 'restricted',
     pageId: 'restricted.surface',
