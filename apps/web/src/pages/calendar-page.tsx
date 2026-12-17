@@ -17,7 +17,8 @@ import {
   loadPersonalCalendar,
   type PersonalCalendarSource,
 } from '@becomuna/sdk';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import {
   calendarEventDestination,
   findCalendarEvent,
@@ -85,7 +86,7 @@ function usePersonalCalendar() {
 export function CalendarPage() {
   const { calendar, sources, available } = usePersonalCalendar();
   const { session } = useSession();
-  const navigate = useNavigate();
+  const navigate = useGuardedNavigate();
   const [filter, setFilter] = useUrlChoice('range', calendarRanges, 'upcoming');
   const [source, setSource] = useUrlChoice<PersonalCalendarSource | 'all'>(
     'type',

@@ -49,8 +49,11 @@ import {
 } from './route-pages.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import { buildWorkspaceNavigation } from './workspace-navigation.js';
-import { UnsavedChangesGuard } from './components/unsaved-changes-guard.js';
-import { clearAccountRecentDestinations } from './lib/recent-destinations.js';
+import {
+  UnsavedChangesGuard,
+  useGuardedNavigate,
+} from './components/unsaved-changes-guard.js';
+import { confirmLeave } from './lib/unsaved-changes.js';
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -471,7 +474,7 @@ function ContextControls() {
 function AuthenticatedShell({ children }: { children: ReactNode }) {
   const { session, signOut, scopeKey } = useSession();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useGuardedNavigate();
   usePersonalActivityCollection();
   const groups = useMemo(
     () => (session ? buildWorkspaceNavigation(session, location.pathname) : []),
@@ -540,10 +543,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => {
-              clearAccountRecentDestinations(session.accountId);
-              void signOut();
-            }}
+            onClick={() => confirmLeave(() => void signOut())}
           >
             Sign out
           </Button>

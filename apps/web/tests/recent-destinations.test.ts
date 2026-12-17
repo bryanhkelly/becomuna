@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   clearAccountRecentDestinations,
+  clearAllRecentDestinations,
   readRecentDestinations,
   recentDestinationKey,
   recentDestinationLimit,
@@ -147,6 +148,26 @@ void test('signing out removes every workspace list for that account only', () =
     readRecentDestinations(storage, { ...scope, accountId: 'account-b' })
       .length,
     1,
+  );
+  assert.equal(storage.getItem('becomuna.appearance.v1:account-a'), '{}');
+});
+
+void test('any session ending on the device removes every account list and nothing else', () => {
+  const storage = new MemoryStorage();
+  const entry = {
+    path: '/classes/1',
+    label: 'Class one',
+    kind: 'class',
+  } as const;
+  recordRecentDestination(scope, entry, storage);
+  recordRecentDestination({ ...scope, accountId: 'account-b' }, entry, storage);
+  storage.setItem('becomuna.appearance.v1:account-a', '{}');
+  clearAllRecentDestinations(storage);
+  assert.equal(readRecentDestinations(storage, scope).length, 0);
+  assert.equal(
+    readRecentDestinations(storage, { ...scope, accountId: 'account-b' })
+      .length,
+    0,
   );
   assert.equal(storage.getItem('becomuna.appearance.v1:account-a'), '{}');
 });

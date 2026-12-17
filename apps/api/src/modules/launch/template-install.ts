@@ -2,6 +2,10 @@ import type {
   TemplateReleaseApproval,
   TemplateReleasePayloadPack,
 } from '../../../../../packages/website-renderer/release.mjs';
+import {
+  canonicalJson,
+  sha256,
+} from '../../../../../packages/website-renderer/identity.mjs';
 import { validateSiteReleasePayload } from '../../../../../packages/website-renderer/site-release.mjs';
 import type { OrganizationCommand } from '../../foundation/context.js';
 import type { Sql } from '../../foundation/database.js';
@@ -19,7 +23,9 @@ export type { TemplateReleaseApproval, TemplateReleasePayloadPack };
  * registry command. Every pack must be byte-identical to the contract built
  * from the deployed, digest-verified renderer bundle; a caller-supplied
  * manifest digest is never a source of trust. Template and version ids are
- * derived from the pack code and file digest so a repeated install replays.
+ * derived from the pack code, and from the pack file digest together with the
+ * renderer and release identity (0108), so a repeated install replays while a
+ * renderer upgrade installs a new revision.
  */
 export async function installTemplateReleasePacks(
   sql: Sql,
@@ -39,6 +45,12 @@ export async function installTemplateReleasePacks(
   const installed = [];
   for (const pack of packs) {
     const release = pack.contract['release'] as { fileSha256: string };
+    const identity = sha256(
+      canonicalJson({
+        renderer: pack.contract['renderer'],
+        release: pack.contract['release'],
+      }),
+    );
     const row = one(
       (
         await repository.registerInstalledTemplatePack(sql, command, {
@@ -46,6 +58,7 @@ export async function installTemplateReleasePacks(
           versionId: deterministicId([
             'website-template-version',
             release.fileSha256,
+            identity,
           ]),
           code: pack.code,
           displayName: pack.displayName,

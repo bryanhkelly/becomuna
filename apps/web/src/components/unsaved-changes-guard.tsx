@@ -1,15 +1,29 @@
 import { UnsavedChangesDialog } from '@becomuna/brentwood';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  confirmLeave,
   discardUnsavedChanges,
   hasUnsavedChanges,
   interceptableNavigation,
+  restoreUnsavedChanges,
+  setLeaveConfirmation,
   useHasUnsavedChanges,
 } from '../lib/unsaved-changes.js';
 
+/** Programmatic navigation that asks first while a form holds unsaved input. */
+export function useGuardedNavigate(): (to: string) => void {
+  const navigate = useNavigate();
+  return useCallback(
+    (to: string) => confirmLeave(() => void navigate(to)),
+    [navigate],
+  );
+}
+
 /**
- * Asks before an in-application link replaces a page with unsaved form input.
+ * Asks before an in-application link, a guarded programmatic navigation
+ * (`useGuardedNavigate`) or another `confirmLeave` action such as sign-out
+ * replaces a page with unsaved form input.
  * Reloads and closing the tab are covered by each form's Brentwood
  * `UnsavedChangesNotice`. Draft values are discarded, never stored.
  */
@@ -17,7 +31,12 @@ export function UnsavedChangesGuard() {
   const dirty = useHasUnsavedChanges();
   const navigate = useNavigate();
   const location = useLocation();
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<(() => void) | null>(null);
+
+  useEffect(() => {
+    setLeaveConfirmation((leave) => setPending(() => leave));
+    return () => setLeaveConfirmation(null);
+  }, []);
 
   useEffect(() => {
     if (!dirty) return;
@@ -36,15 +55,16 @@ export function UnsavedChangesGuard() {
       if (!destination) return;
       event.preventDefault();
       event.stopPropagation();
-      setPending(destination);
+      setPending(() => () => void navigate(destination));
     }
     document.addEventListener('click', intercept, true);
     return () => document.removeEventListener('click', intercept, true);
-  }, [dirty]);
+  }, [dirty, navigate]);
 
   // A completed navigation (including Back) closes any stale prompt.
   useEffect(() => {
     setPending(null);
+    restoreUnsavedChanges();
   }, [location.pathname, location.search]);
 
   return (
@@ -52,10 +72,12 @@ export function UnsavedChangesGuard() {
       open={pending !== null}
       onStay={() => setPending(null)}
       onDiscard={() => {
-        const destination = pending;
+        const leave = pending;
         setPending(null);
         discardUnsavedChanges();
-        if (destination) void navigate(destination);
+        leave?.();
+        // A form that is still on screen afterwards is protected again.
+        window.setTimeout(restoreUnsavedChanges, 0);
       }}
     />
   );

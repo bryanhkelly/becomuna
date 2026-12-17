@@ -1070,14 +1070,24 @@
       "skippedMessage": "skipped 0107-website-template-trusted-install; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0108-calendar-lookups",
-      "sql": "0108-calendar-lookups.sql",
+      "version": "0108-website-template-install-renderer-identity",
+      "sql": "0108-website-template-install-renderer-identity.sql",
+      "modelSha256": "7c107c902d7a45c530fa42422b4cc9784677365e0ea406eccafb799a3d64d60a",
+      "schemaSha256": "96b341de2b63b85504692e6952a445fa64ca029949609d78ac74b7a296ddf74c",
+      "artifact": "../forward/0108-website-template-install-renderer-identity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0108-website-template-install-renderer-identity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0108-website-template-install-renderer-identity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0109-calendar-lookups",
+      "sql": "0109-calendar-lookups.sql",
       "modelSha256": "7c107c902d7a45c530fa42422b4cc9784677365e0ea406eccafb799a3d64d60a",
       "schemaSha256": "7bec2efea47bc3fe8bb847c5e248e1e67e8e5499604b8641fecd50d47f5ac076",
-      "artifact": "../forward/0108-calendar-lookups.sql",
+      "artifact": "../forward/0109-calendar-lookups.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0108-calendar-lookups and recorded its artifact checksum",
-      "skippedMessage": "skipped 0108-calendar-lookups; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0109-calendar-lookups and recorded its artifact checksum",
+      "skippedMessage": "skipped 0109-calendar-lookups; recorded checksum matches the forward artifact"
     }
   ]
 }

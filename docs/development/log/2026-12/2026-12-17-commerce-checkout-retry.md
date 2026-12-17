@@ -10,7 +10,7 @@ WS-COMMERCE, owner-directed ("Switch to commerce now").
 - **Double payment:** a second payment that still arrives is recorded without allocation for finance review, as before.
 - **Decision:** `payment_intent.payment_failed` and `payment_intent.canceled` remain ledger no-ops. Checkout retries failed card attempts within the session, and an expired session leaves the order open for a new checkout. No migration.
 
-## Evidence
+## Verification
 
 - `npx tsx --test tests/payment-provider.test.ts` passed 12/12. Tests cover:
   - the windowed key and expiry under a fixed clock;
@@ -19,7 +19,12 @@ WS-COMMERCE, owner-directed ("Switch to commerce now").
 - API typecheck and eslint on the changed files passed.
 - `commerce-hosted-checkout.test.ts` mocks unknown Stripe paths as 404, and the sweep tolerates that.
 
-## Limitations
+## Remaining work
 
 - The sweep reads at most 100 open sessions per account. On very busy accounts, an older session may stay open until its own expiry.
 - No live Stripe test-mode run.
+
+## References
+
+- [Commerce work record](../../work/COMMERCE.md)
+- `apps/api/src/modules/commerce/stripe.ts`

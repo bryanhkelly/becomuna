@@ -6,7 +6,7 @@ import {
   type WorkspaceSearchGroup,
 } from '@becomuna/brentwood';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useGuardedNavigate } from './unsaved-changes-guard.js';
 import { navigationDestinations } from '../workspace-navigation.js';
 
 /**
@@ -47,7 +47,7 @@ export function NavigationSearch({
 }: {
   groups: readonly ProductNavigationGroup[];
 }) {
-  const navigate = useNavigate();
+  const navigate = useGuardedNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const results = useMemo(

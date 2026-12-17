@@ -1,5 +1,5 @@
 import { hasWorkspaceExperience } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { unwrap } from './api.js';
 import {
   presentNotification,
@@ -77,8 +77,16 @@ export function useNotificationFeed(
   return { ...query, items, nextCursor: query.data?.nextCursor ?? null };
 }
 
-/** The actor's authoritative unread count for the shell notification link. */
-export function useUnreadNotificationCount() {
+/** How often a visible shell rereads the unread count. */
+const unreadRefreshMs = 120_000;
+
+/**
+ * The actor's authoritative unread count. Every consumer shares one cached
+ * read; the one consumer that passes `live` (the shell notification link)
+ * rereads it when the page becomes visible again and periodically while it is
+ * visible, so notifications created elsewhere reach the badge.
+ */
+export function useUnreadNotificationCount(options: { live?: boolean } = {}) {
   const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const query = useSdkQuery(summaryKey(scopeKey), async (signal) =>
     unwrap(
@@ -88,6 +96,22 @@ export function useUnreadNotificationCount() {
       }),
     ),
   );
+  const { refetch } = query;
+  const live = options.live === true;
+  useEffect(() => {
+    if (!live) return;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void refetch();
+    };
+    const timer = window.setInterval(refresh, unreadRefreshMs);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [live, refetch]);
   return { ...query, unread: query.data?.unread };
 }
 

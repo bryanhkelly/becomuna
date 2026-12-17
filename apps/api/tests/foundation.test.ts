@@ -71,6 +71,14 @@ void test('translates database failures without echoing database text', () => {
   assert.equal(overlap.statusCode, 409);
   assert.equal(overlap.code, 'conflict');
   assert.equal(overlap.message.includes('resource_reservations'), false);
+
+  const badCursor = translateDatabaseError({
+    code: '22023',
+    message: 'Invalid cursor',
+  });
+  assert.equal(badCursor.statusCode, 400);
+  assert.equal(badCursor.code, 'invalid_request');
+  assert.equal(badCursor.message.includes('cursor'), false);
 });
 
 void test('pages on the ordering key rather than a display identifier', () => {

@@ -7,7 +7,10 @@ import { useEffect, useSyncExternalStore } from 'react';
  * persisted or transmitted, so sensitive input stays in its owning form.
  */
 const dirtyEditors = new Set<symbol>();
+/** Editors the user chose to discard for the navigation in progress. */
+const discarded = new Set<symbol>();
 const listeners = new Set<() => void>();
+let leaveConfirmation: ((leave: () => void) => void) | null = null;
 
 function publish() {
   for (const listener of listeners) listener();
@@ -17,19 +20,46 @@ export function markUnsavedChanges(owner: symbol, dirty: boolean) {
   const had = dirtyEditors.has(owner);
   if (dirty === had) return;
   if (dirty) dirtyEditors.add(owner);
-  else dirtyEditors.delete(owner);
+  else {
+    dirtyEditors.delete(owner);
+    discarded.delete(owner);
+  }
   publish();
 }
 
 export function hasUnsavedChanges(): boolean {
-  return dirtyEditors.size > 0;
+  for (const owner of dirtyEditors) if (!discarded.has(owner)) return true;
+  return false;
 }
 
-/** Forget every registration once the user explicitly chose to discard. */
+/** Stop protecting the current drafts for the navigation the user chose to
+ * make. Editors that are still mounted afterwards are protected again by
+ * `restoreUnsavedChanges`. */
 export function discardUnsavedChanges() {
-  if (dirtyEditors.size === 0) return;
-  dirtyEditors.clear();
+  if (!hasUnsavedChanges()) return;
+  for (const owner of dirtyEditors) discarded.add(owner);
   publish();
+}
+
+/** Protect every still-registered draft again after a navigation settles. */
+export function restoreUnsavedChanges() {
+  if (discarded.size === 0) return;
+  discarded.clear();
+  publish();
+}
+
+/** Installed by the application's unsaved-changes guard. */
+export function setLeaveConfirmation(
+  confirm: ((leave: () => void) => void) | null,
+) {
+  leaveConfirmation = confirm;
+}
+
+/** Run an action that leaves the current page, such as a programmatic
+ * navigation or sign-out, asking first while a form holds unsaved input. */
+export function confirmLeave(leave: () => void) {
+  if (hasUnsavedChanges() && leaveConfirmation) leaveConfirmation(leave);
+  else leave();
 }
 
 export function subscribeUnsavedChanges(listener: () => void) {

@@ -9,7 +9,7 @@ import {
   QueryState,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
-import { useNavigate } from 'react-router-dom';
+import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { formText, OperationForm } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
@@ -27,7 +27,7 @@ import { useSession } from '../lib/session.js';
 export function OrganizationEventsPage() {
   const { client, scopeKey } = useScopedSdk();
   const { session } = useSession();
-  const navigate = useNavigate();
+  const navigate = useGuardedNavigate();
   const operationId = session?.workspace.operationId;
   const timezone = viewerTimeZone();
   const events = useSdkQuery(

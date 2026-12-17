@@ -4,14 +4,15 @@
 // renderer Becomuna serves. It never writes to a repository or database.
 //
 //   node scripts/check-ecosystem.mjs --brentwood DIR --website-templates DIR \
-//     --shcu DIR [--database-url URL] [--json FILE]
+//     --shcu DIR [--database-url URL] [--json FILE] [--strict]
 //
-// Checkouts must have origin/main fetched. Database access is optional and
+// A check whose checkout or database is not given is skipped; --strict makes
+// any skipped check a failure. Checkouts must have origin/main fetched. Database access is optional and
 // runs one READ ONLY transaction against the migration ledger.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
@@ -28,6 +29,7 @@ const dirs = {
   shcu: option('shcu'),
 };
 const databaseUrl = option('database-url');
+const strict = args.includes('--strict');
 const results = [];
 const record = (area, check, status, detail) =>
   results.push({ area, check, status, detail });
@@ -153,11 +155,21 @@ const renderer = await import(
   } catch (error) {
     record('website-renderer', 'bundle bytes', 'fail', error.message);
   }
-  const forward = resolve(
-    root,
-    'packages/database/schema/forward/0107-website-template-trusted-install.sql',
-  );
-  const trust = existsSync(forward) ? readFileSync(forward, 'utf8') : '';
+  // The latest forward migration that defines the trust function is the one
+  // the database enforces; later migrations may redefine it.
+  const forwardDir = resolve(root, 'packages/database/schema/forward');
+  const trustFile = readdirSync(forwardDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .filter((name) =>
+      readFileSync(resolve(forwardDir, name), 'utf8').includes(
+        'FUNCTION becomuna_auth.ws06_trusted_template_release(',
+      ),
+    )
+    .at(-1);
+  const trust = trustFile
+    ? readFileSync(resolve(forwardDir, trustFile), 'utf8')
+    : '';
   const identity = [
     renderer.bundleReleaseId,
     renderer.siteRendererVersion,
@@ -169,9 +181,11 @@ const renderer = await import(
     'website-renderer',
     'database install trust matches renderer pin',
     missing.length ? 'fail' : 'pass',
-    missing.length
-      ? 'ws06_trusted_template_release lacks ' + missing.join(', ')
-      : identity.join(' '),
+    !trustFile
+      ? 'no forward migration defines ws06_trusted_template_release'
+      : missing.length
+        ? `${trustFile} ws06_trusted_template_release lacks ${missing.join(', ')}`
+        : `${trustFile} ${identity.join(' ')}`,
   );
   if (!dirs.websiteTemplates) skip('website-renderer', 'website-templates');
   else {
@@ -300,6 +314,7 @@ else {
       'utf8',
     ),
   ).migrations;
+  let rows;
   if (!databaseUrl) {
     record(
       'database',
@@ -308,24 +323,37 @@ else {
       `manifest ends at ${manifest.at(-1).version}; pass --database-url to read a ledger`,
     );
   } else {
-    const rows = execFileSync(
-      'psql',
-      [
-        databaseUrl,
-        '-XAtq',
-        '-v',
-        'ON_ERROR_STOP=1',
-        '-c',
-        'BEGIN READ ONLY',
-        '-c',
-        "SELECT version || '|' || model_sha256 || '|' || schema_sha256 FROM public.becomuna_migration_history ORDER BY version",
-        '-c',
-        'ROLLBACK',
-      ],
-      { encoding: 'utf8' },
-    )
-      .split('\n')
-      .filter((line) => line.includes('|'));
+    try {
+      rows = execFileSync(
+        'psql',
+        [
+          databaseUrl,
+          '-XAtq',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          'BEGIN READ ONLY',
+          '-c',
+          "SELECT version || '|' || model_sha256 || '|' || schema_sha256 FROM public.becomuna_migration_history ORDER BY version",
+          '-c',
+          'ROLLBACK',
+        ],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      )
+        .split('\n')
+        .filter((line) => line.includes('|'));
+    } catch (error) {
+      // An unreachable database or a missing ledger is a failed check, not a
+      // crash that hides the other results.
+      const reason = String(error.stderr || error.message)
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join(' ');
+      record('database', 'ledger is a manifest prefix', 'fail', reason);
+    }
+  }
+  if (rows) {
     const mismatch = rows.findIndex((row, index) => {
       const expected = manifest[index];
       return (
@@ -358,4 +386,10 @@ for (const entry of results) {
 const jsonPath = option('json');
 if (jsonPath)
   writeFileSync(jsonPath, JSON.stringify({ results }, null, 2) + '\n');
-if (results.some((entry) => entry.status === 'fail')) process.exitCode = 1;
+const skipped = results.filter((entry) => entry.status === 'skipped').length;
+if (skipped)
+  console.log(
+    `${skipped} check(s) skipped${strict ? ' (--strict: failing)' : '; pass --strict to fail on skips'}`,
+  );
+if (results.some((entry) => entry.status === 'fail') || (strict && skipped > 0))
+  process.exitCode = 1;

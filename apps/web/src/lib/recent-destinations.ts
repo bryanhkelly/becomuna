@@ -157,6 +157,25 @@ export function clearRecentDestinations(
 }
 
 /** Remove every workspace's list for one account, for example on sign-out. */
+/** Forget every account's recent destinations on this device. Called whenever
+ * a session ends here, however it ends, so the next person using a shared
+ * device cannot read the previous person's record names from storage. */
+export function clearAllRecentDestinations(
+  storage: Storage | null = browserStorage(),
+) {
+  if (!storage) return;
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(keyPrefix)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    return;
+  }
+}
+
 export function clearAccountRecentDestinations(
   accountId: string,
   storage: Storage | null = browserStorage(),
