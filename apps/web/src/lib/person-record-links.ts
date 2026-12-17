@@ -120,3 +120,11 @@ export function classOccurrenceLink(occurrenceId: string): PersonRecordLink {
     label: 'Session',
   };
 }
+
+/** The deployment record already named by an enrollment placement. */
+export function deploymentRecordLink(deploymentId: string): PersonRecordLink {
+  return {
+    href: `/deployments/${encodeURIComponent(deploymentId)}`,
+    label: 'Deployment',
+  };
+}
