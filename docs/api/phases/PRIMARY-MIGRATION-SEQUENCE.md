@@ -22,9 +22,10 @@ A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-
 
 ### Pending allocation (not in manifest until forward SQL is integrated)
 
-| Id     | Reserved for                                                | Owner                                                                  | Record                                                                                                         |
-| ------ | ----------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `0097` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md) |
+| Id     | Reserved for                                                | Owner                                                                  | Record                                                                                                                             |
+| ------ | ----------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `0097` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md)                     |
+| `0098` | Classroom adult voluntary departure (function-only)         | WS-CLASSROOM-CONNECT                                                   | [`2026-12-17-classroom-connect-adult-departure.md`](../../development/log/2026-12/2026-12-17-classroom-connect-adult-departure.md) |
 
 Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0097-*` row.
 

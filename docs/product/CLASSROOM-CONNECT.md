@@ -26,7 +26,7 @@ Age eligibility uses the canonical operation-scoped learner birth date at the ap
 
 Authorized pickup is a separate, explicit in-person safeguarding policy applicable only to minors. Adult learners may leave voluntarily, whether attendance is recorded or not. They never require a guardian, collector, release approval or staff checkout before instructional closure. Online attendance is not physical custody. Unknown age in a safeguarding workflow requires authorized review, never automatic minor/adult inference or a physical restriction on an adult. Staff duty and device policies remain separate. Enforce these distinctions in canonical database commands, API projections, SDK and UI, including ordinary departure, authorized pickup and run closure. No parallel classroom engine.
 
-Implementation status: adult voluntary departure is enforced in duty check-out and run closure from the canonical operation-scoped birth date (migration `0097-classroom-adult-departure`, pending allocation and primary authorization). The Class age-policy candidate is not an active migration or a completed Class configuration capability; see the active work record.
+Implementation status: adult voluntary departure is enforced in duty check-out and run closure from the canonical operation-scoped birth date (reserved migration `0098`, integrated after LiveKit `0097`; primary application pending authorization). The Class age-policy candidate is not an active migration or a completed Class configuration capability; see the active work record.
 
 ## Lifecycle
 

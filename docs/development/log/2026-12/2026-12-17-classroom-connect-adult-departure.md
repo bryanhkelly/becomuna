@@ -31,7 +31,7 @@ All of the following ran locally on PostgreSQL 18.7, the CI version, with Node 2
 
 ## Remaining work
 
-- **Migration allocation.** `0097` was reserved for WS-REALTIME LiveKit persistence (#212), which is not on main. This function-only change is ready now. The owner or WS-00 decides between two options. One gives it `0097` and moves the LiveKit reservation to `0098`, as was done for 0095/0096 on December 17. The other renumbers this artifact to follow LiveKit; that is mechanical (wrapper predecessor, manifest row, file names).
+- **Migration allocation.** Owner decision, December 17: this change takes `0098` and follows WS-REALTIME LiveKit persistence at `0097` (#212). The branch artifact is still named `0097-classroom-adult-departure` because the wrapper's predecessor guard needs LiveKit's final version and hashes. Once LiveKit is on main, rename the files and manifest row to `0098-classroom-adult-departure`, point the wrapper's guard at the LiveKit ledger row, recompile `schema.sql`, and integrate it after LiveKit.
 - **Not applied to primary.** `becomuna_v1` requires separate owner authorization.
 - **Class age designation and minor pickup enforcement.** The `class-age-policy` candidate is still separate. Ordinary staff check-out still releases a minor without pickup when a Class requires it.
 - **Adult self-departure.** An adult cannot yet mark their own departure in the app; staff check-out or closure records it. The browser regression does not yet exercise closure with an adult present.
