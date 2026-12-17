@@ -5,8 +5,21 @@
   "baseline": {
     "revision": "5df2701774c04beea8a76dc95159982e4c2dc4e9",
     "ci": "verify and browser-regression passed on this revision",
-    "primaryLedger": "106 entries through 0106-notification-feed; ledger digest equals the main manifest",
+    "primaryLedger": "106 entries through 0106-notification-feed; ledger digest equals the main manifest. Owner confirmed on 2026-12-17 that they authorized applying 0098-0106.",
     "evidence": "log/2026-12/2026-12-17-coordination-reset.md"
+  },
+  "integrationCoordinator": {
+    "authority": "Product owner (GitHub bryanhkelly)",
+    "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
+    "controls": [
+      "Migration numbering (next 0107) and every primary application",
+      "OpenAPI generation and the generated SDK",
+      "Application shell, identity and authorization",
+      "The pinned Brentwood package version",
+      "The shared public website renderer",
+      "Cross-repository integration and merges to main"
+    ],
+    "rule": "Workstream agents own their work end to end across repositories but propose changes to these surfaces to the coordinator; they do not allocate, regenerate, repin or merge them on their own."
   },
   "coordination": "Main is the sole durable integration target. Integration owner serializes shared state changes and migration allocation. Work from current main in coherent, verifiable slices; use scoped verification refs only when required for pre-merge CI, never as parallel integration baselines or long-lived work. Both canonical jobs must pass on the proposed integration revision; preserve protections and coordinate any shared changes. Queued means no confirmed active dispatch, not absence of implementation. Record existing evidence before dispatch; continue independent authorized work through documented blockers. Coordination reset on 2026-12-17: all registered pull requests are closed and the baseline above is the shared starting point. Before resuming, every owner rereads its refreshed record; pullRequests lists open PRs only, and closed PR history lives in Git and the dated log.",
   "work": [
