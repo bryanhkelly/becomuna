@@ -1,0 +1,122 @@
+import {
+  createActivityQueue,
+  type ActivityBatch,
+  type ActivityDelivery,
+  type ActivityObservation,
+  type ActivityQueue,
+} from './activity-queue.js';
+import { attachActivityCollector } from './activity-collector.js';
+import {
+  activityRoutePolicies,
+  resolveActivityRoute,
+} from './activity-route-policy.js';
+
+const personalPages = new Set<string>(
+  Object.values(activityRoutePolicies)
+    .filter((route) => route.policy === 'personal')
+    .map((route) => route.pageId),
+);
+
+export function classifyPersonalActivityPage(pathname: string) {
+  const route = resolveActivityRoute(pathname);
+  return route?.policy === 'personal' ? route.pageId : undefined;
+}
+
+export function permitsPersonalActivity(event: ActivityObservation): boolean {
+  if (!personalPages.has(event.pageId)) return false;
+  return (
+    event.kind === 'page_view' ||
+    (event.pageId === 'me.activity' &&
+      ['me.activity.previous', 'me.activity.next'].includes(event.actionId))
+  );
+}
+
+export interface ActivityRuntimeScope {
+  /** Stable opaque identity for this credential and effective workspace generation.
+   * A credential, grant, tenant or operation change must produce a new object. */
+  generation: object;
+  sessionId: string;
+  grantId: string;
+  /** Explicit host policy decision. Never default to enabled. */
+  collectionAllowed: boolean;
+  personalOnly: boolean;
+  send: (
+    batch: ActivityBatch,
+    signal: AbortSignal,
+  ) => Promise<ActivityDelivery>;
+}
+
+/** Shell-owned runtime. The host supplies policy and a generated SDK transport.
+ * Neither storage nor an HTTP endpoint is accessed directly here. */
+export function createActivityRuntime(options: {
+  newId: () => string;
+  doc?: Document;
+  now?: () => number;
+}) {
+  let active: ActivityRuntimeScope | undefined;
+  let queue: ActivityQueue | undefined;
+  let removeCollector: (() => void) | undefined;
+  let pageId: string | undefined;
+  let navigationKey: string | undefined;
+
+  function dispose() {
+    removeCollector?.();
+    removeCollector = undefined;
+    queue?.dispose();
+    queue = undefined;
+    active = undefined;
+    pageId = undefined;
+    navigationKey = undefined;
+  }
+
+  function sync(
+    scope: ActivityRuntimeScope | undefined,
+    pathname: string,
+    routeKey: string,
+  ) {
+    if (!scope?.collectionAllowed || !scope.personalOnly) {
+      dispose();
+      return;
+    }
+    if (
+      active?.generation !== scope.generation ||
+      active.sessionId !== scope.sessionId ||
+      active.grantId !== scope.grantId
+    ) {
+      dispose();
+      active = scope;
+      queue = createActivityQueue({
+        scope: {
+          sessionId: scope.sessionId,
+          grantId: scope.grantId,
+          clientInstanceId: options.newId(),
+        },
+        permits: permitsPersonalActivity,
+        newId: options.newId,
+        send: scope.send,
+        ...(options.now ? { now: options.now } : {}),
+      });
+      if (options.doc) {
+        removeCollector = attachActivityCollector(
+          options.doc,
+          queue,
+          () => pageId,
+        );
+      }
+    }
+    const nextPage = classifyPersonalActivityPage(pathname);
+    if (nextPage && (nextPage !== pageId || routeKey !== navigationKey)) {
+      queue?.enqueue({ kind: 'page_view', pageId: nextPage });
+    }
+    pageId = nextPage;
+    navigationKey = routeKey;
+  }
+
+  return {
+    sync,
+    dispose,
+    async flush() {
+      await queue?.flush();
+    },
+  };
+}

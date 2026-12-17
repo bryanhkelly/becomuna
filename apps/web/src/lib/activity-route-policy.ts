@@ -1,0 +1,431 @@
+import { matchRoutes } from 'react-router-dom';
+
+export type ActivityRoutePolicy =
+  'personal' | 'workspace' | 'restricted' | 'public' | 'redirect' | 'system';
+
+interface RouteActivityDefinition {
+  readonly policy: ActivityRoutePolicy;
+  readonly pageId: string;
+}
+
+/** Explicit classification of the canonical router, including non-product
+ * surfaces. Restricted routes share a generic identity; they must not expose
+ * educational, safety, financial, or communication details in product events.
+ * A classification is NOT permission to collect or persist a visit.
+ * Workspace/public policies require their respective server-side authorization
+ * and retention contracts before collection can be enabled. */
+export const activityRoutePolicies = {
+  '/': {
+    policy: 'workspace',
+    pageId: 'dashboard',
+  },
+  '/me/role-invitation': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/intelligence': {
+    policy: 'workspace',
+    pageId: 'intelligence',
+  },
+  '/intelligence/:domain': {
+    policy: 'workspace',
+    pageId: 'intelligence.by-domain',
+  },
+  '/reports': {
+    policy: 'workspace',
+    pageId: 'reports',
+  },
+  '/reports/:reportKey': {
+    policy: 'workspace',
+    pageId: 'reports.by-report-key',
+  },
+  '/me/professional-profile': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/me/settings': {
+    policy: 'personal',
+    pageId: 'me.settings',
+  },
+  // Section names can disclose sensitive account settings; collapse them
+  // to the same authored page identity as the settings landing page.
+  '/me/settings/:section': {
+    policy: 'personal',
+    pageId: 'me.settings',
+  },
+  '/me/activity': {
+    policy: 'personal',
+    pageId: 'me.activity',
+  },
+  '/me/events': {
+    policy: 'personal',
+    pageId: 'me.events',
+  },
+  '/me/calendar': {
+    policy: 'personal',
+    pageId: 'me.calendar',
+  },
+  '/learning': {
+    policy: 'workspace',
+    pageId: 'learning',
+  },
+  '/learning/classroom-connect': {
+    policy: 'workspace',
+    pageId: 'learning.classroom-connect',
+  },
+  '/learning/assignments': {
+    policy: 'workspace',
+    pageId: 'learning.assignments',
+  },
+  '/learning/grades': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/learning/attendance': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/learning/report-cards': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/learning/credentials': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/credentials': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/report-cards': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/learning/records': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/attendance': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/records': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/guardian/attendance': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/learning/classes/:classId': {
+    policy: 'workspace',
+    pageId: 'learning.classes.by-class-id',
+  },
+  '/family/classes/:classId/study-groups': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/classes/:classId/grades': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/teaching': {
+    policy: 'workspace',
+    pageId: 'teaching',
+  },
+  '/teaching/gradebook': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/teaching/classes/:classId': {
+    policy: 'workspace',
+    pageId: 'teaching.classes.by-class-id',
+  },
+  '/facilitation': {
+    policy: 'workspace',
+    pageId: 'facilitation',
+  },
+  '/student': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/student/courses': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/student/assignments': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/student/notifications': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/guardian/students': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/teacher/gradebook': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/calendar': {
+    policy: 'workspace',
+    pageId: 'calendar',
+  },
+  '/calendar/:source/:eventId': {
+    policy: 'workspace',
+    pageId: 'calendar.by-source.by-event-id',
+  },
+  '/messages': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/notifications': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/surveys/:invitationId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/website-templates': {
+    policy: 'workspace',
+    pageId: 'website-templates',
+  },
+  '/organizations/:organizationId/operations/:operationId/sites/:siteId/website':
+    {
+      policy: 'workspace',
+      pageId:
+        'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website',
+    },
+  '/organizations/:organizationId/sites/:siteId/settings': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.sites.by-site-id.settings',
+  },
+  '/organizations/:organizationId/sites/:siteId/launch': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.sites.by-site-id.launch',
+  },
+  '/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId':
+    {
+      policy: 'workspace',
+      pageId:
+        'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.launches.by-launch-id',
+    },
+  '/organizations/:organizationId/surveys': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/organizations/:organizationId/campaigns': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.campaigns',
+  },
+  '/organizations/:organizationId/campaigns/:campaignId': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.campaigns.by-campaign-id',
+  },
+  '/family': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/conferences': {
+    policy: 'workspace',
+    pageId: 'conferences',
+  },
+  '/discover': {
+    policy: 'workspace',
+    pageId: 'discover',
+  },
+  '/discover/:deploymentId': {
+    policy: 'workspace',
+    pageId: 'discover.by-deployment-id',
+  },
+  '/register/:classId': {
+    policy: 'workspace',
+    pageId: 'register.by-class-id',
+  },
+  '/sessions/:occurrenceId': {
+    policy: 'workspace',
+    pageId: 'sessions.by-occurrence-id',
+  },
+  '/assessment-scoring/:scoringAssignmentId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/programs': {
+    policy: 'workspace',
+    pageId: 'programs',
+  },
+  '/catalog': {
+    policy: 'workspace',
+    pageId: 'catalog',
+  },
+  '/curriculum': {
+    policy: 'workspace',
+    pageId: 'curriculum',
+  },
+  '/deployments': {
+    policy: 'workspace',
+    pageId: 'deployments',
+  },
+  '/deployments/:deploymentId': {
+    policy: 'workspace',
+    pageId: 'deployments.by-deployment-id',
+  },
+  '/deployments/:deploymentId/credentials': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/classes': {
+    policy: 'workspace',
+    pageId: 'classes',
+  },
+  '/classes/:classId': {
+    policy: 'workspace',
+    pageId: 'classes.by-class-id',
+  },
+  '/classes/:classId/credentials': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/class/:classId': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/enrollments': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/registrar': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/attendance': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/learning/support': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/support': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/teaching/classes/:classId/support/:personId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/sessions/:occurrenceId/support/:personId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/student/support': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/guardian/health': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
+  '/student-services': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/student-services/safeguarding': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/student-services/safeguarding/:caseId/:personId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/completion': {
+    policy: 'workspace',
+    pageId: 'completion',
+  },
+  '/organizations': {
+    policy: 'workspace',
+    pageId: 'organizations',
+  },
+  '/platform/accounts': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/organizations/:organizationId/professional-services': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.professional-services',
+  },
+  '/organizations/:organizationId/funding': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.funding',
+  },
+  '/organizations/:organizationId/purchasing': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.purchasing',
+  },
+  '/organizations/:organizationId/billing': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/organizations/:organizationId/billing/:invoiceId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/organizations/:organizationId': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id',
+  },
+  '/organizations/:organizationId/people': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.people',
+  },
+  '/organizations/:organizationId/relationships': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.relationships',
+  },
+  '/organizations/:organizationId/classification': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.classification',
+  },
+  '/organizations/:organizationId/settings': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.settings',
+  },
+  '*': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
+  '/go/:code': {
+    policy: 'public',
+    pageId: 'public.go-link',
+  },
+  '/public/websites/:hostname': {
+    policy: 'public',
+    pageId: 'public.website',
+  },
+  '/classroom/display/:runId': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
+  '/auth/callback': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
+} as const satisfies Record<string, RouteActivityDefinition>;
+
+export type ActivityRoutePattern = keyof typeof activityRoutePolicies;
+
+const routes = Object.entries(activityRoutePolicies).map(
+  ([path, activity]) => ({
+    path,
+    activity,
+  }),
+);
+
+/** Match authored route patterns, never send concrete URLs or parameters. */
+export function resolveActivityRoute(pathname: string) {
+  const matches = matchRoutes(routes, pathname);
+  return matches?.at(-1)?.route.activity;
+}

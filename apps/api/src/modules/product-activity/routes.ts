@@ -1,0 +1,124 @@
+import type {
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  HookHandlerDoneFunction,
+} from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import { ApiError } from '../../foundation/errors.js';
+import { errorSchema, uuidSchema } from '../../foundation/http.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import { activityBatchSchema } from './contracts.js';
+import { createProductActivityService } from './service.js';
+
+const errors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+  409: errorSchema,
+  413: errorSchema,
+  422: errorSchema,
+  429: errorSchema,
+  500: errorSchema,
+  503: errorSchema,
+} as const;
+
+function preventCaching(
+  _request: FastifyRequest,
+  reply: FastifyReply,
+  done: HookHandlerDoneFunction,
+) {
+  reply.header('Cache-Control', 'no-store');
+  done();
+}
+
+function itemsSchema(item: object) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: { items: { type: 'array', items: item } },
+  };
+}
+
+/** Candidate registration. WS-00 must activate it only after the canonical
+ * migration, rate limits, privacy policy and generated contract verification. */
+export function registerProductActivityRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createProductActivityService(database);
+  app.post(
+    '/api/v1/me/activity-events',
+    {
+      bodyLimit: 16384,
+      onRequest: preventCaching,
+      schema: {
+        operationId: 'recordPersonalActivityBatch',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        body: activityBatchSchema,
+        response: {
+          200: itemsSchema({
+            type: 'object',
+            additionalProperties: false,
+            required: ['eventId', 'id'],
+            properties: { eventId: uuidSchema, id: uuidSchema },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        return await service.ingest(
+          bearerCredential(request.headers.authorization),
+          request.body,
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.statusCode === 429) {
+          reply.header('Retry-After', '60');
+        }
+        throw error;
+      }
+    },
+  );
+  app.get(
+    '/api/v1/me/activity-events',
+    {
+      onRequest: preventCaching,
+      schema: {
+        operationId: 'listCurrentPersonalActivity',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { limit: { type: 'integer', minimum: 1, maximum: 99 } },
+        },
+        response: {
+          200: itemsSchema({
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'kind', 'pageId', 'actionId', 'receivedAt'],
+            properties: {
+              id: uuidSchema,
+              kind: { type: 'string', enum: ['page_view', 'action'] },
+              pageId: { type: 'string' },
+              actionId: { type: 'string', nullable: true },
+              receivedAt: { type: 'string' },
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request) => {
+      return service.listCurrent(
+        bearerCredential(request.headers.authorization),
+        (request.query as { limit?: number }).limit,
+      );
+    },
+  );
+}
