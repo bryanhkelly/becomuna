@@ -206,7 +206,7 @@ function SupervisionBlockStaff({
               signal,
               params: {
                 path: { blockId },
-                query: { limit: 100, ...(cursor ? { cursor } : {}) },
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
               },
             }),
           ),
@@ -311,7 +311,7 @@ function AssignSupervisionStaff({
                 signal,
                 params: {
                   path: { blockId },
-                  query: { limit: 100, ...(cursor ? { cursor } : {}) },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
                 },
               },
             ),
