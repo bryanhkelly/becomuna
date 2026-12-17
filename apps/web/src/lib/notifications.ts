@@ -1,3 +1,4 @@
+import type { NotificationItem } from '@becomuna/brentwood';
 import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { unwrap } from './api.js';
@@ -116,39 +117,100 @@ export function useUnreadNotificationCount(options: { live?: boolean } = {}) {
 }
 
 /** Marks a notification read and refreshes the mounted first pages. */
-export function useMarkNotificationRead() {
+/** The persisted state the API stores for each feed status. */
+const storedStatus = {
+  read: 'read',
+  unread: 'unread',
+  dismissed: 'dismiss',
+} as const satisfies Record<NotificationItem['status'], string>;
+
+/**
+ * Feed actions: one notification read, unread or dismissed, or everything
+ * read up to the newest notification the person has seen. Dismissal is final.
+ * Each action refreshes the mounted first pages and the unread count.
+ */
+export function useNotificationActions() {
   const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
 
-  async function markRead(notificationId: string, refresh?: () => unknown) {
+  async function run(key: string, action: () => Promise<unknown>) {
     if (pending) return;
-    setPending(notificationId);
+    setPending(key);
     setError(undefined);
     try {
-      unwrap(
-        await client.POST('/api/v1/me/notifications/{notificationId}/read', {
-          headers: organizationHeaders,
-          params: { path: { notificationId } },
-        }),
-      );
+      await action();
       await Promise.all([
         ...mountedFirstPages.map(([filter, limit]) =>
           invalidateSdkQuery(feedKey(scopeKey, filter, limit)),
         ),
         invalidateSdkQuery(summaryKey(scopeKey)),
-        refresh?.(),
       ]);
     } catch (caught) {
       setError(
         caught instanceof Error
           ? caught.message
-          : 'Read state was not updated.',
+          : 'The notification was not updated.',
       );
     } finally {
       setPending(undefined);
     }
   }
 
-  return { markRead, pending, error };
+  function setStatus(
+    notificationId: string,
+    status: NotificationItem['status'],
+    refresh?: () => unknown,
+  ) {
+    const params = { path: { notificationId } };
+    const headers = organizationHeaders;
+    return run(notificationId, async () => {
+      const stored = storedStatus[status];
+      unwrap(
+        stored === 'read'
+          ? await client.POST(
+              '/api/v1/me/notifications/{notificationId}/read',
+              {
+                headers,
+                params,
+              },
+            )
+          : stored === 'unread'
+            ? await client.POST(
+                '/api/v1/me/notifications/{notificationId}/unread',
+                { headers, params },
+              )
+            : await client.POST(
+                '/api/v1/me/notifications/{notificationId}/dismiss',
+                { headers, params },
+              ),
+      );
+      await refresh?.();
+    });
+  }
+
+  /** Marks read through `through`, the newest notification on screen. */
+  function readAll(through: string | undefined, refresh?: () => unknown) {
+    return run('all', async () => {
+      unwrap(
+        await client.POST('/api/v1/me/notifications/read-all', {
+          headers: organizationHeaders,
+          body: through ? { through } : {},
+        }),
+      );
+      await refresh?.();
+    });
+  }
+
+  return { setStatus, readAll, pending, error };
+}
+
+/** Which feed status changes a person can make. Dismissal is final. */
+export function canChangeNotificationStatus(
+  item: NotificationItem,
+  next: NotificationItem['status'],
+): boolean {
+  if (item.status === 'dismissed') return false;
+  if (next === 'dismissed') return true;
+  return item.status !== next;
 }

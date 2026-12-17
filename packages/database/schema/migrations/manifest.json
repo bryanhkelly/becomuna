@@ -1088,6 +1088,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0109-calendar-lookups and recorded its artifact checksum",
       "skippedMessage": "skipped 0109-calendar-lookups; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0110-notification-actions",
+      "sql": "0110-notification-actions.sql",
+      "modelSha256": "7c107c902d7a45c530fa42422b4cc9784677365e0ea406eccafb799a3d64d60a",
+      "schemaSha256": "66725b3fb55b10a199a89d14a9daca300e514d3d3915f1a1895ff99f2c697f88",
+      "artifact": "../forward/0110-notification-actions.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0110-notification-actions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0110-notification-actions; recorded checksum matches the forward artifact"
     }
   ]
 }

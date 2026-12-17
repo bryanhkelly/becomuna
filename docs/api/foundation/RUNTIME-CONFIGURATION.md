@@ -39,6 +39,14 @@ endpoint verifies exact request bytes and all three Svix headers before writing.
 Bind the secret to the intended Resend account; do not enable the callback
 until migrations and the intended deployment have been verified.
 
+Every campaign email ends with an unsubscribe link and carries a
+`List-Unsubscribe` header pointing at `<BECOMUNA_WEB_ORIGIN>/unsubscribe/<token>`,
+so the dispatch command refuses to start without `BECOMUNA_WEB_ORIGIN`. The
+token is the delivery's first attempt id, so retries send identical content.
+The page records the choice only when the person presses Unsubscribe; one-click
+`List-Unsubscribe-Post` is not offered yet. Migration
+`0110-notification-actions` must be applied to the target first.
+
 Notification email is a second pass in the same command, with the same role,
 provider and batch size. It runs only when both
 `COMMUNICATIONS_NOTIFICATION_SENDER` (an address, or `Name <address>`,

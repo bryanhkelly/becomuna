@@ -2092,6 +2092,16 @@ void test(
             { params: { path: { notificationId } } },
           );
           assert.equal(deniedRead.response.status, 404);
+          const deniedDismiss = await client.POST(
+            '/api/v1/me/notifications/{notificationId}/dismiss',
+            { params: { path: { notificationId } } },
+          );
+          assert.equal(deniedDismiss.response.status, 404);
+          const deniedThrough = await client.POST(
+            '/api/v1/me/notifications/read-all',
+            { body: { through: notificationId } },
+          );
+          assert.equal(deniedThrough.response.status, 404);
           const otherUnread = await client.GET('/api/v1/me/notifications', {
             params: { query: { limit: 99, state: 'unread' } },
           });
@@ -2179,6 +2189,51 @@ void test(
               WHERE id='${notificationId}' AND state='read'`,
           ).trim(),
           '1',
+        );
+        const unreadAgain = await client.POST(
+          '/api/v1/me/notifications/{notificationId}/unread',
+          { params: { path: { notificationId } } },
+        );
+        assert.equal(unreadAgain.response.status, 200);
+        assert.equal(unreadAgain.data?.state, 'unread');
+        const unreadRestored = await client.GET(
+          '/api/v1/me/notifications/summary',
+        );
+        assert.equal(unreadRestored.data?.unread, unreadBefore.data?.unread);
+        const readAll = await client.POST('/api/v1/me/notifications/read-all', {
+          body: { through: notificationId },
+        });
+        assert.equal(readAll.response.status, 200);
+        assert.ok((readAll.data?.read ?? 0) >= 1);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT state FROM notifications WHERE id='${notificationId}'`,
+          ).trim(),
+          'read',
+        );
+        const dismissed = await client.POST(
+          '/api/v1/me/notifications/{notificationId}/dismiss',
+          { params: { path: { notificationId } } },
+        );
+        assert.equal(dismissed.response.status, 200);
+        assert.equal(dismissed.data?.state, 'archived');
+        const dismissedAgain = await client.POST(
+          '/api/v1/me/notifications/{notificationId}/dismiss',
+          { params: { path: { notificationId } } },
+        );
+        assert.equal(dismissedAgain.response.status, 200);
+        const readAfterDismiss = await client.POST(
+          '/api/v1/me/notifications/{notificationId}/read',
+          { params: { path: { notificationId } } },
+        );
+        assert.equal(readAfterDismiss.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT state FROM notifications WHERE id='${notificationId}'`,
+          ).trim(),
+          'archived',
         );
         const persisted = psql(
           DATABASE,

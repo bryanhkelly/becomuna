@@ -64,6 +64,32 @@ void describe('Email provider transport', () => {
     );
   });
 
+  void it('passes list headers and refuses header injection', async () => {
+    const bodies: string[] = [];
+    const provider = createResendProvider('test', (_input, init) => {
+      bodies.push(typeof init?.body === 'string' ? init.body : '');
+      return Promise.resolve(Response.json({ id: 'provider-124' }));
+    });
+    const headers = {
+      'List-Unsubscribe': '<https://app.example.test/unsubscribe/token>',
+    };
+    await provider.send({ ...message, headers });
+    assert.deepEqual(
+      (JSON.parse(bodies[0] ?? '{}') as { headers?: unknown }).headers,
+      headers,
+    );
+    await assert.rejects(
+      provider.send({
+        ...message,
+        headers: { 'List-Unsubscribe': '<https://x.test>\r\nBcc: a@b.test' },
+      }),
+    );
+    await assert.rejects(
+      provider.send({ ...message, headers: { 'Bad Header': 'value' } }),
+    );
+    assert.equal(bodies.length, 1);
+  });
+
   void it('normalizes failures without retrying or leaking content', async () => {
     for (const [status, state, retryable, stopBatch] of [
       [400, 'rejected', false, false],

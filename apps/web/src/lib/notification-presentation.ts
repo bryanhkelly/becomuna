@@ -2,7 +2,7 @@ import {
   classifyNotification,
   notificationCategory,
   notificationTitle,
-  notificationTypes,
+  notificationPriority,
   type NotificationSubject,
   type paths,
 } from '@becomuna/sdk';
@@ -77,6 +77,11 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         ? 'A credential for a learner you support changed.'
         : 'A credential changed.';
     case 'grade': {
+      if (subject.event === 'missing') {
+        return subject.family
+          ? 'Work for a learner you support is recorded as missing.'
+          : 'Work is recorded as missing.';
+      }
       const what =
         subject.event === 'feedback'
           ? 'New feedback is'
@@ -132,7 +137,7 @@ export function presentNotification(
       ? {
           href: notificationDestination(subject, audience),
           actionLabel: actionLabel(subject),
-          priority: notificationTypes[subject.type].priority,
+          priority: notificationPriority(subject),
         }
       : {}),
   };

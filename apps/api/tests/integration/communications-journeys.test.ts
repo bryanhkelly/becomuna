@@ -1794,6 +1794,66 @@ void test(
           ),
           '1',
         );
+        // The email's unsubscribe token is the delivery's first attempt id.
+        const unsubscribeToken = scalar(
+          `SELECT id FROM domain_events WHERE aggregate_type='campaign_delivery'
+             AND aggregate_id='${ws07(0x312)}'
+             AND event_kind='campaign.delivery.attempt_started'`,
+        );
+        assert.equal(
+          await workerDatabase.run({ readOnly: true }, async (sql) => {
+            const tokens = await sql.query<{ token: string }>(
+              'SELECT becomuna_auth.campaign_unsubscribe_token($1,$2) AS token',
+              [ws07(0x312), unsubscribeToken],
+            );
+            return tokens.rows[0]?.token;
+          }),
+          unsubscribeToken,
+        );
+        assert.equal(
+          scalar(
+            `SELECT has_function_privilege('becomuna_app',
+               'becomuna_auth.campaign_unsubscribe_token(uuid,uuid)','EXECUTE')`,
+          ),
+          'f',
+        );
+        const publicClient = createBecomunaClient({
+          baseUrl: `http://127.0.0.1:${bound.port}`,
+        });
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const unsubscribed = await publicClient.POST(
+            '/api/v1/public/campaign-unsubscribes/{token}',
+            { params: { path: { token: unsubscribeToken } } },
+          );
+          assert.equal(unsubscribed.response.status, 200);
+          assert.equal(
+            unsubscribed.data?.organizationName,
+            scalar(
+              `SELECT name FROM organizations WHERE id='${IDS.organization}'`,
+            ),
+          );
+        }
+        assert.equal(
+          scalar(
+            `SELECT count(*) FROM contact_suppressions
+              WHERE organization_id='${IDS.organization}'
+                AND address='${LEARNER_EMAIL}' AND channel='email'`,
+          ),
+          '1',
+        );
+        assert.equal(
+          scalar(
+            `SELECT count(*) FROM domain_events
+              WHERE aggregate_id='${ws07(0x312)}'
+                AND event_kind='campaign.recipient.unsubscribed'`,
+          ),
+          '1',
+        );
+        const unknownUnsubscribe = await publicClient.POST(
+          '/api/v1/public/campaign-unsubscribes/{token}',
+          { params: { path: { token: ws07(0x315) } } },
+        );
+        assert.equal(unknownUnsubscribe.response.status, 404);
         await signIn('staff-a');
         const originalIntent = await client.POST(
           '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/delivery-intents',

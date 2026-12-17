@@ -4,7 +4,12 @@ import {
   combinedReceiptRepository,
   notificationEmailSettings,
   notificationEmailText,
+  webOriginSetting,
 } from '../src/modules/communications/notification-dispatch-repository.js';
+import {
+  campaignEmailText,
+  campaignUnsubscribeUrl,
+} from '../src/modules/communications/dispatch-repository.js';
 import type { EmailDeliveryEvent } from '../src/modules/communications/email-provider.js';
 
 void test('notification email is off unless sender and origin are both set', () => {
@@ -101,4 +106,42 @@ void test('receipts try each delivery table until one matches', async () => {
     ).recordReceipt(event),
     false,
   );
+});
+
+void test('campaign email ends with a stable unsubscribe link', () => {
+  const token = '22222222-2222-4222-8222-222222222222';
+  const text = campaignEmailText(
+    'Spring open house.\n\n',
+    'https://app.example.test',
+    token,
+  );
+  assert.equal(
+    text,
+    [
+      'Spring open house.',
+      '',
+      '--',
+      `Unsubscribe from these emails: https://app.example.test/unsubscribe/${token}`,
+    ].join('\n'),
+  );
+  assert.equal(
+    campaignUnsubscribeUrl('https://app.example.test', token),
+    `https://app.example.test/unsubscribe/${token}`,
+  );
+});
+
+void test('the web origin must be a bare https origin', () => {
+  assert.equal(webOriginSetting({}), undefined);
+  assert.equal(
+    webOriginSetting({ BECOMUNA_WEB_ORIGIN: 'https://app.example.test/' }),
+    'https://app.example.test',
+  );
+  for (const origin of [
+    'http://app.example.test',
+    'https://app.example.test/path',
+    'https://user:pass@app.example.test',
+    'not a url',
+  ]) {
+    assert.throws(() => webOriginSetting({ BECOMUNA_WEB_ORIGIN: origin }));
+  }
 });

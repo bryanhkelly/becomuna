@@ -7,9 +7,38 @@ const claimSql = 'SELECT * FROM becomuna_auth.claim_campaign_delivery($1,$2)';
 const beginSql =
   'SELECT * FROM becomuna_auth.begin_campaign_delivery($1,$2,$3)';
 
-/** A dedicated worker connection, never an ordinary application principal. */
+const tokenSql =
+  'SELECT becomuna_auth.campaign_unsubscribe_token($1,$2) AS token';
+
+/**
+ * The campaign body followed by its unsubscribe link. The token is the
+ * delivery's first attempt id, so retries send identical content.
+ */
+export function campaignEmailText(
+  body: string,
+  origin: string,
+  token: string,
+): string {
+  return [
+    body.trimEnd(),
+    '',
+    '--',
+    `Unsubscribe from these emails: ${campaignUnsubscribeUrl(origin, token)}`,
+  ].join('\n');
+}
+
+export function campaignUnsubscribeUrl(origin: string, token: string): string {
+  return `${origin}/unsubscribe/${encodeURIComponent(token)}`;
+}
+
+/**
+ * A dedicated worker connection, never an ordinary application principal.
+ * With an origin, every campaign email carries an unsubscribe link and a
+ * List-Unsubscribe header; the dispatch entry point always passes one.
+ */
 export function createCampaignDispatchRepository(
   database: Database,
+  options: { origin?: string } = {},
 ): CampaignDispatchRepository & CampaignReceiptRepository {
   return {
     claimNext(claimId, provider) {
@@ -41,20 +70,39 @@ export function createCampaignDispatchRepository(
           idempotency_key: string;
         }>(beginSql, [claim.deliveryId, claim.claimId, provider]);
         const row = optionalWorkerRow(result.rows);
-        return row
-          ? {
-              attemptId: row.attempt_id,
-              provider: row.provider,
-              message: {
-                from: row.sender,
-                to: row.destination,
-                subject: row.subject,
-                text: row.body_text,
-                deliveryId: claim.deliveryId,
-                idempotencyKey: row.idempotency_key,
-              },
-            }
-          : undefined;
+        if (!row) return undefined;
+        const origin = options.origin;
+        let token: string | undefined;
+        if (origin) {
+          const tokens = await sql.query<{ token: string | null }>(tokenSql, [
+            claim.deliveryId,
+            row.attempt_id,
+          ]);
+          token = tokens.rows[0]?.token ?? undefined;
+          if (!token) throw new Error('Unsubscribe token is unavailable');
+        }
+        return {
+          attemptId: row.attempt_id,
+          provider: row.provider,
+          message: {
+            from: row.sender,
+            to: row.destination,
+            subject: row.subject,
+            text:
+              origin && token
+                ? campaignEmailText(row.body_text, origin, token)
+                : row.body_text,
+            ...(origin && token
+              ? {
+                  headers: {
+                    'List-Unsubscribe': `<${campaignUnsubscribeUrl(origin, token)}>`,
+                  },
+                }
+              : {}),
+            deliveryId: claim.deliveryId,
+            idempotencyKey: row.idempotency_key,
+          },
+        };
       });
     },
     recordReceipt(event) {

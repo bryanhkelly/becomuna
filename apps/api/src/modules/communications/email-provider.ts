@@ -8,6 +8,8 @@ export interface EmailMessage {
   subject: string;
   text: string;
   html?: string;
+  /** Extra provider headers, such as List-Unsubscribe; never content. */
+  headers?: Readonly<Record<string, string>>;
   deliveryId: string;
   idempotencyKey: string;
 }

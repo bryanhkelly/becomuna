@@ -957,7 +957,10 @@
       "public_contracts": [
         "listMyNotifications",
         "getMyNotificationSummary",
-        "markMyNotificationRead"
+        "markMyNotificationRead",
+        "markMyNotificationUnread",
+        "dismissMyNotification",
+        "markAllMyNotificationsRead"
       ],
       "dependency_ids": ["AUTH-05", "PLAT-05"],
       "consumers": ["apps/api/src/modules/communications/routes.ts"],
@@ -979,7 +982,10 @@
         "operation_ids": [
           "listMyNotifications",
           "getMyNotificationSummary",
-          "markMyNotificationRead"
+          "markMyNotificationRead",
+          "markMyNotificationUnread",
+          "dismissMyNotification",
+          "markAllMyNotificationsRead"
         ]
       }
     },
@@ -993,12 +999,14 @@
         "EmailProvider",
         "CampaignDispatchRepository",
         "CampaignReceiptRepository",
-        "receiveResendDeliveryReceipt"
+        "receiveResendDeliveryReceipt",
+        "unsubscribeFromCampaignEmail"
       ],
       "dependency_ids": ["CORE-02", "AUTH-05", "PLAT-04"],
       "consumers": [
         "apps/api/src/communications-dispatch.ts",
-        "apps/api/src/modules/communications/receipt-route.ts"
+        "apps/api/src/modules/communications/receipt-route.ts",
+        "apps/api/src/modules/communications/routes.ts"
       ],
       "test_refs": [
         "apps/api/tests/integration/communications-journeys.test.ts",
@@ -1013,7 +1021,10 @@
       "activation": {
         "workstream": "WS-07",
         "reason": "Scheduled campaign delivery requires durable email attempts and signed receipt reconciliation.",
-        "operation_ids": ["receiveResendDeliveryReceipt"]
+        "operation_ids": [
+          "receiveResendDeliveryReceipt",
+          "unsubscribeFromCampaignEmail"
+        ]
       },
       "operation_access": [
         {
@@ -1027,6 +1038,17 @@
           "test_ref": "apps/api/tests/integration/resend-receipt-http.test.ts",
           "positive": "assert.equal(accepted.statusCode, 204)",
           "negative": "assert.equal(tampered.statusCode, 401)"
+        },
+        {
+          "operation_id": "unsubscribeFromCampaignEmail",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/campaign-unsubscribes/{token}",
+          "method": "post",
+          "policy": "The token is a campaign delivery's first attempt id, carried only by that email. It records an organization-scoped email suppression that campaign eligibility already refuses, discloses only the sender organization's name, and unknown tokens are concealed.",
+          "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
+          "positive": "assert.equal(unsubscribed.response.status, 200)",
+          "negative": "assert.equal(unknownUnsubscribe.response.status, 404)"
         }
       ],
       "evidence": {

@@ -450,6 +450,11 @@ export const activityRoutePolicies = {
     policy: 'system',
     pageId: 'system.surface',
   },
+  // The path carries a campaign unsubscribe token; never collected.
+  '/unsubscribe/:token': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
   '/auth/callback': {
     policy: 'system',
     pageId: 'system.surface',

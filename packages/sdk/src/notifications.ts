@@ -72,7 +72,7 @@ export type NotificationSubject =
     }
   | {
       type: 'grade';
-      event: 'released' | 'corrected' | 'feedback';
+      event: 'released' | 'corrected' | 'feedback' | 'missing';
       evaluationId: string;
       classId: string;
       hasFeedback: boolean;
@@ -89,12 +89,14 @@ const enrollmentStates = [
 ] as const;
 export type EnrollmentNotificationState = (typeof enrollmentStates)[number];
 
+export type NotificationPriority = 'routine' | 'action-required';
+
 export interface NotificationTypeDefinition {
   kind: NotificationKind;
   /** The payload `source` or `event` value the producer writes. */
   producerKey: { field: 'source' | 'event'; value: string };
   category: NotificationCategory;
-  priority: 'routine' | 'action-required';
+  priority: NotificationPriority;
 }
 
 export const notificationTypes: Readonly<
@@ -283,6 +285,7 @@ export function classifyNotification(notification: {
       'released',
       'corrected',
       'feedback',
+      'missing',
     ] as const);
     const evaluationId = text(payload['evaluationId']);
     const classId = text(payload['classId']);
@@ -338,12 +341,26 @@ export function notificationTitle(subject: NotificationSubject): string {
     case 'grade':
       return subject.event === 'feedback'
         ? 'New feedback'
-        : subject.event === 'corrected'
-          ? 'Grade updated'
-          : subject.hasFeedback
-            ? 'Grade and feedback released'
-            : 'Grade released';
+        : subject.event === 'missing'
+          ? 'Missing work'
+          : subject.event === 'corrected'
+            ? 'Grade updated'
+            : subject.hasFeedback
+              ? 'Grade and feedback released'
+              : 'Grade released';
   }
+}
+
+/**
+ * Priority for a classified notification. Missing work asks for action even
+ * though other grade events are routine.
+ */
+export function notificationPriority(
+  subject: NotificationSubject,
+): NotificationPriority {
+  return subject.type === 'grade' && subject.event === 'missing'
+    ? 'action-required'
+    : notificationTypes[subject.type].priority;
 }
 
 /** Category for a classified notification, or a neutral fallback. */
