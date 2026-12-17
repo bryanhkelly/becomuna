@@ -8,6 +8,7 @@ interface AgendaItem {
   title: string;
   titleHref?: string;
   organization?: string;
+  organizationHref?: string;
   state: string;
   source: string;
   startsAt: string;
@@ -52,7 +53,17 @@ export function CalendarAgenda({
             ) : (
               <strong>{item.title}</strong>
             )}
-            {item.organization ? <small>{item.organization}</small> : null}
+            {item.organization ? (
+              item.organizationHref ? (
+                <Link asChild variant="standalone">
+                  <RouterLink to={item.organizationHref}>
+                    {item.organization}
+                  </RouterLink>
+                </Link>
+              ) : (
+                <small>{item.organization}</small>
+              )
+            ) : null}
             <small>{item.source}</small>
             <time dateTime={item.startsAt}>
               {formatDateTime(item.startsAt)}
