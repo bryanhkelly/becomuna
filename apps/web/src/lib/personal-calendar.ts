@@ -62,3 +62,97 @@ export function localDateTimeInstant(value: unknown): string {
   }
   return date.toISOString();
 }
+
+const pad2 = (part: number) => String(part).padStart(2, '0');
+
+/** Viewer-local calendar date key, `YYYY-MM-DD`. */
+export function localDateKey(value: Date): string {
+  return `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
+}
+
+/** Month cells in calendar order, Sunday first, with leading and trailing blanks. */
+export function monthCalendarGrid(
+  year: number,
+  month: number,
+  locale?: string,
+) {
+  const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const labelFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+  const weekdays = Array.from({ length: 7 }, (_, index) =>
+    weekdayFormat.format(new Date(2024, 0, 7 + index)),
+  );
+  const first = new Date(year, month, 1);
+  const days = new Date(year, month + 1, 0).getDate();
+  const today = localDateKey(new Date());
+  const cells: ({
+    date: string;
+    label: string;
+    shortLabel: string;
+    today?: boolean;
+  } | null)[] = Array.from({ length: first.getDay() }, () => null);
+  for (let day = 1; day <= days; day += 1) {
+    const date = new Date(year, month, day);
+    const key = localDateKey(date);
+    cells.push({
+      date: key,
+      label: labelFormat.format(date),
+      shortLabel: String(day),
+      ...(key === today ? { today: true } : {}),
+    });
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  return { weekdays, cells };
+}
+
+const sourceActivity = {
+  learning: 'class-session',
+  event: 'community-event',
+  personal: 'appointment',
+} as const;
+
+const sourceKind = {
+  learning: 'session',
+  event: 'event',
+  personal: 'appointment',
+} as const;
+
+/** A My Calendar occurrence as a Brentwood schedule entry, in viewer-local time. */
+export function accountCalendarEntry(item: {
+  id: string;
+  title: string;
+  source: AccountCalendarSource;
+  state: string;
+  startsAt: string;
+  endsAt: string;
+  organizationName?: string | null;
+}) {
+  const start = new Date(item.startsAt);
+  const end = new Date(item.endsAt);
+  const time = new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  const sameDay = localDateKey(start) === localDateKey(end);
+  return {
+    id: item.id,
+    date: localDateKey(start),
+    title: item.title,
+    timeLabel: `${time.format(start)} – ${time.format(end)}`,
+    sourceLabel: accountCalendarSourceLabel(item.source),
+    ...(item.organizationName ? { description: item.organizationName } : {}),
+    record: {
+      kind: sourceKind[item.source],
+      id: item.id,
+      occurrenceId: item.id,
+    },
+    recordHref: accountCalendarDestination(item).href,
+    activity: sourceActivity[item.source],
+    ...(sameDay
+      ? {
+          startMinute: start.getHours() * 60 + start.getMinutes(),
+          endMinute: end.getHours() * 60 + end.getMinutes(),
+        }
+      : {}),
+    ...(item.state === 'cancelled' ? { status: 'Cancelled' } : {}),
+  };
+}

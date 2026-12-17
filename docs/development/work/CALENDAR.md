@@ -18,7 +18,7 @@ Event registration, waitlists and attendance are out of scope. Class registratio
 - Class sessions schedule, reschedule with expected times, cancel and reserve rooms. Room conflicts are checked inside commands. Slice 1 adds the database exclusion constraint on `resource_reservations` as migration 0102.
 - Slice 2 adds migration 0103: organization events with purpose, visibility and draft/published state, and organizer create, revise, reschedule, publish and cancel commands under `/api/v1/organization-events`. No function writes `interest_event_registrations`, so My Events still only shows seeded rows.
 - The SDK has RFC 5545 export (`exportCalendar`, `exportClassCalendar`) with no web consumer.
-- Web uses a local `CalendarAgenda` list. The pinned Brentwood artifact already exports `MonthCalendar`, `WeekCalendar`, `AgendaList`, `CalendarSourceFilter`, `TimeZoneField`, `RecurrenceFields` and `EventProfilePage`.
+- My Calendar uses Brentwood `MonthCalendar` and `AgendaList`, and the workspace calendar uses `AgendaList`; the local `CalendarAgenda` is removed. The pinned Brentwood artifact already exports `MonthCalendar`, `WeekCalendar`, `AgendaList`, `CalendarSourceFilter`, `TimeZoneField`, `RecurrenceFields` and `EventProfilePage`.
 - Brentwood's reference app models an event lifecycle that also includes capacity, waitlist and attendance; only the organizer lifecycle is in scope here. Its SDK reconciliation registers no calendar, event, conference or room family.
 - Migration `0095-calendar-event-child` is on main. Primary application needs separate owner authorization.
 
@@ -38,6 +38,7 @@ Event registration, waitlists and attendance are out of scope. Class registratio
    - Replace the local `CalendarAgenda` with Brentwood month, week and agenda views on both calendars.
    - Add an organization events directory, the event editor, `EventProfilePage` and a public event page.
    - Wire an "Add to calendar" ICS download through the existing SDK export.
+   - Done on main: My Calendar month view and agenda, the workspace calendar agenda, the Events directory with draft creation, and the event page on `EventProfilePage` with publish, edit, reschedule and cancel. Remaining: the week view, room choice in the event editor, a public event page, the ICS download and SDK reconciliation families.
    - Register calendar, event, conference and room families in Brentwood SDK reconciliation.
 6. **Notifications.** Through the existing communications module, send reminders and reschedule or cancellation notices for events, appointments and class sessions. Respect communication preferences. Do not add a separate notification path.
 

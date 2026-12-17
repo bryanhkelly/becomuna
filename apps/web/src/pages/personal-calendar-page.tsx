@@ -1,7 +1,9 @@
-import { CalendarAgenda } from '../components/calendar-agenda.js';
+import { CollectionState } from '../components/collection-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
+  AgendaList,
   Button,
+  MonthCalendar,
   PageFrame,
   PageHeader,
   Notice,
@@ -11,17 +13,17 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { calendarSources } from '../lib/calendar-sources.js';
 import {
   accountCalendarOmission,
   accountCalendarSummary,
 } from '../lib/calendar-projections.js';
-import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
-  accountCalendarDestination,
-  accountCalendarSourceLabel,
+  accountCalendarEntry,
+  localDateKey,
+  monthCalendarGrid,
   orderPersonalCalendar,
   personalCalendarMonth,
   type AccountCalendarSource,
@@ -37,6 +39,11 @@ function PersonalCalendarAgenda() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [source, setSource] = useState<'all' | AccountCalendarSource>('all');
+  const [selectedDate, setSelectedDate] = useState(() =>
+    localDateKey(new Date()),
+  );
+  const navigate = useNavigate();
+  const grid = monthCalendarGrid(month.year, month.month);
   const range = personalCalendarMonth(month.year, month.month);
   const calendar = useSdkQuery(
     `${scopeKey}:universal-calendar:${range.startsAt}:${range.endsAt}`,
@@ -63,15 +70,16 @@ function PersonalCalendarAgenda() {
       );
     },
   );
-  const items = orderPersonalCalendar(
+  const entries = orderPersonalCalendar(
     (calendar.data?.items ?? []).filter(
       (item) => source === 'all' || source === item.source,
     ),
-  );
+  ).map(accountCalendarEntry);
 
   function moveMonth(amount: number) {
     setMonth((current) => {
       const next = new Date(current.year, current.month + amount, 1);
+      setSelectedDate(localDateKey(next));
       return { year: next.getFullYear(), month: next.getMonth() };
     });
   }
@@ -92,6 +100,7 @@ function PersonalCalendarAgenda() {
           onClick={() => {
             const now = new Date();
             setMonth({ year: now.getFullYear(), month: now.getMonth() });
+            setSelectedDate(localDateKey(now));
           }}
         >
           This month
@@ -125,32 +134,36 @@ function PersonalCalendarAgenda() {
           <option value="personal">Personal appointments</option>
         </Select>
       </Field>
-      <CalendarAgenda
+      <MonthCalendar
+        label={range.label}
+        weekdays={grid.weekdays}
+        cells={grid.cells}
+        entries={entries}
+        selectedDate={selectedDate}
+        onDateChange={setSelectedDate}
+        onEntryOpen={(entry) => {
+          if (entry.recordHref) void navigate(entry.recordHref);
+        }}
+        showSelectedAgenda
+        hideHeading
+      />
+      <CollectionState
         query={calendar}
-        items={items.map((item) => {
-          const destination = accountCalendarDestination(item);
-          return {
-            id: item.id,
-            title: item.title,
-            titleHref: destination.href,
-            ...(item.organizationName
-              ? {
-                  organization: item.organizationName,
-                  organizationHref: organizationRecordLink(item.organizationId)
-                    .href,
-                }
-              : {}),
-            state: item.state,
-            source: accountCalendarSourceLabel(item.source),
-            startsAt: item.startsAt,
-            endsAt: item.endsAt,
-            destination,
-          };
-        })}
+        itemCount={entries.length}
         loadingLabel="Loading your account calendar."
         incompleteLabel="This calendar range is incomplete. Additional activities may exist."
         emptyLabel="No scheduled activities in this range"
-      />
+      >
+        <AgendaList
+          entries={entries}
+          days={grid.cells.filter((cell) => cell !== null)}
+          showDate
+          headingLevel="h3"
+          onEntryOpen={(entry) => {
+            if (entry.recordHref) void navigate(entry.recordHref);
+          }}
+        />
+      </CollectionState>
     </>
   );
 }

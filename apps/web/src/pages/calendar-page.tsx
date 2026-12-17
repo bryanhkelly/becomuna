@@ -1,6 +1,7 @@
-import { CalendarAgenda } from '../components/calendar-agenda.js';
+import { CollectionState } from '../components/collection-state.js';
 import { formatDateTime } from '../lib/format.js';
 import {
+  AgendaList,
   Button,
   EmptyState,
   Notice,
@@ -17,11 +18,11 @@ import {
   type PersonalCalendarSource,
 } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  calendarEventPath,
   calendarEventDestination,
   findCalendarEvent,
+  workspaceCalendarEntry,
 } from '../lib/calendar-navigation.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -74,6 +75,7 @@ function usePersonalCalendar() {
 export function CalendarPage() {
   const { calendar, sources, available } = usePersonalCalendar();
   const { session } = useSession();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<'upcoming' | 'all'>('upcoming');
   const [source, setSource] = useState<PersonalCalendarSource | 'all'>('all');
   const selected =
@@ -145,22 +147,29 @@ export function CalendarPage() {
               ))}
             </Select>
           </Field>
-          <CalendarAgenda
+          <CollectionState
             query={calendar}
-            items={events.map((event) => ({
-              id: `${event.source}:${event.id}`,
-              title: event.title,
-              titleHref: calendarEventPath(event),
-              state: event.state.replaceAll('_', ' '),
-              source: workspaceCalendarSourceLabel(event.source),
-              startsAt: event.startsAt,
-              endsAt: event.endsAt,
-              destination: calendarEventDestination(event),
-            }))}
+            itemCount={events.length}
             loadingLabel="Loading the workspace calendar."
             incompleteLabel="This calendar read is incomplete. Additional events may exist."
             emptyLabel="No events in this range"
-          />
+          >
+            <AgendaList
+              entries={[...events]
+                .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+                .map((event) =>
+                  workspaceCalendarEntry(
+                    event,
+                    workspaceCalendarSourceLabel(event.source),
+                  ),
+                )}
+              showDate
+              headingLevel="h3"
+              onEntryOpen={(entry) => {
+                if (entry.recordHref) void navigate(entry.recordHref);
+              }}
+            />
+          </CollectionState>
         </>
       )}
     </PageFrame>
