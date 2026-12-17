@@ -13,8 +13,8 @@ Base revision: main `9f8eae79590e35e8e31f139c6679138154026aba`. Owner authorized
 
 - Canonical migration runner applied 0001–0123 on disposable PostgreSQL 18. Migration equivalence passed (fresh, historical upgrade, compiled catalog).
 - Reference workflow and learning journey suites: 18 tests passed, including owner-only history, foreign class denial, submitted response, verified attachment metadata, draft reopening, grade revision visibility before and after release.
-- Web test suite: 213 passed; a subsequent focused three-test roster suite also passed, including the new filter regression test. TypeScript, lint, compiled schema, contract/SDK checks, architecture, foundation registry, docs validation and Brentwood pin checks passed locally.
-- Both canonical CI jobs and independent review remain required before main integration. Primary migration and deployed smoke testing are separately gated.
+- Web test suite: 213 passed; a subsequent focused three-test roster suite also passed, including the new filter regression test. TypeScript, compiled schema, contract/SDK checks, architecture, foundation registry, docs validation and Brentwood pin checks passed locally.
+- The initial full local lint attempt exhausted the available Node heap. Hosted CI identified a redundant async callback; it now returns a resolved promise directly. Both canonical CI jobs and independent review remain required before main integration. Primary migration and deployed smoke testing are separately gated.
 
 ## Remaining work
 

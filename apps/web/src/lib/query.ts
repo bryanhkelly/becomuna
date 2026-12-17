@@ -224,6 +224,6 @@ export function useOptionalSdkQuery<T>(
 ): QueryResult<T | undefined> {
   return useSdkQuery<T | undefined>(
     enabled ? key : `${key}:disabled`,
-    enabled ? load : async () => undefined,
+    enabled ? load : () => Promise.resolve(undefined),
   );
 }
