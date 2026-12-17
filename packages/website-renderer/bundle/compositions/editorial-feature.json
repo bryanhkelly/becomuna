@@ -1,0 +1,46 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "editorial-feature",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "article",
+      "components": [
+        {
+          "component": "article",
+          "variant": "feature"
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "components": [
+        {
+          "component": "item-collection",
+          "variant": "editorial-related",
+          "bind": {
+            "scope": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

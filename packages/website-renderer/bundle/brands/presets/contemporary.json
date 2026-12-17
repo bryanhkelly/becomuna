@@ -1,0 +1,11 @@
+{
+  "format": "website-templates-brand/v1",
+  "id": "contemporary",
+  "version": "1.0.0",
+  "typography": "neutral-sans",
+  "colors": {
+    "ink": "#191919",
+    "canvas": "#ffffff",
+    "accent": "#aaaaaa"
+  }
+}

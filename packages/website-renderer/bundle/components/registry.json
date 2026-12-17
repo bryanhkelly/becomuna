@@ -1,0 +1,506 @@
+{
+  "format": "website-templates-component-registry/v1",
+  "contractVersion": "reference-1.1.0",
+  "components": [
+    {
+      "component": "masthead",
+      "variant": "auto",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "heritage",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "community",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "compact",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "expressive",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "immersive",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "classic",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "journal",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "search",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "minimal",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "action",
+      "implemented": true
+    },
+    {
+      "component": "masthead",
+      "variant": "hub",
+      "implemented": true
+    },
+    {
+      "component": "footer",
+      "variant": "auto",
+      "implemented": true
+    },
+    {
+      "component": "footer",
+      "variant": "default",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "atlas",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "bright",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "campus",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "classic",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "commons",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "community",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "conversion",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "focus",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "folio",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "heritage",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "immersive",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "modern",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "narrative",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "split",
+      "implemented": true
+    },
+    {
+      "component": "hero",
+      "variant": "summit",
+      "implemented": true
+    },
+    {
+      "component": "home-support",
+      "variant": "auto",
+      "implemented": true
+    },
+    {
+      "component": "home-support",
+      "variant": "hub",
+      "implemented": true
+    },
+    {
+      "component": "home-support",
+      "variant": "workspace",
+      "implemented": true
+    },
+    {
+      "component": "page-intro",
+      "variant": "default",
+      "implemented": true
+    },
+    {
+      "component": "page-intro",
+      "variant": "category",
+      "implemented": true
+    },
+    {
+      "component": "page-intro",
+      "variant": "collection",
+      "implemented": true
+    },
+    {
+      "component": "page-intro",
+      "variant": "comparison",
+      "implemented": true
+    },
+    {
+      "component": "page-intro",
+      "variant": "directory",
+      "implemented": true
+    },
+    {
+      "component": "page-intro",
+      "variant": "information",
+      "implemented": true
+    },
+    {
+      "component": "page-intro",
+      "variant": "schedule",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "default",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "cinematic",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "compact",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "editorial",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "editorial-related",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "faceted",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "featured",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "grid",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "grouped",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "index",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "list",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "rows",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "search-results",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "tiles",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "destinations",
+      "implemented": true
+    },
+    {
+      "component": "detail-hero",
+      "variant": "editorial",
+      "implemented": true
+    },
+    {
+      "component": "detail-hero",
+      "variant": "immersive",
+      "implemented": true
+    },
+    {
+      "component": "detail-hero",
+      "variant": "product",
+      "implemented": true
+    },
+    {
+      "component": "detail-hero",
+      "variant": "split",
+      "implemented": true
+    },
+    {
+      "component": "detail-hero",
+      "variant": "structured",
+      "implemented": true
+    },
+    {
+      "component": "article",
+      "variant": "feature",
+      "implemented": true
+    },
+    {
+      "component": "article",
+      "variant": "longform",
+      "implemented": true
+    },
+    {
+      "component": "article",
+      "variant": "magazine",
+      "implemented": true
+    },
+    {
+      "component": "article",
+      "variant": "multimedia",
+      "implemented": true
+    },
+    {
+      "component": "people-grid",
+      "variant": "featured",
+      "implemented": true
+    },
+    {
+      "component": "people-grid",
+      "variant": "grouped",
+      "implemented": true
+    },
+    {
+      "component": "people-grid",
+      "variant": "list",
+      "implemented": true
+    },
+    {
+      "component": "people-grid",
+      "variant": "portrait",
+      "implemented": true
+    },
+    {
+      "component": "contact",
+      "variant": "directory",
+      "implemented": true
+    },
+    {
+      "component": "contact",
+      "variant": "location",
+      "implemented": true
+    },
+    {
+      "component": "contact",
+      "variant": "split",
+      "implemented": true
+    },
+    {
+      "component": "form-block",
+      "variant": "guided",
+      "implemented": true
+    },
+    {
+      "component": "form-block",
+      "variant": "single",
+      "implemented": true
+    },
+    {
+      "component": "form-block",
+      "variant": "split",
+      "implemented": true
+    },
+    {
+      "component": "schedule",
+      "variant": "agenda",
+      "implemented": true
+    },
+    {
+      "component": "schedule",
+      "variant": "calendar",
+      "implemented": true
+    },
+    {
+      "component": "search",
+      "variant": "scoped",
+      "implemented": true
+    },
+    {
+      "component": "search",
+      "variant": "unified",
+      "implemented": true
+    },
+    {
+      "component": "comparison",
+      "variant": "cards",
+      "implemented": true
+    },
+    {
+      "component": "comparison",
+      "variant": "matrix",
+      "implemented": true
+    },
+    {
+      "component": "multimedia",
+      "variant": "library",
+      "implemented": true
+    },
+    {
+      "component": "multimedia",
+      "variant": "player",
+      "implemented": true
+    },
+    {
+      "component": "information",
+      "variant": "faq",
+      "implemented": true
+    },
+    {
+      "component": "information",
+      "variant": "resource",
+      "implemented": true
+    },
+    {
+      "component": "campaign",
+      "variant": "impact",
+      "implemented": true
+    },
+    {
+      "component": "campaign",
+      "variant": "seasonal",
+      "implemented": true
+    },
+    {
+      "component": "item-spotlight",
+      "variant": "default",
+      "implemented": true
+    },
+    {
+      "component": "item-spotlight",
+      "variant": "presenter",
+      "implemented": true
+    },
+    {
+      "component": "fact-row",
+      "variant": "default",
+      "implemented": true
+    },
+    {
+      "component": "filter-chips",
+      "variant": "faceted",
+      "implemented": true
+    },
+    {
+      "component": "filter-chips",
+      "variant": "grouped",
+      "implemented": true
+    },
+    {
+      "component": "filter-chips",
+      "variant": "scope",
+      "implemented": true
+    },
+    {
+      "component": "filter-chips",
+      "variant": "topics",
+      "implemented": true
+    },
+    {
+      "component": "media-band",
+      "variant": "cinematic",
+      "implemented": true
+    },
+    {
+      "component": "media-band",
+      "variant": "immersive",
+      "implemented": true
+    },
+    {
+      "component": "breadcrumb",
+      "variant": "minimal",
+      "implemented": true
+    },
+    {
+      "component": "breadcrumb",
+      "variant": "default",
+      "implemented": true
+    },
+    {
+      "component": "link-rail",
+      "variant": "contextual",
+      "implemented": true
+    },
+    {
+      "component": "link-rail",
+      "variant": "default",
+      "implemented": true
+    },
+    {
+      "component": "item-row",
+      "variant": "default",
+      "implemented": true
+    },
+    {
+      "component": "composition-ref",
+      "variant": "default",
+      "implemented": true
+    }
+  ]
+}

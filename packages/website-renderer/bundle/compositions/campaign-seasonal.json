@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "campaign-seasonal",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "campaign",
+      "components": [
+        {
+          "component": "campaign",
+          "variant": "seasonal"
+        },
+        {
+          "component": "link-rail",
+          "variant": "default"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,313 @@
+{
+  "format": "website-templates-website/v1",
+  "id": "harbor",
+  "version": "1.0.0",
+  "name": "Harbor Skills Institute (fictional)",
+  "notice": "Synthetic research content only; not real offerings, affiliations, accreditation or contacts.",
+  "brandConcept": "Professional",
+  "items": [
+    {
+      "id": "c1",
+      "kind": "class",
+      "title": "Spreadsheet fundamentals",
+      "summary": "Illustrative introductory session. Practice an example skill with guided exercises.",
+      "durationMinutes": 60,
+      "person": "p1"
+    },
+    {
+      "id": "c2",
+      "kind": "class",
+      "title": "Project planning",
+      "summary": "Illustrative multi-session workshop. Compare approaches and apply them to a sample project.",
+      "durationMinutes": 240,
+      "person": "p1"
+    },
+    {
+      "id": "p1",
+      "kind": "person",
+      "title": "Example instructor B",
+      "summary": "Fictional facilitator biography; no credentials or affiliation asserted."
+    },
+    {
+      "id": "a1",
+      "kind": "article",
+      "title": "From practice to proficiency",
+      "summary": "A fictional story about collaborative learning.",
+      "body": [
+        "Participants worked through a sample problem together.",
+        "The demonstration concludes with reflection and a suggested practice activity."
+      ]
+    },
+    {
+      "id": "r1",
+      "kind": "resource",
+      "title": "Skills checklist",
+      "summary": "Synthetic checklist: identify a goal, choose a session, and plan a follow-up."
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "intent": "home",
+      "title": "Explore skills",
+      "items": [
+        "c1",
+        "a1"
+      ]
+    },
+    {
+      "id": "learn",
+      "intent": "collection",
+      "title": "Career pathways",
+      "items": [
+        "c1",
+        "c2"
+      ]
+    },
+    {
+      "id": "class-one",
+      "intent": "detail",
+      "title": "Spreadsheet fundamentals",
+      "items": [
+        "c1",
+        "p1"
+      ]
+    },
+    {
+      "id": "class-two",
+      "intent": "detail",
+      "title": "Project planning",
+      "items": [
+        "c2",
+        "p1"
+      ]
+    },
+    {
+      "id": "people",
+      "intent": "directory",
+      "title": "Faculty",
+      "items": [
+        "p1"
+      ]
+    },
+    {
+      "id": "story",
+      "intent": "editorial",
+      "title": "From practice to proficiency",
+      "items": [
+        "a1"
+      ]
+    },
+    {
+      "id": "resources",
+      "intent": "collection",
+      "title": "Skills checklist and more",
+      "items": [
+        "r1"
+      ]
+    },
+    {
+      "id": "empty",
+      "intent": "collection",
+      "title": "Upcoming sessions",
+      "items": []
+    },
+    {
+      "id": "contact",
+      "intent": "contact",
+      "title": "Get in touch",
+      "items": []
+    },
+    {
+      "id": "interest",
+      "intent": "form",
+      "title": "Request information (disabled demonstration)",
+      "items": []
+    },
+    {
+      "id": "section-0",
+      "intent": "category",
+      "title": "Foundations",
+      "items": [
+        "c1"
+      ]
+    },
+    {
+      "id": "section-1",
+      "intent": "category",
+      "title": "Professional practice",
+      "items": [
+        "c2"
+      ]
+    },
+    {
+      "id": "section-2",
+      "intent": "category",
+      "title": "Certificates (illustrative)",
+      "items": [
+        "a1",
+        "r1"
+      ]
+    },
+    {
+      "id": "landing",
+      "intent": "landing",
+      "title": "Explore a learning opportunity",
+      "items": [
+        "c2"
+      ]
+    },
+    {
+      "id": "schedule-mixed",
+      "intent": "schedule",
+      "title": "Upcoming learning",
+      "items": [],
+      "syntheticSessions": [
+        {
+          "id": "session-example-1",
+          "item": "c1",
+          "start": "2030-01-12T10:00:00",
+          "end": "2030-01-12T11:00:00",
+          "timezone": "America/Chicago",
+          "modality": "local",
+          "availability": "illustrative available",
+          "action": "disabled"
+        },
+        {
+          "id": "session-example-2",
+          "item": "c2",
+          "start": "2030-01-16T18:00:00",
+          "end": "2030-01-16T20:00:00",
+          "timezone": "America/Chicago",
+          "modality": "live-online",
+          "availability": "illustrative unavailable",
+          "action": "disabled"
+        }
+      ]
+    },
+    {
+      "id": "search-mixed",
+      "intent": "search",
+      "title": "Find learning and resources",
+      "items": [],
+      "query": "practice",
+      "expectedItemIds": [
+        "c1",
+        "a1"
+      ]
+    },
+    {
+      "id": "comparison-two",
+      "intent": "comparison",
+      "title": "Compare learning opportunities",
+      "items": [
+        "c1",
+        "c2"
+      ],
+      "facts": [
+        {
+          "label": "Duration in minutes",
+          "values": [
+            60,
+            240
+          ]
+        },
+        {
+          "label": "Delivery format",
+          "values": [
+            "Illustrative in person",
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "media-transcript",
+      "intent": "multimedia",
+      "title": "Practical skills",
+      "items": [
+        "c1",
+        "p1",
+        "r1"
+      ],
+      "media": {
+        "kind": "synthetic transcript-only sample",
+        "asset": null,
+        "transcript": [
+          "Welcome to this fictional sample.",
+          "Practice an example task, then reflect on your next step."
+        ],
+        "chapters": [
+          {
+            "label": "Introduction",
+            "startSeconds": 0
+          },
+          {
+            "label": "Practice",
+            "startSeconds": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "information-index",
+      "intent": "information",
+      "title": "Learning information",
+      "items": [
+        "r1",
+        "a1"
+      ],
+      "questions": [
+        {
+          "question": "Where can I find preparation information?",
+          "answer": "Review the fictional resource Skills checklist."
+        },
+        {
+          "question": "Is this a real enrollment website?",
+          "answer": "No. This is a synthetic design research case."
+        }
+      ]
+    },
+    {
+      "id": "campaign-no-claims",
+      "intent": "campaign",
+      "title": "Explore workplace learning",
+      "items": [
+        "c1",
+        "a1"
+      ],
+      "description": "Illustrative invitation to discover learning opportunities.",
+      "verifiedImpactFacts": [],
+      "donationEnabled": false,
+      "registrationEnabled": false
+    }
+  ],
+  "nav": [
+    {
+      "id": "home"
+    },
+    {
+      "id": "learn",
+      "children": [
+        {
+          "id": "section-0"
+        },
+        {
+          "id": "section-1"
+        },
+        {
+          "id": "section-2"
+        }
+      ]
+    },
+    {
+      "id": "resources"
+    },
+    {
+      "id": "people"
+    },
+    {
+      "id": "interest"
+    }
+  ]
+}

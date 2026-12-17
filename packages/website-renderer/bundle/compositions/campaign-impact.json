@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "campaign-impact",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "campaign",
+      "components": [
+        {
+          "component": "fact-row",
+          "variant": "default"
+        },
+        {
+          "component": "campaign",
+          "variant": "impact"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

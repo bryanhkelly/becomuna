@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "comparison-matrix",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "components": [
+        {
+          "component": "page-intro",
+          "variant": "comparison"
+        },
+        {
+          "component": "comparison",
+          "variant": "matrix"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

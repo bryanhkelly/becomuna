@@ -1,0 +1,60 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "commons",
+  "version": "1.1.0",
+  "displayName": "Commons",
+  "principle": "Destinations and hierarchy",
+  "origin": "extension",
+  "patterns": {
+    "home": "home-commons",
+    "landing": "landing-split",
+    "category": "category-index",
+    "collection": "collection-grouped",
+    "detail": "detail-structured",
+    "editorial": "editorial-magazine",
+    "directory": "directory-grouped",
+    "contact": "contact-location",
+    "form": "form-split",
+    "schedule": "schedule-calendar",
+    "search": "search-unified",
+    "comparison": "comparison-cards",
+    "multimedia": "multimedia-library",
+    "information": "information-resource",
+    "campaign": "campaign-impact"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "welcoming",
+      "practical"
+    ],
+    "priorities": [
+      "wayfinding",
+      "discovery",
+      "participation"
+    ],
+    "conversionGoals": [
+      "participation",
+      "inquiry",
+      "informational"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "Public Sans",
+      "Public Sans"
+    ],
+    "masthead": "hub",
+    "heroTone": "hub",
+    "card": "destinations",
+    "radius": "12px",
+    "spacing": "1.15",
+    "displayScale": "1.03",
+    "variants": {
+      "support": "destination",
+      "collection": "grouped-grid"
+    }
+  }
+}

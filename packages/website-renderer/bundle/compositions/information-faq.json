@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "information-faq",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "info",
+      "components": [
+        {
+          "component": "page-intro",
+          "variant": "information"
+        },
+        {
+          "component": "information",
+          "variant": "faq"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

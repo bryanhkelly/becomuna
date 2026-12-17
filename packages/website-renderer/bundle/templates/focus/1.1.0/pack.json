@@ -1,0 +1,61 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "focus",
+  "version": "1.1.0",
+  "displayName": "Focus",
+  "principle": "Decision and action",
+  "origin": "extension",
+  "patterns": {
+    "home": "home-focus",
+    "landing": "landing-conversion",
+    "category": "category-tiles",
+    "collection": "collection-grid",
+    "detail": "detail-product",
+    "editorial": "editorial-multimedia",
+    "directory": "directory-featured",
+    "contact": "contact-split",
+    "form": "form-guided",
+    "schedule": "schedule-agenda",
+    "search": "search-scoped",
+    "comparison": "comparison-matrix",
+    "multimedia": "multimedia-player",
+    "information": "information-faq",
+    "campaign": "campaign-seasonal"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "practical",
+      "energetic"
+    ],
+    "priorities": [
+      "decision",
+      "participation",
+      "discovery"
+    ],
+    "conversionGoals": [
+      "enrollment",
+      "participation",
+      "inquiry"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "DM Sans",
+      "DM Sans"
+    ],
+    "masthead": "action",
+    "heroTone": "offering",
+    "card": "product",
+    "radius": "8px",
+    "spacing": "1",
+    "displayScale": "1.04",
+    "variants": {
+      "detail": "top-aligned",
+      "button": "block",
+      "factSurface": "accent"
+    }
+  }
+}

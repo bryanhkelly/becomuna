@@ -1,0 +1,46 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "category-featured",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "intro",
+      "components": [
+        {
+          "component": "page-intro",
+          "variant": "category"
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "components": [
+        {
+          "component": "item-collection",
+          "variant": "featured",
+          "bind": {
+            "scope": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

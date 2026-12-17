@@ -1,0 +1,50 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "search-unified",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "components": [
+        {
+          "component": "search",
+          "variant": "unified"
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "components": [
+        {
+          "component": "filter-chips",
+          "variant": "faceted"
+        },
+        {
+          "component": "item-collection",
+          "variant": "search-results",
+          "bind": {
+            "scope": "site"
+          }
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

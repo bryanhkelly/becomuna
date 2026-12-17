@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "schedule-calendar",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "components": [
+        {
+          "component": "schedule",
+          "variant": "calendar"
+        },
+        {
+          "component": "filter-chips",
+          "variant": "grouped"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

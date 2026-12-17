@@ -1,0 +1,60 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "campus",
+  "version": "1.1.0",
+  "displayName": "Campus",
+  "principle": "Visual journal",
+  "origin": "incumbent-inspired",
+  "patterns": {
+    "home": "home-campus",
+    "landing": "landing-narrative",
+    "category": "category-editorial",
+    "collection": "collection-editorial",
+    "detail": "detail-editorial",
+    "editorial": "editorial-magazine",
+    "directory": "directory-portrait",
+    "contact": "contact-location",
+    "form": "form-single",
+    "schedule": "schedule-calendar",
+    "search": "search-unified",
+    "comparison": "comparison-cards",
+    "multimedia": "multimedia-library",
+    "information": "information-resource",
+    "campaign": "campaign-seasonal"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "welcoming",
+      "expressive"
+    ],
+    "priorities": [
+      "storytelling",
+      "media",
+      "reading"
+    ],
+    "conversionGoals": [
+      "informational",
+      "participation"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "Merriweather",
+      "Lato"
+    ],
+    "masthead": "journal",
+    "heroTone": "mosaic",
+    "card": "mosaic",
+    "radius": "8px",
+    "spacing": "1.1",
+    "displayScale": "1.06",
+    "variants": {
+      "width": "journal",
+      "heroGrid": "balanced",
+      "collection": "mosaic"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "schedule-agenda",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "components": [
+        {
+          "component": "page-intro",
+          "variant": "schedule"
+        },
+        {
+          "component": "schedule",
+          "variant": "agenda"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

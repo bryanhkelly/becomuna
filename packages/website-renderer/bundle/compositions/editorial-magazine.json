@@ -1,0 +1,50 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "editorial-magazine",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "article",
+      "components": [
+        {
+          "component": "breadcrumb",
+          "variant": "minimal"
+        },
+        {
+          "component": "article",
+          "variant": "magazine"
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "components": [
+        {
+          "component": "item-collection",
+          "variant": "editorial-related",
+          "bind": {
+            "scope": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

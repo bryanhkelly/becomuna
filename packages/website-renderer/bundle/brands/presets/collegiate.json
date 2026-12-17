@@ -1,0 +1,11 @@
+{
+  "format": "website-templates-brand/v1",
+  "id": "collegiate",
+  "version": "1.0.0",
+  "typography": "formal-serif",
+  "colors": {
+    "ink": "#142d50",
+    "canvas": "#f5efe1",
+    "accent": "#c6a15b"
+  }
+}

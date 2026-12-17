@@ -1,0 +1,55 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "landing-narrative",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "hero",
+      "components": [
+        {
+          "component": "hero",
+          "variant": "narrative",
+          "bind": {
+            "mode": "landing"
+          }
+        }
+      ]
+    },
+    {
+      "id": "facts",
+      "components": [
+        {
+          "component": "fact-row",
+          "variant": "default"
+        }
+      ]
+    },
+    {
+      "id": "aside",
+      "components": [
+        {
+          "component": "item-spotlight",
+          "variant": "presenter"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

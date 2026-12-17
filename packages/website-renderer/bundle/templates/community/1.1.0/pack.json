@@ -1,0 +1,59 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "community",
+  "version": "1.1.0",
+  "displayName": "Community",
+  "principle": "Relational and welcoming",
+  "origin": "incumbent-inspired",
+  "patterns": {
+    "home": "home-community",
+    "landing": "landing-narrative",
+    "category": "category-featured",
+    "collection": "collection-grouped",
+    "detail": "detail-split",
+    "editorial": "editorial-feature",
+    "directory": "directory-featured",
+    "contact": "contact-split",
+    "form": "form-split",
+    "schedule": "schedule-agenda",
+    "search": "search-unified",
+    "comparison": "comparison-cards",
+    "multimedia": "multimedia-library",
+    "information": "information-faq",
+    "campaign": "campaign-impact"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "welcoming",
+      "expressive"
+    ],
+    "priorities": [
+      "participation",
+      "storytelling"
+    ],
+    "conversionGoals": [
+      "participation",
+      "inquiry",
+      "enrollment"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "Nunito Sans",
+      "Nunito"
+    ],
+    "masthead": "community",
+    "heroTone": "warm",
+    "card": "soft",
+    "radius": "16px",
+    "spacing": "1.2",
+    "displayScale": "1.05",
+    "variants": {
+      "alignment": "centered",
+      "cardSurface": "tinted"
+    }
+  }
+}

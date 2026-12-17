@@ -1,0 +1,47 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "directory-portrait",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "intro",
+      "components": [
+        {
+          "component": "page-intro",
+          "variant": "directory"
+        }
+      ]
+    },
+    {
+      "id": "people",
+      "components": [
+        {
+          "component": "page-intro",
+          "variant": "directory"
+        },
+        {
+          "component": "people-grid",
+          "variant": "portrait"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

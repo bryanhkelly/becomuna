@@ -1,0 +1,44 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "acceptance-lab",
+  "version": "1.1.0",
+  "displayName": "Acceptance Lab (twelfth test pack)",
+  "principle": "Data-only extension probe",
+  "origin": "acceptance",
+  "patterns": {
+    "home": "home-acceptance-probe",
+    "landing": "landing-conversion",
+    "category": "category-index",
+    "collection": "collection-list",
+    "detail": "detail-structured",
+    "editorial": "editorial-longform",
+    "directory": "directory-list",
+    "contact": "contact-directory",
+    "form": "form-single",
+    "schedule": "schedule-agenda",
+    "search": "search-scoped",
+    "comparison": "comparison-matrix",
+    "multimedia": "multimedia-library",
+    "information": "information-faq",
+    "campaign": "campaign-seasonal"
+  },
+  "contractVersion": "reference-1.1.0",
+  "acceptanceOnly": true,
+  "presentation": {
+    "fonts": [
+      "Inter",
+      "Inter"
+    ],
+    "masthead": "search",
+    "heroTone": "discovery",
+    "card": "rows",
+    "radius": "6px",
+    "spacing": "1",
+    "displayScale": "1",
+    "variants": {
+      "search": "prominent",
+      "heroHeading": "compact",
+      "list": "centered"
+    }
+  }
+}

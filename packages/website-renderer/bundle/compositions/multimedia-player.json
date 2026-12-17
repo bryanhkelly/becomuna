@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "multimedia-player",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "components": [
+        {
+          "component": "media-band",
+          "variant": "immersive"
+        },
+        {
+          "component": "multimedia",
+          "variant": "player"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

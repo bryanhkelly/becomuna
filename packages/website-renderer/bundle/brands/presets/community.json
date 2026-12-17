@@ -1,0 +1,11 @@
+{
+  "format": "website-templates-brand/v1",
+  "id": "community",
+  "version": "1.0.0",
+  "typography": "humanist-sans",
+  "colors": {
+    "ink": "#173f35",
+    "canvas": "#f5f3e8",
+    "accent": "#d3b45f"
+  }
+}

@@ -1,0 +1,109 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { itemCollection } from '../bundle/reference/render-components.mjs';
+import { LIMITS } from '../bundle/reference/limits.mjs';
+import { loadReferenceRegistry } from '../bundle/reference/registry.mjs';
+import { createPageLinker } from '../bundle/reference/links.mjs';
+
+const registry = loadReferenceRegistry();
+const pack = registry.listPacks().find((p) => !p.acceptanceOnly);
+const base = { id: 'test-site', items: [], pages: [] };
+const primary = {
+  id: 'lesson',
+  kind: 'class',
+  title: 'Learn & practice',
+  summary: '  A real description  ',
+  durationMinutes: 90,
+};
+const second = { id: 'person', kind: 'person', title: 'Example Person' };
+const detail = {
+  id: 'lesson-detail',
+  intent: 'detail',
+  title: 'Lesson',
+  items: ['lesson'],
+};
+function render(
+  variant,
+  items,
+  page = { id: 'collection', title: 'Explore', items: items.map((i) => i.id) },
+) {
+  const website = {
+    ...base,
+    items,
+    pages: [page, ...(page.id === detail.id ? [] : [detail])],
+  };
+  return itemCollection(
+    variant,
+    {},
+    {
+      website,
+      page,
+      pack,
+      pageHref: createPageLinker({ website, mode: 'static' }),
+    },
+  );
+}
+test('every collection variant preserves authored metadata and valid destination links', () => {
+  for (const variant of [
+    'default',
+    'cinematic',
+    'compact',
+    'editorial',
+    'editorial-related',
+    'faceted',
+    'featured',
+    'grid',
+    'grouped',
+    'index',
+    'list',
+    'rows',
+    'search-results',
+    'tiles',
+    'destinations',
+  ]) {
+    const html = render(variant, [primary, second]);
+    assert.ok(html.includes('Learn &amp; practice'), variant);
+    assert.ok(html.includes('A real description'), variant);
+    assert.ok(html.includes('90 min'), variant);
+    assert.ok(html.includes('href="lesson-detail.html"'), variant);
+    assert.ok(!html.includes('<p></p>'), variant);
+    assert.equal((html.match(/data-wt-entry/g) ?? []).length, 2, variant);
+  }
+});
+test('featured and standard layouts disclose identical limits and retain live status', () => {
+  const items = Array.from(
+    { length: LIMITS.maxCollectionItems + 3 },
+    (_, i) => ({ ...primary, id: 'item-' + i }),
+  );
+  for (const variant of ['grid', 'featured', 'search-results']) {
+    const html = render(variant, items);
+    assert.equal(
+      (html.match(/data-wt-entry/g) ?? []).length,
+      LIMITS.maxCollectionItems,
+    );
+    assert.ok(
+      html.includes(
+        'Showing the first ' +
+          LIMITS.maxCollectionItems +
+          ' of ' +
+          items.length +
+          ' items.',
+      ),
+    );
+    assert.ok(
+      html.includes(
+        variant === 'search-results'
+          ? 'data-wt-search-results'
+          : 'data-wt-search-status',
+      ),
+    );
+  }
+});
+test('empty, self-referential and editorial-related collections have appropriate markup', () => {
+  assert.ok(render('grid', []).includes('No items listed'));
+  assert.ok(!render('grid', []).includes('scheduled'));
+  assert.ok(!render('compact', [primary], detail).includes('href='));
+  assert.ok(
+    render('editorial-related', [primary]).includes('wt-collection--editorial'),
+  );
+});

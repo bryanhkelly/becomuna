@@ -1,0 +1,16 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "snippet-quick-links",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "links",
+      "components": [
+        {
+          "component": "link-rail",
+          "variant": "contextual"
+        }
+      ]
+    }
+  ]
+}

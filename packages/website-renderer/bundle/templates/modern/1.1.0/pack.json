@@ -1,0 +1,61 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "modern",
+  "version": "1.1.0",
+  "displayName": "Modern",
+  "principle": "Task-first workspace",
+  "origin": "incumbent-inspired",
+  "patterns": {
+    "home": "home-modern",
+    "landing": "landing-conversion",
+    "category": "category-index",
+    "collection": "collection-faceted",
+    "detail": "detail-structured",
+    "editorial": "editorial-multimedia",
+    "directory": "directory-list",
+    "contact": "contact-directory",
+    "form": "form-guided",
+    "schedule": "schedule-calendar",
+    "search": "search-scoped",
+    "comparison": "comparison-matrix",
+    "multimedia": "multimedia-player",
+    "information": "information-resource",
+    "campaign": "campaign-seasonal"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "practical",
+      "energetic"
+    ],
+    "priorities": [
+      "discovery",
+      "decision",
+      "wayfinding"
+    ],
+    "conversionGoals": [
+      "informational",
+      "enrollment"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "IBM Plex Sans",
+      "IBM Plex Sans"
+    ],
+    "masthead": "compact",
+    "heroTone": "workspace",
+    "card": "dense",
+    "radius": "4px",
+    "spacing": "1",
+    "displayScale": "1",
+    "variants": {
+      "width": "wide",
+      "heroGrid": "sidebar",
+      "support": "three-column",
+      "itemSurface": "outlined"
+    }
+  }
+}

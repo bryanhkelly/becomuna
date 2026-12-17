@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "form-guided",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "form",
+      "components": [
+        {
+          "component": "breadcrumb",
+          "variant": "minimal"
+        },
+        {
+          "component": "form-block",
+          "variant": "guided"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

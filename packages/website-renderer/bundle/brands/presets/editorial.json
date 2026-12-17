@@ -1,0 +1,11 @@
+{
+  "format": "website-templates-brand/v1",
+  "id": "editorial",
+  "version": "1.0.0",
+  "typography": "editorial-serif",
+  "colors": {
+    "ink": "#202020",
+    "canvas": "#f8f8f6",
+    "accent": "#9b293e"
+  }
+}
