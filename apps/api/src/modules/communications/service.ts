@@ -20,7 +20,10 @@ import * as repository from './repository.js';
  */
 export function createCommunicationsService(database: Database) {
   return {
-    list(credential: string, query: { limit?: number; cursor?: string }) {
+    list(
+      credential: string,
+      query: { limit?: number; cursor?: string; state?: 'unread' },
+    ) {
       const { limit, fetchLimit, after } = pageInput(query);
       // A personal feed needs only the session; it never selects a workspace.
       return withSessionSql(database, credential, true, async (sql) => {
@@ -28,6 +31,7 @@ export function createCommunicationsService(database: Database) {
           sql,
           fetchLimit,
           after,
+          query.state === 'unread',
         );
         const page = pageOf(result.rows, limit, (row) => row.id);
         return {
@@ -40,6 +44,12 @@ export function createCommunicationsService(database: Database) {
           })),
           nextCursor: page.nextCursor,
         };
+      });
+    },
+    summary(credential: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.unreadNotificationCount(sql);
+        return { unread: Number(result.rows[0]?.unread ?? 0) };
       });
     },
     markRead(credential: string, notificationId: string) {

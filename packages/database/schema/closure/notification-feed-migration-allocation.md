@@ -42,8 +42,9 @@ Done on December 17, 2026:
 1. `forward/0106-notification-feed.sql` holds the five candidates in order: feed, achievement producers, record producers, guardian gradebook access, notification email. The candidates were removed. The `notification_deliveries` state constraint in `logical-model.json` lists the campaign states in campaign order. The wrapper requires the `0105-public-organization-events` ledger row. The manifest entry follows `0105`.
 2. `compile_schema.py --write`, `db:verify`, `db:apply`, `db:scenarios` and `db:migration-equivalence` passed on a disposable local PostgreSQL 16 cluster; CI runs PostgreSQL 18.
 
-Remaining:
+Consumers (December 17, after the owner-authorized primary application of 0098-0106):
 
-1. Add `state=unread` to `listMyNotifications`, call `my_notification_feed`, add `GET /api/v1/me/notifications/summary` (`getMyNotificationSummary`), list it on PLAT-01 in the component registry, and regenerate OpenAPI and the SDK.
-2. In the web app, give the shell notification link its `unread` count, filter unread on the server, and remove the within-page sort.
-3. No primary application without separate owner authorization.
+1. Done. `listMyNotifications` calls `my_notification_feed` and accepts `state=unread`. `GET /api/v1/me/notifications/summary` (`getMyNotificationSummary`) returns `my_unread_notification_count()`. Both are listed on PLAT-01; OpenAPI and the SDK were regenerated. API-E2E-06 in `reference-workflows.test.ts` reads the summary and the unread feed before and after marking a notification read, against the actor's persisted unread count, and confirms other actors' unread feeds exclude it.
+2. Done. The shell notification link shows the summary's `unread` count, the notifications page filters unread on the server, and the within-page sort is gone.
+
+`my_notifications` remains for existing callers; the API no longer uses it.

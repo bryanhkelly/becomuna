@@ -2080,6 +2080,13 @@ void test(
             { params: { path: { notificationId } } },
           );
           assert.equal(deniedRead.response.status, 404);
+          const otherUnread = await client.GET('/api/v1/me/notifications', {
+            params: { query: { limit: 99, state: 'unread' } },
+          });
+          assert.equal(otherUnread.response.status, 200);
+          assert.ok(
+            otherUnread.data?.items.every((item) => item.id !== notificationId),
+          );
         }
         assert.equal(
           psql(
@@ -2089,6 +2096,30 @@ void test(
           'unread',
         );
         await signIn('guardian-a');
+        const unreadBefore = await client.GET(
+          '/api/v1/me/notifications/summary',
+        );
+        assert.equal(unreadBefore.response.status, 200);
+        assert.equal(
+          unreadBefore.data?.unread,
+          Number(
+            psql(
+              DATABASE,
+              `SELECT count(*) FROM notifications
+                WHERE person_id='${IDS.ruth}' AND state='unread'`,
+            ).trim(),
+          ),
+        );
+        const unreadFeed = await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 99, state: 'unread' } },
+        });
+        assert.equal(unreadFeed.response.status, 200);
+        assert.ok(
+          unreadFeed.data?.items.some((item) => item.id === notificationId),
+        );
+        assert.ok(
+          unreadFeed.data?.items.every((item) => item.state === 'unread'),
+        );
         const read = await client.POST(
           '/api/v1/me/notifications/{notificationId}/read',
           {
@@ -2112,6 +2143,22 @@ void test(
         assert.deepEqual(
           updatedFeed.data?.items.find((item) => item.id === notificationId),
           { ...notification, state: 'read' },
+        );
+        const unreadAfter = await client.GET(
+          '/api/v1/me/notifications/summary',
+        );
+        assert.equal(unreadAfter.response.status, 200);
+        assert.equal(
+          unreadAfter.data?.unread,
+          (unreadBefore.data?.unread ?? 0) - 1,
+        );
+        const unreadAfterFeed = await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 99, state: 'unread' } },
+        });
+        assert.ok(
+          unreadAfterFeed.data?.items.every(
+            (item) => item.id !== notificationId,
+          ),
         );
         assert.equal(
           psql(

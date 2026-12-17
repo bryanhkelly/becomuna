@@ -10,9 +10,25 @@ import { useScopedSdk } from './use-scoped-sdk.js';
 
 export type NotificationFilter = 'all' | 'unread';
 
-function feedKey(scopeKey: string, cursor = '') {
-  return `${scopeKey}:notifications:${cursor || 'first'}`;
+function feedKey(
+  scopeKey: string,
+  filter: NotificationFilter,
+  limit: number,
+  cursor = '',
+) {
+  return `${scopeKey}:notifications:${filter}:${cursor || 'first'}:${limit}`;
 }
+
+function summaryKey(scopeKey: string) {
+  return `${scopeKey}:notifications:summary`;
+}
+
+/** First pages mounted by the shell link and the notifications page. */
+const mountedFirstPages: readonly [NotificationFilter, number][] = [
+  ['all', 50],
+  ['unread', 50],
+  ['all', 8],
+];
 
 /** Audience flags derived from presentation eligibility, not authorization. */
 export function useNotificationAudience(): NotificationAudience {
@@ -21,44 +37,62 @@ export function useNotificationAudience(): NotificationAudience {
 }
 
 /**
- * One page of the personal feed, presented as Brentwood items. The current
- * API pages by notification id, not time, so items are ordered newest first
- * within the page only; migration 0099 adds time ordering, which the API does not call yet.
+ * One page of the personal feed, newest first. The API orders by creation
+ * time and filters unread on the server, so pages are already authoritative.
  */
 export function useNotificationFeed(
-  options: { limit?: number; cursor?: string } = {},
+  options: {
+    limit?: number;
+    cursor?: string;
+    filter?: NotificationFilter;
+  } = {},
 ) {
   const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const audience = useNotificationAudience();
-  const { limit = 50, cursor } = options;
+  const { limit = 50, cursor, filter = 'all' } = options;
   const query = useSdkQuery(
-    `${feedKey(scopeKey, cursor)}:${limit}`,
+    feedKey(scopeKey, filter, limit, cursor),
     async (signal) =>
       unwrap(
         await client.GET('/api/v1/me/notifications', {
           headers: organizationHeaders,
           signal,
           params: {
-            query: { limit, ...(cursor ? { cursor } : {}) },
+            query: {
+              limit,
+              ...(cursor ? { cursor } : {}),
+              ...(filter === 'unread' ? { state: 'unread' as const } : {}),
+            },
           },
         }),
       ),
   );
   const items = useMemo(
     () =>
-      [...(query.data?.items ?? [])]
-        .sort(
-          (a, b) =>
-            b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
-        )
-        .map((item) => presentNotification(item, audience)),
+      (query.data?.items ?? []).map((item) =>
+        presentNotification(item, audience),
+      ),
     [query.data, audience.family],
   );
   return { ...query, items, nextCursor: query.data?.nextCursor ?? null };
 }
 
+/** The actor's authoritative unread count for the shell notification link. */
+export function useUnreadNotificationCount() {
+  const { client, organizationHeaders, scopeKey } = useScopedSdk();
+  const query = useSdkQuery(summaryKey(scopeKey), async (signal) =>
+    unwrap(
+      await client.GET('/api/v1/me/notifications/summary', {
+        headers: organizationHeaders,
+        signal,
+      }),
+    ),
+  );
+  return { ...query, unread: query.data?.unread };
+}
+
 /** Marks a notification read and refreshes the mounted first pages. */
-export function useMarkNotificationRead(limits: readonly number[] = [50]) {
+export function useMarkNotificationRead() {
   const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
@@ -75,9 +109,10 @@ export function useMarkNotificationRead(limits: readonly number[] = [50]) {
         }),
       );
       await Promise.all([
-        ...limits.map((limit) =>
-          invalidateSdkQuery(`${feedKey(scopeKey)}:${limit}`),
+        ...mountedFirstPages.map(([filter, limit]) =>
+          invalidateSdkQuery(feedKey(scopeKey, filter, limit)),
         ),
+        invalidateSdkQuery(summaryKey(scopeKey)),
         refresh?.(),
       ]);
     } catch (caught) {

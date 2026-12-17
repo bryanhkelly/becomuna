@@ -23,6 +23,19 @@ const notificationSchema = {
 } as const;
 
 const collectionSchema = collectionSchemaOf(notificationSchema);
+const feedQuerySchema = {
+  ...pageQuerySchema,
+  properties: {
+    ...pageQuerySchema.properties,
+    state: { type: 'string', enum: ['unread'] },
+  },
+} as const;
+const summarySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['unread'],
+  properties: { unread: { type: 'integer', minimum: 0 } },
+} as const;
 const outcomeSchema = {
   type: 'object',
   additionalProperties: false,
@@ -151,15 +164,33 @@ export function registerCommunicationsRoutes(
         operationId: 'listMyNotifications',
         tags: ['Communications'],
         security: [{ bearerAuth: [] }],
-        querystring: pageQuerySchema,
+        querystring: feedQuerySchema,
         response: { 200: collectionSchema, ...errors },
       },
     },
     async (request) =>
       service.list(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query as {
+          limit?: number;
+          cursor?: string;
+          state?: 'unread';
+        },
       ),
+  );
+
+  app.get(
+    '/api/v1/me/notifications/summary',
+    {
+      schema: {
+        operationId: 'getMyNotificationSummary',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: summarySchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.summary(bearerCredential(request.headers.authorization)),
   );
 
   app.post(
