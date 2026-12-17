@@ -1098,6 +1098,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0110-notification-actions and recorded its artifact checksum",
       "skippedMessage": "skipped 0110-notification-actions; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0111-product-activity-retention",
+      "sql": "0111-product-activity-retention.sql",
+      "modelSha256": "5d3788dc48695ed18105bd67fa3b6231bf9b4e903fcc35404f20bf09cc3e9ec6",
+      "schemaSha256": "8447b3fd72bc602642794d74ec7c840a404b5043febcd5b898f39319109dd95c",
+      "artifact": "../forward/0111-product-activity-retention.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0111-product-activity-retention and recorded its artifact checksum",
+      "skippedMessage": "skipped 0111-product-activity-retention; recorded checksum matches the forward artifact"
     }
   ]
 }

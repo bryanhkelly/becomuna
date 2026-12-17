@@ -4,7 +4,7 @@ Owner-directed WS-SESSION-ACTIVITY-MANAGEMENT continuation from main `6bf4ae81`.
 
 ## Meaningful changes
 
-- Registered WS-SESSION-ACTIVITY-MANAGEMENT in STATE.json with a [work specification](../../work/SESSION-ACTIVITY-MANAGEMENT.md) that orders the remaining work: account sessions first, browser ended-session handling, Brentwood patterns, Settings readback, then personal activity history and deferred public website metadata.
+- Registered WS-SESSION-ACTIVITY-MANAGEMENT in STATE.json with a [work specification](2026-12-17-session-management-closeout.md) that orders the remaining work: account sessions first, browser ended-session handling, Brentwood patterns, Settings readback, then personal activity history and deferred public website metadata.
 - Found that `auth_sessions.last_activity_at` advances only from learner study events and token rotation. The account session inventory would therefore report opening time as last activity, and managed-device sessions reach their idle limit during active use.
 - Added `becomuna_auth.record_session_activity` to the unallocated account session candidate. It verifies the credential belongs to the named session through `resolve_session`, does nothing unless `session_status` allows the session, throttles writes (default 60 seconds, bounded 1 to 900), skips rather than waits on a locked row, and records no route, page, address or device detail. Execution is granted only to `becomuna_app`; the application role still cannot update `auth_sessions` directly.
 
@@ -24,6 +24,6 @@ The managed-device idle case is covered by the shared `session_status` decision 
 
 ## References
 
-- [Work specification](../../work/SESSION-ACTIVITY-MANAGEMENT.md)
+- [Work specification](2026-12-17-session-management-closeout.md)
 - [Account session administration candidate](2026-12-16-account-session-administration-candidate.md)
 - [WS-00 foundation](../../../api/workstreams/WS-00.md)

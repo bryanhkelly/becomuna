@@ -524,6 +524,100 @@ try {
     await auth.close();
   }
 
+  // Session management: signing out other sessions from Settings ends them
+  // on the other client, which then explains why it was signed out.
+  {
+    const persona = syntheticNativePersonas[0];
+    const contexts = [];
+    try {
+      const pages = [];
+      for (let index = 0; index < 2; index += 1) {
+        const opened = await openSyntheticNativeSession({
+          personaKey: persona.key,
+          baseUrl: apiUrl,
+          accessCode,
+        });
+        const context = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+        });
+        contexts.push(context);
+        const page = await context.newPage();
+        await page.goto(webUrl);
+        await page.evaluate(
+          ({ credential, configuration }) => {
+            globalThis.sessionStorage.setItem('becomuna.app.token', credential);
+            globalThis.localStorage.setItem(
+              'becomuna.app.context',
+              JSON.stringify(configuration),
+            );
+          },
+          {
+            credential: opened.credentials.accessToken(),
+            configuration: {
+              baseUrl: apiUrl,
+              organizationId: opened.session.workspace.organizationId || '',
+              operationId: opened.session.workspace.operationId || '',
+              siteId: opened.session.workspace.siteId || '',
+            },
+          },
+        );
+        await page.reload();
+        await assertWorkspace(page);
+        pages.push(page);
+      }
+      const [here, elsewhere] = pages;
+      await here.goto(webUrl + '/me/settings/security');
+      const signOutOthers = here.getByRole('button', {
+        name: 'Sign out of all other sessions',
+      });
+      await signOutOthers.waitFor();
+      await here.screenshot({
+        path: evidence + '/account-sessions-1440.png',
+        fullPage: true,
+      });
+      await signOutOthers.click();
+      const dialog = here.getByRole('dialog');
+      await dialog
+        .getByRole('heading', { name: 'Sign out of all other sessions?' })
+        .waitFor();
+      const [receipt] = await Promise.all([
+        here.waitForResponse(
+          (response) =>
+            response.request().method() === 'DELETE' &&
+            response.url().endsWith('/api/v1/auth/sessions/others'),
+        ),
+        dialog
+          .getByRole('button', {
+            name: 'Sign out of all other sessions',
+            exact: true,
+          })
+          .click(),
+      ]);
+      assert.equal(receipt.status(), 200);
+      assert.ok((await receipt.json()).revokedCount >= 1);
+      await here.getByText(/Signed out of \d+ other sessions?\./).waitFor();
+      await here.locator('[data-product-shell]').waitFor({ state: 'visible' });
+      // The other client learns on its next request and names the reason.
+      await elsewhere
+        .getByRole('button', { name: 'Settings', exact: true })
+        .click();
+      await elsewhere
+        .getByRole('heading', { name: 'Sign in to your workspace' })
+        .waitFor();
+      await elsewhere
+        .getByText(
+          'This session was signed out from another device. Sign in again to continue.',
+        )
+        .waitFor();
+      coverage.push({
+        persona: persona.key,
+        destination: '/me/settings/security (sign out other sessions)',
+      });
+    } finally {
+      for (const context of contexts) await context.close();
+    }
+  }
+
   const visited = new Set();
   // The teacher creates the group before the learner accepts its invitation.
   const orderedPersonas = [

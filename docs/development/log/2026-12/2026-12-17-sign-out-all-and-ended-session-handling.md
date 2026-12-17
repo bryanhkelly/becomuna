@@ -23,7 +23,7 @@ The API returns the same 401 for every ended-session cause, so the browser canno
 
 ## References
 
-- [Work specification](../../work/SESSION-ACTIVITY-MANAGEMENT.md)
+- [Work specification](2026-12-17-session-management-closeout.md)
 - [Session activity recording candidate](2026-12-17-session-activity-recording-candidate.md)
 - [Web application composition](../../../engineering/WEB-APPLICATION-COMPOSITION.md)
 

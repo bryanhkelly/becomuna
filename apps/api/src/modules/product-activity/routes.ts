@@ -121,4 +121,26 @@ export function registerProductActivityRoutes(
       );
     },
   );
+  app.delete(
+    '/api/v1/me/activity-events',
+    {
+      onRequest: preventCaching,
+      schema: {
+        operationId: 'eraseMyPersonalActivity',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['erasedCount'],
+            properties: { erasedCount: { type: 'integer', minimum: 0 } },
+          },
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.eraseMine(bearerCredential(request.headers.authorization)),
+  );
 }

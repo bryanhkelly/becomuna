@@ -1,6 +1,6 @@
 # Session idle warning candidate
 
-Date: 2026-12-17. Branch `claude/dazzling-mayer-slye76` (PR bryanhkelly/becomuna#244). Work record: [session activity management](../../work/SESSION-ACTIVITY-MANAGEMENT.md).
+Date: 2026-12-17. Branch `claude/dazzling-mayer-slye76` (PR bryanhkelly/becomuna#244). Work record: [session activity management](2026-12-17-session-management-closeout.md).
 
 ## Meaningful changes
 
@@ -20,5 +20,5 @@ No database integration run was done for the new function. The hook is not mount
 
 ## References
 
-- [Session activity management](../../work/SESSION-ACTIVITY-MANAGEMENT.md)
+- [Session activity management](2026-12-17-session-management-closeout.md)
 - [Sign-out-all and ended-session handling](2026-12-17-sign-out-all-and-ended-session-handling.md)

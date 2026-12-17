@@ -1,6 +1,6 @@
 # Account security settings: signed-in sessions
 
-Date: 2026-12-17. Branch `claude/dazzling-mayer-slye76` (PR bryanhkelly/becomuna#244). Work record: [session activity management](../../work/SESSION-ACTIVITY-MANAGEMENT.md).
+Date: 2026-12-17. Branch `claude/dazzling-mayer-slye76` (PR bryanhkelly/becomuna#244). Work record: [session activity management](2026-12-17-session-management-closeout.md).
 
 The owner chose to activate this on the branch ahead of migration allocation and Brentwood #64 merging.
 
@@ -37,5 +37,5 @@ The owner chose to activate this on the branch ahead of migration allocation and
 
 ## References
 
-- [Session activity management](../../work/SESSION-ACTIVITY-MANAGEMENT.md)
+- [Session activity management](2026-12-17-session-management-closeout.md)
 - [Sign-out-all and ended-session handling](2026-12-17-sign-out-all-and-ended-session-handling.md)

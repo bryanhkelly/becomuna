@@ -260,6 +260,13 @@ void test(
       const replayAtLimit = await write();
       assert.equal(replayAtLimit.statusCode, 200, replayAtLimit.body);
       assert.deepEqual(replayAtLimit.json(), receipt);
+      // Retention: an observation past 90 days is removed by the next write,
+      // whichever account makes it.
+      const expiredId = receipt.items[0]?.id ?? '';
+      psql(databaseAdmin, [
+        '-c',
+        `UPDATE public.product_activity_events SET received_at = now() - interval '91 days' WHERE id = '${expiredId}'`,
+      ]);
       const otherWrite = await app.inject({
         method: 'POST',
         url,
@@ -271,6 +278,54 @@ void test(
         },
       });
       assert.equal(otherWrite.statusCode, 200, otherWrite.body);
+      assert.equal(
+        psql(databaseAdmin, [
+          '-At',
+          '-c',
+          `SELECT count(*) FROM public.product_activity_events WHERE id = '${expiredId}'`,
+        ]),
+        '0',
+      );
+      // Erasure removes only the caller's own observations, with one audit row.
+      const secondHeaders = { authorization: 'Bearer ' + second.credential };
+      const erased = await app.inject({
+        method: 'DELETE',
+        url,
+        headers: secondHeaders,
+      });
+      assert.equal(erased.statusCode, 200, erased.body);
+      assert.deepEqual(erased.json(), { erasedCount: 1 });
+      assert.equal(erased.headers['cache-control'], 'no-store');
+      const erasedAgain = await app.inject({
+        method: 'DELETE',
+        url,
+        headers: secondHeaders,
+      });
+      assert.deepEqual(erasedAgain.json(), { erasedCount: 0 });
+      assert.equal(
+        psql(databaseAdmin, [
+          '-At',
+          '-c',
+          `SELECT count(*) FROM public.product_activity_events WHERE actor_person_id = '${second.actorId}'`,
+        ]),
+        '0',
+      );
+      assert.equal(
+        psql(databaseAdmin, [
+          '-At',
+          '-c',
+          `SELECT count(*) FROM public.product_activity_events WHERE actor_person_id = '${first.actorId}'`,
+        ]),
+        '119',
+      );
+      assert.equal(
+        psql(databaseAdmin, [
+          '-At',
+          '-c',
+          `SELECT count(*) FROM public.audit_events WHERE action = 'product_activity.erased' AND actor_id = '${second.actorId}'`,
+        ]),
+        '2',
+      );
       psql(databaseAdmin, [
         '-c',
         `SET ROLE becomuna_app; SELECT becomuna_auth.revoke_session('${first.sessionId}','${digest(first.credential)}'); RESET ROLE`,

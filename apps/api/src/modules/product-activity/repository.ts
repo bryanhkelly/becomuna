@@ -56,3 +56,10 @@ export function readCurrentProductActivity(
     [digest, limit],
   );
 }
+
+export function eraseMyProductActivity(sql: Sql, principal: Principal) {
+  return sql.query<{ erased: number }>(
+    'SELECT becomuna_auth.erase_my_product_activity($1,$2) AS erased',
+    [principal.sessionId, principal.digest],
+  );
+}

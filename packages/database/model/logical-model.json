@@ -33729,6 +33729,11 @@
             "received_at",
             "id"
           ]
+        },
+        {
+          "columns": [
+            "received_at"
+          ]
         }
       ],
       "verbs": "record, read current actor activity",

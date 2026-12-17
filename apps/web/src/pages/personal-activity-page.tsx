@@ -2,6 +2,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate, formatDateTime } from '../lib/format.js';
 import { recordedActivityLabel } from '../lib/activity-labels.js';
 import {
+  ActionDialog,
   Button,
   EmptyState,
   PageFrame,
@@ -17,6 +18,7 @@ import { unwrap } from '../lib/api.js';
 import { classRecordLink } from '../lib/person-record-links.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
 
 function PersonalClassHistory() {
@@ -129,13 +131,36 @@ function RecordedSessionActivity() {
       );
     },
   );
+  const erase = useSdkMutation<{ erasedCount: number }>();
+  const [confirming, setConfirming] = useState(false);
+  async function clearActivity() {
+    const accepted = await erase.execute(
+      async () => unwrap(await client.DELETE('/api/v1/me/activity-events', {})),
+      { intent: 'erase-activity', refresh: [() => recorded.refetch()] },
+    );
+    if (accepted) setConfirming(false);
+  }
   return (
     <>
       <p>
         Pages you opened and actions you took in your personal area during this
         sign-in. Only you can see this. It is not an attendance or learning
-        record.
+        record, and it is deleted automatically after 90 days.
       </p>
+      {erase.accepted && erase.result ? (
+        <Notice tone="success">
+          {erase.result.erasedCount === 0
+            ? 'There was no recorded activity to clear.'
+            : `Cleared ${erase.result.erasedCount} recorded ${erase.result.erasedCount === 1 ? 'entry' : 'entries'}.`}
+        </Notice>
+      ) : null}
+      {erase.error !== undefined ? (
+        <Notice tone="danger">
+          {erase.error instanceof Error && erase.error.message
+            ? erase.error.message
+            : 'Your activity could not be cleared. Try again.'}
+        </Notice>
+      ) : null}
       <QueryState
         loading={recorded.loading ? 'Loading recorded activity.' : undefined}
         error={
@@ -167,7 +192,28 @@ function RecordedSessionActivity() {
         >
           Refresh
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={erase.pending}
+          onClick={() => setConfirming(true)}
+        >
+          Clear my activity
+        </Button>
       </div>
+      <ActionDialog
+        open={confirming}
+        title="Clear your recorded activity?"
+        description="This permanently deletes the pages and actions recorded for you in every sign-in session. Your classes, events and other records are not affected."
+        confirmLabel="Clear activity"
+        destructive
+        pending={erase.pending}
+        pendingLabel="Clearing"
+        onConfirm={() => void clearActivity()}
+        onClose={() => {
+          if (!erase.pending) setConfirming(false);
+        }}
+      />
     </>
   );
 }
