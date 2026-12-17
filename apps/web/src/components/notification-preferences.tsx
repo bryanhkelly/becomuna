@@ -21,7 +21,8 @@ const categoryDescriptions: Record<string, string> = {
   Learning:
     'Grades, attendance, enrollment, report cards and credentials for you or a learner you support.',
   Communications: 'New messages in your Class conversations.',
-  Schedule: 'Conference bookings.',
+  Schedule:
+    'Conference bookings, appointment and class session changes, and reminders.',
 };
 
 const inApp = {

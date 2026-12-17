@@ -24,6 +24,15 @@ export function notificationDestination(
   switch (subject.type) {
     case 'conference_booking':
       return '/conferences';
+    case 'calendar_change':
+    case 'calendar_reminder':
+      if (subject.context === 'appointment') {
+        return `/me/calendar/events/${encodeURIComponent(subject.eventId)}`;
+      }
+      if (subject.family) return '/family';
+      return subject.classId
+        ? `/learning/classes/${encodeURIComponent(subject.classId)}`
+        : '/learning';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
       return audience.family ? '/family/attendance' : '/learning/attendance';
@@ -52,10 +61,40 @@ export function notificationDestination(
   }
 }
 
+function calendarStart(startsAt: string): string {
+  const date = new Date(startsAt);
+  return Number.isNaN(date.getTime())
+    ? 'soon'
+    : new Intl.DateTimeFormat(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(date);
+}
+
 function notificationBody(subject: NotificationSubject | undefined): string {
   switch (subject?.type) {
     case 'conference_booking':
       return 'Your conference booking is recorded.';
+    case 'calendar_change': {
+      const what =
+        subject.context === 'appointment'
+          ? 'An appointment'
+          : subject.family
+            ? 'A class session for a learner you support'
+            : 'A class session';
+      return subject.change === 'cancelled'
+        ? `${what} was cancelled.`
+        : `${what} moved to ${calendarStart(subject.startsAt)}.`;
+    }
+    case 'calendar_reminder': {
+      const what =
+        subject.context === 'appointment'
+          ? 'An appointment'
+          : subject.family
+            ? 'A class session for a learner you support'
+            : 'A class session';
+      return `${what} starts ${calendarStart(subject.startsAt)}.`;
+    }
     case 'attendance_excuse_reviewed':
       return 'A reviewer decided an absence excuse request.';
     case 'attendance_notice_acknowledged':
@@ -96,6 +135,13 @@ function actionLabel(subject: NotificationSubject): string {
   switch (subject.type) {
     case 'conference_booking':
       return 'View conferences';
+    case 'calendar_change':
+    case 'calendar_reminder':
+      return subject.context === 'appointment'
+        ? 'View appointment'
+        : subject.family
+          ? 'Open family'
+          : 'Open class';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
     case 'attendance_absence_recorded':

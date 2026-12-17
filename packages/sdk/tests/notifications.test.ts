@@ -14,6 +14,11 @@ import {
 
 const forward = new URL('../../database/schema/forward/', import.meta.url);
 const notificationMigration = new URL('0106-notification-feed.sql', forward);
+/** 0110 replaces the email purpose and title functions with calendar entries. */
+const calendarNotificationMigration = new URL(
+  '0110-calendar-notifications.sql',
+  forward,
+);
 
 /** Function bodies that insert notifications, with their literal producer keys. */
 function producers(directory: URL, file: string) {
@@ -276,10 +281,30 @@ void test('every produced category has an email preference purpose', () => {
 });
 
 void test('email titles and purposes in SQL match the SDK vocabulary', () => {
-  const source = readFileSync(notificationMigration, 'utf8');
+  const source = readFileSync(calendarNotificationMigration, 'utf8');
   const id = '550e8400-e29b-41d4-a716-446655440000';
+  const startsAt = '2026-12-18T15:00:00Z';
   const subjects: NotificationSubject[] = [
     { type: 'conference_booking', bookingId: id },
+    ...(['rescheduled', 'cancelled'] as const).flatMap((change) =>
+      (['appointment', 'class_session'] as const).map((context) => ({
+        type: 'calendar_change' as const,
+        change,
+        context,
+        eventId: id,
+        classId: id,
+        startsAt,
+        family: false,
+      })),
+    ),
+    ...(['appointment', 'class_session'] as const).map((context) => ({
+      type: 'calendar_reminder' as const,
+      context,
+      eventId: id,
+      classId: id,
+      startsAt,
+      family: false,
+    })),
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'approved' },
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'denied' },
     { type: 'attendance_notice_acknowledged', noticeId: id },
@@ -338,6 +363,58 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       definition.producerKey.value,
     );
   }
+});
+
+void test('calendar notices classify by context and change', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const changed = classifyNotification({
+    kind: 'workflow',
+    payload: {
+      event: 'calendar.event.changed',
+      change: 'cancelled',
+      context: 'class_session',
+      eventId: id,
+      classId: id,
+      startsAt: '2026-12-18T15:00:00Z',
+      family: true,
+    },
+  });
+  assert.deepEqual(changed, {
+    type: 'calendar_change',
+    change: 'cancelled',
+    context: 'class_session',
+    eventId: id,
+    classId: id,
+    startsAt: '2026-12-18T15:00:00Z',
+    family: true,
+  });
+  assert.equal(notificationTitle(changed), 'Class session cancelled');
+  assert.equal(notificationCategory(changed), 'Schedule');
+  const reminder = classifyNotification({
+    kind: 'reminder',
+    payload: {
+      source: 'calendar_reminder',
+      context: 'appointment',
+      eventId: id,
+      startsAt: '2026-12-18T15:00:00Z',
+    },
+  });
+  assert.equal(reminder?.type, 'calendar_reminder');
+  assert.ok(reminder);
+  assert.equal(notificationTitle(reminder), 'Upcoming appointment');
+  // A class session notice without its class has no destination.
+  assert.equal(
+    classifyNotification({
+      kind: 'reminder',
+      payload: {
+        source: 'calendar_reminder',
+        context: 'class_session',
+        eventId: id,
+        startsAt: '2026-12-18T15:00:00Z',
+      },
+    }),
+    undefined,
+  );
 });
 
 void test('unregistered or incomplete payloads stay unclassified', () => {

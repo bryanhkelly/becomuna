@@ -37,6 +37,23 @@ export type NotificationCategory = (typeof notificationCategories)[number];
 export type NotificationSubject =
   | { type: 'conference_booking'; bookingId: string }
   | {
+      type: 'calendar_change';
+      change: 'rescheduled' | 'cancelled';
+      context: CalendarNotificationContext;
+      eventId: string;
+      classId?: string;
+      startsAt: string;
+      family: boolean;
+    }
+  | {
+      type: 'calendar_reminder';
+      context: CalendarNotificationContext;
+      eventId: string;
+      classId?: string;
+      startsAt: string;
+      family: boolean;
+    }
+  | {
       type: 'attendance_excuse_reviewed';
       requestId: string;
       decision: 'approved' | 'denied';
@@ -80,6 +97,10 @@ export type NotificationSubject =
     };
 export type NotificationType = NotificationSubject['type'];
 
+const calendarContexts = ['appointment', 'class_session'] as const;
+/** What a calendar notice is about: a personal appointment or a class session. */
+export type CalendarNotificationContext = (typeof calendarContexts)[number];
+
 const enrollmentStates = [
   'active',
   'withdrawn',
@@ -103,6 +124,18 @@ export const notificationTypes: Readonly<
   conference_booking: {
     kind: 'reminder',
     producerKey: { field: 'source', value: 'conference_booking' },
+    category: 'Schedule',
+    priority: 'routine',
+  },
+  calendar_change: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'calendar.event.changed' },
+    category: 'Schedule',
+    priority: 'action-required',
+  },
+  calendar_reminder: {
+    kind: 'reminder',
+    producerKey: { field: 'source', value: 'calendar_reminder' },
     category: 'Schedule',
     priority: 'routine',
   },
@@ -209,6 +242,30 @@ export function classifyNotification(notification: {
     const bookingId = text(payload['bookingId']);
     return bookingId ? { type: 'conference_booking', bookingId } : undefined;
   }
+  if (
+    (kind === 'workflow' && event === 'calendar.event.changed') ||
+    (kind === 'reminder' && source === 'calendar_reminder')
+  ) {
+    const context = oneOf(payload['context'], calendarContexts);
+    const eventId = text(payload['eventId']);
+    const startsAt = text(payload['startsAt']);
+    const classId = text(payload['classId']);
+    if (!context || !eventId || !startsAt) return undefined;
+    if (context === 'class_session' && !classId) return undefined;
+    const common = {
+      context,
+      eventId,
+      ...(classId ? { classId } : {}),
+      startsAt,
+      family: payload['family'] === true,
+    };
+    if (kind === 'reminder') return { type: 'calendar_reminder', ...common };
+    const change = oneOf(payload['change'], [
+      'rescheduled',
+      'cancelled',
+    ] as const);
+    return change ? { type: 'calendar_change', change, ...common } : undefined;
+  }
   if (kind === 'workflow' && event === 'attendance.excuse.reviewed') {
     const requestId = text(payload['requestId']);
     const decision = oneOf(payload['decision'], [
@@ -313,6 +370,12 @@ export function notificationTitle(subject: NotificationSubject): string {
   switch (subject.type) {
     case 'conference_booking':
       return 'Conference booked';
+    case 'calendar_change':
+      return `${subject.context === 'appointment' ? 'Appointment' : 'Class session'} ${subject.change}`;
+    case 'calendar_reminder':
+      return subject.context === 'appointment'
+        ? 'Upcoming appointment'
+        : 'Upcoming class session';
     case 'attendance_excuse_reviewed':
       return subject.decision === 'approved'
         ? 'Absence excuse approved'

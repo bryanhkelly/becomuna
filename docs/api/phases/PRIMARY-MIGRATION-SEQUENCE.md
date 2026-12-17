@@ -74,11 +74,13 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0109-calendar-lookups` (WS-CALENDAR, December 17). It adds the `organization_event_rooms` and `personal_calendar_invitee_search` functions only, is registered in the manifest and verified on disposable databases, and is **not applied to primary**. Primary application needs separate owner authorization.
 
-**Next manifest id:** `0110`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
+**Allocated:** `0110-calendar-notifications` (WS-CALENDAR, December 17). It adds the calendar change trigger and the communications worker's reminder function, and extends the notification email purpose, title and enqueue functions. It is registered in the manifest and verified on disposable databases, and it is **not applied to primary**. Primary application needs separate owner authorization.
+
+**Next manifest id:** `0111`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0110` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
+| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0111` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
 | Launch source redaction and restricted review correction                                                            | WS-LAUNCH-STUDIO                                                       |
 | Curriculum purchase readback                                                                                        | WS-COMMERCE                                                            |
 | Class age policy                                                                                                    | WS-CLASSROOM-CONNECT                                                   |

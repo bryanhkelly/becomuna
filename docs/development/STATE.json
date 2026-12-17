@@ -298,9 +298,9 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Calendar lookups (room choice, invitee search) are 0109, on main and not on primary. Week view is on main. Remaining: public-visibility scenario, SDK reconciliation families, notifications and end-to-end acceptance.",
+      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Calendar lookups (room choice, invitee search) are 0109 and calendar notifications are 0110, on main and not on primary. Week view, public-visibility and notification scenarios are on main. Remaining: Brentwood reference calendar families (Brentwood-owned) and end-to-end acceptance.",
       "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
-      "evidence": "log/2026-12/2026-12-17-calendar-week-rooms-invitees.md"
+      "evidence": "log/2026-12/2026-12-17-calendar-notifications.md"
     },
     {
       "id": "WS-COMMUNICATIONS",

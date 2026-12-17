@@ -8,9 +8,12 @@ import {
 } from './modules/communications/notification-dispatch-repository.js';
 import { campaignWorkerTarget } from './modules/communications/worker-configuration.js';
 
+/** Upper bound on calendar reminders issued in one pass. */
+const calendarReminderBatch = 500;
+
 /**
- * One worker pass, one role and one provider: campaign email, then
- * notification email when it is configured. The notification pass runs the
+ * One worker pass, one role and one provider: calendar reminders, campaign
+ * email, then notification email when it is configured. The notification pass runs the
  * same bounded dispatch loop over notification_deliveries.
  */
 async function run() {
@@ -20,6 +23,15 @@ async function run() {
   const notifications = notificationEmailSettings(process.env);
   const database = createDatabase(target.database);
   try {
+    // In-app calendar reminders are issued first, so an opted-in reminder's
+    // email is queued in time for this pass.
+    const reminders = await database.run({ readOnly: false }, async (sql) => {
+      const result = await sql.query<{ issued: number }>(
+        'SELECT becomuna_auth.issue_calendar_reminders($1) AS issued',
+        [calendarReminderBatch],
+      );
+      return result.rows[0]?.issued ?? 0;
+    });
     const campaigns = await dispatchCampaignEmails(
       createCampaignDispatchRepository(database),
       provider,
@@ -34,8 +46,11 @@ async function run() {
           )
         : undefined;
     process.stdout.write(
-      JSON.stringify({ campaigns, notifications: notificationResult ?? null }) +
-        '\n',
+      JSON.stringify({
+        reminders,
+        campaigns,
+        notifications: notificationResult ?? null,
+      }) + '\n',
     );
     if (
       campaigns.stopped ||
