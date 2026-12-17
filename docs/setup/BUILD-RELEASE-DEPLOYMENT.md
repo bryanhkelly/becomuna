@@ -122,6 +122,29 @@ native invitation and role acceptance lifecycle. If provisioning is not
 authorized in the current execution environment, stop and escalate to the
 authorized owner rather than routing around the restriction.
 
+## Cross-repository integration check
+
+Before restarting implementation agents, promoting Brentwood or Website
+Templates, or recording a four-repository checkpoint, fetch `origin/main` in
+sibling checkouts and run:
+
+```sh
+npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu
+```
+
+It is read-only. It checks:
+
+- the vendored Brentwood archive against its provenance and approved baseline, and that its source revision is on Brentwood main (it reports how far main is ahead);
+- the served website renderer bundle bytes, and that its source revision is on Website Templates main;
+- that the database install trust (`ws06_trusted_template_release`) names exactly the served renderer release;
+- that SHCU's render rehearsal targets the served renderer, and that the SHCU website and brand drafts render in every served pack, naming the pages that block rendering.
+
+Add `--database-url URL` to compare a migration ledger with the manifest in one
+read-only transaction (exact prefix, pending versions); add `--json FILE` for
+evidence. API and SDK drift stay with `npm run sdk:prepare`. Brentwood budgets
+and visual approval stay with Brentwood CI. The check fails on any mismatch;
+record failures as blockers and never weaken it.
+
 ## Performance and dependency security
 
 Run `npm run release:bundle` after the web build to measure the gzip size of
