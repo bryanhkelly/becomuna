@@ -695,7 +695,11 @@ try {
         await page.goto(new URL(planDestination, webUrl).toString());
         await assertWorkspace(page);
         await page
-          .getByRole('heading', { name: 'Browser plan sync', exact: true })
+          .getByRole('heading', {
+            level: 1,
+            name: 'Browser plan sync',
+            exact: true,
+          })
           .waitFor();
         const planSynced = page.waitForResponse(
           (response) =>

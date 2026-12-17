@@ -14,13 +14,21 @@
 - SHCU production setup script added; see `2026-12-17-shcu-production-setup.md`.
 - Integration repairs: formatting, a Stripe test URL lint error, the Classroom Connect browser fixture operation, the activity route policy for the personal calendar event route, the bounded roster query type, the 0095 assertions moved out of the reporting replay of `sessions.sql`, instruction design job limits raised to match the lesson design task, and the adult learning color error.
 
-## Evidence
+## Verification
 
 - A local replica of the CI `verify` job (PostgreSQL 18.7, Node 24.22.1; Python 3.13 instead of the pinned 3.11, so `npm run init` was skipped) passed every step through `npm run smoke` at `b927abb6` plus the later instruction-job fix. After the renderer, SHCU and #114 merges it passed through `npm test` and the renderer tests; integration tests were stopped at owner request. `browser-regression` and the PDF steps did not run locally.
 - Canonical CI on main is the acceptance record for this revision.
 - Primary `becomuna_v1` now records 96 migrations through `0096-institutional-administration`; see the December 17 checkpoint in `docs/api/phases/PRIMARY-MIGRATION-SEQUENCE.md`.
 
-## Limitations
+## Remaining work
 
 - SHCU is not yet configured in production: every organization command requires the owner's authenticated session, and publication requires a second SHCU administrator's review.
 - v2 template packs cannot be registered until a successor to `ws06_register_installed_template_pack` accepts `becomuna-website-pack/v2`.
+- Canonical CI on `aa225cf5` failed this record's section check and a browser regression heading lookup that that became ambiguous because the session page now also renders the plan title inside its classroom presentation region; both were repaired on main.
+
+## References
+
+- [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
+- [SHCU production setup](2026-12-17-shcu-production-setup.md)
+- [Canonical composition renderer](2026-12-17-canonical-composition-renderer.md)
+- [Development coordination](../../README.md)
