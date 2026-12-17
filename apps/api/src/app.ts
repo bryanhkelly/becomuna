@@ -32,6 +32,7 @@ import { registerCommunicationsRoutes } from './modules/communications/routes.js
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
+import { registerSessionAdministrationRoutes } from './modules/identity/session-administration-routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import {
   registerFriendlySiteIdentityRoutes,
@@ -422,6 +423,9 @@ export async function createApp(
       overrides.accountEmail ?? challengeDelivery(),
     ),
   );
+  // Requires the account-session administration candidate SQL (migration
+  // allocation pending on WS-00 #119).
+  registerSessionAdministrationRoutes(app, database);
   registerOrganizationRoutes(app, database, verifier);
   registerFriendlySiteIdentityRoutes(app, database);
   registerInstructionRoutes(app, database);

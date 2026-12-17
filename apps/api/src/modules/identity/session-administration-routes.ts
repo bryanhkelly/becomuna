@@ -44,8 +44,8 @@ const idleStateSchema = {
   },
 } as const;
 
-/** Candidate only: register in the identity host and generate the SDK after
- * the coordinated account-session administration migration is accepted. */
+/** Registered on the session-management branch ahead of migration
+ * allocation: the routes need the account-session administration SQL. */
 export function registerSessionAdministrationRoutes(
   app: FastifyInstance,
   database: Database,
