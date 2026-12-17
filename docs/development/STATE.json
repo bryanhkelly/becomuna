@@ -238,7 +238,7 @@
       "title": "Connect existing product capabilities into one settings and navigation experience",
       "dependsOn": [],
       "pullRequests": [
-        217, 218, 219, 220, 221, 223, 224, 225, 226, 228, 229, 230
+        217, 218, 219, 220, 221, 223, 224, 225, 226, 228, 229, 230, 231
       ],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
