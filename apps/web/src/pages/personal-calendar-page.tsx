@@ -14,8 +14,11 @@ import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
+  accountCalendarDestination,
+  accountCalendarSourceLabel,
   orderPersonalCalendar,
   personalCalendarMonth,
+  type AccountCalendarSource,
 } from '../lib/personal-calendar.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -27,7 +30,7 @@ function PersonalCalendarAgenda() {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
-  const [source, setSource] = useState<'all' | 'learning' | 'event'>('all');
+  const [source, setSource] = useState<'all' | AccountCalendarSource>('all');
   const range = personalCalendarMonth(month.year, month.month);
   const calendar = useSdkQuery(
     `${scopeKey}:universal-calendar:${range.startsAt}:${range.endsAt}`,
@@ -100,7 +103,12 @@ function PersonalCalendarAgenda() {
           value={source}
           onChange={(event) => {
             const value = event.target.value;
-            if (value === 'all' || value === 'learning' || value === 'event') {
+            if (
+              value === 'all' ||
+              value === 'learning' ||
+              value === 'event' ||
+              value === 'personal'
+            ) {
               setSource(value);
             }
           }}
@@ -108,30 +116,31 @@ function PersonalCalendarAgenda() {
           <option value="all">All activities</option>
           <option value="learning">Class sessions</option>
           <option value="event">Community events</option>
+          <option value="personal">Personal appointments</option>
         </Select>
       </Field>
       <CalendarAgenda
         query={calendar}
-        items={items.map((item) => ({
-          id: item.id,
-          title: item.title,
-          ...(item.organizationName
-            ? {
-                organization: item.organizationName,
-                organizationHref: organizationRecordLink(item.organizationId)
-                  .href,
-              }
-            : {}),
-          state: item.state,
-          source:
-            item.source === 'learning' ? 'Class session' : 'Community event',
-          startsAt: item.startsAt,
-          endsAt: item.endsAt,
-          destination:
-            item.source === 'learning'
-              ? { href: '/me/activity', label: 'My Activity' }
-              : { href: '/me/events', label: 'My Events' },
-        }))}
+        items={items.map((item) => {
+          const destination = accountCalendarDestination(item);
+          return {
+            id: item.id,
+            title: item.title,
+            titleHref: destination.href,
+            ...(item.organizationName
+              ? {
+                  organization: item.organizationName,
+                  organizationHref: organizationRecordLink(item.organizationId)
+                    .href,
+                }
+              : {}),
+            state: item.state,
+            source: accountCalendarSourceLabel(item.source),
+            startsAt: item.startsAt,
+            endsAt: item.endsAt,
+            destination,
+          };
+        })}
         loadingLabel="Loading your calendar."
         incompleteLabel="This calendar range is incomplete. Additional activities may exist."
         emptyLabel="No scheduled activities in this range"
@@ -147,7 +156,7 @@ export function PersonalCalendarPage() {
       <PageHeader
         eyebrow="Personal account"
         title="My Calendar"
-        subtitle="Your authorized Class sessions and registered community events across organizations, shown in local time."
+        subtitle="Your authorized Class sessions, registered community events, and personal appointments, shown in local time."
       />
       {isPersonalContext(session) ? (
         <PersonalCalendarAgenda />

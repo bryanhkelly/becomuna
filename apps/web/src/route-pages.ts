@@ -359,6 +359,11 @@ export const PersonalCalendarPage = lazy(() =>
     default: module.PersonalCalendarPage,
   })),
 );
+export const PersonalCalendarEventPage = lazy(() =>
+  import('./pages/personal-calendar-event-page.js').then((module) => ({
+    default: module.PersonalCalendarEventPage,
+  })),
+);
 export const ProfessionalProfilePage = lazy(() =>
   import('./pages/professional-profile-page.js').then((module) => ({
     default: module.ProfessionalProfilePage,
