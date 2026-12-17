@@ -344,7 +344,9 @@ void test('connected account is immutable across checkout, payment and refund tr
     },
     (url, init) => {
       assert.equal(new Headers(init?.headers).get('Stripe-Account'), account);
-      const path = String(url).replace('https://api.stripe.com/v1/', '');
+      const href =
+        typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      const path = href.replace('https://api.stripe.com/v1/', '');
       calls.push(path);
       if (path === 'checkout/sessions') {
         return Promise.resolve(Response.json(receipt));

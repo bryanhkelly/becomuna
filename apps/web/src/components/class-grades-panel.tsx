@@ -8,29 +8,27 @@ import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 export function GradesPanel({ classId }: { classId: string }) {
   const { client, session, headers, scopeKey } = useScopedSdk();
-  const grades = useSdkQuery(
-    `${scopeKey}:gradebook:${classId}`,
-    (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET(
-              '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
-              {
-                headers,
-                signal,
-                params: {
-                  path: {
-                    learnerId: session?.context.representedPersonId || '',
-                    classId,
-                  },
-                  query: { limit: 50, ...(cursor ? { cursor } : {}) },
+  const grades = useSdkQuery(`${scopeKey}:gradebook:${classId}`, (signal) =>
+    iterateCollection(
+      async (cursor) =>
+        unwrap(
+          await client.GET(
+            '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
+            {
+              headers,
+              signal,
+              params: {
+                path: {
+                  learnerId: session?.context.representedPersonId || '',
+                  classId,
                 },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
               },
-            ),
+            },
           ),
-        { maxPages: 4, signal },
-      ),
+        ),
+      { maxPages: 4, signal },
+    ),
   );
   return (
     <CollectionState

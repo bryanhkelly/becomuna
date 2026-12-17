@@ -262,9 +262,10 @@ SELECT
 FROM calendar_events
 WHERE id = '1000000d-0000-4000-8000-000000000030';
 
-INSERT INTO supervision_blocks(id, event_id, space_id)
+INSERT INTO supervision_blocks(id, operation_id, event_id, space_id)
 VALUES (
   '1000000d-0000-4000-8000-000000000040',
+  '10000000-0000-4000-8000-000000003001',
   '1000000d-0000-4000-8000-000000000030',
   '1000000d-0000-4000-8000-000000000010'
 );

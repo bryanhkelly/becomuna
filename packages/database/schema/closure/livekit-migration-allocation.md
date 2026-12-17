@@ -1,13 +1,13 @@
-# Migration allocation — LiveKit native realtime (0095)
+# Migration allocation — LiveKit native realtime (0096)
 
 **Status:** Reserved (coordination only; not registered in `manifest.json` until forward SQL lands on main).
 
 | Field | Value |
 | ----- | ----- |
-| Migration id | `0095` |
-| Proposed version name | `0095-realtime-livekit-persistence` (final slug follows forward artifact) |
+| Migration id | `0096` |
+| Proposed version name | `0096-realtime-livekit-persistence` (final slug follows forward artifact) |
 | Owner | WS-REALTIME / native LiveKit integration ([#212](https://github.com/bryanhkelly/becomuna/issues/212)) |
-| Prerequisite ledger | `0094-organization-settings` on main and primary |
+| Prerequisite ledger | `0095-calendar-event-child` on main and primary |
 | Allocator | WS-00 coordination (recorded December 17, 2026 Pacific) |
 
 ## Scope intent
@@ -20,9 +20,9 @@ Application adapters (`apps/api/src/foundation/livekit.ts`, `livekit-webhook.ts`
 
 1. Logical model changes compiled; `compile_schema.py --check` and `db:verify` pass.
 2. Disposable PostgreSQL 18 fresh/upgrade equivalence on the proposed forward artifact.
-3. WS-00 or integration owner confirms no conflicting reservation for `0095`.
+3. WS-00 or integration owner confirms no conflicting reservation for `0096`.
 4. No primary apply until separate owner authorization (same rule as 0092–0094).
 
 ## Competing work
 
-As of reservation time, `packages/database/schema/migrations/manifest.json` ends at `0094-organization-settings`. No `0095-*` forward file, wrapper, or manifest row exists. Other candidates (including isolated-tested native media work) must take the next id **after** `0095` is registered or coordinate with the owner named here before claiming `0095`.
+The reservation originally named `0095`. On December 17 the integration owner gave `0095` to the authored `0095-calendar-event-child` migration and moved this reservation to `0096`. Other candidates (including isolated-tested native media work) must take the next id after `0096` or coordinate with the owner named here.

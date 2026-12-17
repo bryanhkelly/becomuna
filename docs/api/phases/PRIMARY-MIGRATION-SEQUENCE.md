@@ -10,15 +10,15 @@ The apply used one Neon transaction with the frozen forward SQL, the wrapper's p
 
 A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-broad-mode-beygztlj` was preserved. The project reports six hours of point-in-time history retention. This is migration and privilege evidence, not live HTTP acceptance. [Pull request #225](https://github.com/bryanhkelly/becomuna/pull/225) then merged to main as `15744d29916e1e0554ba164c02cc9d25ff984b98` and does not change this migration.
 
-**Next manifest id on main:** `0095` (unused in `manifest.json` as of the checkpoint above).
+**Next manifest id on main:** `0096`. `0095-calendar-event-child` was integrated to main on December 17 and took `0095`.
 
 ### Pending allocation (not in manifest until forward SQL is integrated)
 
 | Id     | Reserved for                                                | Owner                                                                  | Record                                                                                                         |
 | ------ | ----------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `0095` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md) |
+| `0096` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md) |
 
-Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0095-*` row.
+Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0096-*` row.
 
 ## Earlier December 14 checkpoint through 0073
 
