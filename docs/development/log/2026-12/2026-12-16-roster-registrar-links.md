@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-WS-PRODUCT-COHESION. Each class roster learner now links to that class curriculum, official attendance for that learner, the existing class support page, and issued transcripts for that learner. Each academic student links to attendance and issued transcripts. Attendance, site session attendance, and the registrar transcript and student tables narrow the collection the API already returned when the address includes `learnerId`. Registrar placements still have no person id, and academic students have no class id, so those rows do not gain a class support or curriculum link.
+WS-PRODUCT-COHESION at `55537d4a0a84b3a288917bf4e539aa624de8cd93`. Each class roster learner now links to that class curriculum, official attendance for that learner, the existing class support page, and issued transcripts for that learner. Each academic student links to attendance and issued transcripts. Attendance, site session attendance, and the registrar transcript and student tables narrow the collection the API already returned when the address includes `learnerId`. Registrar placements still have no person id, and academic students have no class id, so those rows do not gain a class support or curriculum link.
 
 No migration and no new API.
 
