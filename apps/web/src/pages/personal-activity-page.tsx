@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PersonalEventHistory } from './personal-events-page.js';
 import { unwrap } from '../lib/api.js';
+import { classRecordLink } from '../lib/person-record-links.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -60,7 +61,9 @@ function PersonalClassHistory() {
           {history.data?.items.map((item) => (
             <li key={item.id}>
               <StatusBadge>{item.state}</StatusBadge>
-              <strong>{item.title}</strong>
+              <Link to={classRecordLink(item.classId).href}>
+                <strong>{item.title}</strong>
+              </Link>
               <small>
                 {item.creditMode} · {item.deliveryMode}
               </small>
