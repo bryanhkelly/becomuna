@@ -16,6 +16,7 @@ export async function rehearseReferenceBundle({
   manifestPath,
   manifestSha256,
   upstreamEvidence,
+  authored,
 }) {
   root = resolve(root);
   const { manifest, rendererEntry } = verifyReferenceBundle(
@@ -87,33 +88,134 @@ export async function rehearseReferenceBundle({
   // Reconcile the exact upstream consumer acceptance report, not merely
   // a successful invocation or a subset of the supported portfolio.
   assert.deepEqual(report, upstreamEvidence);
-  return report;
+  if (!authored) return report;
+
+  // Only execute the authored draft after the pinned synthetic consumer
+  // baseline agrees. This is an offline acceptance input, not tenant runtime.
+  for (const path of [
+    'reference/validate-website.mjs',
+    'reference/validate-rendered-shell.mjs',
+    'reference/links.mjs',
+  ]) {
+    assert.ok(inventory.has(path), 'Missing release module: ' + path);
+  }
+  const { requireWebsiteSpec } = await import(
+    pathToFileURL(join(root, 'reference/validate-website.mjs')).href
+  );
+  const { validateRenderedShell } = await import(
+    pathToFileURL(join(root, 'reference/validate-rendered-shell.mjs')).href
+  );
+  const { staticPageFile } = await import(
+    pathToFileURL(join(root, 'reference/links.mjs')).href
+  );
+  const website = requireWebsiteSpec(authored.website);
+  assert.ok(authored.brand && typeof authored.brand === 'object');
+  const paths = website.pages.map((page) => staticPageFile(page.id));
+  assert.equal(new Set(paths).size, paths.length);
+  const authoredCases = [];
+  const failures = [];
+  for (const pack of packs) {
+    for (const page of website.pages) {
+      for (const viewport of [320, 1280]) {
+        const label = [pack.id, page.id, viewport].join('/');
+        try {
+          const result = renderPage({
+            pack,
+            brand: authored.brand,
+            website,
+            pageId: page.id,
+            viewport,
+            registry,
+            linkMode: 'static',
+          });
+          assert.equal(typeof result.html, 'string');
+          assert.ok(result.html.length > 0 && result.html.length <= 1500000);
+          assert.equal(typeof result.compositionId, 'string');
+          assert.deepEqual(result.budget.errors, []);
+          const shell = validateRenderedShell(result.html, { label });
+          assert.equal(shell.status, 'passed', shell.errors.join('; '));
+          authoredCases.push({
+            packId: pack.id,
+            pageId: page.id,
+            viewport,
+            compositionId: result.compositionId,
+            htmlSha256: digest(result.html),
+          });
+        } catch (error) {
+          failures.push({ label, reason: String(error).slice(0, 500) });
+        }
+      }
+    }
+  }
+  return {
+    ...report,
+    authored: {
+      status: failures.length ? 'failed' : 'passed',
+      websiteSha256: digest(JSON.stringify(authored.website)),
+      brandSha256: digest(JSON.stringify(authored.brand)),
+      paths,
+      cases: authoredCases,
+      failures,
+      productionApproved: false,
+    },
+  };
 }
 
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
-  const [, , root, manifestPath, manifestSha256, evidencePath] = process.argv;
-  if (!root || !manifestPath || !manifestSha256 || !evidencePath) {
+  const [
+    ,
+    ,
+    root,
+    manifestPath,
+    manifestSha256,
+    evidencePath,
+    websitePath,
+    brandPath,
+  ] = process.argv;
+  if (
+    !root ||
+    !manifestPath ||
+    !manifestSha256 ||
+    !evidencePath ||
+    Boolean(websitePath) !== Boolean(brandPath) ||
+    process.argv.length > 8
+  ) {
     throw new Error(
-      'Usage: node rehearse-reference-bundle.mjs ROOT MANIFEST_PATH SHA256 UPSTREAM_EVIDENCE',
+      'Usage: node rehearse-reference-bundle.mjs ROOT MANIFEST_PATH SHA256 UPSTREAM_EVIDENCE [WEBSITE_JSON BRAND_JSON]',
     );
   }
   const upstreamEvidence = JSON.parse(readFileSync(evidencePath, 'utf8'));
+  const readDraft = (path) => {
+    const data = readFileSync(path);
+    assert.ok(data.length <= 2 * 1024 * 1024, 'Draft exceeds size limit');
+    return JSON.parse(data.toString('utf8'));
+  };
   const report = await rehearseReferenceBundle({
     root,
     manifestPath,
     manifestSha256,
     upstreamEvidence,
+    ...(websitePath && brandPath
+      ? {
+          authored: {
+            website: readDraft(websitePath),
+            brand: readDraft(brandPath),
+          },
+        }
+      : {}),
   });
   process.stdout.write(
     JSON.stringify({
-      status: report.status,
+      status: report.authored?.status ?? report.status,
       release: report.release,
       manifestSha256: report.manifestSha256,
       cases: report.cases.length,
       installed: false,
+      ...(report.authored ? { authored: report.authored } : {}),
     }) + '\n',
   );
+  if (report.authored?.status === 'failed') process.exitCode = 1;
 }
