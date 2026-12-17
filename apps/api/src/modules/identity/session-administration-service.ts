@@ -1,0 +1,65 @@
+import { withCommandAttributionBoundary } from '../../foundation/context.js';
+import type { Database } from '../../foundation/database.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import { pageInput, pageOf } from '../../foundation/http.js';
+import * as repository from './session-administration-repository.js';
+
+/** Account ownership is independent of the selected institutional workspace.
+ * Authorization uses the authenticated self grant, not a represented subject
+ * or an organization administrator's permissions. */
+export function createSessionAdministrationService(database: Database) {
+  return {
+    list(credential: string, query: { limit?: number; cursor?: string }) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.listAccountSessions(
+            sql,
+            principal,
+            fetchLimit,
+            after,
+          );
+          return pageOf(
+            result.rows.map((row) => ({
+              id: row.id,
+              authenticationMethod: row.authentication_method,
+              authenticatedAt: row.authenticated_at.toISOString(),
+              lastRecordedActivityAt: row.last_activity_at.toISOString(),
+              expiresAt: row.expires_at.toISOString(),
+              current: row.current_session,
+              managedDevice: row.managed_device,
+              sharedDevice: row.shared_device,
+            })),
+            limit,
+            (row) => row.id,
+          );
+        },
+      );
+    },
+    revokeOther(credential: string, target: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          if (target === principal.sessionId) {
+            throw new ApiError(
+              409,
+              'conflict',
+              'Use current-session sign-out to end this session.',
+            );
+          }
+          const result = await repository.revokeOtherAccountSession(
+            sql,
+            principal,
+            target,
+          );
+          requireMutationReceipt(result.rows[0]?.id, target, { exact: true });
+        },
+      );
+    },
+  };
+}
