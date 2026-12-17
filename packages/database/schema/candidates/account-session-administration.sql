@@ -201,3 +201,39 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.revoke_other_account_sessions(uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.revoke_other_account_sessions(uuid,text) TO becomuna_app;
+
+-- Idle state of the calling session, for the browser's idle warning. Only a
+-- session opened on a registered managed device has an idle limit; others
+-- return null timeout and deadline. With p_record the call is the explicit
+-- "stay signed in" action: it records activity without the request throttle
+-- (one-second floor) before reporting. Returns no row for a session that
+-- session_status already denies, so it never extends or revives one.
+CREATE FUNCTION becomuna_auth.current_session_idle_state(
+  p_session uuid, p_digest text, p_record boolean DEFAULT false
+) RETURNS TABLE (
+  last_activity_at timestamptz,
+  idle_timeout_minutes integer,
+  idle_expires_at timestamptz
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_principal record;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session THEN
+    RETURN;
+  END IF;
+  IF p_record THEN
+    PERFORM becomuna_auth.record_session_activity(p_session, p_digest, 1);
+  END IF;
+  RETURN QUERY
+  SELECT s.last_activity_at, pol.idle_timeout_minutes,
+    s.last_activity_at + make_interval(mins => pol.idle_timeout_minutes)
+  FROM public.auth_sessions s
+  LEFT JOIN public.site_device_policies pol
+    ON s.registered_device_id IS NOT NULL AND pol.id = s.device_policy_id
+  WHERE s.id = p_session;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.current_session_idle_state(uuid,text,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.current_session_idle_state(uuid,text,boolean) TO becomuna_app;

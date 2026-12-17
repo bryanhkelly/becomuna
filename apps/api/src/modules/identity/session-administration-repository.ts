@@ -41,3 +41,20 @@ export function revokeOtherAccountSessions(sql: Sql, principal: Principal) {
     [principal.sessionId, principal.digest],
   );
 }
+
+interface IdleStateRow {
+  last_activity_at: Date;
+  idle_timeout_minutes: number | null;
+  idle_expires_at: Date | null;
+}
+
+export function currentSessionIdleState(
+  sql: Sql,
+  principal: Principal,
+  record: boolean,
+) {
+  return sql.query<IdleStateRow>(
+    'SELECT last_activity_at, idle_timeout_minutes, idle_expires_at FROM becomuna_auth.current_session_idle_state($1,$2,$3)',
+    [principal.sessionId, principal.digest, record],
+  );
+}

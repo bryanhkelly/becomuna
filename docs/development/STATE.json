@@ -254,7 +254,7 @@
       "spec": "work/SESSION-ACTIVITY-MANAGEMENT.md",
       "owner": "Claude Code cloud session (claude/dazzling-mayer-slye76), owner dispatch 2026-12-17",
       "note": "#201 request correlation active on main. #236 account session inventory/revocation and #203 personal activity persistence merged as unallocated candidates (routes unregistered, collector unmounted). Authenticated-use activity recording and sign-out-all staged in the account session candidate; web confirms and handles server-ended sessions. Migration allocation requested on #119. Brentwood session patterns and Website Templates PR #4 metadata remain unmerged.",
-      "evidence": "log/2026-12/2026-12-17-sign-out-all-and-ended-session-handling.md"
+      "evidence": "log/2026-12/2026-12-17-session-idle-warning-candidate.md"
     },
     {
       "id": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",

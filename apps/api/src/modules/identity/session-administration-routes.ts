@@ -33,6 +33,17 @@ function noStore(
   done();
 }
 
+const idleStateSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['lastRecordedActivityAt', 'idleTimeoutMinutes', 'idleExpiresAt'],
+  properties: {
+    lastRecordedActivityAt: { type: 'string' },
+    idleTimeoutMinutes: { type: ['integer', 'null'], minimum: 1 },
+    idleExpiresAt: { type: ['string', 'null'] },
+  },
+} as const;
+
 /** Candidate only: register in the identity host and generate the SDK after
  * the coordinated account-session administration migration is accepted. */
 export function registerSessionAdministrationRoutes(
@@ -83,6 +94,34 @@ export function registerSessionAdministrationRoutes(
         bearerCredential(request.headers.authorization),
         request.query as { limit?: number; cursor?: string },
       ),
+  );
+  app.get(
+    '/api/v1/auth/sessions/current/idle',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'getCurrentSessionIdleState',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: idleStateSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.idleState(bearerCredential(request.headers.authorization), false),
+  );
+  app.post(
+    '/api/v1/auth/sessions/current/activity',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'recordCurrentSessionActivity',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: idleStateSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.idleState(bearerCredential(request.headers.authorization), true),
   );
   app.delete(
     '/api/v1/auth/sessions/others',
