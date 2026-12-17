@@ -5047,13 +5047,24 @@
           "name": "ends_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "age_classification",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "authorized_pickup_required",
+          "type": "boolean",
+          "nullable": true
         }
       ],
       "constraints": [
         "ends_at > starts_at when both non-null.",
         "capacity >= 0 when supplied.",
         "state in planned, active, completed, cancelled.",
-        "Delivery mode selects the required participation facts. Self-paced work is a course attempt. A live or facilitated class uses a session. An onsite school day uses supervision and physical presence."
+        "Delivery mode selects the required participation facts. Self-paced work is a course attempt. A live or facilitated class uses a session. An onsite school day uses supervision and physical presence.",
+        "Age designation: unset (both null) keeps existing rules; adult_only, minor_only or all_ages with whether minors leave only by authorized pickup; adult_only never requires pickup. Enrollment eligibility uses the operation-scoped birth date."
       ],
       "index_candidates": [
         "deployment_id"
@@ -5091,6 +5102,11 @@
           "name": "classes_positive_duration",
           "kind": "check",
           "expression": "ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at"
+        },
+        {
+          "name": "classes_age_policy_allowed",
+          "kind": "check",
+          "expression": "(age_classification IS NULL AND authorized_pickup_required IS NULL) OR (age_classification IN ('adult_only', 'minor_only', 'all_ages') AND authorized_pickup_required IS NOT NULL AND (age_classification <> 'adult_only' OR NOT authorized_pickup_required))"
         }
       ]
     },

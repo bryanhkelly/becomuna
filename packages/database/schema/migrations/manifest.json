@@ -1178,6 +1178,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0118-commerce-deployment-seat-check and recorded its artifact checksum",
       "skippedMessage": "skipped 0118-commerce-deployment-seat-check; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0119-class-age-policy",
+      "sql": "0119-class-age-policy.sql",
+      "modelSha256": "ee4349a6f036e2871ae8004f3d384b1be305a80e674363e1ed59ae98201d875f",
+      "schemaSha256": "cde143a7b314a842da37e70b8be10ec8714344d928fd7d84e902305aa7ca1e03",
+      "artifact": "../forward/0119-class-age-policy.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0119-class-age-policy and recorded its artifact checksum",
+      "skippedMessage": "skipped 0119-class-age-policy; recorded checksum matches the forward artifact"
     }
   ]
 }

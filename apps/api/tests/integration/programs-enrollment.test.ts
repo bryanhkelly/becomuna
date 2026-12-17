@@ -1856,6 +1856,129 @@ void test(
         ),
         'available',
       );
+
+      await signIn('staff-a');
+      const agedClass = await client.POST('/api/v1/classes', {
+        body: {
+          deploymentId: HARBOR_DEPLOYMENT,
+          title: 'Age designated studio',
+          deliveryMode: 'facilitated',
+          capacity: 4,
+          startsAt: starts,
+          endsAt: ends,
+          sessionCount: 1,
+          idempotencyKey: 'ws02-aged-class',
+        },
+      });
+      const agedClassId = text(agedClass.data, 'classId');
+      await client.POST('/api/v1/classes/{classId}/registration', {
+        params: { path: { classId: agedClassId } },
+        body: {
+          open: true,
+          audience: 'open',
+          idempotencyKey: 'ws02-aged-open',
+        },
+      });
+      const unsetPolicy = await client.GET(
+        '/api/v1/classes/{classId}/age-policy',
+        {
+          params: { path: { classId: agedClassId } },
+        },
+      );
+      assert.equal(unsetPolicy.response.status, 200);
+      assert.equal(prop(unsetPolicy.data, 'ageClassification'), null);
+      assert.equal(prop(unsetPolicy.data, 'authorizedPickupRequired'), null);
+      assert.equal(prop(unsetPolicy.data, 'canManage'), true);
+      const adultPickup = await client.PUT(
+        '/api/v1/classes/{classId}/age-policy',
+        {
+          params: { path: { classId: agedClassId } },
+          body: {
+            ageClassification: 'adult_only',
+            authorizedPickupRequired: true,
+            idempotencyKey: 'ws02-aged-invalid',
+          },
+        },
+      );
+      assert.equal(adultPickup.response.status, 422);
+      const minorPolicy = {
+        params: { path: { classId: agedClassId } },
+        body: {
+          ageClassification: 'minor_only' as const,
+          authorizedPickupRequired: true,
+          idempotencyKey: 'ws02-aged-minor',
+        },
+      };
+      const setMinor = await client.PUT(
+        '/api/v1/classes/{classId}/age-policy',
+        minorPolicy,
+      );
+      assert.equal(setMinor.response.status, 200);
+      assert.equal(prop(setMinor.data, 'ageClassification'), 'minor_only');
+      const replayedMinor = await client.PUT(
+        '/api/v1/classes/{classId}/age-policy',
+        minorPolicy,
+      );
+      assert.equal(replayedMinor.response.status, 200);
+      assert.deepEqual(replayedMinor.data, setMinor.data);
+      const ineligible = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: UMA,
+          classId: agedClassId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws02-aged-uma',
+        },
+      });
+      assert.equal(ineligible.response.status, 422, 'age policy refuses');
+      const allAges = await client.PUT('/api/v1/classes/{classId}/age-policy', {
+        params: { path: { classId: agedClassId } },
+        body: {
+          ageClassification: 'all_ages',
+          authorizedPickupRequired: false,
+          idempotencyKey: 'ws02-aged-all',
+        },
+      });
+      assert.equal(allAges.response.status, 200);
+      const eligible = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: UMA,
+          classId: agedClassId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws02-aged-uma-all',
+        },
+      });
+      assert.equal(eligible.response.status, 200);
+      const conflicting = await client.PUT(
+        '/api/v1/classes/{classId}/age-policy',
+        {
+          params: { path: { classId: agedClassId } },
+          body: {
+            ageClassification: 'minor_only',
+            authorizedPickupRequired: true,
+            idempotencyKey: 'ws02-aged-conflict',
+          },
+        },
+      );
+      assert.equal(conflicting.response.status, 422);
+      assert.equal(
+        read(
+          `SELECT age_classification || ':' || authorized_pickup_required FROM classes WHERE id = '${agedClassId}'`,
+        ),
+        'all_ages:false',
+      );
+      await signIn('learner-b');
+      const deniedPolicy = await client.PUT(
+        '/api/v1/classes/{classId}/age-policy',
+        {
+          params: { path: { classId: agedClassId } },
+          body: {
+            ageClassification: 'adult_only',
+            authorizedPickupRequired: false,
+            idempotencyKey: 'ws02-aged-denied',
+          },
+        },
+      );
+      assert.equal(deniedPolicy.response.status, 404);
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {

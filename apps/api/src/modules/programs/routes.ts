@@ -786,6 +786,113 @@ export function registerProgramsRoutes(
     },
   );
 
+  const ageClassification = {
+    type: 'string',
+    enum: ['adult_only', 'minor_only', 'all_ages'],
+  } as const;
+  app.get(
+    '/api/v1/classes/:classId/age-policy',
+    {
+      schema: {
+        operationId: 'getClassAgePolicy',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'classId',
+              'ageClassification',
+              'authorizedPickupRequired',
+              'canManage',
+            ],
+            properties: {
+              classId: uuidSchema,
+              // Both null: the Class has no designation and keeps the
+              // existing adult rule for room departure.
+              ageClassification: { ...ageClassification, nullable: true },
+              authorizedPickupRequired: { type: 'boolean', nullable: true },
+              canManage: { type: 'boolean' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classId: string };
+      return service.agePolicy(
+        credential(request.headers.authorization),
+        params.classId,
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/classes/:classId/age-policy',
+    {
+      schema: {
+        operationId: 'setClassAgePolicy',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'ageClassification',
+            'authorizedPickupRequired',
+            'idempotencyKey',
+          ],
+          properties: {
+            ageClassification,
+            // An 18+ Class never requires pickup; the database refuses it.
+            authorizedPickupRequired: { type: 'boolean' },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'classId',
+              'ageClassification',
+              'authorizedPickupRequired',
+              'idempotencyKey',
+            ],
+            properties: {
+              classId: uuidSchema,
+              ageClassification,
+              authorizedPickupRequired: { type: 'boolean' },
+              idempotencyKey: { type: 'string' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classId: string };
+      return service.setAgePolicy(
+        credential(request.headers.authorization),
+        params.classId,
+        request.body as {
+          ageClassification: 'adult_only' | 'minor_only' | 'all_ages';
+          authorizedPickupRequired: boolean;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
   app.post(
     '/api/v1/classes/:classId/registration/consent-policy',
     {

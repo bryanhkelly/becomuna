@@ -1,3 +1,4 @@
+import { ClassAgePolicy } from '../components/class-age-policy.js';
 import { ClassConnections } from '../components/class-connections.js';
 import { ClassRegistrationLink } from '../components/class-registration-link.js';
 import { formatDateTime } from '../lib/format.js';
@@ -450,6 +451,7 @@ export function ClassDetailPage() {
           }
           rail={
             <div className="rail-stack">
+              <ClassAgePolicy classId={classId} />
               <Panel title="Registration window">
                 <OperationForm
                   compact
