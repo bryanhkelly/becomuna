@@ -7,6 +7,10 @@ All operations use `/api/v1`, bearer authentication, canonical error bodies, and
 - `createClassAssignment`: `POST /classes/{classId}/assignments`; creates draft assignment and immutable published-revision candidate.
 - `updateDraftAssignment`: `PATCH /assignments/{assignmentId}`; `expectedRevision` controls optimistic concurrency. Published assignments are immutable.
 - `publishClassAssignment`: `POST /assignments/{assignmentId}/publish`; pins instructions, recipients, gradebook item, and one evaluation per Class enrollment.
+- `listMyClassSubmissions`: `GET /classes/{classId}/my-submissions`; self learner only, in the selected workspace and Class; latest attempt revisions and submission time, never class-wide submissions, feedback, or points.
+- `listStaffClassAssignments`: `GET /classes/{classId}/staff-assignments`; authorized Class staff see assignment revision heads including saved drafts.
+- `listClassSubmissions`: staff-only review with submitted response, verified attachment references, assignment title and an exact releasable grade revision when eligible. Use the existing authorized submission-revision file download; never expose storage paths.
+- `listStaffClassGradebook`: `GET /classes/{classId}/staff-gradebook`; class-staff evaluation heads include learner, disposition and release state. The existing learner gradebook remains release-only.
 - `createAssignmentSubmission`: appends a new attempt for each idempotency identity. A changed payload with the same key conflicts.
 - `recordSubmissionGrade`: records a revision; corrections require a reason and the current `expectedHead`.
 - `releaseGradeRevision`: releases only the latest finalized revision. Learners and authorized guardians see released values only.

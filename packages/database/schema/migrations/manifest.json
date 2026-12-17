@@ -1218,6 +1218,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0122-notification-channel-policy and recorded its artifact checksum",
       "skippedMessage": "skipped 0122-notification-channel-policy; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0123-learning-workspace-reads",
+      "sql": "0123-learning-workspace-reads.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "78b202b23eaf8dbe8e8d1bd6c12a9f440c084b783d2613ebc50d8d7276e2dd76",
+      "artifact": "../forward/0123-learning-workspace-reads.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0123-learning-workspace-reads and recorded its artifact checksum",
+      "skippedMessage": "skipped 0123-learning-workspace-reads; recorded checksum matches the forward artifact"
     }
   ]
 }

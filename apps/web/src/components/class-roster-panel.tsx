@@ -1,5 +1,14 @@
-import { Panel } from '@becomuna/brentwood';
+import {
+  Button,
+  EmptyState,
+  Field,
+  Inline,
+  Input,
+  Panel,
+  Select,
+} from '@becomuna/brentwood';
 import { CollectionState } from './collection-state.js';
+import { useState } from 'react';
 import type { paths } from '@becomuna/sdk';
 import { PersonRecordLinks } from './person-record-links.js';
 import type { QueryResult } from '../lib/query.js';
@@ -17,6 +26,19 @@ export function ClassRosterPanel({
     'data' | 'loading' | 'error' | 'refetch'
   >;
 }) {
+  const [search, setSearch] = useState('');
+  const [state, setState] = useState('');
+  const items = roster.data?.items ?? [];
+  const states = [...new Set(items.map((item) => item.state))].sort();
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const matches = items.filter(
+    (item) =>
+      (!state || item.state === state) &&
+      (!normalizedSearch ||
+        `${item.givenName} ${item.familyName}`
+          .toLocaleLowerCase()
+          .includes(normalizedSearch)),
+  );
   return (
     <Panel
       title="Authorized roster"
@@ -37,8 +59,44 @@ export function ClassRosterPanel({
         emptyLabel="No authorized roster records"
         incompleteLabel="Additional authorized roster records may exist beyond this bounded read."
       >
+        {items.length ? (
+          <Inline>
+            <Field label="Find a learner">
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </Field>
+            <Field label="Enrollment status">
+              <Select
+                value={state}
+                onChange={(event) => setState(event.target.value)}
+              >
+                <option value="">All statuses</option>
+                {states.map((value) => (
+                  <option key={value} value={value}>
+                    {value.replaceAll('_', ' ')}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button
+              variant="ghost"
+              disabled={!search && !state}
+              onClick={() => {
+                setSearch('');
+                setState('');
+              }}
+            >
+              Clear filters
+            </Button>
+          </Inline>
+        ) : null}
+        {items.length > 0 && matches.length === 0 ? (
+          <EmptyState title="No matching learners in the loaded roster" />
+        ) : null}
         <ul className="workspace-list">
-          {roster.data?.items.map((item) => (
+          {matches.map((item) => (
             <li key={item.id}>
               <strong>{`${item.givenName} ${item.familyName}`}</strong>
               <span>{item.state}</span>

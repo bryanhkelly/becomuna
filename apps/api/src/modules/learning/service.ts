@@ -2,6 +2,7 @@ import type { Database, Sql } from '../../foundation/database.js';
 import {
   type Principal,
   classInWorkspace,
+  classScope,
   requireAttributedWorkspace,
   requireOrganizationStaffInOperationClass,
   requireTeacherWorkspace,
@@ -1578,6 +1579,126 @@ export function createLearningService(database: Database) {
       );
     },
 
+    mySubmissions(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withWorkspacePrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const scope = await classScope(sql, classId);
+          if (
+            !scope?.as_learner ||
+            !classInWorkspace(principal, scope) ||
+            principal.grantKind !== 'self' ||
+            principal.representedPersonId !== principal.actorPersonId
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const rows = await repository.mySubmissions(
+            sql,
+            classId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.submission_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.submission_id,
+              revisionId: row.revision_id,
+              assignmentId: row.assignment_id,
+              state: row.state,
+              revision: row.revision,
+              submittedAt: instant(row.submitted_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    staffAssignments(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const rows = await repository.staffAssignments(
+            sql,
+            classId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.assignment_id);
+          return {
+            items: page.items.map((row) => ({
+              assignmentId: row.assignment_id,
+              title: row.title,
+              state: row.state,
+              revisionId: row.revision_id,
+              revision: row.revision,
+              instructions: row.instructions,
+              dueAt: instant(row.due_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    staffGradebook(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const rows = await repository.staffGradebook(
+            sql,
+            classId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.evaluation_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.evaluation_id,
+              itemId: row.item_id,
+              title: row.title,
+              maxPoints:
+                row.max_points === null ? null : numericText(row.max_points),
+              learnerPersonId: row.learner_person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              revisionId: row.revision_id,
+              revision: row.revision,
+              points: row.points === null ? null : numericText(row.points),
+              feedback: row.feedback,
+              disposition: row.disposition,
+              state: row.state,
+              releasedAt: instant(row.released_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     submissions(
       credential: string,
       classId: string,
@@ -1613,6 +1734,19 @@ export function createLearningService(database: Database) {
               points: row.points === null ? null : numericText(row.points),
               feedback: row.feedback,
               releasedAt: instant(row.released_at),
+              assignmentTitle: row.assignment_title ?? '',
+              responseText:
+                row.response == null
+                  ? null
+                  : typeof row.response === 'object' &&
+                      'text' in row.response &&
+                      typeof row.response.text === 'string'
+                    ? row.response.text
+                    : instructionsText(row.response),
+              submittedAt: instant(row.submitted_at ?? null),
+              releasableGradeRevisionId:
+                row.releasable_grade_revision_id ?? null,
+              attachments: row.attachments ?? [],
             })),
             nextCursor: page.nextCursor,
           };
