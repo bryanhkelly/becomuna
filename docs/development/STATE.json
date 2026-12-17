@@ -263,9 +263,9 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Product owner assigned 2026-12-17 with organization events in scope. Slice 1 implemented on claude/youthful-bohr-u4x5ai: candidate migration 0097-room-reservation-exclusion adds a database exclusion constraint for held or confirmed room reservations. The 0097 number needs WS-00 allocation; both canonical CI jobs, merge and primary application remain pending. Pairs with Brentwood CALENDAR; tickets and payments stay with WS-COMMERCE.",
+      "note": "Product owner assigned 2026-12-17 with organization events in scope. On claude/youthful-bohr-u4x5ai: slice 1 candidate 0097-room-reservation-exclusion (database room exclusion) and slice 2 candidate 0098-organization-events (event record, write_event permission, create/revise/reschedule/publish/cancel commands and seven Organization API operations). Both numbers need WS-00 allocation; committed scenario and HTTP evidence, canonical CI, merge and primary application remain pending. Pairs with Brentwood CALENDAR; tickets and payments stay with WS-COMMERCE.",
       "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
-      "evidence": "log/2026-12/2026-12-17-room-reservation-exclusion.md"
+      "evidence": "log/2026-12/2026-12-17-organization-events.md"
     }
   ],
   "deferred": [

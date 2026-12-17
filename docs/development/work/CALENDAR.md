@@ -14,7 +14,7 @@ Organization events extend the existing `calendar_events` occurrence (kind `comm
 - Personal appointments can be created, read and answered (migration 0073). There is no create screen and no edit, reschedule or cancel command.
 - Conferences are complete through series, slots, bookings, notes and the conferences screen.
 - Class sessions schedule, reschedule with expected times, cancel and reserve rooms. Room conflicts are checked inside commands. Slice 1 adds the database exclusion constraint on `resource_reservations` as candidate migration 0097.
-- Community events have one command, `createLaunchInterestEvent`, scoped to a launch. No function writes `interest_event_registrations`, so My Events only shows seeded rows. Events have no publication, capacity, waitlist, change, cancellation or attendance commands.
+- Slice 2 adds candidate migration 0098: organization events with purpose, visibility, draft/published state, capacity and a registration window, and organizer create, revise, reschedule, publish and cancel commands under `/api/v1/organization-events`. No function writes `interest_event_registrations` yet, so My Events only shows seeded rows; registration, waitlist and attendance are slice 3.
 - The SDK has RFC 5545 export (`exportCalendar`, `exportClassCalendar`) with no web consumer.
 - Web uses a local `CalendarAgenda` list. The pinned Brentwood artifact already exports `MonthCalendar`, `WeekCalendar`, `AgendaList`, `CalendarSourceFilter`, `TimeZoneField`, `RecurrenceFields` and `EventProfilePage`.
 - Brentwood's reference app models the full event lifecycle (draft, published, capacity, waitlist promotion, attendance). Its SDK reconciliation registers no calendar, event, conference or room family.

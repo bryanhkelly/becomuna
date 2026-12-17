@@ -35,6 +35,7 @@ import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import {
   registerFriendlySiteIdentityRoutes,
+  registerOrganizationEventRoutes,
   registerOrganizationRoutes,
 } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
@@ -420,6 +421,7 @@ export async function createApp(
   );
   registerOrganizationRoutes(app, database, verifier);
   registerFriendlySiteIdentityRoutes(app, database);
+  registerOrganizationEventRoutes(app, database);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerStudyGroupRoutes(app, database);

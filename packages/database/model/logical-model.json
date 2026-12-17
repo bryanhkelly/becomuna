@@ -13958,7 +13958,7 @@
     },
     "interest_events": {
       "domain": "05 Websites CRM launch",
-      "meaning": "Recruitment event",
+      "meaning": "Organization event, including recruitment events",
       "columns": [
         {
           "name": "id",
@@ -13988,14 +13988,78 @@
           "name": "title",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "default": "'recruitment'::text"
+        },
+        {
+          "name": "visibility",
+          "type": "text",
+          "nullable": false,
+          "default": "'public'::text"
+        },
+        {
+          "name": "publication_state",
+          "type": "text",
+          "nullable": false,
+          "default": "'published'::text"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "organizer_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "registration_opens_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "registration_closes_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
         }
       ],
       "constraints": [
-        "A calendar event has one interest event."
+        "A calendar event has one interest event.",
+        "purpose in recruitment, community, organization.",
+        "visibility in public, members, invited.",
+        "publication_state in draft, published. Drafts are never registrable and never appear on a calendar read.",
+        "capacity is null (unlimited) or non-negative.",
+        "registration_closes_at > registration_opens_at when both non-null.",
+        "revision starts at 1 and increases with each organizer change."
       ],
       "index_candidates": [
         "deployment_id",
-        "event_id"
+        "event_id",
+        "site_id",
+        "organizer_person_id"
       ],
       "unique": [
         [
@@ -14004,7 +14068,44 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "interest_events_purpose_allowed",
+          "kind": "check",
+          "expression": "purpose IN ('recruitment', 'community', 'organization')"
+        },
+        {
+          "name": "interest_events_visibility_allowed",
+          "kind": "check",
+          "expression": "visibility IN ('public', 'members', 'invited')"
+        },
+        {
+          "name": "interest_events_publication_state_allowed",
+          "kind": "check",
+          "expression": "publication_state IN ('draft', 'published')"
+        },
+        {
+          "name": "interest_events_description_length",
+          "kind": "check",
+          "expression": "description IS NULL OR length(description) <= 4000"
+        },
+        {
+          "name": "interest_events_capacity_nonnegative",
+          "kind": "check",
+          "expression": "capacity IS NULL OR capacity >= 0"
+        },
+        {
+          "name": "interest_events_registration_window",
+          "kind": "check",
+          "expression": "registration_opens_at IS NULL OR registration_closes_at IS NULL OR registration_closes_at > registration_opens_at"
+        },
+        {
+          "name": "interest_events_revision_positive",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ]
     },
     "interest_event_registrations": {
       "domain": "05 Websites CRM launch",

@@ -1,12 +1,16 @@
 import type { Database } from '../../foundation/database.js';
 import {
   type RequestSelection,
+  requireOperationWorkspace,
+  withAttributedPrincipal,
   withCommandAttributionBoundary,
   withOrganizationCommand,
   withSessionSql,
+  withWorkspacePrincipal,
 } from '../../foundation/context.js';
 import {
   ApiError,
+  requireMutationResult,
   requireVisibleResult as one,
 } from '../../foundation/errors.js';
 import { newId, type IdentityVerifier } from '../../foundation/identity.js';
@@ -1612,3 +1616,219 @@ function affiliation(row: repository.AffiliationRow) {
   };
 }
 export type { ProfileChange } from './repository.js';
+
+export interface OrganizationEventCommand {
+  operationId: string;
+  purpose: 'recruitment' | 'community' | 'organization';
+  visibility: 'public' | 'members' | 'invited';
+  title: string;
+  description?: string | null;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  siteId?: string | null;
+  spaceId?: string | null;
+  capacity?: number | null;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
+}
+
+export interface OrganizationEventRevision {
+  expectedRevision: number;
+  title: string;
+  description?: string | null;
+  visibility: 'public' | 'members' | 'invited';
+  capacity?: number | null;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
+}
+
+export interface OrganizationEventReschedule {
+  expectedStart: string;
+  expectedEnd: string;
+  startsAt: string;
+  endsAt: string;
+  spaceId: string | null;
+}
+
+export function organizationEventRecord(row: repository.OrganizationEventRow) {
+  return {
+    id: row.event_id,
+    calendarEventId: row.calendar_event_id,
+    operationId: row.operation_id,
+    organizationId: row.organization_id,
+    calendarId: row.calendar_id,
+    purpose: row.purpose,
+    visibility: row.visibility,
+    publicationState: row.publication_state,
+    state: row.event_state,
+    title: row.title,
+    description: row.description,
+    startsAt: instant(row.starts_at),
+    endsAt: instant(row.ends_at),
+    timezone: row.timezone,
+    siteId: row.site_id,
+    spaceId: row.space_id,
+    capacity: row.capacity,
+    registeredCount: row.registered_count,
+    remainingCapacity:
+      row.capacity === null
+        ? null
+        : Math.max(0, row.capacity - row.registered_count),
+    registrationOpensAt: row.registration_opens_at
+      ? instant(row.registration_opens_at)
+      : null,
+    registrationClosesAt: row.registration_closes_at
+      ? instant(row.registration_closes_at)
+      : null,
+    organizerPersonId: row.organizer_person_id,
+    revision: row.revision,
+    createdAt: instant(row.created_at),
+  };
+}
+
+export function createOrganizationEventService(database: Database) {
+  return {
+    list(
+      credential: string,
+      query: { operationId: string; limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withWorkspacePrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperationWorkspace(principal, query.operationId);
+          const rows = await repository.listOrganizationEvents(
+            sql,
+            query.operationId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.event_id);
+          return {
+            items: page.items.map(organizationEventRecord),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    get(credential: string, eventId: string) {
+      return withWorkspacePrincipal(database, credential, true, async (sql) =>
+        organizationEventRecord(
+          one((await repository.getOrganizationEvent(sql, eventId)).rows),
+        ),
+      );
+    },
+
+    create(
+      credential: string,
+      eventId: string,
+      body: OrganizationEventCommand,
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireOperationWorkspace(principal, body.operationId);
+          const result = await repository.createOrganizationEvent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            eventId,
+            purpose: body.purpose,
+            visibility: body.visibility,
+            title: body.title,
+            description: body.description ?? null,
+            startsAt: body.startsAt,
+            endsAt: body.endsAt,
+            timezone: body.timezone,
+            siteId: body.siteId ?? null,
+            spaceId: body.spaceId ?? null,
+            capacity: body.capacity ?? null,
+            registrationOpensAt: body.registrationOpensAt ?? null,
+            registrationClosesAt: body.registrationClosesAt ?? null,
+          });
+          return organizationEventRecord(requireMutationResult(result.rows));
+        },
+      );
+    },
+
+    revise(
+      credential: string,
+      eventId: string,
+      body: OrganizationEventRevision,
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.reviseOrganizationEvent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            expectedRevision: body.expectedRevision,
+            title: body.title,
+            description: body.description ?? null,
+            visibility: body.visibility,
+            capacity: body.capacity ?? null,
+            registrationOpensAt: body.registrationOpensAt ?? null,
+            registrationClosesAt: body.registrationClosesAt ?? null,
+          });
+          return organizationEventRecord(requireMutationResult(result.rows));
+        },
+      );
+    },
+
+    reschedule(
+      credential: string,
+      eventId: string,
+      body: OrganizationEventReschedule,
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.rescheduleOrganizationEvent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            ...body,
+          });
+          return organizationEventRecord(requireMutationResult(result.rows));
+        },
+      );
+    },
+
+    transition(
+      credential: string,
+      eventId: string,
+      action: 'publish' | 'cancel',
+      body: { expectedRevision: number },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const input = {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            expectedRevision: body.expectedRevision,
+          };
+          const result =
+            action === 'publish'
+              ? await repository.publishOrganizationEvent(sql, input)
+              : await repository.cancelOrganizationEvent(sql, input);
+          return organizationEventRecord(requireMutationResult(result.rows));
+        },
+      );
+    },
+  };
+}

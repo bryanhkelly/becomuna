@@ -16,7 +16,14 @@ import {
   selectedOrganization,
   uuidSchema,
 } from '../../foundation/http.js';
-import { createOrganizationService, type ProfileChange } from './service.js';
+import {
+  createOrganizationEventService,
+  createOrganizationService,
+  type OrganizationEventCommand,
+  type OrganizationEventReschedule,
+  type OrganizationEventRevision,
+  type ProfileChange,
+} from './service.js';
 
 const text = { type: 'string' } as const;
 const nullableText = { ...text, nullable: true } as const;
@@ -1928,5 +1935,290 @@ export function registerFriendlySiteIdentityRoutes(
         readRequestSelection(request.headers),
       );
     },
+  );
+}
+
+const eventPurposes = ['recruitment', 'community', 'organization'] as const;
+const eventVisibilities = ['public', 'members', 'invited'] as const;
+const instantSchema = { type: 'string', format: 'date-time' } as const;
+const eventTitle = { type: 'string', minLength: 1, maxLength: 200 } as const;
+const eventDescription = {
+  type: 'string',
+  maxLength: 4000,
+  nullable: true,
+} as const;
+const eventCapacity = {
+  type: 'integer',
+  minimum: 0,
+  maximum: 100000,
+  nullable: true,
+} as const;
+const expectedRevision = { type: 'integer', minimum: 1 } as const;
+const organizationEventRecord = recordSchemaOf({
+  id: uuidSchema,
+  calendarEventId: uuidSchema,
+  operationId: uuidSchema,
+  organizationId: uuidSchema,
+  calendarId: uuidSchema,
+  purpose: { type: 'string', enum: [...eventPurposes] },
+  visibility: { type: 'string', enum: [...eventVisibilities] },
+  publicationState: { type: 'string', enum: ['draft', 'published'] },
+  state: { type: 'string', enum: ['scheduled', 'cancelled', 'completed'] },
+  title: text,
+  description: nullableText,
+  startsAt: instantSchema,
+  endsAt: instantSchema,
+  timezone: text,
+  siteId: nullableUuid,
+  spaceId: nullableUuid,
+  capacity: { type: 'integer', nullable: true },
+  registeredCount: { type: 'integer' },
+  remainingCapacity: { type: 'integer', nullable: true },
+  registrationOpensAt: nullableInstant,
+  registrationClosesAt: nullableInstant,
+  organizerPersonId: nullableUuid,
+  revision: { type: 'integer' },
+  createdAt: instantSchema,
+});
+const eventParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['eventId'],
+  properties: { eventId: uuidSchema },
+} as const;
+const eventReadErrors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+} as const;
+const eventWriteErrors = {
+  ...eventReadErrors,
+  409: errorSchema,
+  422: errorSchema,
+} as const;
+const revisionCommand = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['expectedRevision'],
+  properties: { expectedRevision },
+} as const;
+
+/** Organizer commands and reads for organization events in the selected workspace. */
+export function registerOrganizationEventRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createOrganizationEventService(database);
+  const credential = (request: FastifyRequest) =>
+    bearerCredential(request.headers.authorization);
+  const eventId = (request: FastifyRequest) =>
+    (request.params as { eventId: string }).eventId;
+
+  app.get(
+    '/api/v1/organization-events',
+    {
+      schema: {
+        operationId: 'listOrganizationEvents',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['operationId'],
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+          },
+        },
+        response: {
+          200: collectionSchemaOf(organizationEventRecord),
+          ...eventReadErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.list(
+        credential(request),
+        request.query as {
+          operationId: string;
+          limit?: number;
+          cursor?: string;
+        },
+      ),
+  );
+
+  app.get(
+    '/api/v1/organization-events/:eventId',
+    {
+      schema: {
+        operationId: 'getOrganizationEvent',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        response: { 200: organizationEventRecord, ...eventReadErrors },
+      },
+    },
+    async (request) => service.get(credential(request), eventId(request)),
+  );
+
+  app.put(
+    '/api/v1/organization-events/:eventId',
+    {
+      schema: {
+        operationId: 'createOrganizationEvent',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'purpose',
+            'visibility',
+            'title',
+            'startsAt',
+            'endsAt',
+            'timezone',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            purpose: { type: 'string', enum: [...eventPurposes] },
+            visibility: { type: 'string', enum: [...eventVisibilities] },
+            title: eventTitle,
+            description: eventDescription,
+            startsAt: instantSchema,
+            endsAt: instantSchema,
+            timezone: { type: 'string', minLength: 1, maxLength: 100 },
+            siteId: nullableUuid,
+            spaceId: nullableUuid,
+            capacity: eventCapacity,
+            registrationOpensAt: nullableInstant,
+            registrationClosesAt: nullableInstant,
+          },
+        },
+        response: { 200: organizationEventRecord, ...eventWriteErrors },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(request, eventId(request));
+      return service.create(
+        credential(request),
+        eventId(request),
+        request.body as OrganizationEventCommand,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organization-events/:eventId/revision',
+    {
+      schema: {
+        operationId: 'reviseOrganizationEvent',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedRevision', 'title', 'visibility'],
+          properties: {
+            expectedRevision,
+            title: eventTitle,
+            description: eventDescription,
+            visibility: { type: 'string', enum: [...eventVisibilities] },
+            capacity: eventCapacity,
+            registrationOpensAt: nullableInstant,
+            registrationClosesAt: nullableInstant,
+          },
+        },
+        response: { 200: organizationEventRecord, ...eventWriteErrors },
+      },
+    },
+    async (request) =>
+      service.revise(
+        credential(request),
+        eventId(request),
+        request.body as OrganizationEventRevision,
+      ),
+  );
+
+  app.post(
+    '/api/v1/organization-events/:eventId/reschedule',
+    {
+      schema: {
+        operationId: 'rescheduleOrganizationEvent',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'expectedStart',
+            'expectedEnd',
+            'startsAt',
+            'endsAt',
+            'spaceId',
+          ],
+          properties: {
+            expectedStart: instantSchema,
+            expectedEnd: instantSchema,
+            startsAt: instantSchema,
+            endsAt: instantSchema,
+            spaceId: nullableUuid,
+          },
+        },
+        response: { 200: organizationEventRecord, ...eventWriteErrors },
+      },
+    },
+    async (request) =>
+      service.reschedule(
+        credential(request),
+        eventId(request),
+        request.body as OrganizationEventReschedule,
+      ),
+  );
+
+  app.post(
+    '/api/v1/organization-events/:eventId/publication',
+    {
+      schema: {
+        operationId: 'publishOrganizationEvent',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        body: revisionCommand,
+        response: { 200: organizationEventRecord, ...eventWriteErrors },
+      },
+    },
+    async (request) =>
+      service.transition(
+        credential(request),
+        eventId(request),
+        'publish',
+        request.body as { expectedRevision: number },
+      ),
+  );
+
+  app.post(
+    '/api/v1/organization-events/:eventId/cancellation',
+    {
+      schema: {
+        operationId: 'cancelOrganizationEvent',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        body: revisionCommand,
+        response: { 200: organizationEventRecord, ...eventWriteErrors },
+      },
+    },
+    async (request) =>
+      service.transition(
+        credential(request),
+        eventId(request),
+        'cancel',
+        request.body as { expectedRevision: number },
+      ),
   );
 }

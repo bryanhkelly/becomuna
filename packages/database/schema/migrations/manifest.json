@@ -968,6 +968,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0097-room-reservation-exclusion and recorded its artifact checksum",
       "skippedMessage": "skipped 0097-room-reservation-exclusion; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0098-organization-events",
+      "sql": "0098-organization-events.sql",
+      "modelSha256": "bfecff2a10768045311f8ab7ae91f09de55817581dc8b14e1452d93d564c663a",
+      "schemaSha256": "99a0122d33af4138d0ce2521f9a8f6599d0b243a63799cedabc704eb56a0dafd",
+      "artifact": "../forward/0098-organization-events.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0098-organization-events and recorded its artifact checksum",
+      "skippedMessage": "skipped 0098-organization-events; recorded checksum matches the forward artifact"
     }
   ]
 }
