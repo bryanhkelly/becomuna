@@ -10,9 +10,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { URL } from 'node:url';
-import { rendererIdentity, sha256 } from './identity.mjs';
+import { canonicalJson, rendererIdentity, sha256 } from './identity.mjs';
 import { bindWebsiteSnapshot, renderWebsiteSnapshot } from './snapshot.mjs';
-import { validateTemplateRelease } from './release.mjs';
+import {
+  validateTemplateRelease,
+  validateTemplateReleasePayload,
+} from './release.mjs';
 
 const { packs, fixtures } = JSON.parse(
   readFileSync(new URL('./fixtures.json', import.meta.url), 'utf8'),
@@ -143,6 +146,74 @@ test('release dry run rejects unapproved, incompatible, modified, unexpected and
       ],
     });
     assert.throws(() => validateTemplateRelease(directory, approval));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('install payload must be the complete approved release membership', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'becomuna-release-payload-'));
+  try {
+    // A canonical manifest makes the directory and payload approvals coincide.
+    const entries = packs
+      .map((pack) => {
+        const bytes = JSON.stringify(pack);
+        writeFileSync(join(directory, pack.id + '.json'), bytes);
+        return {
+          id: pack.id,
+          version: pack.version,
+          file: pack.id + '.json',
+          sha256: sha256(bytes),
+        };
+      })
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    const bytes = canonicalJson({
+      format: 'becomuna-template-release/v1',
+      releaseId: 'candidate-portfolio',
+      version: '0.1.0',
+      sourceRevision: revision,
+      renderer: rendererIdentity(),
+      packs: entries,
+    });
+    writeFileSync(join(directory, 'manifest.json'), bytes);
+    const approval = {
+      manifestSha256: sha256(bytes),
+      sourceRevision: revision,
+    };
+    const plan = validateTemplateRelease(directory, approval);
+    const payload = plan.packs.map((pack) => ({
+      code: pack.id,
+      displayName: pack.id,
+      contract: pack.contract,
+    }));
+    assert.deepEqual(
+      validateTemplateReleasePayload(approval, payload).packs,
+      plan.packs,
+    );
+    const clone = () => JSON.parse(JSON.stringify(payload));
+    for (const mutate of [
+      (p) => p.pop(),
+      (p) => p.push(p[0]),
+      (p) => (p[0].code = 'other'),
+      (p) => (p[0].displayName = ' '),
+      (p) => (p[0].contract.release.fileSha256 = 'c'.repeat(64)),
+      (p) => (p[0].contract.pack.version = '9.9.9'),
+      (p) => (p[0].extra = true),
+    ]) {
+      const changed = clone();
+      mutate(changed);
+      assert.throws(
+        () => validateTemplateReleasePayload(approval, changed),
+        undefined,
+        String(mutate),
+      );
+    }
+    assert.throws(() =>
+      validateTemplateReleasePayload(
+        { ...approval, sourceRevision: 'b'.repeat(40) },
+        payload,
+      ),
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -405,3 +405,40 @@ test('delivery dispatches by exact kind without cross-version fallback', () => {
     bundleRoot,
   );
 });
+
+test('install payload names only exact packs from the pinned release', async () => {
+  const { siteReleaseInstallPayload, validateSiteReleasePayload } =
+    await import('./site-release.mjs');
+  const payload = siteReleaseInstallPayload();
+  const approval = {
+    manifestSha256: payload.manifestSha256,
+    sourceRevision: payload.sourceRevision,
+  };
+  assert.equal(
+    validateSiteReleasePayload(approval, payload.packs).packs.length,
+    listReleasePacks().length,
+  );
+  // Curating a subset is allowed; altering membership identity is not.
+  assert.equal(
+    validateSiteReleasePayload(approval, payload.packs.slice(0, 2)).packs
+      .length,
+    2,
+  );
+  for (const mutate of [
+    (p) => (p[0].contract.pack.displayName = 'Renamed'),
+    (p) => (p[0].contract.release.fileSha256 = 'd'.repeat(64)),
+    (p) => (p[0].code = 'summit'),
+    (p) => p.push(p[0]),
+    (p) => (p[0].displayName = ''),
+  ]) {
+    const packs = clone(payload.packs);
+    mutate(packs);
+    assert.throws(() => validateSiteReleasePayload(approval, packs));
+  }
+  assert.throws(() =>
+    validateSiteReleasePayload(
+      { ...approval, sourceRevision: 'e'.repeat(40) },
+      payload.packs,
+    ),
+  );
+});
