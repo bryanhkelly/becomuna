@@ -12,6 +12,7 @@ import {
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
+import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
   orderPersonalCalendar,
   personalCalendarMonth,
@@ -115,7 +116,11 @@ function PersonalCalendarAgenda() {
           id: item.id,
           title: item.title,
           ...(item.organizationName
-            ? { organization: item.organizationName }
+            ? {
+                organization: item.organizationName,
+                organizationHref: organizationRecordLink(item.organizationId)
+                  .href,
+              }
             : {}),
           state: item.state,
           source:

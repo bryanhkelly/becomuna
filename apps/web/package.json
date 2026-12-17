@@ -14,6 +14,7 @@
   "dependencies": {
     "@becomuna/brentwood": "file:vendor/becomuna-brentwood-1.0.0-alpha.1.tgz",
     "@becomuna/sdk": "0.0.0",
+    "livekit-client": "2.26.3",
     "qrcode-generator": "2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",

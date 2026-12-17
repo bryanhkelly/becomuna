@@ -7,6 +7,8 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { type paths, iterateCollection } from '@becomuna/sdk';
+import { Link } from 'react-router-dom';
+import { classRecordLink } from '../lib/person-record-links.js';
 import { OperationForm, formText } from './operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -21,7 +23,13 @@ type Grant =
 
 const columns: DirectoryColumn<Grant>[] = [
   { id: 'learner', title: 'Learner', render: (row) => row.learnerName },
-  { id: 'class', title: 'Class', render: (row) => row.classTitle },
+  {
+    id: 'class',
+    title: 'Class',
+    render: (row) => (
+      <Link to={classRecordLink(row.classId).href}>{row.classTitle}</Link>
+    ),
+  },
   {
     id: 'grantee',
     title: 'Authorized staff',

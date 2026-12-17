@@ -11,6 +11,7 @@ import {
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { ScopeRecordLink } from '../components/person-record-links.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -57,12 +58,28 @@ export function InstitutionalRelationshipsPage() {
       {
         id: 'source',
         title: 'Source',
-        render: (item) => `${item.sourceKind}: ${item.sourceId || 'unknown'}`,
+        render: (item) => (
+          <ScopeRecordLink
+            organizationId={organizationId}
+            scopeKind={item.sourceKind}
+            scopeId={item.sourceId}
+          >
+            {`${item.sourceKind}: ${item.sourceId || 'unknown'}`}
+          </ScopeRecordLink>
+        ),
       },
       {
         id: 'target',
         title: 'Target',
-        render: (item) => `${item.targetKind}: ${item.targetId || 'unknown'}`,
+        render: (item) => (
+          <ScopeRecordLink
+            organizationId={organizationId}
+            scopeKind={item.targetKind}
+            scopeId={item.targetId}
+          >
+            {`${item.targetKind}: ${item.targetId || 'unknown'}`}
+          </ScopeRecordLink>
+        ),
       },
       {
         id: 'validity',
@@ -76,7 +93,7 @@ export function InstitutionalRelationshipsPage() {
         render: (item) => item.acceptedBy || 'Not accepted',
       },
     ],
-    [],
+    [organizationId],
   );
 
   return (

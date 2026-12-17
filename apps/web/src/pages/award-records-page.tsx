@@ -17,6 +17,7 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { classExperienceLink } from '../lib/person-record-links.js';
 import {
   isQueryEpochCurrent,
   useQueryEpoch,
@@ -40,33 +41,45 @@ function gradeLabel(result: Grade['result']) {
     : 'Not recorded';
 }
 
-const gradeColumns: DirectoryColumn<Grade>[] = [
-  { id: 'class', title: 'Class', render: (row) => row.classTitle },
-  {
-    id: 'checkpoint',
-    title: 'Checkpoint',
-    render: (row) => row.checkpointTitle,
-  },
-  { id: 'grade', title: 'Grade', render: (row) => gradeLabel(row.result) },
-  { id: 'kind', title: 'Type', render: (row) => row.checkpointKind },
-  {
-    id: 'issued',
-    title: 'Finalized',
-    render: (row) => dateLabel(row.finalizedAt),
-  },
-  {
-    id: 'revision',
-    title: 'Record',
-    render: (row) => (row.supersedesId ? 'Corrected' : 'Original'),
-  },
-];
+function gradeColumns(family: boolean): DirectoryColumn<Grade>[] {
+  return [
+    {
+      id: 'class',
+      title: 'Class',
+      render: (row) => (
+        <Link to={classExperienceLink(row.classId, family).href}>
+          {row.classTitle}
+        </Link>
+      ),
+    },
+    {
+      id: 'checkpoint',
+      title: 'Checkpoint',
+      render: (row) => row.checkpointTitle,
+    },
+    { id: 'grade', title: 'Grade', render: (row) => gradeLabel(row.result) },
+    { id: 'kind', title: 'Type', render: (row) => row.checkpointKind },
+    {
+      id: 'issued',
+      title: 'Finalized',
+      render: (row) => dateLabel(row.finalizedAt),
+    },
+    {
+      id: 'revision',
+      title: 'Record',
+      render: (row) => (row.supersedesId ? 'Corrected' : 'Original'),
+    },
+  ];
+}
 
 function ReportCardResults({
   operationId,
   learnerId,
+  family,
 }: {
   operationId: string;
   learnerId: string;
+  family: boolean;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const records = useSdkQuery(
@@ -126,7 +139,7 @@ function ReportCardResults({
                 label={title}
                 caption="Current officially adopted grades"
                 rows={rows}
-                columns={gradeColumns}
+                columns={gradeColumns(family)}
                 rowKey={(row) => row.id}
               />
             </Panel>
@@ -166,6 +179,7 @@ export function ReportCardsPage({ family = false }: { family?: boolean }) {
           key={scopeKey}
           operationId={operationId}
           learnerId={learnerId}
+          family={family}
         />
       )}
     </PageFrame>
@@ -175,9 +189,11 @@ export function ReportCardsPage({ family = false }: { family?: boolean }) {
 function CredentialResults({
   issuerId,
   operationId,
+  family,
 }: {
   issuerId: string;
   operationId?: string;
+  family: boolean;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const records = useSdkQuery(
@@ -266,7 +282,15 @@ function CredentialResults({
           >
             <StatusBadge>{item.status.replaceAll('_', ' ')}</StatusBadge>
             <p>{item.issuerName ?? 'Issuer name unavailable'}</p>
-            <p>{item.classTitle ?? 'Learning experience unavailable'}</p>
+            <p>
+              {item.classId ? (
+                <Link to={classExperienceLink(item.classId, family).href}>
+                  {item.classTitle ?? 'Class'}
+                </Link>
+              ) : (
+                (item.classTitle ?? 'Learning experience unavailable')
+              )}
+            </p>
             {item.verifiedMinutes ? (
               <p>Verified learning minutes: {item.verifiedMinutes}</p>
             ) : null}
@@ -333,6 +357,7 @@ export function CredentialWalletPage({ family = false }: { family?: boolean }) {
         <CredentialResults
           key={scopeKey}
           issuerId={issuerId}
+          family={family}
           {...(operationId ? { operationId } : {})}
         />
       )}

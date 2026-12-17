@@ -6,7 +6,11 @@ import { liveKitJoinClaims } from '../src/foundation/livekit.js';
 import {
   readNativeMediaObservation,
   type NativeMediaWebhookAccount,
+  type NativeMediaObservation,
 } from '../src/modules/resources/native-media-observation.js';
+
+import { reconcileNativeMediaReceipt } from '../src/modules/resources/native-media-receipts.js';
+import { nativeMediaWorkerTarget } from '../src/modules/resources/native-media-worker-configuration.js';
 
 const id = (suffix: string) =>
   '00000000-0000-4000-8000-' + suffix.padStart(12, '0');
@@ -120,4 +124,52 @@ void test('native observation authenticates before interpreting event fields', a
   assert.ok(finished);
   assert.equal(finished.participantIdentity, null);
   assert.equal(finished.participantSid, null);
+});
+
+void test('receipt reconciler waits for the durable worker receipt', async () => {
+  const { bytes, token } = await signed(event);
+  let recorded = 0;
+  const expected = { receiptId: id('7'), replayed: false };
+  const repository = {
+    record(observation: NativeMediaObservation) {
+      recorded++;
+      assert.equal(observation.eventId, event.id);
+      return Promise.resolve(expected);
+    },
+  };
+  assert.deepEqual(
+    await reconcileNativeMediaReceipt(repository, bytes, token, account),
+    expected,
+  );
+  await assert.rejects(
+    reconcileNativeMediaReceipt(repository, bytes, undefined, account),
+    { statusCode: 401 },
+  );
+  assert.equal(recorded, 1);
+  await assert.rejects(
+    reconcileNativeMediaReceipt(
+      { record: () => Promise.reject(new Error('database unavailable')) },
+      bytes,
+      token,
+      account,
+    ),
+    /database unavailable/,
+  );
+});
+
+void test('receipt worker requires a separate explicit database target', () => {
+  assert.throws(() => nativeMediaWorkerTarget({}));
+  assert.throws(() =>
+    nativeMediaWorkerTarget({
+      BECOMUNA_LIVEKIT_RECEIPTS_ENABLED: '1',
+      LIVEKIT_RECEIPT_DATABASE_URL: 'postgres://fixture',
+    }),
+  );
+  const target = nativeMediaWorkerTarget({
+    BECOMUNA_LIVEKIT_RECEIPTS_ENABLED: '1',
+    LIVEKIT_RECEIPT_DATABASE_URL: 'postgres://fixture',
+    LIVEKIT_RECEIPT_DATABASE_NAME: 'becomuna_test_native_media',
+  });
+  assert.equal(target.runtimeRole, 'becomuna_realtime_worker_runtime');
+  assert.equal(target.appRole, 'becomuna_realtime_worker');
 });

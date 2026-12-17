@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { organizationRecordLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -89,9 +90,28 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
                 <Link
                   to={`/organizations/${organizationId}/billing/${invoice.id}`}
                 >
-                  {invoice.issuerName} · {invoice.state}
+                  {invoice.state}
                 </Link>
-                <p>Payer: {invoice.payerName || 'Not disclosed'}</p>
+                <p>
+                  Issuer:{' '}
+                  <Link to={organizationRecordLink(invoice.issuerId).href}>
+                    {invoice.issuerName}
+                  </Link>
+                </p>
+                <p>
+                  Payer:{' '}
+                  {invoice.payerOrganizationId ? (
+                    <Link
+                      to={
+                        organizationRecordLink(invoice.payerOrganizationId).href
+                      }
+                    >
+                      {invoice.payerName || 'Organization'}
+                    </Link>
+                  ) : (
+                    (invoice.payerName ?? 'Not disclosed')
+                  )}
+                </p>
                 <p>
                   Total: {invoice.currency} {invoice.total} · Outstanding:{' '}
                   {invoice.currency} {invoice.outstanding}
@@ -189,7 +209,23 @@ function InvoiceDetail({
       >
         {record ? (
           <>
-            <Panel title={record.issuerName}>
+            <Panel title="Invoice">
+              <p>
+                Issuer:{' '}
+                <Link to={organizationRecordLink(record.issuerId).href}>
+                  {record.issuerName}
+                </Link>
+              </p>
+              {record.payerOrganizationId ? (
+                <p>
+                  Payer:{' '}
+                  <Link
+                    to={organizationRecordLink(record.payerOrganizationId).href}
+                  >
+                    Organization
+                  </Link>
+                </p>
+              ) : null}
               <p>State: {record.state}</p>
               <p>Invoice reference: {record.id}</p>
               <p>

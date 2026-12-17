@@ -68,3 +68,31 @@ BEGIN
     RAISE EXCEPTION 'Application role can forge provider evidence';
   END IF;
 END $$;
+-- The role-install seam is rollback-only when running the candidate.
+\ir native-media-worker-authority.sql
+DO $$
+DECLARE v_room public.native_meeting_room_instances%ROWTYPE;
+  v_connection public.native_meeting_connections%ROWTYPE;
+  v_received record;
+BEGIN
+  SELECT * INTO STRICT v_room FROM public.native_meeting_room_instances
+    WHERE association_id='f3200000-0000-4000-8000-000000000073';
+  SELECT * INTO STRICT v_connection FROM public.native_meeting_connections
+    WHERE room_instance_id=v_room.id AND request_id='f3200000-0000-4000-8000-000000000075';
+  SET LOCAL ROLE becomuna_realtime_worker;
+  IF has_table_privilege(current_user,'public.native_media_observations','SELECT,INSERT,UPDATE,DELETE')
+    OR has_table_privilege(current_user,'public.native_meeting_connections','SELECT,INSERT,UPDATE,DELETE')
+    OR has_function_privilege(current_user,
+      'becomuna_auth.authorize_native_class_session_media_join(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Callback worker can access raw media state or authorize joins';
+  END IF;
+  SELECT * INTO STRICT v_received FROM becomuna_auth.record_native_media_observation(
+    v_room.owner_id,v_room.provider_connection_id,'EV_worker_left','participant_left',
+    clock_timestamp(),v_room.provider_room_name,'RM_fixture',v_connection.provider_identity,
+    'PA_fixture',repeat('e',64),repeat('f',64));
+  IF v_received.replayed THEN RAISE EXCEPTION 'First receipt reported as replay'; END IF;
+  RESET ROLE;
+  IF (SELECT count(*) FROM public.native_media_observations WHERE room_instance_id=v_room.id)<>3 THEN
+    RAISE EXCEPTION 'Restricted callback worker did not persist its observation';
+  END IF;
+END $$;

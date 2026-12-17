@@ -237,10 +237,13 @@
       "status": "in_progress",
       "title": "Connect existing product capabilities into one settings and navigation experience",
       "dependsOn": [],
-      "pullRequests": [217, 218, 219, 220, 221, 223, 224, 225],
+      "pullRequests": [
+        217, 218, 219, 220, 221, 223, 224, 225, 226, 228, 229, 230, 231, 232,
+        233, 234
+      ],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
-      "note": "Settings, roster, attendance, class records, enrollment placements, and assignment scopes already link the records those rows identify. The active focus is entity profiles: a published program opens its publisher organization. Time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, and a published Brentwood archive stay recorded and are not a refactor of the current slices. Search, calendar, communications, files, and activity follow entity profiles. A person, program, and offering still have no record route."
+      "note": "Settings, roster, attendance, class records, enrollment placements, assignment scopes, program publishers, classification records, affiliations, report cards, certificates, credential grants, invoices, personal events, curriculum suppliers, facilitated sessions, and personal class history already link the organization, class, and site records those rows identify. Time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, and a published Brentwood archive stay recorded and are not a refactor of the current slices. Search, calendar, communications, files, and activity follow entity profiles. A person, program, and offering still have no record route."
     }
   ],
   "deferred": [
