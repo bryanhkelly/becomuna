@@ -16,7 +16,17 @@ Run opening/closure, pairing, classroom display, activity release, responses and
 
 ## Business rules
 
-A facilitated run requires the authorized checked-in primary. Pairing or device contact does not prove attendance. Room presence is not attendance; the room roster is the current Class enrollment for the session sharing the supervision block's event, visible only to staff assigned to that block. Supervision applies only where a block exists, so adult classes carry no child-custody steps. A facilitated run opens only for the facilitator who is the checked-in primary on the block for the session's room; the facilitator console establishes the block, assigns eligible staff (current assignment and eligibility decision covering the session) and accepts a checked-in backup's handoff. Activity release and assisted responses preserve actor attribution. Do not create a second meeting/session engine.
+A facilitated run requires the authorized checked-in primary. Pairing or device contact does not prove attendance. Room presence is not attendance; the room roster is the current Class enrollment for the session sharing the supervision block's event, visible only to staff assigned to that block. Room staffing, attendance, learner age eligibility and child safeguarding are independent policies; a supervision block does not create a child-custody requirement. A facilitated run opens only for the facilitator who is the checked-in primary on the block for the session's room; the facilitator console establishes the block, assigns eligible staff (current assignment and eligibility decision covering the session) and accepts a checked-in backup's handoff. Activity release and assisted responses preserve actor attribution. Do not create a second meeting/session engine.
+
+## Class age designation and safeguarding
+
+Every new Class resolves an explicit age designation: `adult_only` (18+), `minor_only` (under 18), or `all_ages`. Organization defaults and published Program defaults inform Class creation; the resolved designation is persisted on the Class. Do not infer age designation from delivery mode, institution name, credit mode, room coverage or device policy. Existing Classes require explicit reconciliation before enforcement; do not silently label them adult or minor.
+
+Age eligibility uses the canonical operation-scoped learner birth date at the applicable eligibility date. Missing or unverified age requires resolution for age-restricted admission; do not invent an age or expose birth dates to classroom staff. Mixed-age classes resolve safeguarding per learner at the time of the session, including a learner who turns 18 after admission.
+
+Authorized pickup is a separate, explicit in-person safeguarding policy applicable only to minors. Adult learners may leave voluntarily, whether attendance is recorded or not. They never require a guardian, collector, release approval or staff checkout before instructional closure. Online attendance is not physical custody. Unknown age in a safeguarding workflow requires authorized review, never automatic minor/adult inference or a physical restriction on an adult. Staff duty and device policies remain separate. Enforce these distinctions in canonical database commands, API projections, SDK and UI, including ordinary departure, authorized pickup and run closure. No parallel classroom engine.
+
+Implementation status: the age-policy candidate is not an active migration or a completed Class configuration capability; see the active work record.
 
 ## Lifecycle
 

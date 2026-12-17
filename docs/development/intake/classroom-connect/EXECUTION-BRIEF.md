@@ -2,7 +2,7 @@
 
 ## Scope
 
-Classroom Connect is the facilitated-instruction and classroom-operations experience: classroom and session operations, the live classroom, instructional delivery from the adopted curriculum, attendance and supervision, teacher and facilitator effectiveness, the student experience and classroom intelligence. It serves traditional classrooms, community learning sites, adult and ministry education, virtual, hybrid and facilitated independent learning. Child supervision requirements (room presence, custody holds, authorized pickup) apply only where a supervision block exists and must not burden adult classes.
+Classroom Connect is the facilitated-instruction and classroom-operations experience: classroom and session operations, the live classroom, instructional delivery from the adopted curriculum, attendance and supervision, teacher and facilitator effectiveness, the student experience and classroom intelligence. It serves traditional classrooms, community learning sites, adult and ministry education, virtual, hybrid and facilitated independent learning. Class age designation (18+, under 18, all ages) is independent of delivery mode, room staffing, attendance and safeguarding. Explicit in-person minor safeguarding policy is required for authorized pickup. Adults may leave voluntarily; no guardian or staff release and no adult presence record may prevent instructional closure.
 
 ## Canonical sources
 
@@ -18,6 +18,9 @@ Classroom Connect is the facilitated-instruction and classroom-operations experi
 2. Every operational UI action calls an authorized canonical API through the scoped SDK, with loading, empty, restricted, validation, failure and recovery states.
 3. Authorization, tenant isolation and role-specific access are proven by denied-actor HTTP assertions, not inferred from RLS.
 4. Acceptance scenarios cover instructor-led, adult community (SHCU as a primary, non-hardcoded scenario), multi-session professional development, ministry, facilitator-led digital, virtual/hybrid, self-paced, multi-classroom sites and supervised age-appropriate environments.
+
+5. Resolve Class age designation from authorized organization/Program defaults at creation, persist the effective Class setting, validate restricted enrollment against canonical operation-scoped birth date, and evaluate mixed-age safeguarding per learner. Existing Class classification requires reconciliation; no automatic age assumption or retrospective weakening of safeguards.
+6. Cover adult-only facilitated and onsite sessions, minor-only onsite and online sessions, mixed-age sessions, unknown birth date, the eighteenth birthday, and attempted unauthorized pickup or ordinary-departure bypass. Prove adult departure and run closure without guardian/staff release even when room coverage is enabled.
 
 ## Delivery gates
 

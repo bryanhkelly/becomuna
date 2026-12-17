@@ -4,7 +4,7 @@ Status, dependencies and coordination live in [STATE.json](../STATE.json). Follo
 
 ## Outcome
 
-Classroom Connect is a production-quality, integrated classroom management, instructional delivery and participation capability on the canonical database, instruction module, generated SDK and Brentwood. Every classroom operation has an intentional disposition, every operational UI action uses an authorized canonical API, and complete lifecycles are verified end to end. Child supervision applies only where a supervision block exists.
+Classroom Connect is a production-quality, integrated classroom management, instructional delivery and participation capability on the canonical database, instruction module, generated SDK and Brentwood. Every classroom operation has an intentional disposition, every operational UI action uses an authorized canonical API, and complete lifecycles are verified end to end. Age designation and safeguarding are independent of room coverage and delivery mode; adults never require a pickup release.
 
 ## Acceptance
 
@@ -12,6 +12,14 @@ Classroom Connect is a production-quality, integrated classroom management, inst
 - Browser regression on the production build exercises the facilitator console, learner Classroom Connect and supervision console against a disposable database.
 - Lifecycle scenarios listed in the [execution brief](../intake/classroom-connect/EXECUTION-BRIEF.md) are verified with persisted readback.
 - Both canonical CI jobs pass on the integrated main revision; primary migration and deployment are confirmed separately.
+
+## Age designation and safeguarding closure
+
+Owner clarification, 2026-12-16: support 18+, under 18 and all ages as explicit Class designations. Preserve adult voluntary departure, including facilitated delivery and staffed rooms. The current API derives `supervisionRequired` from delivery mode, so full separation is not yet implemented.
+
+- Candidate: `packages/database/schema/candidates/class-age-policy.sql` defines proposed Class fields and a deterministic eligibility/departure evaluator; its companion scenario covers boundary dates, unknown age, all three designations and in-person versus remote safeguarding. Candidate only; no migration number, production schema, route or UI change.
+- Next: reconcile candidate with the logical model, coordinate migration allocation, implement canonical authorized defaults and Class settings mutation, enforce eligibility on every enrollment path and resolve policy for pickup/presence/run closure. Generate API and SDK from routes and wire Brentwood controls. Do not activate age-restricted or pickup workflows without end-to-end proof.
+- Verify age-specific and mixed-age lifecycle scenarios and no guardian/staff release for adults. Do not treat the candidate as operational acceptance.
 
 ## Traceability
 

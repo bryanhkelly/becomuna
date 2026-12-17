@@ -92,6 +92,8 @@ def main() -> None:
     print("attendance schedule and batch scenarios passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "attendance-site-verification-scenario.sql", database)
     print("attendance exact-site and facilitated verification scenarios passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "class-age-policy-scenario.sql", database)
+    print("class age eligibility and departure policy candidate passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "attendance-advance-notices-scenario.sql", database)
     print("advance absence notices passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "admission-application-readback-scenario.sql", database)
