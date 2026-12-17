@@ -617,6 +617,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/person-directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOrganizationPersonDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/people/{personId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOrganizationPerson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/person-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["findOrganizationPersonMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/networks": {
         parameters: {
             query?: never;
@@ -14331,6 +14379,515 @@ export interface operations {
                             validTo: string | null;
                         }[];
                         nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listOrganizationPersonDirectory: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                roleCode?: string;
+                name?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            preferredName: string | null;
+                            roles: {
+                                assignmentId: string;
+                                roleCode: string;
+                                scopeKind: string;
+                                scopeId: string;
+                                /** @enum {string} */
+                                state: "pending" | "active" | "scheduled";
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getOrganizationPerson: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        personId: string;
+                        organizationId: string;
+                        givenName: string;
+                        familyName: string;
+                        preferredName: string | null;
+                        status: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        canManage: boolean;
+                        email: string | null;
+                        account: {
+                            accountId: string;
+                            status: string;
+                            /** Format: date-time */
+                            disabledAt: string | null;
+                        } | null;
+                        roles: {
+                            assignmentId: string;
+                            roleCode: string;
+                            scopeKind: string;
+                            scopeId: string;
+                            /** @enum {string} */
+                            state: "pending" | "active" | "inactive" | "revoked";
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            validFrom: string | null;
+                            /** Format: date-time */
+                            validTo: string | null;
+                            /** Format: date-time */
+                            revokedAt: string | null;
+                        }[];
+                        guardians: {
+                            authorityId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            scope: {
+                                academic_records?: boolean;
+                                credentials?: boolean;
+                                attendance?: boolean;
+                                conference?: boolean;
+                                custody?: boolean;
+                                enrollment?: boolean;
+                                gradebook?: boolean;
+                                health?: boolean;
+                                instruction?: boolean;
+                                learning?: boolean;
+                                purchase?: boolean;
+                                support?: boolean;
+                            };
+                            /** @enum {string} */
+                            state: "active" | "inactive" | "revoked";
+                            /** Format: date-time */
+                            validFrom: string;
+                            /** Format: date-time */
+                            validTo: string | null;
+                            /** Format: date-time */
+                            revokedAt: string | null;
+                            revocable: boolean;
+                        }[];
+                        dependents: {
+                            authorityId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            scope: {
+                                academic_records?: boolean;
+                                credentials?: boolean;
+                                attendance?: boolean;
+                                conference?: boolean;
+                                custody?: boolean;
+                                enrollment?: boolean;
+                                gradebook?: boolean;
+                                health?: boolean;
+                                instruction?: boolean;
+                                learning?: boolean;
+                                purchase?: boolean;
+                                support?: boolean;
+                            };
+                            /** @enum {string} */
+                            state: "active" | "inactive" | "revoked";
+                            /** Format: date-time */
+                            validFrom: string;
+                            /** Format: date-time */
+                            validTo: string | null;
+                            /** Format: date-time */
+                            revokedAt: string | null;
+                            revocable: boolean;
+                        }[];
+                        operationStaff: {
+                            assignmentId: string;
+                            operationId: string;
+                            operationName: string;
+                            role: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            validFrom: string;
+                            /** Format: date-time */
+                            validTo: string | null;
+                        }[];
+                        classStaff: {
+                            assignmentId: string;
+                            classId: string;
+                            classTitle: string;
+                            classState: string;
+                            deliveryMode: string;
+                            /** Format: date-time */
+                            classStartsAt: string | null;
+                            /** Format: date-time */
+                            classEndsAt: string | null;
+                            deploymentId: string;
+                            deploymentName: string;
+                            role: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            validFrom: string;
+                            /** Format: date-time */
+                            validTo: string | null;
+                        }[];
+                        programEnrollments: {
+                            enrollmentId: string;
+                            deploymentId: string;
+                            deploymentName: string;
+                            operationId: string;
+                            admissionOfferId: string | null;
+                            state: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string | null;
+                        }[];
+                        classEnrollments: {
+                            classEnrollmentId: string;
+                            enrollmentId: string;
+                            classId: string;
+                            classTitle: string;
+                            classState: string;
+                            deliveryMode: string;
+                            /** Format: date-time */
+                            classStartsAt: string | null;
+                            /** Format: date-time */
+                            classEndsAt: string | null;
+                            deploymentId: string;
+                            operationId: string;
+                            state: string;
+                            creditMode: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string | null;
+                        }[];
+                        academicRecords: {
+                            academicStudentId: string;
+                            studentNumber: string;
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        operationProfiles: {
+                            profileId: string;
+                            operationId: string;
+                            operationName: string;
+                            displayName: string;
+                            localIdentifier: string | null;
+                            /** Format: date */
+                            birthDate: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        activity: {
+                            /** Format: date-time */
+                            occurredAt: string;
+                            kind: string;
+                            recordId: string;
+                            summary: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    findOrganizationPersonMatches: {
+        parameters: {
+            query: {
+                email: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            established: boolean;
+                        }[];
                     };
                 };
             };

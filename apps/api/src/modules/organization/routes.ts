@@ -295,6 +295,165 @@ const listedProfile = recordSchemaOf({
   localIdentifier: nullableText,
 });
 
+const personRecordInstant = { type: 'string', format: 'date-time' } as const;
+const nullableRecordInstant = {
+  ...personRecordInstant,
+  nullable: true,
+} as const;
+const personRecordRole = recordSchemaOf({
+  assignmentId: uuidSchema,
+  roleCode: text,
+  scopeKind: text,
+  scopeId: uuidSchema,
+  state: { type: 'string', enum: ['pending', 'active', 'inactive', 'revoked'] },
+  createdAt: personRecordInstant,
+  validFrom: nullableRecordInstant,
+  validTo: nullableRecordInstant,
+  revokedAt: nullableRecordInstant,
+});
+const personRecordAuthority = recordSchemaOf({
+  authorityId: uuidSchema,
+  personId: uuidSchema,
+  givenName: text,
+  familyName: text,
+  scope: guardianAuthorityScopeSchema,
+  state: { type: 'string', enum: ['active', 'inactive', 'revoked'] },
+  validFrom: personRecordInstant,
+  validTo: nullableRecordInstant,
+  revokedAt: nullableRecordInstant,
+  revocable: { type: 'boolean' },
+});
+const personRecordOperationStaff = recordSchemaOf({
+  assignmentId: uuidSchema,
+  operationId: uuidSchema,
+  operationName: text,
+  role: text,
+  createdAt: personRecordInstant,
+  validFrom: personRecordInstant,
+  validTo: nullableRecordInstant,
+});
+const personRecordClass = {
+  classId: uuidSchema,
+  classTitle: text,
+  classState: text,
+  deliveryMode: text,
+  classStartsAt: nullableRecordInstant,
+  classEndsAt: nullableRecordInstant,
+  deploymentId: uuidSchema,
+} as const;
+const personRecordClassStaff = recordSchemaOf({
+  assignmentId: uuidSchema,
+  ...personRecordClass,
+  deploymentName: text,
+  role: text,
+  createdAt: personRecordInstant,
+  validFrom: personRecordInstant,
+  validTo: nullableRecordInstant,
+});
+const personRecordProgramEnrollment = recordSchemaOf({
+  enrollmentId: uuidSchema,
+  deploymentId: uuidSchema,
+  deploymentName: text,
+  operationId: uuidSchema,
+  admissionOfferId: nullableUuid,
+  state: text,
+  createdAt: personRecordInstant,
+  startsAt: personRecordInstant,
+  endsAt: nullableRecordInstant,
+});
+const personRecordClassEnrollment = recordSchemaOf({
+  classEnrollmentId: uuidSchema,
+  enrollmentId: uuidSchema,
+  ...personRecordClass,
+  operationId: uuidSchema,
+  state: text,
+  creditMode: text,
+  createdAt: personRecordInstant,
+  startsAt: personRecordInstant,
+  endsAt: nullableRecordInstant,
+});
+const personRecordAcademic = recordSchemaOf({
+  academicStudentId: uuidSchema,
+  studentNumber: text,
+  status: text,
+  createdAt: personRecordInstant,
+});
+const personRecordProfile = recordSchemaOf({
+  profileId: uuidSchema,
+  operationId: uuidSchema,
+  operationName: text,
+  displayName: text,
+  localIdentifier: nullableText,
+  birthDate: { type: 'string', format: 'date', nullable: true },
+  createdAt: personRecordInstant,
+});
+const personRecordActivity = recordSchemaOf({
+  occurredAt: personRecordInstant,
+  kind: text,
+  recordId: uuidSchema,
+  summary: text,
+});
+const organizationPersonRecord = recordSchemaOf({
+  personId: uuidSchema,
+  organizationId: uuidSchema,
+  givenName: text,
+  familyName: text,
+  preferredName: nullableText,
+  status: text,
+  createdAt: personRecordInstant,
+  canManage: { type: 'boolean' },
+  email: nullableText,
+  account: {
+    ...recordSchemaOf({
+      accountId: uuidSchema,
+      status: text,
+      disabledAt: nullableRecordInstant,
+    }),
+    nullable: true,
+  },
+  roles: { type: 'array', items: personRecordRole },
+  guardians: { type: 'array', items: personRecordAuthority },
+  dependents: { type: 'array', items: personRecordAuthority },
+  operationStaff: { type: 'array', items: personRecordOperationStaff },
+  classStaff: { type: 'array', items: personRecordClassStaff },
+  programEnrollments: { type: 'array', items: personRecordProgramEnrollment },
+  classEnrollments: { type: 'array', items: personRecordClassEnrollment },
+  academicRecords: { type: 'array', items: personRecordAcademic },
+  operationProfiles: { type: 'array', items: personRecordProfile },
+  activity: { type: 'array', items: personRecordActivity },
+});
+const personDirectoryEntry = recordSchemaOf({
+  personId: uuidSchema,
+  givenName: text,
+  familyName: text,
+  preferredName: nullableText,
+  roles: {
+    type: 'array',
+    items: recordSchemaOf({
+      assignmentId: uuidSchema,
+      roleCode: text,
+      scopeKind: text,
+      scopeId: uuidSchema,
+      state: { type: 'string', enum: ['pending', 'active', 'scheduled'] },
+    }),
+  },
+});
+const personMatches = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items'],
+  properties: {
+    items: {
+      type: 'array',
+      items: recordSchemaOf({
+        personId: uuidSchema,
+        givenName: text,
+        familyName: text,
+        established: { type: 'boolean' },
+      }),
+    },
+  },
+} as const;
 const readErrors = {
   400: errorSchema,
   401: errorSchema,
@@ -1186,6 +1345,102 @@ export function registerOrganizationRoutes(
           roleCode?: string;
           name?: string;
         },
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/person-directory',
+    {
+      schema: {
+        operationId: 'listOrganizationPersonDirectory',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+            roleCode: { type: 'string', maxLength: 80 },
+            name: { type: 'string', maxLength: 80 },
+          },
+        },
+        response: {
+          200: collectionSchemaOf(personDirectoryEntry),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.personDirectory(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as {
+          limit?: number;
+          cursor?: string;
+          roleCode?: string;
+          name?: string;
+        },
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/people/:personId',
+    {
+      schema: {
+        operationId: 'getOrganizationPerson',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'personId'],
+          properties: { organizationId: uuidSchema, personId: uuidSchema },
+        },
+        response: { 200: organizationPersonRecord, ...readErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+      };
+      return service.person(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        selectedOrganization(request),
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/person-matches',
+    {
+      schema: {
+        operationId: 'findOrganizationPersonMatches',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email'],
+          properties: {
+            email: { type: 'string', minLength: 3, maxLength: 320 },
+          },
+        },
+        response: { 200: personMatches, ...readErrors },
+      },
+    },
+    async (request) =>
+      service.personMatches(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        (request.query as { email: string }).email,
       ),
   );
 

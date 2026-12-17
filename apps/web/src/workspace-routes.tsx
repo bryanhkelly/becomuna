@@ -63,6 +63,7 @@ import {
   FacilitatorSessionPage,
   FamilyPage,
   InstitutionalPeoplePage,
+  PersonRecordPage,
   InstitutionalRelationshipsPage,
   InstitutionalSettingsPage,
   SiteSettingsPage,
@@ -568,6 +569,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   {
     path: '/organizations/:organizationId/people',
     element: <InstitutionalPeoplePage />,
+  },
+  {
+    path: '/organizations/:organizationId/people/:personId',
+    element: <PersonRecordPage />,
   },
   {
     path: '/organizations/:organizationId/relationships',

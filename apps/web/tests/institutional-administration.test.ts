@@ -64,7 +64,7 @@ void test('institutional administration uses the canonical supported operations'
     '/api/v1/organizations/{organizationId}/sites/{siteId}',
     '/api/v1/organizations/{organizationId}/sites/{siteId}/transitions',
     '/api/v1/organizations/{organizationId}/sites/{siteId}/route-identity',
-    '/api/v1/organizations/{organizationId}/people',
+    '/api/v1/organizations/{organizationId}/person-directory',
     '/api/v1/organizations/{organizationId}/role-assignments',
     '/api/v1/organizations/{organizationId}/invitations',
     '/api/v1/organizations/{organizationId}/networks',

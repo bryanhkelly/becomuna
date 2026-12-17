@@ -1186,6 +1186,44 @@ try {
               destination: peopleUrl,
               check: 'staff-invitation-create-discover-accept-reload',
             });
+            // The accepted person appears once in the directory and opens one
+            // person record that lists the accepted role.
+            const directory = managerPage.getByRole('table', {
+              name: 'People',
+            });
+            await managerPage.getByLabel('Search by name').fill('Pending');
+            await managerPage
+              .getByRole('button', { name: 'Apply filters' })
+              .click();
+            const personLink = directory.getByRole('link', {
+              name: 'Pending Registrar',
+              exact: true,
+            });
+            await personLink.waitFor();
+            assert.equal(await personLink.count(), 1);
+            await personLink.click();
+            const recordUrl = peopleUrl + '/' + invitation.personId;
+            await managerPage.waitForURL(new URL(recordUrl, webUrl).toString());
+            await managerPage
+              .getByRole('heading', { name: 'Pending Registrar' })
+              .first()
+              .waitFor();
+            await managerPage.getByRole('tab', { name: 'Access' }).click();
+            const roleList = managerPage.getByRole('list', {
+              name: 'Roles for Pending Registrar',
+            });
+            await roleList.getByText('Registrar', { exact: true }).waitFor();
+            await roleList.getByText('Active', { exact: true }).waitFor();
+            await managerPage.reload();
+            await managerPage
+              .getByRole('heading', { name: 'Pending Registrar' })
+              .first()
+              .waitFor();
+            coverage.push({
+              persona: 'platform-administrator',
+              destination: recordUrl,
+              check: 'person-directory-record-roles-reload',
+            });
           } finally {
             await inviteContext.close();
             await personal.DELETE('/api/v1/auth/sessions/current');

@@ -18,8 +18,8 @@ import {
   hasWorkspaceExperience,
   iterateCollection,
 } from '@becomuna/sdk';
-import { useRef } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { personField } from '../components/record-selectors.js';
 import { RecordLinks } from '../components/person-record-links.js';
 import {
@@ -39,6 +39,9 @@ import { requestErrorMessage } from '../lib/api-error.js';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
+  // A person record hands off here with the staff member already chosen.
+  const [search] = useSearchParams();
+  const staffPersonId = search.get('staffPersonId') ?? '';
   const { context, configured, client: api } = useApiContext();
   const { session, scopeKey } = useSession();
   const canManageOrganization =
@@ -124,6 +127,10 @@ export function ClassDetailPage() {
         }
       : null,
   );
+  useEffect(() => {
+    if (!staffPersonId || !query.data) return;
+    document.getElementById('assign-staff')?.scrollIntoView({ block: 'start' });
+  }, [staffPersonId, query.data]);
 
   if (!configured) {
     return (
@@ -494,27 +501,23 @@ export function ClassDetailPage() {
                 />
               </Panel>
               <Panel
+                id="assign-staff"
                 title="Assign instructional staff"
                 description="Choose a staff member who already has a program staff placement."
               >
                 <OperationForm
                   compact
+                  draftKey={`class-staff:${staffPersonId}`}
                   fields={[
                     personField(
                       {
                         name: 'personId',
                         label: 'Staff member',
                         required: true,
+                        initialValue: staffPersonId,
                       },
                       session?.workspace.organizationId ?? '',
                     ),
-                    {
-                      name: 'assignmentId',
-                      label: 'Staff placement reference',
-                      description:
-                        "From the person's program staff placement on People and access.",
-                      required: true,
-                    },
                     {
                       name: 'role',
                       label: 'Class role',
@@ -552,7 +555,7 @@ export function ClassDetailPage() {
                           headers: apiHeaders(context),
                           body: {
                             personId: String(values['personId']),
-                            assignmentId: String(values['assignmentId']),
+                            assignmentId: String(values['idempotencyKey']),
                             role: String(values['role']) as
                               | 'teacher'
                               | 'instructor'

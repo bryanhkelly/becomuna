@@ -25,6 +25,7 @@ import {
   SubmissionReviewItem,
 } from '../components/teacher-assignment-controls.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
+import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 function messageOf(error: unknown): string | undefined {
@@ -32,6 +33,7 @@ function messageOf(error: unknown): string | undefined {
 }
 
 export function StaffClassWorkspacePage() {
+  const directoryOrganization = useDirectoryOrganization();
   const { classId = '' } = useParams();
   const { client, session, headers, scopeKey } = useScopedSdk();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -338,7 +340,13 @@ export function StaffClassWorkspacePage() {
     {
       id: 'roster',
       label: 'Roster',
-      content: <ClassRosterPanel classId={classId} roster={roster} />,
+      content: (
+        <ClassRosterPanel
+          classId={classId}
+          roster={roster}
+          organizationId={directoryOrganization}
+        />
+      ),
     },
     ...(canTeach
       ? [

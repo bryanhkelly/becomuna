@@ -10,8 +10,11 @@ type Roster =
 export function ClassRosterPanel({
   classId,
   roster,
+  organizationId,
 }: {
   classId: string;
+  /** The organization whose directory the viewer reads, to open person records. */
+  organizationId?: string | undefined;
   roster: Pick<
     QueryResult<Roster & { complete?: boolean }>,
     'data' | 'loading' | 'error' | 'refetch'
@@ -46,6 +49,7 @@ export function ClassRosterPanel({
               <PersonRecordLinks
                 personId={item.personId}
                 classId={classId}
+                organizationId={organizationId}
                 label={`Records for ${item.givenName} ${item.familyName}`}
               />
             </li>

@@ -1,0 +1,263 @@
+import { PersonProfilePage, type ContentTab } from '@becomuna/brentwood';
+import { useMemo } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { PersonAccessTab } from '../components/person-record/person-access-tab.js';
+import { PersonActivityTab } from '../components/person-record/person-activity-tab.js';
+import { PersonLearningTab } from '../components/person-record/person-learning-tab.js';
+import { PersonRelationshipsTab } from '../components/person-record/person-relationships-tab.js';
+import { PersonTeachingTab } from '../components/person-record/person-teaching-tab.js';
+import { useScopeRecords } from '../components/record-selectors.js';
+import { unwrap } from '../lib/api.js';
+import {
+  ApiRequestError,
+  isAccessRefusal,
+  requestErrorMessage,
+} from '../lib/api-error.js';
+import { formatDate } from '../lib/format.js';
+import {
+  currentClassCount,
+  personName,
+  personRecordHref,
+  personRecordTabs,
+  personRoleSummary,
+  personStatus,
+  type PersonRecordTab,
+} from '../lib/person-record.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+
+const tabLabels: Record<PersonRecordTab, string> = {
+  access: 'Roles and access',
+  teaching: 'Teaching',
+  learning: 'Learning',
+  relationships: 'Relationships',
+  activity: 'Activity',
+};
+
+function restricted(error: unknown) {
+  return (
+    error instanceof ApiRequestError &&
+    (error.body?.code === 'not_found' || isAccessRefusal(error))
+  );
+}
+
+/**
+ * One person in one organization: identity, every role, teaching and learning
+ * work, relationships and history. Each section reads the same canonical
+ * person record, so a teacher who is also a learner or guardian is one record.
+ */
+export function PersonRecordPage() {
+  const { organizationId = '', personId = '' } = useParams();
+  const { client, scopeKey } = useScopedSdk();
+  const [search, setSearch] = useSearchParams();
+  const headers = useMemo(
+    () => ({ 'x-becomuna-organization': organizationId }),
+    [organizationId],
+  );
+  const record = useSdkQuery(
+    `${scopeKey}:organization:${organizationId}:person:${personId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}',
+          { signal, headers, params: { path: { organizationId, personId } } },
+        ),
+      ),
+  );
+  const scopeRecords = useScopeRecords(organizationId);
+  const scopeNames = useMemo(
+    () =>
+      new Map<string, string>(
+        scopeRecords.data
+          ? [
+              ...scopeRecords.data.organization,
+              ...scopeRecords.data.operation,
+              ...scopeRecords.data.site,
+              ...scopeRecords.data.class,
+            ].map((option) => [option.value, option.label])
+          : [],
+      ),
+    [scopeRecords.data],
+  );
+  const data = record.data;
+  useRecordRecentDestination(
+    useRecentDestinationScope(),
+    data
+      ? {
+          path: personRecordHref(organizationId, personId),
+          label: personName(data),
+          kind: 'administration',
+        }
+      : null,
+  );
+  const refresh = record.refetch;
+  const organizationName =
+    scopeRecords.data?.organization[0]?.label ?? 'Organization';
+  const breadcrumbs = (
+    <nav aria-label="Breadcrumb">
+      <Link to="/organizations">Organizations</Link>
+      <span aria-hidden="true"> / </span>
+      <Link to={`/organizations/${organizationId}`}>{organizationName}</Link>
+      <span aria-hidden="true"> / </span>
+      <Link to={`/organizations/${organizationId}/people`}>
+        People and access
+      </Link>
+      <span aria-hidden="true"> / </span>
+      <span aria-current="page">{data ? personName(data) : 'Person'}</span>
+    </nav>
+  );
+
+  const available = data ? personRecordTabs(data) : [];
+  const requested = search.get('section');
+  const selectedTab =
+    requested && available.some((tab) => tab === requested)
+      ? requested
+      : 'overview';
+  const tabs: ContentTab[] = data
+    ? available.map((id) => ({
+        id,
+        label: tabLabels[id],
+        content:
+          id === 'access' ? (
+            <PersonAccessTab
+              record={data}
+              scopeNames={scopeNames}
+              refresh={refresh}
+            />
+          ) : id === 'teaching' ? (
+            <PersonTeachingTab record={data} refresh={refresh} />
+          ) : id === 'learning' ? (
+            <PersonLearningTab record={data} />
+          ) : id === 'relationships' ? (
+            <PersonRelationshipsTab record={data} refresh={refresh} />
+          ) : (
+            <PersonActivityTab record={data} />
+          ),
+      }))
+    : [];
+
+  const state = data
+    ? {
+        kind: 'ready' as const,
+        profile: {
+          name: personName(data),
+          subtitle: personRoleSummary(data),
+          status: personStatus(data),
+          ...(data.email
+            ? { headerMetadata: [{ label: 'Email', value: data.email }] }
+            : {}),
+          summary: [
+            {
+              id: 'roles',
+              label: 'Current roles',
+              value: String(
+                data.roles.filter(
+                  (role) => role.state === 'active' || role.state === 'pending',
+                ).length,
+              ),
+            },
+            {
+              id: 'teaching',
+              label: 'Classes taught',
+              value: String(currentClassCount(data.classStaff)),
+            },
+            {
+              id: 'learning',
+              label: 'Classes enrolled',
+              value: String(
+                data.classEnrollments.filter((item) => item.state === 'active')
+                  .length,
+              ),
+            },
+            {
+              id: 'relationships',
+              label: 'Guardian relationships',
+              value: String(
+                [...data.guardians, ...data.dependents].filter(
+                  (item) => item.state === 'active',
+                ).length,
+              ),
+            },
+          ],
+          facts: [
+            {
+              id: 'member-since',
+              label: 'Person record created',
+              value: formatDate(data.createdAt),
+            },
+            ...(data.preferredName
+              ? [
+                  {
+                    id: 'legal-name',
+                    label: 'Legal name',
+                    value: `${data.givenName} ${data.familyName}`,
+                  },
+                ]
+              : []),
+            ...(data.account
+              ? [
+                  {
+                    id: 'account',
+                    label: 'Account',
+                    value:
+                      data.account.status === 'pending'
+                        ? 'Invited, not yet signed in'
+                        : data.account.status === 'disabled'
+                          ? 'Access disabled'
+                          : 'Active',
+                  },
+                ]
+              : []),
+          ],
+          connections: [
+            ...data.guardians
+              .filter((item) => item.state === 'active')
+              .map((item) => ({
+                id: item.authorityId,
+                name: `${item.givenName} ${item.familyName}`,
+                detail: 'Guardian',
+              })),
+            ...data.dependents
+              .filter((item) => item.state === 'active')
+              .map((item) => ({
+                id: item.authorityId,
+                name: `${item.givenName} ${item.familyName}`,
+                detail: 'Dependent',
+              })),
+          ],
+        },
+      }
+    : record.loading
+      ? { kind: 'loading' as const }
+      : restricted(record.error)
+        ? {
+            kind: 'restricted' as const,
+            message:
+              'This person is not in this organization, or you do not have access to their record.',
+          }
+        : {
+            kind: 'error' as const,
+            message: requestErrorMessage(
+              record.error,
+              'The person record could not be loaded.',
+            ),
+          };
+
+  return (
+    <PersonProfilePage
+      state={state}
+      tabs={tabs}
+      selectedTab={selectedTab}
+      onTabChange={(id) => {
+        const next = new URLSearchParams(search);
+        if (id === 'overview') next.delete('section');
+        else next.set('section', id);
+        setSearch(next, { replace: true });
+      }}
+      breadcrumbs={breadcrumbs}
+      onRetry={() => void record.refetch()}
+    />
+  );
+}

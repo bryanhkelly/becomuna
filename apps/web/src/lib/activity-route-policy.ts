@@ -418,6 +418,11 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.people',
   },
+  // A person record carries learning, guardianship and account details.
+  '/organizations/:organizationId/people/:personId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/organizations/:organizationId/relationships': {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.relationships',
