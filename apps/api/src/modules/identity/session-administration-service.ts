@@ -61,5 +61,27 @@ export function createSessionAdministrationService(database: Database) {
         },
       );
     },
+    revokeAllOther(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.revokeOtherAccountSessions(
+            sql,
+            principal,
+          );
+          const revoked = result.rows[0]?.revoked;
+          if (typeof revoked !== 'number') {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'Other sessions could not be confirmed as signed out.',
+            );
+          }
+          return { revokedCount: revoked };
+        },
+      );
+    },
   };
 }

@@ -84,6 +84,28 @@ export function registerSessionAdministrationRoutes(
         request.query as { limit?: number; cursor?: string },
       ),
   );
+  app.delete(
+    '/api/v1/auth/sessions/others',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'revokeAllOtherAccountSessions',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['revokedCount'],
+            properties: { revokedCount: { type: 'integer', minimum: 0 } },
+          },
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.revokeAllOther(bearerCredential(request.headers.authorization)),
+  );
   app.delete<{ Params: { sessionId: string } }>(
     '/api/v1/auth/sessions/:sessionId',
     {

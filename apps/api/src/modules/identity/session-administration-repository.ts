@@ -34,3 +34,10 @@ export function revokeOtherAccountSession(
     [principal.sessionId, principal.digest, target],
   );
 }
+
+export function revokeOtherAccountSessions(sql: Sql, principal: Principal) {
+  return sql.query<{ revoked: number }>(
+    'SELECT becomuna_auth.revoke_other_account_sessions($1,$2) AS revoked',
+    [principal.sessionId, principal.digest],
+  );
+}

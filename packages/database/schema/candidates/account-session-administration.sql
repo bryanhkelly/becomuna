@@ -138,3 +138,66 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.record_session_activity(uuid,text,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_session_activity(uuid,text,integer) TO becomuna_app;
+
+-- Sign out of every other session on the account in one command. The calling
+-- session stays signed in; each newly revoked session gets one audit row and
+-- the canonical revocation trigger closes its contexts and study intervals.
+-- Sessions are locked in id order, matching single-session revocation, so a
+-- competing remote revocation of the caller cannot interleave.
+CREATE FUNCTION becomuna_auth.revoke_other_account_sessions(
+  p_session uuid, p_digest text
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_principal record; v_context uuid; v_count integer;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session
+     OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor() THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.represented_person_id IS DISTINCT FROM v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'command requires active self context' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM 1 FROM public.auth_sessions s
+  WHERE s.account_id=v_principal.account_id AND s.actor_person_id=v_principal.actor_person_id
+    AND (s.id=p_session OR s.revoked_at IS NULL)
+  ORDER BY s.id FOR UPDATE;
+  -- Re-check after locking: the caller may have been revoked while waiting.
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session
+     OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor() THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.represented_person_id IS DISTINCT FROM v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'command requires active self context' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT c.id INTO STRICT v_context FROM public.auth_session_contexts c
+    WHERE c.session_id=p_session AND c.ended_at IS NULL
+      AND c.representation_grant_id=v_principal.grant_id;
+  WITH revoked AS (
+    UPDATE public.auth_sessions s SET revoked_at=clock_timestamp()
+    WHERE s.account_id=v_principal.account_id
+      AND s.actor_person_id=v_principal.actor_person_id
+      AND s.id<>p_session AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
+    RETURNING s.id
+  ), audited AS (
+    INSERT INTO public.audit_events(
+      id,actor_id,action,object_type,object_id,occurred_at,details,
+      auth_session_id,represented_person_id,session_context_id
+    )
+    SELECT gen_random_uuid(),v_principal.actor_person_id,'auth_session.revoked','auth_session',
+      r.id,clock_timestamp(),'{"scope":"all_other_sessions"}'::jsonb,p_session,
+      v_principal.actor_person_id,v_context
+    FROM revoked r
+    RETURNING 1
+  )
+  SELECT count(*)::integer INTO v_count FROM audited;
+  RETURN v_count;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.revoke_other_account_sessions(uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.revoke_other_account_sessions(uuid,text) TO becomuna_app;

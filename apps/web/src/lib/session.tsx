@@ -6,12 +6,19 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import { createBecomunaClient } from '@becomuna/sdk';
 import { apiHeaders, createApi, unwrap } from './api.js';
 import { useApiContext } from './api-context.js';
 import { clearQueryCache } from './query.js';
 import { namedScope } from './session-scope.js';
+import {
+  createSessionEndMonitor,
+  installSessionEndMonitor,
+  sessionEndedMessage,
+} from './session-ended.js';
 
 export type SessionData =
   paths['/api/v1/auth/sessions/current']['get']['responses'][200]['content']['application/json'];
@@ -181,25 +188,55 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void reload();
   }, [reload]);
 
+  // Ends the session on this page without a server call: used when the
+  // server already ended it or its expiry has passed.
+  const endLocally = useCallback(() => {
+    clearQueryCache();
+    update({ accessToken: '', organizationId: '', operationId: '' });
+    setSession(undefined);
+    setContexts([]);
+    setOperations([]);
+    setError(new Error(sessionEndedMessage));
+  }, [update]);
+
+  const baseUrl = context.baseUrl;
+  const [endMonitor] = useState(() => {
+    const confirmation = { baseUrl };
+    const monitor = createSessionEndMonitor({
+      async confirm(credential) {
+        // Unobserved client: the confirming read must not report itself.
+        const probe = createBecomunaClient({
+          baseUrl: confirmation.baseUrl.replace(/\/$/, ''),
+          accessToken: () => credential,
+        });
+        const result = await probe.GET('/api/v1/auth/sessions/current');
+        return result.response.status;
+      },
+      onEnded: () => ended.current(),
+    });
+    return { monitor, confirmation };
+  });
+  const ended = useRef(endLocally);
+  useEffect(() => {
+    ended.current = endLocally;
+    endMonitor.confirmation.baseUrl = baseUrl;
+    endMonitor.monitor.setCredential(context.accessToken);
+  }, [baseUrl, context.accessToken, endLocally, endMonitor]);
+  useEffect(() => installSessionEndMonitor(endMonitor.monitor), [endMonitor]);
+
   useEffect(() => {
     if (!session) return;
     const remaining = new Date(session.expiresAt).getTime() - Date.now();
     if (remaining <= 0) {
-      update({ accessToken: '', organizationId: '', operationId: '' });
-      setSession(undefined);
-      setContexts([]);
+      endLocally();
       return;
     }
     const timer = window.setTimeout(
-      () => {
-        update({ accessToken: '', organizationId: '', operationId: '' });
-        setSession(undefined);
-        setContexts([]);
-      },
+      endLocally,
       Math.min(remaining, 2_147_000_000),
     );
     return () => window.clearTimeout(timer);
-  }, [session, update]);
+  }, [endLocally, session]);
 
   const completeExternalSignIn = useCallback(
     async (providerCredential: string) => {
