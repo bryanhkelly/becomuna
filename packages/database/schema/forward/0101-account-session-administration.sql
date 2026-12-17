@@ -1,6 +1,7 @@
--- Unallocated self-service account session administration candidate.
--- No new session store, raw credential disclosure, or direct app-role updates.
--- Reconcile with WS-00 before registration in the canonical migration sequence.
+-- Self-service account session administration: inventory, remote sign-out
+-- of one or all other sessions, authenticated-use activity recording and the
+-- managed-device idle state. No new session store, raw credential disclosure,
+-- or direct app-role updates.
 CREATE FUNCTION becomuna_auth.list_account_sessions(
   p_session uuid, p_digest text, p_limit integer, p_after uuid
 ) RETURNS TABLE(

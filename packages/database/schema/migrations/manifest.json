@@ -978,6 +978,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0100-commerce-provider-payments and recorded its artifact checksum",
       "skippedMessage": "skipped 0100-commerce-provider-payments; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0101-account-session-administration",
+      "sql": "0101-account-session-administration.sql",
+      "modelSha256": "210c6f8ade4d72f99906f399d4f126e996273e9981b2c0827c277e0a39df7a10",
+      "schemaSha256": "b4d856e189311d5281811c228cb191b8179610790d9ae44b165806cee0986f0d",
+      "artifact": "../forward/0101-account-session-administration.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0101-account-session-administration and recorded its artifact checksum",
+      "skippedMessage": "skipped 0101-account-session-administration; recorded checksum matches the forward artifact"
     }
   ]
 }
