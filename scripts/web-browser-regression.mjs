@@ -691,6 +691,8 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
 
+        // Session activity plans are catalog administration; the facilitator
+        // sees the plan state without a command the database would refuse.
         const planDestination = `/sessions/${classroomPlanOccurrenceId}`;
         await page.goto(new URL(planDestination, webUrl).toString());
         await assertWorkspace(page);
@@ -701,27 +703,21 @@ try {
             exact: true,
           })
           .waitFor();
-        const planSynced = page.waitForResponse(
-          (response) =>
-            response.request().method() === 'POST' &&
-            response
-              .url()
-              .endsWith(
-                `/api/v1/class-sessions/${classroomPlanOccurrenceId}/activity-plan/sync`,
-              ),
-        );
         await page
-          .getByRole('button', {
-            name: 'Sync from adopted curriculum',
-            exact: true,
-          })
-          .click();
-        assert.equal((await planSynced).status(), 200);
-        await page.getByText(/Session plan updated with 1 planned/i).waitFor();
+          .getByText(
+            "Staff who manage this operation's catalog plan session activities.",
+          )
+          .waitFor();
+        assert.equal(
+          await page
+            .getByRole('button', { name: 'Sync from adopted curriculum' })
+            .count(),
+          0,
+        );
         coverage.push({
           persona: persona.key,
           destination: planDestination,
-          check: 'classroom-plan-sync',
+          check: 'classroom-plan-read-only',
         });
         visited.add(planDestination);
 
@@ -730,6 +726,7 @@ try {
         await assertWorkspace(page);
         await page
           .getByRole('heading', {
+            level: 1,
             name: 'Browser classroom connect',
             exact: true,
           })
@@ -756,10 +753,10 @@ try {
         classroomJoinLink = classroomJoinLink.toString();
 
         await page
-          .getByLabel('Prompt title', { exact: true })
+          .getByLabel('Prompt title (required)', { exact: true })
           .fill(classroomActivityTitle);
         await page
-          .getByLabel('Prompt', { exact: true })
+          .getByLabel('Prompt (required)', { exact: true })
           .fill(classroomActivityPrompt);
         const released = page.waitForResponse(
           (response) =>
@@ -845,7 +842,7 @@ try {
           timeout: 60_000,
         });
         await page
-          .getByLabel('Your response', { exact: true })
+          .getByLabel('Your response (required)', { exact: true })
           .fill('Browser acceptance response.');
         const responded = page.waitForResponse(
           (response) =>
