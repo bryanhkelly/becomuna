@@ -41,6 +41,10 @@ import { ClassroomRehearsalPanel } from '../components/classroom-rehearsal-panel
 import { ClassroomSessionPlanPanel } from '../components/classroom-session-plan-panel.js';
 import { ClassroomSupervisionPanel } from '../components/classroom-supervision-panel.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
+import {
+  classRecordLink,
+  institutionalScopeLink,
+} from '../lib/person-record-links.js';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -67,7 +71,7 @@ export function FacilitatorSessionPage() {
 
 function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
+  const { headers, scopeKey, session: account } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState<string>();
@@ -211,6 +215,15 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       ),
   );
   const session = sessions.data?.items.find((item) => item.id === occurrenceId);
+  const organizationId = account?.workspace.organizationId;
+  const siteLink =
+    session?.siteId && organizationId
+      ? institutionalScopeLink({
+          organizationId,
+          scopeKind: 'site',
+          scopeId: session.siteId,
+        })
+      : null;
   const activeRunId = session?.runId || runId || undefined;
   const planEditingEnabled =
     Boolean(session) &&
@@ -708,7 +721,22 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 { label: 'Starts', value: dateTime(session.startsAt) },
                 { label: 'Ends', value: dateTime(session.endsAt) },
                 { label: 'Operation', value: session.operationId },
-                { label: 'Site', value: session.siteId || 'Not attributed' },
+                {
+                  label: 'Class',
+                  value: (
+                    <Link to={classRecordLink(session.classId).href}>
+                      {session.classId}
+                    </Link>
+                  ),
+                },
+                {
+                  label: 'Site',
+                  value: siteLink ? (
+                    <Link to={siteLink.href}>{session.siteId}</Link>
+                  ) : (
+                    session.siteId || 'Not attributed'
+                  ),
+                },
                 { label: 'Run', value: activeRunId || 'Not open' },
               ]}
             />

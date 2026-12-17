@@ -2,7 +2,15 @@
 
 **Environment ledger evidence.** The current checkpoint below is followed by historical application records; historical sequence numbers are not current allocations. The numbered manifest governs source order; query the intended target ledger read-only before planning migration. See the [consolidation checkpoint](../../engineering/CONSOLIDATION-CHECKPOINT.md) for the reviewed source baseline.
 
-## Current verified checkpoint — December 14, 2026
+## Current verified checkpoint — December 16, 2026
+
+At main `fd162d3285488c6d5f5fd918fc1b8a076c0671ac`, primary `becomuna_v1` on Neon branch `br-quiet-surf-bedh51zp` already recorded 93 manifest entries through `0093-instruction-session-supervision-reads`. Owner-directed application at 11:14 PM Pacific on December 16 added `0094-organization-settings`. Independent readback confirmed 94/94 ledger rows, matching model digest `53c8773d513b5cf3230bfd64299c8dd278b3749dfbe0ccb5171f57b781c4d39b` and artifact digest `ffd1a3b8b13405ee61237a64ee32b153ae1a068f9e4663f70cb23df902788cf4`.
+
+The apply used one Neon transaction with the frozen forward SQL, the wrapper's predecessor and duplicate guards, advisory transaction lock 847300, and the ledger insert. The local artifact SHA-256 matched the manifest before execution. No frozen artifact was edited. `organizations.contact_email` and `organizations.settings_timezone` are present and nullable, with `organizations_contact_email_format` and `organizations_settings_timezone_allowed`. `becomuna_auth.get_organization_settings` and `becomuna_auth.update_organization_settings` are security definer, owned by the database owner, executable by `becomuna_app`, and not executable by PUBLIC. No synthetic organization settings were written.
+
+A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-broad-mode-beygztlj` was preserved. The project reports six hours of point-in-time history retention. This is migration and privilege evidence, not live HTTP acceptance. [Pull request #225](https://github.com/bryanhkelly/becomuna/pull/225) then merged to main as `15744d29916e1e0554ba164c02cc9d25ff984b98` and does not change this migration.
+
+## Earlier December 14 checkpoint through 0073
 
 At main `a601db1db4abcac6b10bc0ae12dd48676468c5ff`, both canonical CI jobs passed ([run 49370160337](https://github.com/bryanhkelly/becomuna/actions/runs/49370160337)). The primary `becomuna_v1` on Neon branch `br-quiet-surf-bedh51zp` now records all 73 registered manifest entries through `0073-personal-calendar-operations`. Independent post-commit readback on December 14 at 19:42:24 UTC confirmed 73/73 matching version, model and artifact hashes, no missing/extra entries and zero discrepancies.
 

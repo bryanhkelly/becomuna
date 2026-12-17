@@ -14,6 +14,7 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { ScopeRecordLink } from '../components/person-record-links.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -60,7 +61,19 @@ export function InstitutionalTagsPage() {
   );
   const columns = useMemo<DirectoryColumn<OrganizationRecord>[]>(
     () => [
-      { id: 'name', title: 'Record', render: (item) => item.name },
+      {
+        id: 'name',
+        title: 'Record',
+        render: (item) => (
+          <ScopeRecordLink
+            organizationId={organizationId}
+            scopeKind={item.kind}
+            scopeId={item.entityId}
+          >
+            {item.name}
+          </ScopeRecordLink>
+        ),
+      },
       { id: 'kind', title: 'Kind', render: (item) => item.kind },
       {
         id: 'id',
@@ -73,7 +86,7 @@ export function InstitutionalTagsPage() {
         render: (item) => <code>{item.entityRefId}</code>,
       },
     ],
-    [],
+    [organizationId],
   );
 
   function filterRecords() {

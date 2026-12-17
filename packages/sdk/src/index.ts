@@ -44,19 +44,24 @@ export function createBecomunaClient(
     baseUrl: options.baseUrl,
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
-  if (options.accessToken) {
-    const token = options.accessToken;
-    const middleware: Middleware = {
-      onRequest({ request }) {
-        const value = token();
-        if (value) {
-          request.headers.set('Authorization', `Bearer ${value}`);
-        }
-        return request;
-      },
-    };
-    client.use(middleware);
-  }
+  const middleware: Middleware = {
+    onRequest({ request }) {
+      const value = options.accessToken?.();
+      if (value) {
+        request.headers.set('Authorization', `Bearer ${value}`);
+      }
+      // Correlate each transport attempt with the existing Fastify request ID.
+      // Preserve explicit caller IDs; the server remains authoritative if unavailable.
+      if (
+        !request.headers.has('x-request-id') &&
+        globalThis.crypto?.randomUUID
+      ) {
+        request.headers.set('x-request-id', globalThis.crypto.randomUUID());
+      }
+      return request;
+    },
+  };
+  client.use(middleware);
   return client;
 }
 

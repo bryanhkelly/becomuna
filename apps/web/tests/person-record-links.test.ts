@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  classExperienceLink,
   classOccurrenceLink,
+  classRecordLink,
   classRosterRecordLinks,
   deploymentRecordLink,
   institutionalScopeLink,
@@ -121,6 +123,24 @@ void test('an enrollment placement opens the deployment it already names', () =>
   assert.deepEqual(deploymentRecordLink('deployment-1'), {
     href: '/deployments/deployment-1',
     label: 'Deployment',
+  });
+});
+
+void test('a credential grant opens the class it already names', () => {
+  assert.deepEqual(classRecordLink('class-1'), {
+    href: '/classes/class-1',
+    label: 'Class',
+  });
+});
+
+void test('a grade or credential opens the class for that viewer', () => {
+  assert.deepEqual(classExperienceLink('class-1', false), {
+    href: '/learning/classes/class-1',
+    label: 'Class',
+  });
+  assert.deepEqual(classExperienceLink('class-1', true), {
+    href: '/family/classes/class-1/grades',
+    label: 'Released grades',
   });
 });
 
