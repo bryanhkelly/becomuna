@@ -691,8 +691,7 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
 
-        // Session activity plans are catalog administration; the facilitator
-        // sees the plan state without a command the database would refuse.
+        // Assigned session staff plan the occurrence before the run opens.
         const planDestination = `/sessions/${classroomPlanOccurrenceId}`;
         await page.goto(new URL(planDestination, webUrl).toString());
         await assertWorkspace(page);
@@ -703,21 +702,28 @@ try {
             exact: true,
           })
           .waitFor();
-        await page
-          .getByText(
-            "Staff who manage this operation's catalog plan session activities.",
-          )
-          .waitFor();
-        assert.equal(
-          await page
-            .getByRole('button', { name: 'Sync from adopted curriculum' })
-            .count(),
-          0,
+        const planSynced = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response
+              .url()
+              .endsWith(
+                `/api/v1/class-sessions/${classroomPlanOccurrenceId}/activity-plan/sync`,
+              ),
         );
+        await page
+          .getByRole('button', {
+            name: 'Sync from adopted curriculum',
+            exact: true,
+          })
+          .click();
+        const planResponse = await planSynced;
+        assert.equal(planResponse.status(), 200, await planResponse.text());
+        await page.getByText(/Session plan updated with 1 planned/i).waitFor();
         coverage.push({
           persona: persona.key,
           destination: planDestination,
-          check: 'classroom-plan-read-only',
+          check: 'classroom-plan-sync',
         });
         visited.add(planDestination);
 

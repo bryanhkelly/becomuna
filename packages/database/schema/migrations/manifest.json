@@ -958,6 +958,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0096-institutional-administration and recorded its artifact checksum",
       "skippedMessage": "skipped 0096-institutional-administration; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0097-session-plan-facilitators",
+      "sql": "0097-session-plan-facilitators.sql",
+      "modelSha256": "210c6f8ade4d72f99906f399d4f126e996273e9981b2c0827c277e0a39df7a10",
+      "schemaSha256": "057c05e35fb0694e2b56c21d2b0165dbefd18e7d02611e4a9d5b2b972e879798",
+      "artifact": "../forward/0097-session-plan-facilitators.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0097-session-plan-facilitators and recorded its artifact checksum",
+      "skippedMessage": "skipped 0097-session-plan-facilitators; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -744,9 +744,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             <ClassroomSessionPlanPanel
               occurrenceId={occurrenceId}
               enabled={planEditingEnabled}
-              canManage={Boolean(
-                account?.workspace.capabilities.includes('write_catalog'),
-              )}
               onPlanUpdated={() => void activityPlan.refetch()}
             />
             <ClassroomRehearsalPanel
