@@ -14,6 +14,7 @@ import {
 import { iterateCollection } from '@becomuna/sdk';
 import { useRef, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { GuardianAuthorityGrant } from '../components/guardian-authority-grant.js';
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
@@ -556,6 +557,7 @@ export function InstitutionalPeoplePage() {
               }}
             />
           </Panel>
+          <GuardianAuthorityGrant organizationId={organizationId} />
           <CredentialGrantAdministration organizationId={organizationId} />
           <Panel title="My role invitations">
             <Link to="/me/role-invitation">

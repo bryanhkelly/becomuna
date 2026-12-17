@@ -25,7 +25,11 @@ WS-COMMUNICATIONS milestone 4, on `claude/friendly-galileo-xkw9wn` (PR [#245](ht
 ## Remaining work
 
 - Execute all three candidates on a disposable PostgreSQL 18 database through the canonical scenario runner, then register 0098 once 0097 is on main. Cases to cover: recipients, non-recipient denial, guardian revocation, replay, and absence correction.
-- Correction to an earlier statement in this session: `establish_guardian_authority` does accept `academic_records` and `credentials`. Migration `0057-report-cards-credentials` added them, and the API scope schema and contract include them. The earlier reading came from the superseded `0040` definition. The remaining gap is that no web screen establishes guardian authority; the web app only lists and revokes it.
+- Correction to an earlier statement in this session: `establish_guardian_authority` does accept `academic_records` and `credentials`. Migration `0057-report-cards-credentials` added them, and the API scope schema and contract include them. The earlier reading came from the superseded `0040` definition. A later slice added the web grant screen:
+  - `apps/web/src/components/guardian-authority-grant.tsx` is a "Grant guardian authority" panel on `/organizations/:organizationId/people`, shown to organization administrators with `manage_organization`.
+  - It picks the guardian from the organization directory and the learner from people with a learner role, and offers all twelve scopes with plain labels, including report cards and academic records, and credentials.
+  - It calls `establishGuardianAuthority`. The operation draft's idempotency key is the authority id and the `Idempotency-Key` header, so retrying an unchanged draft replays the same command.
+  - Web typecheck, ESLint and Prettier pass. It has not been run against a database or in a browser.
 - Not yet built:
   - Grade and assignment feedback producers, which need the learner-facing grade release point identified.
   - Class announcements and school-family alerts, which wait on the product decision in the specification.

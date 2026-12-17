@@ -26,7 +26,7 @@ Every payload kind, source and event is registered in `packages/sdk/src/notifica
 
 No table, constraint or index changes, so the logical model digest is unchanged.
 
-Guardian scopes: migration `0057-report-cards-credentials` already lets `establish_guardian_authority` grant `academic_records` and `credentials`, and the API guardian scope schema accepts both, so guardians with those scopes receive academic notifications. The web app has no screen that establishes guardian authority (it only lists and revokes), so granting it currently needs the API.
+Guardian scopes: migration `0057-report-cards-credentials` already lets `establish_guardian_authority` grant `academic_records` and `credentials`, and the API guardian scope schema accepts both, so guardians with those scopes receive academic notifications. Organization administrators grant it in the web app from the "Grant guardian authority" panel on the organization people page.
 
 ## Registration, once 0097 is on main
 
