@@ -79,3 +79,44 @@ export function matchingLearner<T extends { learnerId: string }>(
   if (!learnerId) return items.slice();
   return items.filter((item) => item.learnerId === learnerId);
 }
+
+/** Links for a learner already shown on a class record. */
+export function classRosterRecordLinks(input: {
+  personId: string;
+  classId: string;
+  teacher: boolean;
+  instructional: boolean;
+}): PersonRecordLink[] {
+  const personId = encodeURIComponent(input.personId);
+  const classId = encodeURIComponent(input.classId);
+  const links: PersonRecordLink[] = [];
+  if (input.teacher) {
+    links.push({
+      href: `/teaching/classes/${classId}?view=curriculum`,
+      label: 'Class curriculum',
+    });
+  }
+  links.push({
+    href: `/attendance?learnerId=${personId}`,
+    label: 'Attendance',
+  });
+  if (input.instructional) {
+    links.push({
+      href: `/teaching/classes/${classId}/support/${personId}`,
+      label: 'Support and safety',
+    });
+  }
+  links.push({
+    href: `/registrar?learnerId=${personId}`,
+    label: 'Issued records',
+  });
+  return links;
+}
+
+/** The facilitator session for a class schedule occurrence. */
+export function classOccurrenceLink(occurrenceId: string): PersonRecordLink {
+  return {
+    href: `/sessions/${encodeURIComponent(occurrenceId)}`,
+    label: 'Session',
+  };
+}
