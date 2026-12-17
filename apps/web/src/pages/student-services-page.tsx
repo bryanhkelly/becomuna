@@ -8,6 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { personField } from '../components/record-selectors.js';
 import { unwrap } from '../lib/api.js';
 
 function objectValue(value: unknown, label: string): Record<string, unknown> {
@@ -89,6 +90,7 @@ function RestrictedRecordsResult({ result }: { result: unknown }) {
 export function StudentServicesPage() {
   const { client, session, headers } = useScopedSdk();
   const operationId = session?.workspace.operationId || '';
+  const organizationId = session?.workspace.organizationId || '';
   const capabilities = session?.workspace.capabilities ?? [];
   const canSupport = capabilities.includes('write_student_support');
   const canHealth = capabilities.includes('write_student_health');
@@ -147,7 +149,12 @@ export function StudentServicesPage() {
           description="The API returns only fields authorized for the exact actor, represented subject, operation, and purpose."
         >
           <OperationForm
-            fields={[{ name: 'personId', label: 'Person ID', required: true }]}
+            fields={[
+              personField(
+                { name: 'personId', label: 'Student', required: true },
+                organizationId,
+              ),
+            ]}
             submitLabel="Read authorized records"
             successLabel="Read complete."
             onSubmit={async (values) =>
@@ -175,7 +182,10 @@ export function StudentServicesPage() {
             <OperationForm
               compact
               fields={[
-                { name: 'personId', label: 'Person ID', required: true },
+                personField(
+                  { name: 'personId', label: 'Student', required: true },
+                  organizationId,
+                ),
                 {
                   name: 'goals',
                   label: 'Goals (JSON object)',
@@ -206,7 +216,10 @@ export function StudentServicesPage() {
             <OperationForm
               compact
               fields={[
-                { name: 'personId', label: 'Person ID', required: true },
+                personField(
+                  { name: 'personId', label: 'Student', required: true },
+                  organizationId,
+                ),
                 {
                   name: 'occurredAt',
                   label: 'Occurred at (ISO time)',
@@ -246,7 +259,10 @@ export function StudentServicesPage() {
             <OperationForm
               compact
               fields={[
-                { name: 'personId', label: 'Person ID', required: true },
+                personField(
+                  { name: 'personId', label: 'Student', required: true },
+                  organizationId,
+                ),
                 {
                   name: 'reason',
                   label: 'Restricted reason',
@@ -287,7 +303,10 @@ export function StudentServicesPage() {
             <OperationForm
               compact
               fields={[
-                { name: 'personId', label: 'Person ID', required: true },
+                personField(
+                  { name: 'personId', label: 'Student', required: true },
+                  organizationId,
+                ),
                 {
                   name: 'details',
                   label: 'Restricted case details (JSON object)',

@@ -206,7 +206,7 @@ function SiteRoster({
     <div className="page-stack">
       <DirectoryTable
         label="Site session attendance"
-        caption="Authorized native Class participants and current attendance decisions at this site."
+        caption="Class participants and their attendance at this site."
         rows={matchingLearner(roster.data?.items ?? [], learnerId)}
         columns={columns}
         rowKey={(row) => row.participantId}

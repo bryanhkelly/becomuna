@@ -677,7 +677,7 @@ export function ReportCardAdministration({
           }
           onSuccess={() => void periods.refetch()}
         />
-        <Field label="Native Class">
+        <Field label="Class">
           <Select
             value={classId}
             onChange={(event) => setClassId(event.target.value)}

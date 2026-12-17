@@ -27,6 +27,7 @@ import {
 import { ReportCardAdministration } from '../components/report-card-administration.js';
 import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { personField } from '../components/record-selectors.js';
 import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
 import { unwrap } from '../lib/api.js';
 import { returnedSupersededTranscripts } from '../lib/learner-records.js';
@@ -45,7 +46,8 @@ type AcademicStudent =
   paths['/api/v1/academic-students']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function RegistrarPage() {
-  const { client, headers, scopeKey, operationId } = useScopedSdk();
+  const { client, headers, scopeKey, operationId, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId || '';
   const [searchParams] = useSearchParams();
   const learnerId = searchParams.get('learnerId');
   const placements = useEnrollmentPlacements();
@@ -78,7 +80,7 @@ export function RegistrarPage() {
     () => [
       {
         id: 'class',
-        title: 'Native Class placement',
+        title: 'Class placement',
         render: (item) => (
           <Link to={`/classes/${item.classId}`}>{item.classId}</Link>
         ),
@@ -170,7 +172,7 @@ export function RegistrarPage() {
       <PageHeader
         eyebrow="Registrar"
         title="Student information system"
-        subtitle="Academic records, native Class participation, attendance, and issuance remain distinct authoritative facts."
+        subtitle="Academic records, class participation, attendance and transcripts."
         actions={
           <div className="inline-actions">
             <Button asChild variant="secondary">
@@ -197,7 +199,7 @@ export function RegistrarPage() {
         </Notice>
       ) : null}
       <Notice tone="info">
-        Credit and noncredit participation share the native Class lifecycle. An
+        Credit and noncredit participation share the same class lifecycle. An
         academic student record and placement are not substitutes for program
         enrollment, and the browser never calculates official credit or
         graduation eligibility.
@@ -390,7 +392,10 @@ export function RegistrarPage() {
           <OperationForm
             compact
             fields={[
-              { name: 'personId', label: 'Person ID', required: true },
+              personField(
+                { name: 'personId', label: 'Person', required: true },
+                organizationId,
+              ),
               {
                 name: 'studentNumber',
                 label: 'Student number',

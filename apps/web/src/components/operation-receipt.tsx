@@ -15,9 +15,19 @@ export function OperationReceipt({ result }: { result: unknown }) {
       columns={1}
       items={fields.map(([name, value]) => ({
         id: name,
-        label: name.replace(/([a-z])([A-Z])/g, '$1 $2'),
+        label: receiptLabel(name),
         value: String(value),
       }))}
     />
   ) : null;
+}
+
+/** "assignmentId" reads as "Assignment reference"; "state" as "State". */
+function receiptLabel(name: string): string {
+  const words = name
+    .replace(/Id$/, 'Reference')
+    .replace(/^id$/, 'reference')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

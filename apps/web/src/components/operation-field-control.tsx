@@ -8,6 +8,7 @@ export function OperationFieldControl({
   error,
   disabled,
   onChange,
+  values = {},
 }: {
   field: OperationField;
   id: string;
@@ -15,6 +16,7 @@ export function OperationFieldControl({
   error: string | undefined;
   disabled: boolean;
   onChange: (value: unknown) => void;
+  values?: Readonly<Record<string, unknown>>;
 }) {
   return (
     <Field
@@ -24,7 +26,7 @@ export function OperationFieldControl({
       {...(field.required ? { required: true } : {})}
     >
       {field.renderControl ? (
-        field.renderControl({ id, value, onChange, disabled })
+        field.renderControl({ id, value, onChange, disabled, values })
       ) : field.type === 'textarea' ? (
         <Textarea
           id={id}

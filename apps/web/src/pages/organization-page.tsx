@@ -154,17 +154,28 @@ export function OrganizationPage() {
                   </nav>
                 }
                 actions={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      void record.refetch();
-                      void operations.refetch();
-                      void sites.refetch();
-                    }}
-                  >
-                    Re-read records
-                  </Button>
+                  <>
+                    {canManage ? (
+                      <Button asChild variant="default">
+                        <Link
+                          to={`/organizations/${organizationId}/people#invite-staff`}
+                        >
+                          Invite staff
+                        </Link>
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        void record.refetch();
+                        void operations.refetch();
+                        void sites.refetch();
+                      }}
+                    >
+                      Refresh
+                    </Button>
+                  </>
                 }
               />
             }

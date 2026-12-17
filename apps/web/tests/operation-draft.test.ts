@@ -40,3 +40,26 @@ void test('draft validation preserves zero and false but rejects blank required 
     { choice: 'Select an available option.' },
   );
 });
+
+void test('a dependent field resets when the field it follows changes', async () => {
+  const { installTestDom } = await import('./dom.js');
+  const dom = installTestDom();
+  const { renderHook, act } = await import('@testing-library/react');
+  const { useOperationDraft } = await import('../src/lib/operation-draft.js');
+  const fields: OperationField[] = [
+    { name: 'scopeKind', label: 'Applies to', initialValue: 'organization' },
+    {
+      name: 'scopeId',
+      label: 'Assigned record',
+      initialValue: 'org-1',
+      resetOn: ['scopeKind'],
+    },
+  ];
+  const { result, unmount } = renderHook(() => useOperationDraft(fields));
+  act(() => result.current.update('scopeKind', 'organization'));
+  assert.equal(result.current.values['scopeId'], 'org-1');
+  act(() => result.current.update('scopeKind', 'site'));
+  assert.equal(result.current.values['scopeId'], '');
+  unmount();
+  dom.window.close();
+});

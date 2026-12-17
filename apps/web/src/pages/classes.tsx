@@ -11,6 +11,7 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
 import { formText, OperationForm } from '../components/operation-form';
+import { recordField } from '../components/record-selectors.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
@@ -59,7 +60,7 @@ export function ClassesPage() {
   return (
     <WorkspaceShell
       title="Class directory"
-      subtitle="One native Class model for credit and noncredit participation. Schedule and staffing remain APP-04 facts."
+      subtitle="Credit and noncredit classes across your programs."
       width="wide"
       actions={
         <Button
@@ -78,17 +79,17 @@ export function ClassesPage() {
         />
       ) : (
         <QueryState
-          loading={query.loading ? 'Loading native Classes...' : undefined}
+          loading={query.loading ? 'Loading classes...' : undefined}
           error={query.error instanceof Error ? query.error.message : undefined}
           onRetry={() => void query.refetch()}
         >
           <Panel
-            title="Native Classes"
+            title="Classes"
             description={`${query.data?.classes.length ?? 0} authorized Classes`}
           >
             <DirectoryTable
-              label="Native Class directory"
-              caption="Classes derived from scoped deployment projections."
+              label="Class directory"
+              caption="Classes in your program deployments."
               rows={query.data?.classes ?? []}
               rowKey={(row) => row.id}
               columns={[
@@ -147,24 +148,28 @@ export function ClassesPage() {
               empty={
                 <EmptyState
                   title="No Classes in scope"
-                  description="Place a native Class on an authorized deployment, or change the active institutional context."
+                  description="Create a class on a deployment, or switch to another workspace."
                 />
               }
             />
           </Panel>
 
           <Panel
-            title="Place Class"
-            description="Creates a native Class. This does not create a Section or an alternate noncredit record."
+            title="Create class"
+            description="One class serves credit and noncredit learners."
           >
             <OperationForm
               fields={[
-                {
-                  name: 'deploymentId',
-                  label: 'Deployment ID',
-                  required: true,
-                  initialValue: deploymentFilter || '',
-                },
+                recordField(
+                  {
+                    name: 'deploymentId',
+                    label: 'Program offering',
+                    required: true,
+                    initialValue: deploymentFilter || '',
+                  },
+                  context.organizationId ?? '',
+                  'deployment',
+                ),
                 { name: 'title', label: 'Class title', required: true },
                 {
                   name: 'deliveryMode',
@@ -200,7 +205,8 @@ export function ClassesPage() {
                 },
                 { name: 'endsAt', label: 'Ends at', type: 'datetime-local' },
               ]}
-              submitLabel="Place native Class"
+              submitLabel="Create class"
+              successLabel="Class created."
               onSubmit={async (values) =>
                 unwrap(
                   await api.POST('/api/v1/classes', {
@@ -231,6 +237,16 @@ export function ClassesPage() {
                 )
               }
               refresh={[query.refetch]}
+              nextActions={(result) => [
+                {
+                  href: `/classes/${encodeURIComponent(result.classId)}`,
+                  label: 'Open the new class',
+                },
+                {
+                  href: `/enrollments?classId=${encodeURIComponent(result.classId)}`,
+                  label: 'Enroll learners',
+                },
+              ]}
             />
           </Panel>
         </QueryState>

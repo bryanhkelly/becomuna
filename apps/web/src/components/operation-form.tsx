@@ -1,5 +1,6 @@
 import { ActionFooter, Button, Grid, Stack } from '@becomuna/brentwood';
 import { useId, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../lib/api-error.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useQueryEpoch } from '../lib/query.js';
@@ -29,6 +30,13 @@ interface OperationFormProps<TName extends string, TResult> {
   successLabel?: string;
   submitTone?: 'primary' | 'danger';
   compact?: boolean;
+  /** Where people usually go after this change succeeds. */
+  nextActions?: (result: TResult) => readonly NextAction[];
+}
+
+export interface NextAction {
+  href: string;
+  label: string;
 }
 
 export function OperationForm<TName extends string = string, TResult = unknown>(
@@ -50,9 +58,10 @@ function OperationFormInstance<TName extends string, TResult>({
   onSuccess,
   renderResult,
   refresh,
-  successLabel = 'Command applied.',
+  successLabel = 'Changes saved.',
   submitTone = 'primary',
   compact = false,
+  nextActions,
 }: OperationFormProps<TName, TResult>) {
   const formId = useId();
   const draft = useOperationDraft(fields);
@@ -95,6 +104,7 @@ function OperationFormInstance<TName extends string, TResult>({
                 error={fieldError}
                 disabled={pending}
                 onChange={(value) => update(field.name, value)}
+                values={draft.values}
               />
             );
           })}
@@ -111,6 +121,13 @@ function OperationFormInstance<TName extends string, TResult>({
                 ) : (
                   <OperationReceipt result={result} />
                 )}
+                <NextActions
+                  actions={
+                    nextActions && result !== undefined
+                      ? nextActions(result)
+                      : []
+                  }
+                />
               </>
             ) : undefined
           }
@@ -122,10 +139,23 @@ function OperationFormInstance<TName extends string, TResult>({
             disabled={pending}
             loading={pending}
           >
-            {pending ? 'Applying...' : submitLabel}
+            {pending ? 'Saving...' : submitLabel}
           </Button>
         </ActionFooter>
       </Stack>
     </form>
+  );
+}
+
+function NextActions({ actions }: { actions: readonly NextAction[] }) {
+  if (!actions.length) return null;
+  return (
+    <nav aria-label="Next steps" className="action-row">
+      {actions.map((action) => (
+        <Link key={action.href} to={action.href}>
+          {action.label}
+        </Link>
+      ))}
+    </nav>
   );
 }

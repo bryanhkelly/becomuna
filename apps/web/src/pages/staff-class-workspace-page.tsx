@@ -229,7 +229,7 @@ export function StaffClassWorkspacePage() {
       content: (
         <div className="page-stack">
           <Notice tone="info">
-            This is one native Class for credit and noncredit learning. Session
+            This class serves both credit and noncredit learners. Session
             delivery, participation, attendance, grading, and official credit
             remain separate records.
           </Notice>
@@ -446,7 +446,7 @@ export function StaffClassWorkspacePage() {
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
-        eyebrow="Native Class"
+        eyebrow="Class"
         title="Teaching and facilitation workspace"
         subtitle="Authorized curriculum, schedule, roster, assignment review, and scoring views for this Class."
         actions={

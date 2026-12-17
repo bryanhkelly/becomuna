@@ -5,7 +5,9 @@ import { ApiRequestError } from '../lib/api-error.js';
 function message(error: unknown): string {
   if (error instanceof ApiRequestError && error.body)
     return `${error.message} (${error.body.correlationId})`;
-  return error instanceof Error ? error.message : 'The command failed.';
+  return error instanceof Error
+    ? error.message
+    : 'The change could not be saved.';
 }
 
 export function MutationNotice({
@@ -26,13 +28,13 @@ export function MutationNotice({
       ) : null}
       {error != null ? (
         <Notice tone="danger" announcement="assertive">
-          <strong>Command not applied.</strong> {message(error)}
+          <strong>Changes were not saved.</strong> {message(error)}
         </Notice>
       ) : null}
       {refreshError != null ? (
         <Notice tone="attention" announcement="polite">
-          The command was accepted, but the refreshed view could not be loaded.
-          Refresh before submitting again.
+          Your changes were saved, but this page could not refresh. Reload it
+          before making another change.
         </Notice>
       ) : null}
     </>

@@ -9,6 +9,65 @@ export function buildWorkspaceNavigation(
   session: SessionData,
   pathname: string,
 ): ProductNavigationGroup[] {
+  return markCurrentDestination(
+    registeredNavigation(session, pathname),
+    pathname,
+  );
+}
+
+function pathMatches(pathname: string, href: string) {
+  const path = href.split(/[?#]/)[0] ?? href;
+  if (path === '/') return pathname === '/';
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+/**
+ * Exactly one destination is current: the item whose own path (or one of its
+ * registered detail paths) is the most specific match, so a detail page such
+ * as /classes/:id highlights Classes and /organizations/:id/funding highlights
+ * Funding rather than Organizations as well.
+ */
+export function markCurrentDestination(
+  groups: ProductNavigationGroup[],
+  pathname: string,
+): ProductNavigationGroup[] {
+  let best: { id: string; score: number } | undefined;
+  for (const group of groups)
+    for (const item of group.items) {
+      const score = pathMatches(pathname, item.href)
+        ? item.href.length + 1
+        : item.current
+          ? 1
+          : 0;
+      if (score > (best?.score ?? 0)) best = { id: item.id, score };
+    }
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({
+      ...item,
+      current: item.id === best?.id,
+    })),
+  }));
+}
+
+/** Every destination this session may open, for navigation search. */
+export function navigationDestinations(
+  groups: readonly ProductNavigationGroup[],
+) {
+  return groups.flatMap((group) =>
+    group.items.map((item) => ({
+      id: item.id,
+      label: item.label,
+      href: item.href,
+      group: group.label ?? 'Workspace',
+    })),
+  );
+}
+
+function registeredNavigation(
+  session: SessionData,
+  pathname: string,
+): ProductNavigationGroup[] {
   const canManageOrganizations = session.workspace.capabilities.includes(
     'manage_organization',
   );
@@ -371,7 +430,7 @@ export function buildWorkspaceNavigation(
             items: [
               {
                 id: 'program-overview',
-                label: 'APP-02 overview',
+                label: 'Programs',
                 icon: <ProductIcon name="overview" />,
                 href: '/programs',
                 current: pathname.startsWith('/programs'),
@@ -402,7 +461,8 @@ export function buildWorkspaceNavigation(
                 label: 'Classes',
                 icon: <ProductIcon name="class" />,
                 href: '/classes',
-                current: pathname === '/classes',
+                current:
+                  pathname === '/classes' || pathname.startsWith('/classes/'),
               },
               {
                 id: 'enrollments',

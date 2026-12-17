@@ -14,11 +14,15 @@ export interface OperationField<TName extends string = string> {
     value: unknown,
     values: Readonly<Record<string, unknown>>,
   ) => string | undefined;
+  /** Clear this field when any named sibling changes, e.g. a scope id after its kind. */
+  resetOn?: readonly string[];
   renderControl?: (props: {
     id: string;
     value: unknown;
     onChange: (value: unknown) => void;
     disabled: boolean;
+    /** Current sibling values, for controls whose choices depend on them. */
+    values: Readonly<Record<string, unknown>>;
   }) => ReactElement<{ id?: string; required?: boolean }>;
 }
 
@@ -75,7 +79,14 @@ export function useOperationDraft(fields: readonly OperationField[]) {
     values,
     errors,
     update(name: string, value: unknown) {
-      setValues((current) => ({ ...current, [name]: value }));
+      setValues((current) => {
+        const next: Record<string, unknown> = { ...current, [name]: value };
+        if (current[name] !== value)
+          for (const field of fields)
+            if (field.resetOn?.includes(name))
+              next[field.name] = field.type === 'checkbox' ? false : '';
+        return next;
+      });
       setErrors({});
     },
     validate() {

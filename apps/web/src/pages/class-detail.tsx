@@ -20,6 +20,7 @@ import {
 } from '@becomuna/sdk';
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { personField } from '../components/record-selectors.js';
 import { RecordLinks } from '../components/person-record-links.js';
 import {
   classOccurrenceLink,
@@ -125,20 +126,17 @@ export function ClassDetailPage() {
   return (
     <div className="page-pad">
       <QueryState
-        loading={query.loading ? 'Loading the Class record...' : undefined}
+        loading={query.loading ? 'Loading the class...' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
         onRetry={() => void query.refetch()}
       >
         <RecordLayout
           header={
             <RecordHeader
-              eyebrow="Native Class"
+              eyebrow="Class"
               title={query.data?.registration.title || 'Class record'}
               subtitle={
-                <>
-                  <code>{classId}</code> · immutable curriculum and registration
-                  projections
-                </>
+                'Curriculum, registration, roster and staffing for this class.'
               }
               status={
                 <StatusBadge>
@@ -148,7 +146,14 @@ export function ClassDetailPage() {
               actions={
                 <>
                   <Button asChild variant="outline">
-                    <Link to="/classes">Back to directory</Link>
+                    <Link to="/classes">Back to classes</Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link
+                      to={`/enrollments?classId=${encodeURIComponent(classId)}`}
+                    >
+                      Enroll learner
+                    </Link>
                   </Button>
                   <Button asChild variant="outline">
                     <Link to={`/classes/${classId}/credentials`}>
@@ -391,7 +396,7 @@ export function ClassDetailPage() {
               >
                 <DirectoryTable
                   label="Class instructional tracks"
-                  caption="Approved tracks adopted by this native Class."
+                  caption="Approved tracks this class uses."
                   rows={query.data?.tracks.items ?? []}
                   rowKey={(row) => row.trackAdoptionId}
                   columns={[
@@ -475,15 +480,24 @@ export function ClassDetailPage() {
               </Panel>
               <Panel
                 title="Assign instructional staff"
-                description="Enter identities from APP-01's authorized placement records. This client does not guess available people or grant authority."
+                description="Choose a staff member who already has a program staff placement."
               >
                 <OperationForm
                   compact
                   fields={[
-                    { name: 'personId', label: 'Person ID', required: true },
+                    personField(
+                      {
+                        name: 'personId',
+                        label: 'Staff member',
+                        required: true,
+                      },
+                      session?.workspace.organizationId ?? '',
+                    ),
                     {
                       name: 'assignmentId',
-                      label: 'Operation staff assignment ID',
+                      label: 'Staff placement reference',
+                      description:
+                        "From the person's program staff placement on People and access.",
                       required: true,
                     },
                     {
