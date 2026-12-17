@@ -240,7 +240,7 @@
       "pullRequests": [217],
       "spec": "work/PRODUCT-COHESION.md",
       "owner": "WS-PRODUCT-COHESION implementation agent (owner dispatch 2026-12-16)",
-      "note": "Settings directory, hash sections and class cross-links use existing routes and capability gates. Organization and site profile writes, other-session inventory, and AI provider settings stay with their owning work until a canonical API exists."
+      "note": "Settings directory, hash sections, class cross-links, and roster or registrar person links use existing routes and the loaded attendance and transcript collections. Organization and site profile writes, other-session inventory, and AI provider settings stay with their owning work until a canonical API exists."
     }
   ],
   "deferred": [

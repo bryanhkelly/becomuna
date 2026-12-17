@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  matchingLearner,
+  personRecordLinks,
+} from '../src/lib/person-record-links.js';
+
+void test('a class roster links that learner to existing class and record routes', () => {
+  assert.deepEqual(
+    personRecordLinks({ personId: 'person-1', classId: 'class-1' }),
+    [
+      {
+        href: '/teaching/classes/class-1?view=curriculum',
+        label: 'Class curriculum',
+      },
+      {
+        href: '/attendance?learnerId=person-1',
+        label: 'Attendance',
+      },
+      {
+        href: '/teaching/classes/class-1/support/person-1',
+        label: 'Support and safety',
+      },
+      {
+        href: '/registrar?learnerId=person-1',
+        label: 'Issued records',
+      },
+    ],
+  );
+});
+
+void test('an academic student has no class support or curriculum route', () => {
+  assert.deepEqual(
+    personRecordLinks({ personId: 'person-1' }).map((link) => link.label),
+    ['Attendance', 'Issued records'],
+  );
+});
+
+void test('attendance and transcripts filter the loaded collection by learner', () => {
+  const loaded = [{ learnerId: 'person-1' }, { learnerId: 'person-2' }];
+  assert.deepEqual(matchingLearner(loaded, null), loaded);
+  assert.deepEqual(matchingLearner(loaded, 'person-2'), [
+    { learnerId: 'person-2' },
+  ]);
+});
