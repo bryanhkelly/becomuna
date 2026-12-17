@@ -16,7 +16,7 @@ Native Class events, rooms, calendar readbacks, conferences, personal and instit
 
 ## Business rules
 
-Do not double-book physical resources. Self-paced work has no fabricated live session. Reschedule with expected current timestamps and valid lifecycle. Personal and institutional calendars share presentation, not authority. Meeting association is not attendance.
+Do not double-book physical resources. A calendar event has one class session and one interest event. Self-paced work has no fabricated live session. Reschedule with expected current timestamps and valid lifecycle. Personal and institutional calendars share presentation, not authority. Meeting association is not attendance.
 
 ## Lifecycle
 
