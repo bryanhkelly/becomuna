@@ -863,6 +863,20 @@ export function deploymentPurchasePrices(sql: Sql, deploymentId: string) {
   );
 }
 
+export function deploymentHasOpenSeat(sql: Sql, deploymentId: string) {
+  return sql.query<{ open: boolean }>(
+    'SELECT becomuna_auth.deployment_has_open_seat($1) AS open',
+    [deploymentId],
+  );
+}
+
+export function purchaseOrderHasOpenSeat(sql: Sql, orderId: string) {
+  return sql.query<{ open: boolean | null }>(
+    'SELECT becomuna_auth.purchase_order_has_open_seat($1) AS open',
+    [orderId],
+  );
+}
+
 export interface RefundRequestRow extends QueryResultRow {
   refund_id: string;
   payment_reference: string;

@@ -155,6 +155,57 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    agePolicy(credential: string, classId: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const item = (await repository.classAgePolicy(sql, classId)).rows[0];
+        if (!item) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return {
+          classId: item.class_id,
+          ageClassification: item.age_classification,
+          authorizedPickupRequired: item.authorized_pickup_required,
+          canManage: item.can_manage,
+        };
+      });
+    },
+    setAgePolicy(
+      credential: string,
+      classId: string,
+      body: {
+        ageClassification: 'adult_only' | 'minor_only' | 'all_ages';
+        authorizedPickupRequired: boolean;
+        idempotencyKey: string;
+      },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const saved = row(
+            await repository.setClassAgePolicy(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              classId,
+              ageClassification: body.ageClassification,
+              authorizedPickupRequired: body.authorizedPickupRequired,
+              commandId: idFor(
+                'class-age-policy',
+                body.idempotencyKey,
+                classId,
+              ),
+            }),
+          );
+          return {
+            classId: saved['class_id'],
+            ageClassification: saved['age_classification'],
+            authorizedPickupRequired: saved['authorized_pickup_required'],
+            idempotencyKey: body.idempotencyKey,
+          };
+        },
+      );
+    },
     registrationReadback(
       credential: string,
       classId: string,

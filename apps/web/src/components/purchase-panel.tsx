@@ -1,10 +1,13 @@
 import {
   Button,
+  Field,
   Notice,
   Panel,
   QueryState,
+  Select,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import {
@@ -41,15 +44,38 @@ export function PurchasePanel({
         }),
       ),
   );
+  // A guardian may buy for a learner they hold current authority for; the
+  // learner receives access and the guardian pays. The server checks the
+  // authority again when the order is submitted.
+  const dependents = useSdkQuery(
+    `${scopeKey}:purchase-dependents`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/dependents', {
+          signal,
+          params: { query: { limit: 50 } },
+        }),
+      ).items,
+  );
+  const [beneficiary, setBeneficiary] = useState('');
   const purchase = useSdkMutation<PurchaseOutcome>();
 
   const buy = (price: DeploymentPrice) =>
     void purchase.execute(
       async (idempotencyKey) => {
         const order = unwrap(
-          await client.POST('/api/v1/purchases', {
-            body: { deploymentId, priceId: price.priceId, idempotencyKey },
-          }),
+          beneficiary
+            ? await client.POST('/api/v1/guardian-purchases', {
+                body: {
+                  deploymentId,
+                  priceId: price.priceId,
+                  beneficiaryId: beneficiary,
+                  idempotencyKey,
+                },
+              })
+            : await client.POST('/api/v1/purchases', {
+                body: { deploymentId, priceId: price.priceId, idempotencyKey },
+              }),
         );
         if (isZeroAmount(order.unitAmount)) {
           unwrap(
@@ -70,7 +96,7 @@ export function PurchasePanel({
         return { kind: 'redirect', url };
       },
       {
-        intent: `${deploymentId}:${price.priceId}`,
+        intent: `${deploymentId}:${price.priceId}:${beneficiary || 'self'}`,
         onAccepted: (outcome) => {
           if (outcome.kind === 'redirect') window.location.assign(outcome.url);
         },
@@ -86,6 +112,7 @@ export function PurchasePanel({
   ].filter((link): link is { label: string; href: string } =>
     Boolean(link.href),
   );
+  const soldOut = prices.data?.seatsAvailable === false;
   const paid = items.some((price) => !isZeroAmount(price.amount));
   const result = purchase.result;
   return (
@@ -106,7 +133,8 @@ export function PurchasePanel({
       >
         {result?.kind === 'fulfilled' ? (
           <Notice tone="success" announcement="polite">
-            Access granted. Continue with registration for a Class, or view{' '}
+            Access granted{beneficiary ? ' to the learner' : ''}. Continue with
+            registration for a Class, or view{' '}
             <Link to="/me/purchases">your purchases</Link>.
           </Notice>
         ) : result?.kind === 'redirect' ? (
@@ -123,6 +151,25 @@ export function PurchasePanel({
             charge.
           </Notice>
         ) : null}
+        {dependents.data?.length ? (
+          <Field
+            label="Purchase for"
+            description="Access goes to the person you choose. You pay and receive the receipt."
+          >
+            <Select
+              value={beneficiary}
+              disabled={purchase.pending || Boolean(result)}
+              onChange={(event) => setBeneficiary(event.target.value)}
+            >
+              <option value="">Myself</option>
+              {dependents.data.map((dependent) => (
+                <option key={dependent.personId} value={dependent.personId}>
+                  {`${dependent.givenName} ${dependent.familyName}`.trim()}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <ul className="workspace-list">
           {items.map((price) => (
             <li key={price.priceId}>
@@ -135,7 +182,9 @@ export function PurchasePanel({
               </div>
               <Button
                 type="button"
-                disabled={!available || purchase.pending || Boolean(result)}
+                disabled={
+                  !available || soldOut || purchase.pending || Boolean(result)
+                }
                 onClick={() => buy(price)}
               >
                 {purchase.pending
@@ -162,6 +211,12 @@ export function PurchasePanel({
               ))}
             </small>
           </p>
+        ) : null}
+        {soldOut && !result ? (
+          <Notice tone="attention">
+            Every Class of this opportunity is full. Purchase reopens when a
+            seat becomes available.
+          </Notice>
         ) : null}
         {!available ? (
           <Notice tone="attention">

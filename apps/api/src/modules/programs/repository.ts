@@ -717,6 +717,46 @@ export function decideApplication(
   );
 }
 
+export function classAgePolicy(sql: Sql, classId: string) {
+  return sql.query<{
+    class_id: string;
+    age_classification: 'adult_only' | 'minor_only' | 'all_ages' | null;
+    authorized_pickup_required: boolean | null;
+    can_manage: boolean;
+  }>(
+    `SELECT class_id, age_classification, authorized_pickup_required, can_manage
+     FROM becomuna_auth.class_age_policy($1)`,
+    [classId],
+  );
+}
+
+export function setClassAgePolicy(
+  sql: Sql,
+  input: Command & {
+    classId: string;
+    ageClassification: string;
+    authorizedPickupRequired: boolean;
+    commandId: string;
+  },
+) {
+  return sql.query<{
+    class_id: string;
+    age_classification: 'adult_only' | 'minor_only' | 'all_ages';
+    authorized_pickup_required: boolean;
+  }>(
+    `SELECT class_id, age_classification, authorized_pickup_required
+     FROM becomuna_auth.set_class_age_policy($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.ageClassification,
+      input.authorizedPickupRequired,
+      input.commandId,
+    ],
+  );
+}
+
 export function publishRegistrationConsentPolicy(
   sql: Sql,
   input: Command & {

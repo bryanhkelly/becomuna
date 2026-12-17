@@ -473,8 +473,13 @@ export function registerCommerceRoutes(
           200: {
             type: 'object',
             additionalProperties: false,
-            required: ['items', 'policies'],
+            required: ['items', 'policies', 'seatsAvailable'],
             properties: {
+              seatsAvailable: {
+                type: 'boolean',
+                description:
+                  'Whether an open Class of this deployment still has room. A check, not a hold: enrollment enforces capacity.',
+              },
               policies: {
                 type: 'object',
                 nullable: true,

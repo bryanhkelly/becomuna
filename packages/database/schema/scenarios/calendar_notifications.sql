@@ -1,5 +1,5 @@
 -- Requires migrations 0114-calendar-notifications and
--- 0118-calendar-invitations-and-schedule-email, and the core.sql fixtures.
+-- 0120-calendar-invitations-and-schedule-email, and the core.sql fixtures.
 -- Reschedules and cancellations notify the audience except the actor and
 -- archive stale notices; reminders are issued once per recipient and start
 -- time; email follows the Schedule preference. Guardian recipients use the

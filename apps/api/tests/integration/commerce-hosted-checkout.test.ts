@@ -780,6 +780,43 @@ void test(
         /permission denied/,
       );
 
+      // Seat check: with every Harbor Class at capacity the price list says
+      // so and checkout refuses before an invoice or payment page exists.
+      const pricesOpen = await client.GET(
+        '/api/v1/deployments/{deploymentId}/prices',
+        { params: { path: { deploymentId: IDS.harborDeployment } } },
+      );
+      assert.equal(pricesOpen.data?.seatsAvailable, true);
+      psql(
+        DATABASE,
+        `UPDATE classes SET capacity = 1 WHERE deployment_id = '${IDS.harborDeployment}'`,
+      );
+      const pricesFull = await client.GET(
+        '/api/v1/deployments/{deploymentId}/prices',
+        { params: { path: { deploymentId: IDS.harborDeployment } } },
+      );
+      assert.equal(pricesFull.data?.seatsAvailable, false);
+      const fullOrder = await purchase('checkout:learner-a-full');
+      const invoicesBefore = count('SELECT count(*) FROM invoices');
+      const fullCheckout = await client.POST(
+        '/api/v1/purchases/{orderId}/checkout',
+        { params: { path: { orderId: fullOrder } } },
+      );
+      assert.equal(fullCheckout.response.status, 409);
+      assert.equal(count('SELECT count(*) FROM invoices'), invoicesBefore);
+      psql(
+        DATABASE,
+        `UPDATE classes SET capacity = NULL WHERE deployment_id = '${IDS.harborDeployment}'`,
+      );
+
+      assert.match(
+        restricted(
+          runtimeUrl,
+          `SET ROLE becomuna_app; SELECT becomuna_auth.deployment_open_seat('${IDS.harborDeployment}')`,
+        ),
+        /permission denied/,
+      );
+
       // Restricted roles: the application cannot record payments, and the
       // worker cannot read or write ledger tables directly.
       assert.match(
