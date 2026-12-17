@@ -1,0 +1,112 @@
+import type {
+  FastifyInstance,
+  FastifyRequest,
+  FastifyReply,
+  HookHandlerDoneFunction,
+} from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import {
+  collectionSchemaOf,
+  errorSchema,
+  pageQuerySchema,
+  uuidSchema,
+} from '../../foundation/http.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import { createSessionAdministrationService } from './session-administration-service.js';
+
+const errors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+  409: errorSchema,
+  500: errorSchema,
+  503: errorSchema,
+} as const;
+
+function noStore(
+  _request: FastifyRequest,
+  reply: FastifyReply,
+  done: HookHandlerDoneFunction,
+) {
+  reply.header('Cache-Control', 'no-store');
+  done();
+}
+
+/** Candidate only: register in the identity host and generate the SDK after
+ * the coordinated account-session administration migration is accepted. */
+export function registerSessionAdministrationRoutes(
+  app: FastifyInstance,
+  database: Database,
+) {
+  const service = createSessionAdministrationService(database);
+  app.get(
+    '/api/v1/auth/sessions',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'listAccountSessions',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf({
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'id',
+              'authenticationMethod',
+              'authenticatedAt',
+              'lastRecordedActivityAt',
+              'expiresAt',
+              'current',
+              'managedDevice',
+              'sharedDevice',
+            ],
+            properties: {
+              id: uuidSchema,
+              authenticationMethod: { type: 'string' },
+              authenticatedAt: { type: 'string' },
+              lastRecordedActivityAt: { type: 'string' },
+              expiresAt: { type: 'string' },
+              current: { type: 'boolean' },
+              managedDevice: { type: 'boolean' },
+              sharedDevice: { type: 'boolean' },
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.list(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+  app.delete<{ Params: { sessionId: string } }>(
+    '/api/v1/auth/sessions/:sessionId',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'revokeOtherAccountSession',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['sessionId'],
+          properties: { sessionId: uuidSchema },
+        },
+        response: { 204: { type: 'null' }, ...errors },
+      },
+    },
+    async (request, reply) => {
+      await service.revokeOther(
+        bearerCredential(request.headers.authorization),
+        request.params.sessionId,
+      );
+      return reply.status(204).send();
+    },
+  );
+}
