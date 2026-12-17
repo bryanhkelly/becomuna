@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-WS-PRODUCT-COHESION. Personal settings render Brentwood `AccountSettingsDirectory`, `AccountPageNavigation`, `AccountIdentityCard`, `AccountAppearancePreview` and `SettingsList`. `/me/settings` is the directory. Profile, sign-in and security, appearance and notifications are detail sections. Organization and family destinations stay inside that directory when the actor can open them. Workspace navigation does not gain a second settings list. Sign-out stays in the account menu.
+WS-PRODUCT-COHESION at `43a17a4066f95efcfb40bde9bbe7cd570031efbb`. Personal settings render Brentwood `AccountSettingsDirectory`, `AccountPageNavigation`, `AccountIdentityCard`, `AccountAppearancePreview` and `SettingsList`. `/me/settings` is the directory. Profile, sign-in and security, appearance and notifications are detail sections. Organization and family destinations stay inside that directory when the actor can open them. Workspace navigation does not gain a second settings list. Sign-out stays in the account menu.
 
 Organization settings render Brentwood `InstitutionalSettingsPage`. Migration `0094-organization-settings` adds `organizations.contact_email` and `organizations.settings_timezone`. `GET` and `PUT /api/v1/organizations/{organizationId}/settings` read and save them for an organization manager. The email is trimmed and lowercased, and the time zone is Pacific, Central or Eastern. The saved state waits for the command. The page still lists the organization's sites. A person who cannot manage the organization sees the profile and sites without the save form.
 
