@@ -60,11 +60,13 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0107-website-template-trusted-install` (coordination reset, product-owner directed, December 17). It is registered in the manifest and verified on disposable databases, and it is **not applied to primary**. Primary application needs separate owner authorization.
 
-**Next manifest id:** `0108`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
+**Allocated:** `0108-website-template-install-renderer-identity` (product owner, December 17). A template pack version is identified by its pack file together with the renderer and release, and a new install retires the template's older v2 versions. It is registered and verified on disposable databases, and **not applied to primary**. Primary application needs separate owner authorization. Apply it with or after 0107.
+
+**Next manifest id:** `0109`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0108` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
+| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0109` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
 | Launch source redaction and restricted review correction                                                            | WS-LAUNCH-STUDIO                                                       |
 | Curriculum purchase readback                                                                                        | WS-COMMERCE                                                            |
 | Class age policy                                                                                                    | WS-CLASSROOM-CONNECT                                                   |

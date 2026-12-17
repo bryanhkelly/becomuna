@@ -272,6 +272,71 @@ void test(
 );
 
 void test(
+  'a renderer upgrade installs a new revision and retires the old one',
+  { skip: disposable },
+  async () => {
+    const { client, signIn, close } = await session();
+    try {
+      await signIn('staff-a');
+      const body = siteReleaseInstallPayload();
+      const first = await client.POST(INSTALL, { params, headers, body });
+      assert.equal(first.response.status, 200);
+      // Simulate a classic pack installed under an earlier renderer: same
+      // pack file, different renderer identity and version id.
+      const stale = 'f5100000-0000-4000-8000-0000000000a1';
+      psql(
+        DATABASE,
+        `UPDATE website_template_versions v
+         SET id = '${stale}',
+             contract = jsonb_set(v.contract, '{renderer,adapterSha256}',
+               to_jsonb(repeat('0', 64)))
+         FROM website_templates t
+         WHERE t.id = v.template_id AND t.code = 'classic'`,
+      );
+      const upgraded = await client.POST(INSTALL, { params, headers, body });
+      assert.equal(
+        upgraded.response.status,
+        200,
+        JSON.stringify(upgraded.error ?? upgraded.data),
+      );
+      for (const row of upgraded.data?.installed ?? []) {
+        if (row.code === 'classic') {
+          assert.equal(row.replayed, false);
+          assert.equal(row.revision, 2);
+          assert.notEqual(row.versionId, stale);
+        } else {
+          assert.equal(row.replayed, true, row.code);
+        }
+      }
+      assert.equal(
+        scalar(
+          `SELECT state FROM website_template_versions WHERE id = '${stale}'`,
+        ),
+        'retired',
+      );
+      const listed = await client.GET('/api/v1/website-templates', {
+        headers,
+      });
+      const classic = (listed.data ?? []).filter(
+        (row) => row.code === 'classic',
+      );
+      assert.equal(classic.length, 1);
+      assert.deepEqual(
+        classic[0]?.contract,
+        body.packs.find((pack) => pack.code === 'classic')?.contract,
+      );
+      const replay = await client.POST(INSTALL, { params, headers, body });
+      assert.ok(
+        (replay.data?.installed ?? []).every((row) => row.replayed),
+        'a repeated install replays',
+      );
+    } finally {
+      await close();
+    }
+  },
+);
+
+void test(
   'organization manager without the platform permission cannot install',
   { skip: disposable },
   async () => {

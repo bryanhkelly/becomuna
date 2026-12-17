@@ -6,7 +6,7 @@
     "revision": "167234f56b74c55df4fc06cfe535ebbcbbd26fbc",
     "ci": "verify and browser-regression passed on this revision (merge of #248). PR #249 (0107 template install, ecosystem check and this checkpoint) is the next integration candidate.",
     "primaryLedger": "106 entries through 0106-notification-feed; ledger digest equals the main manifest through 0106. Owner confirmed on 2026-12-17 that they authorized applying 0098-0106. Catalog and privilege readback on 2026-12-17 matches a runner-built 0106 catalog (see PRIMARY-MIGRATION-SEQUENCE). 0107-website-template-trusted-install is on main and not applied to primary (separate owner authorization). Open owner finding: becomuna_api_runtime has INHERIT on primary, NOINHERIT everywhere tested.",
-    "migrationAllocation": "0107 allocated and registered (template install trust). Next manifest id 0108; LiveKit is the next eligible consumer. Only the coordinator allocates.",
+    "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity, product-owner allocated 2026-12-17) are registered. Next manifest id 0109; LiveKit is the next eligible consumer. Only the coordinator allocates.",
     "repositories": {
       "brentwood": "main c54e19c7 (verify green; performance job red on Whole library, Patterns, Domain and Analytics budgets, OPEN-GAPS 5). Open PR #67 brings the core entry under budget. Becomuna pins 7e7b82f0 (apps/web/vendor, sha256 6d042af1…), 7 commits behind main; promotion waits for green budgets and visual approval.",
       "websiteTemplates": "main 136004ab = renderer 1.16.0, manifest 6c2c37eb…, the release Becomuna serves and the database install trust names. Open PR #7 (0ebca23) is the single reference-1.17.0 release candidate (consolidates #4); exact-revision CI is blocked by GitHub Actions billing.",
@@ -20,7 +20,7 @@
     "authority": "Product owner (GitHub bryanhkelly)",
     "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
     "controls": [
-      "Migration numbering and every primary application. 0107-website-template-trusted-install is allocated and registered (not applied to primary); next is 0108",
+      "Migration numbering and every primary application. 0107-website-template-trusted-install and 0108-website-template-install-renderer-identity are allocated and registered (not applied to primary); next is 0109",
       "OpenAPI generation and the generated SDK",
       "Application shell, identity and authorization",
       "The pinned Brentwood package version",
