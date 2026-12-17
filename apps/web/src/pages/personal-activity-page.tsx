@@ -1,5 +1,6 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDate } from '../lib/format.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
+import { recordedActivityLabel } from '../lib/activity-labels.js';
 import {
   Button,
   EmptyState,
@@ -86,6 +87,7 @@ function PersonalClassHistory() {
         <Button
           type="button"
           variant="outline"
+          data-activity-action="me.activity.previous"
           disabled={history.loading || cursors.length === 1}
           onClick={() => setCursors((current) => current.slice(0, -1))}
         >
@@ -95,6 +97,7 @@ function PersonalClassHistory() {
         <Button
           type="button"
           variant="outline"
+          data-activity-action="me.activity.next"
           disabled={history.loading || !history.data?.nextCursor}
           onClick={() => {
             const next = history.data?.nextCursor;
@@ -104,6 +107,65 @@ function PersonalClassHistory() {
           }}
         >
           Next
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function RecordedSessionActivity() {
+  const { client, session, scopeKey } = useScopedSdk();
+  const recorded = useSdkQuery(
+    `${scopeKey}:personal-recorded-activity`,
+    async (signal) => {
+      if (!isPersonalContext(session)) {
+        throw new Error('Restore your own account context.');
+      }
+      return unwrap(
+        await client.GET('/api/v1/me/activity-events', {
+          signal,
+          params: { query: { limit: 25 } },
+        }),
+      );
+    },
+  );
+  return (
+    <>
+      <p>
+        Pages you opened and actions you took in your personal area during this
+        sign-in. Only you can see this. It is not an attendance or learning
+        record.
+      </p>
+      <QueryState
+        loading={recorded.loading ? 'Loading recorded activity.' : undefined}
+        error={
+          recorded.error instanceof Error ? recorded.error.message : undefined
+        }
+        onRetry={() => void recorded.refetch()}
+        isEmpty={!recorded.loading && recorded.data?.items.length === 0}
+        empty={<EmptyState title="Nothing recorded in this session yet" />}
+      >
+        <ul className="workspace-list">
+          {recorded.data?.items.map((item) => (
+            <li key={item.id}>
+              <strong>
+                {recordedActivityLabel(item.pageId, item.actionId)}
+              </strong>
+              <time dateTime={item.receivedAt}>
+                {formatDateTime(item.receivedAt)}
+              </time>
+            </li>
+          ))}
+        </ul>
+      </QueryState>
+      <div className="action-row">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={recorded.loading}
+          onClick={() => void recorded.refetch()}
+        >
+          Refresh
         </Button>
       </div>
     </>
@@ -131,6 +193,10 @@ export function PersonalActivityPage() {
           <section aria-label="Event participation">
             <h2>Events</h2>
             <PersonalEventHistory />
+          </section>
+          <section aria-label="Recorded activity this session">
+            <h2>This session</h2>
+            <RecordedSessionActivity />
           </section>
         </div>
       ) : (
