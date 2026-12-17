@@ -51,7 +51,7 @@ void test('notification email is off unless sender and origin are both set', () 
 void test('notification email text holds only the title and fixed links', () => {
   const text = notificationEmailText(
     'Grade released',
-    'Learning',
+    'Learning updates',
     'https://app.example.test',
   );
   assert.equal(
@@ -61,9 +61,22 @@ void test('notification email text holds only the title and fixed links', () => 
       '',
       'Sign in to Becomuna to see the details: https://app.example.test/notifications',
       '',
-      'You receive this email because Learning email is on in your notification preferences. Change it at https://app.example.test/me/settings/notifications',
+      'You receive this email because Learning updates email is on in your notification preferences. Change it at https://app.example.test/me/settings/notifications',
     ].join('\n'),
   );
+});
+
+void test('an email that cannot be turned off says why it was sent', () => {
+  const text = notificationEmailText(
+    'Purchase complete',
+    null,
+    'https://app.example.test',
+  );
+  assert.match(
+    text,
+    /because it is about your account, a transaction or an official record\. It cannot be turned off\./,
+  );
+  assert.doesNotMatch(text, /email is on/);
 });
 
 void test('receipts try each delivery table until one matches', async () => {

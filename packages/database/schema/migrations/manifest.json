@@ -1208,6 +1208,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0121-commerce-seller-payouts and recorded its artifact checksum",
       "skippedMessage": "skipped 0121-commerce-seller-payouts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0122-notification-channel-policy",
+      "sql": "0122-notification-channel-policy.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "113fc5948ed54cf9fe6eeb0220ec30e6070b7ad81992cbdbfe034c035beb1518",
+      "artifact": "../forward/0122-notification-channel-policy.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0122-notification-channel-policy and recorded its artifact checksum",
+      "skippedMessage": "skipped 0122-notification-channel-policy; recorded checksum matches the forward artifact"
     }
   ]
 }

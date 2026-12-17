@@ -7,6 +7,10 @@ import {
   notificationEmailPurposes,
   producedNotificationCategories,
   notificationKinds,
+  notificationChannelPolicy,
+  notificationClass,
+  notificationClasses,
+  notificationPreferenceGroups,
   notificationPriority,
   notificationTitle,
   notificationTypes,
@@ -26,6 +30,12 @@ function definitions(name: string): string[] {
     .map((entry) => readFileSync(new URL(entry, forward), 'utf8'))
     .filter((source) => source.includes(`FUNCTION becomuna_auth.${name}(`));
 }
+
+/** 0119 adds the message class function that decides email. */
+const channelPolicyMigration = new URL(
+  '0122-notification-channel-policy.sql',
+  forward,
+);
 
 /** Function bodies that insert notifications, with their literal producer keys. */
 function producers(directory: URL, file: string) {
@@ -495,4 +505,86 @@ void test('missing work asks for action; other grade events are routine', () => 
   assert.equal(notificationTitle(missing), 'Missing work');
   assert.equal(notificationPriority(missing), 'action-required');
   assert.equal(notificationPriority(released), 'routine');
+});
+
+void test('the SQL message class agrees with the SDK for every type', () => {
+  const source = readFileSync(channelPolicyMigration, 'utf8');
+  const start = source.indexOf('FUNCTION becomuna_auth.notification_class');
+  const body = source.slice(start, source.indexOf('$$;', start));
+  for (const [type, definition] of Object.entries(notificationTypes)) {
+    const at = body.indexOf(`'${definition.producerKey.value}'`);
+    assert.ok(at > 0, `${type} has no class in SQL`);
+    const rest = body.slice(at);
+    if (type === 'grade') {
+      assert.match(
+        rest,
+        /^'grade' THEN\s+CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END/,
+      );
+      continue;
+    }
+    const match = /THEN '([a-z_]+)'/.exec(rest);
+    assert.equal(match?.[1], definition.messageClass, type);
+  }
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const grade = (event: 'released' | 'missing') =>
+    ({
+      type: 'grade',
+      event,
+      evaluationId: id,
+      classId: id,
+      hasFeedback: false,
+      family: false,
+    }) as const;
+  assert.equal(notificationClass(grade('missing')), 'action_required');
+  assert.equal(notificationClass(grade('released')), 'activity');
+});
+
+void test('the channel policy follows the standard', () => {
+  for (const messageClass of notificationClasses) {
+    const policy = notificationChannelPolicy[messageClass];
+    assert.equal(policy.inApp, 'always');
+    if (messageClass === 'security' || messageClass === 'emergency') {
+      assert.equal(policy.email, 'always');
+      assert.equal(policy.quietHours, 'override');
+      assert.equal(policy.afterReadInApp, 'send');
+    }
+  }
+  assert.equal(notificationChannelPolicy.transactional.email, 'always');
+  assert.equal(notificationChannelPolicy.transactional.push, 'never');
+  assert.equal(notificationChannelPolicy.action_required.email, 'default_on');
+  assert.equal(notificationChannelPolicy.activity.email, 'opt_in');
+  assert.equal(notificationChannelPolicy.activity.afterReadInApp, 'skip');
+  // The SQL claim waits the same time before activity email.
+  const source = readFileSync(channelPolicyMigration, 'utf8');
+  assert.match(
+    source,
+    new RegExp(
+      `interval '${notificationChannelPolicy.activity.emailGraceMinutes} minutes'`,
+    ),
+  );
+});
+
+void test('preference rows cover every class and optional email has a purpose', () => {
+  const groups = notificationPreferenceGroups();
+  assert.deepEqual(
+    groups.map((group) => group.id),
+    [
+      'action_required',
+      'activity:Learning',
+      'activity:Communications',
+      'transactional',
+    ],
+  );
+  for (const group of groups) {
+    const rule = notificationChannelPolicy[group.messageClass].email;
+    assert.equal(
+      group.emailPurpose !== undefined,
+      rule === 'default_on' || rule === 'opt_in',
+      group.id,
+    );
+  }
+  const alerts = groups.find((group) => group.id === 'action_required');
+  assert.deepEqual(alerts?.categories, ['Learning', 'Schedule']);
+  const records = groups.find((group) => group.id === 'transactional');
+  assert.deepEqual(records?.categories, ['Learning', 'Schedule', 'Commercial']);
 });
