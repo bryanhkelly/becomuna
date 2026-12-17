@@ -18,7 +18,7 @@ The apply used one Neon transaction with the frozen forward SQL, the wrapper's p
 
 A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-broad-mode-beygztlj` was preserved. The project reports six hours of point-in-time history retention. This is migration and privilege evidence, not live HTTP acceptance. [Pull request #225](https://github.com/bryanhkelly/becomuna/pull/225) then merged to main as `15744d29916e1e0554ba164c02cc9d25ff984b98` and does not change this migration.
 
-**Next manifest id on main:** `0104` (`0098` and `0099` remain reserved). By owner direction WS-CALENDAR registered `0101-room-reservation-exclusion`, `0102-organization-events` and `0103-personal-calendar-changes` after `0100-commerce-provider-payments`. On December 17 `0095-calendar-event-child` and `0096-institutional-administration` were integrated to main, and the owner directed `0097-session-plan-facilitators` so assigned session staff can plan their sessions.
+**Next manifest id on main:** `0105` (`0098` and `0099` remain reserved). By owner direction WS-CALENDAR registered `0102-room-reservation-exclusion`, `0103-organization-events` and `0104-personal-calendar-changes` after `0101-account-session-administration`. On December 17 `0095-calendar-event-child` and `0096-institutional-administration` were integrated to main, and the owner directed `0097-session-plan-facilitators` so assigned session staff can plan their sessions.
 
 ### Pending allocation (not in manifest until forward SQL is integrated)
 

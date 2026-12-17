@@ -3,7 +3,7 @@
 -- Existing rows keep reading as published public recruitment events. An event
 -- starts as a draft, is published, changed with an expected revision or
 -- expected times, and cancelled. Its room is a resource reservation, so the
--- 0101 exclusion constraint applies. Event registration is not part of this
+-- 0102 exclusion constraint applies. Event registration is not part of this
 -- record; drafts never appear on a calendar read.
 
 ALTER TABLE public.interest_events

@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-WS-CALENDAR slice 1 on branch `claude/youthful-bohr-u4x5ai`, based on main `6bf4ae8`. Candidate migration `0101-room-reservation-exclusion` adds `resource_reservations_space_no_overlap`, a GiST exclusion constraint. Held or confirmed reservations of one space cannot overlap in time. Intervals are half-open, so back-to-back bookings stay allowed. Released and cancelled reservations are ignored.
+WS-CALENDAR slice 1 on branch `claude/youthful-bohr-u4x5ai`, based on main `6bf4ae8`. Candidate migration `0102-room-reservation-exclusion` adds `resource_reservations_space_no_overlap`, a GiST exclusion constraint. Held or confirmed reservations of one space cannot overlap in time. Intervals are half-open, so back-to-back bookings stay allowed. Released and cancelled reservations are ignored.
 
 The reserve and reschedule commands already checked this rule and locked the space, and they still report the conflict first. The constraint makes the rule hold for every writer. The upgrade refuses to run when active reservations already overlap, so primary data must be clean before it applies.
 
@@ -43,5 +43,5 @@ Not run: the API integration run was stopped before it finished, at the product 
 
 - [WS-CALENDAR](../../work/CALENDAR.md)
 - [Scheduling and calendar](../../../product/SCHEDULING-AND-CALENDAR.md)
-- [Room reservation exclusion migration](../../../../packages/database/schema/forward/0101-room-reservation-exclusion.sql)
+- [Room reservation exclusion migration](../../../../packages/database/schema/forward/0102-room-reservation-exclusion.sql)
 - [Development coordination](../../README.md)

@@ -254,7 +254,7 @@
       "spec": "work/SESSION-ACTIVITY-MANAGEMENT.md",
       "owner": "Claude Code cloud session (claude/dazzling-mayer-slye76), owner dispatch 2026-12-17",
       "note": "#201 request correlation active on main. #236 account session inventory/revocation and #203 personal activity persistence merged as unallocated candidates (routes unregistered, collector unmounted). Authenticated-use activity recording and sign-out-all staged in the account session candidate; web confirms and handles server-ended sessions. Migration allocation requested on #119. Brentwood session patterns and Website Templates PR #4 metadata remain unmerged.",
-      "evidence": "log/2026-12/2026-12-17-account-security-settings.md"
+      "evidence": "log/2026-12/2026-12-17-account-session-migration-0101.md"
     },
     {
       "id": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
@@ -274,7 +274,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Product owner assigned 2026-12-17 with organization events in scope. Merged to main by product owner direction: slice 1 0101-room-reservation-exclusion (database room exclusion) and slice 2 0102-organization-events (event record, write_event permission, create/revise/reschedule/publish/cancel commands and seven Organization API operations; event registration, waitlist and attendance are out of scope), and slice 4 0103-personal-calendar-changes (organizer change and cancel commands for personal appointments, two Workspaces operations, create and edit screens). Numbers 0101-0103 chain from 0100-commerce-provider-payments; 0098 and 0099 stay reserved for LiveKit and the notification feed; committed HTTP evidence, canonical CI confirmation and primary application remain pending. Pairs with Brentwood CALENDAR; tickets and payments stay with WS-COMMERCE.",
+      "note": "Product owner assigned 2026-12-17 with organization events in scope. Merged to main by product owner direction: slice 1 0102-room-reservation-exclusion (database room exclusion) and slice 2 0103-organization-events (event record, write_event permission, create/revise/reschedule/publish/cancel commands and seven Organization API operations; event registration, waitlist and attendance are out of scope), and slice 4 0104-personal-calendar-changes (organizer change and cancel commands for personal appointments, two Workspaces operations, create and edit screens). Numbers 0102-0104 chain from 0101-account-session-administration; 0098 and 0099 stay reserved for LiveKit and the notification feed; committed HTTP evidence, canonical CI confirmation and primary application remain pending. Pairs with Brentwood CALENDAR; tickets and payments stay with WS-COMMERCE.",
       "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
       "evidence": "log/2026-12/2026-12-17-personal-appointment-changes.md"
     },

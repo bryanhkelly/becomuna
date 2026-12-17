@@ -65,10 +65,7 @@ void test(
     try {
       psql(admin, ['-c', 'CREATE DATABASE ' + databaseName]);
       created = true;
-      for (const file of [
-        'schema.sql',
-        'candidates/account-session-administration.sql',
-      ]) {
+      for (const file of ['schema.sql']) {
         psql(databaseAdmin, ['-f', fileURLToPath(new URL(file, schemaRoot))]);
       }
       psql(admin, [
