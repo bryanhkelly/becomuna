@@ -2,7 +2,9 @@
 
 Coordination reset, product-owner directed. Base: main `167234f56b74c55df4fc06cfe535ebbcbbd26fbc`.
 
-## Template installation
+## Meaningful changes
+
+### Template installation
 
 Findings at the base revision:
 
@@ -29,18 +31,16 @@ Changes:
 
 Not recovered: #174's v1 candidate portfolio fixtures (fabricated source revision `c0ffee…`) and its `/platform` route. Both are superseded by the pinned v2 path. The branch `cursor/launch-studio-m2-m3-completion-a00f` may be archived and deleted after this merges.
 
-Verification, local PostgreSQL 16.15 disposable databases, `BECOMUNA_DISPOSABLE=1`:
+## Verification
+
+Template installation, local PostgreSQL 16.15 disposable databases, `BECOMUNA_DISPOSABLE=1`:
 
 - the new integration file passed 3 of 3;
 - `npm run db:migration-equivalence`: fresh, upgrade and compiled catalogs match;
 - `db:verify` passed; `schema.sql` was regenerated;
 - docs:check, docs:test, lint, format, typecheck, architecture, Brentwood gates, foundation, status:repo (next candidate `0108`), build, `npm test` (320 + 187 + 66) and smoke all passed.
 
-The CI jobs `verify` and `browser-regression` are recorded on the pull request. 0107 is **not** applied to primary; that needs separate owner authorization.
-
-Limitation: authoring from a brief (`revisions/from-brief`) still compiles only v1 candidate contracts. v2 sites are authored through the generic revision route.
-
-## Primary catalog and privilege readback
+### Primary catalog and privilege readback
 
 Read-only, on `becomuna_v1` (PostgreSQL 18.7, Neon branch `br-quiet-surf-bedh51zp`). It was compared with a disposable database migrated by the canonical runner from main `167234f5` through `0106`.
 
@@ -49,4 +49,14 @@ Read-only, on `becomuna_v1` (PostgreSQL 18.7, Neon branch `br-quiet-surf-bedh51z
 - **Deployment-provisioned difference:** `becomuna_api_runtime` has USAGE on `becomuna_auth`.
 - **Owner finding:** `becomuna_api_runtime` is `INHERIT` on primary but `NOINHERIT` in every tested environment. It was not changed.
 
-Details are in [PRIMARY-MIGRATION-SEQUENCE](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md).
+## Remaining work
+
+- The CI jobs `verify` and `browser-regression` are recorded on the pull request.
+- 0107 is **not** applied to primary; that needs separate owner authorization.
+- Limitation: authoring from a brief (`revisions/from-brief`) still compiles only v1 candidate contracts. v2 sites are authored through the generic revision route.
+- Owner decision: `ALTER ROLE becomuna_api_runtime NOINHERIT` on primary.
+
+## References
+
+- [PRIMARY-MIGRATION-SEQUENCE](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
+- [Development coordination](../../README.md)
