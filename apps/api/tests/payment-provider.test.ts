@@ -584,3 +584,51 @@ void test('dispute webhooks carry dispute references only', () => {
   assert.equal(read('payment_intent.succeeded', 'du_example'), undefined);
   assert.equal(read('refund.created', 'pi_example'), undefined);
 });
+
+void test('succeeded payment listing pages and keeps only Becomuna payments', async () => {
+  const pages = [
+    {
+      has_more: true,
+      data: [
+        {
+          id: 'pi_a',
+          status: 'succeeded',
+          metadata: { becomuna_order_id: orderId },
+        },
+        {
+          id: 'pi_b',
+          status: 'requires_payment_method',
+          metadata: { becomuna_order_id: orderId },
+        },
+        { id: 'pi_c', status: 'succeeded', metadata: {} },
+      ],
+    },
+    {
+      has_more: false,
+      data: [
+        {
+          id: 'pi_d',
+          status: 'succeeded',
+          metadata: { becomuna_order_id: refundId },
+        },
+      ],
+    },
+  ];
+  const urls: string[] = [];
+  const provider = createStripeProvider(config, (url) => {
+    urls.push(href(url));
+    return Promise.resolve(Response.json(pages.shift()));
+  });
+  assert.deepEqual(await provider.listSucceededPayments(1800000000, 50), [
+    { reference: 'pi_a', orderId },
+    { reference: 'pi_d', orderId: refundId },
+  ]);
+  assert.match(
+    urls[0] ?? '',
+    /payment_intents\?limit=100&created%5Bgte%5D=1800000000$/,
+  );
+  assert.match(urls[1] ?? '', /starting_after=pi_c$/);
+  await assert.rejects(provider.listSucceededPayments(-1, 10), {
+    code: 'invalid',
+  });
+});

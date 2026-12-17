@@ -1118,6 +1118,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0112-commerce-payment-disputes and recorded its artifact checksum",
       "skippedMessage": "skipped 0112-commerce-payment-disputes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0113-commerce-payment-reconciliation",
+      "sql": "0113-commerce-payment-reconciliation.sql",
+      "modelSha256": "f79e78e2ab7f1b67ef7024efca06bdc768ff30a1ecdaa8e09373865da865c765",
+      "schemaSha256": "f951cc1dc01fe440b64788798f18bc3442fe72728f6c1dda2e7b12d576f0277e",
+      "artifact": "../forward/0113-commerce-payment-reconciliation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0113-commerce-payment-reconciliation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0113-commerce-payment-reconciliation; recorded checksum matches the forward artifact"
     }
   ]
 }

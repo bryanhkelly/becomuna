@@ -92,6 +92,21 @@ const disputeSchema = z.object({
     .optional(),
 });
 
+const paymentListSchema = z.object({
+  has_more: z.boolean(),
+  data: z.array(
+    z.object({
+      id,
+      status: z.string(),
+      metadata: z
+        .object({ becomuna_order_id: z.string().optional() })
+        .passthrough()
+        .nullable()
+        .optional(),
+    }),
+  ),
+});
+
 function httpsUrl(value: string): URL {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password) {
@@ -402,6 +417,45 @@ export function createStripeProvider(
             ? new Date(dueBy * 1000).toISOString()
             : null,
       };
+    },
+    async listSucceededPayments(sinceSeconds, limit) {
+      if (
+        !Number.isSafeInteger(sinceSeconds) ||
+        sinceSeconds < 0 ||
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > 1000
+      )
+        throw new PaymentProviderError('invalid');
+      const found: { reference: string; orderId: string }[] = [];
+      let after: string | undefined;
+      for (let page = 0; page < 10 && found.length < limit; page += 1) {
+        const query = new URLSearchParams({
+          limit: '100',
+          'created[gte]': String(sinceSeconds),
+          ...(after ? { starting_after: after } : {}),
+        });
+        const result = paymentListSchema.safeParse(
+          await call('payment_intents?' + query.toString()),
+        );
+        if (!result.success) throw new PaymentProviderError('unconfirmed');
+        for (const intent of result.data.data) {
+          const orderId = intent.metadata?.becomuna_order_id;
+          if (
+            intent.status === 'succeeded' &&
+            /^pi_[A-Za-z0-9_]+$/.test(intent.id) &&
+            typeof orderId === 'string' &&
+            uuidPattern.test(orderId)
+          )
+            found.push({
+              reference: intent.id,
+              orderId: orderId.toLowerCase(),
+            });
+        }
+        after = result.data.data.at(-1)?.id;
+        if (!result.data.has_more || !after) break;
+      }
+      return found.slice(0, limit);
     },
   };
 }
