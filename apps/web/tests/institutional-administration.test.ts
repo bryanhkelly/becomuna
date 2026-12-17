@@ -81,6 +81,15 @@ void test('institutional administration uses the canonical supported operations'
 
 void test('personal choices are not institutional policy', () => {
   assert.match(accountSettings, /do not change institutional policy/);
+  assert.match(accountSettings, /AccountSettingsDirectory/);
+  assert.match(accountSettings, /AccountPageNavigation/);
+  assert.match(accountSettings, /AccountIdentityCard/);
+  assert.match(accountSettings, /AccountAppearancePreview/);
+  assert.match(settings, /InstitutionalSettingsPage/);
+  assert.match(
+    settings,
+    /\/api\/v1\/organizations\/\{organizationId\}\/settings/,
+  );
   assert.doesNotMatch(
     settings + siteSettings,
     /\/api\/v1\/me\/channel-choices/,
@@ -133,6 +142,13 @@ void test('reviewed administration and registration contracts have explicit fiel
           visible: 'name legalName status',
           internal: 'id entityRefId',
         },
+      },
+      getOrganizationSettings: {
+        output: { visible: 'email timezone' },
+      },
+      updateOrganizationSettings: {
+        input: { visible: 'email timezone', internal: 'id' },
+        output: { visible: 'email timezone' },
       },
       listSites: {
         output: {

@@ -402,6 +402,13 @@ try {
     await page
       .getByRole('heading', { name: 'Settings', exact: true })
       .waitFor();
+    await page
+      .locator('#main-content')
+      .getByRole('link', { name: 'Notifications', exact: true })
+      .click();
+    await page
+      .getByRole('heading', { name: 'Notifications', exact: true })
+      .waitFor();
     const preferences = page.getByRole('region', {
       name: 'Set channel preference',
       exact: true,
@@ -425,12 +432,19 @@ try {
     await page.reload();
     await assertWorkspace(page);
     await page
-      .getByRole('heading', { name: 'Settings', exact: true })
+      .getByRole('heading', { name: 'Notifications', exact: true })
       .waitFor();
     await page
       .getByRole('row')
       .filter({ hasText: 'instruction' })
       .filter({ hasText: 'opted_out' })
+      .waitFor();
+    await page
+      .locator('#main-content')
+      .getByRole('link', { name: 'Appearance', exact: true })
+      .click();
+    await page
+      .getByRole('heading', { name: 'Appearance', exact: true })
       .waitFor();
     const appearance = page.getByRole('region', {
       name: 'Appearance',
@@ -446,6 +460,9 @@ try {
       .waitFor();
     await page.reload();
     await assertWorkspace(page);
+    await page
+      .getByRole('heading', { name: 'Appearance', exact: true })
+      .waitFor();
     await page
       .locator('html[data-theme="dark"][data-density="compact"]')
       .waitFor();
