@@ -33,8 +33,19 @@ function noStore(
   done();
 }
 
-/** Candidate only: register in the identity host and generate the SDK after
- * the coordinated account-session administration migration is accepted. */
+const idleStateSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['lastRecordedActivityAt', 'idleTimeoutMinutes', 'idleExpiresAt'],
+  properties: {
+    lastRecordedActivityAt: { type: 'string' },
+    idleTimeoutMinutes: { type: ['integer', 'null'], minimum: 1 },
+    idleExpiresAt: { type: ['string', 'null'] },
+  },
+} as const;
+
+/** Registered on the session-management branch ahead of migration
+ * allocation: the routes need the account-session administration SQL. */
 export function registerSessionAdministrationRoutes(
   app: FastifyInstance,
   database: Database,
@@ -83,6 +94,56 @@ export function registerSessionAdministrationRoutes(
         bearerCredential(request.headers.authorization),
         request.query as { limit?: number; cursor?: string },
       ),
+  );
+  app.get(
+    '/api/v1/auth/sessions/current/idle',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'getCurrentSessionIdleState',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: idleStateSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.idleState(bearerCredential(request.headers.authorization), false),
+  );
+  app.post(
+    '/api/v1/auth/sessions/current/activity',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'recordCurrentSessionActivity',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: idleStateSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.idleState(bearerCredential(request.headers.authorization), true),
+  );
+  app.delete(
+    '/api/v1/auth/sessions/others',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'revokeAllOtherAccountSessions',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['revokedCount'],
+            properties: { revokedCount: { type: 'integer', minimum: 0 } },
+          },
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.revokeAllOther(bearerCredential(request.headers.authorization)),
   );
   app.delete<{ Params: { sessionId: string } }>(
     '/api/v1/auth/sessions/:sessionId',
