@@ -179,6 +179,13 @@ export function createStripeProvider(
       success.searchParams.set('order', input.orderId);
       const cancel = new URL(cancelUrl);
       cancel.searchParams.set('order', input.orderId);
+      if (input.invoiceId !== undefined) {
+        if (!uuidPattern.test(input.invoiceId)) {
+          throw new PaymentProviderError('invalid');
+        }
+        success.searchParams.set('invoice', input.invoiceId);
+        cancel.searchParams.set('invoice', input.invoiceId);
+      }
       const form = new URLSearchParams({
         mode: 'payment',
         success_url: success.href,

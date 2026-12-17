@@ -300,3 +300,23 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.provider_purchase_terms(uuid) TO becomun
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_provider_payment(text,text,text,text,uuid,text,numeric,text,uuid,uuid,uuid) TO becomuna_payment_worker;
 GRANT EXECUTE ON FUNCTION becomuna_auth.fulfill_settled_personal_purchase(uuid,uuid,uuid,uuid) TO becomuna_payment_worker;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_unfulfilled_settled_purchases(integer) TO becomuna_payment_worker;
+
+-- Current purchasable prices for a deployment the actor can see. Mirrors the
+-- availability rules of submit_personal_purchase; a listed price is not a
+-- promise that purchase, eligibility or enrollment will succeed.
+CREATE FUNCTION becomuna_auth.deployment_purchase_prices(p_deployment uuid)
+RETURNS TABLE(price_id uuid,amount numeric,currency text,valid_to timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT pr.id,pr.amount,pr.currency,pr.valid_to
+ FROM deployments d
+ JOIN offering_versions ov ON ov.id=d.offering_version_id
+ JOIN offerings o ON o.id=ov.offering_id
+ JOIN programs pg ON pg.id=o.program_id
+ JOIN prices pr ON pr.offering_version_id=ov.id
+ WHERE d.id=p_deployment AND becomuna_auth.can_see_deployment(d.id)
+   AND d.state='active' AND ov.state='published' AND o.status='available' AND pg.status='active'
+   AND pr.valid_from<=now() AND (pr.valid_to IS NULL OR pr.valid_to>now())
+ ORDER BY pr.amount,pr.id
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.deployment_purchase_prices(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.deployment_purchase_prices(uuid) TO becomuna_app;

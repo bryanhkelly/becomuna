@@ -847,3 +847,18 @@ export function recordClassCompletion(
     ],
   );
 }
+
+export interface DeploymentPriceRow extends QueryResultRow {
+  price_id: string;
+  amount: string;
+  currency: string;
+  valid_to: Date | null;
+}
+
+export function deploymentPurchasePrices(sql: Sql, deploymentId: string) {
+  return sql.query<DeploymentPriceRow>(
+    `SELECT price_id, amount::text, currency, valid_to
+     FROM becomuna_auth.deployment_purchase_prices($1)`,
+    [deploymentId],
+  );
+}

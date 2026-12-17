@@ -1067,6 +1067,22 @@ export function createCommerceService(
         },
       );
     },
+    deploymentPurchasePrices(credential: string, deploymentId: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.deploymentPurchasePrices(
+          sql,
+          deploymentId,
+        );
+        return {
+          items: result.rows.map((row) => ({
+            priceId: row.price_id,
+            amount: money(row.amount),
+            currency: row.currency,
+            validTo: instant(row.valid_to),
+          })),
+        };
+      });
+    },
     /** Issue the buyer's invoice if needed and open a hosted checkout for
      * exactly its total. Payment is recorded only from a verified provider
      * event; this response is not payment or enrollment success. */
@@ -1110,6 +1126,7 @@ export function createCommerceService(
           amountMinor: minorUnits(issued.total, 2),
           currency: issued.currency.toLowerCase(),
           description: 'Becomuna purchase',
+          invoiceId: issued.invoiceId,
           idempotencyKey: `checkout/${orderId}/${issued.invoiceId}`,
         });
         return {

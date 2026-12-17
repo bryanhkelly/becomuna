@@ -455,6 +455,56 @@ export function registerCommerceRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/deployments/:deploymentId/prices',
+    {
+      schema: {
+        operationId: 'listDeploymentPurchasePrices',
+        tags: ['Commerce'],
+        summary: 'List current purchase prices for a visible deployment',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['deploymentId'],
+          properties: { deploymentId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['priceId', 'amount', 'currency', 'validTo'],
+                  properties: {
+                    priceId: uuidSchema,
+                    amount: decimalText,
+                    currency: { type: 'string' },
+                    validTo: nullableInstant,
+                  },
+                },
+              },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { deploymentId } = request.params as { deploymentId: string };
+      return service.deploymentPurchasePrices(
+        bearerCredential(request.headers.authorization),
+        deploymentId,
+      );
+    },
+  );
+
   app.post(
     '/api/v1/purchases/:orderId/checkout',
     {

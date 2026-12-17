@@ -375,3 +375,18 @@ export const AccountSettingsPage = lazy(() =>
     default: module.AccountSettingsPage,
   })),
 );
+export const PurchaseReturnPage = lazy(() =>
+  import('./pages/purchase-return-page.js').then((module) => ({
+    default: module.PurchaseReturnPage,
+  })),
+);
+export const MyPurchasesPage = lazy(() =>
+  import('./pages/my-purchases-page.js').then((module) => ({
+    default: module.MyPurchasesPage,
+  })),
+);
+export const MyPurchaseReceiptPage = lazy(() =>
+  import('./pages/my-purchases-page.js').then((module) => ({
+    default: module.MyPurchaseReceiptPage,
+  })),
+);

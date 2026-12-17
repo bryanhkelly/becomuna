@@ -12,6 +12,7 @@ import {
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
 import { AdmissionApplicationPanel } from '../components/admission-application-panel.js';
+import { PurchasePanel } from '../components/purchase-panel.js';
 import { loadDeployment } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -65,6 +66,10 @@ export function DiscoveryDetailPage() {
               consent, capacity, entitlement, and enrollment are checked
               independently by the API.
             </Notice>
+            <PurchasePanel
+              deploymentId={detail.data.id}
+              available={detail.data.state === 'active'}
+            />
             {detail.data.creditEligible ? (
               <AdmissionApplicationPanel
                 deploymentId={detail.data.id}

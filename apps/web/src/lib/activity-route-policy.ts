@@ -57,6 +57,18 @@ export const activityRoutePolicies = {
     policy: 'personal',
     pageId: 'me.activity',
   },
+  '/me/purchases': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/me/purchases/:invoiceId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/purchases/:outcome': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/me/events': {
     policy: 'personal',
     pageId: 'me.events',
