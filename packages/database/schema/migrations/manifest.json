@@ -960,34 +960,44 @@
       "skippedMessage": "skipped 0096-institutional-administration; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0097-room-reservation-exclusion",
-      "sql": "0097-room-reservation-exclusion.sql",
+      "version": "0097-session-plan-facilitators",
+      "sql": "0097-session-plan-facilitators.sql",
+      "modelSha256": "210c6f8ade4d72f99906f399d4f126e996273e9981b2c0827c277e0a39df7a10",
+      "schemaSha256": "057c05e35fb0694e2b56c21d2b0165dbefd18e7d02611e4a9d5b2b972e879798",
+      "artifact": "../forward/0097-session-plan-facilitators.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0097-session-plan-facilitators and recorded its artifact checksum",
+      "skippedMessage": "skipped 0097-session-plan-facilitators; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0098-room-reservation-exclusion",
+      "sql": "0098-room-reservation-exclusion.sql",
       "modelSha256": "2325ccff93b320f4ec360e59b583b9c12b3daa2e9e0b5471f926e09dd3ce573a",
       "schemaSha256": "b670e339edc2862a2b2595c047b3ca85c774c115b8f9756b89ecbbf27d1e832b",
-      "artifact": "../forward/0097-room-reservation-exclusion.sql",
+      "artifact": "../forward/0098-room-reservation-exclusion.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0097-room-reservation-exclusion and recorded its artifact checksum",
-      "skippedMessage": "skipped 0097-room-reservation-exclusion; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0098-room-reservation-exclusion and recorded its artifact checksum",
+      "skippedMessage": "skipped 0098-room-reservation-exclusion; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0098-organization-events",
-      "sql": "0098-organization-events.sql",
+      "version": "0099-organization-events",
+      "sql": "0099-organization-events.sql",
       "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
-      "schemaSha256": "387fc99dbbb166bd77ceedd225cb3d0507bc14941933e2470fa3843055dfa374",
-      "artifact": "../forward/0098-organization-events.sql",
+      "schemaSha256": "09d27521a15962c2e6ea3b3b0942d07d6f49cb2d766330b9935ef9a3c9550902",
+      "artifact": "../forward/0099-organization-events.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0098-organization-events and recorded its artifact checksum",
-      "skippedMessage": "skipped 0098-organization-events; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0099-organization-events and recorded its artifact checksum",
+      "skippedMessage": "skipped 0099-organization-events; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0099-personal-calendar-changes",
-      "sql": "0099-personal-calendar-changes.sql",
+      "version": "0100-personal-calendar-changes",
+      "sql": "0100-personal-calendar-changes.sql",
       "modelSha256": "e76052ad75704c23cfbef396a661d3e10aed46e9cb8c728b2ed91380817732b2",
       "schemaSha256": "2989296f11c7802826b2fa7e02154d78ae1ed4e143f62d9efcbece1ff4d98d7d",
-      "artifact": "../forward/0099-personal-calendar-changes.sql",
+      "artifact": "../forward/0100-personal-calendar-changes.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0099-personal-calendar-changes and recorded its artifact checksum",
-      "skippedMessage": "skipped 0099-personal-calendar-changes; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0100-personal-calendar-changes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0100-personal-calendar-changes; recorded checksum matches the forward artifact"
     }
   ]
 }

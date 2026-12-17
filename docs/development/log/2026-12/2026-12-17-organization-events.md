@@ -2,7 +2,7 @@
 
 ## Meaningful changes
 
-WS-CALENDAR slice 2 on branch `claude/youthful-bohr-u4x5ai`, after slice 1 (`ba81a6a`). Candidate migration `0098-organization-events` follows candidate 0097. Both numbers still need WS-00 allocation.
+WS-CALENDAR slice 2 on branch `claude/youthful-bohr-u4x5ai`, after slice 1 (`ba81a6a`). Candidate migration `0099-organization-events` follows candidate 0097. Both numbers still need WS-00 allocation.
 
 **Record.** Organization events extend the existing `interest_events` record and its `calendar_events` occurrence. There is no new events table. The record gains:
 
@@ -59,6 +59,6 @@ Not done: no committed scenario or integration test, no authorization or denial 
 
 - [WS-CALENDAR](../../work/CALENDAR.md)
 - [Room reservation exclusion](2026-12-17-room-reservation-exclusion.md)
-- [Organization events migration](../../../../packages/database/schema/forward/0098-organization-events.sql)
+- [Organization events migration](../../../../packages/database/schema/forward/0099-organization-events.sql)
 - [Capability registry](../../../capabilities/registry.csv) (CAP-017)
 - [Development coordination](../../README.md)
