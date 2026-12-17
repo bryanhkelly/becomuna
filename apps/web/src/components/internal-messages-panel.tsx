@@ -16,6 +16,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { MessageThreadPanel } from './message-thread-panel.js';
 import { formText, OperationForm } from './operation-form.js';
+import { formatDateTime } from '../lib/format.js';
 
 type Thread =
   paths['/api/v1/me/communication-threads']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -33,7 +34,7 @@ function errorMessage(error: unknown): string | undefined {
 }
 
 function dateTime(value: string | null) {
-  return value ? new Date(value).toLocaleString() : 'No messages yet';
+  return value ? formatDateTime(value) : 'No messages yet';
 }
 
 function PrivateComposer({

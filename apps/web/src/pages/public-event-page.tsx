@@ -19,6 +19,8 @@ import { formatDateTime } from '../lib/format.js';
 import { eventPurposeLabel } from '../lib/organization-events.js';
 import { normalizePublicHostname } from '../lib/public-website.js';
 import { useSdkQuery } from '../lib/query.js';
+import { applicationUrl } from '../lib/share.js';
+import { ShareLinkActions } from '../components/share-actions.js';
 
 /** Public view of one published organization event on a partner website. */
 export function PublicEventPage() {
@@ -116,6 +118,15 @@ export function PublicEventPage() {
                   >
                     Add to calendar
                   </Button>
+                  {normalized && eventId ? (
+                    <ShareLinkActions
+                      url={applicationUrl(
+                        `/public/websites/${encodeURIComponent(normalized)}/events/${eventId}`,
+                      )}
+                      title={event.title}
+                      copyLabel="Copy event link"
+                    />
+                  ) : null}
                 </div>
               ) : null}
             </section>

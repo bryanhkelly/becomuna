@@ -33,6 +33,9 @@ import { apiHeaders, requestId, unwrap, unwrapOptional } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSession } from '../lib/session.js';
 import { useSdkQuery } from '../lib/query';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { requestErrorMessage } from '../lib/api-error.js';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
@@ -111,6 +114,16 @@ export function ClassDetailPage() {
       schedule: unwrap(schedule),
     };
   });
+  useRecordRecentDestination(
+    useRecentDestinationScope(),
+    query.data?.registration.title
+      ? {
+          path: `/classes/${classId}`,
+          label: query.data.registration.title,
+          kind: 'class',
+        }
+      : null,
+  );
 
   if (!configured) {
     return (
@@ -127,7 +140,9 @@ export function ClassDetailPage() {
     <div className="page-pad">
       <QueryState
         loading={query.loading ? 'Loading the class...' : undefined}
-        error={query.error instanceof Error ? query.error.message : undefined}
+        error={
+          query.error == null ? undefined : requestErrorMessage(query.error)
+        }
         onRetry={() => void query.refetch()}
       >
         <RecordLayout

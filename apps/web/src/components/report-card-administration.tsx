@@ -16,6 +16,7 @@ import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { formatDateTime } from '../lib/format.js';
 
 type Period =
   paths['/api/v1/grading-periods']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -318,17 +319,13 @@ function ClassGradingPolicies({
             id: 'start',
             title: 'Effective from',
             render: (row) =>
-              row.validFrom
-                ? new Date(row.validFrom).toLocaleString()
-                : 'Unspecified',
+              row.validFrom ? formatDateTime(row.validFrom) : 'Unspecified',
           },
           {
             id: 'end',
             title: 'Effective until',
             render: (row) =>
-              row.validTo
-                ? new Date(row.validTo).toLocaleString()
-                : 'Open-ended',
+              row.validTo ? formatDateTime(row.validTo) : 'Open-ended',
           },
         ]}
         loading={policies.loading ? 'Loading grading policies.' : false}

@@ -17,6 +17,8 @@ import {
   workspaceKindLabel,
   workspaceRecordAction,
 } from '../lib/workspace-actions.js';
+import { requestErrorMessage } from '../lib/api-error.js';
+import { RecentDestinationsPanel } from '../components/recent-destinations-panel.js';
 import { useSdkQuery } from '../lib/query.js';
 
 export function DashboardPage() {
@@ -105,7 +107,9 @@ export function DashboardPage() {
       <QueryState
         loading={workspace.loading ? 'Loading your workspace.' : undefined}
         error={
-          workspace.error instanceof Error ? workspace.error.message : undefined
+          workspace.error == null
+            ? undefined
+            : requestErrorMessage(workspace.error)
         }
         onRetry={() => void workspace.refetch()}
         isEmpty={!workspace.loading && sections.length === 0}
@@ -166,9 +170,16 @@ export function DashboardPage() {
                   <EmptyState
                     title="No current classes"
                     description="Classes appear here once your enrollment is confirmed."
+                    kind="first-use"
+                    actions={
+                      <Button asChild variant="outline" size="sm">
+                        <Link to="/discover">Find a class</Link>
+                      </Button>
+                    }
                   />
                 )}
               </DashboardPanel>
+              <RecentDestinationsPanel />
               {otherWork.length ? (
                 <DashboardPanel
                   title="Your work"

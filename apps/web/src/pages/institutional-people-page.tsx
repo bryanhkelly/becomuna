@@ -4,6 +4,7 @@ import {
   DirectoryTable,
   EmptyState,
   Field,
+  Inline,
   Input,
   PageFrame,
   PageHeader,
@@ -30,7 +31,15 @@ import {
   scopeField,
   useScopeRecords,
 } from '../components/record-selectors.js';
+import {
+  CopyTextButton,
+  NativeShareButton,
+} from '../components/share-actions.js';
 import { unwrap } from '../lib/api.js';
+import { formatDateTime } from '../lib/format.js';
+import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -134,6 +143,15 @@ export function InstitutionalPeoplePage() {
     workspace.organizationId === organizationId &&
     !workspace.siteScoped &&
     workspace.capabilities.includes('manage_organization');
+  useRecordRecentDestination(useRecentDestinationScope(), {
+    path: `/organizations/${organizationId}/people`,
+    label: 'People and access',
+    kind: 'administration',
+  });
+  const organizationName =
+    workspace?.organizationId === organizationId
+      ? workspace.organizationName || 'our organization'
+      : 'our organization';
   const draftIds = useRef<{
     assignmentId: string;
     personId: string;
@@ -461,15 +479,15 @@ export function InstitutionalPeoplePage() {
                 title: 'Dates',
                 render: (row) => (
                   <>
-                    Created {new Date(row.createdAt).toLocaleString()} ·{' '}
+                    Created {formatDateTime(row.createdAt)} ·{' '}
                     {row.withdrawnAt
                       ? 'Withdrawn'
                       : row.acceptedAt
                         ? 'Accepted'
                         : 'Expires'}{' '}
-                    {new Date(
+                    {formatDateTime(
                       row.withdrawnAt ?? row.acceptedAt ?? row.expiresAt,
-                    ).toLocaleString()}
+                    )}
                   </>
                 ),
               },
@@ -512,183 +530,221 @@ export function InstitutionalPeoplePage() {
               ? { error: invitations.error.message }
               : {})}
             onRetry={() => void invitations.refetch()}
-            empty={<EmptyState title="No staff invitations" kind="records" />}
+            empty={
+              <EmptyState
+                title="No staff invitations yet"
+                description="Invite your first team member to help operate your learning site."
+                kind="first-use"
+                actions={
+                  <Button asChild variant="default">
+                    <a href="#invite-staff">Invite staff member</a>
+                  </Button>
+                }
+              />
+            }
           />
         </Panel>
       ) : null}
       {canManage ? (
         <div className="operations-grid">
-          <div id="invite-staff">
-            <Panel title="Invite staff">
-              <OperationForm
-                fields={[
-                  { name: 'givenName', label: 'Given name', required: true },
-                  { name: 'familyName', label: 'Family name', required: true },
-                  { name: 'email', label: 'Email', required: true },
-                  {
-                    name: 'roleCode',
-                    label: 'Role',
-                    type: 'select',
-                    options: roleOptions.filter(
-                      (option) =>
-                        option.value !== 'organization_administrator' &&
-                        !option.value.startsWith('credential_'),
-                    ),
-                    required: true,
-                  },
-                  {
-                    name: 'scopeKind',
-                    label: 'Applies to',
-                    type: 'select',
-                    options: scopeOptions,
-                    initialValue: 'organization',
-                    required: true,
-                  },
-                  scopeField(
-                    {
-                      name: 'scopeId',
-                      label: 'Assigned organization, site or class',
-                      initialValue: organizationId,
-                      required: true,
-                    },
-                    organizationId,
-                    'scopeKind',
+          <Panel id="invite-staff" title="Invite staff">
+            <OperationForm
+              fields={[
+                { name: 'givenName', label: 'Given name', required: true },
+                { name: 'familyName', label: 'Family name', required: true },
+                { name: 'email', label: 'Email', required: true },
+                {
+                  name: 'roleCode',
+                  label: 'Role',
+                  type: 'select',
+                  options: roleOptions.filter(
+                    (option) =>
+                      option.value !== 'organization_administrator' &&
+                      !option.value.startsWith('credential_'),
                   ),
-                ]}
-                draftKey={scopeKey + ':invite:' + organizationId}
-                submitLabel="Create invitation"
-                refresh={[roles.refetch, invitations.refetch]}
-                onSubmit={async (values) => {
-                  if (draftIds.current?.assignmentId !== values.idempotencyKey)
-                    draftIds.current = {
-                      assignmentId: values.idempotencyKey,
-                      personId: crypto.randomUUID(),
-                      accountId: crypto.randomUUID(),
-                      grantId: crypto.randomUUID(),
-                      contactId: crypto.randomUUID(),
-                    };
-                  const response = await client.POST(
-                    '/api/v1/organizations/{organizationId}/invitations',
-                    {
-                      headers,
-                      params: { path: { organizationId } },
-                      body: {
-                        ...draftIds.current,
-                        givenName: formText(values['givenName']),
-                        familyName: formText(values['familyName']),
-                        email: formText(values['email']),
-                        roleCode: formText(values['roleCode']) as
-                          | 'teacher'
-                          | 'registrar'
-                          | 'room_facilitator'
-                          | 'site_leader'
-                          | 'learner'
-                          | 'guardian'
-                          | 'partner_administrator',
-                        scopeKind: formText(values['scopeKind']) as
-                          | 'organization'
-                          | 'operation'
-                          | 'site'
-                          | 'network'
-                          | 'class',
-                        scopeId: formText(values['scopeId']),
-                      },
-                    },
-                  );
-                  return unwrap(response);
-                }}
-                renderResult={(result) => (
-                  <p>
-                    Share this private code with {result.email} only. It expires{' '}
-                    {new Date(result.invitationExpiresAt).toLocaleString()}.{' '}
-                    <code>{result.invitationCode}</code>
-                  </p>
-                )}
-              />
-            </Panel>
-          </div>
-          <div id="assign-role">
-            <Panel title="Assign role">
-              <OperationForm
-                fields={[
-                  personField(
-                    {
-                      name: 'personId',
-                      label: 'Person',
-                      required: true,
-                      initialValue: assignTarget?.personId ?? '',
-                    },
-                    organizationId,
-                    assignTarget ? { initialLabel: assignTarget.name } : {},
-                  ),
+                  required: true,
+                },
+                {
+                  name: 'scopeKind',
+                  label: 'Applies to',
+                  type: 'select',
+                  options: scopeOptions,
+                  initialValue: 'organization',
+                  required: true,
+                },
+                scopeField(
                   {
-                    name: 'roleCode',
-                    label: 'Role',
-                    type: 'select',
-                    options: roleOptions,
+                    name: 'scopeId',
+                    label: 'Assigned organization, site or class',
+                    initialValue: organizationId,
                     required: true,
                   },
+                  organizationId,
+                  'scopeKind',
+                ),
+              ]}
+              draftKey={scopeKey + ':invite:' + organizationId}
+              submitLabel="Create invitation"
+              refresh={[roles.refetch, invitations.refetch]}
+              onSubmit={async (values) => {
+                if (draftIds.current?.assignmentId !== values.idempotencyKey)
+                  draftIds.current = {
+                    assignmentId: values.idempotencyKey,
+                    personId: crypto.randomUUID(),
+                    accountId: crypto.randomUUID(),
+                    grantId: crypto.randomUUID(),
+                    contactId: crypto.randomUUID(),
+                  };
+                const response = await client.POST(
+                  '/api/v1/organizations/{organizationId}/invitations',
                   {
-                    name: 'scopeKind',
-                    label: 'Applies to',
-                    type: 'select',
-                    options: scopeOptions,
-                    initialValue: 'organization',
+                    headers,
+                    params: { path: { organizationId } },
+                    body: {
+                      ...draftIds.current,
+                      givenName: formText(values['givenName']),
+                      familyName: formText(values['familyName']),
+                      email: formText(values['email']),
+                      roleCode: formText(values['roleCode']) as
+                        | 'teacher'
+                        | 'registrar'
+                        | 'room_facilitator'
+                        | 'site_leader'
+                        | 'learner'
+                        | 'guardian'
+                        | 'partner_administrator',
+                      scopeKind: formText(values['scopeKind']) as
+                        | 'organization'
+                        | 'operation'
+                        | 'site'
+                        | 'network'
+                        | 'class',
+                      scopeId: formText(values['scopeId']),
+                    },
+                  },
+                );
+                return unwrap(response);
+              }}
+              renderResult={(result) => {
+                const expires = formatDateTime(result.invitationExpiresAt);
+                const message = staffInvitationMessage({
+                  organizationName,
+                  role: result.roleCode.replaceAll('_', ' '),
+                  email: result.email,
+                  code: result.invitationCode,
+                  expiresAt: expires,
+                  signInUrl: applicationUrl('/'),
+                });
+                return (
+                  <>
+                    <p>
+                      Share this private code with {result.email} only. It
+                      expires {expires}. <code>{result.invitationCode}</code>
+                    </p>
+                    <Inline gap="compact">
+                      <CopyTextButton
+                        text={result.invitationCode}
+                        label="Copy invitation code"
+                        manualLabel="Invitation code to copy manually"
+                      />
+                      <CopyTextButton
+                        text={message}
+                        label="Copy invitation message"
+                        manualLabel="Invitation message to copy manually"
+                      />
+                      <NativeShareButton
+                        label="Share invitation…"
+                        content={{
+                          title: `Invitation to ${organizationName}`,
+                          text: message,
+                        }}
+                      />
+                    </Inline>
+                  </>
+                );
+              }}
+            />
+          </Panel>
+          <Panel id="assign-role" title="Assign role">
+            <OperationForm
+              fields={[
+                personField(
+                  {
+                    name: 'personId',
+                    label: 'Person',
+                    required: true,
+                    initialValue: assignTarget?.personId ?? '',
+                  },
+                  organizationId,
+                  assignTarget ? { initialLabel: assignTarget.name } : {},
+                ),
+                {
+                  name: 'roleCode',
+                  label: 'Role',
+                  type: 'select',
+                  options: roleOptions,
+                  required: true,
+                },
+                {
+                  name: 'scopeKind',
+                  label: 'Applies to',
+                  type: 'select',
+                  options: scopeOptions,
+                  initialValue: 'organization',
+                  required: true,
+                },
+                scopeField(
+                  {
+                    name: 'scopeId',
+                    label: 'Assigned organization, site or class',
+                    initialValue: organizationId,
                     required: true,
                   },
-                  scopeField(
-                    {
-                      name: 'scopeId',
-                      label: 'Assigned organization, site or class',
-                      initialValue: organizationId,
-                      required: true,
+                  organizationId,
+                  'scopeKind',
+                ),
+              ]}
+              draftKey={`assign:${assignTarget?.personId ?? ''}`}
+              submitLabel="Assign role"
+              successLabel="Role assigned."
+              onSubmit={async (values) => {
+                const response = await client.POST(
+                  '/api/v1/organizations/{organizationId}/role-assignments',
+                  {
+                    headers,
+                    params: { path: { organizationId } },
+                    body: {
+                      assignmentId: crypto.randomUUID(),
+                      personId: formText(values['personId']),
+                      roleCode: formText(values['roleCode']) as
+                        | 'teacher'
+                        | 'registrar'
+                        | 'room_facilitator'
+                        | 'site_leader'
+                        | 'learner'
+                        | 'guardian'
+                        | 'partner_administrator'
+                        | 'organization_administrator'
+                        | 'credential_author'
+                        | 'credential_approver'
+                        | 'credential_issuer'
+                        | 'credential_revoker',
+                      scopeKind: formText(values['scopeKind']) as
+                        | 'organization'
+                        | 'operation'
+                        | 'site'
+                        | 'network'
+                        | 'class',
+                      scopeId: formText(values['scopeId']),
                     },
-                    organizationId,
-                    'scopeKind',
-                  ),
-                ]}
-                draftKey={`assign:${assignTarget?.personId ?? ''}`}
-                submitLabel="Assign role"
-                successLabel="Role assigned."
-                onSubmit={async (values) => {
-                  const response = await client.POST(
-                    '/api/v1/organizations/{organizationId}/role-assignments',
-                    {
-                      headers,
-                      params: { path: { organizationId } },
-                      body: {
-                        assignmentId: crypto.randomUUID(),
-                        personId: formText(values['personId']),
-                        roleCode: formText(values['roleCode']) as
-                          | 'teacher'
-                          | 'registrar'
-                          | 'room_facilitator'
-                          | 'site_leader'
-                          | 'learner'
-                          | 'guardian'
-                          | 'partner_administrator'
-                          | 'organization_administrator'
-                          | 'credential_author'
-                          | 'credential_approver'
-                          | 'credential_issuer'
-                          | 'credential_revoker',
-                        scopeKind: formText(values['scopeKind']) as
-                          | 'organization'
-                          | 'operation'
-                          | 'site'
-                          | 'network'
-                          | 'class',
-                        scopeId: formText(values['scopeId']),
-                      },
-                    },
-                  );
-                  const result = unwrap(response);
-                  await roles.refetch();
-                  return result;
-                }}
-              />
-            </Panel>
-          </div>
+                  },
+                );
+                const result = unwrap(response);
+                await roles.refetch();
+                return result;
+              }}
+            />
+          </Panel>
           <GuardianAuthorityGrant organizationId={organizationId} />
           <CredentialGrantAdministration organizationId={organizationId} />
           <Panel title="My role invitations">

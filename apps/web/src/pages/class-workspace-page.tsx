@@ -26,6 +26,8 @@ import {
   EnrollmentAccessPanel,
 } from '../components/class-participation-panels.js';
 import { useSdkQuery } from '../lib/query.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 
 export function ClassWorkspacePage() {
   const { classId = '' } = useParams();
@@ -219,6 +221,17 @@ export function ClassWorkspacePage() {
         },
       ]
     : [];
+
+  useRecordRecentDestination(
+    useRecentDestinationScope(),
+    workspace.data?.registration.title
+      ? {
+          path: `/classes/${classId}`,
+          label: workspace.data.registration.title,
+          kind: 'class',
+        }
+      : null,
+  );
 
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>

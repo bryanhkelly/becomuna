@@ -49,6 +49,8 @@ import {
 } from './route-pages.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import { buildWorkspaceNavigation } from './workspace-navigation.js';
+import { UnsavedChangesGuard } from './components/unsaved-changes-guard.js';
+import { clearAccountRecentDestinations } from './lib/recent-destinations.js';
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -538,7 +540,10 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => void signOut()}
+            onClick={() => {
+              clearAccountRecentDestinations(session.accountId);
+              void signOut();
+            }}
           >
             Sign out
           </Button>
@@ -547,6 +552,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     >
       {children}
       <IdleSessionWarning key={scopeKey} />
+      <UnsavedChangesGuard />
     </ProductShell>
   );
 }

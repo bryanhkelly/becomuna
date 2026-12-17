@@ -28,6 +28,7 @@ import {
 import { RecordLinks } from './person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { formatDateTime } from '../lib/format.js';
 
 type RosterRow =
   paths['/api/v1/operations/{operationId}/sites/{siteId}/session-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -172,7 +173,7 @@ function SiteRoster({
     {
       id: 'start',
       title: 'Starts',
-      render: (row) => new Date(row.startsAt).toLocaleString(),
+      render: (row) => formatDateTime(row.startsAt),
     },
     { id: 'session', title: 'Session', render: (row) => row.sessionState },
     {
@@ -240,7 +241,7 @@ function SiteRoster({
           {selected.verificationClosesAt ? (
             <p>
               Independent verification closes{' '}
-              {new Date(selected.verificationClosesAt).toLocaleString()}.
+              {formatDateTime(selected.verificationClosesAt)}.
             </p>
           ) : null}
           <OperationForm

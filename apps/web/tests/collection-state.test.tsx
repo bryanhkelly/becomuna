@@ -80,3 +80,37 @@ void test('loading and unknown failures do not expose stale content or claim emp
   fireEvent.click(view.getByRole('button', { name: 'Retry' }));
   assert.equal(retries, 1);
 });
+
+void test('a permitted next step appears only on a confirmed empty result', () => {
+  const base = {
+    loading: false,
+    error: undefined,
+    refetch: () => Promise.resolve(),
+  };
+  const view = render(
+    <CollectionState
+      query={{ ...base, data: { complete: false } }}
+      itemCount={0}
+      loadingLabel="Loading records"
+      emptyLabel="No staff members yet"
+      emptyAction={<button type="button">Invite staff member</button>}
+      incompleteLabel="Partial records"
+    >
+      <p>Authorized content</p>
+    </CollectionState>,
+  );
+  assert.equal(view.queryByText('Invite staff member') === null, true);
+  view.rerender(
+    <CollectionState
+      query={{ ...base, data: { complete: true } }}
+      itemCount={0}
+      loadingLabel="Loading records"
+      emptyLabel="No staff members yet"
+      emptyAction={<button type="button">Invite staff member</button>}
+      incompleteLabel="Partial records"
+    >
+      <p>Authorized content</p>
+    </CollectionState>,
+  );
+  assert.ok(view.getByRole('button', { name: 'Invite staff member' }));
+});

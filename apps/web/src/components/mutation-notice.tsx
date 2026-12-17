@@ -1,13 +1,9 @@
 import { Notice } from '@becomuna/brentwood';
 import type { ReactNode } from 'react';
-import { ApiRequestError } from '../lib/api-error.js';
+import { requestErrorMessage } from '../lib/api-error.js';
 
 function message(error: unknown): string {
-  if (error instanceof ApiRequestError && error.body)
-    return `${error.message} (${error.body.correlationId})`;
-  return error instanceof Error
-    ? error.message
-    : 'The change could not be saved.';
+  return requestErrorMessage(error, 'The change could not be saved.');
 }
 
 export function MutationNotice({
