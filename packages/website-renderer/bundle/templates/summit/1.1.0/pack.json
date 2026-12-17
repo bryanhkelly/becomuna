@@ -1,0 +1,59 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "summit",
+  "version": "1.1.0",
+  "displayName": "Summit",
+  "principle": "Immersive narrative",
+  "origin": "incumbent-inspired",
+  "patterns": {
+    "home": "home-summit",
+    "landing": "landing-immersive",
+    "category": "category-featured",
+    "collection": "collection-cinematic",
+    "detail": "detail-immersive",
+    "editorial": "editorial-feature",
+    "directory": "directory-featured",
+    "contact": "contact-location",
+    "form": "form-split",
+    "schedule": "schedule-agenda",
+    "search": "search-unified",
+    "comparison": "comparison-cards",
+    "multimedia": "multimedia-player",
+    "information": "information-faq",
+    "campaign": "campaign-impact"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "aspirational",
+      "expressive"
+    ],
+    "priorities": [
+      "storytelling",
+      "media",
+      "credibility"
+    ],
+    "conversionGoals": [
+      "participation",
+      "enrollment"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "Playfair Display",
+      "Inter"
+    ],
+    "masthead": "immersive",
+    "heroTone": "cinematic",
+    "card": "cinematic",
+    "radius": "0",
+    "spacing": "1.1",
+    "displayScale": "1.15",
+    "variants": {
+      "width": "bleed",
+      "heroFrame": "immersive"
+    }
+  }
+}

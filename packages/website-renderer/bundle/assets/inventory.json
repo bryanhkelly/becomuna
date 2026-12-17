@@ -1,0 +1,488 @@
+{
+  "format": "website-templates-asset-inventory/v1",
+  "purpose": "Original synthetic illustrations and owner-supplied AI-generated campaign artwork for reference previews; no real people or production approval asserted.",
+  "assets": [
+    {
+      "id": "learning-together",
+      "path": "assets/illustrations/learning-together.svg",
+      "mediaType": "image/svg+xml",
+      "width": 960,
+      "height": 600,
+      "sha256": "2cc8a8f73a1a8668f91a19ad22e0fb10e3b9cb1654c9920dcd15d93009224837",
+      "bytes": 1305,
+      "creator": "Website Templates reference implementation (original vector artwork, AI-assisted)",
+      "source": "Original geometry authored in this repository; no external reference imagery",
+      "permission": "Repository owner review and use within synthetic reference previews",
+      "restrictions": "Illustration only; no actual institution, person, enrollment or outcome represented",
+      "alt": "Stylized illustration of three learners gathered at a shared table.",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "crop": "contain for editorial art; center crop permitted for thumbnail",
+      "roles": [
+        "hero",
+        "card",
+        "detail",
+        "editorial",
+        "band"
+      ]
+    },
+    {
+      "id": "digital-practice",
+      "path": "assets/illustrations/digital-practice.svg",
+      "mediaType": "image/svg+xml",
+      "width": 960,
+      "height": 600,
+      "sha256": "9d792f932b9d3e8861374f98906f5864ece1a9cc5119cb8f828c2b2df76bfb2c",
+      "bytes": 1038,
+      "creator": "Website Templates reference implementation (original vector artwork, AI-assisted)",
+      "source": "Original geometry authored in this repository; no external reference imagery",
+      "permission": "Repository owner review and use within synthetic reference previews",
+      "restrictions": "Illustration only; no actual institution, person, enrollment or outcome represented",
+      "alt": "Abstract illustration of a laptop, a notebook and a pen on a learning desk.",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "crop": "contain for editorial art; center crop permitted for thumbnail",
+      "roles": [
+        "hero",
+        "card",
+        "detail",
+        "editorial",
+        "band"
+      ]
+    },
+    {
+      "id": "project-notes",
+      "path": "assets/illustrations/project-notes.svg",
+      "mediaType": "image/svg+xml",
+      "width": 960,
+      "height": 600,
+      "sha256": "70982a656dc2b24e00be27cc72ab9438b967f5746cb2d015520dc132f328c2bf",
+      "bytes": 904,
+      "creator": "Website Templates reference implementation (original vector artwork, AI-assisted)",
+      "source": "Original geometry authored in this repository; no external reference imagery",
+      "permission": "Repository owner review and use within synthetic reference previews",
+      "restrictions": "Illustration only; no actual institution, person, enrollment or outcome represented",
+      "alt": "Illustration of overlapping planning sheets with colored notes and a pencil.",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "crop": "contain for editorial art; center crop permitted for thumbnail",
+      "roles": [
+        "hero",
+        "card",
+        "detail",
+        "editorial",
+        "band"
+      ]
+    },
+    {
+      "id": "garden-workshop",
+      "path": "assets/illustrations/garden-workshop.svg",
+      "mediaType": "image/svg+xml",
+      "width": 960,
+      "height": 600,
+      "sha256": "6164667c1389bdbaf72e3725653f3b104c2b7182febb7f0e9c2083ef7f76fbd1",
+      "bytes": 1184,
+      "creator": "Website Templates reference implementation (original vector artwork, AI-assisted)",
+      "source": "Original geometry authored in this repository; no external reference imagery",
+      "permission": "Repository owner review and use within synthetic reference previews",
+      "restrictions": "Illustration only; no actual institution, person, enrollment or outcome represented",
+      "alt": "Illustration of plants growing in raised garden beds.",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "crop": "contain for editorial art; center crop permitted for thumbnail",
+      "roles": [
+        "hero",
+        "card",
+        "detail",
+        "editorial",
+        "band"
+      ]
+    },
+    {
+      "id": "facilitator-avatar",
+      "path": "assets/illustrations/facilitator-avatar.svg",
+      "mediaType": "image/svg+xml",
+      "width": 960,
+      "height": 600,
+      "sha256": "21ab04ccfcdbc1468dbdca4424f6b8979653f1d3024ce21fabbfe39693015211",
+      "bytes": 520,
+      "creator": "Website Templates reference implementation (original vector artwork, AI-assisted)",
+      "source": "Original geometry authored in this repository; no external reference imagery",
+      "permission": "Repository owner review and use within synthetic reference previews",
+      "restrictions": "Illustration only; no actual institution, person, enrollment or outcome represented",
+      "alt": "Decorative, fictional facilitator avatar; not a portrait of a real person.",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "crop": "contain for editorial art; center crop permitted for thumbnail",
+      "roles": [
+        "portrait"
+      ]
+    },
+    {
+      "id": "reading-resources",
+      "path": "assets/illustrations/reading-resources.svg",
+      "mediaType": "image/svg+xml",
+      "width": 960,
+      "height": 600,
+      "sha256": "7e7d2845837e8984471408bd2d41fd1eb3841812dbe4abfd14dc9010604ee8d3",
+      "bytes": 1062,
+      "creator": "Website Templates reference implementation (original vector artwork, AI-assisted)",
+      "source": "Original geometry authored in this repository; no external reference imagery",
+      "permission": "Repository owner review and use within synthetic reference previews",
+      "restrictions": "Illustration only; no actual institution, person, enrollment or outcome represented",
+      "alt": "Illustration of an open book, a bookmark and stacked reading materials.",
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "crop": "contain for editorial art; center crop permitted for thumbnail",
+      "roles": [
+        "hero",
+        "card",
+        "detail",
+        "editorial",
+        "band"
+      ]
+    },
+    {
+      "id": "shcu-adult-learning",
+      "path": "assets/photography/shcu-adult-learning.webp",
+      "mediaType": "image/webp",
+      "width": 1092,
+      "height": 519,
+      "sha256": "5716c3238ce45b9b97121ac51c1dac644676e049539e8a5d7abdd743364f17c8",
+      "bytes": 127218,
+      "creator": "AI-generated campaign artwork supplied by repository owner",
+      "source": "bryanhkelly/shcu@75b0ae405eea152e6fb1e5ed61f9f0d9ef9847cc:shcu-hero.webp (Git blob 5a5c364140fb27e794f93b0ba74cd0f2484111f0); approved homepage artwork described in source README",
+      "permission": "Owner-supplied approved SHCU homepage artwork; reuse for internal synthetic reference review only",
+      "restrictions": "AI-generated illustrative scene; not actual SHCU learners, instructors or events. No production distribution approval asserted here.",
+      "alt": "AI-generated illustration of smiling adult learners working together at a laptop.",
+      "focalPoint": {
+        "x": 0.52,
+        "y": 0.49
+      },
+      "crop": "Preserve wide composition where possible; focal crop for round hero",
+      "roles": [
+        "hero"
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "website": "shcu-demo",
+      "page": "home",
+      "role": "hero",
+      "asset": "shcu-adult-learning"
+    },
+    {
+      "website": "shcu-demo",
+      "page": "home",
+      "role": "band",
+      "asset": "learning-together"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "c1",
+      "role": "hero",
+      "asset": "digital-practice"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "c1",
+      "role": "card",
+      "asset": "digital-practice"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "c1",
+      "role": "detail",
+      "asset": "digital-practice"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "c1",
+      "role": "band",
+      "asset": "digital-practice"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "c2",
+      "role": "hero",
+      "asset": "project-notes"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "c2",
+      "role": "card",
+      "asset": "project-notes"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "c2",
+      "role": "detail",
+      "asset": "project-notes"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "c2",
+      "role": "band",
+      "asset": "project-notes"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "p1",
+      "role": "portrait",
+      "asset": "facilitator-avatar"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "a1",
+      "role": "editorial",
+      "asset": "learning-together"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "a1",
+      "role": "hero",
+      "asset": "learning-together"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "a1",
+      "role": "card",
+      "asset": "learning-together"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "a1",
+      "role": "band",
+      "asset": "learning-together"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "r1",
+      "role": "card",
+      "asset": "reading-resources"
+    },
+    {
+      "website": "shcu-demo",
+      "item": "r1",
+      "role": "band",
+      "asset": "reading-resources"
+    },
+    {
+      "website": "harbor",
+      "page": "home",
+      "role": "hero",
+      "asset": "project-notes"
+    },
+    {
+      "website": "harbor",
+      "page": "home",
+      "role": "band",
+      "asset": "project-notes"
+    },
+    {
+      "website": "harbor",
+      "item": "c1",
+      "role": "hero",
+      "asset": "digital-practice"
+    },
+    {
+      "website": "harbor",
+      "item": "c1",
+      "role": "card",
+      "asset": "digital-practice"
+    },
+    {
+      "website": "harbor",
+      "item": "c1",
+      "role": "detail",
+      "asset": "digital-practice"
+    },
+    {
+      "website": "harbor",
+      "item": "c1",
+      "role": "band",
+      "asset": "digital-practice"
+    },
+    {
+      "website": "harbor",
+      "item": "c2",
+      "role": "hero",
+      "asset": "project-notes"
+    },
+    {
+      "website": "harbor",
+      "item": "c2",
+      "role": "card",
+      "asset": "project-notes"
+    },
+    {
+      "website": "harbor",
+      "item": "c2",
+      "role": "detail",
+      "asset": "project-notes"
+    },
+    {
+      "website": "harbor",
+      "item": "c2",
+      "role": "band",
+      "asset": "project-notes"
+    },
+    {
+      "website": "harbor",
+      "item": "p1",
+      "role": "portrait",
+      "asset": "facilitator-avatar"
+    },
+    {
+      "website": "harbor",
+      "item": "a1",
+      "role": "editorial",
+      "asset": "learning-together"
+    },
+    {
+      "website": "harbor",
+      "item": "a1",
+      "role": "hero",
+      "asset": "learning-together"
+    },
+    {
+      "website": "harbor",
+      "item": "a1",
+      "role": "card",
+      "asset": "learning-together"
+    },
+    {
+      "website": "harbor",
+      "item": "a1",
+      "role": "band",
+      "asset": "learning-together"
+    },
+    {
+      "website": "harbor",
+      "item": "r1",
+      "role": "card",
+      "asset": "reading-resources"
+    },
+    {
+      "website": "harbor",
+      "item": "r1",
+      "role": "band",
+      "asset": "reading-resources"
+    },
+    {
+      "website": "cedar",
+      "page": "home",
+      "role": "hero",
+      "asset": "garden-workshop"
+    },
+    {
+      "website": "cedar",
+      "page": "home",
+      "role": "band",
+      "asset": "garden-workshop"
+    },
+    {
+      "website": "cedar",
+      "item": "c1",
+      "role": "hero",
+      "asset": "garden-workshop"
+    },
+    {
+      "website": "cedar",
+      "item": "c1",
+      "role": "card",
+      "asset": "garden-workshop"
+    },
+    {
+      "website": "cedar",
+      "item": "c1",
+      "role": "detail",
+      "asset": "garden-workshop"
+    },
+    {
+      "website": "cedar",
+      "item": "c1",
+      "role": "band",
+      "asset": "garden-workshop"
+    },
+    {
+      "website": "cedar",
+      "item": "c2",
+      "role": "hero",
+      "asset": "learning-together"
+    },
+    {
+      "website": "cedar",
+      "item": "c2",
+      "role": "card",
+      "asset": "learning-together"
+    },
+    {
+      "website": "cedar",
+      "item": "c2",
+      "role": "detail",
+      "asset": "learning-together"
+    },
+    {
+      "website": "cedar",
+      "item": "c2",
+      "role": "band",
+      "asset": "learning-together"
+    },
+    {
+      "website": "cedar",
+      "item": "p1",
+      "role": "portrait",
+      "asset": "facilitator-avatar"
+    },
+    {
+      "website": "cedar",
+      "item": "a1",
+      "role": "editorial",
+      "asset": "learning-together"
+    },
+    {
+      "website": "cedar",
+      "item": "a1",
+      "role": "hero",
+      "asset": "learning-together"
+    },
+    {
+      "website": "cedar",
+      "item": "a1",
+      "role": "card",
+      "asset": "learning-together"
+    },
+    {
+      "website": "cedar",
+      "item": "a1",
+      "role": "band",
+      "asset": "learning-together"
+    },
+    {
+      "website": "cedar",
+      "item": "r1",
+      "role": "card",
+      "asset": "reading-resources"
+    },
+    {
+      "website": "cedar",
+      "item": "r1",
+      "role": "band",
+      "asset": "reading-resources"
+    }
+  ]
+}

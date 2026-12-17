@@ -1,0 +1,34 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "contact-split",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "components": [
+        {
+          "component": "contact",
+          "variant": "split"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

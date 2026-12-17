@@ -1,0 +1,34 @@
+{
+  "format": "website-templates-reference-contract/v1",
+  "version": "reference-1.1.0",
+  "renderer": {
+    "module": "reference/render.mjs",
+    "discovery": "registry/manifest.json",
+    "version": "1.15.0"
+  },
+  "layers": [
+    "design-pack",
+    "governed-presentation",
+    "page-composition",
+    "component-variant",
+    "brand-preset",
+    "website-information-architecture",
+    "content-items",
+    "intent-metadata"
+  ],
+  "limits": {
+    "maxDepth": 12,
+    "maxNodes": 400,
+    "maxCollectionItems": 48
+  },
+  "compatibilityBaseline": {
+    "becomuna": "0.1.0-candidate",
+    "note": "Incumbent baseline only; this contract is authoritative for the reference implementation."
+  },
+  "presentation": {
+    "version": 1,
+    "required": true,
+    "validator": "reference/presentation.mjs",
+    "arbitraryCss": false
+  }
+}

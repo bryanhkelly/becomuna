@@ -1,4 +1,19 @@
-# Public website renderer — candidate 0.1.0
+# Public website renderer
+
+## Canonical composition renderer (becomuna-website-pack/v2)
+
+Owner decision (2026-12-17): Becomuna is the home of the public website renderer. The website-templates reference renderer (release `reference-1.15.0`, upstream commit `0936c8099f23cd44eef2a5049927ee310dbff0a4`) is imported byte-for-byte into `bundle/`: executable modules, 58 governed compositions, the component vocabulary, 12 design packs (11 product + acceptance-only), brand presets, synthetic fixtures and sample assets, plus the release manifest. `site-renderer.mjs` verifies every bundle byte against the pinned manifest digest before importing any bundle code, then owns the production delivery boundary:
+
+- Installed contract `{ kind: 'becomuna-website-pack/v2', renderer, release, pack, packSha256 }`; `renderer` pins the bundle manifest, adapter, verifier and identity bytes. `buildInstalledSiteContract(packId)` produces it; `scripts/website-template-install.mjs --bundle` prints a dry-run install payload. Snapshot content is `{ website }` (`website-templates-website/v1`), brand tokens are `website-templates-brand/v1`.
+- Strict, bounded tenant input: unknown website/page/item/navigation/brand/pack fields, missing notice or home page, unknown compositions and unresolved references fail closed.
+- One script-free embedded document holding every page (`about:srcdoc#site-page-<id>` navigation, per-page namespaced element IDs, CSP `default-src 'none'`). No remote fonts, images or scripts. Tenant media is not yet mapped (reference sample assets never reach tenant output).
+- Components without an operational binding (`form-block`, `search`, `schedule`) and any reference demonstration fallback copy fail closed rather than publishing non-functional or synthetic material.
+
+`delivery.mjs` is the single entry used by Launch preview and published readback; it dispatches by exact contract kind with no cross-version fallback. Candidate 0.1.0 files below are unchanged so pinned v1 snapshots keep their exact identity.
+
+Tests: `node --test packages/website-renderer/site-renderer.test.mjs packages/website-renderer/reference-tests/*.test.mjs` (`reference-tests/` are the upstream reference suites, ported with import paths only). `evidence/reference-1.15.0-consumer-evidence.json` is the upstream consumer report (418 SHCU-demo renders, 11 packs, 320/1280 px); the test suite reproduces it exactly from the vendored bundle. Changing any bundle byte requires a new manifest and pinned digest, which changes the renderer identity and therefore requires reinstalling packs.
+
+## Candidate 0.1.0 (becomuna-website-pack/v1, pinned legacy)
 
 Independent Node ESM prototype, no runtime dependencies. From repository root run `node --test packages/website-renderer/renderer.test.mjs` and `node packages/website-renderer/build.mjs /tmp/website-renderer-0.1.0`. The output contains schema, renderer, fixtures, eight HTML pages and SHA-256 manifest. Serve pages at their declared routes for navigation; flat HTML output is visual evidence only.
 

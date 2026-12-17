@@ -1,0 +1,26 @@
+{
+  "format": "website-templates-registry-manifest/v1",
+  "contractVersion": "reference-1.1.0",
+  "rendererVersion": "1.15.0",
+  "discovery": {
+    "packs": "templates/*/*/pack.json",
+    "brands": "brands/presets/*.json",
+    "websites": "fixtures/canonical/*.json",
+    "compositions": "compositions/*.json",
+    "components": "components/registry.json"
+  },
+  "compositionCount": 58,
+  "packIds": [
+    "atlas",
+    "bright",
+    "campus",
+    "classic",
+    "commons",
+    "community",
+    "focus",
+    "folio",
+    "heritage",
+    "modern",
+    "summit"
+  ]
+}

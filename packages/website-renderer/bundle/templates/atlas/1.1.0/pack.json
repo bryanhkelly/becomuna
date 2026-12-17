@@ -1,0 +1,60 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "atlas",
+  "version": "1.1.0",
+  "displayName": "Atlas",
+  "principle": "Discovery and retrieval",
+  "origin": "extension",
+  "patterns": {
+    "home": "home-atlas",
+    "landing": "landing-conversion",
+    "category": "category-index",
+    "collection": "collection-list",
+    "detail": "detail-structured",
+    "editorial": "editorial-longform",
+    "directory": "directory-list",
+    "contact": "contact-directory",
+    "form": "form-single",
+    "schedule": "schedule-agenda",
+    "search": "search-scoped",
+    "comparison": "comparison-matrix",
+    "multimedia": "multimedia-library",
+    "information": "information-faq",
+    "campaign": "campaign-seasonal"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "practical",
+      "restrained"
+    ],
+    "priorities": [
+      "discovery",
+      "wayfinding",
+      "decision"
+    ],
+    "conversionGoals": [
+      "informational",
+      "enrollment"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "Inter",
+      "Inter"
+    ],
+    "masthead": "search",
+    "heroTone": "discovery",
+    "card": "rows",
+    "radius": "6px",
+    "spacing": "1",
+    "displayScale": "1",
+    "variants": {
+      "search": "prominent",
+      "heroHeading": "compact",
+      "list": "centered"
+    }
+  }
+}

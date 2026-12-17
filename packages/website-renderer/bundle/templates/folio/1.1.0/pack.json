@@ -1,0 +1,60 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "folio",
+  "version": "1.1.0",
+  "displayName": "Folio",
+  "principle": "Reading and curation",
+  "origin": "extension",
+  "patterns": {
+    "home": "home-folio",
+    "landing": "landing-narrative",
+    "category": "category-editorial",
+    "collection": "collection-editorial",
+    "detail": "detail-editorial",
+    "editorial": "editorial-longform",
+    "directory": "directory-list",
+    "contact": "contact-directory",
+    "form": "form-single",
+    "schedule": "schedule-agenda",
+    "search": "search-unified",
+    "comparison": "comparison-cards",
+    "multimedia": "multimedia-library",
+    "information": "information-resource",
+    "campaign": "campaign-impact"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "scholarly",
+      "restrained"
+    ],
+    "priorities": [
+      "reading",
+      "storytelling",
+      "credibility"
+    ],
+    "conversionGoals": [
+      "informational",
+      "inquiry"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "Newsreader",
+      "Inter"
+    ],
+    "masthead": "minimal",
+    "heroTone": "typographic",
+    "card": "typographic",
+    "radius": "0",
+    "spacing": "1.2",
+    "displayScale": "1.1",
+    "variants": {
+      "width": "reading",
+      "article": "reading",
+      "itemHeading": "display"
+    }
+  }
+}

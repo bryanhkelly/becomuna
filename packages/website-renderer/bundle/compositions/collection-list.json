@@ -1,0 +1,46 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "collection-list",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "intro",
+      "components": [
+        {
+          "component": "page-intro",
+          "variant": "collection"
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "components": [
+        {
+          "component": "item-collection",
+          "variant": "list",
+          "bind": {
+            "scope": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

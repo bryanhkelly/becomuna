@@ -1,0 +1,98 @@
+{
+  "format": "website-templates-website/v1",
+  "id": "independent-instructor",
+  "version": "1.0.0",
+  "name": "Example Independent Instructor",
+  "notice": "No made-up institutional history, photos, staff, testimonials or outcomes.",
+  "brandConcept": "Independent educator",
+  "items": [
+    {
+      "id": "person-001",
+      "kind": "person",
+      "title": "Example Educator",
+      "summary": "Fictional instructional profile"
+    },
+    {
+      "id": "class-001",
+      "kind": "class",
+      "title": "Digital confidence",
+      "summary": "60 minutes · local · free",
+      "durationMinutes": 60,
+      "person": "person-001"
+    },
+    {
+      "id": "class-002",
+      "kind": "class",
+      "title": "Spreadsheet practice",
+      "summary": "90 minutes · online-live · paid-demo-only",
+      "durationMinutes": 90,
+      "person": "person-001"
+    },
+    {
+      "id": "class-003",
+      "kind": "class",
+      "title": "Everyday planning",
+      "summary": "45 minutes · asynchronous · free",
+      "durationMinutes": 45,
+      "person": "person-001"
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "intent": "home",
+      "title": "Welcome",
+      "items": [
+        "class-001",
+        "person-001"
+      ]
+    },
+    {
+      "id": "classes",
+      "intent": "collection",
+      "title": "Classes",
+      "items": [
+        "class-001",
+        "class-002",
+        "class-003"
+      ]
+    },
+    {
+      "id": "class-detail",
+      "intent": "detail",
+      "title": "Digital confidence",
+      "items": [
+        "class-001",
+        "person-001"
+      ]
+    },
+    {
+      "id": "about",
+      "intent": "information",
+      "title": "About",
+      "items": [
+        "person-001"
+      ]
+    },
+    {
+      "id": "contact",
+      "intent": "contact",
+      "title": "Contact",
+      "items": []
+    }
+  ],
+  "nav": [
+    {
+      "id": "home"
+    },
+    {
+      "id": "classes"
+    },
+    {
+      "id": "about"
+    },
+    {
+      "id": "contact"
+    }
+  ]
+}

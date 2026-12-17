@@ -9,6 +9,12 @@ import { test } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 import { chromium } from 'playwright';
 import { renderEmbeddedSite } from './renderer.mjs';
+import {
+  buildInstalledSiteContract,
+  bundleRoot,
+  listReleasePacks,
+  renderSiteSnapshot,
+} from './site-renderer.mjs';
 
 const build = fileURLToPath(new URL('./build.mjs', import.meta.url));
 const { packs, fixtures } = JSON.parse(
@@ -175,6 +181,123 @@ test('sandboxed generated website supports real same-document navigation', async
           .waitFor();
       }
     }
+    assert.deepEqual(
+      requests.filter((url) => /^https?:/.test(url)),
+      [],
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
+test('composition renderer site navigates in a sandboxed frame at every width', async () => {
+  // Synthetic institution built from the pinned bundle's demo fixture content,
+  // restricted to pages without unbound operational components.
+  const source = JSON.parse(
+    readFileSync(join(bundleRoot, 'fixtures/canonical/shcu-demo.json'), 'utf8'),
+  );
+  const keep = new Set([
+    'home',
+    'learn',
+    'class-one',
+    'people',
+    'story',
+    'contact',
+  ]);
+  const website = {
+    format: source.format,
+    id: 'browser-institution',
+    version: '1.0.0',
+    name: 'Browser Learning Commons',
+    notice: 'Offerings are confirmed each term.',
+    items: source.items,
+    pages: source.pages
+      .filter((page) => keep.has(page.id))
+      .map(({ id, intent, title, items, description }) => ({
+        id,
+        intent,
+        title,
+        ...(items ? { items } : {}),
+        ...(description ? { description } : {}),
+      })),
+    nav: [...keep].map((id) => ({ id })),
+  };
+  const brand = {
+    format: 'website-templates-brand/v1',
+    id: 'browser-brand',
+    version: '1.0.0',
+    typography: 'editorial-serif',
+    colors: { ink: '#1b1f3b', canvas: '#fbfaf7', accent: '#8a3b12' },
+  };
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env['BECOMUNA_CHROMIUM_EXECUTABLE']
+      ? { executablePath: process.env['BECOMUNA_CHROMIUM_EXECUTABLE'] }
+      : {}),
+  });
+  try {
+    const page = await browser.newPage();
+    const requests = [];
+    const errors = [];
+    page.on('request', (request) => requests.push(request.url()));
+    page.on('pageerror', (error) => errors.push(error.message));
+    let inspected = 0;
+    for (const packId of listReleasePacks()) {
+      const { html } = renderSiteSnapshot({
+        templateContract: buildInstalledSiteContract(packId),
+        brandTokens: brand,
+        content: { website },
+      });
+      for (const width of [320, 768, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.setContent(
+          '<iframe title="Institution website" sandbox="" style="width:100%;height:860px;border:0"></iframe>',
+        );
+        await page.locator('iframe').evaluate((element, value) => {
+          element.srcdoc = value;
+        }, html);
+        const content = page.frameLocator('iframe');
+        const frame = () => page.frames()[1];
+        const visibleMains = () =>
+          frame().evaluate(
+            () =>
+              [...globalThis.document.querySelectorAll('main')].filter(
+                (main) => main.getClientRects().length,
+              ).length,
+          );
+        await content.locator('article[data-home] main').waitFor();
+        assert.equal(await visibleMains(), 1);
+        const target = website.pages.find((item) => item.id === 'people');
+        await content
+          .locator('article[data-home] nav[aria-label="Primary"]')
+          .getByRole('link', { name: target.title, exact: true })
+          .click();
+        await content.locator('#site-page-people main').waitFor();
+        assert.equal(await visibleMains(), 1);
+        const metrics = await frame().evaluate(() => ({
+          hash: globalThis.location.hash,
+          width: globalThis.document.documentElement.clientWidth,
+          scrollWidth: globalThis.document.documentElement.scrollWidth,
+          current: globalThis.document.querySelector(
+            '#site-page-people nav[aria-label="Primary"] a[aria-current="page"]',
+          )?.textContent,
+        }));
+        assert.equal(metrics.hash, '#site-page-people');
+        assert.equal(metrics.current, target.title);
+        assert.ok(
+          metrics.scrollWidth <= metrics.width + 1,
+          packId + '@' + width + ' overflows',
+        );
+        await content
+          .locator('#site-page-people nav[aria-label="Primary"]')
+          .getByRole('link', { name: website.pages[0].title, exact: true })
+          .click();
+        await content.locator('#site-page-home main').waitFor();
+        inspected++;
+      }
+    }
+    assert.equal(inspected, listReleasePacks().length * 3);
+    assert.deepEqual(errors, []);
     assert.deepEqual(
       requests.filter((url) => /^https?:/.test(url)),
       [],

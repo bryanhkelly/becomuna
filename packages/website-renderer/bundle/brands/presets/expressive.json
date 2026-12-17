@@ -1,0 +1,11 @@
+{
+  "format": "website-templates-brand/v1",
+  "id": "expressive",
+  "version": "1.0.0",
+  "typography": "expressive-display",
+  "colors": {
+    "ink": "#273c83",
+    "canvas": "#fff8ec",
+    "accent": "#f4772f"
+  }
+}

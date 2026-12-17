@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { projectRenderedWebsite } from '../src/modules/launch/website-rendering.js';
+import { buildInstalledSiteContract } from '../../../packages/website-renderer/site-renderer.mjs';
 
 function bytes(name: string) {
   return readFileSync(
@@ -113,10 +114,117 @@ void test('unknown versioned packs cannot downgrade to the legacy renderer', () 
       projectRenderedWebsite(
         {
           ...row,
-          template_contract: { kind: 'becomuna-website-pack/v2' },
+          template_contract: { kind: 'becomuna-website-pack/v3' },
         },
         [],
       ),
     /pinned website renderer or revision is unavailable/,
   );
+});
+
+const compositionWebsite = {
+  format: 'website-templates-website/v1',
+  id: 'synthetic-learning',
+  version: '1.0.0',
+  name: 'Synthetic Learning Commons',
+  notice: 'Offerings are confirmed each term.',
+  items: [
+    {
+      id: 'welcome',
+      kind: 'article',
+      title: 'Learn together',
+      summary: 'Free classes for adults.',
+    },
+    {
+      id: 'writing',
+      kind: 'program',
+      title: 'Writing workshop',
+      summary: 'Eight evenings.',
+    },
+  ],
+  pages: [
+    { id: 'home', intent: 'home', title: 'Learn together', items: ['welcome'] },
+    {
+      id: 'programs',
+      intent: 'collection',
+      title: 'Programs',
+      items: ['writing'],
+    },
+  ],
+  nav: [{ id: 'home' }, { id: 'programs' }],
+};
+const compositionBrand = {
+  format: 'website-templates-brand/v1',
+  id: 'synthetic-brand',
+  version: '1.0.0',
+  colors: { ink: '#1f2933', canvas: '#ffffff', accent: '#0b6e4f' },
+};
+function compositionRow(packId: string) {
+  return {
+    template_contract: buildInstalledSiteContract(packId) as Record<
+      string,
+      unknown
+    >,
+    brand_tokens: compositionBrand,
+    content: { website: compositionWebsite } as Record<string, unknown>,
+    media: [],
+  };
+}
+
+void test('composition renderer serves identical preview and published readback', () => {
+  const row = compositionRow('classic');
+  const preview = projectRenderedWebsite(row, []);
+  assert.ok(preview);
+  assert.deepEqual(projectRenderedWebsite(row, []), preview);
+  const rendered = preview['renderedWebsite'] as {
+    html: string;
+    title: string;
+    version: string;
+    definitionDigest: string;
+  };
+  assert.equal(rendered.version, '1.15.0');
+  assert.equal(rendered.title, 'Synthetic Learning Commons');
+  assert.match(rendered.html, /about:srcdoc#site-page-programs/);
+  assert.match(rendered.html, /Content-Security-Policy/);
+  assert.doesNotMatch(rendered.html, /<script/);
+  assert.notDeepEqual(
+    projectRenderedWebsite(compositionRow('summit'), []),
+    preview,
+  );
+});
+
+void test('composition renderer rejects overrides, private fields and unbound actions', () => {
+  const row = compositionRow('classic');
+  const failures = [
+    { ...row, content: { ...row.content, renderedWebsite: 'untrusted' } },
+    {
+      ...row,
+      template_contract: {
+        ...row.template_contract,
+        pack: buildInstalledSiteContract('summit')['pack'],
+      },
+    },
+    {
+      ...row,
+      content: {
+        website: {
+          ...compositionWebsite,
+          pages: [
+            ...compositionWebsite.pages,
+            { id: 'apply', intent: 'form', title: 'Apply' },
+          ],
+        },
+      },
+    },
+    {
+      ...row,
+      content: { website: { ...compositionWebsite, privateWip: 'secret' } },
+    },
+  ];
+  for (const failure of failures) {
+    assert.throws(
+      () => projectRenderedWebsite(failure, []),
+      /pinned website renderer or revision is unavailable/,
+    );
+  }
 });

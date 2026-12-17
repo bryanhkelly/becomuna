@@ -1,0 +1,59 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "landing-immersive",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "hero",
+      "components": [
+        {
+          "component": "hero",
+          "variant": "immersive",
+          "bind": {
+            "mode": "landing"
+          }
+        },
+        {
+          "component": "breadcrumb",
+          "variant": "minimal"
+        }
+      ]
+    },
+    {
+      "id": "facts",
+      "components": [
+        {
+          "component": "fact-row",
+          "variant": "default"
+        }
+      ]
+    },
+    {
+      "id": "aside",
+      "components": [
+        {
+          "component": "item-spotlight",
+          "variant": "presenter"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}

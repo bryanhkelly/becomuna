@@ -129,7 +129,7 @@ jobs:
         run: npm run build
       - run: npm test
       - name: Verify public renderer contract and reproducible distribution
-        run: node --test packages/website-renderer/renderer.test.mjs packages/website-renderer/artifact.test.mjs packages/website-renderer/verify-reference-bundle.test.mjs
+        run: node --test packages/website-renderer/renderer.test.mjs packages/website-renderer/artifact.test.mjs packages/website-renderer/verify-reference-bundle.test.mjs packages/website-renderer/site-renderer.test.mjs packages/website-renderer/reference-tests/*.test.mjs
       - name: Install Chromium, PDF inspection and OCR tools
         run: |
           npx --no-install playwright install --with-deps chromium

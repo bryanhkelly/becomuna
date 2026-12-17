@@ -9,6 +9,8 @@ export default tseslint.config(
       'packages/database/**',
       'packages/sdk/src/generated/**',
       'apps/web/vendor/**',
+      // Digest-pinned composition release; bytes must not change.
+      'packages/website-renderer/bundle/**',
     ],
   },
   eslint.configs.recommended,

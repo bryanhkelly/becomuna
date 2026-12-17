@@ -1,0 +1,61 @@
+{
+  "format": "website-templates-pack/v1",
+  "id": "classic",
+  "version": "1.1.0",
+  "displayName": "Classic",
+  "principle": "Formal and structured",
+  "origin": "incumbent-inspired",
+  "patterns": {
+    "home": "home-classic",
+    "landing": "landing-conversion",
+    "category": "category-index",
+    "collection": "collection-grouped",
+    "detail": "detail-structured",
+    "editorial": "editorial-longform",
+    "directory": "directory-grouped",
+    "contact": "contact-directory",
+    "form": "form-single",
+    "schedule": "schedule-calendar",
+    "search": "search-scoped",
+    "comparison": "comparison-matrix",
+    "multimedia": "multimedia-library",
+    "information": "information-resource",
+    "campaign": "campaign-impact"
+  },
+  "contractVersion": "reference-1.1.0",
+  "recommendationMetadata": {
+    "purpose": "recommendation-only",
+    "note": "Advisory DNA tags; does not control rendering or page dispatch.",
+    "personality": [
+      "formal",
+      "scholarly",
+      "restrained"
+    ],
+    "priorities": [
+      "credibility",
+      "wayfinding"
+    ],
+    "conversionGoals": [
+      "informational",
+      "inquiry",
+      "enrollment"
+    ]
+  },
+  "presentation": {
+    "fonts": [
+      "Libre Baskerville",
+      "Libre Franklin"
+    ],
+    "masthead": "classic",
+    "heroTone": "institutional",
+    "card": "pillars",
+    "radius": "4px",
+    "spacing": "1.05",
+    "displayScale": "1.02",
+    "variants": {
+      "mastheadEdge": "accent",
+      "intro": "centered-ruled",
+      "pillar": "centered"
+    }
+  }
+}

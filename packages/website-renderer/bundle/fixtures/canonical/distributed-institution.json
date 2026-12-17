@@ -1,0 +1,230 @@
+{
+  "format": "website-templates-website/v1",
+  "id": "distributed-institution",
+  "version": "1.0.0",
+  "name": "Example Distributed Learning Network",
+  "notice": "Synthetic distributed network; no real sites asserted.",
+  "brandConcept": "Multi-site network",
+  "items": [
+    {
+      "id": "site-1",
+      "kind": "resource",
+      "title": "Example Site 1",
+      "summary": "Illustrative location in Region 1"
+    },
+    {
+      "id": "site-2",
+      "kind": "resource",
+      "title": "Example Site 2",
+      "summary": "Illustrative location in Region 1"
+    },
+    {
+      "id": "site-3",
+      "kind": "resource",
+      "title": "Example Site 3",
+      "summary": "Illustrative location in Region 1"
+    },
+    {
+      "id": "site-4",
+      "kind": "resource",
+      "title": "Example Site 4",
+      "summary": "Illustrative location in Region 1"
+    },
+    {
+      "id": "site-5",
+      "kind": "resource",
+      "title": "Example Site 5",
+      "summary": "Illustrative location in Region 1"
+    },
+    {
+      "id": "site-6",
+      "kind": "resource",
+      "title": "Example Site 6",
+      "summary": "Illustrative location in Region 1"
+    },
+    {
+      "id": "site-7",
+      "kind": "resource",
+      "title": "Example Site 7",
+      "summary": "Illustrative location in Region 2"
+    },
+    {
+      "id": "site-8",
+      "kind": "resource",
+      "title": "Example Site 8",
+      "summary": "Illustrative location in Region 2"
+    },
+    {
+      "id": "site-9",
+      "kind": "resource",
+      "title": "Example Site 9",
+      "summary": "Illustrative location in Region 2"
+    },
+    {
+      "id": "site-10",
+      "kind": "resource",
+      "title": "Example Site 10",
+      "summary": "Illustrative location in Region 2"
+    },
+    {
+      "id": "site-11",
+      "kind": "resource",
+      "title": "Example Site 11",
+      "summary": "Illustrative location in Region 2"
+    },
+    {
+      "id": "site-12",
+      "kind": "resource",
+      "title": "Example Site 12",
+      "summary": "Illustrative location in Region 2"
+    },
+    {
+      "id": "site-13",
+      "kind": "resource",
+      "title": "Example Site 13",
+      "summary": "Illustrative location in Region 3"
+    },
+    {
+      "id": "site-14",
+      "kind": "resource",
+      "title": "Example Site 14",
+      "summary": "Illustrative location in Region 3"
+    },
+    {
+      "id": "site-15",
+      "kind": "resource",
+      "title": "Example Site 15",
+      "summary": "Illustrative location in Region 3"
+    },
+    {
+      "id": "site-16",
+      "kind": "resource",
+      "title": "Example Site 16",
+      "summary": "Illustrative location in Region 3"
+    },
+    {
+      "id": "site-17",
+      "kind": "resource",
+      "title": "Example Site 17",
+      "summary": "Illustrative location in Region 3"
+    },
+    {
+      "id": "site-18",
+      "kind": "resource",
+      "title": "Example Site 18",
+      "summary": "Illustrative location in Region 3"
+    },
+    {
+      "id": "site-19",
+      "kind": "resource",
+      "title": "Example Site 19",
+      "summary": "Illustrative location in Region 4"
+    },
+    {
+      "id": "site-20",
+      "kind": "resource",
+      "title": "Example Site 20",
+      "summary": "Illustrative location in Region 4"
+    },
+    {
+      "id": "site-21",
+      "kind": "resource",
+      "title": "Example Site 21",
+      "summary": "Illustrative location in Region 4"
+    },
+    {
+      "id": "site-22",
+      "kind": "resource",
+      "title": "Example Site 22",
+      "summary": "Illustrative location in Region 4"
+    },
+    {
+      "id": "site-23",
+      "kind": "resource",
+      "title": "Example Site 23",
+      "summary": "Illustrative location in Region 4"
+    },
+    {
+      "id": "site-24",
+      "kind": "resource",
+      "title": "Example Site 24",
+      "summary": "Illustrative location in Region 4"
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "intent": "home",
+      "title": "Example Distributed Learning Network",
+      "items": [
+        "site-1",
+        "site-2",
+        "site-3"
+      ]
+    },
+    {
+      "id": "locations",
+      "intent": "directory",
+      "title": "Locations",
+      "items": [
+        "site-1",
+        "site-2",
+        "site-3",
+        "site-4",
+        "site-5",
+        "site-6",
+        "site-7",
+        "site-8",
+        "site-9",
+        "site-10",
+        "site-11",
+        "site-12",
+        "site-13",
+        "site-14",
+        "site-15",
+        "site-16",
+        "site-17",
+        "site-18",
+        "site-19",
+        "site-20",
+        "site-21",
+        "site-22",
+        "site-23",
+        "site-24"
+      ]
+    },
+    {
+      "id": "programs",
+      "intent": "collection",
+      "title": "Programs",
+      "items": [
+        "site-1",
+        "site-2",
+        "site-3",
+        "site-4",
+        "site-5",
+        "site-6"
+      ]
+    },
+    {
+      "id": "contact",
+      "intent": "contact",
+      "title": "Contact",
+      "items": []
+    }
+  ],
+  "nav": [
+    {
+      "id": "home"
+    },
+    {
+      "id": "locations"
+    },
+    {
+      "id": "programs"
+    },
+    {
+      "id": "contact"
+    }
+  ]
+}

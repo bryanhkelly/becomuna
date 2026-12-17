@@ -3,3 +3,5 @@ apps/web/vendor/
 packages/database/
 packages/sdk/src/generated/
 packages/contracts/openapi/
+packages/website-renderer/bundle/
+packages/website-renderer/evidence/

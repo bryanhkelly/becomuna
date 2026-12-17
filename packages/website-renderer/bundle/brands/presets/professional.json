@@ -1,0 +1,11 @@
+{
+  "format": "website-templates-brand/v1",
+  "id": "professional",
+  "version": "1.0.0",
+  "typography": "neutral-sans",
+  "colors": {
+    "ink": "#193351",
+    "canvas": "#eaf1f8",
+    "accent": "#447ab0"
+  }
+}

@@ -32,7 +32,11 @@ export function WebsiteContent({
   media,
   templateContract,
 }: WebsiteContentProps) {
-  if (templateContract?.['kind'] === 'becomuna-website-pack/v1') {
+  const kind = templateContract?.['kind'];
+  if (
+    kind === 'becomuna-website-pack/v1' ||
+    kind === 'becomuna-website-pack/v2'
+  ) {
     const rendered = content['renderedWebsite'];
     if (!rendered || typeof rendered !== 'object' || Array.isArray(rendered)) {
       return <Notice tone="danger">Website preview unavailable.</Notice>;

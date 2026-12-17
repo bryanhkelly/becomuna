@@ -1,0 +1,38 @@
+{
+  "format": "website-templates-composition/v1",
+  "id": "comparison-cards",
+  "version": "1.0.0",
+  "regions": [
+    {
+      "id": "masthead",
+      "components": [
+        {
+          "component": "masthead",
+          "variant": "auto"
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "components": [
+        {
+          "component": "comparison",
+          "variant": "cards"
+        },
+        {
+          "component": "item-spotlight",
+          "variant": "default"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "components": [
+        {
+          "component": "footer",
+          "variant": "auto"
+        }
+      ]
+    }
+  ]
+}
