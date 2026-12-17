@@ -9,6 +9,7 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
+import type { PaymentProvider } from './payment-provider.js';
 import { createCommerceService } from './service.js';
 import { registerCurriculumCommerceRoutes } from './curriculum-routes.js';
 
@@ -167,8 +168,9 @@ const purchaseSchema = {
 export function registerCommerceRoutes(
   app: FastifyInstance,
   database: Database,
+  paymentProvider?: PaymentProvider,
 ): void {
-  const service = createCommerceService(database);
+  const service = createCommerceService(database, paymentProvider);
   registerCurriculumCommerceRoutes(app, database);
 
   app.post(
@@ -447,6 +449,63 @@ export function registerCommerceRoutes(
       const { orderId } = request.params as { orderId: string };
       assertIdempotencyKey(request, orderId);
       return service.invoicePersonalPurchase(
+        bearerCredential(request.headers.authorization),
+        orderId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/purchases/:orderId/checkout',
+    {
+      schema: {
+        operationId: 'startPersonalPurchaseCheckout',
+        tags: ['Commerce'],
+        summary: "Open hosted checkout for the buyer's purchase",
+        description:
+          "Issues the buyer's invoice when needed and returns a hosted payment page for its exact total. Payment is recorded only from a verified provider event, and enrollment remains a separate fulfillment step.",
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['orderId'],
+          properties: { orderId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'orderId',
+              'invoiceId',
+              'currency',
+              'total',
+              'provider',
+              'checkoutUrl',
+            ],
+            properties: {
+              orderId: uuidSchema,
+              invoiceId: uuidSchema,
+              currency: { type: 'string' },
+              total: decimalText,
+              provider: { type: 'string' },
+              checkoutUrl: { type: 'string', format: 'uri' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      assertIdempotencyKey(request, orderId);
+      return service.startPersonalPurchaseCheckout(
         bearerCredential(request.headers.authorization),
         orderId,
       );

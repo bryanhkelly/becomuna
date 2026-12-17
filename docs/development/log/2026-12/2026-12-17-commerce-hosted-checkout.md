@@ -1,0 +1,33 @@
+# Commerce hosted checkout and verified payment receipt
+
+## Meaningful changes
+
+Owner decision: Becomuna is the merchant of record. One platform Stripe account receives buyer payments; seller organizations keep their existing invoices, allocations and fulfillment records.
+
+- Candidate migration `0098-commerce-provider-payments` adds the restricted `becomuna_payment_worker` role and four worker-only commands: `provider_purchase_terms`, `record_provider_payment`, `fulfill_settled_personal_purchase` and `list_unfulfilled_settled_purchases`. The existing paid fulfillment body moves unchanged into internal `fulfill_paid_personal_purchase_as`; the buyer command keeps its signature and grant.
+- `record_provider_payment` deduplicates by provider event, records one settled payment per provider payment, writes applied `payment.settled` evidence and allocates to the issued invoice in one transaction. A cancelled, overpaid or refunding order keeps the money unallocated for finance review.
+- `POST /api/v1/purchases/{orderId}/checkout` (`startPersonalPurchaseCheckout`) issues the buyer's invoice when needed and opens hosted checkout for its exact total. The return URLs carry the order.
+- `POST /api/v1/providers/stripe/webhook` (`receiveStripePaymentEvent`) verifies the raw body and the merchant scope. It reads the payment back from Stripe against database order terms, records it through the worker role and then attempts fulfillment separately.
+- `npm run payments:recover -w @becomuna/api` completes settled purchases whose fulfillment failed (scenario 16).
+
+## Verification
+
+On local PostgreSQL 16.15 (CI uses 18):
+
+- `db:apply` and migration runner apply through 0098; `db:migration-equivalence` matched fresh, upgraded and compiled catalogs.
+- New `commerce-hosted-checkout.test.ts` passed with a controlled Stripe test double. It covers exact-total checkout, reopen idempotency, foreign-user denial and forged-signature rejection. It also covers single settlement, allocation and entitlement, three parallel duplicates plus a second event for the same payment, a disagreeing provider readback (nothing recorded), fulfillment outage with recovery, and restricted-role denials.
+- `commerce-lifecycle.test.ts` still passes.
+- API unit suite passed 314/314; lint, typecheck, architecture and foundation checks passed.
+- Canonical CI, `db:scenarios`, browser and independent acceptance were not run in this session. No live Stripe call and no primary migration.
+
+## Remaining work
+
+- WS-00 confirmation of `0098` and ordering with reserved `0097`.
+- Stripe test-mode credentials and endpoint secret, plus deployment of the worker runtime role and recovery schedule.
+- Refund and failed-payment events.
+- Guardian and institutional hosted checkout; currencies beyond the two-decimal allowlist; missed-webhook polling.
+- Web checkout, return and receipt screens.
+
+## References
+
+Base main `6bf4ae81a87024f02912ae669edd9040f2c87f89`. [Work record](../../work/COMMERCE.md).

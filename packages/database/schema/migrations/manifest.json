@@ -958,6 +958,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0096-institutional-administration and recorded its artifact checksum",
       "skippedMessage": "skipped 0096-institutional-administration; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0098-commerce-provider-payments",
+      "sql": "0098-commerce-provider-payments.sql",
+      "modelSha256": "210c6f8ade4d72f99906f399d4f126e996273e9981b2c0827c277e0a39df7a10",
+      "schemaSha256": "239a49e85617230bf99da3de6c082a35252703660fbbe792d8dcbdb41e9b3eb9",
+      "artifact": "../forward/0098-commerce-provider-payments.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0098-commerce-provider-payments and recorded its artifact checksum",
+      "skippedMessage": "skipped 0098-commerce-provider-payments; recorded checksum matches the forward artifact"
     }
   ]
 }

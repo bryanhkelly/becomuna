@@ -696,8 +696,14 @@
         "decimal invoice balances from invoice_line_balance"
       ],
       "dependency_ids": ["AUTH-05", "DATA-04"],
-      "consumers": ["apps/api/src/modules/commerce/routes.ts"],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "consumers": [
+        "apps/api/src/modules/commerce/routes.ts",
+        "apps/api/src/modules/commerce/payment-webhook-route.ts"
+      ],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/commerce-hosted-checkout.test.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -705,7 +711,21 @@
       "limitations": null,
       "evidence": {
         "contains": "REF-06 invoices"
-      }
+      },
+      "operation_access": [
+        {
+          "operation_id": "receiveStripePaymentEvent",
+          "mode": "purpose-token",
+          "workstream": "WS-08",
+          "path": "/api/v1/providers/stripe/webhook",
+          "method": "post",
+          "security_scheme": "stripeWebhookSignature",
+          "policy": "Verify the exact raw body with the configured Stripe endpoint secret and merchant-of-record scope, read the payment back from the provider and match it to the order terms before the restricted payment worker records it.",
+          "test_ref": "apps/api/tests/integration/commerce-hosted-checkout.test.ts",
+          "positive": "assert.equal(accepted.statusCode, 204)",
+          "negative": "assert.equal(tampered.statusCode, 401)"
+        }
+      ]
     },
     {
       "id": "BIZ-06",
@@ -1012,7 +1032,7 @@
       "verification_mode": "disposable-postgres-and-controlled-provider",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023–0024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
+      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023\u20130024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
       "evidence": {
         "contains": "PLAT-03 authenticated SDK attachment journey with persisted readback."
       },

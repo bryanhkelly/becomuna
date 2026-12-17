@@ -16,13 +16,25 @@ import {
   pageInput,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
+import {
+  PaymentProviderError,
+  type PaymentProvider,
+} from './payment-provider.js';
+import { minorUnits } from './payment-worker.js';
+
+// Hosted checkout currencies with two minor units. Others fail closed until
+// their provider minor-unit rules are verified.
+const hostedCheckoutCurrencies = new Set(['USD', 'CAD', 'EUR', 'GBP', 'AUD']);
 
 function money(value: string): string {
   return numericText(value);
 }
 
-export function createCommerceService(database: Database) {
-  return {
+export function createCommerceService(
+  database: Database,
+  paymentProvider?: PaymentProvider,
+) {
+  const service = {
     submitPersonalPurchase(
       credential: string,
       body: { deploymentId: string; priceId: string; idempotencyKey: string },
@@ -1055,5 +1067,70 @@ export function createCommerceService(database: Database) {
         },
       );
     },
+    /** Issue the buyer's invoice if needed and open a hosted checkout for
+     * exactly its total. Payment is recorded only from a verified provider
+     * event; this response is not payment or enrollment success. */
+    async startPersonalPurchaseCheckout(credential: string, orderId: string) {
+      if (!paymentProvider) {
+        throw new ApiError(
+          503,
+          'unavailable',
+          'Online payment is unavailable.',
+        );
+      }
+      const issued = await service.invoicePersonalPurchase(credential, orderId);
+      const invoice = await service.invoice(credential, issued.invoiceId);
+      if (invoice.payerOrganizationId || !invoice.payerPersonId) {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'Online payment supports personal purchases only.',
+        );
+      }
+      if (
+        invoice.state !== 'issued' ||
+        !/^0(?:\.0+)?$/.test(invoice.allocated)
+      ) {
+        throw new ApiError(
+          409,
+          'conflict',
+          'This invoice already has payments or is no longer open.',
+        );
+      }
+      if (!hostedCheckoutCurrencies.has(issued.currency)) {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'Online payment is not available in this currency.',
+        );
+      }
+      try {
+        const receipt = await paymentProvider.createCheckout({
+          orderId,
+          amountMinor: minorUnits(issued.total, 2),
+          currency: issued.currency.toLowerCase(),
+          description: 'Becomuna purchase',
+          idempotencyKey: `checkout/${orderId}/${issued.invoiceId}`,
+        });
+        return {
+          orderId,
+          invoiceId: issued.invoiceId,
+          currency: issued.currency,
+          total: issued.total,
+          provider: receipt.provider,
+          checkoutUrl: receipt.url,
+        };
+      } catch (error) {
+        if (error instanceof PaymentProviderError) {
+          throw new ApiError(
+            503,
+            'unavailable',
+            'Online payment is temporarily unavailable.',
+          );
+        }
+        throw error;
+      }
+    },
   };
+  return service;
 }

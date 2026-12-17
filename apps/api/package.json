@@ -16,6 +16,7 @@
     "test:integration": "tsx --test --test-concurrency=1 --test-force-exit tests/integration/*.test.ts",
     "files:reconcile": "node dist/file-maintenance.js",
     "communications:dispatch": "node dist/communications-dispatch.js",
+    "payments:recover": "node dist/payment-fulfillment-recovery.js",
     "test:pdf": "tsx --test tests/pdf/*.test.ts"
   },
   "dependencies": {

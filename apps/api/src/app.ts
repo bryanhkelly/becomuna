@@ -26,6 +26,13 @@ import {
   loadResendReceiptTarget,
   type ResendReceiptTarget,
 } from './modules/communications/receipt-route.js';
+import { loadPaymentProvider } from './modules/commerce/payment-configuration.js';
+import type { PaymentProvider } from './modules/commerce/payment-provider.js';
+import {
+  loadPaymentWebhookTarget,
+  registerPaymentWebhookRoute,
+  type PaymentWebhookTarget,
+} from './modules/commerce/payment-webhook-route.js';
 import { registerClassMessagingRoutes } from './modules/communications/class-messaging-routes.js';
 import { registerInternalMessagingRoutes } from './modules/communications/internal-messaging-routes.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
@@ -117,6 +124,8 @@ export interface AppOverrides {
   fileStorage?: FileStorage;
   fileScanner?: FileScanner;
   resendReceiptTarget?: ResendReceiptTarget;
+  paymentProvider?: PaymentProvider | null;
+  paymentWebhookTarget?: PaymentWebhookTarget | null;
 }
 
 export async function createApp(
@@ -303,6 +312,11 @@ export async function createApp(
             in: 'header',
             name: 'svix-signature',
           },
+          stripeWebhookSignature: {
+            type: 'apiKey',
+            in: 'header',
+            name: 'stripe-signature',
+          },
           websitePreviewToken: {
             type: 'apiKey',
             in: 'header',
@@ -428,7 +442,19 @@ export async function createApp(
   registerConferenceRoutes(app, database);
   registerSisRoutes(app, database);
   registerWorkspaceRoutes(app, database);
-  registerCommerceRoutes(app, database);
+  registerCommerceRoutes(
+    app,
+    database,
+    overrides.paymentProvider === undefined
+      ? loadPaymentProvider(process.env)
+      : (overrides.paymentProvider ?? undefined),
+  );
+  await registerPaymentWebhookRoute(
+    app,
+    overrides.paymentWebhookTarget === undefined
+      ? loadPaymentWebhookTarget(process.env)
+      : (overrides.paymentWebhookTarget ?? undefined),
+  );
   registerCommunicationsRoutes(app, database);
   registerClassMessagingRoutes(app, database);
   registerInternalMessagingRoutes(app, database);
