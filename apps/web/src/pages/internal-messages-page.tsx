@@ -5,6 +5,7 @@ import { InternalMessagesPanel } from '../components/internal-messages-panel.js'
 export function InternalMessagesPage() {
   const [searchParams] = useSearchParams();
   const classId = searchParams.get('classId') ?? undefined;
+  const threadId = searchParams.get('thread') ?? undefined;
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
@@ -23,7 +24,10 @@ export function InternalMessagesPage() {
           ) : undefined
         }
       />
-      <InternalMessagesPanel {...(classId ? { classId } : {})} />
+      <InternalMessagesPanel
+        {...(classId ? { classId } : {})}
+        {...(threadId ? { threadId } : {})}
+      />
     </PageFrame>
   );
 }

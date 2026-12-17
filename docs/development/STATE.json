@@ -255,6 +255,17 @@
       "owner": "Owner-dispatched integration agent, 2026-12-16",
       "note": "Recovered #198 and #199. Primary through 0093 and ready. Migration renumbered to 0096-institutional-administration on integration (0094 and 0095 were taken on main). Independent acceptance and deployment pending.",
       "evidence": "log/2026-12/2026-12-16-institutional-administration.md"
+    },
+    {
+      "id": "WS-COMMUNICATIONS",
+      "status": "in_progress",
+      "owner": "WS-COMMUNICATIONS implementing owner (Claude Code cloud session, owner dispatch 2026-12-17)",
+      "title": "Complete messaging, notifications and communication delivery",
+      "dependsOn": [],
+      "pullRequests": [245],
+      "spec": "work/COMMUNICATIONS.md",
+      "note": "Owner-dispatched December 17. Notification vocabulary, presentation, shell link and message deep links are on the work branch. Migration 0099-notification-feed (feed ordering, unread count, academic, absence, enrollment and grade release producers) is reserved behind LiveKit 0098 and held as candidates. Coordinate with WS-PRODUCT-COHESION, Classroom Connect and realtime work for session chat.",
+      "evidence": "log/2026-12/2026-12-17-grade-notifications.md"
     }
   ],
   "deferred": [

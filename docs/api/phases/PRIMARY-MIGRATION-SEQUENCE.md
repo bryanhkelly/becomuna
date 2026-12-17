@@ -22,9 +22,10 @@ A new snapshot was rejected by the Neon snapshot quota. Existing snapshot `snap-
 
 ### Pending allocation (not in manifest until forward SQL is integrated)
 
-| Id     | Reserved for                                                | Owner                                                                  | Record                                                                                                         |
-| ------ | ----------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `0098` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md) |
+| Id     | Reserved for                                                | Owner                                                                  | Record                                                                                                                             |
+| ------ | ----------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `0098` | Native LiveKit persistence and restricted realtime commands | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) | [`livekit-migration-allocation.md`](../../../packages/database/schema/closure/livekit-migration-allocation.md)                     |
+| `0099` | Newest-first personal notification feed and unread count    | WS-COMMUNICATIONS                                                      | [`notification-feed-migration-allocation.md`](../../../packages/database/schema/closure/notification-feed-migration-allocation.md) |
 
 Isolated PostgreSQL 18 verification of other native-media candidates does not register an id by itself; coordinate with WS-00 before adding a competing `0098-*` row.
 
