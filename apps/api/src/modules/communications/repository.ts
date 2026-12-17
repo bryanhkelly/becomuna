@@ -37,6 +37,33 @@ export function markRead(sql: Sql, notificationId: string) {
   );
 }
 
+export function setNotificationState(
+  sql: Sql,
+  notificationId: string,
+  state: 'read' | 'unread' | 'archived',
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.set_my_notification_state($1, $2) AS id`,
+    [notificationId, state],
+  );
+}
+
+export function markAllRead(sql: Sql, through: string | null) {
+  return sql.query<{ read: number }>(
+    `SELECT becomuna_auth.mark_all_my_notifications_read($1) AS read`,
+    [through],
+  );
+}
+
+/** Public: the unsubscribe token is the only authority. */
+export function unsubscribeCampaignRecipient(sql: Sql, token: string) {
+  return sql.query<{ organization_name: string }>(
+    `SELECT organization_name
+       FROM becomuna_auth.unsubscribe_campaign_recipient($1)`,
+    [token],
+  );
+}
+
 export interface CampaignRow extends QueryResultRow {
   id: string;
   owner_id: string;

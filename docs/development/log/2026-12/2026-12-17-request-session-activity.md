@@ -1,6 +1,6 @@
 # Record session activity on authenticated requests
 
-Date: 2026-12-17. Committed directly to main. Work record: [session activity management](../../work/SESSION-ACTIVITY-MANAGEMENT.md).
+Date: 2026-12-17. Committed directly to main. Work record: [session activity management](2026-12-17-session-management-closeout.md).
 
 ## Meaningful changes
 

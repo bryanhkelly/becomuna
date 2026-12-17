@@ -49,7 +49,11 @@ export function createResendProvider(
         !validHeader(message.subject) ||
         !message.text.trim() ||
         !uuidPattern.test(message.deliveryId) ||
-        !/^[A-Za-z0-9._:/-]{8,128}$/.test(message.idempotencyKey)
+        !/^[A-Za-z0-9._:/-]{8,128}$/.test(message.idempotencyKey) ||
+        Object.entries(message.headers ?? {}).some(
+          ([name, value]) =>
+            !/^[A-Za-z][A-Za-z0-9-]{0,63}$/.test(name) || !validHeader(value),
+        )
       ) {
         throw new Error('Email submission is invalid');
       }
@@ -70,6 +74,7 @@ export function createResendProvider(
             text: message.text,
             tags: [{ name: 'becomuna_delivery_id', value: message.deliveryId }],
             ...(message.html !== undefined ? { html: message.html } : {}),
+            ...(message.headers ? { headers: message.headers } : {}),
           }),
         });
         if (!response.ok) {

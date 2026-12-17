@@ -25,6 +25,11 @@ export const GoLinkPage = lazy(() =>
     default: module.GoLinkPage,
   })),
 );
+export const CampaignUnsubscribePage = lazy(() =>
+  import('./pages/campaign-unsubscribe-page.js').then((module) => ({
+    default: module.CampaignUnsubscribePage,
+  })),
+);
 export const PublicEventPage = lazy(() =>
   import('./pages/public-event-page.js').then((module) => ({
     default: module.PublicEventPage,

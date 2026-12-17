@@ -5,22 +5,22 @@
   "baseline": {
     "revision": "167234f56b74c55df4fc06cfe535ebbcbbd26fbc",
     "ci": "verify and browser-regression passed on this revision (merge of #248). PR #249 (0107 template install, ecosystem check and this checkpoint) is the next integration candidate.",
-    "primaryLedger": "108 entries through 0108-website-template-install-renderer-identity; ledger digest d03e0a895e3f90b074be8f145a1cb234 equals a runner-built database through 0108. 0098-0106 were owner-authorized and read back on 2026-12-17; 0107 and 0108 were applied on 2026-12-17 on the owner's instruction (see PRIMARY-MIGRATION-SEQUENCE). Open owner finding: becomuna_api_runtime has INHERIT on primary, NOINHERIT everywhere tested.",
-    "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity, product-owner allocated 2026-12-17) are registered and applied to primary on 2026-12-17. Next manifest id 0109; LiveKit is the next eligible consumer. Only the coordinator allocates.",
+    "primaryLedger": "108 entries through 0108-website-template-install-renderer-identity; ledger digest d03e0a895e3f90b074be8f145a1cb234 equals a runner-built database through 0108. 0098-0106 were owner-authorized and read back on 2026-12-17; 0107 and 0108 were applied on 2026-12-17 on the owner's instruction (see PRIMARY-MIGRATION-SEQUENCE). becomuna_api_runtime was set NOINHERIT on primary on 2026-12-17 on the owner's instruction, matching every tested environment.",
+    "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity, product-owner allocated 2026-12-17) are registered and applied to primary on 2026-12-17. 0109 (calendar lookups) and 0110 (notification actions, WS-COMMUNICATIONS, owner directed 2026-12-17) are registered, not applied to primary. 0111 (product activity retention and erasure, WS-SESSION-ACTIVITY-MANAGEMENT, owner directed 2026-12-17) is registered, not applied to primary. Next manifest id 0112; LiveKit is the next eligible consumer. Only the coordinator allocates.",
     "repositories": {
       "brentwood": "main c54e19c7 (verify green; performance job red on Whole library, Patterns, Domain and Analytics budgets, OPEN-GAPS 5). Open PR #67 brings the core entry under budget. Becomuna pins 7e7b82f0 (apps/web/vendor, sha256 6d042af1…), 7 commits behind main; promotion waits for green budgets and visual approval.",
       "websiteTemplates": "main 136004ab = renderer 1.16.0, manifest 6c2c37eb…, the release Becomuna serves and the database install trust names. Open PR #7 (0ebca23) is the single reference-1.17.0 release candidate (consolidates #4); exact-revision CI is blocked by GitHub Actions billing.",
       "shcu": "main b3028c6 (editorial preview; static pages unchanged). Its drafts validate but do not render on the served renderer: page search needs the unbound search component, page getting-started emits demonstration copy; its render rehearsal pins website-templates 0936c80, not 136004a."
     },
     "check": "npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu (BUILD-RELEASE-DEPLOYMENT). It fails today on the two SHCU findings only.",
-    "ownerDecisions": "ALTER ROLE becomuna_api_runtime NOINHERIT on primary; restore GitHub Actions billing for Website Templates; direction for Brentwood page compositions and tailwind-merge so the remaining budgets pass without raising them; SHCU search and getting-started pages.",
+    "ownerDecisions": "Restore GitHub Actions billing for Website Templates; direction for Brentwood page compositions and tailwind-merge so the remaining budgets pass without raising them; SHCU search and getting-started pages.",
     "evidence": "log/2026-12/2026-12-17-restart-checkpoint.md"
   },
   "integrationCoordinator": {
     "authority": "Product owner (GitHub bryanhkelly)",
     "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
     "controls": [
-      "Migration numbering and every primary application. 0107-website-template-trusted-install and 0108-website-template-install-renderer-identity are allocated, registered and applied to primary; next is 0109",
+      "Migration numbering and every primary application. 0107-website-template-trusted-install and 0108-website-template-install-renderer-identity are allocated, registered and applied to primary; 0109-calendar-lookups and 0110-notification-actions are registered (not applied to primary); next is 0111",
       "OpenAPI generation and the generated SDK",
       "Application shell, identity and authorization",
       "The pinned Brentwood package version",
@@ -270,17 +270,6 @@
       "note": "All slices are on main; #226 and #228-#233 were squashed into 761103a0. Settings, roster, attendance, class, enrollment, scope, program, classification, affiliation, report card, certificate, credential, invoice, personal event, curriculum supplier, facilitated session and class history rows link their organization, class and site records. Recorded follow-ups: time zones, server-side learner filters, human-readable record labels, Brentwood record navigation, published Brentwood archive. Search, calendar, communications, files and activity follow entity profiles. A person, program and offering still have no record route."
     },
     {
-      "id": "WS-SESSION-ACTIVITY-MANAGEMENT",
-      "status": "in_progress",
-      "title": "Sign-in session management and product activity across Becomuna, Brentwood and Website Templates",
-      "dependsOn": [],
-      "pullRequests": [],
-      "spec": "work/SESSION-ACTIVITY-MANAGEMENT.md",
-      "owner": "Claude Code cloud session (claude/dazzling-mayer-slye76), owner dispatch 2026-12-17",
-      "note": "#201, #203 and #236 merged; 0099 session administration and 0104 product activity are on main and primary. Remaining: broader action coverage, retention and acceptance.",
-      "evidence": "log/2026-12/2026-12-17-personal-activity-collector.md"
-    },
-    {
       "id": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
       "status": "in_progress",
       "title": "Complete institutional administration across standard settings and Launch Studio",
@@ -298,7 +287,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Calendar lookups (room choice, invitee search) are 0109 and calendar notifications are 0110, on main and not on primary. Week view, public-visibility and notification scenarios are on main. Remaining: Brentwood reference calendar families (Brentwood-owned) and end-to-end acceptance.",
+      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Calendar lookups (room choice, invitee search) are 0109 and calendar notifications are 0112, on main and not on primary. Week view, public-visibility and notification scenarios are on main. Remaining: Brentwood reference calendar families (Brentwood-owned) and end-to-end acceptance.",
       "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
       "evidence": "log/2026-12/2026-12-17-calendar-notifications.md"
     },
@@ -310,8 +299,8 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/COMMUNICATIONS.md",
-      "note": "#245 merged; notification feed, producers and email worker are 0106 on main and primary. Remaining: end-to-end delivery acceptance.",
-      "evidence": "log/2026-12/2026-12-17-notification-migration-0099.md"
+      "note": "#245 merged; notification feed, producers and email worker are 0106 on main and primary. 0110-notification-actions (read/unread/dismiss/mark-all-read, missing-work grade notifications, public campaign unsubscribe) is on main, not applied to primary. Remaining: a gradebook command that records missing work, messaging acceptance, one-click unsubscribe, quiet hours, deployed scheduling and a sender-verified send.",
+      "evidence": "log/2026-12/2026-12-17-notification-actions-0110.md"
     }
   ],
   "deferred": [
@@ -319,6 +308,11 @@
       "id": "WS-TOOLCHAIN",
       "pullRequests": [],
       "reason": "Major compiler and lint upgrades belong to separate compatibility work. Dependabot #99 and #109 are closed unmerged."
+    },
+    {
+      "id": "WS-PUBLIC-ACTIVITY-METADATA",
+      "pullRequests": [],
+      "reason": "Website Templates page and control metadata and a versioned public action vocabulary, from closed WS-SESSION-ACTIVITY-MANAGEMENT (log/2026-12/2026-12-17-session-management-closeout.md). No anonymous visitor collection until a consent and scope contract is accepted. Institutional activity reporting is separate work."
     }
   ]
 }

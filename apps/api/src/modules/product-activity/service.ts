@@ -6,6 +6,7 @@ import type { Database } from '../../foundation/database.js';
 import { ApiError, requireSingleMutationRow } from '../../foundation/errors.js';
 import { parseActivityBatch } from './contracts.js';
 import {
+  eraseMyProductActivity,
   readCurrentProductActivity,
   recordProductActivity,
 } from './repository.js';
@@ -102,6 +103,27 @@ export function createProductActivityService(database: Database) {
               receivedAt: row.received_at.toISOString(),
             })),
           };
+        },
+      );
+    },
+    /** Erase every observation of the calling person, in all sessions. */
+    eraseMine(credential: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalActivityPrincipal(principal);
+          const result = await eraseMyProductActivity(sql, principal);
+          const erased = result.rows[0]?.erased;
+          if (typeof erased !== 'number') {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'Activity erasure could not be confirmed.',
+            );
+          }
+          return { erasedCount: erased };
         },
       );
     },

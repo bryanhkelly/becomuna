@@ -1,5 +1,6 @@
 -- WS-CALENDAR slice 6: calendar notices through the existing notification
--- feed and notification email (0106-notification-feed).
+-- feed and notification email (0106-notification-feed). The email title
+-- function extends the 0110-notification-actions definition.
 --
 -- Audiences:
 --   * Appointments (events on a personal calendar): every participant who has
@@ -195,6 +196,7 @@ RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
         WHEN 'revoked' THEN 'Credential revoked' END
       WHEN 'grade' THEN CASE p_payload->>'event'
         WHEN 'feedback' THEN 'New feedback'
+        WHEN 'missing' THEN 'Missing work'
         WHEN 'corrected' THEN 'Grade updated'
         WHEN 'released' THEN CASE WHEN p_payload->>'hasFeedback'='true'
           THEN 'Grade and feedback released' ELSE 'Grade released' END

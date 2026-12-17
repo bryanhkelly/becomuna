@@ -211,6 +211,88 @@ export function registerCommunicationsRoutes(
       ),
   );
 
+  for (const [action, operationId, state] of [
+    ['unread', 'markMyNotificationUnread', 'unread'],
+    ['dismiss', 'dismissMyNotification', 'archived'],
+  ] as const) {
+    app.post(
+      `/api/v1/me/notifications/:notificationId/${action}`,
+      {
+        schema: {
+          operationId,
+          tags: ['Communications'],
+          security: [{ bearerAuth: [] }],
+          params,
+          response: { 200: outcomeSchema, ...errors },
+        },
+      },
+      async (request) =>
+        service.setState(
+          bearerCredential(request.headers.authorization),
+          (request.params as { notificationId: string }).notificationId,
+          state,
+        ),
+    );
+  }
+
+  app.post(
+    '/api/v1/me/notifications/read-all',
+    {
+      schema: {
+        operationId: 'markAllMyNotificationsRead',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { through: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['read'],
+            properties: { read: { type: 'integer', minimum: 0 } },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.markAllRead(
+        bearerCredential(request.headers.authorization),
+        (request.body ?? {}) as { through?: string },
+      ),
+  );
+
+  app.post(
+    '/api/v1/public/campaign-unsubscribes/:token',
+    {
+      schema: {
+        operationId: 'unsubscribeFromCampaignEmail',
+        tags: ['Communications'],
+        security: [],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['token'],
+          properties: { token: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['organizationName'],
+            properties: { organizationName: { type: 'string' } },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.unsubscribe((request.params as { token: string }).token),
+  );
+
   app.get(
     '/api/v1/organizations/:organizationId/campaigns',
     {

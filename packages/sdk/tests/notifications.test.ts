@@ -7,6 +7,7 @@ import {
   notificationEmailPurposes,
   producedNotificationCategories,
   notificationKinds,
+  notificationPriority,
   notificationTitle,
   notificationTypes,
   type NotificationSubject,
@@ -14,9 +15,11 @@ import {
 
 const forward = new URL('../../database/schema/forward/', import.meta.url);
 const notificationMigration = new URL('0106-notification-feed.sql', forward);
-/** 0110 replaces the email purpose and title functions with calendar entries. */
+/** 0109 replaces the grade producer and the email title function. */
+const notificationActions = new URL('0110-notification-actions.sql', forward);
+/** 0112 replaces the email purpose and title functions with calendar entries. */
 const calendarNotificationMigration = new URL(
-  '0110-calendar-notifications.sql',
+  '0112-calendar-notifications.sql',
   forward,
 );
 
@@ -175,7 +178,7 @@ void test('candidate absence and enrollment payloads classify', () => {
 });
 
 void test('the grade producer writes the registered grade events', () => {
-  const source = readFileSync(notificationMigration, 'utf8');
+  const source = readFileSync(notificationActions, 'utf8');
   const body = source.slice(
     source.indexOf('FUNCTION becomuna_auth.notify_grade_release'),
   );
@@ -184,7 +187,12 @@ void test('the grade producer writes the registered grade events', () => {
       .slice(body.indexOf('v_event:=CASE'), body.indexOf('END;'))
       .matchAll(/THEN '([a-z]+)'|ELSE '([a-z]+)'/g),
   ].map((match) => match[1] ?? match[2]);
-  assert.deepEqual(events.sort(), ['corrected', 'feedback', 'released']);
+  assert.deepEqual(events.sort(), [
+    'corrected',
+    'feedback',
+    'missing',
+    'released',
+  ]);
   assert.equal(notificationTypes.grade.kind, 'academic');
   assert.match(body, /'source','grade'/);
   assert.doesNotMatch(body, /'(points|level|feedback|title)',/);
@@ -281,7 +289,11 @@ void test('every produced category has an email preference purpose', () => {
 });
 
 void test('email titles and purposes in SQL match the SDK vocabulary', () => {
+  // The latest definitions of the email purpose and title functions.
   const source = readFileSync(calendarNotificationMigration, 'utf8');
+  const titles = source.slice(
+    source.indexOf('FUNCTION becomuna_auth.notification_email_title'),
+  );
   const id = '550e8400-e29b-41d4-a716-446655440000';
   const startsAt = '2026-12-18T15:00:00Z';
   const subjects: NotificationSubject[] = [
@@ -332,15 +344,16 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       event,
       family: false,
     })),
-    ...(['released', 'corrected', 'feedback'] as const).flatMap((event) =>
-      [true, false].map((hasFeedback) => ({
-        type: 'grade' as const,
-        event,
-        evaluationId: id,
-        classId: id,
-        hasFeedback,
-        family: false,
-      })),
+    ...(['released', 'corrected', 'feedback', 'missing'] as const).flatMap(
+      (event) =>
+        [true, false].map((hasFeedback) => ({
+          type: 'grade' as const,
+          event,
+          evaluationId: id,
+          classId: id,
+          hasFeedback,
+          family: false,
+        })),
     ),
   ];
   const covered = new Set(subjects.map((subject) => subject.type));
@@ -351,7 +364,7 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   );
   for (const subject of subjects) {
     const title = notificationTitle(subject);
-    assert.match(source, new RegExp(`(?:THEN|ELSE) '${title}'`), title);
+    assert.match(titles, new RegExp(`(?:THEN|ELSE) '${title}'`), title);
   }
   for (const [category, purpose] of Object.entries(notificationEmailPurposes)) {
     assert.match(source, new RegExp(`THEN '${purpose}'`), category);
@@ -437,4 +450,19 @@ void test('unregistered or incomplete payloads stay unclassified', () => {
     undefined,
   );
   assert.equal(notificationCategory(undefined), undefined);
+});
+
+void test('missing work asks for action; other grade events are routine', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const grade = (event: 'released' | 'missing') =>
+    classifyNotification({
+      kind: 'academic',
+      payload: { source: 'grade', event, evaluationId: id, classId: id },
+    });
+  const missing = grade('missing');
+  const released = grade('released');
+  assert.ok(missing && released);
+  assert.equal(notificationTitle(missing), 'Missing work');
+  assert.equal(notificationPriority(missing), 'action-required');
+  assert.equal(notificationPriority(released), 'routine');
 });

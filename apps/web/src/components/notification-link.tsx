@@ -3,7 +3,8 @@ import {
   type NotificationItem,
 } from '@becomuna/brentwood';
 import {
-  useMarkNotificationRead,
+  canChangeNotificationStatus,
+  useNotificationActions,
   useNotificationFeed,
   useUnreadNotificationCount,
 } from '../lib/notifications.js';
@@ -17,7 +18,7 @@ const recentLimit = 8;
 export function NotificationLink() {
   const recent = useNotificationFeed({ limit: recentLimit });
   const unread = useUnreadNotificationCount({ live: true });
-  const read = useMarkNotificationRead();
+  const actions = useNotificationActions();
   return (
     <ProductNotificationLink
       href="/notifications"
@@ -26,16 +27,13 @@ export function NotificationLink() {
       {...(unread.unread !== undefined ? { unread: unread.unread } : {})}
       feed={{
         items: recent.items,
-        busy: recent.loading || Boolean(read.pending),
+        busy: recent.loading || Boolean(actions.pending),
         compact: true,
         limit: recentLimit,
-        canChangeStatus: (
-          item: NotificationItem,
-          next: NotificationItem['status'],
-        ) => item.status === 'unread' && next === 'read',
-        onStatusChange: (id, status) => {
-          if (status === 'read') void read.markRead(id);
-        },
+        canChangeStatus: canChangeNotificationStatus,
+        onStatusChange: (id: string, status: NotificationItem['status']) =>
+          void actions.setStatus(id, status),
+        onReadAll: () => void actions.readAll(recent.items[0]?.id),
       }}
     />
   );

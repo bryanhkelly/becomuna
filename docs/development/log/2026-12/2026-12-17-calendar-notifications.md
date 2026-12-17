@@ -4,7 +4,7 @@
 
 This is WS-CALENDAR slice 6, with the remaining slice 5 proof work, committed directly to main by the product owner's direction.
 
-- **Migration `0110-calendar-notifications`.** It guards on the `0109-calendar-lookups` ledger row.
+- **Migration `0112-calendar-notifications`.** It guards on the `0111-product-activity-retention` ledger row.
   - `calendar_notice_recipients(event)`:
     - appointments (events on a personal calendar) reach participants who have not declined;
     - class sessions reach learners with an active class enrollment at the session start, plus guardians whose current authority includes attendance.
@@ -29,8 +29,8 @@ This is WS-CALENDAR slice 6, with the remaining slice 5 proof work, committed di
 
 ## Verification
 
-- The schema compiles and matches the model. The numbered chain applied 0001 through 0110 on a fresh disposable database.
-- The full `run_scenarios.py` suite passed on `becomuna_test_core` with the public-visibility and lookup scenarios. The notification scenario passed on the same database after 0110.
+- The schema compiles and matches the model. The numbered chain applied 0001 through 0112 on a fresh disposable database.
+- The full `run_scenarios.py` suite passed on `becomuna_test_core` with the public-visibility and lookup scenarios. The notification scenario passed on the same database after 0112.
 - `typecheck` and `lint` pass. Unit tests pass: SDK 67 of 67, web 210 of 210, API 322 of 322.
 - Not done:
   - a communications worker run against a provider;
@@ -41,7 +41,7 @@ This is WS-CALENDAR slice 6, with the remaining slice 5 proof work, committed di
 
 - Brentwood reference calendar, event, conference and room families, in the Brentwood repository.
 - End-to-end acceptance on a production build with synthetic personas.
-- Primary application of 0109 and 0110 needs separate owner authorization.
+- Primary application of 0109 and 0112 needs separate owner authorization.
 
 ## References
 

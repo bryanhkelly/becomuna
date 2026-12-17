@@ -5,6 +5,7 @@ import { dispatchCampaignEmails } from './modules/communications/dispatch-worker
 import {
   createNotificationDispatchRepository,
   notificationEmailSettings,
+  webOriginSetting,
 } from './modules/communications/notification-dispatch-repository.js';
 import { campaignWorkerTarget } from './modules/communications/worker-configuration.js';
 
@@ -13,7 +14,8 @@ const calendarReminderBatch = 500;
 
 /**
  * One worker pass, one role and one provider: calendar reminders, campaign
- * email, then notification email when it is configured. The notification pass runs the
+ * email, each with an unsubscribe link, then notification email when it is
+ * configured. The notification pass runs the
  * same bounded dispatch loop over notification_deliveries.
  */
 async function run() {
@@ -21,6 +23,9 @@ async function run() {
   const provider = loadEmailProvider(process.env);
   if (!provider) throw new Error('Email transport is unavailable');
   const notifications = notificationEmailSettings(process.env);
+  // Campaign email always carries an unsubscribe link, so it needs the origin.
+  const origin = webOriginSetting(process.env);
+  if (!origin) throw new Error('Campaign email requires BECOMUNA_WEB_ORIGIN');
   const database = createDatabase(target.database);
   try {
     // In-app calendar reminders are issued first, so an opted-in reminder's
@@ -33,7 +38,7 @@ async function run() {
       return result.rows[0]?.issued ?? 0;
     });
     const campaigns = await dispatchCampaignEmails(
-      createCampaignDispatchRepository(database),
+      createCampaignDispatchRepository(database, { origin }),
       provider,
       target.limit,
     );

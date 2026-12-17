@@ -1,6 +1,6 @@
 # Mount the personal activity collector
 
-Date: 2026-12-17. Committed directly to main at the owner's instruction. Work record: [session activity management](../../work/SESSION-ACTIVITY-MANAGEMENT.md).
+Date: 2026-12-17. Committed directly to main at the owner's instruction. Work record: [session activity management](2026-12-17-session-management-closeout.md).
 
 ## Meaningful changes
 

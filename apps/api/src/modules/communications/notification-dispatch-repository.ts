@@ -13,6 +13,32 @@ const senderPattern =
   /^(?:[^<>@\r\n]{1,100} <[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63}>|[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63})$/;
 
 /**
+ * The https web origin used for links in email, with no path or credentials,
+ * so a link cannot point anywhere else. Undefined when not configured.
+ */
+export function webOriginSetting(
+  environment: NodeJS.ProcessEnv,
+): string | undefined {
+  const origin = environment['BECOMUNA_WEB_ORIGIN']?.trim();
+  if (!origin) return undefined;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    throw new Error('Web origin configuration is invalid');
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.origin !== origin.replace(/\/$/, '') ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error('Web origin configuration is invalid');
+  }
+  return url.origin;
+}
+
+/**
  * Notification email is off unless both settings are present. The origin must
  * be an https origin with no path, so links cannot point anywhere else.
  */
@@ -25,21 +51,11 @@ export function notificationEmailSettings(
   if (!sender || !origin || !senderPattern.test(sender)) {
     throw new Error('Notification email configuration is invalid');
   }
-  let url: URL;
   try {
-    url = new URL(origin);
+    return { sender, origin: webOriginSetting(environment) ?? '' };
   } catch {
     throw new Error('Notification email configuration is invalid');
   }
-  if (
-    url.protocol !== 'https:' ||
-    url.origin !== origin.replace(/\/$/, '') ||
-    url.username ||
-    url.password
-  ) {
-    throw new Error('Notification email configuration is invalid');
-  }
-  return { sender, origin: url.origin };
 }
 
 /**

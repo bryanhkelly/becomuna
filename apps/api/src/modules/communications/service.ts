@@ -70,6 +70,64 @@ export function createCommunicationsService(database: Database) {
         },
       );
     },
+    setState(
+      credential: string,
+      notificationId: string,
+      state: 'unread' | 'archived',
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql) => {
+          const result = await repository.setNotificationState(
+            sql,
+            notificationId,
+            state,
+          );
+          requireMutationReceipt(result.rows[0]?.id, notificationId, {
+            failure: new ApiError(
+              503,
+              'unavailable',
+              'The notification state could not be verified.',
+            ),
+          });
+          return { notificationId, state };
+        },
+      );
+    },
+    markAllRead(credential: string, body: { through?: string }) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql) => {
+          const result = await repository.markAllRead(
+            sql,
+            body.through ?? null,
+          );
+          return { read: Number(result.rows[0]?.read ?? 0) };
+        },
+      );
+    },
+    /** Public unsubscribe from one organization's campaign email. */
+    unsubscribe(token: string) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await repository.unsubscribeCampaignRecipient(
+          sql,
+          token,
+        );
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(
+            404,
+            'not_found',
+            'This unsubscribe link is not valid.',
+          );
+        }
+        return { organizationName: row.organization_name };
+      });
+    },
 
     listCampaigns(
       credential: string,

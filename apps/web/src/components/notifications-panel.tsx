@@ -1,13 +1,8 @@
-import {
-  Button,
-  NotificationFeed,
-  Notice,
-  Panel,
-  type NotificationItem,
-} from '@becomuna/brentwood';
+import { Button, NotificationFeed, Notice, Panel } from '@becomuna/brentwood';
 import { useState } from 'react';
 import {
-  useMarkNotificationRead,
+  canChangeNotificationStatus,
+  useNotificationActions,
   useNotificationFeed,
   type NotificationFilter,
 } from '../lib/notifications.js';
@@ -21,14 +16,6 @@ export function NotificationsPanel() {
   return <ScopedNotificationsPanel key={scopeKey} />;
 }
 
-/** Only unread to read is a persisted transition; other feed actions stay off. */
-function canChangeStatus(
-  item: NotificationItem,
-  next: NotificationItem['status'],
-): boolean {
-  return item.status === 'unread' && next === 'read';
-}
-
 function ScopedNotificationsPanel() {
   const [filter, setFilter] = useUrlChoice<NotificationFilter>(
     'notifications',
@@ -38,7 +25,7 @@ function ScopedNotificationsPanel() {
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors[cursors.length - 1];
   const feed = useNotificationFeed({ filter, ...(cursor ? { cursor } : {}) });
-  const read = useMarkNotificationRead();
+  const read = useNotificationActions();
 
   return (
     <Panel
@@ -71,10 +58,19 @@ function ScopedNotificationsPanel() {
           setCursors([]);
         }}
         busy={feed.loading || Boolean(read.pending)}
-        canChangeStatus={canChangeStatus}
-        onStatusChange={(id, status) => {
-          if (status === 'read') void read.markRead(id, feed.refetch);
-        }}
+        canChangeStatus={canChangeNotificationStatus}
+        onStatusChange={(id, status) =>
+          void read.setStatus(id, status, feed.refetch)
+        }
+        onReadAll={() =>
+          // Through the newest notification on screen, so one that arrives
+          // afterwards stays unread. Past the first page the newest is not
+          // loaded, and the person asked for everything.
+          void read.readAll(
+            cursor ? undefined : feed.items[0]?.id,
+            feed.refetch,
+          )
+        }
       />
       <div className="action-row">
         <Button
