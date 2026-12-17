@@ -142,7 +142,7 @@ void test('edited forms warn, accepted forms stop warning, and no draft is store
   assert.deepEqual({ ...dom.window.localStorage }, before);
   assert.equal(dom.window.sessionStorage.length, 0);
   fireEvent.click(view.getByRole('button', { name: 'Save note' }));
-  await view.findByText('Command applied.');
+  await view.findByText('Changes saved.');
   await waitFor(() => assert.equal(hasUnsavedChanges(), false));
   assert.equal(view.queryByText('You have unsaved changes.') === null, true);
 });

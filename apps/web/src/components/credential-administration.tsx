@@ -163,7 +163,7 @@ export function CredentialAdministration({
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
-        eyebrow={isClass ? 'Native Class' : 'Program deployment'}
+        eyebrow={isClass ? 'Class' : 'Program deployment'}
         title={isClass ? 'Credential administration' : 'Program credentials'}
         subtitle={
           isClass

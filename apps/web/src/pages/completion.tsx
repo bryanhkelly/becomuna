@@ -93,7 +93,7 @@ export function CompletionPage() {
             </Panel>
             <Panel
               title="Adopt Class completion policy"
-              description="Pins the exact policy version for this native Class."
+              description="Uses this policy version for this class."
             >
               <OperationForm
                 fields={[

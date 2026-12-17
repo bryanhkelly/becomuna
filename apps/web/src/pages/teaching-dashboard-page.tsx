@@ -139,7 +139,7 @@ export function TeachingDashboardPage({
         {view !== 'sessions' && (
           <Panel
             title={view === 'grades' ? 'Class gradebooks' : 'Teaching Classes'}
-            description="Native Classes where this actor has accepted teaching authority."
+            description="Classes you teach."
           >
             <QueryState
               loading={

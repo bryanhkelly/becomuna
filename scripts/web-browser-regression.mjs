@@ -981,8 +981,34 @@ try {
           await form.getByLabel(/^Family name/).fill('Registrar');
           await form.getByLabel(/^Email/).fill(email);
           await form.getByLabel(/^Role /).selectOption('registrar');
-          await form.getByLabel(/^Scope kind/).selectOption('operation');
-          await form.getByLabel(/^Scope ID/).fill(scope.operationId);
+          await form.getByLabel(/^Applies to/).selectOption('operation');
+          // The operation is chosen by name; the request still carries its id.
+          const operations = await manager.client.GET(
+            '/api/v1/organizations/{organizationId}/operations',
+            {
+              headers,
+              params: {
+                path: { organizationId: scope.organizationId },
+                query: { limit: 99 },
+              },
+            },
+          );
+          assert.equal(operations.response.status, 200);
+          const operationName = operations.data?.items.find(
+            (operation) => operation.id === scope.operationId,
+          )?.name;
+          assert.ok(operationName);
+          const scopeChoice = form.getByRole('combobox', {
+            name: /^Assigned organization, site or class/,
+          });
+          await scopeChoice.click();
+          await scopeChoice.fill(operationName);
+          // An option's name also carries its description (the operation kind).
+          await managerPage
+            .getByRole('option')
+            .filter({ hasText: operationName })
+            .first()
+            .click();
           const issued = managerPage.waitForResponse(
             (r) =>
               r.request().method() === 'POST' &&
@@ -991,6 +1017,10 @@ try {
           await form.getByRole('button', { name: 'Create invitation' }).click();
           const response = await issued;
           assert.equal(response.status(), 201);
+          assert.equal(
+            response.request().postDataJSON().scopeId,
+            scope.operationId,
+          );
           const invitation = await response.json();
           const staffRow = managerPage
             .getByRole('row')

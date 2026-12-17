@@ -39,7 +39,7 @@ export function MyLearningPage() {
       <PageHeader
         eyebrow="Learner workspace"
         title="My Learning"
-        subtitle="Current and historical native Class placements returned for this exact account context."
+        subtitle="Your current and past classes."
         actions={
           <Button
             type="button"

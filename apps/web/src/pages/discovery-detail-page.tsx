@@ -79,7 +79,7 @@ export function DiscoveryDetailPage() {
             {detail.data.classes.length === 0 ? (
               <EmptyState
                 title="No Classes are available"
-                description="A deployed offering can exist before a native Class is placed."
+                description="Classes appear here once the program creates them."
               />
             ) : null}
             <div className="discovery-grid">

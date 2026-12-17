@@ -11,6 +11,12 @@ import {
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { useUnreadNotificationCount } from '../lib/notifications.js';
+import {
+  readableState as readable,
+  workspaceKindLabel,
+  workspaceRecordAction,
+} from '../lib/workspace-actions.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { RecentDestinationsPanel } from '../components/recent-destinations-panel.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -44,7 +50,49 @@ export function DashboardPage() {
       )
     : [];
   const learningClasses = workspace.data?.sections.learning_classes || [];
+  const otherWork = sections.filter((item) => item.kind !== 'learning_classes');
   const firstName = session?.actor.givenName || 'there';
+  const capabilities = session?.workspace.capabilities ?? [];
+  const unread = useUnreadNotificationCount();
+  const kinds = new Set(sections.map((item) => item.kind));
+  const nextSteps = [
+    ...(unread.unread
+      ? [
+          {
+            href: '/notifications',
+            label: `Review ${unread.unread} unread notification${unread.unread === 1 ? '' : 's'}`,
+          },
+        ]
+      : []),
+    ...(kinds.has('learning_classes')
+      ? [{ href: '/learning/assignments', label: 'Check assignments' }]
+      : []),
+    ...(kinds.has('teaching_classes')
+      ? [{ href: '/teaching/gradebook', label: 'Open gradebook' }]
+      : []),
+    ...(kinds.has('facilitation')
+      ? [{ href: '/facilitation', label: 'Open upcoming sessions' }]
+      : []),
+    ...(kinds.has('dependents')
+      ? [{ href: '/family', label: 'View family records' }]
+      : []),
+    ...(capabilities.includes('write_enrollment')
+      ? [{ href: '/enrollments', label: 'Review applications' }]
+      : []),
+    ...(capabilities.includes('write_catalog') ||
+    capabilities.includes('write_enrollment')
+      ? [{ href: '/classes', label: 'Manage classes' }]
+      : []),
+    ...(capabilities.includes('manage_organization') &&
+    session?.workspace.organizationId
+      ? [
+          {
+            href: `/organizations/${session.workspace.organizationId}/people`,
+            label: 'Manage people and access',
+          },
+        ]
+      : []),
+  ];
 
   return (
     <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
@@ -57,9 +105,7 @@ export function DashboardPage() {
         }
       />
       <QueryState
-        loading={
-          workspace.loading ? 'Loading your authorized workspace.' : undefined
-        }
+        loading={workspace.loading ? 'Loading your workspace.' : undefined}
         error={
           workspace.error == null
             ? undefined
@@ -70,16 +116,35 @@ export function DashboardPage() {
         empty={
           <EmptyState
             title="No assigned work yet"
-            description="This workspace will show only resources authorized for the current account and context."
+            description="Classes, applications and duties assigned to you will appear here."
           />
         }
       >
         <DashboardLayout
           primary={
             <>
+              {nextSteps.length ? (
+                <DashboardPanel
+                  title="Next steps"
+                  description="Shortcuts for the work in this workspace."
+                >
+                  <div className="action-row">
+                    {nextSteps.map((step) => (
+                      <Button
+                        key={step.href}
+                        asChild
+                        variant="outline"
+                        size="sm"
+                      >
+                        <Link to={step.href}>{step.label}</Link>
+                      </Button>
+                    ))}
+                  </div>
+                </DashboardPanel>
+              ) : null}
               <DashboardPanel
-                title="My Classes"
-                description="Native Class placements authorized for the active account context."
+                title="My classes"
+                description="Classes you are enrolled in."
                 action={
                   <Button asChild variant="ghost" size="sm">
                     <Link to="/learning">View all</Link>
@@ -90,45 +155,66 @@ export function DashboardPage() {
                   <ul className="workspace-list">
                     {learningClasses.map((item) => (
                       <li key={item.id}>
-                        <StatusBadge>{item.state}</StatusBadge>
+                        <StatusBadge>{readable(item.state)}</StatusBadge>
                         <Link to={`/learning/classes/${item.details.classId}`}>
                           <strong>{item.title}</strong>
                         </Link>
-                        <small>{item.details.creditMode}</small>
+                        <small>{readable(item.details.creditMode)}</small>
+                        <Link to={`/learning/classes/${item.details.classId}`}>
+                          Continue learning
+                        </Link>
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <EmptyState
-                    title="No current Classes"
-                    description="When you enroll in a Class, it will appear here."
+                    title="No current classes"
+                    description="Classes appear here once your enrollment is confirmed."
                     kind="first-use"
                     actions={
                       <Button asChild variant="outline" size="sm">
-                        <Link to="/discover">Find a Class</Link>
+                        <Link to="/discover">Find a class</Link>
                       </Button>
                     }
                   />
                 )}
               </DashboardPanel>
               <RecentDestinationsPanel />
-              <DashboardPanel
-                title="Authorized work"
-                description="Other records and activities returned for this exact workspace."
-              >
-                <ul className="workspace-list">
-                  {sections.map((item) => (
-                    <li key={`${item.kind}-${item.id}`}>
-                      <StatusBadge>{item.state}</StatusBadge>
-                      <strong>{item.title}</strong>
-                      <small>{item.kind.replaceAll('_', ' ')}</small>
-                    </li>
-                  ))}
-                </ul>
-              </DashboardPanel>
+              {otherWork.length ? (
+                <DashboardPanel
+                  title="Your work"
+                  description="Classes, applications, sessions and family records in this workspace."
+                >
+                  <ul className="workspace-list">
+                    {otherWork.map((item) => {
+                      const action = workspaceRecordAction(
+                        item.kind,
+                        item.details,
+                        capabilities,
+                      );
+                      return (
+                        <li key={`${item.kind}-${item.id}`}>
+                          <StatusBadge>{readable(item.state)}</StatusBadge>
+                          {action ? (
+                            <Link to={action.href}>
+                              <strong>{item.title}</strong>
+                            </Link>
+                          ) : (
+                            <strong>{item.title}</strong>
+                          )}
+                          <small>{workspaceKindLabel(item.kind)}</small>
+                          {action ? (
+                            <Link to={action.href}>{action.label}</Link>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </DashboardPanel>
+              ) : null}
               <DashboardPanel
                 title="Highlights"
-                description="Authorized workspace highlights."
+                description="News and updates for this workspace."
               >
                 <QueryState
                   loading={
@@ -164,7 +250,7 @@ export function DashboardPage() {
               ) ? (
                 <DashboardPanel
                   title="Administration"
-                  description="Supported organization actions."
+                  description="Organization settings, people and sites."
                 >
                   <Button asChild variant="outline">
                     <Link to="/organizations">View organizations</Link>

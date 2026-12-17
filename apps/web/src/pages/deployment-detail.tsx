@@ -77,12 +77,12 @@ export function DeploymentDetailPage() {
           }
           main={
             <Panel
-              title="Native Classes"
+              title="Classes"
               description="Classes projected from this deployment. The offering version does not itself authorize local operation."
             >
               <DirectoryTable
                 label="Deployment Classes"
-                caption="Native Classes attached to this authorized deployment."
+                caption="Classes in this deployment."
                 rows={record?.classes ?? []}
                 rowKey={(row) => row.id}
                 columns={[
@@ -119,13 +119,13 @@ export function DeploymentDetailPage() {
                 empty={
                   <EmptyState
                     title="No Classes deployed"
-                    description="Place a native Class when the deployment, curriculum, schedule, and operation are ready."
+                    description="Create a class once the deployment, curriculum and schedule are ready."
                     actions={
                       <Button asChild variant="outline">
                         <Link
                           to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
                         >
-                          Place Class
+                          Create class
                         </Link>
                       </Button>
                     }
@@ -176,12 +176,8 @@ export function DeploymentDetailPage() {
                 <Link
                   to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
                 >
-                  Manage native Classes
+                  Manage classes
                 </Link>
-                <p>
-                  Site qualification and branded publication remain APP-01 and
-                  APP-05 workflows.
-                </p>
               </Panel>
             </div>
           }

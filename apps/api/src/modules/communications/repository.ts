@@ -3,7 +3,6 @@ import type { Sql } from '../../foundation/database.js';
 
 export interface NotificationRow extends QueryResultRow {
   id: string;
-  person_id: string;
   kind: string;
   state: 'unread' | 'read' | 'archived';
   payload: Record<string, unknown>;
@@ -14,12 +13,20 @@ export interface NotificationRow extends QueryResultRow {
 export function listNotifications(
   sql: Sql,
   limit: number,
-  after: string | null,
+  before: string | null,
+  unreadOnly: boolean,
 ) {
+  // Newest first by created_at, then id; the cursor is the last id returned.
   return sql.query<NotificationRow>(
-    `SELECT id, person_id, kind, state, payload, created_at
-       FROM becomuna_auth.my_notifications($1, $2)`,
-    [limit, after],
+    `SELECT id, kind, state, payload, created_at
+       FROM becomuna_auth.my_notification_feed($1, $2, $3)`,
+    [limit, before, unreadOnly],
+  );
+}
+
+export function unreadNotificationCount(sql: Sql) {
+  return sql.query<{ unread: number }>(
+    `SELECT becomuna_auth.my_unread_notification_count() AS unread`,
   );
 }
 

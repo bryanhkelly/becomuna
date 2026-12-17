@@ -37,7 +37,7 @@ function ScopedNotificationsPanel() {
   );
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors[cursors.length - 1];
-  const feed = useNotificationFeed(cursor ? { cursor } : {});
+  const feed = useNotificationFeed({ filter, ...(cursor ? { cursor } : {}) });
   const read = useMarkNotificationRead();
 
   return (
@@ -66,7 +66,10 @@ function ScopedNotificationsPanel() {
       <NotificationFeed
         items={feed.items}
         filter={filter}
-        onFilterChange={setFilter}
+        onFilterChange={(next) => {
+          setFilter(next);
+          setCursors([]);
+        }}
         busy={feed.loading || Boolean(read.pending)}
         canChangeStatus={canChangeStatus}
         onStatusChange={(id, status) => {

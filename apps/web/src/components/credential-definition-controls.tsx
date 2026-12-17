@@ -116,7 +116,7 @@ export function DeploymentCredentialDraft({
   const available = classes.data?.items ?? [];
   return (
     <QueryState
-      loading={classes.loading ? 'Loading native Classes.' : undefined}
+      loading={classes.loading ? 'Loading classes.' : undefined}
       error={classes.error instanceof Error ? classes.error.message : undefined}
       onRetry={() => void classes.refetch()}
     >
@@ -134,7 +134,7 @@ export function DeploymentCredentialDraft({
         fields={[
           {
             name: 'requiredClassIds',
-            label: 'Required native Classes',
+            label: 'Required classes',
             validate: (value) =>
               Array.isArray(value) && value.length > 0
                 ? undefined
@@ -147,7 +147,7 @@ export function DeploymentCredentialDraft({
                 : [];
               return (
                 <fieldset id={id} disabled={disabled}>
-                  <legend>Required native Classes</legend>
+                  <legend>Required classes</legend>
                   {available.map((row) => (
                     <label key={row.id}>
                       <Checkbox

@@ -954,7 +954,11 @@
       "tier": "D",
       "status": "verified",
       "owner_path": "apps/api/src/modules/communications/service.ts",
-      "public_contracts": ["listMyNotifications", "markMyNotificationRead"],
+      "public_contracts": [
+        "listMyNotifications",
+        "getMyNotificationSummary",
+        "markMyNotificationRead"
+      ],
       "dependency_ids": ["AUTH-05", "PLAT-05"],
       "consumers": ["apps/api/src/modules/communications/routes.ts"],
       "test_refs": [
@@ -972,7 +976,11 @@
       "activation": {
         "workstream": "WS-07",
         "reason": "The communications module now owns the notification feed and idempotent read-state surface.",
-        "operation_ids": ["listMyNotifications", "markMyNotificationRead"]
+        "operation_ids": [
+          "listMyNotifications",
+          "getMyNotificationSummary",
+          "markMyNotificationRead"
+        ]
       }
     },
     {

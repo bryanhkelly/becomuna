@@ -37,6 +37,7 @@ import {
 import { IdleSessionWarning } from './components/idle-session-warning.js';
 import { usePersonalActivityCollection } from './lib/personal-activity-collection.js';
 import { NotificationLink } from './components/notification-link.js';
+import { NavigationSearch } from './components/navigation-search.js';
 import { isPersonalContext } from './lib/personal-context.js';
 
 import {
@@ -493,7 +494,12 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       groups={groups}
       onNavigate={navigateApp}
       context={<ContextControls />}
-      actions={<NotificationLink key={scopeKey} />}
+      actions={
+        <>
+          <NavigationSearch groups={groups} />
+          <NotificationLink key={scopeKey} />
+        </>
+      }
       account={
         <div className="account-summary">
           <strong>{`${session.actor.givenName} ${session.actor.familyName}`}</strong>

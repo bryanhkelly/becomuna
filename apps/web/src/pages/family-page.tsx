@@ -19,6 +19,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { loadedRecordField } from '../components/record-selectors.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -319,7 +320,7 @@ export function FamilyPage() {
       >
         <DirectoryTable
           label="Family enrollment placements"
-          caption="Server-confirmed native Class placements; applications and offers are not enrollment."
+          caption="Confirmed class enrollments. Applications and offers are listed separately."
           rows={placements.data?.items || []}
           columns={placementColumns}
           rowKey={(item) => item.classEnrollmentId}
@@ -358,17 +359,26 @@ export function FamilyPage() {
       <div className="operations-grid">
         <Panel
           title="Released learning results"
-          description="Read one authorized dependent and native Class at a time."
+          description="Choose a learner and class to see released grades."
         >
           <OperationForm
             compact
             fields={[
+              loadedRecordField(
+                { name: 'learnerId', label: 'Learner', required: true },
+                (dependents.data?.items ?? []).map((item) => ({
+                  value: item.personId,
+                  label: `${item.givenName} ${item.familyName}`,
+                })),
+                'No dependents are linked to your account.',
+              ),
               {
-                name: 'learnerId',
-                label: 'Dependent learner ID',
+                name: 'classId',
+                label: 'Class reference',
+                description:
+                  'Or open Grades from a class under Enrollment placements.',
                 required: true,
               },
-              { name: 'classId', label: 'Native Class ID', required: true },
             ]}
             submitLabel="Read released results"
             successLabel="Read complete."
@@ -400,7 +410,7 @@ export function FamilyPage() {
         </Panel>
         <Panel
           title="Admissions and enrollment"
-          description="Continue in the APP-02 common lifecycle; this page does not infer acceptance or enrollment from interest."
+          description="Find programs and apply. Showing interest does not enroll a learner."
         >
           <Button asChild variant="secondary">
             <Link to="/discover">Browse eligible opportunities</Link>
@@ -411,10 +421,9 @@ export function FamilyPage() {
           description="Accepted identity, invitation, and purpose scope remain prerequisites."
         >
           <p>
-            This build does not self-assert guardian identity or construct a
-            purpose scope. Establishing authority is unavailable until the
-            accepted invitation and scope contract is reconciled with APP-01 and
-            API-02; the canonical API remains the only boundary.
+            Your organization links you to the learners you support. Ask the
+            organization to send you a family invitation if a learner is
+            missing.
           </p>
         </Panel>
       </div>

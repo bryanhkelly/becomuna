@@ -73,9 +73,8 @@ export function ClassWorkspacePage() {
           content: (
             <div className="page-stack">
               <Notice tone="info">
-                This native Class uses one learning model for credit and
-                noncredit participation. Official credit and credential issuance
-                are separate business records.
+                This class serves both credit and noncredit learners. Official
+                credit and certificates are issued separately.
               </Notice>
               <RecordFacts
                 columns={3}
@@ -237,7 +236,7 @@ export function ClassWorkspacePage() {
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
-        eyebrow="Native Class"
+        eyebrow="Class"
         title={workspace.data?.registration.title || 'Class workspace'}
         subtitle="Details, pinned curriculum, schedule, learner work, and released outcomes in one Class experience."
         actions={

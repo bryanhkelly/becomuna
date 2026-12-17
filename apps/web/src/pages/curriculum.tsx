@@ -300,7 +300,7 @@ function CurriculumWorkspace() {
 
         <Panel
           title="Adopt exact version"
-          description="Pins this version for a single native Class. It does not migrate existing learners."
+          description="Uses this version for one class. Learners already in the class keep their current version."
         >
           <OperationForm
             key={publishedVersion}

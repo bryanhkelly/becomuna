@@ -1,0 +1,439 @@
+import { Combobox, Input, type ComboboxOption } from '@becomuna/brentwood';
+import { iterateCollection } from '@becomuna/sdk';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { apiHeaders, unwrap } from '../lib/api.js';
+import { useApiContext } from '../lib/api-context.js';
+import { formText, type OperationField } from '../lib/operation-draft.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
+
+/**
+ * Record selectors: people and places are chosen by name. The canonical APIs
+ * still receive ids; every option comes from an authorized, scoped read.
+ */
+
+export type ScopeKind =
+  'organization' | 'operation' | 'site' | 'network' | 'class';
+
+interface SelectorProps {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  required?: boolean;
+}
+
+/** Keep the chosen record visible even when it falls outside the latest results. */
+function withSelected(
+  options: ComboboxOption[],
+  selected: ComboboxOption | undefined,
+): ComboboxOption[] {
+  if (!selected || options.some((option) => option.value === selected.value))
+    return options;
+  return [selected, ...options];
+}
+
+function useDebounced(value: string, delay = 250) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+}
+
+function readableCode(value: string) {
+  const text = value.replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Search people in an organization by name. The directory filters on the
+ * server, so typing narrows a bounded, authorized result set.
+ */
+export function PersonSelector({
+  organizationId,
+  roleCode,
+  initialLabel,
+  ...props
+}: SelectorProps & {
+  organizationId: string;
+  roleCode?: string;
+  /** Name of a person preselected from the page the action started on. */
+  initialLabel?: string;
+}) {
+  const { client, context } = useApiContext();
+  const { scopeKey } = useSession();
+  const [query, setQuery] = useState('');
+  const name = useDebounced(query.trim());
+  const [selected, setSelected] = useState<ComboboxOption | undefined>(() =>
+    initialLabel && props.value
+      ? { value: props.value, label: initialLabel }
+      : undefined,
+  );
+  const people = useSdkQuery(
+    `${scopeKey}:person-selector:${organizationId}:${roleCode ?? ''}:${name}`,
+    async (signal) =>
+      organizationId
+        ? unwrap(
+            await client.GET('/api/v1/organizations/{organizationId}/people', {
+              signal,
+              headers: {
+                ...apiHeaders(context),
+                'x-becomuna-organization': organizationId,
+              },
+              params: {
+                path: { organizationId },
+                query: {
+                  limit: 25,
+                  ...(name ? { name } : {}),
+                  ...(roleCode ? { roleCode } : {}),
+                },
+              },
+            }),
+          ).items
+        : [],
+  );
+  const options = useMemo(() => {
+    const byPerson = new Map<string, ComboboxOption & { roles: string[] }>();
+    for (const row of people.data ?? []) {
+      const existing = byPerson.get(row.personId);
+      const role = readableCode(row.roleCode);
+      if (existing) {
+        if (!existing.roles.includes(role)) existing.roles.push(role);
+      } else
+        byPerson.set(row.personId, {
+          value: row.personId,
+          label: `${row.givenName} ${row.familyName}`,
+          roles: [role],
+        });
+    }
+    return withSelected(
+      [...byPerson.values()].map(({ roles, ...option }) => ({
+        ...option,
+        description: roles.join(', '),
+      })),
+      selected,
+    );
+  }, [people.data, selected]);
+  return (
+    <div
+      onInput={(event: FormEvent<HTMLDivElement>) => {
+        const target = event.target;
+        if (target instanceof HTMLInputElement) setQuery(target.value);
+      }}
+    >
+      <Combobox
+        id={props.id}
+        options={options}
+        value={props.value}
+        onValueChange={(value) => {
+          setSelected(options.find((option) => option.value === value));
+          props.onChange(value);
+        }}
+        placeholder="Search people by name"
+        emptyMessage={
+          people.loading
+            ? 'Searching people...'
+            : people.error
+              ? 'People could not be loaded.'
+              : 'No matching people in this organization.'
+        }
+        disabled={props.disabled}
+        {...(props.required ? { required: true } : {})}
+      />
+    </div>
+  );
+}
+
+interface ScopeRecords {
+  organization: ComboboxOption[];
+  operation: ComboboxOption[];
+  site: ComboboxOption[];
+  class: ComboboxOption[];
+  deployment: ComboboxOption[];
+}
+
+export type RecordKind = keyof ScopeRecords;
+
+/** Authorized organization, operation, site and class choices, read once per scope. */
+export function useScopeRecords(organizationId: string, enabled = true) {
+  const { client, context } = useApiContext();
+  const { scopeKey } = useSession();
+  return useSdkQuery<ScopeRecords | null>(
+    `${scopeKey}:scope-records:${organizationId}:${enabled}`,
+    async (signal) => {
+      if (!enabled || !organizationId) return null;
+      const headers = {
+        ...apiHeaders(context),
+        'x-becomuna-organization': organizationId,
+      };
+      const [organizations, operations, sites, deployments] = await Promise.all(
+        [
+          iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await client.GET('/api/v1/organizations', {
+                  signal,
+                  headers,
+                  params: {
+                    query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                  },
+                }),
+              ),
+            { maxPages: 3, signal },
+          ),
+          iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await client.GET(
+                  '/api/v1/organizations/{organizationId}/operations',
+                  {
+                    signal,
+                    headers,
+                    params: {
+                      path: { organizationId },
+                      query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                    },
+                  },
+                ),
+              ),
+            { maxPages: 3, signal },
+          ),
+          iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await client.GET(
+                  '/api/v1/organizations/{organizationId}/sites',
+                  {
+                    signal,
+                    headers,
+                    params: {
+                      path: { organizationId },
+                      query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                    },
+                  },
+                ),
+              ),
+            { maxPages: 3, signal },
+          ),
+          iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await client.GET('/api/v1/deployments', {
+                  signal,
+                  headers,
+                  params: {
+                    query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                  },
+                }),
+              ),
+            { maxPages: 3, signal },
+          ),
+        ],
+      );
+      const details = await Promise.all(
+        deployments.items.map(async (deployment) =>
+          unwrap(
+            await client.GET('/api/v1/deployments/{deploymentId}', {
+              signal,
+              headers,
+              params: { path: { deploymentId: deployment.id } },
+            }),
+          ),
+        ),
+      );
+      const organization = organizations.items.find(
+        (item) => item.id === organizationId,
+      );
+      return {
+        organization: [
+          {
+            value: organizationId,
+            label: organization?.name ?? 'This organization',
+          },
+        ],
+        operation: operations.items.map((item) => ({
+          value: item.id,
+          label: item.name,
+          description: readableCode(item.kind),
+        })),
+        site: sites.items.map((item) => ({
+          value: item.id,
+          label: item.name,
+          description: readableCode(item.kind),
+        })),
+        deployment: details.map((deployment) => ({
+          value: deployment.id,
+          label: deployment.name,
+          description: readableCode(deployment.state),
+        })),
+        class: details.flatMap((deployment) =>
+          deployment.classes.map((item) => ({
+            value: item.id,
+            label: item.title,
+            description: deployment.name,
+          })),
+        ),
+      };
+    },
+  );
+}
+
+const scopeNoun: Record<ScopeKind | RecordKind, string> = {
+  organization: 'organization',
+  operation: 'program operation',
+  site: 'site',
+  network: 'network',
+  class: 'class',
+  deployment: 'program offering',
+};
+
+/** Choose the record a role or invitation applies to, by name. */
+export function ScopeSelector({
+  organizationId,
+  scopeKind,
+  ...props
+}: SelectorProps & { organizationId: string; scopeKind: string }) {
+  const records = useScopeRecords(
+    organizationId,
+    scopeKind !== '' && scopeKind !== 'network',
+  );
+  const kind = scopeKind as ScopeKind | RecordKind;
+  if (scopeKind === 'network')
+    // No network directory is published yet; networks are entered by id.
+    return (
+      <Input
+        id={props.id}
+        value={props.value}
+        disabled={props.disabled}
+        required={props.required}
+        placeholder="Network identifier"
+        onChange={(event) => props.onChange(event.target.value)}
+      />
+    );
+  const options =
+    kind in scopeNoun && kind !== 'network' ? (records.data?.[kind] ?? []) : [];
+  return (
+    <Combobox
+      id={props.id}
+      options={options}
+      value={props.value}
+      onValueChange={props.onChange}
+      placeholder={
+        scopeKind
+          ? `Search ${scopeNoun[kind] ?? 'records'}s`
+          : 'Choose where the access applies first'
+      }
+      emptyMessage={
+        records.loading
+          ? 'Loading...'
+          : records.error
+            ? 'Records could not be loaded.'
+            : `No ${scopeNoun[kind] ?? 'record'} is available.`
+      }
+      disabled={props.disabled || !scopeKind}
+      {...(props.required ? { required: true } : {})}
+    />
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * OperationForm field factories. Each keeps the canonical field name, so the
+ * submitted body still carries the id the API expects.
+ * ------------------------------------------------------------------------- */
+
+type FieldBase<TName extends string> = Omit<
+  OperationField<TName>,
+  'renderControl' | 'type' | 'options'
+>;
+
+export function personField<TName extends string>(
+  field: FieldBase<TName>,
+  organizationId: string,
+  options: { roleCode?: string; initialLabel?: string } = {},
+): OperationField<TName> {
+  return {
+    ...field,
+    renderControl: ({ id, value, onChange, disabled }) => (
+      <PersonSelector
+        id={id}
+        value={formText(value)}
+        onChange={onChange}
+        disabled={disabled}
+        organizationId={organizationId}
+        {...(field.required ? { required: true } : {})}
+        {...(options.roleCode ? { roleCode: options.roleCode } : {})}
+        {...(options.initialLabel
+          ? { initialLabel: options.initialLabel }
+          : {})}
+      />
+    ),
+  };
+}
+
+/** A scope record whose kind is chosen by the sibling `kindField`. */
+export function scopeField<TName extends string>(
+  field: FieldBase<TName>,
+  organizationId: string,
+  kindField: string,
+): OperationField<TName> {
+  return {
+    ...field,
+    resetOn: [kindField],
+    renderControl: ({ id, value, onChange, disabled, values }) => (
+      <ScopeSelector
+        id={id}
+        value={formText(value)}
+        onChange={onChange}
+        disabled={disabled}
+        organizationId={organizationId}
+        scopeKind={formText(values[kindField])}
+        {...(field.required ? { required: true } : {})}
+      />
+    ),
+  };
+}
+
+export function recordField<TName extends string>(
+  field: FieldBase<TName>,
+  organizationId: string,
+  scopeKind: RecordKind,
+): OperationField<TName> {
+  return {
+    ...field,
+    renderControl: ({ id, value, onChange, disabled }) => (
+      <ScopeSelector
+        id={id}
+        value={formText(value)}
+        onChange={onChange}
+        disabled={disabled}
+        organizationId={organizationId}
+        scopeKind={scopeKind}
+        {...(field.required ? { required: true } : {})}
+      />
+    ),
+  };
+}
+
+/** A select over records the page has already loaded (assignments, etc.). */
+export function loadedRecordField<TName extends string>(
+  field: FieldBase<TName>,
+  options: readonly ComboboxOption[],
+  emptyMessage: string,
+): OperationField<TName> {
+  return {
+    ...field,
+    renderControl: ({ id, value, onChange, disabled }) => (
+      <Combobox
+        id={id}
+        options={options}
+        value={formText(value)}
+        onValueChange={onChange}
+        emptyMessage={emptyMessage}
+        disabled={disabled}
+        {...(field.required ? { required: true } : {})}
+      />
+    ),
+  };
+}

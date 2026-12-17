@@ -34,7 +34,7 @@ void test('failed command retries reuse the draft key; edits create a new key', 
     target: { value: 'Revised' },
   });
   fireEvent.click(view.getByRole('button', { name: 'Save record' }));
-  await view.findByText('Command applied.');
+  await view.findByText('Changes saved.');
   assert.notEqual(calls[1]?.['idempotencyKey'], calls[2]?.['idempotencyKey']);
   assert.equal(calls[2]?.['title'], 'Revised');
 });
@@ -68,7 +68,7 @@ void test('pending forms prevent edits and duplicate submits', async () => {
     complete({ accepted: true });
     await response;
   });
-  await view.findByText('Command applied.');
+  await view.findByText('Changes saved.');
   assert.equal(input.disabled, false);
 });
 
@@ -82,12 +82,12 @@ void test('an accepted write is not reported as a failed command when readback f
     />,
   );
   fireEvent.click(view.getByRole('button', { name: 'Save record' }));
-  await view.findByText('Command applied.');
+  await view.findByText('Changes saved.');
   await view.findByText(
-    'The command was accepted, but the refreshed view could not be loaded.',
+    'Your changes were saved, but this page could not refresh.',
     { exact: false },
   );
-  assert.equal(view.queryByText('Command not applied.'), null);
+  assert.equal(view.queryByText('Changes were not saved.'), null);
 });
 
 void test('scope invalidation removes pending draft and ignores its late receipt', async () => {
@@ -120,7 +120,7 @@ void test('scope invalidation removes pending draft and ignores its late receipt
     await response;
   });
   assert.equal(accepted, 0);
-  assert.equal(view.queryByText('Command applied.'), null);
+  assert.equal(view.queryByText('Changes saved.'), null);
 });
 
 void test('field validation prevents invalid commands and clears after an edit', async () => {
@@ -151,6 +151,6 @@ void test('field validation prevents invalid commands and clears after an edit',
     target: { value: 'Valid title' },
   });
   fireEvent.click(view.getByRole('button', { name: 'Save record' }));
-  await view.findByText('Command applied.');
+  await view.findByText('Changes saved.');
   assert.equal(calls, 1);
 });

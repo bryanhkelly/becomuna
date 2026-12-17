@@ -9,9 +9,10 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
 import { OperationForm } from '../components/operation-form';
+import { personField, recordField } from '../components/record-selectors.js';
 import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -31,6 +32,41 @@ export function EnrollmentsPage() {
 
 function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
   const { context, configured, client: api } = useApiContext();
+  const organizationId = context.organizationId ?? '';
+  // Arriving from a class, person or offering keeps that record selected.
+  const [search] = useSearchParams();
+  const selectedClassId = search.get('classId') ?? '';
+  const selectedPersonId = search.get('personId') ?? '';
+  const selectedDeploymentId = search.get('deploymentId') ?? '';
+  const learner = personField(
+    {
+      name: 'personId',
+      label: 'Learner',
+      required: true,
+      initialValue: selectedPersonId,
+    },
+    organizationId,
+  );
+  const classChoice = recordField(
+    {
+      name: 'classId',
+      label: 'Class',
+      required: true,
+      initialValue: selectedClassId,
+    },
+    organizationId,
+    'class',
+  );
+  const deploymentChoice = recordField(
+    {
+      name: 'deploymentId',
+      label: 'Program offering',
+      required: true,
+      initialValue: selectedDeploymentId,
+    },
+    organizationId,
+    'deployment',
+  );
   const [cursorHistory, setCursorHistory] = useState<string[]>([]);
   const cursor = cursorHistory.at(-1);
   const query = useSdkQuery(
@@ -48,8 +84,8 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
 
   return (
     <WorkspaceShell
-      title="Admissions, capacity, and participation"
-      subtitle="Application, approval, consent, reservation, enrollment, and active participation remain distinct lifecycle facts."
+      title="Admissions and capacity"
+      subtitle="Applications, held seats, waitlists and enrollments for your classes."
       width="wide"
       actions={
         <Button type="button" variant="secondary" onClick={refresh}>
@@ -76,7 +112,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
           >
             <DirectoryTable
               label="Enrollment placements"
-              caption="Authoritative enrollment and native Class placement facts."
+              caption="Enrollments and class placements."
               rows={query.data?.items ?? []}
               rowKey={(row) => row.classEnrollmentId}
               columns={[
@@ -144,23 +180,15 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
           </Panel>
 
           <Notice tone="info">
-            Consent acceptance and revocation belong to the represented
-            authorized learner or representative. This operator console does not
-            collect it on their behalf.
+            Consent acceptance and revocation belong to the represented learner
+            or their representative. Staff cannot give consent on their behalf.
           </Notice>
           <RegistrarAdmissionQueue review />
           <div className="operations-grid">
             <Panel title="Submit application">
               <OperationForm
                 compact
-                fields={[
-                  {
-                    name: 'deploymentId',
-                    label: 'Deployment ID',
-                    required: true,
-                  },
-                  { name: 'personId', label: 'Person ID', required: true },
-                ]}
+                fields={[deploymentChoice, learner]}
                 submitLabel="Submit application"
                 onSubmit={async (values) =>
                   unwrap(
@@ -185,8 +213,8 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
               <OperationForm
                 compact
                 fields={[
-                  { name: 'personId', label: 'Person ID', required: true },
-                  { name: 'classId', label: 'Class ID', required: true },
+                  learner,
+                  classChoice,
                   {
                     name: 'creditMode',
                     label: 'Participation mode',
@@ -195,10 +223,16 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     initialValue: 'noncredit',
                     options: creditModes,
                   },
-                  { name: 'admissionOfferId', label: 'Admission offer ID' },
+                  {
+                    name: 'admissionOfferId',
+                    label: 'Admission offer reference',
+                    description: 'Only when enrolling from an accepted offer.',
+                  },
                   {
                     name: 'repeatAuthorizationId',
-                    label: 'Repeat authorization ID',
+                    label: 'Repeat authorization reference',
+                    description:
+                      'Only when the learner is repeating this class.',
                   },
                 ]}
                 submitLabel="Enroll"
@@ -241,8 +275,8 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
               <OperationForm
                 compact
                 fields={[
-                  { name: 'personId', label: 'Person ID', required: true },
-                  { name: 'classId', label: 'Class ID', required: true },
+                  learner,
+                  classChoice,
                   {
                     name: 'creditMode',
                     label: 'Participation mode',
@@ -251,10 +285,16 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     initialValue: 'noncredit',
                     options: creditModes,
                   },
-                  { name: 'admissionOfferId', label: 'Admission offer ID' },
+                  {
+                    name: 'admissionOfferId',
+                    label: 'Admission offer reference',
+                    description: 'Only when enrolling from an accepted offer.',
+                  },
                   {
                     name: 'repeatAuthorizationId',
-                    label: 'Repeat authorization ID',
+                    label: 'Repeat authorization reference',
+                    description:
+                      'Only when the learner is repeating this class.',
                   },
                 ]}
                 submitLabel="Hold seat"
@@ -294,8 +334,8 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
               <OperationForm
                 compact
                 fields={[
-                  { name: 'personId', label: 'Person ID', required: true },
-                  { name: 'classId', label: 'Class ID', required: true },
+                  learner,
+                  classChoice,
                   {
                     name: 'creditMode',
                     label: 'Participation mode',
@@ -336,7 +376,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     label: 'Reservation ID',
                     required: true,
                   },
-                  { name: 'personId', label: 'Person ID', required: true },
+                  learner,
                   {
                     name: 'creditMode',
                     label: 'Participation mode',
@@ -345,10 +385,16 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     initialValue: 'noncredit',
                     options: creditModes,
                   },
-                  { name: 'admissionOfferId', label: 'Admission offer ID' },
+                  {
+                    name: 'admissionOfferId',
+                    label: 'Admission offer reference',
+                    description: 'Only when enrolling from an accepted offer.',
+                  },
                   {
                     name: 'repeatAuthorizationId',
-                    label: 'Repeat authorization ID',
+                    label: 'Repeat authorization reference',
+                    description:
+                      'Only when the learner is repeating this class.',
                   },
                 ]}
                 submitLabel="Claim seat"
@@ -469,11 +515,15 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     label: 'Source enrollment ID',
                     required: true,
                   },
-                  {
-                    name: 'targetClassId',
-                    label: 'Target Class ID',
-                    required: true,
-                  },
+                  recordField(
+                    {
+                      name: 'targetClassId',
+                      label: 'Move to class',
+                      required: true,
+                    },
+                    organizationId,
+                    'class',
+                  ),
                 ]}
                 submitLabel="Transfer"
                 onSubmit={async (values) =>
@@ -536,11 +586,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
               <OperationForm
                 compact
                 fields={[
-                  {
-                    name: 'deploymentId',
-                    label: 'Deployment ID',
-                    required: true,
-                  },
+                  deploymentChoice,
                   { name: 'code', label: 'Cohort code', required: true },
                   { name: 'title', label: 'Cohort title', required: true },
                   { name: 'capacity', label: 'Capacity', type: 'number' },
@@ -602,7 +648,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 compact
                 fields={[
                   { name: 'cohortId', label: 'Cohort ID', required: true },
-                  { name: 'classId', label: 'Class ID', required: true },
+                  classChoice,
                 ]}
                 submitLabel="Associate Class"
                 onSubmit={async (values) =>
