@@ -15,6 +15,23 @@ const amount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const currency = z.string().regex(/^[a-z]{3}$/);
 const keyPattern = /^[A-Za-z0-9._:/-]{8,128}$/;
 
+/** Hosted checkout sessions are created per two-hour window and expire one
+ * hour after their window ends (Stripe allows 30 minutes to 24 hours). A
+ * buyer who returns after a session expired gets a fresh, working session;
+ * within a window, retries replay the same session through its key. */
+export const checkoutWindowSeconds = 2 * 60 * 60;
+const checkoutGraceSeconds = 60 * 60;
+
+const openSessionsSchema = z.object({
+  data: z.array(
+    z.object({
+      id,
+      client_reference_id: z.string().nullable().optional(),
+      status: z.string().nullable().optional(),
+    }),
+  ),
+});
+
 const checkoutSchema = z.object({
   id,
   livemode: z.boolean(),
@@ -114,6 +131,7 @@ export function createStripeProvider(
     connectedAccount?: string;
   },
   request: typeof fetch = fetch,
+  clock: () => number = Date.now,
 ): PaymentProvider {
   const { apiKey, connectedAccount } = config;
   if (
@@ -161,6 +179,43 @@ export function createStripeProvider(
     }
   }
 
+  /** Best effort: close the order's other open sessions so an earlier tab
+   * cannot also be paid. A payment that still arrives is recorded and kept
+   * unallocated for finance review; it is never applied twice. */
+  async function expireEarlierSessions(
+    orderId: string,
+    current: string,
+    nowSeconds: number,
+  ) {
+    try {
+      const query = new URLSearchParams({
+        status: 'open',
+        limit: '100',
+        'created[gte]': String(nowSeconds - 24 * 60 * 60),
+      });
+      const listed = openSessionsSchema.safeParse(
+        await call('checkout/sessions?' + query.toString()),
+      );
+      if (!listed.success) return;
+      for (const session of listed.data.data) {
+        if (
+          session.client_reference_id !== orderId ||
+          session.id === current ||
+          session.status !== 'open' ||
+          !session.id.startsWith('cs_')
+        ) {
+          continue;
+        }
+        await call(
+          'checkout/sessions/' + session.id + '/expire',
+          new URLSearchParams(),
+        ).catch(() => undefined);
+      }
+    } catch {
+      // The new session is valid either way.
+    }
+  }
+
   return {
     name: 'stripe',
     async createCheckout(input: Readonly<CheckoutRequest>) {
@@ -186,8 +241,15 @@ export function createStripeProvider(
         success.searchParams.set('invoice', input.invoiceId);
         cancel.searchParams.set('invoice', input.invoiceId);
       }
+      const nowSeconds = Math.floor(clock() / 1000);
+      const window = Math.floor(nowSeconds / checkoutWindowSeconds);
+      const expiresAt =
+        (window + 1) * checkoutWindowSeconds + checkoutGraceSeconds;
+      const key = input.idempotencyKey + '/w' + window;
+      if (!keyPattern.test(key)) throw new PaymentProviderError('invalid');
       const form = new URLSearchParams({
         mode: 'payment',
+        expires_at: String(expiresAt),
         success_url: success.href,
         cancel_url: cancel.href,
         client_reference_id: input.orderId,
@@ -198,7 +260,7 @@ export function createStripeProvider(
         'line_items[0][quantity]': '1',
       });
       const result = checkoutSchema.safeParse(
-        await call('checkout/sessions', form, input.idempotencyKey),
+        await call('checkout/sessions', form, key),
       );
       if (!result.success) throw new PaymentProviderError('unconfirmed');
       const value = result.data;
@@ -217,6 +279,7 @@ export function createStripeProvider(
       ) {
         throw new PaymentProviderError('unconfirmed');
       }
+      await expireEarlierSessions(input.orderId, value.id, nowSeconds);
       return { provider: 'stripe', reference: value.id, url: value.url };
     },
     async readPayment(reference, expected) {

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { loadPaymentProvider } from '../src/modules/commerce/payment-configuration.js';
-import { createStripeProvider } from '../src/modules/commerce/stripe.js';
+import {
+  checkoutWindowSeconds,
+  createStripeProvider,
+} from '../src/modules/commerce/stripe.js';
 import { readStripeWebhook } from '../src/modules/commerce/stripe-webhook.js';
 
 const config = {
@@ -42,25 +45,44 @@ void test('payment configuration fails closed', () => {
   }
 });
 
+// 2027-01-04T10:30:00Z: window 2027-01-04T10:00Z..12:00Z.
+const href = (url: string | URL | Request) =>
+  typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+const clock = () => Date.UTC(2027, 0, 4, 10, 30);
+const window = Math.floor(clock() / 1000 / checkoutWindowSeconds);
+
 void test('checkout pins order, amount and stable request key', async () => {
-  const provider = createStripeProvider(config, (url, init) => {
-    assert.equal(url, 'https://api.stripe.com/v1/checkout/sessions');
-    assert.equal(init?.method, 'POST');
-    assert.equal(new Headers(init.headers).get('Stripe-Account'), null);
-    assert.ok(init?.body instanceof URLSearchParams);
-    assert.equal(init.body.get('client_reference_id'), orderId);
-    const amount = init.body.get('line_items[0][price_data][unit_amount]');
-    assert.equal(amount, '2500');
-    assert.equal(
-      init.body.get('payment_intent_data[metadata][becomuna_order_id]'),
-      orderId,
-    );
-    assert.equal(
-      new Headers(init.headers).get('Idempotency-Key'),
-      checkout.idempotencyKey,
-    );
-    return Promise.resolve(Response.json(receipt));
-  });
+  const provider = createStripeProvider(
+    config,
+    (url, init) => {
+      if (
+        href(url).startsWith('https://api.stripe.com/v1/checkout/sessions?')
+      ) {
+        return Promise.resolve(Response.json({ data: [] }));
+      }
+      assert.equal(url, 'https://api.stripe.com/v1/checkout/sessions');
+      assert.equal(init?.method, 'POST');
+      assert.equal(new Headers(init.headers).get('Stripe-Account'), null);
+      assert.ok(init?.body instanceof URLSearchParams);
+      assert.equal(init.body.get('client_reference_id'), orderId);
+      const amount = init.body.get('line_items[0][price_data][unit_amount]');
+      assert.equal(amount, '2500');
+      assert.equal(
+        init.body.get('payment_intent_data[metadata][becomuna_order_id]'),
+        orderId,
+      );
+      assert.equal(
+        new Headers(init.headers).get('Idempotency-Key'),
+        checkout.idempotencyKey + '/w' + window,
+      );
+      assert.equal(
+        init.body.get('expires_at'),
+        String(Date.UTC(2027, 0, 4, 13) / 1000),
+      );
+      return Promise.resolve(Response.json(receipt));
+    },
+    clock,
+  );
   assert.deepEqual(await provider.createCheckout(checkout), {
     provider: 'stripe',
     reference: receipt.id,
@@ -382,8 +404,9 @@ void test('connected account is immutable across checkout, payment and refund tr
   await provider.readPayment('pi_example', checkout);
   await provider.createRefund(expectedRefund);
   await provider.readRefund('re_example', expectedRefund);
+  assert.equal(calls.shift(), 'checkout/sessions');
+  assert.match(calls.shift() ?? '', /^checkout\/sessions\?status=open&/);
   assert.deepEqual(calls, [
-    'checkout/sessions',
     'payment_intents/pi_example',
     'refunds',
     'refunds/re_example',
@@ -399,4 +422,73 @@ void test('connected account is immutable across checkout, payment and refund tr
   });
   mutableConfig.connectedAccount = account;
   await isolated.createCheckout(checkout);
+});
+
+void test('a later window opens a new session and expires the earlier one', async () => {
+  const posts: { path: string; key: string | null; expires: string | null }[] =
+    [];
+  let now = clock();
+  const provider = createStripeProvider(
+    config,
+    (url, init) => {
+      const path = href(url).replace('https://api.stripe.com/v1/', '');
+      if (path.startsWith('checkout/sessions?')) {
+        return Promise.resolve(
+          Response.json({
+            data: [
+              {
+                id: 'cs_test_earlier',
+                client_reference_id: orderId,
+                status: 'open',
+              },
+              { id: receipt.id, client_reference_id: orderId, status: 'open' },
+              {
+                id: 'cs_test_other',
+                client_reference_id: refundId,
+                status: 'open',
+              },
+            ],
+          }),
+        );
+      }
+      const body = init?.body instanceof URLSearchParams ? init.body : null;
+      posts.push({
+        path,
+        key: new Headers(init?.headers).get('Idempotency-Key'),
+        expires: body?.get('expires_at') ?? null,
+      });
+      return Promise.resolve(Response.json(receipt));
+    },
+    () => now,
+  );
+  await provider.createCheckout(checkout);
+  now += checkoutWindowSeconds * 1000;
+  await provider.createCheckout(checkout);
+  const sessions = posts.filter((post) => post.path === 'checkout/sessions');
+  assert.equal(sessions.length, 2);
+  assert.notEqual(sessions[0]?.key, sessions[1]?.key);
+  assert.equal(
+    Number(sessions[1]?.expires) - Number(sessions[0]?.expires),
+    checkoutWindowSeconds,
+  );
+  // Only the order's other open session is expired, once per checkout.
+  assert.deepEqual(
+    posts.filter((post) => post.path.endsWith('/expire')).map((p) => p.path),
+    [
+      'checkout/sessions/cs_test_earlier/expire',
+      'checkout/sessions/cs_test_earlier/expire',
+    ],
+  );
+});
+
+void test('a failed sweep does not fail checkout', async () => {
+  const provider = createStripeProvider(
+    config,
+    (url) =>
+      href(url).includes('?')
+        ? Promise.resolve(new Response('', { status: 500 }))
+        : Promise.resolve(Response.json(receipt)),
+    clock,
+  );
+  assert.equal((await provider.createCheckout(checkout)).url, receipt.url);
 });
