@@ -38,6 +38,11 @@ import {
   compileWebsiteRevisionFromBrief,
   isVersionedWebsiteTemplate,
 } from './website-authoring.js';
+import {
+  installTemplateReleasePacks,
+  type TemplateReleaseApproval,
+  type TemplateReleasePayloadPack,
+} from './template-install.js';
 
 export function requireLaunchScope(principal: Principal, scope: LaunchScope) {
   requireResourceInWorkspace(principal, {
@@ -519,6 +524,43 @@ export function createLaunchService(
             revision: row.revision,
             state: row.state,
           };
+        },
+      );
+    },
+    /**
+     * Template releases are global, so only a platform operator who manages
+     * the selected organization may install one. Frozen 0076 re-checks
+     * organization management in the database.
+     */
+    installWebsiteTemplateRelease(
+      credential: string,
+      organizationId: string,
+      approval: TemplateReleaseApproval,
+      packs: ReadonlyArray<TemplateReleasePayloadPack>,
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        (sql, principal) => {
+          const capabilities = principal.workspace.capabilities;
+          if (
+            !capabilities.includes('manage_organization') ||
+            !capabilities.includes('establish_organization')
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return installTemplateReleasePacks(
+            sql,
+            {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+            },
+            approval,
+            packs,
+          );
         },
       );
     },

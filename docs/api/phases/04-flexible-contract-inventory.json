@@ -264,6 +264,14 @@
     "status": "candidate"
   },
   {
+    "operationId": "installWebsiteTemplateRelease",
+    "fields": ["body.packs[].contract"],
+    "disposition": "versioned",
+    "owner": "WS-LAUNCH-STUDIO",
+    "rationale": "Platform operators who manage the selected organization install one approved release. The server validates complete release membership against the approved manifest digest and source revision before frozen 0076 persists each pack contract; 0076 accepts becomuna-website-pack/v1 only until its successor.",
+    "status": "candidate"
+  },
+  {
     "operationId": "listWebsiteTemplates",
     "fields": ["200[].contract"],
     "disposition": "versioned",
