@@ -492,3 +492,95 @@ void test('a failed sweep does not fail checkout', async () => {
   );
   assert.equal((await provider.createCheckout(checkout)).url, receipt.url);
 });
+
+void test('dispute readback checks mode and normalizes the provider state', async () => {
+  const original = {
+    id: 'du_example',
+    amount: 2500,
+    currency: 'usd',
+    livemode: false,
+    payment_intent: 'pi_example',
+    reason: 'product_not_received',
+    status: 'needs_response',
+    evidence_details: { due_by: 1800000000 },
+  };
+  const calls: string[] = [];
+  const providerFor = (patch: object) =>
+    createStripeProvider(config, (url) => {
+      calls.push(href(url));
+      return Promise.resolve(Response.json({ ...original, ...patch }));
+    });
+  assert.deepEqual(await providerFor({}).readDispute('du_example'), {
+    provider: 'stripe',
+    reference: 'du_example',
+    paymentReference: 'pi_example',
+    amountMinor: 2500,
+    currency: 'usd',
+    reason: 'product_not_received',
+    state: 'needs_response',
+    evidenceDueBy: new Date(1800000000 * 1000).toISOString(),
+  });
+  assert.match(calls[0] ?? '', /\/disputes\/du_example$/);
+  assert.equal(
+    (
+      await providerFor({ status: 'won', evidence_details: null }).readDispute(
+        'du_example',
+      )
+    ).evidenceDueBy,
+    null,
+  );
+  for (const patch of [
+    { id: 'du_other' },
+    { livemode: true },
+    { payment_intent: 'ch_example' },
+    { amount: 0 },
+    { status: 'charge_refunded' },
+    { reason: 'Not Valid' },
+  ]) {
+    await assert.rejects(providerFor(patch).readDispute('du_example'), {
+      code: 'unconfirmed',
+    });
+  }
+  await assert.rejects(providerFor({}).readDispute('pi_example'), {
+    code: 'invalid',
+  });
+});
+
+void test('dispute webhooks carry dispute references only', () => {
+  const scope = { organizationId: orderId, liveMode: false };
+  const timestamp = 1796407200;
+  const secret = 'whsec_synthetic_example';
+  const read = (type: string, id: string) => {
+    const body = Buffer.from(
+      JSON.stringify({
+        id: 'evt_dispute',
+        type,
+        created: timestamp,
+        livemode: false,
+        data: { object: { id } },
+      }),
+    );
+    const digest = createHmac('sha256', secret)
+      .update(timestamp + '.')
+      .update(body)
+      .digest('hex');
+    return readStripeWebhook(
+      body,
+      't=' + timestamp + ',v1=' + digest,
+      secret,
+      scope,
+      timestamp * 1000,
+    );
+  };
+  assert.equal(
+    read('charge.dispute.created', 'du_example')?.kind,
+    'charge.dispute.created',
+  );
+  assert.equal(
+    read('charge.dispute.closed', 'dp_example')?.reference,
+    'dp_example',
+  );
+  assert.equal(read('charge.dispute.created', 'pi_example'), undefined);
+  assert.equal(read('payment_intent.succeeded', 'du_example'), undefined);
+  assert.equal(read('refund.created', 'pi_example'), undefined);
+});

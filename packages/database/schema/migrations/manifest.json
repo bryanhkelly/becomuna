@@ -1108,6 +1108,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0111-product-activity-retention and recorded its artifact checksum",
       "skippedMessage": "skipped 0111-product-activity-retention; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0112-commerce-payment-disputes",
+      "sql": "0112-commerce-payment-disputes.sql",
+      "modelSha256": "f79e78e2ab7f1b67ef7024efca06bdc768ff30a1ecdaa8e09373865da865c765",
+      "schemaSha256": "97560e274e132d6b2502a05d15b9f7254421bf4ec4a603f1934a1721ef7098fe",
+      "artifact": "../forward/0112-commerce-payment-disputes.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0112-commerce-payment-disputes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0112-commerce-payment-disputes; recorded checksum matches the forward artifact"
     }
   ]
 }

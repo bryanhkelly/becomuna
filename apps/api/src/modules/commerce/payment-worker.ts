@@ -3,6 +3,7 @@ import { deterministicId } from '../../foundation/identity.js';
 import { uuidPattern } from '../../foundation/http.js';
 import {
   PaymentProviderError,
+  type DisputeState,
   type PaymentProvider,
 } from './payment-provider.js';
 import type { PaymentEvent } from './stripe-webhook.js';
@@ -78,6 +79,20 @@ export interface ProviderRefundRecord {
   state: ProviderRefundState;
 }
 
+export interface ProviderDisputeRecord {
+  provider: string;
+  account: string;
+  eventId: string;
+  payloadDigest: string;
+  paymentReference: string;
+  disputeReference: string;
+  amountMinor: number;
+  currency: string;
+  reason: string;
+  state: DisputeState;
+  evidenceDueBy: string | null;
+}
+
 export interface ProviderPaymentRepository {
   terms(orderId: string): Promise<ProviderPurchaseTerms | undefined>;
   record(input: ProviderPaymentRecord): Promise<RecordedProviderPayment>;
@@ -85,6 +100,9 @@ export interface ProviderPaymentRepository {
   recordRefund(
     input: ProviderRefundRecord,
   ): Promise<{ state: string; replayed: boolean }>;
+  recordDispute(
+    input: ProviderDisputeRecord,
+  ): Promise<{ disputeId: string; state: string; replayed: boolean }>;
   fulfill(orderId: string): Promise<{ fulfillmentId: string; state: string }>;
   listUnfulfilled(limit: number): Promise<string[]>;
 }
@@ -225,6 +243,51 @@ export function createProviderPaymentRepository(
         return { state: row.state, replayed: row.replayed };
       });
     },
+    recordDispute(input) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{
+          dispute_id: string;
+          state: string;
+          replayed: boolean;
+        }>(
+          `SELECT dispute_id, state, replayed
+           FROM becomuna_auth.record_provider_dispute(
+             $1,$2,$3,$4,$5,$6,$7::bigint,$8,$9,$10,$11::timestamptz,$12,$13)`,
+          [
+            input.provider,
+            input.account,
+            input.eventId,
+            input.payloadDigest,
+            input.paymentReference,
+            input.disputeReference,
+            input.amountMinor,
+            input.currency,
+            input.reason,
+            input.state,
+            input.evidenceDueBy,
+            deterministicId([
+              'provider-payment-event',
+              input.provider,
+              input.account,
+              input.eventId,
+            ]),
+            deterministicId([
+              'provider-dispute',
+              input.provider,
+              input.account,
+              input.disputeReference,
+            ]),
+          ],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error('Provider dispute was not recorded');
+        return {
+          disputeId: row.dispute_id,
+          state: row.state,
+          replayed: row.replayed,
+        };
+      });
+    },
     fulfill(orderId) {
       const requestId = deterministicId(['provider-fulfillment', orderId]);
       return database.run({ readOnly: false }, async (sql) => {
@@ -295,9 +358,21 @@ export interface PaymentEventContext {
   onFulfillmentError?: (orderId: string, error: unknown) => void;
 }
 
-function databaseCode(error: unknown): string | undefined {
+/** Classify a refused ledger command. The worker database translates
+ * PostgreSQL errors into API errors; raw driver codes are accepted too.
+ * Unknown failures (including serialization retries) are rethrown so the
+ * provider redelivers. */
+function refusal(error: unknown): 'unmatched' | 'conflict' | undefined {
   const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === 'string' ? code : undefined;
+  if (code === 'P0002' || code === 'not_found') return 'unmatched';
+  if (
+    code === '23505' ||
+    code === '23514' ||
+    code === 'conflict' ||
+    code === 'invalid_precondition'
+  )
+    return 'conflict';
+  return undefined;
 }
 
 /** Apply one authenticated provider event. The callback is never trusted for
@@ -309,6 +384,8 @@ export async function applyPaymentEvent(
   event: PaymentEvent,
 ): Promise<PaymentEventOutcome> {
   if (event.kind.startsWith('refund.')) return applyRefundEvent(context, event);
+  if (event.kind.startsWith('charge.dispute.'))
+    return applyDisputeEvent(context, event);
   if (event.kind !== 'payment_intent.succeeded') return 'ignored';
   const orderId = event.orderId;
   if (!orderId || !uuidPattern.test(orderId)) return 'ignored';
@@ -333,9 +410,8 @@ export async function applyPaymentEvent(
       currency: terms.currency,
     });
   } catch (error) {
-    const code = databaseCode(error);
-    if (code === 'P0002') return 'unmatched';
-    if (code === '23505' || code === '23514') return 'conflict';
+    const outcome = refusal(error);
+    if (outcome) return outcome;
     throw error;
   }
   if (
@@ -393,9 +469,38 @@ async function applyRefundEvent(
     });
     return recorded.replayed ? 'replayed' : 'recorded';
   } catch (error) {
-    const code = databaseCode(error);
-    if (code === 'P0002') return 'unmatched';
-    if (code === '23505' || code === '23514') return 'conflict';
+    const outcome = refusal(error);
+    if (outcome) return outcome;
+    throw error;
+  }
+}
+
+/** Record the provider's current dispute state against the recorded settled
+ * payment it names. Becomuna is merchant of record: a dispute is flagged for
+ * finance and never revokes access or moves allocations by itself. */
+async function applyDisputeEvent(
+  context: PaymentEventContext,
+  event: PaymentEvent,
+): Promise<PaymentEventOutcome> {
+  const receipt = await context.provider.readDispute(event.reference);
+  try {
+    const recorded = await context.repository.recordDispute({
+      provider: context.provider.name,
+      account: context.account,
+      eventId: event.eventId,
+      payloadDigest: event.signalHash,
+      paymentReference: receipt.paymentReference,
+      disputeReference: receipt.reference,
+      amountMinor: receipt.amountMinor,
+      currency: receipt.currency.toUpperCase(),
+      reason: receipt.reason,
+      state: receipt.state,
+      evidenceDueBy: receipt.evidenceDueBy,
+    });
+    return recorded.replayed ? 'replayed' : 'recorded';
+  } catch (error) {
+    const outcome = refusal(error);
+    if (outcome) return outcome;
     throw error;
   }
 }

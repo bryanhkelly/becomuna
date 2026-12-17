@@ -939,3 +939,32 @@ export function organizationPurchasePayments(
     [organizationId, limit],
   );
 }
+
+export interface PurchaseDisputeRow extends QueryResultRow {
+  dispute_id: string;
+  order_id: string;
+  payment_id: string;
+  payment_reference: string;
+  amount: string;
+  currency: string;
+  reason: string;
+  state: string;
+  evidence_due_by: Date | null;
+  opened_at: Date;
+  closed_at: Date | null;
+  updated_at: Date;
+}
+
+export function organizationPurchaseDisputes(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+) {
+  return sql.query<PurchaseDisputeRow>(
+    `SELECT dispute_id, order_id, payment_id, payment_reference, amount::text,
+            currency, reason, state, evidence_due_by, opened_at, closed_at,
+            updated_at
+     FROM becomuna_auth.organization_purchase_disputes($1,$2)`,
+    [organizationId, limit],
+  );
+}

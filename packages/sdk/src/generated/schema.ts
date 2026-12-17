@@ -4712,6 +4712,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/purchase-disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payment disputes on purchases sold by an organization
+         * @description Seller finance view of provider disputes (chargebacks) on hosted-checkout purchases, open disputes first. A dispute does not change access by itself. Visible only with finance authority.
+         */
+        get: operations["listOrganizationPurchaseDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/benefits/{benefitId}/reservations": {
         parameters: {
             query?: never;
@@ -54283,6 +54303,70 @@ export interface operations {
                                 occurredAt: string | null;
                                 reconciled: string;
                             }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listOrganizationPurchaseDisputes: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            disputeId: string;
+                            orderId: string;
+                            paymentId: string;
+                            paymentReference: string;
+                            amount: string;
+                            currency: string;
+                            reason: string;
+                            /** @enum {string} */
+                            state: "warning_needs_response" | "warning_under_review" | "warning_closed" | "needs_response" | "under_review" | "won" | "lost" | "prevented";
+                            /** Format: date-time */
+                            evidenceDueBy: string | null;
+                            /** Format: date-time */
+                            openedAt: string | null;
+                            /** Format: date-time */
+                            closedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
                         }[];
                     };
                 };

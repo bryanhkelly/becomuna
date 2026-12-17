@@ -139,8 +139,18 @@ function stripeDouble() {
     { orderId: string; amount: number; status: string }
   >();
   const checkouts: URLSearchParams[] = [];
+  const disputes = new Map<string, Record<string, unknown>>();
   const request: typeof fetch = (input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
+    const disputeReference = url.split('/disputes/')[1];
+    if (disputeReference) {
+      const dispute = disputes.get(disputeReference);
+      return Promise.resolve(
+        dispute
+          ? Response.json({ id: disputeReference, livemode: false, ...dispute })
+          : new Response('{}', { status: 404 }),
+      );
+    }
     if (url === 'https://api.stripe.com/v1/checkout/sessions') {
       const body = init?.body as URLSearchParams;
       checkouts.push(body);
@@ -176,13 +186,18 @@ function stripeDouble() {
       }),
     );
   };
-  return { intents, checkouts, request };
+  return { intents, checkouts, disputes, request };
 }
 
-function signedEvent(eventId: string, reference: string, orderId: string) {
+function signedEvent(
+  eventId: string,
+  reference: string,
+  orderId: string,
+  type = 'payment_intent.succeeded',
+) {
   const payload = JSON.stringify({
     id: eventId,
-    type: 'payment_intent.succeeded',
+    type,
     livemode: false,
     created: Math.floor(Date.now() / 1000) - 5,
     data: {
@@ -472,6 +487,104 @@ void test(
         1,
       );
 
+      // A chargeback is recorded from the provider readback against the
+      // settled payment; it never changes the order, allocation or access.
+      stripe.disputes.set('du_test_checkout_a', {
+        amount: 12000,
+        currency: 'usd',
+        payment_intent: 'pi_test_checkout_a',
+        reason: 'fraudulent',
+        status: 'needs_response',
+        evidence_details: { due_by: Math.floor(Date.now() / 1000) + 86400 },
+      });
+      const opened = signedEvent(
+        'evt_test_dispute_a1',
+        'du_test_checkout_a',
+        orderId,
+        'charge.dispute.created',
+      );
+      assert.equal((await deliver(opened)).statusCode, 204);
+      assert.equal((await deliver(opened)).statusCode, 204);
+      stripe.disputes.set('du_test_checkout_a', {
+        amount: 12000,
+        currency: 'usd',
+        payment_intent: 'pi_test_checkout_a',
+        reason: 'fraudulent',
+        status: 'lost',
+        evidence_details: null,
+      });
+      assert.equal(
+        (
+          await deliver(
+            signedEvent(
+              'evt_test_dispute_a2',
+              'du_test_checkout_a',
+              orderId,
+              'charge.dispute.closed',
+            ),
+          )
+        ).statusCode,
+        204,
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT d.state || '|' || d.amount || '|' || d.currency || '|' || (d.closed_at IS NOT NULL)
+             || '|' || (SELECT count(*) FROM payment_provider_events e WHERE e.event_kind LIKE 'dispute.%')
+           FROM payment_disputes d JOIN payments p ON p.id=d.payment_id
+           WHERE p.external_id='pi_test_checkout_a'`,
+        ).trim(),
+        'lost|120.000000|USD|true|2',
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT o.state || '|' || e.state FROM purchase_orders o
+           JOIN purchase_order_lines l ON l.order_id=o.id
+           JOIN purchase_fulfillments f ON f.line_id=l.id
+           JOIN entitlements e ON e.id=f.entitlement_id WHERE o.id='${orderId}'`,
+        ).trim(),
+        'completed|active',
+      );
+      // A dispute larger than the payment, or for an unknown payment, is refused.
+      stripe.disputes.set('du_test_checkout_x', {
+        amount: 12001,
+        currency: 'usd',
+        payment_intent: 'pi_test_checkout_a',
+        reason: 'general',
+        status: 'needs_response',
+      });
+      stripe.disputes.set('du_test_checkout_y', {
+        amount: 100,
+        currency: 'usd',
+        payment_intent: 'pi_test_unknown',
+        reason: 'general',
+        status: 'needs_response',
+      });
+      for (const reference of ['du_test_checkout_x', 'du_test_checkout_y']) {
+        const refused = await deliver(
+          signedEvent(
+            'evt_' + reference,
+            reference,
+            orderId,
+            'charge.dispute.created',
+          ),
+        );
+        assert.equal(refused.statusCode, 409);
+      }
+      assert.equal(count(`SELECT count(*) FROM payment_disputes`), 1);
+      // The buyer has no finance authority over the seller and sees nothing.
+      const seller = psql(
+        DATABASE,
+        `SELECT seller_organization_id FROM purchase_orders WHERE id='${orderId}'`,
+      ).trim();
+      const hidden = await client.GET(
+        '/api/v1/organizations/{organizationId}/purchase-disputes',
+        { params: { path: { organizationId: seller } } },
+      );
+      assert.equal(hidden.response.status, 200);
+      assert.deepEqual(hidden.data?.items, []);
+
       // A provider readback that disagrees with the order is never recorded.
       const mismatchOrder = await purchase('checkout:learner-a-002');
       const mismatchCheckout = await client.POST(
@@ -549,6 +662,20 @@ void test(
         restricted(
           runtimeUrl,
           `SET ROLE becomuna_app; SELECT * FROM becomuna_auth.record_provider_payment('stripe','platform:test','evt_x','${'0'.repeat(64)}','${orderId}','pi_x',120,'USD',gen_random_uuid(),gen_random_uuid(),gen_random_uuid())`,
+        ),
+        /permission denied/,
+      );
+      assert.match(
+        restricted(
+          runtimeUrl,
+          `SET ROLE becomuna_app; SELECT * FROM becomuna_auth.record_provider_dispute('stripe','platform:test','evt_x','${'0'.repeat(64)}','pi_test_checkout_a','du_x',1,'USD','general','won',NULL,gen_random_uuid(),gen_random_uuid())`,
+        ),
+        /permission denied/,
+      );
+      assert.match(
+        restricted(
+          workerUrl,
+          `SET ROLE becomuna_payment_worker; SELECT count(*) FROM payment_disputes`,
         ),
         /permission denied/,
       );

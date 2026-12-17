@@ -25,6 +25,30 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
+type Dispute =
+  paths['/api/v1/organizations/{organizationId}/purchase-disputes']['get']['responses'][200]['content']['application/json']['items'][number];
+
+const disputeLabels: Record<Dispute['state'], string> = {
+  warning_needs_response: 'Inquiry: response needed',
+  warning_under_review: 'Inquiry under review',
+  warning_closed: 'Inquiry closed',
+  needs_response: 'Response needed',
+  under_review: 'Under review',
+  won: 'Won',
+  lost: 'Lost',
+  prevented: 'Prevented',
+};
+
+function disputeTone(state: Dispute['state']) {
+  if (state === 'needs_response' || state === 'warning_needs_response')
+    return 'danger' as const;
+  if (state === 'lost') return 'danger' as const;
+  if (state === 'won' || state === 'prevented') return 'success' as const;
+  return state.endsWith('closed')
+    ? ('neutral' as const)
+    : ('attention' as const);
+}
+
 type Sale =
   paths['/api/v1/organizations/{organizationId}/purchase-payments']['get']['responses'][200]['content']['application/json']['items'][number];
 
@@ -75,6 +99,16 @@ function OnlineSales({
         ),
       ),
   );
+  const disputes = useSdkQuery(
+    `${scopeKey}:online-disputes:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/purchase-disputes',
+          { headers, signal, params: { path: { organizationId } } },
+        ),
+      ),
+  );
   const refundable = (sales.data?.items ?? []).filter(
     (sale) => !isZeroAmount(sale.refundable),
   );
@@ -116,7 +150,10 @@ function OnlineSales({
           <Button
             type="button"
             variant="secondary"
-            onClick={() => void sales.refetch()}
+            onClick={() => {
+              void sales.refetch();
+              void disputes.refetch();
+            }}
           >
             Refresh
           </Button>
@@ -196,6 +233,49 @@ function OnlineSales({
           refreshError={reconciliation.refreshError}
           accepted={reconciliation.accepted ? 'Refund reconciled.' : undefined}
         />
+      </Panel>
+      <Panel
+        title="Disputes"
+        description="Chargebacks and inquiries raised with the payment provider. Respond with evidence in the provider dashboard before the due date. A dispute does not end the learner's access; a lost dispute is reconciled like a refund."
+      >
+        <QueryState
+          loading={disputes.loading ? 'Loading disputes.' : undefined}
+          error={
+            disputes.error instanceof Error ? disputes.error.message : undefined
+          }
+          onRetry={() => void disputes.refetch()}
+          isEmpty={!disputes.loading && disputes.data?.items.length === 0}
+          empty={
+            <EmptyState
+              title="No disputes"
+              description="Payment disputes on online sales appear here."
+              kind="records"
+            />
+          }
+        >
+          <ul className="workspace-list">
+            {disputes.data?.items.map((dispute) => (
+              <li key={dispute.disputeId}>
+                <strong>{formatPrice(dispute.amount, dispute.currency)}</strong>
+                <StatusBadge tone={disputeTone(dispute.state)}>
+                  {disputeLabels[dispute.state]}
+                </StatusBadge>
+                <small>
+                  Reason {dispute.reason.replaceAll('_', ' ')} · Opened{' '}
+                  {formatDateTime(dispute.openedAt)}
+                  {dispute.evidenceDueBy && !dispute.closedAt
+                    ? ` · Evidence due ${formatDateTime(dispute.evidenceDueBy)}`
+                    : ''}
+                  {dispute.closedAt
+                    ? ` · Closed ${formatDateTime(dispute.closedAt)}`
+                    : ''}{' '}
+                  · Order <code>{dispute.orderId}</code> · Payment{' '}
+                  <code>{dispute.paymentReference}</code>
+                </small>
+              </li>
+            ))}
+          </ul>
+        </QueryState>
       </Panel>
       {canRefund ? (
         <Panel
