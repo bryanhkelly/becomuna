@@ -1136,3 +1136,36 @@ export function resolveGoLinkDestination(sql: Sql, code: string) {
     class_id: string | null;
   }>('SELECT * FROM becomuna_auth.resolve_go_link_destination($1)', [code]);
 }
+
+/** Frozen 0076 registry command; it re-checks organization management. */
+export function registerInstalledTemplatePack(
+  sql: Sql,
+  command: { sessionId: string; digest: string; organizationId: string },
+  pack: {
+    templateId: string;
+    versionId: string;
+    code: string;
+    displayName: string;
+    contract: Record<string, unknown>;
+  },
+) {
+  return sql.query<{
+    template_id: string;
+    version_id: string;
+    revision: number;
+    state: string;
+    replayed: boolean;
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_register_installed_template_pack($1,$2,$3,$4,$5,$6,$7,$8)',
+    [
+      command.sessionId,
+      command.digest,
+      command.organizationId,
+      pack.templateId,
+      pack.versionId,
+      pack.code,
+      pack.displayName,
+      pack.contract,
+    ],
+  );
+}

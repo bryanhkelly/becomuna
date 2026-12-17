@@ -22,7 +22,7 @@ Date: 2026-12-17. Committed directly to main at the owner's instruction. Work re
 
 - Not run: `db:migrate` on an isolated target, the `product-activity-round-trip` integration test, or a browser run.
 - Primary application needs separate owner authorization.
-- The personal activity page still shows participation history. Showing the recorded observations on it is a follow-up.
+- Follow-up done: My Activity now has a **This session** section that reads `GET /api/v1/me/activity-events` (25 most recent) with plain-language labels (`apps/web/src/lib/activity-labels.ts`) and a refresh button. The class-history Previous and Next buttons are tagged with the governed action identifiers. The web suite passes (184).
 
 ## References
 
