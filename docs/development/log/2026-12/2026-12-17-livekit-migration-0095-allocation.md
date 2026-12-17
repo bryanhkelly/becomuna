@@ -19,4 +19,4 @@ Integrate forward SQL, compile the logical model, pass disposable PostgreSQL 18 
 ## References
 
 [#212](https://github.com/bryanhkelly/becomuna/issues/212), [LiveKit foundation log](2026-12-16-realtime-livekit-foundation.md), [PR #237](https://github.com/bryanhkelly/becomuna/pull/237).
-- Superseded December 17: `0095` went to the authored `0095-calendar-event-child` migration and this reservation moved to `0096`. See `packages/database/schema/closure/livekit-migration-allocation.md`.
+- Superseded December 17: `0095` went to the authored `0095-calendar-event-child` migration and this reservation moved to `0097` (`0096` went to `0096-institutional-administration`). See `packages/database/schema/closure/livekit-migration-allocation.md`.
