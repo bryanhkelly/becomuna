@@ -2,7 +2,15 @@
 
 **Environment ledger evidence.** The current checkpoint below is followed by historical application records; historical sequence numbers are not current allocations. The numbered manifest governs source order; query the intended target ledger read-only before planning migration. See the [consolidation checkpoint](../../engineering/CONSOLIDATION-CHECKPOINT.md) for the reviewed source baseline.
 
-## Current verified checkpoint — December 16, 2026
+## Current verified checkpoint — December 17, 2026
+
+At main `8d2d1f8e`, owner-authorized application on December 17 added `0095-calendar-event-child` and `0096-institutional-administration` to primary `becomuna_v1` (Neon branch `br-quiet-surf-bedh51zp`). Each migration ran as one Neon transaction: advisory transaction lock 847300, the wrapper's predecessor and duplicate guards, the frozen forward SQL split at statement boundaries, and the ledger insert. Local artifact SHA-256 values matched the manifest before execution and no frozen artifact was edited.
+
+The same statement split was rehearsed first on disposable PostgreSQL 18.7: a catalog migrated by the canonical runner through 0094 and then given these transactions matched a catalog migrated by the runner through 0096, with an identical `pg_dump --schema-only` and ledger digest. A Neon rehearsal branch was refused by the project branch limit.
+
+Readback: 96 ledger rows, ledger digest `c28db30b76b1a13a19462fd728415368` (identical to the runner-built reference), `class_sessions_event_id_key` and `interest_events_event_id_key` present, and `get_site_profile_settings`, `update_site_profile_settings`, `list_my_pending_role_assignments` and `my_calendar_range` executable by `becomuna_app` and not by PUBLIC. No snapshot was taken. This is migration and privilege evidence, not live HTTP acceptance.
+
+## Earlier checkpoint — December 16, 2026
 
 At main `fd162d3285488c6d5f5fd918fc1b8a076c0671ac`, primary `becomuna_v1` on Neon branch `br-quiet-surf-bedh51zp` already recorded 93 manifest entries through `0093-instruction-session-supervision-reads`. Owner-directed application at 11:14 PM Pacific on December 16 added `0094-organization-settings`. Independent readback confirmed 94/94 ledger rows, matching model digest `53c8773d513b5cf3230bfd64299c8dd278b3749dfbe0ccb5171f57b781c4d39b` and artifact digest `ffd1a3b8b13405ee61237a64ee32b153ae1a068f9e4663f70cb23df902788cf4`.
 
