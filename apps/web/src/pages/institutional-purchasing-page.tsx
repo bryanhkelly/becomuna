@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CurriculumMarketplaceDirectory } from '../components/curriculum-marketplace-directory.js';
+import { CurriculumPurchasesPanel } from '../components/curriculum-purchases-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -85,6 +86,7 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
         ) : null}
       </nav>
       <CurriculumMarketplaceDirectory organizationId={organizationId} />
+      <CurriculumPurchasesPanel organizationId={organizationId} />
       <Notice tone="attention">
         The institutional purchase and direct license commands below are
         administrative actions, not marketplace checkout. For curriculum
