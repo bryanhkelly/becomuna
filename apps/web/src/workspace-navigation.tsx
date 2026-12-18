@@ -136,13 +136,6 @@ function registeredNavigation(
             ]
           : []),
         {
-          id: 'notifications',
-          label: 'Notifications',
-          icon: <ProductIcon name="overview" />,
-          href: '/notifications',
-          current: pathname === '/notifications',
-        },
-        {
           id: 'intelligence',
           label: 'My intelligence',
           icon: <ProductIcon name="evidence" />,
