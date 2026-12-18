@@ -1,6 +1,6 @@
 # December 18, 2026 — Migration-free follow-ups: state check, names, unsubscribe and Go Links
 
-The product owner asked for a batch of follow-ups that need no database modification. This slice adds a state consistency check, settles three open pull requests, shows names instead of ids in two staff screens, adds one-click unsubscribe headers, and adds a Go Links administration screen. No migration was written, allocated or applied.
+The product owner asked for a batch of follow-ups that need no database modification. Written on main `21da6949` and merged with main `329f2c9b` (0134 curriculum supplier payouts). This slice adds a state consistency check, settles three open pull requests, shows names instead of ids in two staff screens, adds one-click unsubscribe headers, and adds a Go Links administration screen. No migration was written, allocated or applied.
 
 ## Meaningful changes
 
@@ -29,14 +29,14 @@ The product owner asked for a batch of follow-ups that need no database modifica
 ## Verification
 
 - `npm run docs:check`, `npm run docs:test`, lint, format, typecheck, `architecture:check` and `brentwood:check` pass.
-- API unit tests: 345 pass. Web unit tests: 244 pass.
+- API unit tests: 347 pass after merging main. Web unit tests: 244 pass.
 - Local disposable PostgreSQL 18, `BECOMUNA_DISPOSABLE=1`: `communications-journeys.test.ts` passes, including one-click POSTs with both content types; `instruction-delivery.test.ts` passes.
-- The browser regression was run locally against the migrated and seeded disposable database; CI on PostgreSQL 18 is the acceptance check for this revision.
+- The browser regression passes locally on PostgreSQL 18 (10 personas, 51 destinations, 168 persona-route checks, including `go-link-create-pause-readback`). CI is the acceptance check for this revision.
 
 ## Remaining work
 
 - Production one-click unsubscribe needs `BECOMUNA_API_ORIGIN` set on the dispatch worker.
-- Deploying current main to production needs 0131 to 0133 applied to primary first, because readiness checks every manifest migration. That application needs owner authorization.
+- Deploying current main to production needs 0131 to 0134 applied to primary first, because readiness checks every manifest migration. That application needs owner authorization.
 - Fresh cloud containers do not install PostgreSQL 18 unless the environment gets a setup script.
 
 ## References
