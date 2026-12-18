@@ -8,6 +8,7 @@ void test('rows follow the message classes with their email defaults', () => {
     items.map((item) => [item.label, item.enabled]),
     [
       ['Security and account', ['in_app', 'email']],
+      ['Emergencies', ['in_app', 'email']],
       ['Needs your attention', ['in_app', 'email']],
       ['Learning updates', ['in_app']],
       ['Messages', ['in_app']],
@@ -22,6 +23,10 @@ void test('rows follow the message classes with their email defaults', () => {
   const security = items.find((item) => item.id === 'security');
   assert.ok(security?.channels.every((channel) => channel.mandatory));
   assert.equal(purposeOf.has('security'), false);
+  // Urgent organization alerts are always emailed too.
+  const emergency = items.find((item) => item.id === 'emergency');
+  assert.ok(emergency?.channels.every((channel) => channel.mandatory));
+  assert.equal(purposeOf.has('emergency'), false);
   assert.equal(purposeOf.get('action_required'), 'alerts');
   assert.equal(purposeOf.get('activity:Learning'), 'learning');
   assert.equal(purposeOf.get('activity:Communications'), 'communications');

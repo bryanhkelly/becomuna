@@ -13,7 +13,8 @@ const groupText: Record<string, { label: string; description: string }> = {
   },
   emergency: {
     label: 'Emergencies',
-    description: 'Closures and safety alerts. Always sent by email.',
+    description:
+      'Closures, lockdowns and other urgent notices from your school. Always sent by email.',
   },
   action_required: {
     label: 'Needs your attention',
@@ -28,7 +29,7 @@ const groupText: Record<string, { label: string; description: string }> = {
   'activity:Communications': {
     label: 'Messages',
     description:
-      'New messages in your Class conversations. Email is off until you turn it on.',
+      'New messages in your Class conversations and class announcements. Email is off until you turn it on.',
   },
   transactional: {
     label: 'Receipts, confirmations and records',

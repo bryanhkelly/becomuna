@@ -1891,6 +1891,161 @@ void test(
         assert.equal(stale.response.status, 409);
       });
 
+      await test('REF-04c class announcements and organization alerts', async () => {
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const announcementBody = {
+          title: 'Field trip on Friday',
+          body: 'Bring a packed lunch.',
+          idempotencyKey: 'announce-key-01',
+        };
+        let announcementId: string | undefined;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const posted = await client.POST(
+            '/api/v1/classes/{classId}/announcements',
+            {
+              params: { path: { classId: IDS.writing } },
+              body: announcementBody,
+            },
+          );
+          assert.equal(
+            posted.response.status,
+            200,
+            JSON.stringify(posted.error),
+          );
+          announcementId ??= posted.data?.announcementId;
+          assert.equal(posted.data?.announcementId, announcementId);
+        }
+        const conflicting = await client.POST(
+          '/api/v1/classes/{classId}/announcements',
+          {
+            params: { path: { classId: IDS.writing } },
+            body: { ...announcementBody, body: 'Changed.' },
+          },
+        );
+        assert.equal(conflicting.response.status, 409);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notifications
+              WHERE person_id='${IDS.ada}' AND kind='announcement'
+                AND payload->>'announcementId'='${announcementId}'`,
+          ).trim(),
+          '1',
+        );
+        await signIn('learner-a');
+        const visible = await client.GET(
+          '/api/v1/classes/{classId}/announcements',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(visible.response.status, 200);
+        assert.equal(visible.data?.canPost, false);
+        assert.ok(
+          visible.data?.items.some(
+            (item) => item.announcementId === announcementId,
+          ),
+        );
+        const learnerPost = await client.POST(
+          '/api/v1/classes/{classId}/announcements',
+          {
+            params: { path: { classId: IDS.writing } },
+            body: { ...announcementBody, idempotencyKey: 'announce-key-02' },
+          },
+        );
+        assert.equal(learnerPost.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM class_announcements
+              WHERE class_id='${IDS.writing}'`,
+          ).trim(),
+          '1',
+        );
+        await signIn('outsider');
+        const hidden = await client.GET(
+          '/api/v1/classes/{classId}/announcements',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(hidden.response.status, 404);
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const withdrawn = await client.POST(
+          '/api/v1/class-announcements/{announcementId}/withdraw',
+          { params: { path: { announcementId: announcementId ?? '' } } },
+        );
+        assert.equal(withdrawn.response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notifications
+              WHERE payload->>'announcementId'='${announcementId}'
+                AND state <> 'archived'`,
+          ).trim(),
+          '0',
+        );
+
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const teacherAlert = await client.POST(
+          '/api/v1/organizations/{organizationId}/alerts',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            body: {
+              title: 'Not allowed',
+              body: 'Teachers do not send alerts.',
+              idempotencyKey: 'alert-key-00',
+            },
+          },
+        );
+        assert.equal(teacherAlert.response.status, 404);
+        assert.equal(
+          psql(DATABASE, 'SELECT count(*) FROM organization_alerts').trim(),
+          '0',
+        );
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const sent = await client.POST(
+          '/api/v1/organizations/{organizationId}/alerts',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            body: {
+              title: 'Early dismissal',
+              body: 'School closes at noon because of snow.',
+              idempotencyKey: 'alert-key-01',
+            },
+          },
+        );
+        assert.equal(sent.response.status, 200, JSON.stringify(sent.error));
+        const alertId = sent.data?.alertId ?? '';
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT a.recipient_count = count(n.id) AND count(n.id) > 0
+               FROM organization_alerts a
+               JOIN notifications n
+                 ON n.kind='safety' AND n.payload->>'alertId'=a.id::text
+              WHERE a.id='${alertId}'
+              GROUP BY a.recipient_count`,
+          ).trim(),
+          't',
+        );
+        const listed = await client.GET(
+          '/api/v1/organizations/{organizationId}/alerts',
+          { params: { path: { organizationId: IDS.harbor } } },
+        );
+        assert.equal(listed.response.status, 200);
+        assert.ok(listed.data?.items.some((item) => item.alertId === alertId));
+        const read = await client.GET('/api/v1/alerts/{alertId}', {
+          params: { path: { alertId } },
+        });
+        assert.equal(read.response.status, 200);
+        await signIn('outsider');
+        const denied = await client.GET('/api/v1/alerts/{alertId}', {
+          params: { path: { alertId } },
+        });
+        assert.equal(denied.response.status, 404);
+      });
+
       await test('REF-05 guardian conference booking for a named learner', async () => {
         const guardian = await signIn('guardian-a');
         const dependents = await client.GET('/api/v1/dependents');

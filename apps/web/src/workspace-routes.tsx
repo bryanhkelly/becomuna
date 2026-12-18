@@ -82,6 +82,9 @@ import {
   FamilyClassGradesPage,
   InternalMessagesPage,
   NotificationsPage,
+  ClassAnnouncementsPage,
+  OrganizationAlertsPage,
+  OrganizationAlertPage,
   SurveyAdministrationPage,
   OrganizationPage,
   OrganizationsPage,
@@ -435,6 +438,15 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/calendar/:source/:eventId', element: <CalendarEventPage /> },
   { path: '/messages', element: <InternalMessagesPage /> },
   { path: '/notifications', element: <NotificationsPage /> },
+  { path: '/alerts/:alertId', element: <OrganizationAlertPage /> },
+  {
+    path: '/classes/:classId/announcements',
+    element: <ClassAnnouncementsPage />,
+  },
+  {
+    path: '/organizations/:organizationId/alerts',
+    element: <OrganizationAlertsPage />,
+  },
   { path: '/surveys/:invitationId', element: <SurveyInvitationPage /> },
   { path: '/website-templates', element: <WebsiteTemplatesPage /> },
   {

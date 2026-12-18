@@ -1388,6 +1388,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0139-notification-delivery-controls and recorded its artifact checksum",
       "skippedMessage": "skipped 0139-notification-delivery-controls; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0140-class-announcements-and-alerts",
+      "sql": "0140-class-announcements-and-alerts.sql",
+      "modelSha256": "56bced4d8b010dc5f9baf1315c131dfe83dcb5ca4263fa9f85de7821aab30d42",
+      "schemaSha256": "b84872f58197369b81f371385b35133a1a04f6cdd256cbce8f92061691185112",
+      "artifact": "../forward/0140-class-announcements-and-alerts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0140-class-announcements-and-alerts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0140-class-announcements-and-alerts; recorded checksum matches the forward artifact"
     }
   ]
 }

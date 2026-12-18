@@ -553,6 +553,11 @@ export function StaffClassWorkspacePage() {
               <Link to="/teaching">Back to teaching classes</Link>
             </Button>
             <Button asChild variant="secondary">
+              <Link to={`/classes/${classId}/announcements`}>
+                Announcements
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
               <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
             </Button>
           </>

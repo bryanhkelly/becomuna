@@ -218,6 +218,11 @@ export function OrganizationPage() {
                       Campaigns
                     </Link>
                   ) : null}
+                  {canManage ? (
+                    <Link to={`/organizations/${organizationId}/alerts`}>
+                      Urgent alerts
+                    </Link>
+                  ) : null}
                   {session?.workspace.capabilities.includes('read_finance') ? (
                     <Link to={`/organizations/${organizationId}/billing`}>
                       Billing

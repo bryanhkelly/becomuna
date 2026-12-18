@@ -33,6 +33,7 @@ import {
   registerPaymentWebhookRoute,
   type PaymentWebhookTarget,
 } from './modules/commerce/payment-webhook-route.js';
+import { registerAnnouncementRoutes } from './modules/communications/announcement-routes.js';
 import { registerClassMessagingRoutes } from './modules/communications/class-messaging-routes.js';
 import { registerInternalMessagingRoutes } from './modules/communications/internal-messaging-routes.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
@@ -491,6 +492,7 @@ export async function createApp(
   );
   registerCommunicationsRoutes(app, database);
   registerClassMessagingRoutes(app, database);
+  registerAnnouncementRoutes(app, database);
   registerInternalMessagingRoutes(app, database);
   const receiptTarget =
     overrides.resendReceiptTarget ?? loadResendReceiptTarget(process.env);
