@@ -41987,6 +41987,100 @@
       "verbs": "Send and read through governed functions",
       "history": "Append-only",
       "security": "Governed functions only; administrators read their organization's alerts, notified people read the alert they received"
+    },
+    "notification_push_subscriptions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A browser a person registered to receive web push notifications",
+      "introduced_by_forward": "0141-notification-web-push.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "endpoint",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "p256dh",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "auth",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "user_agent",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "last_success_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_push_subscriptions_endpoint_check",
+          "kind": "check",
+          "expression": "endpoint ~ '^https://[^[:space:]]+$' AND char_length(endpoint) <= 2048"
+        },
+        {
+          "name": "notification_push_subscriptions_keys_check",
+          "kind": "check",
+          "expression": "p256dh ~ '^[A-Za-z0-9_-]{80,100}={0,2}$' AND auth ~ '^[A-Za-z0-9_-]{16,32}={0,2}$'"
+        },
+        {
+          "name": "notification_push_subscriptions_user_agent_check",
+          "kind": "check",
+          "expression": "user_agent IS NULL OR char_length(user_agent) <= 300"
+        },
+        {
+          "name": "notification_push_subscriptions_active_endpoint",
+          "kind": "partial_unique",
+          "columns": [
+            "endpoint"
+          ],
+          "predicate": "revoked_at IS NULL"
+        }
+      ],
+      "constraints": [
+        "An endpoint belongs to at most one active subscription; a person keeps at most ten active subscriptions; the encryption keys are the browser's public P-256 key and authentication secret, base64url encoded."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "person_id"
+          ]
+        }
+      ],
+      "verbs": "Register, list and remove one's own browsers; the communications worker reads them to send push and removes those the push service reports gone",
+      "history": "Removal is recorded as revoked_at; rows are kept for delivery evidence",
+      "security": "The person reads and writes their own rows through governed functions; the communications worker reads them through governed functions; no direct table access"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

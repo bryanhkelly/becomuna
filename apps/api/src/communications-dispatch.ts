@@ -10,6 +10,8 @@ import {
   notificationEmailSettings,
   webOriginSetting,
 } from './modules/communications/notification-dispatch-repository.js';
+import { dispatchNotificationPushes } from './modules/communications/notification-push-dispatch.js';
+import { webPushSettings } from './modules/communications/web-push.js';
 import { campaignWorkerTarget } from './modules/communications/worker-configuration.js';
 
 /** Upper bound on calendar reminders issued in one pass. */
@@ -22,7 +24,8 @@ const digestAssemblyBatch = 200;
  * One worker pass, one role and one provider: calendar reminders, campaign
  * email, each with an unsubscribe link, then notification email when it is
  * configured: single notification email, then the summaries whose time has
- * come. Both notification passes run the same bounded dispatch loop.
+ * come. Both notification passes run the same bounded dispatch loop. Web
+ * push follows when VAPID keys are configured.
  */
 async function run() {
   const target = campaignWorkerTarget(process.env);
@@ -34,6 +37,8 @@ async function run() {
   if (!origin) throw new Error('Campaign email requires BECOMUNA_WEB_ORIGIN');
   // Optional: the public API origin turns on one-click unsubscribe.
   const unsubscribeOrigin = apiOriginSetting(process.env);
+  // Optional: VAPID keys turn on web push.
+  const push = webPushSettings(process.env);
   const database = createDatabase(target.database);
   try {
     // In-app calendar reminders are issued first, so an opted-in reminder's
@@ -78,6 +83,11 @@ async function run() {
             target.limit,
           )
         : undefined;
+    // Push runs on its own: a stopped email pass does not hold back
+    // emergency and security pushes.
+    const pushResult = push
+      ? await dispatchNotificationPushes(database, push, target.limit)
+      : undefined;
     process.stdout.write(
       JSON.stringify({
         reminders,
@@ -85,6 +95,7 @@ async function run() {
         notifications: notificationResult ?? null,
         digestsAssembled,
         digests: digestResult ?? null,
+        pushes: pushResult ?? null,
       }) + '\n',
     );
     if (
@@ -93,7 +104,8 @@ async function run() {
       notificationResult?.stopped ||
       (notificationResult?.unrecorded ?? 0) > 0 ||
       digestResult?.stopped ||
-      (digestResult?.unrecorded ?? 0) > 0
+      (digestResult?.unrecorded ?? 0) > 0 ||
+      pushResult?.stopped
     )
       process.exitCode = 1;
   } finally {

@@ -264,6 +264,7 @@ EXPECTED_TRIGGERS = {
     ("enrollment_lifecycle_events", "notify_enrollment_change"),
     ("evaluation_revisions", "notify_grade_release"),
     ("notifications", "enqueue_notification_email"),
+    ("notifications", "notifications_enqueue_push"),
     ("class_enrollments", "class_enrollments_capacity"),
     ("payment_line_allocations", "payment_line_allocations_balance"),
     ("seat_reservations", "seat_reservations_capacity"),

@@ -1398,6 +1398,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0140-class-announcements-and-alerts and recorded its artifact checksum",
       "skippedMessage": "skipped 0140-class-announcements-and-alerts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0141-notification-web-push",
+      "sql": "0141-notification-web-push.sql",
+      "modelSha256": "7d1e66e9ac2f39471e588e1d504703abe7153a82c489038e8c8cfe7fbb3024bd",
+      "schemaSha256": "4a6682f24d840fe2a27b5a0189014337aac09a878642478d27ae4d950a361d70",
+      "artifact": "../forward/0141-notification-web-push.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0141-notification-web-push and recorded its artifact checksum",
+      "skippedMessage": "skipped 0141-notification-web-push; recorded checksum matches the forward artifact"
     }
   ]
 }
