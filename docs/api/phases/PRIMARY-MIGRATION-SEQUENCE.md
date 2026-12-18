@@ -4,6 +4,10 @@
 
 ## Current verified checkpoint — December 17, 2026
 
+Owner-authorized primary application of `0119`–`0123` on main `3270d86f` completed successfully. Primary `becomuna_v1` on branch `br-quiet-surf-bedh51zp` now records **123 migrations**, ending at `0123-learning-workspace-reads`. All 123 version, model and schema digests exactly match the manifest. The ledger digest is `2f438ba4ce45ea38cf1f7976a8e9d6ed` (MD5 of comma-delimited version|model|schema rows in version order). The 45 function definitions and ACLs changed by the five applied migrations match the rehearsed production clone; the restricted runtime readback passed. The deployed API reports database ready and identity configured. See [the 0119–0123 application and verification log](../../development/log/2026-12/2026-12-17-primary-0119-0123.md). Historical allocation statements below are superseded by this verified checkpoint.
+
+## Historical checkpoint — earlier December 17, 2026
+
 Coordination reset read-only verification, December 17: primary `becomuna_v1` (Neon branch `br-quiet-surf-bedh51zp`) holds 106 ledger rows, `0001-v047` through `0106-notification-feed`, last applied 14:09:42 UTC. The MD5 digest of every `version:schema_sha256:model_sha256` row in version order is `744c85eb10df43d9564842f1b90ef24e`, identical to the same digest computed from the manifest at main `5df2701774c04beea8a76dc95159982e4c2dc4e9`. So the reconciled suffix `0098`–`0106` is applied with matching checksums. The product owner confirmed on December 17 that they authorized that application. The catalog and privilege readback below completes that verification.
 
 **Catalog and privilege readback, December 17.** A read-only fingerprint of `public` and `becomuna_auth` on primary was compared with a disposable database migrated by the canonical runner from main `167234f5` through `0106` (PostgreSQL 16.15; primary runs 18.7). Fingerprints are normalized only for the owning role's name and sorted with the `C` collation. Identical on both sides:
