@@ -24,7 +24,7 @@ WS-CALENDAR follow-up, committed directly to main by the product owner's directi
 
 ## Remaining work
 
-- 0135, 0136 and 0137 are not applied to primary.
+- 0135, 0136 and 0137 were applied to primary on 2026-12-18 between 09:22 and 09:25 UTC (product-owner authorized; ledger checksums match the manifest and the function definitions match a fresh migration).
 - A series cannot be extended or shortened after creation.
 - Changing from one occurrence on does not move the series' later occurrences that were already cancelled.
 
