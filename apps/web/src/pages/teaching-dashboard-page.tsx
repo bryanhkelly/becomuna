@@ -1,3 +1,4 @@
+import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import {
@@ -122,6 +123,20 @@ export function TeachingDashboardPage({
       ),
   );
 
+  const range = localDayRange(new Date());
+  const sessionItems =
+    view === 'home'
+      ? dailyAgenda(facilitated.data?.items ?? [], range)
+      : [...(facilitated.data?.items ?? [])].sort(
+          (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
+        );
+  const dutyItems =
+    view === 'home'
+      ? dailyAgenda(supervision.data?.items ?? [], range)
+      : [...(supervision.data?.items ?? [])].sort(
+          (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
+        );
+
   return (
     <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
       <PageHeader
@@ -137,26 +152,125 @@ export function TeachingDashboardPage({
         }
         subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
       />
-      {isPersonalContext(session) ? (
-        <Panel
-          title="Professional profile"
-          description="Maintain your biography and areas of expertise for approved institutional use."
-        >
-          <Link to="/me/professional-profile">
-            Manage my professional profile
-          </Link>
-        </Panel>
-      ) : null}
-      <ReportingLinks
-        reportKeys={[
-          'teaching-assignments',
-          'instructor-review',
-          'facilitated-sessions',
-          'facilitator-period',
-          'supervision-duties',
-        ]}
-      />
       <div className="dashboard-grid">
+        {(view === 'home' || view === 'sessions') && (
+          <Panel
+            title={
+              view === 'home'
+                ? "Today's facilitated sessions"
+                : 'Facilitated sessions'
+            }
+            description={
+              view === 'home'
+                ? 'Sessions assigned to you today, in local time.'
+                : 'Scheduled and active runs where this actor has facilitation authority.'
+            }
+          >
+            <QueryState
+              loading={
+                facilitated.loading
+                  ? 'Loading facilitated sessions.'
+                  : undefined
+              }
+              error={messageOf(facilitated.error)}
+              onRetry={() => void facilitated.refetch()}
+              isEmpty={
+                !facilitated.loading &&
+                facilitated.data?.complete === true &&
+                sessionItems.length === 0
+              }
+              empty={
+                <EmptyState
+                  title={
+                    view === 'home'
+                      ? 'No facilitated sessions today'
+                      : 'No facilitated sessions'
+                  }
+                />
+              }
+            >
+              {facilitated.data?.complete === false ? (
+                <Notice tone="attention">
+                  Additional records may exist beyond these results.
+                </Notice>
+              ) : null}
+              <ul className="workspace-list">
+                {sessionItems.map((item) => (
+                  <li key={item.id}>
+                    <StatusBadge>{item.state}</StatusBadge>
+                    <Link to={`/sessions/${item.id}`}>
+                      <strong>{item.title}</strong>
+                    </Link>
+                    <small>
+                      {dateTime(item.startsAt)} – {dateTime(item.endsAt)}
+                    </small>
+                    <Link
+                      to={`/teaching/classes/${item.classId}?view=schedule`}
+                    >
+                      Open Class schedule
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </QueryState>
+          </Panel>
+        )}
+        {(view === 'home' || view === 'sessions') && (
+          <Panel
+            title={
+              view === 'home' ? "Today's room supervision" : 'Room supervision'
+            }
+            description={
+              view === 'home'
+                ? 'Room assignments that overlap today, in local time.'
+                : 'Scheduled room assignments. Duty or handoff acceptance is recorded separately.'
+            }
+          >
+            <QueryState
+              loading={
+                supervision.loading
+                  ? 'Loading supervision assignments.'
+                  : undefined
+              }
+              error={messageOf(supervision.error)}
+              onRetry={() => void supervision.refetch()}
+              isEmpty={
+                !supervision.loading &&
+                supervision.data?.complete === true &&
+                dutyItems.length === 0
+              }
+              empty={
+                <EmptyState
+                  title={
+                    view === 'home'
+                      ? 'No supervision assignments today'
+                      : 'No supervision assignments'
+                  }
+                />
+              }
+            >
+              {supervision.data?.complete === false ? (
+                <Notice tone="attention">
+                  Additional records may exist beyond these results.
+                </Notice>
+              ) : null}
+              <ul className="workspace-list">
+                {dutyItems.map((item) => (
+                  <SupervisionAssignmentItem
+                    key={item.id}
+                    supervisionStaffId={item.id}
+                    blockId={item.blockId}
+                    role={item.role}
+                    spaceName={item.spaceName}
+                    startsAt={item.startsAt}
+                    endsAt={item.endsAt}
+                    releasedAt={item.releasedAt}
+                  />
+                ))}
+              </ul>
+            </QueryState>
+          </Panel>
+        )}
         {view !== 'sessions' && (
           <Panel
             title={view === 'grades' ? 'Class gradebooks' : 'Teaching Classes'}
@@ -225,98 +339,6 @@ export function TeachingDashboardPage({
             </QueryState>
           </Panel>
         )}
-        {(view === 'home' || view === 'sessions') && (
-          <Panel
-            title="Facilitated sessions"
-            description="Scheduled and active runs where this actor has facilitation authority."
-          >
-            <QueryState
-              loading={
-                facilitated.loading
-                  ? 'Loading facilitated sessions.'
-                  : undefined
-              }
-              error={messageOf(facilitated.error)}
-              onRetry={() => void facilitated.refetch()}
-              isEmpty={
-                !facilitated.loading &&
-                facilitated.data?.complete === true &&
-                facilitated.data.items.length === 0
-              }
-              empty={<EmptyState title="No facilitated sessions" />}
-            >
-              {facilitated.data?.complete === false ? (
-                <Notice tone="attention">
-                  Additional records may exist beyond these results.
-                </Notice>
-              ) : null}
-              <ul className="workspace-list">
-                {facilitated.data?.items
-                  .slice()
-                  .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-                  .map((item) => (
-                    <li key={item.id}>
-                      <StatusBadge>{item.state}</StatusBadge>
-                      <Link to={`/sessions/${item.id}`}>
-                        <strong>{item.title}</strong>
-                      </Link>
-                      <small>{dateTime(item.startsAt)}</small>
-                      <Link
-                        to={`/teaching/classes/${item.classId}?view=schedule`}
-                      >
-                        Open Class schedule
-                      </Link>
-                    </li>
-                  ))}
-              </ul>
-            </QueryState>
-          </Panel>
-        )}
-        {(view === 'home' || view === 'sessions') && (
-          <Panel
-            title="Room supervision"
-            description="Scheduled room assignments. Duty or handoff acceptance is recorded separately."
-          >
-            <QueryState
-              loading={
-                supervision.loading
-                  ? 'Loading supervision assignments.'
-                  : undefined
-              }
-              error={messageOf(supervision.error)}
-              onRetry={() => void supervision.refetch()}
-              isEmpty={
-                !supervision.loading &&
-                supervision.data?.complete === true &&
-                supervision.data.items.length === 0
-              }
-              empty={<EmptyState title="No supervision assignments" />}
-            >
-              {supervision.data?.complete === false ? (
-                <Notice tone="attention">
-                  Additional records may exist beyond these results.
-                </Notice>
-              ) : null}
-              <ul className="workspace-list">
-                {supervision.data?.items
-                  .slice()
-                  .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-                  .map((item) => (
-                    <SupervisionAssignmentItem
-                      key={item.id}
-                      supervisionStaffId={item.id}
-                      blockId={item.blockId}
-                      role={item.role}
-                      spaceName={item.spaceName}
-                      startsAt={item.startsAt}
-                      endsAt={item.endsAt}
-                      releasedAt={item.releasedAt}
-                    />
-                  ))}
-              </ul>
-            </QueryState>
-          </Panel>
-        )}
         {view === 'home' && (
           <Panel
             title="Authorized highlights"
@@ -341,6 +363,28 @@ export function TeachingDashboardPage({
           </Panel>
         )}
       </div>
+      {view === 'home' ? (
+        <Link to="/facilitation">View all sessions and room duties</Link>
+      ) : null}
+      {isPersonalContext(session) ? (
+        <Panel
+          title="Professional profile"
+          description="Maintain your biography and areas of expertise for approved institutional use."
+        >
+          <Link to="/me/professional-profile">
+            Manage my professional profile
+          </Link>
+        </Panel>
+      ) : null}
+      <ReportingLinks
+        reportKeys={[
+          'teaching-assignments',
+          'instructor-review',
+          'facilitated-sessions',
+          'facilitator-period',
+          'supervision-duties',
+        ]}
+      />
     </PageFrame>
   );
 }
