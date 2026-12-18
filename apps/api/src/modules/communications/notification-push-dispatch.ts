@@ -49,7 +49,7 @@ const bodyByClass: Record<string, string> = {
 /** In-app path a push opens. The route itself enforces access. */
 export function pushDestination(payload: Record<string, unknown>): string {
   const text = (key: string) =>
-    typeof payload[key] === 'string' ? (payload[key] as string) : undefined;
+    typeof payload[key] === 'string' ? payload[key] : undefined;
   const alertId = text('alertId');
   if (payload['source'] === 'organization_alert' && alertId) {
     return `/alerts/${encodeURIComponent(alertId)}`;
