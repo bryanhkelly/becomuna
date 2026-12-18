@@ -46,8 +46,10 @@ import {
   PublicWebsitePage,
   PublicEventPage,
   AuthCallbackPage,
+  PublicDocumentPage,
   SiteNewPage,
 } from './route-pages.js';
+import { publicDocumentLinks } from './content/public-documents.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import { buildWorkspaceNavigation } from './workspace-navigation.js';
 import {
@@ -253,6 +255,7 @@ function SignInPage() {
           )}
         </>
       }
+      footerLinks={publicDocumentLinks}
       alternatives={
         view === 'password'
           ? [
@@ -612,6 +615,30 @@ export function App() {
           element={
             <Suspense fallback={<Spinner label="Loading…" />}>
               <SiteNewPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/privacy"
+          element={
+            <Suspense fallback={<Spinner label="Loading…" />}>
+              <PublicDocumentPage kind="privacy" signedIn={false} />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/terms"
+          element={
+            <Suspense fallback={<Spinner label="Loading…" />}>
+              <PublicDocumentPage kind="terms" signedIn={false} />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/help"
+          element={
+            <Suspense fallback={<Spinner label="Loading…" />}>
+              <PublicDocumentPage kind="help" signedIn={false} />
             </Suspense>
           }
         />

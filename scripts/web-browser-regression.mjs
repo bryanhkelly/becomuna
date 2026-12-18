@@ -359,6 +359,40 @@ try {
       fullPage: true,
     });
     coverage.push({ persona: 'anonymous', destination: '/site/new' });
+    // Privacy, terms and help are linked from account access and readable
+    // without signing in.
+    await page
+      .getByRole('navigation', { name: 'Account help' })
+      .getByRole('link', { name: 'Privacy', exact: true })
+      .click();
+    await page.waitForURL(new URL('/privacy', webUrl).toString());
+    await page
+      .getByRole('heading', { level: 1, name: 'Privacy notice' })
+      .waitFor();
+    await inspect(page, 'Privacy notice', 390);
+    await page.screenshot({
+      path: evidence + '/privacy-notice.png',
+      fullPage: true,
+    });
+    await page.getByRole('link', { name: 'Terms of use', exact: true }).click();
+    await page.waitForURL(new URL('/terms', webUrl).toString());
+    await page
+      .getByRole('heading', { level: 1, name: 'Terms of use' })
+      .waitFor();
+    await page
+      .getByRole('link', { name: 'Help with your account', exact: true })
+      .click();
+    await page.waitForURL(new URL('/help', webUrl).toString());
+    await page
+      .getByRole('heading', { level: 1, name: 'Help with your account' })
+      .waitFor();
+    await inspect(page, 'Account help', 1280);
+    await page
+      .getByRole('link', { name: 'Back to sign in', exact: true })
+      .click();
+    await page.getByRole('heading', { name: 'Sign in to Becomuna' }).waitFor();
+    for (const destination of ['/privacy', '/terms', '/help'])
+      coverage.push({ persona: 'anonymous', destination });
     coverage.push({ persona: 'anonymous', destination: '/' });
     process.stdout.write('Production sign-in layout checks passed.\n');
   } finally {

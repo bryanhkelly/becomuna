@@ -37,7 +37,7 @@ Date: 2026-12-18. Product-owner directed: there is one Calendar, and the old cal
 
 All six groups of pending pages now render their Brentwood page exports. [`apps/web/page-compositions.json`](../../../../apps/web/page-compositions.json) lists every authenticated page as canonical, and `migrationCeiling` falls from 49 to 0.
 
-- **Brentwood pin.** The pinned Brentwood is `e2ecb4c`. It adds the contracts for these pages and the one `CalendarPage`.
+- **Brentwood pin.** The pinned Brentwood is `bf7a69d`, Brentwood main. It includes `e2ecb4c`, which adds the contracts for these pages and the one `CalendarPage`, and `DocumentPage` for the public documents.
 - **Slots.** Becomuna's SDK-owning components fill named slots. Examples:
   - scope and person pickers;
   - the meeting launch;

@@ -254,6 +254,10 @@
       "status": "canonical",
       "brentwood": "ProfessionalServicesPage"
     },
+    "public-document-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DocumentPage"
+    },
     "public-event-page.tsx": {
       "status": "exempt",
       "reason": "Public partner-branded website surface."
