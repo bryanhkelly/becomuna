@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
@@ -73,24 +74,30 @@ void test('invalid batches cannot reach the database', () => {
   assert.equal(calls, 0);
 });
 
-void test('the personal activity allowlist equals the database identifier registry', () => {
-  const source = readFileSync(
-    fileURLToPath(
-      new URL(
-        '../../../packages/database/schema/forward/0128-session-security.sql',
-        import.meta.url,
-      ),
-    ),
-    'utf8',
+function registryRows(): string[] {
+  const directory = fileURLToPath(
+    new URL('../../../packages/database/schema/forward/', import.meta.url),
   );
-  const seed = source.slice(
-    source.indexOf('INSERT INTO public.product_activity_identifiers'),
-  );
-  const rows = [
-    ...seed
-      .slice(0, seed.indexOf(';'))
-      .matchAll(/\('(page|action)', '([^']+)', '([^']+)'\)/g),
-  ].map((match) => `${match[1]} ${match[2]} ${match[3]}`);
+  return readdirSync(directory)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .flatMap((name) => {
+      const source = readFileSync(join(directory, name), 'utf8');
+      return source
+        .split('INSERT INTO public.product_activity_identifiers')
+        .slice(1)
+        .flatMap((seed) =>
+          [
+            ...seed
+              .slice(0, seed.indexOf(';'))
+              .matchAll(/\('(page|action)', '([^']+)', '([^']+)'\)/g),
+          ].map((match) => `${match[1]} ${match[2]} ${match[3]}`),
+        );
+    });
+}
+
+void test('the activity allowlist equals the database identifier registry', () => {
+  const rows = registryRows();
   const expected = Object.entries(personalActivityDefinitions).flatMap(
     ([pageId, actionIds]) => [
       `page ${pageId} ${pageId}`,

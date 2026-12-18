@@ -122,8 +122,13 @@ void test('route matching never returns concrete IDs or sensitive detail', () =>
   );
   assert.equal(
     classifyPersonalActivityPage('/classes/private-class-id'),
+    'classes.by-class-id',
+  );
+  assert.equal(
+    classifyPersonalActivityPage('/organizations/org-a/people/person-b'),
     undefined,
   );
+  assert.equal(classifyPersonalActivityPage('/go/private-code'), undefined);
   assert.equal(
     classifyPersonalActivityPage('/student-services/safeguarding'),
     undefined,

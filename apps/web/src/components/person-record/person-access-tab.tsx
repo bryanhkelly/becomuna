@@ -11,9 +11,14 @@ import { formatDate } from '../../lib/format.js';
 import {
   readableCode,
   stateTone,
+  type PersonDetails,
   type PersonRecord,
   type PersonRole,
 } from '../../lib/person-record.js';
+import {
+  localDateTimeInput,
+  localDateTimeInstant,
+} from '../../lib/personal-calendar.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import {
   OperationForm,
@@ -113,10 +118,12 @@ function rolePeriod(role: PersonRole) {
 /** Roles, where each applies, and the person's account access. */
 export function PersonAccessTab({
   record,
+  details,
   scopeNames,
   refresh,
 }: {
   record: PersonRecord;
+  details: PersonDetails | undefined;
   scopeNames: ReadonlyMap<string, string>;
   refresh: () => Promise<void>;
 }) {
@@ -191,7 +198,16 @@ export function PersonAccessTab({
                     />
                   ) : undefined
                 }
-              />
+              >
+                {record.canManage && role.state === 'active' ? (
+                  <RoleEndForm
+                    organizationId={organizationId}
+                    role={role}
+                    headers={headers}
+                    refresh={refresh}
+                  />
+                ) : null}
+              </RecordRow>
             );
           })}
         </RecordList>
@@ -438,6 +454,152 @@ export function PersonAccessTab({
           personId={personId}
         />
       ) : null}
+      {details?.communication ? (
+        <PersonCommunication
+          name={name}
+          communication={details.communication}
+        />
+      ) : null}
+      {details?.canOffboard ? (
+        <Panel
+          title="Offboarding"
+          description={`Ends ${name}'s class staffing and program placements now and revokes every role in this organization. The person record, history and account remain. Supervision duty, room coverage and future staffing must be reassigned first.`}
+        >
+          <OperationForm
+            fields={[
+              {
+                name: 'reason',
+                label: 'Reason',
+                type: 'textarea',
+                required: true,
+                validate: (value: unknown) =>
+                  formText(value).trim().length > 500
+                    ? 'Use 500 characters or fewer.'
+                    : undefined,
+              },
+            ]}
+            draftKey={`offboard:${personId}`}
+            submitTone="danger"
+            submitLabel={`Offboard ${name}`}
+            successLabel="Offboarding recorded."
+            refresh={[refresh]}
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST(
+                  '/api/v1/organizations/{organizationId}/people/{personId}/offboarding',
+                  {
+                    headers,
+                    params: { path: { organizationId, personId } },
+                    body: { reason: formText(values['reason']).trim() },
+                  },
+                ),
+              )
+            }
+            renderResult={(result) =>
+              `${result.revokedRoles} ${result.revokedRoles === 1 ? 'role' : 'roles'} revoked, ${result.endedClassStaffing} class ${result.endedClassStaffing === 1 ? 'assignment' : 'assignments'} and ${result.endedPlacements} program ${result.endedPlacements === 1 ? 'placement' : 'placements'} ended.`
+            }
+          />
+        </Panel>
+      ) : null}
     </>
+  );
+}
+
+/** Set, change or clear when one active role ends. */
+function RoleEndForm({
+  organizationId,
+  role,
+  headers,
+  refresh,
+}: {
+  organizationId: string;
+  role: PersonRole;
+  headers: Record<string, string>;
+  refresh: () => Promise<void>;
+}) {
+  const { client } = useScopedSdk();
+  const label = readableCode(role.roleCode).toLowerCase();
+  return (
+    <OperationForm
+      compact
+      fields={[
+        {
+          name: 'validTo',
+          label: `End ${label} role on (local time)`,
+          description: 'Leave empty to keep the role without an end date.',
+          type: 'datetime-local',
+          initialValue: role.validTo ? localDateTimeInput(role.validTo) : '',
+        },
+      ]}
+      draftKey={`role-end:${role.assignmentId}`}
+      submitLabel="Save end date"
+      successLabel="Role end date saved."
+      refresh={[refresh]}
+      onSubmit={async (values) => {
+        const text = formText(values['validTo']);
+        return unwrap(
+          await client.PUT(
+            '/api/v1/organizations/{organizationId}/role-assignments/{assignmentId}/end',
+            {
+              headers,
+              params: {
+                path: { organizationId, assignmentId: role.assignmentId },
+              },
+              body: { validTo: text ? localDateTimeInstant(text) : null },
+            },
+          ),
+        );
+      }}
+    />
+  );
+}
+
+const channelLabels: Record<string, string> = {
+  email: 'Email',
+  sms: 'Text message',
+  push: 'Push notification',
+  in_app: 'In the app',
+};
+
+/** The person's own notification choices. Only they can change them. */
+function PersonCommunication({
+  name,
+  communication,
+}: {
+  name: string;
+  communication: NonNullable<PersonDetails['communication']>;
+}) {
+  const quiet = communication.quietHours;
+  return (
+    <Panel
+      title="Communication preferences"
+      description={`${name} sets these in their own settings. They are shown here so staff can see how messages reach them.`}
+    >
+      <p>
+        {quiet
+          ? `Quiet hours ${quiet.startsAt} to ${quiet.endsAt} (${quiet.timeZone}). Email other than security and emergency notices waits until they end.`
+          : 'No quiet hours set.'}
+      </p>
+      <RecordList
+        label={`Communication preferences for ${name}`}
+        presentation="plain"
+        empty="No choices recorded. Default delivery applies."
+      >
+        {communication.preferences.map((item) => (
+          <RecordRow
+            key={`${item.channel}:${item.purpose}`}
+            title={readableCode(item.purpose)}
+            context={channelLabels[item.channel] ?? readableCode(item.channel)}
+            status={
+              <StatusBadge
+                tone={item.state === 'opted_out' ? 'neutral' : 'success'}
+              >
+                {readableCode(item.state)}
+              </StatusBadge>
+            }
+          />
+        ))}
+      </RecordList>
+    </Panel>
   );
 }

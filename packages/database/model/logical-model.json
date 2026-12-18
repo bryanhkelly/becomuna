@@ -11198,15 +11198,59 @@
             "expired",
             "revoked"
           ]
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "identifier",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "verified_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revocation_reason",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [
-        "valid_to > valid_from when both non-null."
+        "valid_to > valid_from when both non-null.",
+        "An organization records, verifies and revokes a staff qualification; verified rows name the verifier and time, revoked rows keep their reason. Expiry is valid_to."
       ],
       "index_candidates": [
         "person_id"
       ],
-      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "verbs": "Record, verify and revoke within the recording organization; read on the person record.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
       "security": "Owner and resource scope; deny by default; no implicit relationship access",
       "structured_constraints": [
@@ -11224,6 +11268,16 @@
           "name": "professional_qualifications_positive_validity",
           "kind": "check",
           "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "professional_qualifications_title_length",
+          "kind": "check",
+          "expression": "title IS NULL OR char_length(title) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "professional_qualifications_verification",
+          "kind": "check",
+          "expression": "(state <> 'verified' OR organization_id IS NULL OR (verified_by IS NOT NULL AND verified_at IS NOT NULL)) AND (state <> 'revoked' OR organization_id IS NULL OR revoked_at IS NOT NULL)"
         }
       ]
     },
@@ -18797,7 +18851,8 @@
       ],
       "index_candidates": [
         "actor_id",
-        "scope_id"
+        "scope_id",
+        "object_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
@@ -40466,6 +40521,11 @@
           "type": "timestamptz",
           "nullable": false,
           "default": "clock_timestamp()"
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": true
         }
       ],
       "unique": [
@@ -40486,6 +40546,11 @@
           "expression": "last_seen_at >= first_seen_at"
         },
         {
+          "name": "account_sign_in_devices_label_check",
+          "kind": "check",
+          "expression": "label IS NULL OR (label = btrim(label) AND length(label) BETWEEN 1 AND 60)"
+        },
+        {
           "name": "account_sign_in_devices_account_id_fkey",
           "kind": "foreign_key",
           "columns": [
@@ -40498,7 +40563,8 @@
         }
       ],
       "constraints": [
-        "Stores only a SHA-256 digest of a random browser marker; no address, user agent or location."
+        "Stores only a SHA-256 digest of a random browser marker; no address, user agent or location.",
+        "The label is the person's own name for the device, never derived from the browser."
       ],
       "index_candidates": [],
       "structured_indexes": [
@@ -42081,6 +42147,59 @@
       "verbs": "Register, list and remove one's own browsers; the communications worker reads them to send push and removes those the push service reports gone",
       "history": "Removal is recorded as revoked_at; rows are kept for delivery evidence",
       "security": "The person reads and writes their own rows through governed functions; the communications worker reads them through governed functions; no direct table access"
+    },
+    "auth_session_devices": {
+      "domain": "01 Foundation",
+      "meaning": "The sign-in device a session came from",
+      "introduced_by_forward": "0143-account-security-devices.sql",
+      "columns": [
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "device_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "auth_session_devices_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "auth_session_devices_device_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "device_id"
+          ],
+          "target_table": "account_sign_in_devices",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Recorded at sign-in; removed with the device when it is forgotten or pruned."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "device_id"
+          ]
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

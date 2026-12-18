@@ -312,6 +312,46 @@ const sessionPolicySchema = {
   },
 } as const;
 
+const securityEventPerson = {
+  type: ['object', 'null'],
+  additionalProperties: false,
+  required: ['personId', 'name'],
+  properties: { personId: uuidSchema, name: { type: 'string' } },
+} as const;
+
+/** One organization security event. Names, times and counts only. */
+const securityEventRecord = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'id',
+    'action',
+    'occurredAt',
+    'actor',
+    'subject',
+    'revokedCount',
+    'idleTimeoutMinutes',
+  ],
+  properties: {
+    id: uuidSchema,
+    action: {
+      type: 'string',
+      enum: [
+        'organization.session_policy.changed',
+        'organization.person.signed_out',
+        'account.sign_in.new_device',
+        'account.sign_in.reported_unrecognized',
+        'account.sign_in_device.forgotten',
+      ],
+    },
+    occurredAt: { type: 'string' },
+    actor: securityEventPerson,
+    subject: securityEventPerson,
+    revokedCount: { type: ['integer', 'null'], minimum: 0 },
+    idleTimeoutMinutes: { type: ['integer', 'null'] },
+  },
+} as const;
+
 const personRecordInstant = { type: 'string', format: 'date-time' } as const;
 const nullableRecordInstant = {
   ...personRecordInstant,
@@ -471,6 +511,190 @@ const personMatches = {
     },
   },
 } as const;
+const decimalAmount = {
+  type: 'string',
+  pattern: '^-?[0-9]+(\\.[0-9]+)?$',
+} as const;
+const nullableBoolean = { type: 'boolean', nullable: true } as const;
+const personParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId', 'personId'],
+  properties: { organizationId: uuidSchema, personId: uuidSchema },
+} as const;
+const personScheduleEntry = recordSchemaOf({
+  eventId: uuidSchema,
+  sourceKind: {
+    type: 'string',
+    enum: ['teaching', 'learning', 'supervision', 'conference'],
+  },
+  sourceId: uuidSchema,
+  classId: nullableUuid,
+  title: text,
+  state: text,
+  operationId: uuidSchema,
+  startsAt: personRecordInstant,
+  endsAt: personRecordInstant,
+  timezone: text,
+});
+const nullableArrayOf = (items: object) =>
+  ({ type: 'array', items, nullable: true }) as const;
+const personDetails = recordSchemaOf({
+  adult: nullableBoolean,
+  teachingLoad: {
+    type: 'array',
+    items: recordSchemaOf({
+      classId: uuidSchema,
+      title: text,
+      role: text,
+      activeLearners: { type: 'integer', minimum: 0 },
+      sessionsNextWeek: { type: 'integer', minimum: 0 },
+    }),
+  },
+  classAge: {
+    type: 'array',
+    items: recordSchemaOf({
+      classId: uuidSchema,
+      title: text,
+      ageClassification: nullableText,
+      authorizedPickupRequired: nullableBoolean,
+    }),
+  },
+  collectors: nullableArrayOf(
+    recordSchemaOf({
+      authorizationId: uuidSchema,
+      personId: uuidSchema,
+      givenName: text,
+      familyName: text,
+      validFrom: personRecordInstant,
+      validTo: nullableRecordInstant,
+    }),
+  ),
+  custodyHold: nullableBoolean,
+  communication: {
+    ...recordSchemaOf({
+      quietHours: {
+        ...recordSchemaOf({ startsAt: text, endsAt: text, timeZone: text }),
+        nullable: true,
+      },
+      preferences: {
+        type: 'array',
+        items: recordSchemaOf({ channel: text, purpose: text, state: text }),
+      },
+    }),
+    nullable: true,
+  },
+  audit: nullableArrayOf(
+    recordSchemaOf({
+      auditId: uuidSchema,
+      occurredAt: personRecordInstant,
+      action: text,
+      objectType: text,
+      objectId: uuidSchema,
+      actorId: nullableUuid,
+      actorName: nullableText,
+    }),
+  ),
+  admissions: nullableArrayOf(
+    recordSchemaOf({
+      applicationId: uuidSchema,
+      deploymentId: uuidSchema,
+      deploymentName: text,
+      state: text,
+      submittedAt: nullableRecordInstant,
+      decision: nullableText,
+      offerState: nullableText,
+    }),
+  ),
+  purchases: nullableArrayOf(
+    recordSchemaOf({
+      purchaseOrderId: uuidSchema,
+      state: text,
+      currency: text,
+      total: decimalAmount,
+      buyer: { type: 'boolean' },
+      createdAt: personRecordInstant,
+    }),
+  ),
+  invoices: nullableArrayOf(
+    recordSchemaOf({
+      invoiceId: uuidSchema,
+      state: text,
+      currency: text,
+      total: decimalAmount,
+      paid: decimalAmount,
+      issuedAt: nullableRecordInstant,
+    }),
+  ),
+  credentials: nullableArrayOf(
+    recordSchemaOf({
+      issuanceId: uuidSchema,
+      title: text,
+      issuedAt: personRecordInstant,
+      expiresAt: nullableRecordInstant,
+      revokedAt: nullableRecordInstant,
+      verificationCode: text,
+    }),
+  ),
+  qualifications: nullableArrayOf(
+    recordSchemaOf({
+      qualificationId: uuidSchema,
+      kind: text,
+      title: nullableText,
+      issuer: text,
+      identifier: nullableText,
+      validFrom: personRecordInstant,
+      validTo: nullableRecordInstant,
+      state: {
+        type: 'string',
+        enum: ['pending', 'verified', 'rejected', 'expired', 'revoked'],
+      },
+      expiringSoon: { type: 'boolean' },
+      verifiedAt: nullableRecordInstant,
+      verifiedByName: nullableText,
+      revokedAt: nullableRecordInstant,
+      revocationReason: nullableText,
+    }),
+  ),
+  canOffboard: { type: 'boolean' },
+  canRecordQualifications: { type: 'boolean' },
+});
+const roleEnd = recordSchemaOf({
+  assignmentId: uuidSchema,
+  validTo: nullableRecordInstant,
+});
+const offboarding = recordSchemaOf({
+  personId: uuidSchema,
+  organizationId: uuidSchema,
+  endedClassStaffing: { type: 'integer', minimum: 0 },
+  endedPlacements: { type: 'integer', minimum: 0 },
+  revokedRoles: { type: 'integer', minimum: 0 },
+});
+const qualificationState = recordSchemaOf({
+  qualificationId: uuidSchema,
+  state: {
+    type: 'string',
+    enum: ['pending', 'verified', 'rejected', 'expired', 'revoked'],
+  },
+});
+const expiringQualification = recordSchemaOf({
+  qualificationId: uuidSchema,
+  personId: uuidSchema,
+  givenName: text,
+  familyName: text,
+  kind: text,
+  title: nullableText,
+  validTo: personRecordInstant,
+  expired: { type: 'boolean' },
+});
+const qualificationKinds = [
+  'license',
+  'certification',
+  'degree',
+  'clearance',
+  'training',
+  'other',
+] as const;
 const readErrors = {
   400: errorSchema,
   401: errorSchema,
@@ -1381,6 +1605,8 @@ export function registerOrganizationRoutes(
             cursor: { type: 'string', minLength: 1, maxLength: 200 },
             roleCode: { type: 'string', maxLength: 80 },
             name: { type: 'string', maxLength: 80 },
+            siteId: uuidSchema,
+            state: { type: 'string', enum: ['active', 'pending'] },
           },
         },
         response: {
@@ -1399,6 +1625,8 @@ export function registerOrganizationRoutes(
           cursor?: string;
           roleCode?: string;
           name?: string;
+          siteId?: string;
+          state?: 'active' | 'pending';
         },
       ),
   );
@@ -1500,6 +1728,292 @@ export function registerOrganizationRoutes(
         selectedOrganization(request),
       );
     },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/people/:personId/schedule',
+    {
+      schema: {
+        operationId: 'getOrganizationPersonSchedule',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: personParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['start', 'end'],
+          properties: {
+            start: { type: 'string', format: 'date-time' },
+            end: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: { type: 'array', items: personScheduleEntry },
+            },
+          },
+          ...readErrors,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+      };
+      return service.personSchedule(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        selectedOrganization(request),
+        request.query as { start: string; end: string },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/people/:personId/details',
+    {
+      schema: {
+        operationId: 'getOrganizationPersonDetails',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: personParams,
+        response: { 200: personDetails, ...readErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+      };
+      return service.personDetails(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        selectedOrganization(request),
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/role-assignments/:assignmentId/end',
+    {
+      schema: {
+        operationId: 'setRoleAssignmentEnd',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'assignmentId'],
+          properties: { organizationId: uuidSchema, assignmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['validTo'],
+          properties: {
+            validTo: { type: 'string', format: 'date-time', nullable: true },
+          },
+        },
+        response: { 200: roleEnd, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        assignmentId: string;
+      };
+      return service.setRoleEnd(
+        credential(request),
+        params.organizationId,
+        params.assignmentId,
+        selectedOrganization(request),
+        (request.body as { validTo: string | null }).validTo,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/people/:personId/offboarding',
+    {
+      schema: {
+        operationId: 'offboardOrganizationPerson',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: personParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason'],
+          properties: {
+            reason: { type: 'string', minLength: 1, maxLength: 500 },
+          },
+        },
+        response: { 200: offboarding, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+      };
+      return service.offboardPerson(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        selectedOrganization(request),
+        (request.body as { reason: string }).reason,
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/people/:personId/qualifications/:qualificationId',
+    {
+      schema: {
+        operationId: 'recordProfessionalQualification',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'personId', 'qualificationId'],
+          properties: {
+            organizationId: uuidSchema,
+            personId: uuidSchema,
+            qualificationId: uuidSchema,
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'title', 'issuer', 'validFrom', 'verified'],
+          properties: {
+            kind: { type: 'string', enum: [...qualificationKinds] },
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            issuer: { type: 'string', minLength: 1, maxLength: 200 },
+            identifier: { type: 'string', maxLength: 120, nullable: true },
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: { type: 'string', format: 'date-time', nullable: true },
+            verified: { type: 'boolean' },
+          },
+        },
+        response: { 200: qualificationState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+        qualificationId: string;
+      };
+      assertIdempotencyKey(request, params.qualificationId);
+      return service.recordQualification(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        params.qualificationId,
+        selectedOrganization(request),
+        request.body as {
+          kind: string;
+          title: string;
+          issuer: string;
+          identifier?: string | null;
+          validFrom: string;
+          validTo?: string | null;
+          verified: boolean;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/qualifications/:qualificationId/decision',
+    {
+      schema: {
+        operationId: 'decideProfessionalQualification',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'qualificationId'],
+          properties: {
+            organizationId: uuidSchema,
+            qualificationId: uuidSchema,
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['decision'],
+          properties: {
+            decision: { type: 'string', enum: ['verify', 'revoke'] },
+            reason: { type: 'string', maxLength: 500, nullable: true },
+          },
+        },
+        response: { 200: qualificationState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        qualificationId: string;
+      };
+      return service.decideQualification(
+        credential(request),
+        params.organizationId,
+        params.qualificationId,
+        selectedOrganization(request),
+        request.body as {
+          decision: 'verify' | 'revoke';
+          reason?: string | null;
+        },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/expiring-qualifications',
+    {
+      schema: {
+        operationId: 'listExpiringQualifications',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            withinDays: { type: 'integer', minimum: 1, maximum: 365 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: { type: 'array', items: expiringQualification },
+            },
+          },
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.expiringQualifications(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        (request.query as { withinDays?: number }).withinDays ?? 60,
+      ),
   );
 
   app.get(
@@ -2038,6 +2552,30 @@ export function registerOrganizationRoutes(
         selectedOrganization(request),
       );
     },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/security-events',
+    {
+      schema: {
+        operationId: 'listOrganizationSecurityEvents',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(securityEventRecord),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.securityEvents(
+        credential(request),
+        (request.params as { organizationId: string }).organizationId,
+        request.query as { limit?: number; cursor?: string },
+        selectedOrganization(request),
+      ),
   );
 
   app.get(

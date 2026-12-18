@@ -25,6 +25,7 @@ import {
 import { GuardianAuthorityGrant } from '../components/guardian-authority-grant.js';
 import { useOrganizationAccountSignOut } from '../components/organization-account-sign-out.js';
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
+import { ExpiringQualificationsPanel } from '../components/expiring-qualifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import {
   personField,
@@ -42,6 +43,12 @@ import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import { personRecordHref, readableCode } from '../lib/person-record.js';
+import {
+  directoryCsv,
+  directoryExportFilename,
+  downloadCsv,
+} from '../lib/person-directory-export.js';
+import { requestErrorMessage } from '../lib/api-error.js';
 import { useSdkQuery } from '../lib/query.js';
 
 type PersonRow = {
@@ -122,6 +129,10 @@ function scopeRecord(
   return link ? <Link to={link.href}>{text}</Link> : text;
 }
 
+function directoryState(value: string | null) {
+  return value === 'active' || value === 'pending' ? value : undefined;
+}
+
 export function InstitutionalPeoplePage() {
   const { organizationId = '' } = useParams();
   const { client, scopeKey, session } = useScopedSdk();
@@ -142,8 +153,17 @@ export function InstitutionalPeoplePage() {
   >([]);
   const [nameDraft, setNameDraft] = useState(params.get('name') || '');
   const [roleDraft, setRoleDraft] = useState(params.get('roleCode') || '');
+  const [siteDraft, setSiteDraft] = useState(params.get('siteId') || '');
+  const [stateDraft, setStateDraft] = useState(params.get('state') || '');
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState<{
+    tone: 'success' | 'attention' | 'danger';
+    text: string;
+  }>();
   const name = params.get('name') || '';
   const roleCode = params.get('roleCode') || '';
+  const siteId = params.get('siteId') || '';
+  const personState = directoryState(params.get('state'));
   const cursor = params.get('cursor');
   const workspace = session?.workspace;
   const canManage =
@@ -188,8 +208,19 @@ export function InstitutionalPeoplePage() {
           )
         : null,
   );
+  const directoryFilters: {
+    name?: string;
+    roleCode?: string;
+    siteId?: string;
+    state?: 'active' | 'pending';
+  } = {
+    ...(name ? { name } : {}),
+    ...(roleCode ? { roleCode } : {}),
+    ...(siteId ? { siteId } : {}),
+    ...(personState ? { state: personState } : {}),
+  };
   const people = useSdkQuery(
-    `${scopeKey}:organization:${organizationId}:person-directory:${name}:${roleCode}:${cursor || 'first'}`,
+    `${scopeKey}:organization:${organizationId}:person-directory:${name}:${roleCode}:${siteId}:${personState ?? ''}:${cursor || 'first'}`,
     async (signal) => {
       const response = await client.GET(
         '/api/v1/organizations/{organizationId}/person-directory',
@@ -200,8 +231,7 @@ export function InstitutionalPeoplePage() {
             path: { organizationId },
             query: {
               limit: 25,
-              ...(name ? { name } : {}),
-              ...(roleCode ? { roleCode } : {}),
+              ...directoryFilters,
               ...(cursor ? { cursor } : {}),
             },
           },
@@ -387,7 +417,63 @@ export function InstitutionalPeoplePage() {
     const next = new URLSearchParams();
     if (nameDraft.trim()) next.set('name', nameDraft.trim());
     if (roleDraft.trim()) next.set('roleCode', roleDraft.trim());
+    if (siteDraft) next.set('siteId', siteDraft);
+    if (stateDraft) next.set('state', stateDraft);
     setParams(next);
+  }
+
+  /** Every person matching the applied filters, saved as a CSV file. */
+  async function exportPeople() {
+    if (exporting) return;
+    setExporting(true);
+    setExportMessage(undefined);
+    try {
+      const all = await iterateCollection(
+        async (page) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/person-directory',
+              {
+                headers,
+                params: {
+                  path: { organizationId },
+                  query: {
+                    limit: 99,
+                    ...directoryFilters,
+                    ...(page ? { cursor: page } : {}),
+                  },
+                },
+              },
+            ),
+          ),
+        { maxPages: 50 },
+      );
+      downloadCsv(
+        directoryExportFilename(),
+        directoryCsv(all.items, scopeNames),
+      );
+      setExportMessage(
+        all.complete
+          ? {
+              tone: 'success',
+              text: `Exported ${all.items.length} ${all.items.length === 1 ? 'person' : 'people'}.`,
+            }
+          : {
+              tone: 'attention',
+              text: `Exported the first ${all.items.length} people. Narrow the filters to export the rest.`,
+            },
+      );
+    } catch (error) {
+      setExportMessage({
+        tone: 'danger',
+        text: requestErrorMessage(
+          error,
+          'The directory could not be exported.',
+        ),
+      });
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -418,7 +504,10 @@ export function InstitutionalPeoplePage() {
         description="Each person appears once, with every role they hold or have been invited to. Open a person to see their full record."
       >
         <div className="directory-filters">
-          <Field label="Search by name">
+          <Field
+            label="Search"
+            description="Name, local ID, or the full email address of someone you manage."
+          >
             <Input
               value={nameDraft}
               onChange={(event) => setNameDraft(event.target.value)}
@@ -437,10 +526,44 @@ export function InstitutionalPeoplePage() {
               ))}
             </Select>
           </Field>
+          <Field label="Site">
+            <Select
+              value={siteDraft}
+              onChange={(event) => setSiteDraft(event.target.value)}
+            >
+              <option value="">Any site</option>
+              {(scopeRecords.data?.site ?? []).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Status">
+            <Select
+              value={stateDraft}
+              onChange={(event) => setStateDraft(event.target.value)}
+            >
+              <option value="">Any status</option>
+              <option value="active">Active</option>
+              <option value="pending">Invited, not yet accepted</option>
+            </Select>
+          </Field>
           <Button type="button" variant="outline" onClick={filterPeople}>
             Apply filters
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exporting}
+            onClick={() => void exportPeople()}
+          >
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </Button>
         </div>
+        {exportMessage ? (
+          <Notice tone={exportMessage.tone}>{exportMessage.text}</Notice>
+        ) : null}
         {accountSignOut.outcome}
         <DirectoryTable
           label="People"
@@ -481,6 +604,9 @@ export function InstitutionalPeoplePage() {
           }
         />
       </Panel>
+      {canManage ? (
+        <ExpiringQualificationsPanel organizationId={organizationId} />
+      ) : null}
       <Panel
         title="Role assignments"
         description="Pending, accepted, expired and revoked roles, and where each applies."

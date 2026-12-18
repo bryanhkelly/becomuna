@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 7d1e66e9ac2f39471e588e1d504703abe7153a82c489038e8c8cfe7fbb3024bd
+-- SHA256: c19ab4b7ca20877e77bfe6ac5662a4f5295ba5890f43c4cd270fe07b69797add
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -2178,11 +2178,24 @@ CREATE TABLE "professional_qualifications" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   "state" text NOT NULL,
+  "organization_id" uuid,
+  "title" text,
+  "identifier" text,
+  "recorded_by" uuid,
+  "verified_by" uuid,
+  "verified_at" timestamptz,
+  "revoked_at" timestamptz,
+  "revocation_reason" text,
   CONSTRAINT "professional_qualifications_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "professional_qualifications_kind_allowed" CHECK (kind IN ('license', 'certification', 'degree', 'clearance', 'training', 'other')),
   CONSTRAINT "professional_qualifications_state_allowed" CHECK (state IN ('pending', 'verified', 'rejected', 'expired', 'revoked')),
   CONSTRAINT "professional_qualifications_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
-  CONSTRAINT "professional_qualifications_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
+  CONSTRAINT "professional_qualifications_title_length" CHECK (title IS NULL OR char_length(title) BETWEEN 1 AND 200),
+  CONSTRAINT "professional_qualifications_verification" CHECK ((state <> 'verified' OR organization_id IS NULL OR (verified_by IS NOT NULL AND verified_at IS NOT NULL)) AND (state <> 'revoked' OR organization_id IS NULL OR revoked_at IS NOT NULL)),
+  CONSTRAINT "professional_qualifications_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "professional_qualifications_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "professional_qualifications_recorded_by_fkey" FOREIGN KEY ("recorded_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "professional_qualifications_verified_by_fkey" FOREIGN KEY ("verified_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "professional_qualifications" IS 'Verified professional credential';
 
@@ -9422,6 +9435,7 @@ CREATE INDEX "ix_auth_session_contexts_represented_person_id" ON "auth_session_c
 CREATE INDEX "ix_auth_session_contexts_representation_grant_id" ON "auth_session_contexts" ("representation_grant_id");
 CREATE INDEX "ix_audit_events_actor_id" ON "audit_events" ("actor_id");
 CREATE INDEX "ix_audit_events_scope_id" ON "audit_events" ("scope_id");
+CREATE INDEX "ix_audit_events_object_id" ON "audit_events" ("object_id");
 CREATE INDEX "ix_learner_study_sessions_class_enrollment_id" ON "learner_study_sessions" ("class_enrollment_id");
 CREATE INDEX "ix_learner_study_sessions_started_at" ON "learner_study_sessions" ("started_at");
 CREATE INDEX "ix_learner_activity_events_class_enrollment_id" ON "learner_activity_events" ("class_enrollment_id");
@@ -69715,5 +69729,1536 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.claim_notification_push(uuid),
   becomuna_auth.notification_push_message(uuid,uuid),
   becomuna_auth.record_notification_push_outcome(uuid,uuid,jsonb)
   TO becomuna_communications_worker;
+
+-- forward/0142-person-record-depth.sql
+-- Person record depth and lifecycle (WS-PEOPLE-LIFECYCLE-360).
+--
+-- 0124 gave each organization one person record. This migration fills it in:
+--
+-- * organization_person_schedule: the institutional calendar a person is
+--   part of (classes taught or attended, supervision duty and conferences)
+--   in scopes the actor reads. Personal calendars and community events are
+--   never included.
+-- * organization_person_details: teaching load, class age designations,
+--   verified release collectors and custody holds, communication
+--   preferences, the audit trail, admissions, purchases, invoices,
+--   credentials and professional qualifications. Each section is returned
+--   only to actors with the matching authority and is null otherwise, so the
+--   caller can tell "not permitted" from "none".
+-- * set_role_assignment_end and offboard_organization_person: lifecycle
+--   commands that end a role on a date, or end a person's staffing,
+--   placements and roles in one audited step.
+-- * professional_qualifications gains the recording organization, a title,
+--   identifier, verification and revocation, with record, verify and revoke
+--   commands and an organization-wide expiry read.
+-- * organization_person_directory gains site and state filters, and search
+--   by email address (for managers) and local identifier.
+--
+-- Contact details, custody, finance and audit history are never returned to
+-- an actor who only reads the directory.
+
+ALTER TABLE public.professional_qualifications
+  ADD COLUMN IF NOT EXISTS organization_id uuid,
+  ADD COLUMN IF NOT EXISTS title text,
+  ADD COLUMN IF NOT EXISTS identifier text,
+  ADD COLUMN IF NOT EXISTS recorded_by uuid,
+  ADD COLUMN IF NOT EXISTS verified_by uuid,
+  ADD COLUMN IF NOT EXISTS verified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS revoked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS revocation_reason text;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.professional_qualifications'::regclass
+      AND conname = 'professional_qualifications_title_length'
+  ) THEN
+    ALTER TABLE public.professional_qualifications
+      ADD CONSTRAINT professional_qualifications_title_length
+        CHECK (title IS NULL OR char_length(title) BETWEEN 1 AND 200);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.professional_qualifications'::regclass
+      AND conname = 'professional_qualifications_verification'
+  ) THEN
+    ALTER TABLE public.professional_qualifications
+      ADD CONSTRAINT professional_qualifications_verification CHECK (
+        (state <> 'verified' OR organization_id IS NULL
+          OR (verified_by IS NOT NULL AND verified_at IS NOT NULL))
+        AND (state <> 'revoked' OR organization_id IS NULL OR revoked_at IS NOT NULL)
+      );
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.professional_qualifications'::regclass
+      AND conname = 'professional_qualifications_organization_id_fkey'
+  ) THEN
+    ALTER TABLE public.professional_qualifications
+      ADD CONSTRAINT professional_qualifications_organization_id_fkey
+        FOREIGN KEY (organization_id) REFERENCES public.organizations (id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.professional_qualifications'::regclass
+      AND conname = 'professional_qualifications_recorded_by_fkey'
+  ) THEN
+    ALTER TABLE public.professional_qualifications
+      ADD CONSTRAINT professional_qualifications_recorded_by_fkey
+        FOREIGN KEY (recorded_by) REFERENCES public.persons (id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.professional_qualifications'::regclass
+      AND conname = 'professional_qualifications_verified_by_fkey'
+  ) THEN
+    ALTER TABLE public.professional_qualifications
+      ADD CONSTRAINT professional_qualifications_verified_by_fkey
+        FOREIGN KEY (verified_by) REFERENCES public.persons (id);
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS ix_audit_events_object_id ON public.audit_events (object_id);
+
+-- Internal: the 0124 record gate. Raises (concealed as not found) unless the
+-- actor reads the directory and the person holds a role the actor can read in
+-- the organization. Returns whether the actor manages a scope of one of the
+-- person's roles there.
+CREATE OR REPLACE FUNCTION becomuna_auth.person_record_access(
+  p_organization uuid,
+  p_person uuid
+) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  IF NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_reads_scope(ra.scope_id)
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  );
+END $$;
+
+-- Internal: the organization's own scope reference.
+CREATE OR REPLACE FUNCTION becomuna_auth.organization_scope_ref(p_organization uuid)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT ref.id FROM entity_refs ref
+  WHERE ref.kind = 'organization' AND ref.organization_id = p_organization
+  LIMIT 1
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.organization_person_schedule(
+  p_organization uuid,
+  p_person uuid,
+  p_start timestamptz,
+  p_end timestamptz
+) RETURNS TABLE (
+  event_id uuid,
+  source_kind text,
+  source_id uuid,
+  class_id uuid,
+  title text,
+  event_state text,
+  operation_id uuid,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  timezone text
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.person_record_access(p_organization, p_person);
+  IF p_start IS NULL OR p_end IS NULL OR p_end <= p_start
+     OR p_end - p_start > interval '93 days' THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN QUERY
+  WITH events AS (
+    SELECT e.id, e.title, e.state, e.starts_at, e.ends_at, e.kind,
+           c.timezone AS tz, op.id AS op_id
+    FROM calendar_events e
+    JOIN calendars c ON c.id = e.calendar_id
+    JOIN operations op ON op.id = c.operation_id
+    WHERE c.owner_person_id IS NULL
+      AND op.operator_id = p_organization
+      AND e.starts_at < p_end AND e.ends_at > p_start
+  ), found AS (
+    SELECT ev.id, 'teaching'::text AS kind, s.class_id AS src, s.class_id AS cls,
+           ev.title, ev.state, ev.op_id, ev.starts_at, ev.ends_at, ev.tz
+    FROM events ev
+    JOIN class_sessions s ON s.event_id = ev.id
+    WHERE EXISTS (
+        SELECT 1 FROM class_staff_assignments a
+        WHERE a.class_id = s.class_id AND a.person_id = p_person
+          AND a.valid_from <= ev.starts_at
+          AND (a.valid_to IS NULL OR a.valid_to > ev.starts_at)
+      )
+      AND becomuna_auth.person_record_reads(ev.op_id, s.class_id)
+    UNION
+    SELECT ev.id, 'learning', s.class_id, s.class_id,
+           ev.title, ev.state, ev.op_id, ev.starts_at, ev.ends_at, ev.tz
+    FROM events ev
+    JOIN class_sessions s ON s.event_id = ev.id
+    WHERE EXISTS (
+        SELECT 1 FROM class_enrollments ce
+        WHERE ce.class_id = s.class_id AND ce.person_id = p_person
+          AND ce.starts_at <= ev.starts_at
+          AND (ce.ends_at IS NULL OR ce.ends_at > ev.starts_at)
+          AND ce.state IN ('active', 'pending', 'completed', 'withdrawn', 'transferred')
+      )
+      AND becomuna_auth.person_record_reads(ev.op_id, s.class_id)
+    UNION
+    SELECT ev.id, 'supervision', b.id, NULL::uuid,
+           ev.title, ev.state, ev.op_id, ev.starts_at, ev.ends_at, ev.tz
+    FROM events ev
+    JOIN supervision_blocks b ON b.event_id = ev.id
+    WHERE EXISTS (
+        SELECT 1 FROM supervision_staff st
+        WHERE st.block_id = b.id AND st.person_id = p_person AND st.released_at IS NULL
+      )
+      AND becomuna_auth.person_record_reads(ev.op_id, NULL)
+    UNION
+    SELECT ev.id, 'conference', sr.id, NULL::uuid,
+           ev.title, ev.state, ev.op_id, ev.starts_at, ev.ends_at, ev.tz
+    FROM events ev
+    JOIN conference_slots cs ON cs.event_id = ev.id
+    JOIN conference_series sr ON sr.id = cs.series_id
+    WHERE (
+        sr.organizer_id = p_person
+        OR EXISTS (
+          SELECT 1 FROM conference_bookings bk
+          WHERE bk.slot_id = cs.id AND bk.state IN ('booked', 'completed', 'no_show')
+            AND (bk.booker_id = p_person OR bk.learner_id = p_person)
+        )
+      )
+      AND becomuna_auth.person_record_reads(ev.op_id, NULL)
+  )
+  SELECT found.id, found.kind, found.src, found.cls, found.title, found.state,
+         found.op_id, found.starts_at, found.ends_at, found.tz
+  FROM found
+  ORDER BY found.starts_at, found.id
+  LIMIT 200;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.organization_person_details(
+  p_organization uuid,
+  p_person uuid
+) RETURNS TABLE (
+  adult boolean,
+  teaching_load jsonb,
+  class_age jsonb,
+  collectors jsonb,
+  custody_hold boolean,
+  communication jsonb,
+  audit jsonb,
+  admissions jsonb,
+  purchases jsonb,
+  invoices jsonb,
+  credentials jsonb,
+  qualifications jsonb,
+  can_offboard boolean,
+  can_record_qualifications boolean
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  manages boolean;
+  org_ref uuid;
+  org_manager boolean;
+  custody_reader boolean;
+  enrollment_reader boolean;
+  record_reader boolean;
+  qualification_reader boolean;
+BEGIN
+  manages := becomuna_auth.person_record_access(p_organization, p_person);
+  org_ref := becomuna_auth.organization_scope_ref(p_organization);
+  org_manager := becomuna_auth.actor_covers(org_ref, 'manage_organization');
+  custody_reader := manages OR becomuna_auth.actor_covers(org_ref, 'read_custody_status');
+  enrollment_reader := org_manager OR becomuna_auth.actor_covers(org_ref, 'write_enrollment');
+  record_reader := org_manager OR becomuna_auth.actor_covers(org_ref, 'read_academic_record');
+  qualification_reader := manages OR becomuna_auth.actor_covers(org_ref, 'read_safeguarding');
+
+  SELECT CASE
+           WHEN bool_or(profile.birth_date <= current_date - interval '18 years') THEN true
+           WHEN count(profile.birth_date) > 0 THEN false
+         END
+    INTO adult
+  FROM person_operation_profiles profile
+  JOIN operations op ON op.id = profile.operation_id
+  WHERE profile.person_id = p_person AND op.operator_id = p_organization;
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'classId', cls.id,
+           'title', cls.title,
+           'role', load.role,
+           'activeLearners', (
+             SELECT count(*) FROM class_enrollments ce
+             WHERE ce.class_id = cls.id AND ce.state = 'active'
+               AND ce.starts_at <= now() AND (ce.ends_at IS NULL OR ce.ends_at > now())
+           ),
+           'sessionsNextWeek', (
+             SELECT count(*) FROM class_sessions s
+             JOIN calendar_events e ON e.id = s.event_id
+             WHERE s.class_id = cls.id AND s.state <> 'cancelled'
+               AND e.starts_at >= now() AND e.starts_at < now() + interval '7 days'
+           )
+         ) ORDER BY cls.title, cls.id), '[]'::jsonb)
+    INTO teaching_load
+  FROM (
+    SELECT DISTINCT ON (a.class_id) a.class_id, a.role
+    FROM class_staff_assignments a
+    WHERE a.person_id = p_person
+      AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+    ORDER BY a.class_id, a.valid_from DESC
+  ) load
+  JOIN classes cls ON cls.id = load.class_id
+  JOIN deployments d ON d.id = cls.deployment_id
+  JOIN operations op ON op.id = d.operation_id
+  WHERE op.operator_id = p_organization
+    AND cls.state IN ('planned', 'active')
+    AND becomuna_auth.person_record_reads(d.operation_id, cls.id);
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'classId', cls.id,
+           'title', cls.title,
+           'ageClassification', cls.age_classification,
+           'authorizedPickupRequired', cls.authorized_pickup_required
+         ) ORDER BY cls.title, cls.id), '[]'::jsonb)
+    INTO class_age
+  FROM classes cls
+  JOIN deployments d ON d.id = cls.deployment_id
+  JOIN operations op ON op.id = d.operation_id
+  WHERE op.operator_id = p_organization
+    AND EXISTS (
+      SELECT 1 FROM class_enrollments ce
+      WHERE ce.class_id = cls.id AND ce.person_id = p_person
+        AND ce.state IN ('active', 'pending')
+        AND (ce.ends_at IS NULL OR ce.ends_at > now())
+    )
+    AND becomuna_auth.person_record_reads(d.operation_id, cls.id);
+
+  IF custody_reader THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'authorizationId', pa.id,
+             'personId', collector.id,
+             'givenName', collector.given_name,
+             'familyName', collector.family_name,
+             'validFrom', pa.valid_from,
+             'validTo', pa.valid_to
+           ) ORDER BY collector.family_name, collector.given_name, pa.id), '[]'::jsonb)
+      INTO collectors
+    FROM pickup_authorizations pa
+    JOIN guardian_authorities ga ON ga.id = pa.guardian_authority_id
+    JOIN persons collector ON collector.id = pa.collector_id
+    WHERE pa.dependent_id = p_person
+      AND pa.revoked_at IS NULL
+      AND (pa.valid_to IS NULL OR pa.valid_to > now())
+      AND ga.dependent_id = p_person
+      AND ga.revoked_at IS NULL
+      AND (ga.valid_to IS NULL OR ga.valid_to > now());
+    custody_hold := EXISTS (
+      SELECT 1 FROM custody_holds ch
+      WHERE ch.dependent_id = p_person
+        AND ch.valid_from <= now() AND (ch.valid_to IS NULL OR ch.valid_to > now())
+    );
+  END IF;
+
+  IF manages THEN
+    SELECT jsonb_build_object(
+             'quietHours', (
+               SELECT jsonb_build_object(
+                        'startsAt', to_char(q.starts_at, 'HH24:MI'),
+                        'endsAt', to_char(q.ends_at, 'HH24:MI'),
+                        'timeZone', q.time_zone)
+               FROM notification_quiet_hours q WHERE q.person_id = p_person
+             ),
+             'preferences', COALESCE((
+               SELECT jsonb_agg(jsonb_build_object(
+                        'channel', cp.channel, 'purpose', cp.purpose, 'state', cp.state)
+                      ORDER BY cp.channel, cp.purpose)
+               FROM communication_preferences cp WHERE cp.person_id = p_person
+             ), '[]'::jsonb)
+           )
+      INTO communication;
+
+    WITH related AS (
+      SELECT p_person AS id
+      UNION SELECT ra.id FROM role_assignments ra WHERE ra.person_id = p_person
+      UNION SELECT ga.id FROM guardian_authorities ga
+        WHERE ga.guardian_id = p_person OR ga.dependent_id = p_person
+      UNION SELECT pop.id FROM person_operation_profiles pop WHERE pop.person_id = p_person
+      UNION SELECT sa.id FROM staff_assignments sa WHERE sa.person_id = p_person
+      UNION SELECT ca.id FROM class_staff_assignments ca WHERE ca.person_id = p_person
+      UNION SELECT pq.id FROM professional_qualifications pq WHERE pq.person_id = p_person
+      UNION SELECT pa.id FROM pickup_authorizations pa
+        WHERE pa.dependent_id = p_person OR pa.collector_id = p_person
+    ), events AS (
+      SELECT ae.id, ae.occurred_at, ae.action, ae.object_type, ae.object_id, ae.actor_id
+      FROM audit_events ae
+      JOIN related ON related.id = ae.object_id
+      WHERE ae.scope_id IS NOT NULL
+        AND becomuna_auth.organization_of_ref(ae.scope_id) = p_organization
+      ORDER BY ae.occurred_at DESC, ae.id DESC
+      LIMIT 50
+    )
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'auditId', events.id,
+             'occurredAt', events.occurred_at,
+             'action', events.action,
+             'objectType', events.object_type,
+             'objectId', events.object_id,
+             'actorId', events.actor_id,
+             'actorName', CASE WHEN actor.id IS NULL THEN NULL
+               ELSE actor.given_name || ' ' || actor.family_name END
+           ) ORDER BY events.occurred_at DESC, events.id DESC), '[]'::jsonb)
+      INTO audit
+    FROM events
+    LEFT JOIN persons actor ON actor.id = events.actor_id;
+  END IF;
+
+  IF enrollment_reader THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'applicationId', app.id,
+             'deploymentId', d.id,
+             'deploymentName', d.name,
+             'state', app.state,
+             'submittedAt', app.submitted_at,
+             'decision', (
+               SELECT ad.decision FROM admission_decisions ad
+               WHERE ad.application_id = app.id
+               ORDER BY ad.decided_at DESC NULLS LAST, ad.created_at DESC LIMIT 1
+             ),
+             'offerState', (
+               SELECT ao.state FROM admission_offers ao
+               JOIN admission_decisions ad ON ad.id = ao.decision_id
+               WHERE ad.application_id = app.id
+               ORDER BY ao.created_at DESC LIMIT 1
+             )
+           ) ORDER BY app.created_at DESC, app.id), '[]'::jsonb)
+      INTO admissions
+    FROM applications app
+    JOIN deployments d ON d.id = app.deployment_id
+    JOIN operations op ON op.id = d.operation_id
+    WHERE app.person_id = p_person AND op.operator_id = p_organization;
+  END IF;
+
+  IF org_manager THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'purchaseOrderId', po.id,
+             'state', po.state,
+             'currency', po.currency,
+             'total', (
+               SELECT COALESCE(sum(line.quantity * line.unit_amount), 0)
+               FROM purchase_order_lines line WHERE line.order_id = po.id
+             )::text,
+             'buyer', po.buyer_person_id = p_person,
+             'createdAt', po.created_at
+           ) ORDER BY po.created_at DESC, po.id), '[]'::jsonb)
+      INTO purchases
+    FROM purchase_orders po
+    WHERE po.seller_organization_id = p_organization
+      AND (
+        po.buyer_person_id = p_person
+        OR EXISTS (
+          SELECT 1 FROM purchase_order_lines line
+          WHERE line.order_id = po.id AND line.beneficiary_person_id = p_person
+        )
+      );
+
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'invoiceId', inv.id,
+             'state', inv.state,
+             'currency', inv.currency,
+             'total', (
+               SELECT COALESCE(sum(line.amount), 0)
+               FROM invoice_lines line WHERE line.invoice_id = inv.id
+             )::text,
+             'paid', (
+               SELECT COALESCE(sum(pay.amount), 0)
+               FROM payments pay
+               WHERE pay.invoice_id = inv.id AND pay.state = 'settled'
+             )::text,
+             'issuedAt', inv.issued_at
+           ) ORDER BY inv.created_at DESC, inv.id), '[]'::jsonb)
+      INTO invoices
+    FROM invoices inv
+    WHERE inv.issuer_id = p_organization AND inv.payer_person_id = p_person;
+  END IF;
+
+  IF record_reader THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'issuanceId', ci.id,
+             'title', def.title,
+             'issuedAt', ci.issued_at,
+             'expiresAt', ci.expires_at,
+             'revokedAt', ci.revoked_at,
+             'verificationCode', ci.verification_code
+           ) ORDER BY ci.issued_at DESC, ci.id), '[]'::jsonb)
+      INTO credentials
+    FROM credential_issuances ci
+    JOIN credential_versions ver ON ver.id = ci.credential_version_id
+    JOIN credential_definitions def ON def.id = ver.definition_id
+    WHERE ci.person_id = p_person AND ci.issuer_id = p_organization;
+  END IF;
+
+  IF qualification_reader THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'qualificationId', pq.id,
+             'kind', pq.kind,
+             'title', pq.title,
+             'issuer', pq.issuer,
+             'identifier', pq.identifier,
+             'validFrom', pq.valid_from,
+             'validTo', pq.valid_to,
+             'state', CASE
+               WHEN pq.state = 'verified' AND pq.valid_to IS NOT NULL AND pq.valid_to <= now()
+                 THEN 'expired'
+               ELSE pq.state END,
+             'expiringSoon', pq.state = 'verified' AND pq.valid_to IS NOT NULL
+               AND pq.valid_to > now() AND pq.valid_to <= now() + interval '30 days',
+             'verifiedAt', pq.verified_at,
+             'verifiedByName', CASE WHEN verifier.id IS NULL THEN NULL
+               ELSE verifier.given_name || ' ' || verifier.family_name END,
+             'revokedAt', pq.revoked_at,
+             'revocationReason', pq.revocation_reason
+           ) ORDER BY pq.valid_to NULLS LAST, pq.created_at, pq.id), '[]'::jsonb)
+      INTO qualifications
+    FROM professional_qualifications pq
+    LEFT JOIN persons verifier ON verifier.id = pq.verified_by
+    WHERE pq.person_id = p_person AND pq.organization_id = p_organization;
+  END IF;
+
+  can_offboard := org_manager;
+  can_record_qualifications := manages;
+  RETURN NEXT;
+END $$;
+
+-- Set or clear the end of one role assignment.
+CREATE OR REPLACE FUNCTION becomuna_auth.set_role_assignment_end(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_assignment uuid,
+  p_valid_to timestamptz
+) RETURNS TABLE (assignment_id uuid, valid_to timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  existing role_assignments%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO existing FROM role_assignments WHERE id = p_assignment FOR UPDATE;
+  IF NOT FOUND
+     OR becomuna_auth.organization_of_ref(existing.scope_id) IS DISTINCT FROM p_organization
+     OR NOT becomuna_auth.actor_covers(existing.scope_id, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF existing.revoked_at IS NOT NULL
+     OR existing.valid_from = 'infinity'::timestamptz
+     OR (p_valid_to IS NOT NULL AND (
+       NOT isfinite(p_valid_to) OR p_valid_to <= existing.valid_from OR p_valid_to < now()
+     )) THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF existing.valid_to IS DISTINCT FROM p_valid_to THEN
+    UPDATE role_assignments SET valid_to = p_valid_to WHERE id = existing.id;
+    INSERT INTO audit_events(
+      id, actor_id, scope_id, action, object_type, object_id, occurred_at, details, auth_session_id
+    ) VALUES (
+      gen_random_uuid(), actor_id, existing.scope_id, 'role_assignment_end_set',
+      'role_assignment', existing.id, clock_timestamp(),
+      jsonb_build_object('personId', existing.person_id,
+                         'previousValidTo', existing.valid_to, 'validTo', p_valid_to),
+      p_session
+    );
+  END IF;
+  assignment_id := existing.id;
+  valid_to := p_valid_to;
+  RETURN NEXT;
+END $$;
+
+-- End a person's class staffing, operation placements and roles in one
+-- organization, with a recorded reason. Refuses while supervision duty or
+-- room coverage still depends on the person, or staffing starts later.
+CREATE OR REPLACE FUNCTION becomuna_auth.offboard_organization_person(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_person uuid,
+  p_reason text
+) RETURNS TABLE (
+  person_id uuid,
+  ended_class_staffing integer,
+  ended_placements integer,
+  revoked_roles integer
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  org_ref uuid;
+  reason text := btrim(p_reason);
+  at_time timestamptz := clock_timestamp();
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  org_ref := becomuna_auth.organization_scope_ref(p_organization);
+  IF org_ref IS NULL OR NOT becomuna_auth.actor_covers(org_ref, 'manage_organization')
+     OR NOT EXISTS (
+       SELECT 1 FROM role_assignments ra
+       WHERE ra.person_id = p_person
+         AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+     ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_person = actor_id OR reason IS NULL OR reason = '' OR char_length(reason) > 500 THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM supervision_staff ss
+    JOIN supervision_blocks b ON b.id = ss.block_id
+    JOIN calendar_events e ON e.id = b.event_id
+    JOIN operations op ON op.id = b.operation_id
+    WHERE ss.person_id = p_person AND ss.released_at IS NULL
+      AND op.operator_id = p_organization
+      AND e.state = 'scheduled' AND e.ends_at > at_time
+  ) OR EXISTS (
+    SELECT 1 FROM room_coverage_rules r
+    JOIN staff_assignments sa ON sa.id IN (r.primary_staff_id, r.backup_staff_id)
+    JOIN operations op ON op.id = sa.operation_id
+    WHERE sa.person_id = p_person AND op.operator_id = p_organization
+      AND (r.valid_to IS NULL OR r.valid_to > at_time)
+  ) OR EXISTS (
+    SELECT 1 FROM class_staff_assignments ca
+    JOIN classes c ON c.id = ca.class_id
+    JOIN deployments d ON d.id = c.deployment_id
+    JOIN operations op ON op.id = d.operation_id
+    WHERE ca.person_id = p_person AND op.operator_id = p_organization
+      AND ca.valid_from > at_time
+  ) OR EXISTS (
+    SELECT 1 FROM staff_assignments sa
+    JOIN operations op ON op.id = sa.operation_id
+    WHERE sa.person_id = p_person AND op.operator_id = p_organization
+      AND sa.valid_from > at_time
+  ) THEN
+    RAISE EXCEPTION 'staff coverage must be resolved before offboarding'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  UPDATE class_staff_assignments ca SET valid_to = at_time
+  FROM classes c, deployments d, operations op
+  WHERE c.id = ca.class_id AND d.id = c.deployment_id AND op.id = d.operation_id
+    AND ca.person_id = p_person AND op.operator_id = p_organization
+    AND ca.valid_from <= at_time AND (ca.valid_to IS NULL OR ca.valid_to > at_time);
+  GET DIAGNOSTICS ended_class_staffing = ROW_COUNT;
+
+  UPDATE staff_assignments sa SET valid_to = at_time
+  FROM operations op
+  WHERE op.id = sa.operation_id AND sa.person_id = p_person
+    AND op.operator_id = p_organization
+    AND sa.valid_from <= at_time AND (sa.valid_to IS NULL OR sa.valid_to > at_time);
+  GET DIAGNOSTICS ended_placements = ROW_COUNT;
+
+  UPDATE role_assignments ra SET revoked_at = at_time
+  WHERE ra.person_id = p_person AND ra.revoked_at IS NULL
+    AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization;
+  GET DIAGNOSTICS revoked_roles = ROW_COUNT;
+
+  INSERT INTO audit_events(
+    id, actor_id, scope_id, action, object_type, object_id, occurred_at, details, auth_session_id
+  ) VALUES (
+    gen_random_uuid(), actor_id, org_ref, 'person_offboarded', 'person', p_person, at_time,
+    jsonb_build_object('reason', reason, 'endedClassStaffing', ended_class_staffing,
+                       'endedPlacements', ended_placements, 'revokedRoles', revoked_roles),
+    p_session
+  );
+  person_id := p_person;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_professional_qualification(
+  p_session uuid,
+  p_digest text,
+  p_qualification uuid,
+  p_organization uuid,
+  p_person uuid,
+  p_kind text,
+  p_title text,
+  p_issuer text,
+  p_identifier text,
+  p_valid_from timestamptz,
+  p_valid_to timestamptz,
+  p_verified boolean
+) RETURNS TABLE (qualification_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  existing professional_qualifications%ROWTYPE;
+  cleaned_title text := btrim(p_title);
+  cleaned_issuer text := btrim(p_issuer);
+  cleaned_identifier text := NULLIF(btrim(p_identifier), '');
+  new_state text := CASE WHEN p_verified THEN 'verified' ELSE 'pending' END;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_qualification IS NULL OR p_valid_from IS NULL
+     OR cleaned_title IS NULL OR cleaned_title = '' OR char_length(cleaned_title) > 200
+     OR cleaned_issuer IS NULL OR cleaned_issuer = '' OR char_length(cleaned_issuer) > 200
+     OR char_length(cleaned_identifier) > 120
+     OR p_kind NOT IN ('license', 'certification', 'degree', 'clearance', 'training', 'other')
+     OR (p_valid_to IS NOT NULL AND p_valid_to <= p_valid_from) THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM professional_qualifications WHERE id = p_qualification;
+  IF FOUND THEN
+    IF existing.person_id IS DISTINCT FROM p_person
+       OR existing.organization_id IS DISTINCT FROM p_organization
+       OR existing.kind IS DISTINCT FROM p_kind
+       OR existing.title IS DISTINCT FROM cleaned_title
+       OR existing.issuer IS DISTINCT FROM cleaned_issuer
+       OR existing.identifier IS DISTINCT FROM cleaned_identifier
+       OR existing.valid_from IS DISTINCT FROM p_valid_from
+       OR existing.valid_to IS DISTINCT FROM p_valid_to THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    qualification_id := existing.id;
+    state := existing.state;
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  INSERT INTO professional_qualifications(
+    id, person_id, organization_id, kind, title, issuer, identifier,
+    valid_from, valid_to, state, recorded_by, verified_by, verified_at
+  ) VALUES (
+    p_qualification, p_person, p_organization, p_kind, cleaned_title, cleaned_issuer,
+    cleaned_identifier, p_valid_from, p_valid_to, new_state, actor_id,
+    CASE WHEN p_verified THEN actor_id END,
+    CASE WHEN p_verified THEN clock_timestamp() END
+  );
+  INSERT INTO audit_events(
+    id, actor_id, scope_id, action, object_type, object_id, occurred_at, details, auth_session_id
+  ) VALUES (
+    gen_random_uuid(), actor_id, becomuna_auth.organization_scope_ref(p_organization),
+    'professional_qualification_recorded', 'professional_qualification', p_qualification,
+    clock_timestamp(),
+    jsonb_build_object('personId', p_person, 'kind', p_kind, 'state', new_state),
+    p_session
+  );
+  qualification_id := p_qualification;
+  state := new_state;
+  RETURN NEXT;
+END $$;
+
+-- Verify a pending qualification, or revoke one with a reason.
+CREATE OR REPLACE FUNCTION becomuna_auth.decide_professional_qualification(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_qualification uuid,
+  p_decision text,
+  p_reason text
+) RETURNS TABLE (qualification_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  existing professional_qualifications%ROWTYPE;
+  cleaned_reason text := NULLIF(btrim(p_reason), '');
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO existing FROM professional_qualifications
+  WHERE id = p_qualification AND organization_id = p_organization FOR UPDATE;
+  IF NOT FOUND OR NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = existing.person_id
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_decision = 'verify' THEN
+    IF existing.state = 'verified' THEN
+      qualification_id := existing.id; state := existing.state; RETURN NEXT; RETURN;
+    END IF;
+    IF existing.state <> 'pending' THEN
+      RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    UPDATE professional_qualifications
+       SET state = 'verified', verified_by = actor_id, verified_at = clock_timestamp()
+     WHERE id = existing.id;
+    state := 'verified';
+  ELSIF p_decision = 'revoke' THEN
+    IF existing.state = 'revoked' THEN
+      qualification_id := existing.id; state := existing.state; RETURN NEXT; RETURN;
+    END IF;
+    IF cleaned_reason IS NULL OR char_length(cleaned_reason) > 500 THEN
+      RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    UPDATE professional_qualifications
+       SET state = 'revoked', revoked_at = clock_timestamp(), revocation_reason = cleaned_reason
+     WHERE id = existing.id;
+    state := 'revoked';
+  ELSE
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO audit_events(
+    id, actor_id, scope_id, action, object_type, object_id, occurred_at, details, auth_session_id
+  ) VALUES (
+    gen_random_uuid(), actor_id, becomuna_auth.organization_scope_ref(p_organization),
+    'professional_qualification_' || CASE WHEN p_decision = 'verify' THEN 'verified' ELSE 'revoked' END,
+    'professional_qualification', existing.id, clock_timestamp(),
+    jsonb_strip_nulls(jsonb_build_object('personId', existing.person_id, 'reason', cleaned_reason)),
+    p_session
+  );
+  qualification_id := existing.id;
+  RETURN NEXT;
+END $$;
+
+-- Verified qualifications that expire within the window, or have expired,
+-- for people the actor manages in the organization.
+CREATE OR REPLACE FUNCTION becomuna_auth.organization_expiring_qualifications(
+  p_organization uuid,
+  p_within_days integer
+) RETURNS TABLE (
+  qualification_id uuid,
+  person_id uuid,
+  given_name text,
+  family_name text,
+  kind text,
+  title text,
+  valid_to timestamptz,
+  expired boolean
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  IF p_within_days IS NULL OR p_within_days < 1 OR p_within_days > 365 THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN QUERY
+  SELECT pq.id, person.id, person.given_name, person.family_name, pq.kind, pq.title,
+         pq.valid_to, pq.valid_to <= now()
+  FROM professional_qualifications pq
+  JOIN persons person ON person.id = pq.person_id
+  WHERE pq.organization_id = p_organization
+    AND pq.state = 'verified'
+    AND pq.valid_to IS NOT NULL
+    AND pq.valid_to <= now() + make_interval(days => p_within_days)
+    AND EXISTS (
+      SELECT 1 FROM role_assignments ra
+      WHERE ra.person_id = pq.person_id AND ra.revoked_at IS NULL
+        AND (ra.valid_to IS NULL OR ra.valid_to > now())
+        AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+        AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+    )
+  ORDER BY pq.valid_to, person.family_name, person.given_name, pq.id
+  LIMIT 100;
+END $$;
+
+-- The 0124 directory with site and state filters and wider search.
+DROP FUNCTION becomuna_auth.organization_person_directory(uuid, integer, uuid, text, text);
+
+CREATE FUNCTION becomuna_auth.organization_person_directory(
+  p_organization uuid,
+  p_limit integer,
+  p_after uuid,
+  p_role text DEFAULT NULL,
+  p_name text DEFAULT NULL,
+  p_site uuid DEFAULT NULL,
+  p_state text DEFAULT NULL
+) RETURNS TABLE (
+  person_id uuid,
+  given_name text,
+  family_name text,
+  preferred_name text,
+  roles jsonb
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  after_family text;
+  after_given text;
+  search text := NULLIF(btrim(p_name), '');
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  IF p_state IS NOT NULL AND p_state NOT IN ('active', 'pending') THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_after IS NOT NULL THEN
+    SELECT lower(person.family_name), lower(person.given_name)
+      INTO after_family, after_given
+    FROM persons person WHERE person.id = p_after;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN QUERY
+  WITH visible AS (
+    SELECT ra.person_id, ra.id AS assignment_id, role_row.code AS role_code,
+           scope.kind AS scope_kind,
+           COALESCE(scope.organization_id, scope.operation_id, scope.site_id,
+                    scope.network_id, scope.class_id) AS scope_id,
+           CASE WHEN ra.valid_from = 'infinity'::timestamptz THEN 'pending'
+                WHEN ra.valid_from <= now() THEN 'active'
+                ELSE 'scheduled' END AS state,
+           ra.scope_id AS scope_ref,
+           becomuna_auth.actor_covers(ra.scope_id, 'manage_organization') AS managed
+    FROM role_assignments ra
+    JOIN roles role_row ON role_row.id = ra.role_id
+    JOIN entity_refs scope ON scope.id = ra.scope_id
+    WHERE becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND ra.revoked_at IS NULL
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND becomuna_auth.actor_reads_scope(ra.scope_id)
+  ), matched AS (
+    SELECT person.id, person.given_name, person.family_name, person.preferred_name
+    FROM persons person
+    WHERE EXISTS (
+        SELECT 1 FROM visible v
+        WHERE v.person_id = person.id
+          AND (p_role IS NULL OR v.role_code = p_role)
+          AND (p_state IS NULL OR v.state = p_state)
+          AND (
+            p_site IS NULL
+            OR (v.scope_kind = 'site' AND v.scope_id = p_site)
+            OR (v.scope_kind = 'operation' AND EXISTS (
+              SELECT 1 FROM operation_sites link
+              WHERE link.operation_id = v.scope_id AND link.site_id = p_site
+                AND link.valid_to IS NULL
+            ))
+          )
+      )
+      AND (
+        search IS NULL
+        OR person.given_name ILIKE search || '%'
+        OR person.family_name ILIKE search || '%'
+        OR COALESCE(person.preferred_name, '') ILIKE search || '%'
+        OR EXISTS (
+          SELECT 1 FROM person_operation_profiles pop
+          JOIN operations op ON op.id = pop.operation_id
+          WHERE pop.person_id = person.id AND op.operator_id = p_organization
+            AND lower(pop.local_identifier) = lower(search)
+            AND becomuna_auth.person_record_reads(pop.operation_id, NULL)
+        )
+        OR (position('@' IN search) > 0 AND EXISTS (
+          SELECT 1 FROM person_contacts contact
+          WHERE contact.person_id = person.id AND contact.kind = 'email'
+            AND lower(contact.value) = lower(search)
+            AND EXISTS (SELECT 1 FROM visible v WHERE v.person_id = person.id AND v.managed)
+        ))
+      )
+      AND (
+        p_after IS NULL
+        OR (lower(person.family_name), lower(person.given_name), person.id)
+           > (after_family, after_given, p_after)
+      )
+    ORDER BY lower(person.family_name), lower(person.given_name), person.id
+    LIMIT greatest(1, least(coalesce(p_limit, 50), 100))
+  )
+  SELECT matched.id, matched.given_name, matched.family_name, matched.preferred_name,
+         COALESCE((
+           SELECT jsonb_agg(jsonb_build_object(
+             'assignmentId', v.assignment_id,
+             'roleCode', v.role_code,
+             'scopeKind', v.scope_kind,
+             'scopeId', v.scope_id,
+             'state', v.state
+           ) ORDER BY v.state, v.role_code, v.assignment_id)
+           FROM visible v WHERE v.person_id = matched.id
+         ), '[]'::jsonb)
+  FROM matched
+  ORDER BY lower(matched.family_name), lower(matched.given_name), matched.id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.person_record_access(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_scope_ref(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_person_schedule(uuid, uuid, timestamptz, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_person_details(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.set_role_assignment_end(uuid, text, uuid, uuid, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.offboard_organization_person(uuid, text, uuid, uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.record_professional_qualification(uuid, text, uuid, uuid, uuid, text, text, text, text, timestamptz, timestamptz, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.decide_professional_qualification(uuid, text, uuid, uuid, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_expiring_qualifications(uuid, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_person_directory(uuid, integer, uuid, text, text, uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_person_schedule(uuid, uuid, timestamptz, timestamptz) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_person_details(uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.set_role_assignment_end(uuid, text, uuid, uuid, timestamptz) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.offboard_organization_person(uuid, text, uuid, uuid, text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_professional_qualification(uuid, text, uuid, uuid, uuid, text, text, text, text, timestamptz, timestamptz, boolean) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.decide_professional_qualification(uuid, text, uuid, uuid, text, text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_expiring_qualifications(uuid, integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_person_directory(uuid, integer, uuid, text, text, uuid, text) TO becomuna_app;
+
+-- forward/0143-account-security-devices.sql
+-- Account security: devices, unrecognized sign-ins, the organization
+-- security view and workspace page activity (WS-SESSION-SECURITY,
+-- product-owner directed).
+--   1. Each sign-in is linked to the device it came from; a person can name
+--      their devices, see them and forget one, which signs it out.
+--   2. "This wasn't me": a person reports a sign-in they do not recognize,
+--      which signs out that sign-in and every other sign-in on its device and
+--      forgets the device, so its next sign-in alerts again.
+--   3. Administrators read their organization's security events: idle limit
+--      changes, administrator sign-outs and the account security events of
+--      people they manage there.
+--   4. Workspace page views join the governed activity registry. Collection
+--      stays limited to the person's own self context, 90-day retention and
+--      self-only readback.
+
+-- ---------------------------------------------------------------------------
+-- 1. Sign-in devices
+-- ---------------------------------------------------------------------------
+
+-- A person's own name for a device. Never derived from the browser.
+ALTER TABLE public.account_sign_in_devices
+  ADD COLUMN label text
+  CONSTRAINT account_sign_in_devices_label_check
+  CHECK (label IS NULL OR (label = btrim(label) AND length(label) BETWEEN 1 AND 60));
+
+-- The device a sign-in session came from. Sessions opened before this
+-- migration, or that sent no device marker, have no row.
+CREATE TABLE public.auth_session_devices (
+  session_id uuid PRIMARY KEY REFERENCES public.auth_sessions(id),
+  device_id uuid NOT NULL REFERENCES public.account_sign_in_devices(id)
+);
+CREATE INDEX auth_session_devices_device ON public.auth_session_devices(device_id);
+REVOKE ALL ON public.auth_session_devices FROM PUBLIC, becomuna_app;
+
+-- A device leaves with its links, whoever removes it: forgetting, reporting,
+-- the stale-device prune or anonymization.
+CREATE FUNCTION becomuna_auth.remove_sign_in_device_links()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  DELETE FROM public.auth_session_devices l WHERE l.device_id = OLD.id;
+  RETURN OLD;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.remove_sign_in_device_links() FROM PUBLIC;
+CREATE TRIGGER remove_sign_in_device_links
+  BEFORE DELETE ON public.account_sign_in_devices
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.remove_sign_in_device_links();
+
+-- As 0128, now linking the session to its device and auditing each alert.
+CREATE OR REPLACE FUNCTION becomuna_auth.record_sign_in_device(
+  p_session uuid, p_device_digest text
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_session public.auth_sessions%ROWTYPE;
+  v_known boolean;
+  v_learning boolean;
+  v_device uuid;
+  v_alerted boolean;
+BEGIN
+  IF p_device_digest IS NOT NULL AND p_device_digest !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid device marker' USING ERRCODE='invalid_parameter_value';
+  END IF;
+  SELECT s.* INTO v_session FROM public.auth_sessions s
+  WHERE s.id = p_session AND s.actor_person_id = becomuna_auth.actor()
+    AND s.revoked_at IS NULL
+    AND s.authenticated_at >= clock_timestamp() - interval '5 minutes'
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  -- Serialize concurrent sign-ins of one account.
+  PERFORM 1 FROM public.accounts a WHERE a.id = v_session.account_id FOR UPDATE;
+  v_learning := NOT EXISTS (
+    SELECT 1 FROM public.account_sign_in_devices d WHERE d.account_id = v_session.account_id);
+  v_known := p_device_digest IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.account_sign_in_devices d
+    WHERE d.account_id = v_session.account_id AND d.device_digest = p_device_digest);
+  IF p_device_digest IS NOT NULL THEN
+    INSERT INTO public.account_sign_in_devices(account_id, device_digest)
+    VALUES (v_session.account_id, p_device_digest)
+    ON CONFLICT (account_id, device_digest)
+      DO UPDATE SET last_seen_at = greatest(EXCLUDED.last_seen_at, account_sign_in_devices.last_seen_at)
+    RETURNING id INTO v_device;
+    INSERT INTO public.auth_session_devices(session_id, device_id)
+    VALUES (p_session, v_device)
+    ON CONFLICT (session_id) DO UPDATE SET device_id = EXCLUDED.device_id;
+  END IF;
+  IF v_known OR (v_learning AND p_device_digest IS NOT NULL) THEN
+    RETURN false;
+  END IF;
+  INSERT INTO public.notifications(id, person_id, kind, payload, state)
+  VALUES (md5('sign-in-alert:' || p_session::text)::uuid, v_session.actor_person_id, 'other',
+    jsonb_build_object(
+      'event', 'account.sign_in.new_device',
+      'sessionId', p_session::text,
+      'method', v_session.authentication_method,
+      'signedInAt', to_char(v_session.authenticated_at AT TIME ZONE 'UTC',
+        'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    'unread')
+  ON CONFLICT (id) DO NOTHING;
+  v_alerted := FOUND;
+  IF v_alerted THEN
+    INSERT INTO public.audit_events(
+      id,actor_id,action,object_type,object_id,occurred_at,details,
+      auth_session_id,represented_person_id
+    ) VALUES (
+      gen_random_uuid(),v_session.actor_person_id,'account.sign_in.new_device','auth_session',
+      p_session,clock_timestamp(),
+      jsonb_build_object('method',v_session.authentication_method),
+      p_session,v_session.actor_person_id
+    );
+  END IF;
+  RETURN v_alerted;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.record_sign_in_device(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_sign_in_device(uuid, text) TO becomuna_app;
+
+-- The caller's own sign-in devices, most recently seen first, with how many
+-- active sessions each has and whether it is the calling session's device.
+CREATE FUNCTION becomuna_auth.list_my_sign_in_devices(p_session uuid, p_digest text)
+RETURNS TABLE(
+  id uuid, label text, first_seen_at timestamptz, last_seen_at timestamptz,
+  current_device boolean, active_sessions integer
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_principal record;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session
+     OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor() THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.represented_person_id IS DISTINCT FROM v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'command requires active self context' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  SELECT d.id, d.label, d.first_seen_at, d.last_seen_at,
+    EXISTS (SELECT 1 FROM public.auth_session_devices l
+      WHERE l.device_id = d.id AND l.session_id = p_session),
+    (SELECT count(*)::integer FROM public.auth_session_devices l
+      JOIN public.auth_sessions s ON s.id = l.session_id
+      WHERE l.device_id = d.id AND s.revoked_at IS NULL AND s.expires_at > now()
+        AND s.actor_person_id = v_principal.actor_person_id)
+  FROM public.account_sign_in_devices d
+  WHERE d.account_id = v_principal.account_id
+  ORDER BY d.last_seen_at DESC, d.id
+  LIMIT 100;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.list_my_sign_in_devices(uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_my_sign_in_devices(uuid,text) TO becomuna_app;
+
+-- Names one of the caller's devices; NULL clears the name.
+CREATE FUNCTION becomuna_auth.rename_my_sign_in_device(
+  p_session uuid, p_digest text, p_device uuid, p_label text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_principal record; v_id uuid;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session
+     OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor() THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.represented_person_id IS DISTINCT FROM v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'command requires active self context' USING ERRCODE='insufficient_privilege';
+  END IF;
+  UPDATE public.account_sign_in_devices d
+  SET label = nullif(btrim(p_label), '')
+  WHERE d.id = p_device AND d.account_id = v_principal.account_id
+  RETURNING d.id INTO v_id;
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'device not found' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN v_id;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.rename_my_sign_in_device(uuid,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.rename_my_sign_in_device(uuid,text,uuid,text) TO becomuna_app;
+
+-- Signs out every active session of the device except the caller's, then
+-- forgets the device. Shared by forgetting a device and reporting a sign-in.
+CREATE FUNCTION becomuna_auth.revoke_and_forget_sign_in_device(
+  p_session uuid, p_actor uuid, p_context uuid, p_device uuid, p_scope text
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_count integer;
+BEGIN
+  WITH revoked AS (
+    UPDATE public.auth_sessions s SET revoked_at = clock_timestamp()
+    FROM public.auth_session_devices l
+    WHERE l.device_id = p_device AND s.id = l.session_id
+      AND s.id <> p_session AND s.actor_person_id = p_actor
+      AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()
+    RETURNING s.id
+  ), audited AS (
+    INSERT INTO public.audit_events(
+      id,actor_id,action,object_type,object_id,occurred_at,details,
+      auth_session_id,represented_person_id,session_context_id
+    )
+    SELECT gen_random_uuid(),p_actor,'auth_session.revoked','auth_session',r.id,
+      clock_timestamp(),jsonb_build_object('scope',p_scope),p_session,p_actor,p_context
+    FROM revoked r
+    RETURNING 1
+  )
+  SELECT count(*)::integer INTO v_count FROM audited;
+  DELETE FROM public.account_sign_in_devices d WHERE d.id = p_device;
+  RETURN v_count;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.revoke_and_forget_sign_in_device(uuid,uuid,uuid,uuid,text) FROM PUBLIC;
+
+-- Forgets one of the caller's devices and signs it out. Needs a recent
+-- confirmation; the calling session's own device cannot be forgotten.
+CREATE FUNCTION becomuna_auth.forget_my_sign_in_device(
+  p_session uuid, p_digest text, p_device uuid
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_principal record; v_context uuid; v_count integer;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session
+     OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor() THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.represented_person_id IS DISTINCT FROM v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'command requires active self context' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.session_recently_confirmed(p_session) THEN
+    RAISE EXCEPTION 'recent confirmation required' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM 1 FROM public.account_sign_in_devices d
+  WHERE d.id = p_device AND d.account_id = v_principal.account_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'device not found' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.auth_session_devices l
+             WHERE l.device_id = p_device AND l.session_id = p_session) THEN
+    RAISE EXCEPTION 'this device is the current device' USING ERRCODE='invalid_parameter_value';
+  END IF;
+  SELECT c.id INTO STRICT v_context FROM public.auth_session_contexts c
+    WHERE c.session_id=p_session AND c.ended_at IS NULL
+      AND c.representation_grant_id=v_principal.grant_id;
+  v_count := becomuna_auth.revoke_and_forget_sign_in_device(
+    p_session, v_principal.actor_person_id, v_context, p_device, 'forgotten_device');
+  INSERT INTO public.audit_events(
+    id,actor_id,action,object_type,object_id,occurred_at,details,
+    auth_session_id,represented_person_id,session_context_id
+  ) VALUES (
+    gen_random_uuid(),v_principal.actor_person_id,'account.sign_in_device.forgotten',
+    'account_sign_in_device',p_device,clock_timestamp(),
+    jsonb_build_object('revokedCount',v_count),
+    p_session,v_principal.actor_person_id,v_context
+  );
+  RETURN v_count;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.forget_my_sign_in_device(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.forget_my_sign_in_device(uuid,text,uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 2. Reporting an unrecognized sign-in
+-- ---------------------------------------------------------------------------
+
+-- The reported session must be one of the caller's own, other than the
+-- calling session and not on the calling session's device. It is signed out
+-- with every other session on its device, the device is forgotten and the
+-- sign-in alert is marked read. Needs a recent confirmation, like signing
+-- out every other session. Returns the number of sessions signed out.
+CREATE FUNCTION becomuna_auth.report_unrecognized_sign_in(
+  p_session uuid, p_digest text, p_reported uuid
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_principal record; v_context uuid; v_device uuid; v_count integer := 0;
+  v_revoked boolean := false;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session
+     OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor() THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.represented_person_id IS DISTINCT FROM v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'command requires active self context' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.session_recently_confirmed(p_session) THEN
+    RAISE EXCEPTION 'recent confirmation required' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_reported IS NULL OR p_reported = p_session THEN
+    RAISE EXCEPTION 'the current sign-in cannot be reported' USING ERRCODE='invalid_parameter_value';
+  END IF;
+  PERFORM 1 FROM public.auth_sessions s
+  WHERE s.id = p_reported AND s.account_id = v_principal.account_id
+    AND s.actor_person_id = v_principal.actor_person_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'session not found' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT l.device_id INTO v_device FROM public.auth_session_devices l
+  WHERE l.session_id = p_reported;
+  IF v_device IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.auth_session_devices l
+    WHERE l.device_id = v_device AND l.session_id = p_session) THEN
+    RAISE EXCEPTION 'the reported sign-in is on this device' USING ERRCODE='invalid_parameter_value';
+  END IF;
+  SELECT c.id INTO STRICT v_context FROM public.auth_session_contexts c
+    WHERE c.session_id=p_session AND c.ended_at IS NULL
+      AND c.representation_grant_id=v_principal.grant_id;
+  UPDATE public.auth_sessions s SET revoked_at = clock_timestamp()
+  WHERE s.id = p_reported AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp();
+  IF FOUND THEN
+    v_revoked := true;
+    v_count := 1;
+    INSERT INTO public.audit_events(
+      id,actor_id,action,object_type,object_id,occurred_at,details,
+      auth_session_id,represented_person_id,session_context_id
+    ) VALUES (
+      gen_random_uuid(),v_principal.actor_person_id,'auth_session.revoked','auth_session',
+      p_reported,clock_timestamp(),'{"scope":"unrecognized_sign_in"}'::jsonb,
+      p_session,v_principal.actor_person_id,v_context
+    );
+  END IF;
+  IF v_device IS NOT NULL THEN
+    v_count := v_count + becomuna_auth.revoke_and_forget_sign_in_device(
+      p_session, v_principal.actor_person_id, v_context, v_device, 'unrecognized_sign_in');
+  END IF;
+  UPDATE public.notifications n SET state = 'read'
+  WHERE n.id = md5('sign-in-alert:' || p_reported::text)::uuid
+    AND n.person_id = v_principal.actor_person_id AND n.state = 'unread';
+  INSERT INTO public.audit_events(
+    id,actor_id,action,object_type,object_id,occurred_at,details,
+    auth_session_id,represented_person_id,session_context_id
+  ) VALUES (
+    gen_random_uuid(),v_principal.actor_person_id,'account.sign_in.reported_unrecognized',
+    'auth_session',p_reported,clock_timestamp(),
+    jsonb_build_object('revokedCount',v_count,'deviceForgotten',v_device IS NOT NULL),
+    p_session,v_principal.actor_person_id,v_context
+  );
+  RETURN v_count;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.report_unrecognized_sign_in(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.report_unrecognized_sign_in(uuid,text,uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 3. Organization security events
+-- ---------------------------------------------------------------------------
+
+-- As 0128, adding one summary audit row per administrator sign-out.
+CREATE OR REPLACE FUNCTION becomuna_auth.sign_out_organization_person(
+  p_session uuid, p_digest text, p_organization uuid, p_person uuid
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_principal record; v_context uuid; v_count integer;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session
+     OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor() THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.represented_person_id IS DISTINCT FROM v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'command requires active self context' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_person IS NULL OR p_person = v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'use self-service session sign-out' USING ERRCODE='invalid_parameter_value';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT c.id INTO STRICT v_context FROM public.auth_session_contexts c
+    WHERE c.session_id=p_session AND c.ended_at IS NULL
+      AND c.representation_grant_id=v_principal.grant_id;
+  PERFORM 1 FROM public.auth_sessions s
+  WHERE s.actor_person_id = p_person AND s.revoked_at IS NULL
+  ORDER BY s.id FOR UPDATE;
+  WITH revoked AS (
+    UPDATE public.auth_sessions s SET revoked_at=clock_timestamp()
+    WHERE s.actor_person_id = p_person
+      AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()
+    RETURNING s.id
+  ), audited AS (
+    INSERT INTO public.audit_events(
+      id,actor_id,action,object_type,object_id,occurred_at,details,
+      auth_session_id,represented_person_id,session_context_id
+    )
+    SELECT gen_random_uuid(),v_principal.actor_person_id,'auth_session.revoked','auth_session',
+      r.id,clock_timestamp(),
+      jsonb_build_object('scope','organization_administrator','organizationId',p_organization::text,
+        'personId',p_person::text),
+      p_session,v_principal.actor_person_id,v_context
+    FROM revoked r
+    RETURNING 1
+  )
+  SELECT count(*)::integer INTO v_count FROM audited;
+  -- One summary row the organization security view reads.
+  INSERT INTO public.audit_events(
+    id,actor_id,action,object_type,object_id,occurred_at,details,
+    auth_session_id,represented_person_id,session_context_id
+  ) VALUES (
+    gen_random_uuid(),v_principal.actor_person_id,'organization.person.signed_out','person',
+    p_person,clock_timestamp(),
+    jsonb_build_object('organizationId',p_organization::text,'revokedCount',v_count),
+    p_session,v_principal.actor_person_id,v_context
+  );
+  IF v_count > 0 THEN
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    VALUES (gen_random_uuid(), p_person, 'other',
+      jsonb_build_object(
+        'event', 'account.sessions.revoked_by_administrator',
+        'organizationId', p_organization::text,
+        'revokedCount', v_count),
+      'unread');
+  END IF;
+  RETURN v_count;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.sign_out_organization_person(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.sign_out_organization_person(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- Security events an organization administrator may read, newest first:
+-- idle limit changes and administrator sign-outs in the organization, and
+-- the account security events of people the caller manages there (the rule
+-- administrator sign-out uses). Only names, times and counts are returned.
+CREATE FUNCTION becomuna_auth.list_organization_security_events(
+  p_session uuid, p_digest text, p_organization uuid,
+  p_before uuid, p_limit integer
+) RETURNS TABLE(
+  id uuid, action text, occurred_at timestamptz,
+  actor_person_id uuid, actor_name text,
+  subject_person_id uuid, subject_name text,
+  revoked_count integer, idle_timeout_minutes integer
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_principal record; v_before timestamptz;
+BEGIN
+  SELECT * INTO v_principal FROM becomuna_auth.resolve_session(p_digest);
+  IF NOT FOUND OR v_principal.allowed IS DISTINCT FROM true
+     OR v_principal.session_id IS DISTINCT FROM p_session
+     OR v_principal.actor_person_id IS DISTINCT FROM becomuna_auth.actor() THEN
+    RAISE EXCEPTION 'invalid command session' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_principal.grant_kind IS DISTINCT FROM 'self'
+     OR v_principal.represented_person_id IS DISTINCT FROM v_principal.actor_person_id THEN
+    RAISE EXCEPTION 'command requires active self context' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.actor_has_organization_permission(p_organization, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  -- The cursor is the last event read; its time orders the next page.
+  IF p_before IS NOT NULL THEN
+    SELECT a.occurred_at INTO v_before FROM public.audit_events a WHERE a.id = p_before;
+    IF v_before IS NULL THEN
+      RAISE EXCEPTION 'cursor not found' USING ERRCODE='invalid_parameter_value';
+    END IF;
+  END IF;
+  RETURN QUERY
+  WITH events AS (
+    SELECT a.id, a.action, a.occurred_at, a.actor_id,
+      CASE WHEN a.action = 'organization.person.signed_out' THEN a.object_id
+        WHEN a.action LIKE 'account.%' THEN a.actor_id END AS subject_id,
+      a.details
+    FROM public.audit_events a
+    WHERE (p_before IS NULL OR (a.occurred_at, a.id) < (v_before, p_before))
+      AND (
+        (a.action = 'organization.session_policy.changed' AND a.object_id = p_organization)
+        OR (a.action = 'organization.person.signed_out'
+            AND a.details->>'organizationId' = p_organization::text)
+        OR (a.action IN ('account.sign_in.new_device', 'account.sign_in.reported_unrecognized',
+                         'account.sign_in_device.forgotten')
+            AND EXISTS (
+              SELECT 1 FROM public.role_assignments ra
+              WHERE ra.person_id = a.actor_id
+                AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+                AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')))
+      )
+    ORDER BY a.occurred_at DESC, a.id DESC
+    LIMIT greatest(1, least(coalesce(p_limit, 51), 101))
+  )
+  SELECT e.id, e.action, e.occurred_at, e.actor_id,
+    btrim(coalesce(nullif(actor.preferred_name, ''), actor.given_name) || ' ' || actor.family_name),
+    e.subject_id,
+    btrim(coalesce(nullif(subject.preferred_name, ''), subject.given_name) || ' ' || subject.family_name),
+    CASE WHEN e.details ? 'revokedCount' THEN (e.details->>'revokedCount')::integer END,
+    CASE WHEN e.action = 'organization.session_policy.changed'
+      THEN (e.details->>'idleTimeoutMinutes')::integer END
+  FROM events e
+  LEFT JOIN public.persons actor ON actor.id = e.actor_id
+  LEFT JOIN public.persons subject ON subject.id = e.subject_id
+  ORDER BY e.occurred_at DESC, e.id DESC;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.list_organization_security_events(uuid,text,uuid,uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_organization_security_events(uuid,text,uuid,uuid,integer) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 4. Workspace page activity
+-- ---------------------------------------------------------------------------
+
+-- Page views of workspace pages, by authored route identity only: never the
+-- class, organization, event or person a path names. Restricted surfaces
+-- (grades, attendance, support, billing, person records) stay unregistered.
+INSERT INTO public.product_activity_identifiers(kind, page_id, identifier) VALUES
+  ('page', 'dashboard', 'dashboard'),
+  ('page', 'intelligence', 'intelligence'),
+  ('page', 'intelligence.by-domain', 'intelligence.by-domain'),
+  ('page', 'reports', 'reports'),
+  ('page', 'reports.by-report-key', 'reports.by-report-key'),
+  ('page', 'events', 'events'),
+  ('page', 'events.by-event-id', 'events.by-event-id'),
+  ('page', 'learning', 'learning'),
+  ('page', 'learning.classroom-connect', 'learning.classroom-connect'),
+  ('page', 'learning.assignments', 'learning.assignments'),
+  ('page', 'learning.classes.by-class-id', 'learning.classes.by-class-id'),
+  ('page', 'teaching', 'teaching'),
+  ('page', 'teaching.classes.by-class-id', 'teaching.classes.by-class-id'),
+  ('page', 'facilitation', 'facilitation'),
+  ('page', 'calendar', 'calendar'),
+  ('page', 'calendar.by-source.by-event-id', 'calendar.by-source.by-event-id'),
+  ('page', 'school-calendar', 'school-calendar'),
+  ('page', 'website-templates', 'website-templates'),
+  ('page', 'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website', 'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website'),
+  ('page', 'organizations.by-organization-id.sites.by-site-id.settings', 'organizations.by-organization-id.sites.by-site-id.settings'),
+  ('page', 'organizations.by-organization-id.sites.by-site-id.launch', 'organizations.by-organization-id.sites.by-site-id.launch'),
+  ('page', 'organizations.by-organization-id.sites.by-site-id.launches.by-launch-id', 'organizations.by-organization-id.sites.by-site-id.launches.by-launch-id'),
+  ('page', 'organizations.by-organization-id.campaigns', 'organizations.by-organization-id.campaigns'),
+  ('page', 'organizations.by-organization-id.campaigns.by-campaign-id', 'organizations.by-organization-id.campaigns.by-campaign-id'),
+  ('page', 'conferences', 'conferences'),
+  ('page', 'discover', 'discover'),
+  ('page', 'discover.by-deployment-id', 'discover.by-deployment-id'),
+  ('page', 'register.by-class-id', 'register.by-class-id'),
+  ('page', 'sessions.by-occurrence-id', 'sessions.by-occurrence-id'),
+  ('page', 'programs', 'programs'),
+  ('page', 'catalog', 'catalog'),
+  ('page', 'curriculum', 'curriculum'),
+  ('page', 'deployments', 'deployments'),
+  ('page', 'deployments.by-deployment-id', 'deployments.by-deployment-id'),
+  ('page', 'classes', 'classes'),
+  ('page', 'classes.by-class-id', 'classes.by-class-id'),
+  ('page', 'completion', 'completion'),
+  ('page', 'organizations', 'organizations'),
+  ('page', 'organizations.by-organization-id.professional-services', 'organizations.by-organization-id.professional-services'),
+  ('page', 'organizations.by-organization-id.funding', 'organizations.by-organization-id.funding'),
+  ('page', 'organizations.by-organization-id.purchasing', 'organizations.by-organization-id.purchasing'),
+  ('page', 'organizations.by-organization-id', 'organizations.by-organization-id'),
+  ('page', 'organizations.by-organization-id.people', 'organizations.by-organization-id.people'),
+  ('page', 'organizations.by-organization-id.relationships', 'organizations.by-organization-id.relationships'),
+  ('page', 'organizations.by-organization-id.classification', 'organizations.by-organization-id.classification'),
+  ('page', 'organizations.by-organization-id.settings', 'organizations.by-organization-id.settings'),
+  ('page', 'organizations.by-organization-id.go-links', 'organizations.by-organization-id.go-links');
 
 COMMIT;

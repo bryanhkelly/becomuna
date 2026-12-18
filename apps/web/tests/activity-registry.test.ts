@@ -16,18 +16,25 @@ const root = (relative: string) =>
   fileURLToPath(new URL(relative, import.meta.url));
 
 function registryRows(): string[] {
-  const source = readFileSync(
-    root('../../../packages/database/schema/forward/0128-session-security.sql'),
-    'utf8',
+  const directory = fileURLToPath(
+    new URL('../../../packages/database/schema/forward/', import.meta.url),
   );
-  const seed = source.slice(
-    source.indexOf('INSERT INTO public.product_activity_identifiers'),
-  );
-  return [
-    ...seed
-      .slice(0, seed.indexOf(';'))
-      .matchAll(/\('(page|action)', '([^']+)', '([^']+)'\)/g),
-  ].map((match) => `${match[1]} ${match[2]} ${match[3]}`);
+  return readdirSync(directory)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .flatMap((name) => {
+      const source = readFileSync(join(directory, name), 'utf8');
+      return source
+        .split('INSERT INTO public.product_activity_identifiers')
+        .slice(1)
+        .flatMap((seed) =>
+          [
+            ...seed
+              .slice(0, seed.indexOf(';'))
+              .matchAll(/\('(page|action)', '([^']+)', '([^']+)'\)/g),
+          ].map((match) => `${match[1]} ${match[2]} ${match[3]}`),
+        );
+    });
 }
 
 function sourceFiles(directory: string): string[] {
@@ -48,10 +55,12 @@ void test('the web registry equals the database identifier registry', () => {
   assert.deepEqual(web.sort(), registryRows().sort());
 });
 
-void test('every personal route page is registered and labelled', () => {
+void test('every personal and workspace route page is registered and labelled', () => {
   const personal = new Set(
     Object.values(activityRoutePolicies)
-      .filter((route) => route.policy === 'personal')
+      .filter(
+        (route) => route.policy === 'personal' || route.policy === 'workspace',
+      )
       .map((route) => route.pageId),
   );
   assert.deepEqual(

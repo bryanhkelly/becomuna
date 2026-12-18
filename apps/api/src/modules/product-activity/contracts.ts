@@ -1,9 +1,11 @@
 import { ApiError } from '../../foundation/errors.js';
 import { uuidPattern, uuidSchema } from '../../foundation/http.js';
 
-/** Personal-page allowlist. It must equal the product_activity_identifiers
- * registry (forward 0128); a test compares them. No dynamic paths, labels, search
- * terms, entity IDs or sensitive student support pages are collected. */
+/** Page and action allowlist. It must equal the product_activity_identifiers
+ * registry (forwards 0128 and 0138); a test compares them. Workspace pages are
+ * page views by authored route identity only. No dynamic paths, labels,
+ * search terms, entity IDs or restricted surfaces (grades, attendance,
+ * support, billing, person records) are collected. */
 export const personalActivityDefinitions = {
   'me.activity': [
     'me.activity.previous',
@@ -24,6 +26,54 @@ export const personalActivityDefinitions = {
   ],
   'me.calendar.events.new': [],
   'me.calendar.events.by-event-id': [],
+  dashboard: [],
+  intelligence: [],
+  'intelligence.by-domain': [],
+  reports: [],
+  'reports.by-report-key': [],
+  events: [],
+  'events.by-event-id': [],
+  learning: [],
+  'learning.classroom-connect': [],
+  'learning.assignments': [],
+  'learning.classes.by-class-id': [],
+  teaching: [],
+  'teaching.classes.by-class-id': [],
+  facilitation: [],
+  calendar: [],
+  'calendar.by-source.by-event-id': [],
+  'school-calendar': [],
+  'website-templates': [],
+  'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website':
+    [],
+  'organizations.by-organization-id.sites.by-site-id.settings': [],
+  'organizations.by-organization-id.sites.by-site-id.launch': [],
+  'organizations.by-organization-id.sites.by-site-id.launches.by-launch-id': [],
+  'organizations.by-organization-id.campaigns': [],
+  'organizations.by-organization-id.campaigns.by-campaign-id': [],
+  conferences: [],
+  discover: [],
+  'discover.by-deployment-id': [],
+  'register.by-class-id': [],
+  'sessions.by-occurrence-id': [],
+  programs: [],
+  catalog: [],
+  curriculum: [],
+  deployments: [],
+  'deployments.by-deployment-id': [],
+  classes: [],
+  'classes.by-class-id': [],
+  completion: [],
+  organizations: [],
+  'organizations.by-organization-id.professional-services': [],
+  'organizations.by-organization-id.funding': [],
+  'organizations.by-organization-id.purchasing': [],
+  'organizations.by-organization-id': [],
+  'organizations.by-organization-id.people': [],
+  'organizations.by-organization-id.relationships': [],
+  'organizations.by-organization-id.classification': [],
+  'organizations.by-organization-id.settings': [],
+  'organizations.by-organization-id.go-links': [],
 } as const;
 
 const pageIds = Object.keys(personalActivityDefinitions);
