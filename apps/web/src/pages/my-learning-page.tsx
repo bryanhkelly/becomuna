@@ -10,6 +10,7 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link as RouterLink } from 'react-router-dom';
+import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
 import { CollectionState } from '../components/collection-state.js';
 import {
   collectLearningClasses,
@@ -68,6 +69,7 @@ export function MyLearningPage() {
           </Link>
         ))}
       </Inline>
+      <LearnerDailyAgenda />
       <CollectionState
         query={learning}
         itemCount={learning.data?.items.length ?? 0}

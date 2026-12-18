@@ -671,8 +671,55 @@ try {
           },
         },
       );
+      const learnerCalendarRead =
+        persona.key === 'learner-harbor'
+          ? page.waitForResponse(
+              (response) =>
+                new URL(response.url()).pathname === '/api/v1/me/calendar' &&
+                response.request().method() === 'GET',
+            )
+          : null;
       await page.reload();
       await assertWorkspace(page);
+      if (persona.key === 'teacher') {
+        await page
+          .getByRole('heading', {
+            name: "Today's facilitated sessions",
+            exact: true,
+          })
+          .waitFor();
+        await page
+          .getByRole('heading', {
+            name: "Today's room supervision",
+            exact: true,
+          })
+          .waitFor();
+        await page
+          .getByRole('link', {
+            name: 'View all sessions and room duties',
+            exact: true,
+          })
+          .waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: '/',
+          check: 'teaching-day',
+        });
+      }
+      if (learnerCalendarRead) {
+        assert.equal((await learnerCalendarRead).status(), 200);
+        await page
+          .getByRole('heading', {
+            name: "Today's learning schedule",
+            exact: true,
+          })
+          .waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: '/',
+          check: 'learner-day',
+        });
+      }
       for (const width of [390, 1440]) {
         await inspect(page, persona.key + ' home', width);
         await page.screenshot({
