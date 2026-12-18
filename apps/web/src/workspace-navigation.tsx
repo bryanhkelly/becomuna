@@ -159,15 +159,6 @@ function registeredNavigation(
         ...(canViewPersonalActivity
           ? [
               {
-                id: 'personal-purchases',
-                label: 'My Purchases',
-                icon: <ProductIcon name="evidence" />,
-                href: '/me/purchases',
-                current:
-                  pathname === '/me/purchases' ||
-                  pathname.startsWith('/me/purchases/'),
-              },
-              {
                 id: 'personal-events',
                 label: 'My Events',
                 icon: <ProductIcon name="calendar" />,
