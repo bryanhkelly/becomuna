@@ -536,3 +536,27 @@ export function reviewCurriculumSupplierPayable(
     values,
   );
 }
+
+export interface CurriculumCheckoutRow extends QueryResultRow {
+  order_id: string;
+  invoice_id: string;
+  total: string;
+  currency: string;
+  minor_units: number;
+}
+
+export function startCurriculumCheckout(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    orderId: string,
+  ],
+) {
+  return sql.query<CurriculumCheckoutRow>(
+    `SELECT order_id, invoice_id, total::text, currency, minor_units
+     FROM becomuna_auth.start_curriculum_checkout($1, $2, $3, $4)`,
+    values,
+  );
+}

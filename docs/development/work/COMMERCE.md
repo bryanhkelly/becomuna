@@ -103,3 +103,12 @@ Seller payouts (0121): Stripe Connect with separate charges and transfers. Selle
 - reverses the seller share of each dispute lost after the transfer the same way (0125), keyed `transfer-reversal/dispute/<dispute>`. A reversal never exceeds what remains of the transfer. The platform keeps the provider's dispute fee.
 
 Records must equal the terms read under the payment lock. Finance reads `getOrganizationPayoutAccount` and the `listOrganizationSellerTransfers` statement on the Online sales page.
+
+Curriculum sales (0134): Becomuna pays the curriculum supplier directly. Buyer finance pays the seller's issued curriculum invoice with `startCurriculumCheckout`. The verified provider payment is allocated with the checkout starter as the allocating actor, and the seller still fulfills. In the same payout pass, each fulfilled, settled, undisputed curriculum sale is paid out once both organizations have active payout accounts:
+
+- The supplier's share is the gross times the accepted `supplierShareBps`, rounded to the currency. It goes to the supplier's own connected account, keyed `supplier-transfer/<payment>`.
+- The seller receives the gross less the platform fee and the supplier's share, keyed `transfer/<payment>`.
+- Both transfers are recorded in one step, and the supplier payable is marked paid. A payable that finance changed to another amount holds the sale for review.
+- A later settled refund or lost dispute takes back each party's proportional share. The supplier's is keyed `supplier-transfer-reversal/<refund>` or `…/dispute/<dispute>`. The original paid payable is kept.
+
+The seller statement shows the supplier's share, and suppliers read `listOrganizationSupplierTransfers`. There are no web screens for these yet. Stripe refunds of curriculum purchases are not supported.

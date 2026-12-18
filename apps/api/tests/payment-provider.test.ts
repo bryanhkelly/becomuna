@@ -869,6 +869,42 @@ void test('seller payouts are opt-in and pin accounts, amounts and keys', async 
     orderId,
   );
   assert.equal(calls.at(-1)?.body?.get('metadata[becomuna_refund_id]'), null);
+  // A curriculum supplier's transfer and reversals of the same sale use their
+  // own idempotency keys, so they never replay the seller's.
+  await payouts.createTransfer({
+    paymentId: refundId,
+    paymentReference: 'pi_sale',
+    destination: 'acct_seller',
+    amountMinor: 7000,
+    currency: 'usd',
+    recipient: 'supplier',
+  });
+  assert.equal(calls.at(-1)?.key, `supplier-transfer/${refundId}`);
+  assert.equal(
+    calls.at(-1)?.body?.get('metadata[becomuna_recipient]'),
+    'supplier',
+  );
+  await payouts.createTransferReversal({
+    refundId,
+    transferReference: 'tr_sale',
+    amountMinor: 99,
+    recipient: 'supplier',
+  });
+  assert.equal(calls.at(-1)?.key, `supplier-transfer-reversal/${refundId}`);
+  await payouts.createTransferReversal({
+    disputeId: orderId,
+    transferReference: 'tr_sale',
+    amountMinor: 99,
+    recipient: 'supplier',
+  });
+  assert.equal(
+    calls.at(-1)?.key,
+    `supplier-transfer-reversal/dispute/${orderId}`,
+  );
+  assert.equal(
+    calls.at(-1)?.body?.get('metadata[becomuna_recipient]'),
+    'supplier',
+  );
   await assert.rejects(
     payouts.createTransferReversal({
       refundId,
