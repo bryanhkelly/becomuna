@@ -122,6 +122,8 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0133-site-device-administration` (WS-CLASSROOM-CONNECT, product-owner directed, December 18). Site device listing, suspension and retirement, site device policy revisions, the `manage_devices` permission for organization administrators and site leaders, and device key proof at pairing. Its wrapper guards the `0132-native-livekit-media` ledger row. It is **not applied to primary**.
 
+**Allocated:** `0134-curriculum-supplier-payouts` (WS-CURRICULUM-MARKETPLACE, product-owner directed, December 18: Becomuna pays suppliers). Hosted checkout for curriculum orders, automatic fulfillment and supplier payable accrual on verified payment, and supplier transfers through Stripe Connect: the seller's transfer leaves out the supplier's share, which goes to the supplier's own payout account and is reversed on refunds and lost disputes. Its wrapper guards the `0133-site-device-administration` ledger row. It is **not applied to primary**.
+
 **Next manifest id:** `0134`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
