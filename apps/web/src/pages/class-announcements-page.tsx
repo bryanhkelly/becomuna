@@ -11,6 +11,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { recordPath } from '../lib/record-routes.js';
 
 const limit = 50;
 
@@ -48,7 +49,7 @@ function ClassAnnouncements({ classId }: { classId: string }) {
   return (
     <ClassAnnouncementsView
       frameId="main-content"
-      classHref={`/classes/${encodeURIComponent(classId)}`}
+      classHref={recordPath({ kind: 'class', classId: classId })}
       canPost={announcements.data?.canPost === true}
       announcements={queryView(
         announcements,

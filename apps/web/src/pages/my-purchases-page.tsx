@@ -14,6 +14,7 @@ import {
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { recordPath } from '../lib/record-routes.js';
 
 /** The signed-in person's own invoices and receipts. */
 export function MyPurchasesPage() {
@@ -56,7 +57,7 @@ export function MyPurchasesPage() {
       receipts={queryView(invoices, 'Loading your purchases.')}
       receiptItems={(invoices.data?.items ?? []).map((invoice) => ({
         id: invoice.id,
-        href: `/me/purchases/${invoice.id}`,
+        href: recordPath({ kind: 'purchase', invoiceId: invoice.id }),
         total: formatPrice(invoice.total, invoice.currency),
         ...(isZeroAmount(invoice.outstanding)
           ? {}

@@ -14,6 +14,7 @@ import { OperationForm, formText } from '../components/operation-form.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function ProfessionalServicesPage() {
   const { organizationId = '' } = useParams();
@@ -63,7 +64,14 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
         title="Professional services"
         subtitle="Request a service for an authorized operation and deployment."
       />
-      <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
+      <Link
+        to={recordPath({
+          kind: 'organization',
+          organizationId: organizationId,
+        })}
+      >
+        Organization overview
+      </Link>
       <Notice tone="attention">
         A service request does not establish a provider qualification,
         engagement or payment. Provider matching and completion are not

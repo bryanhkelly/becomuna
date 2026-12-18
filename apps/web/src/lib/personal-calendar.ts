@@ -1,4 +1,5 @@
 import { formatMonth } from './format.js';
+import { recordPath } from './record-routes.js';
 
 export type AccountCalendarSource =
   | 'learning'
@@ -37,7 +38,11 @@ export function accountCalendarDestination(item: {
   if (item.source === 'teaching') {
     return item.sourceId
       ? {
-          href: `/teaching/classes/${encodeURIComponent(item.sourceId)}`,
+          href: recordPath({
+            kind: 'class',
+            classId: item.sourceId,
+            view: { as: 'teaching' },
+          }),
           label: 'Open class',
         }
       : { href: '/teaching', label: 'Teaching' };
@@ -64,12 +69,12 @@ export function accountCalendarDestination(item: {
   }
   if (item.source === 'event') {
     return {
-      href: `/me/calendar/events/${encodeURIComponent(item.id)}`,
+      href: recordPath({ kind: 'personal-event', eventId: item.id }),
       label: 'Open event',
     };
   }
   return {
-    href: `/me/calendar/events/${encodeURIComponent(item.id)}`,
+    href: recordPath({ kind: 'personal-event', eventId: item.id }),
     label: 'Open appointment',
   };
 }

@@ -14,6 +14,7 @@ import { Link, useParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
+import { recordPath } from '../lib/record-routes.js';
 
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
@@ -90,7 +91,7 @@ export function DeploymentDetailPage() {
                     id: 'title',
                     title: 'Class',
                     render: (row) => (
-                      <Link to={`/classes/${row.id}`}>
+                      <Link to={recordPath({ kind: 'class', classId: row.id })}>
                         <strong>{row.title}</strong>
                       </Link>
                     ),

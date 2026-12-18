@@ -18,6 +18,7 @@ import { OperationForm, formText } from '../components/operation-form.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 function dateTime(value: unknown) {
   const date = new Date(formText(value));
@@ -78,7 +79,12 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
         subtitle="Submit institution-owned purchases and establish content licenses using authorized references."
       />
       <nav aria-label="Commerce navigation" className="action-row">
-        <Link to={`/organizations/${organizationId}`}>
+        <Link
+          to={recordPath({
+            kind: 'organization',
+            organizationId: organizationId,
+          })}
+        >
           Organization overview
         </Link>
         {session?.workspace.capabilities.includes('read_finance') ? (

@@ -21,6 +21,7 @@ import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
 import { PersonProfessionalRecords } from './person-professional-records.js';
 import { recordField, ScopeSelector } from '../record-selectors.js';
+import { recordPath } from '../../lib/record-routes.js';
 
 const staffRoles = [
   'teacher',
@@ -86,7 +87,7 @@ export function PersonTeachingTab({
             <RecordRow
               key={item.assignmentId}
               title={item.classTitle}
-              href={`/classes/${encodeURIComponent(item.classId)}`}
+              href={recordPath({ kind: 'class', classId: item.classId })}
               context={`${readableCode(item.role)} · ${item.deploymentName}`}
               detail={
                 <>
@@ -111,15 +112,22 @@ export function PersonTeachingTab({
                 label={`Work for ${item.classTitle}`}
                 links={[
                   {
-                    href: `/classes/${encodeURIComponent(item.classId)}`,
+                    href: recordPath({ kind: 'class', classId: item.classId }),
                     label: 'Roster and schedule',
                   },
                   {
-                    href: `/teaching/classes/${encodeURIComponent(item.classId)}`,
+                    href: recordPath({
+                      kind: 'class',
+                      classId: item.classId,
+                      view: { as: 'teaching' },
+                    }),
                     label: 'Teaching workspace',
                   },
                   {
-                    href: `/deployments/${encodeURIComponent(item.deploymentId)}`,
+                    href: recordPath({
+                      kind: 'deployment',
+                      deploymentId: item.deploymentId,
+                    }),
                     label: 'Program offering',
                   },
                 ]}

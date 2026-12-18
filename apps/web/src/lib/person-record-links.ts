@@ -1,7 +1,10 @@
-export type PersonRecordLink = {
-  href: string;
-  label: string;
-};
+import {
+  recordLink,
+  scopedRecordPath,
+  type RecordLink,
+} from './record-routes.js';
+
+export type PersonRecordLink = RecordLink;
 
 export function personRecordLinks(input: {
   personId: string;
@@ -17,16 +20,16 @@ export function personRecordLinks(input: {
     },
   ];
   if (input.organizationId)
-    links.unshift({
-      href: `/organizations/${encodeURIComponent(input.organizationId)}/people/${personId}`,
-      label: 'Person record',
-    });
+    links.unshift(
+      recordLink({
+        kind: 'person',
+        organizationId: input.organizationId,
+        personId: input.personId,
+      }),
+    );
   if (input.classId) {
     const classId = encodeURIComponent(input.classId);
-    links.unshift({
-      href: `/teaching/classes/${classId}?view=curriculum`,
-      label: 'Class curriculum',
-    });
+    links.unshift(classCurriculumLink(input.classId));
     links.push({
       href: `/teaching/classes/${classId}/support/${personId}`,
       label: 'Support and safety',
@@ -48,29 +51,20 @@ export function siteSessionRecordLinks(input: {
   instructional: boolean;
 }): PersonRecordLink[] {
   const personId = encodeURIComponent(input.learnerId);
-  const classId = encodeURIComponent(input.classId);
   const occurrenceId = encodeURIComponent(input.occurrenceId);
-  const links: PersonRecordLink[] = [
-    { href: `/classes/${classId}`, label: 'Class' },
-  ];
+  const links: PersonRecordLink[] = [classRecordLink(input.classId)];
   if (input.teacher) {
-    links.push({
-      href: `/teaching/classes/${classId}?view=curriculum`,
-      label: 'Class curriculum',
-    });
+    links.push(classCurriculumLink(input.classId));
   }
   links.push({
     href: `/attendance?learnerId=${personId}`,
     label: 'Official daily attendance',
   });
   if (input.instructional) {
-    links.push(
-      { href: `/sessions/${occurrenceId}`, label: 'Session' },
-      {
-        href: `/sessions/${occurrenceId}/support/${personId}`,
-        label: 'Support and safety',
-      },
-    );
+    links.push(classOccurrenceLink(input.occurrenceId), {
+      href: `/sessions/${occurrenceId}/support/${personId}`,
+      label: 'Support and safety',
+    });
   }
   links.push({
     href: `/registrar?learnerId=${personId}`,
@@ -98,10 +92,7 @@ export function classRosterRecordLinks(input: {
   const classId = encodeURIComponent(input.classId);
   const links: PersonRecordLink[] = [];
   if (input.teacher) {
-    links.push({
-      href: `/teaching/classes/${classId}?view=curriculum`,
-      label: 'Class curriculum',
-    });
+    links.push(classCurriculumLink(input.classId));
   }
   links.push({
     href: `/attendance?learnerId=${personId}`,
@@ -120,28 +111,27 @@ export function classRosterRecordLinks(input: {
   return links;
 }
 
+/** The teaching view of a class, opened on its curriculum. */
+function classCurriculumLink(classId: string): PersonRecordLink {
+  return recordLink(
+    { kind: 'class', classId, view: { as: 'teaching', tab: 'curriculum' } },
+    'Class curriculum',
+  );
+}
+
 /** The facilitator session for a class schedule occurrence. */
 export function classOccurrenceLink(occurrenceId: string): PersonRecordLink {
-  return {
-    href: `/sessions/${encodeURIComponent(occurrenceId)}`,
-    label: 'Session',
-  };
+  return recordLink({ kind: 'session', occurrenceId });
 }
 
 /** The deployment record already named by an enrollment placement. */
 export function deploymentRecordLink(deploymentId: string): PersonRecordLink {
-  return {
-    href: `/deployments/${encodeURIComponent(deploymentId)}`,
-    label: 'Deployment',
-  };
+  return recordLink({ kind: 'deployment', deploymentId });
 }
 
 /** The class record already named by a staff credential grant. */
 export function classRecordLink(classId: string): PersonRecordLink {
-  return {
-    href: `/classes/${encodeURIComponent(classId)}`,
-    label: 'Class',
-  };
+  return recordLink({ kind: 'class', classId });
 }
 
 /** The class a learner or guardian already sees on a grade or credential. */
@@ -149,24 +139,26 @@ export function classExperienceLink(
   classId: string,
   family: boolean,
 ): PersonRecordLink {
-  const id = encodeURIComponent(classId);
   return family
-    ? {
-        href: `/family/classes/${id}/grades`,
-        label: 'Released grades',
-      }
-    : { href: `/learning/classes/${id}`, label: 'Class' };
+    ? recordLink(
+        { kind: 'class', classId, view: { as: 'family-grades' } },
+        'Released grades',
+      )
+    : recordLink({ kind: 'class', classId, view: { as: 'learner' } });
 }
 
 /** The organization record already named by a publisher or assignment. */
 export function organizationRecordLink(
   organizationId: string,
 ): PersonRecordLink {
-  return {
-    href: `/organizations/${encodeURIComponent(organizationId)}`,
-    label: 'Organization',
-  };
+  return recordLink({ kind: 'organization', organizationId });
 }
+
+const scopeLabels: Record<string, string> = {
+  organization: 'Organization',
+  class: 'Class',
+  site: 'Site',
+};
 
 /**
  * The record page for an institutional assignment scope.
@@ -177,19 +169,13 @@ export function institutionalScopeLink(input: {
   scopeKind: string;
   scopeId: string;
 }): PersonRecordLink | null {
-  const scopeId = encodeURIComponent(input.scopeId);
-  const organizationId = encodeURIComponent(input.organizationId);
-  if (input.scopeKind === 'organization') {
-    return organizationRecordLink(input.scopeId);
-  }
-  if (input.scopeKind === 'class') {
-    return { href: `/classes/${scopeId}`, label: 'Class' };
-  }
-  if (input.scopeKind === 'site') {
-    return {
-      href: `/organizations/${organizationId}/sites/${scopeId}/settings`,
-      label: 'Site',
-    };
-  }
-  return null;
+  const label = scopeLabels[input.scopeKind];
+  const href =
+    label &&
+    scopedRecordPath({
+      organizationId: input.organizationId,
+      kind: input.scopeKind,
+      id: input.scopeId,
+    });
+  return href && label ? { href, label } : null;
 }

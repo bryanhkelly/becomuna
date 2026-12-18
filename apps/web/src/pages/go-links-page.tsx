@@ -21,6 +21,7 @@ import { goLinkActions, type GoLinkAction as Action } from '../lib/go-links.js';
 import { formatDateTime } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type GoLink =
   paths['/api/v1/organizations/{organizationId}/go-links']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -111,7 +112,9 @@ export function GoLinksPage() {
       title: 'Opens',
       render: (link) =>
         link.kind === 'class' && link.classId ? (
-          <Link to={`/classes/${link.classId}`}>Class</Link>
+          <Link to={recordPath({ kind: 'class', classId: link.classId })}>
+            Class
+          </Link>
         ) : link.siteId ? (
           <Link
             to={`/organizations/${organizationId}/sites/${link.siteId}/settings`}

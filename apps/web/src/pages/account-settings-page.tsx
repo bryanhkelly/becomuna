@@ -62,6 +62,16 @@ const sections = {
     description: 'Review family and dependent relationships.',
     icon: 'people',
   },
+  data: {
+    label: 'Data & privacy',
+    description: 'Review your activity and the personal information we keep.',
+    icon: 'security',
+  },
+  billing: {
+    label: 'Billing & payments',
+    description: 'Review your purchases, receipts and access.',
+    icon: 'billing',
+  },
 } as const;
 
 type SectionId = keyof typeof sections;
@@ -135,6 +145,16 @@ export function AccountSettingsPage() {
         title: 'Relationships',
         description: 'Your organizations and connections',
         ids: canUseFamily ? ['organizations', 'family'] : ['organizations'],
+      },
+      {
+        title: 'Privacy & data',
+        description: 'Your activity and personal information',
+        ids: ['data'],
+      },
+      {
+        title: 'Billing',
+        description: 'Your payments and purchases',
+        ids: ['billing'],
       },
     ];
     const needle = query.trim().toLowerCase();
@@ -246,6 +266,24 @@ export function AccountSettingsPage() {
             </Button>
           ) : null}
         </Stack>
+      </Panel>
+    ) : current === sections.data ? (
+      <Panel
+        title="My activity"
+        description="Your class and event participation, and what was recorded while you used Becomuna. You can download or clear it."
+      >
+        <Button asChild variant="secondary">
+          <Link to="/me/activity">View my activity</Link>
+        </Button>
+      </Panel>
+    ) : current === sections.billing ? (
+      <Panel
+        title="My purchases"
+        description="Receipts and balances for purchases you made, and the access they give you."
+      >
+        <Button asChild variant="secondary">
+          <Link to="/me/purchases">View my purchases</Link>
+        </Button>
       </Panel>
     ) : (
       <Panel

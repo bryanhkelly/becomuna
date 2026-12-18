@@ -14,6 +14,7 @@ import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function DeploymentsPage() {
   const { scopeKey } = useSession();
@@ -101,7 +102,12 @@ function DeploymentWorkspace() {
                   id: 'name',
                   title: 'Deployment',
                   render: (row) => (
-                    <Link to={`/deployments/${row.id}`}>
+                    <Link
+                      to={recordPath({
+                        kind: 'deployment',
+                        deploymentId: row.id,
+                      })}
+                    >
                       <strong>{row.name}</strong>
                     </Link>
                   ),

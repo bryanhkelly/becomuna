@@ -36,6 +36,7 @@ import { isAccessRefusal, requestErrorMessage } from '../lib/api-error.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { recordPath } from '../lib/record-routes.js';
 
 const eventTabs = [
   'overview',
@@ -162,7 +163,11 @@ export function OrganizationEventPage() {
   useRecordRecentDestination(
     useRecentDestinationScope(),
     event && eventId
-      ? { path: `/events/${eventId}`, label: event.title, kind: 'event' }
+      ? {
+          path: recordPath({ kind: 'event', eventId: eventId }),
+          label: event.title,
+          kind: 'event',
+        }
       : null,
   );
   const open =

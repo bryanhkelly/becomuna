@@ -1,3 +1,5 @@
+import { recordPath } from './record-routes.js';
+
 /** Home dashboard actions for workspace projection records; presentation only. */
 type SectionKind =
   | 'teaching_classes'
@@ -34,12 +36,23 @@ export function workspaceRecordAction(
   switch (kind) {
     case 'teaching_classes':
       return id('classId')
-        ? { href: `/teaching/classes/${id('classId')}`, label: 'Manage class' }
+        ? {
+            href: recordPath({
+              kind: 'class',
+              classId: id('classId'),
+              view: { as: 'teaching' },
+            }),
+            label: 'Manage class',
+          }
         : null;
     case 'learning_classes':
       return id('classId')
         ? {
-            href: `/learning/classes/${id('classId')}`,
+            href: recordPath({
+              kind: 'class',
+              classId: id('classId'),
+              view: { as: 'learner' },
+            }),
             label: 'Continue learning',
           }
         : null;
@@ -54,7 +67,13 @@ export function workspaceRecordAction(
           label: 'Review application',
         };
       return id('deploymentId')
-        ? { href: `/discover/${id('deploymentId')}`, label: 'View application' }
+        ? {
+            href: recordPath({
+              kind: 'offering',
+              deploymentId: id('deploymentId'),
+            }),
+            label: 'View application',
+          }
         : null;
     case 'academic_records':
       return capabilities.some((capability) =>
