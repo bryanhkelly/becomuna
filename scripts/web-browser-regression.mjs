@@ -1704,13 +1704,24 @@ try {
             await managerPage
               .getByLabel('Search', { exact: true })
               .fill('Pending');
+            // Wait for the filtered read itself: the loading text can be
+            // absent before that request starts, and the unfiltered rows it
+            // replaces may also list this person.
+            const filteredRead = managerPage.waitForResponse(
+              (response) =>
+                response.request().method() === 'GET' &&
+                new URL(response.url()).pathname.endsWith(
+                  '/person-directory',
+                ) &&
+                new URL(response.url()).searchParams.get('name') === 'Pending',
+            );
             await managerPage
               .getByRole('button', { name: 'Apply filters' })
               .click();
-            // Wait for the filtered read, not the unfiltered page before it.
             await managerPage.waitForURL(
               (url) => url.searchParams.get('name') === 'Pending',
             );
+            assert.equal((await filteredRead).status(), 200);
             await managerPage
               .getByText('Loading people.', { exact: true })
               .waitFor({ state: 'detached' });
