@@ -61,10 +61,13 @@ export function notificationEmailSettings(
 /**
  * The whole email: the stored title and two fixed links. Nothing from the
  * notification payload, so no grade, name or message text leaves the product.
+ * `preference` names the preference row that turned the email on; it is
+ * absent for a class that is always emailed (security, emergency and
+ * transactional), and the footer then says so.
  */
 export function notificationEmailText(
   title: string,
-  category: string,
+  preference: string | null,
   origin: string,
 ): string {
   return [
@@ -72,7 +75,9 @@ export function notificationEmailText(
     '',
     `Sign in to Becomuna to see the details: ${origin}/notifications`,
     '',
-    `You receive this email because ${category} email is on in your notification preferences. Change it at ${origin}/me/settings/notifications`,
+    preference
+      ? `You receive this email because ${preference} email is on in your notification preferences. Change it at ${origin}/me/settings/notifications`
+      : `You receive this email because it is about your account, a transaction or an official record. It cannot be turned off. Your notification preferences: ${origin}/me/settings/notifications`,
   ].join('\n');
 }
 
@@ -109,8 +114,9 @@ export function createNotificationDispatchRepository(
           provider: string;
           destination: string;
           subject: string;
-          category: string;
+          category: string | null;
           idempotency_key: string;
+          message_class: string;
         }>(
           'SELECT * FROM becomuna_auth.begin_notification_delivery($1,$2,$3)',
           [claim.deliveryId, claim.claimId, provider],

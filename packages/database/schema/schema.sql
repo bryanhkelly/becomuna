@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: b49d1dea55b644e75d7f46dba4d4602f60af25e91e1ef9ade425ee1a09c0ab87
+-- SHA256: 76b0a0cb14a43170b283938968b96158506249f21724a3292f698efad10cc754
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -61913,7 +61913,891 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.organization_event_invitees(uuid),
   becomuna_auth.remove_organization_event_invitee(uuid,text,uuid,uuid)
 TO becomuna_app;
 
--- forward/0121-calendar-sources-and-feeds.sql
+-- forward/0121-commerce-seller-payouts.sql
+-- Commerce seller payouts (WS-COMMERCE). Becomuna is the merchant of record:
+-- buyers pay the platform provider account, and each seller organization is
+-- paid out through its own connected provider account ("separate charges and
+-- transfers"). Seller finance opens the connected account and completes the
+-- provider's onboarding; the platform fee rate is server configuration copied
+-- onto the account when it is opened, never request input. The payment worker
+-- refreshes account status, transfers the net of each settled, fulfilled,
+-- undisputed sale after a hold, and reverses the seller's share of each later
+-- refund. Finance reads its own statement. Nothing here changes access,
+-- allocations or the buyer's ledger.
+CREATE TABLE public.seller_payout_accounts (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  provider text NOT NULL,
+  provider_account text NOT NULL,
+  external_id text NOT NULL,
+  state text NOT NULL,
+  payouts_enabled boolean NOT NULL DEFAULT false,
+  fee_basis_points integer NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT seller_payout_accounts_state_check
+    CHECK (state IN ('onboarding', 'restricted', 'active')),
+  CONSTRAINT seller_payout_accounts_fee_basis_points_check
+    CHECK (fee_basis_points BETWEEN 0 AND 10000),
+  CONSTRAINT seller_payout_accounts_active_check
+    CHECK ((state = 'active') = payouts_enabled),
+  UNIQUE (organization_id, provider, provider_account),
+  UNIQUE (provider, provider_account, external_id)
+);
+REVOKE ALL ON public.seller_payout_accounts FROM PUBLIC, becomuna_app;
+
+CREATE TABLE public.seller_transfers (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  payment_id uuid NOT NULL UNIQUE REFERENCES public.payments(id),
+  payout_account_id uuid NOT NULL REFERENCES public.seller_payout_accounts(id),
+  external_id text NOT NULL,
+  gross numeric(18,6) NOT NULL,
+  fee numeric(18,6) NOT NULL,
+  net numeric(18,6) NOT NULL,
+  reversed numeric(18,6) NOT NULL DEFAULT 0,
+  currency text NOT NULL,
+  CONSTRAINT seller_transfers_amounts_check
+    CHECK (gross > 0 AND fee >= 0 AND net > 0 AND gross = fee + net),
+  CONSTRAINT seller_transfers_reversed_check
+    CHECK (reversed >= 0 AND reversed <= net)
+);
+CREATE INDEX seller_transfers_payout_account ON public.seller_transfers(payout_account_id);
+REVOKE ALL ON public.seller_transfers FROM PUBLIC, becomuna_app;
+
+-- One row per refund of a transferred payment. Refunds that existed when the
+-- transfer was made were already netted out of it and are recorded with no
+-- amount and no provider reference.
+CREATE TABLE public.seller_transfer_reversals (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  transfer_id uuid NOT NULL REFERENCES public.seller_transfers(id),
+  refund_id uuid NOT NULL UNIQUE REFERENCES public.refunds(id),
+  external_id text,
+  amount numeric(18,6) NOT NULL,
+  CONSTRAINT seller_transfer_reversals_amount_check
+    CHECK (amount >= 0 AND (amount = 0) = (external_id IS NULL))
+);
+CREATE INDEX seller_transfer_reversals_transfer ON public.seller_transfer_reversals(transfer_id);
+REVOKE ALL ON public.seller_transfer_reversals FROM PUBLIC, becomuna_app;
+
+-- Internal: untransferred settled, fulfilled, undisputed online sales of
+-- sellers with an active payout account in this provider scope, with the
+-- amounts a transfer must carry. Granted to no role.
+CREATE FUNCTION becomuna_auth.seller_transfer_terms(p_provider text, p_account text)
+RETURNS TABLE(payment_id uuid, payment_reference text, settled_at timestamptz,
+ payout_account_id uuid, destination text, gross numeric, fee numeric, net numeric,
+ currency text, minor_units smallint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ WITH sales AS (
+  SELECT DISTINCT ON (p.id) p.id, p.external_id, p.settled_at, p.currency,
+    p.amount - coalesce((SELECT sum(r.amount) FROM refunds r
+      WHERE r.payment_id=p.id AND r.state='settled'),0) AS gross,
+    po.seller_organization_id AS organization_id
+  FROM payments p
+  JOIN invoice_lines l ON l.invoice_id=p.invoice_id
+  JOIN financial_obligations o ON o.id=l.obligation_id
+  JOIN purchase_order_lines pl ON o.reference='purchase-line:'||pl.id::text
+  JOIN purchase_orders po ON po.id=pl.order_id
+    AND o.issuer_id=po.seller_organization_id AND o.payer_person_id=po.buyer_person_id
+  WHERE p.provider=p_provider AND p.provider_account=p_account AND p.state='settled'
+    AND pl.state='fulfilled'
+    AND EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.payment_id=p.id
+      AND e.state='applied' AND e.event_kind='payment.settled')
+    AND NOT EXISTS(SELECT 1 FROM seller_transfers t WHERE t.payment_id=p.id)
+    AND NOT EXISTS(SELECT 1 FROM refunds r WHERE r.payment_id=p.id AND r.state='pending')
+    AND NOT EXISTS(SELECT 1 FROM payment_disputes d WHERE d.payment_id=p.id)
+  ORDER BY p.id
+ )
+ SELECT s.id, s.external_id, s.settled_at, a.id, a.external_id, s.gross,
+   trunc(s.gross*a.fee_basis_points/10000, c.minor_units),
+   s.gross - trunc(s.gross*a.fee_basis_points/10000, c.minor_units),
+   s.currency, c.minor_units
+ FROM sales s
+ JOIN seller_payout_accounts a ON a.organization_id=s.organization_id
+   AND a.provider=p_provider AND a.provider_account=p_account AND a.state='active'
+ JOIN currencies c ON c.code=s.currency
+ WHERE s.gross - trunc(s.gross*a.fee_basis_points/10000, c.minor_units) > 0
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.seller_transfer_terms(text,text) FROM PUBLIC;
+
+-- Worker: transfers due after the hold, oldest sale first.
+CREATE FUNCTION becomuna_auth.pending_seller_transfers(
+  p_provider text, p_account text, p_hold_hours integer, p_limit integer)
+RETURNS TABLE(payment_id uuid, payment_reference text, payout_account_id uuid,
+ destination text, gross numeric, fee numeric, net numeric, currency text, minor_units smallint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT t.payment_id, t.payment_reference, t.payout_account_id, t.destination,
+   t.gross, t.fee, t.net, t.currency, t.minor_units
+ FROM becomuna_auth.seller_transfer_terms(p_provider, p_account) t
+ WHERE t.settled_at <= now() - make_interval(hours => greatest(coalesce(p_hold_hours,0),0))
+ ORDER BY t.settled_at, t.payment_id
+ LIMIT least(greatest(coalesce(p_limit,50),1),500)
+$$;
+
+-- Worker: record a provider transfer. The amounts must equal the terms read
+-- under the payment lock, so a refund or dispute that arrived since the list
+-- was read refuses the record; the provider transfer is then reversed by hand.
+CREATE FUNCTION becomuna_auth.record_seller_transfer(
+  p_provider text, p_account text, p_payment uuid, p_payout_account uuid,
+  p_reference text, p_gross numeric, p_fee numeric, p_net numeric, p_transfer uuid)
+RETURNS TABLE(transfer_id uuid, replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE t seller_transfers%ROWTYPE; terms record;
+BEGIN
+  IF p_payment IS NULL OR p_payout_account IS NULL OR p_transfer IS NULL
+     OR coalesce(p_reference,'')!~'^[A-Za-z0-9_]{1,255}$' THEN
+    RAISE EXCEPTION 'invalid seller transfer' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM 1 FROM payments p WHERE p.id=p_payment
+    AND p.provider=p_provider AND p.provider_account=p_account FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'seller transfer payment not found' USING ERRCODE='no_data_found';
+  END IF;
+  SELECT * INTO t FROM seller_transfers x WHERE x.payment_id=p_payment;
+  IF FOUND THEN
+    IF t.external_id IS DISTINCT FROM p_reference OR t.payout_account_id IS DISTINCT FROM p_payout_account THEN
+      RAISE EXCEPTION 'seller transfer conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT t.id, true;
+    RETURN;
+  END IF;
+  SELECT * INTO terms FROM becomuna_auth.seller_transfer_terms(p_provider, p_account) x
+   WHERE x.payment_id=p_payment;
+  IF NOT FOUND OR terms.payout_account_id IS DISTINCT FROM p_payout_account
+     OR terms.gross<>p_gross OR terms.fee<>p_fee OR terms.net<>p_net THEN
+    RAISE EXCEPTION 'seller transfer terms mismatch' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO seller_transfers(id,payment_id,payout_account_id,external_id,gross,fee,net,currency)
+  VALUES(p_transfer,p_payment,p_payout_account,p_reference,p_gross,p_fee,p_net,terms.currency)
+  RETURNING * INTO t;
+  INSERT INTO seller_transfer_reversals(id,transfer_id,refund_id,external_id,amount)
+  SELECT gen_random_uuid(), t.id, r.id, NULL, 0 FROM refunds r WHERE r.payment_id=p_payment;
+  RETURN QUERY SELECT t.id, false;
+END $$;
+
+-- Worker: settled refunds of transferred payments whose seller share is not
+-- yet reversed. The share is the refund times net over gross, rounded down,
+-- and never more than what remains of the transfer.
+CREATE FUNCTION becomuna_auth.pending_transfer_reversals(
+  p_provider text, p_account text, p_limit integer)
+RETURNS TABLE(refund_id uuid, transfer_id uuid, transfer_reference text,
+ amount numeric, currency text, minor_units smallint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT r.id, t.id, t.external_id,
+   least(trunc(r.amount*t.net/t.gross, c.minor_units), t.net - t.reversed),
+   t.currency, c.minor_units
+ FROM refunds r
+ JOIN seller_transfers t ON t.payment_id=r.payment_id
+ JOIN seller_payout_accounts a ON a.id=t.payout_account_id
+   AND a.provider=p_provider AND a.provider_account=p_account
+ JOIN currencies c ON c.code=t.currency
+ WHERE r.state='settled'
+   AND NOT EXISTS(SELECT 1 FROM seller_transfer_reversals v WHERE v.refund_id=r.id)
+ ORDER BY r.occurred_at, r.id
+ LIMIT least(greatest(coalesce(p_limit,50),1),500)
+$$;
+
+CREATE FUNCTION becomuna_auth.record_transfer_reversal(
+  p_provider text, p_account text, p_refund uuid, p_reference text,
+  p_amount numeric, p_reversal uuid)
+RETURNS TABLE(reversal_id uuid, replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE t seller_transfers%ROWTYPE; v seller_transfer_reversals%ROWTYPE;
+  rf refunds%ROWTYPE; minor smallint; expected numeric;
+BEGIN
+  IF p_refund IS NULL OR p_reversal IS NULL OR p_amount IS NULL OR p_amount<0
+     OR (p_amount=0) <> (p_reference IS NULL)
+     OR (p_reference IS NOT NULL AND p_reference!~'^[A-Za-z0-9_]{1,255}$') THEN
+    RAISE EXCEPTION 'invalid transfer reversal' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO rf FROM refunds r WHERE r.id=p_refund AND r.state='settled';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'transfer reversal refund not found' USING ERRCODE='no_data_found';
+  END IF;
+  SELECT x.* INTO t FROM seller_transfers x
+   JOIN seller_payout_accounts a ON a.id=x.payout_account_id
+     AND a.provider=p_provider AND a.provider_account=p_account
+   WHERE x.payment_id=rf.payment_id FOR UPDATE OF x;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'transfer reversal transfer not found' USING ERRCODE='no_data_found';
+  END IF;
+  SELECT * INTO v FROM seller_transfer_reversals x WHERE x.refund_id=p_refund;
+  IF FOUND THEN
+    IF v.external_id IS DISTINCT FROM p_reference OR v.amount<>p_amount THEN
+      RAISE EXCEPTION 'transfer reversal conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT v.id, true;
+    RETURN;
+  END IF;
+  SELECT c.minor_units INTO minor FROM currencies c WHERE c.code=t.currency;
+  expected := least(trunc(rf.amount*t.net/t.gross, minor), t.net - t.reversed);
+  IF expected<>p_amount THEN
+    RAISE EXCEPTION 'transfer reversal terms mismatch' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO seller_transfer_reversals(id,transfer_id,refund_id,external_id,amount)
+  VALUES(p_reversal,t.id,p_refund,p_reference,p_amount) RETURNING * INTO v;
+  UPDATE seller_transfers x SET reversed=x.reversed+p_amount WHERE x.id=t.id;
+  RETURN QUERY SELECT v.id, false;
+END $$;
+
+-- Worker: connected accounts to read back (not yet active, or stale).
+CREATE FUNCTION becomuna_auth.seller_payout_accounts_to_refresh(
+  p_provider text, p_account text, p_limit integer)
+RETURNS TABLE(external_id text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT a.external_id FROM seller_payout_accounts a
+ WHERE a.provider=p_provider AND a.provider_account=p_account
+   AND (a.state<>'active' OR a.updated_at < now() - interval '1 day')
+ ORDER BY a.updated_at, a.id
+ LIMIT least(greatest(coalesce(p_limit,50),1),500)
+$$;
+
+CREATE FUNCTION becomuna_auth.record_seller_payout_account_status(
+  p_provider text, p_account text, p_reference text,
+  p_payouts_enabled boolean, p_details_submitted boolean)
+RETURNS TABLE(account_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE a seller_payout_accounts%ROWTYPE;
+BEGIN
+  IF p_payouts_enabled IS NULL OR p_details_submitted IS NULL THEN
+    RAISE EXCEPTION 'invalid payout account status' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE seller_payout_accounts x
+     SET payouts_enabled=p_payouts_enabled,
+         state=CASE WHEN p_payouts_enabled THEN 'active'
+                    WHEN p_details_submitted THEN 'restricted' ELSE 'onboarding' END,
+         updated_at=now()
+   WHERE x.provider=p_provider AND x.provider_account=p_account AND x.external_id=p_reference
+   RETURNING * INTO a;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'payout account not found' USING ERRCODE='no_data_found';
+  END IF;
+  RETURN QUERY SELECT a.id, a.state;
+END $$;
+
+-- Finance: record the connected account opened for the organization. One per
+-- organization and provider scope; replaying the same account is harmless.
+CREATE FUNCTION becomuna_auth.record_seller_payout_account(
+  p_session uuid, p_digest text, p_organization uuid, p_provider text,
+  p_account text, p_reference text, p_fee_basis_points integer, p_id uuid)
+RETURNS TABLE(account_id uuid, external_id text, state text, replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE a seller_payout_accounts%ROWTYPE;
+BEGIN
+  IF p_organization IS NULL OR p_id IS NULL
+     OR coalesce(p_provider,'')!~'^[a-z][a-z0-9_]{1,31}$'
+     OR coalesce(p_account,'')='' OR length(p_account)>255
+     OR coalesce(p_reference,'')!~'^[A-Za-z0-9_]{1,255}$'
+     OR p_fee_basis_points IS NULL OR p_fee_basis_points NOT BETWEEN 0 AND 10000 THEN
+    RAISE EXCEPTION 'invalid payout account' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM becomuna_auth.require_finance_actor(p_session,p_digest,p_organization);
+  PERFORM pg_advisory_xact_lock(hashtextextended('payout-account:'||p_organization::text||':'||p_provider||':'||p_account,0));
+  SELECT * INTO a FROM seller_payout_accounts x
+   WHERE x.organization_id=p_organization AND x.provider=p_provider AND x.provider_account=p_account;
+  IF FOUND THEN
+    IF a.external_id IS DISTINCT FROM p_reference THEN
+      RAISE EXCEPTION 'payout account conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT a.id, a.external_id, a.state, true;
+    RETURN;
+  END IF;
+  INSERT INTO seller_payout_accounts(id,organization_id,provider,provider_account,external_id,
+    state,payouts_enabled,fee_basis_points)
+  VALUES(p_id,p_organization,p_provider,p_account,p_reference,'onboarding',false,p_fee_basis_points)
+  RETURNING * INTO a;
+  RETURN QUERY SELECT a.id, a.external_id, a.state, false;
+END $$;
+
+-- Finance authority over a seller organization, as require_finance_actor
+-- grants it: on the organization or through a role on one of its operations.
+CREATE FUNCTION becomuna_auth.actor_has_seller_finance(p_organization uuid, p_permission text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT becomuna_auth.actor_has_organization_permission(p_organization,p_permission)
+   OR EXISTS(SELECT 1 FROM operations operation
+     WHERE operation.operator_id=p_organization
+       AND becomuna_auth.has_role_permission(operation.id,NULL,NULL,p_permission))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_has_seller_finance(uuid,text) FROM PUBLIC;
+
+-- Asked before a provider account is opened, so none is opened for anyone
+-- without finance authority over the organization.
+CREATE FUNCTION becomuna_auth.can_manage_payouts(p_organization uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT becomuna_auth.actor_has_seller_finance(p_organization,'write_finance')
+$$;
+
+-- Finance reads: the organization's payout account and its statement.
+CREATE FUNCTION becomuna_auth.organization_payout_account(
+  p_organization uuid, p_provider text, p_account text)
+RETURNS TABLE(account_id uuid, external_id text, state text, payouts_enabled boolean,
+ fee_basis_points integer, updated_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT a.id, a.external_id, a.state, a.payouts_enabled, a.fee_basis_points, a.updated_at
+ FROM seller_payout_accounts a
+ WHERE a.organization_id=p_organization AND a.provider=p_provider AND a.provider_account=p_account
+   AND (becomuna_auth.actor_has_seller_finance(p_organization,'read_finance')
+     OR becomuna_auth.actor_has_seller_finance(p_organization,'write_finance'))
+$$;
+
+CREATE FUNCTION becomuna_auth.organization_seller_transfers(p_organization uuid, p_limit integer)
+RETURNS TABLE(transfer_id uuid, order_id uuid, payment_reference text, transfer_reference text,
+ gross numeric, fee numeric, net numeric, reversed numeric, currency text, created_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT t.id, po.id, p.external_id, t.external_id, t.gross, t.fee, t.net, t.reversed,
+   t.currency, t.created_at
+ FROM seller_transfers t
+ JOIN seller_payout_accounts a ON a.id=t.payout_account_id
+ JOIN payments p ON p.id=t.payment_id
+ JOIN LATERAL (
+   SELECT po.id FROM invoice_lines l
+   JOIN financial_obligations o ON o.id=l.obligation_id
+   JOIN purchase_order_lines pl ON o.reference='purchase-line:'||pl.id::text
+   JOIN purchase_orders po ON po.id=pl.order_id AND o.issuer_id=po.seller_organization_id
+   WHERE l.invoice_id=p.invoice_id ORDER BY po.id LIMIT 1
+ ) po ON true
+ WHERE a.organization_id=p_organization
+   AND (becomuna_auth.actor_has_seller_finance(p_organization,'read_finance')
+     OR becomuna_auth.actor_has_seller_finance(p_organization,'write_finance'))
+ ORDER BY t.created_at DESC, t.id
+ LIMIT least(greatest(coalesce(p_limit,50),1),200)
+$$;
+
+REVOKE ALL ON FUNCTION
+  becomuna_auth.pending_seller_transfers(text,text,integer,integer),
+  becomuna_auth.record_seller_transfer(text,text,uuid,uuid,text,numeric,numeric,numeric,uuid),
+  becomuna_auth.pending_transfer_reversals(text,text,integer),
+  becomuna_auth.record_transfer_reversal(text,text,uuid,text,numeric,uuid),
+  becomuna_auth.seller_payout_accounts_to_refresh(text,text,integer),
+  becomuna_auth.record_seller_payout_account_status(text,text,text,boolean,boolean),
+  becomuna_auth.record_seller_payout_account(uuid,text,uuid,text,text,text,integer,uuid),
+  becomuna_auth.organization_payout_account(uuid,text,text),
+  becomuna_auth.organization_seller_transfers(uuid,integer),
+  becomuna_auth.can_manage_payouts(uuid)
+FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.pending_seller_transfers(text,text,integer,integer),
+  becomuna_auth.record_seller_transfer(text,text,uuid,uuid,text,numeric,numeric,numeric,uuid),
+  becomuna_auth.pending_transfer_reversals(text,text,integer),
+  becomuna_auth.record_transfer_reversal(text,text,uuid,text,numeric,uuid),
+  becomuna_auth.seller_payout_accounts_to_refresh(text,text,integer),
+  becomuna_auth.record_seller_payout_account_status(text,text,text,boolean,boolean)
+TO becomuna_payment_worker;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.record_seller_payout_account(uuid,text,uuid,text,text,text,integer,uuid),
+  becomuna_auth.organization_payout_account(uuid,text,text),
+  becomuna_auth.organization_seller_transfers(uuid,integer),
+  becomuna_auth.can_manage_payouts(uuid)
+TO becomuna_app;
+
+-- forward/0122-notification-channel-policy.sql
+-- WS-COMMUNICATIONS notification channel policy (migration
+-- 0122-notification-channel-policy). Applied after
+-- 0121-commerce-seller-payouts. Implements the message classes of
+-- docs/engineering/NOTIFICATION-CHANNEL-STANDARD.md for email:
+--   security, emergency and transactional: always emailed;
+--   action_required: emailed unless the person turns off the "alerts" choice;
+--   activity: emailed only when the person turns on the category's choice,
+--   after a ten-minute wait, and skipped once read in the app.
+-- Conference booking confirmations, which keep their own 0012 email, become
+-- transactional too.
+-- A dismissed notification is not emailed unless it is security or emergency;
+-- a read one is not emailed when it is action_required or activity.
+-- The SDK test checks notification_class against the SDK vocabulary. A new
+-- producer must add its type here as well as to the purpose and title.
+
+-- Calendar changes and reminders are action_required, so the Schedule email
+-- choice that 0120 made opt-out becomes the one "alerts" choice.
+INSERT INTO public.communication_preferences(id,person_id,channel,purpose,state)
+SELECT gen_random_uuid(),cp.person_id,'email','alerts',cp.state
+FROM public.communication_preferences cp
+WHERE cp.channel='email' AND cp.purpose='schedule'
+  AND NOT EXISTS (SELECT 1 FROM public.communication_preferences a
+    WHERE a.person_id=cp.person_id AND a.channel='email' AND a.purpose='alerts');
+DELETE FROM public.communication_preferences WHERE channel='email' AND purpose='schedule';
+
+CREATE FUNCTION becomuna_auth.notification_class(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='academic' AND p_payload->>'source'='grade' THEN
+      CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END
+    WHEN p_kind='academic' AND p_payload->>'source' IN ('report_card','learning_credential')
+      THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'action_required'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'activity'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN 'action_required'
+      WHEN 'attendance.absence.recorded' THEN 'action_required'
+      WHEN 'attendance.excuse.reviewed' THEN 'transactional'
+      WHEN 'attendance.notice.acknowledged' THEN 'transactional'
+      WHEN 'enrollment.changed' THEN 'transactional'
+      WHEN 'purchase.fulfilled' THEN 'transactional'
+      WHEN 'purchase.refunded' THEN 'transactional'
+      END
+  END
+$$;
+
+CREATE FUNCTION becomuna_auth.notification_email_wanted(p_person uuid,p_kind text,p_payload jsonb)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE becomuna_auth.notification_class(p_kind,p_payload)
+    WHEN 'security' THEN true
+    WHEN 'emergency' THEN true
+    WHEN 'transactional' THEN true
+    WHEN 'action_required' THEN NOT EXISTS (
+      SELECT 1 FROM public.communication_preferences cp
+      WHERE cp.person_id=p_person AND cp.channel='email'
+        AND cp.purpose='alerts' AND cp.state='opted_out')
+    WHEN 'activity' THEN COALESCE(becomuna_auth.notification_email_opted_in(
+      p_person,becomuna_auth.notification_email_purpose(p_kind,p_payload)),false)
+    ELSE false
+  END
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.enqueue_notification_email()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  -- Conference bookings keep their own 0012 email.
+  IF NEW.payload->>'source'='conference_booking' OR NEW.state<>'unread'
+     -- The one-hour reminder is in-app only (0120).
+     OR (NEW.kind='reminder' AND NEW.payload->>'source'='calendar_reminder'
+       AND NEW.payload->>'lead'='PT1H')
+     OR becomuna_auth.notification_email_title(NEW.kind,NEW.payload) IS NULL
+     OR NOT becomuna_auth.notification_email_wanted(NEW.person_id,NEW.kind,NEW.payload) THEN
+    RETURN NEW;
+  END IF;
+  INSERT INTO public.notification_deliveries(id,notification_id,channel,provider_ref,state,attempted_at)
+  VALUES(md5('notification-email:'||NEW.id::text)::uuid,NEW.id,'email',NULL,
+    CASE WHEN becomuna_auth.notification_email_destination(NEW.person_id) IS NULL
+      THEN 'suppressed' ELSE 'queued' END,now())
+  ON CONFLICT(id) DO NOTHING;
+  RETURN NEW;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_notification_delivery(p_claim uuid,p_provider text)
+RETURNS TABLE(delivery_id uuid,claim_id uuid,expires_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_delivery uuid; v_expires timestamptz;
+BEGIN
+  IF p_claim IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$' THEN
+    RAISE EXCEPTION 'Invalid dispatch claim' USING ERRCODE='22023';
+  END IF;
+  SELECT d.id INTO v_delivery FROM public.notification_deliveries d
+  WHERE d.state='queued' AND d.channel='email'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_delivery'
+      AND e.aggregate_id=d.id AND (
+        (e.event_kind='notification.delivery.claimed' AND (e.payload->>'expiresAt')::timestamptz>now())
+        OR (e.event_kind='notification.delivery.outcome_recorded' AND (e.payload->>'retryAfter')::timestamptz>now())
+        OR (e.event_kind='notification.delivery.attempt_started' AND e.payload->>'provider'<>p_provider)
+      )
+    )
+    -- Activity email waits ten minutes so reading it in the app first skips it.
+    AND NOT EXISTS (
+      SELECT 1 FROM public.notifications n
+      WHERE n.id=d.notification_id AND d.created_at>now()-interval '10 minutes'
+        AND becomuna_auth.notification_class(n.kind,n.payload)='activity'
+    )
+  ORDER BY d.created_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED;
+  IF NOT FOUND THEN RETURN; END IF;
+  v_expires:=now()+interval '2 minutes';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(p_claim,'notification.delivery.claimed','notification_delivery',v_delivery,now(),
+    jsonb_build_object('provider',p_provider,'expiresAt',v_expires));
+  RETURN QUERY SELECT v_delivery,p_claim,v_expires;
+END $$;
+
+-- Rechecks everything at send time and also returns the message class, so
+-- the worker can say why the email was sent. The result type changes, so the
+-- function is dropped and created again with the same grants.
+DROP FUNCTION becomuna_auth.begin_notification_delivery(uuid,uuid,text);
+CREATE FUNCTION becomuna_auth.begin_notification_delivery(p_delivery uuid,p_claim uuid,p_provider text)
+RETURNS TABLE(attempt_id uuid,provider text,destination text,subject text,category text,
+  idempotency_key text,message_class text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_delivery public.notification_deliveries%ROWTYPE;
+  v_notification public.notifications%ROWTYPE;
+  v_purpose text; v_title text; v_destination text; v_class text;
+  v_count integer; v_first timestamptz; v_attempt uuid; v_reason text;
+BEGIN
+  SELECT d.* INTO v_delivery FROM public.notification_deliveries d WHERE d.id=p_delivery FOR UPDATE;
+  IF NOT FOUND OR v_delivery.state<>'queued' OR v_delivery.channel<>'email' OR NOT EXISTS (
+    SELECT 1 FROM public.domain_events e WHERE e.id=p_claim
+    AND e.aggregate_type='notification_delivery' AND e.aggregate_id=p_delivery
+    AND e.event_kind='notification.delivery.claimed' AND e.payload->>'provider'=p_provider
+    AND (e.payload->>'expiresAt')::timestamptz>=clock_timestamp()+interval '35 seconds'
+  ) THEN RETURN; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_delivery'
+    AND e.aggregate_id=p_delivery AND e.event_kind='notification.delivery.attempt_started'
+    AND (e.payload->>'provider'<>p_provider OR e.payload->>'claimId'=p_claim::text)
+  ) THEN RETURN; END IF;
+  SELECT count(*)::integer,min(e.occurred_at) INTO v_count,v_first
+  FROM public.domain_events e WHERE e.aggregate_type='notification_delivery'
+    AND e.aggregate_id=p_delivery AND e.event_kind='notification.delivery.attempt_started';
+  SELECT n.* INTO v_notification FROM public.notifications n WHERE n.id=v_delivery.notification_id;
+  v_purpose:=becomuna_auth.notification_email_purpose(v_notification.kind,v_notification.payload);
+  v_title:=becomuna_auth.notification_email_title(v_notification.kind,v_notification.payload);
+  v_destination:=becomuna_auth.notification_email_destination(v_notification.person_id);
+  v_class:=becomuna_auth.notification_class(v_notification.kind,v_notification.payload);
+  v_reason:=CASE
+    WHEN v_notification.id IS NULL OR v_class IS NULL OR v_title IS NULL THEN 'unregistered'
+    WHEN v_notification.state='archived' AND v_class NOT IN ('security','emergency')
+      THEN 'notification_archived'
+    WHEN v_notification.state='read' AND v_class IN ('action_required','activity')
+      THEN 'read_in_app'
+    WHEN NOT becomuna_auth.notification_email_wanted(
+      v_notification.person_id,v_notification.kind,v_notification.payload) THEN 'opted_out'
+    WHEN v_destination IS NULL THEN 'no_destination'
+  END;
+  IF v_reason IS NOT NULL THEN
+    UPDATE public.notification_deliveries SET state='suppressed' WHERE id=p_delivery;
+    INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'notification.delivery.invalidated','notification_delivery',p_delivery,now(),
+      jsonb_build_object('claimId',p_claim::text,'reason',v_reason));
+    RETURN;
+  END IF;
+  IF v_count>=4 OR v_first<=now()-interval '20 hours' THEN
+    UPDATE public.notification_deliveries SET state='failed' WHERE id=p_delivery;
+    INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'notification.delivery.invalidated','notification_delivery',p_delivery,now(),
+      jsonb_build_object('claimId',p_claim::text,'reason','retry_exhausted'));
+    RETURN;
+  END IF;
+  v_attempt:=gen_random_uuid();
+  -- Commit uncertainty BEFORE releasing the content. A crash cannot requeue it.
+  UPDATE public.notification_deliveries SET state='unconfirmed',attempted_at=now() WHERE id=p_delivery;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(v_attempt,'notification.delivery.attempt_started','notification_delivery',p_delivery,now(),
+    jsonb_build_object('claimId',p_claim::text,'provider',p_provider,'attemptNo',v_count+1,
+      'destination',v_destination));
+  -- The preference row that governs an optional email; none for a class that
+  -- is always emailed.
+  RETURN QUERY SELECT v_attempt,p_provider,v_destination,v_title,
+    CASE v_class
+      WHEN 'action_required' THEN 'Needs your attention'
+      WHEN 'activity' THEN CASE v_purpose
+        WHEN 'learning' THEN 'Learning updates'
+        WHEN 'communications' THEN 'Messages'
+        WHEN 'schedule' THEN 'Schedule'
+        WHEN 'purchases' THEN 'Purchases' END
+    END,
+    'notification/'||p_delivery::text,v_class;
+END $$;
+
+-- A conference booking confirmation is transactional, so its email no longer
+-- waits for a "conference" email choice. The organization's conference
+-- consent, a verified address and address suppression still apply. The body
+-- is the 0120 function without the preference check.
+CREATE OR REPLACE FUNCTION becomuna_auth.materialize_conference_notification()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_event_id uuid;
+  v_notification_id uuid;
+  v_delivery_id uuid;
+  v_scope uuid;
+  v_operator uuid;
+  v_delivery_state text;
+BEGIN
+  IF TG_OP = 'INSERT' AND NEW.state = 'booked' THEN
+    v_event_id := md5(
+      'ws07:conference:booked:' || NEW.id::text
+    )::uuid;
+    v_notification_id := md5(
+      'ws07:conference:notification:' || NEW.id::text
+    )::uuid;
+    v_delivery_id := md5(
+      'ws07:conference:delivery:email:' || NEW.id::text
+    )::uuid;
+
+    SELECT er.id, o.operator_id
+    INTO v_scope, v_operator
+    FROM public.conference_slots sl
+    JOIN public.conference_series cs ON cs.id = sl.series_id
+    JOIN public.operations o ON o.id = cs.operation_id
+    JOIN public.entity_refs er ON er.operation_id = o.id
+    WHERE sl.id = NEW.slot_id
+    ORDER BY er.id
+    LIMIT 1;
+    IF v_scope IS NULL OR v_operator IS NULL THEN
+      RAISE EXCEPTION 'Conference operation scope unavailable'
+        USING ERRCODE = '23514';
+    END IF;
+
+    SELECT CASE
+      WHEN EXISTS (
+        SELECT 1
+        FROM public.person_contacts pc
+        WHERE pc.person_id = NEW.booker_id
+          AND pc.kind = 'email'
+          AND pc.verified_at IS NOT NULL
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM public.consents c
+        JOIN public.consent_scopes cs ON cs.id = c.consent_scope_id
+        WHERE c.subject_id = NEW.booker_id
+          AND c.purpose = 'conference'
+          AND cs.purpose = 'conference'
+          AND cs.controller_id = v_operator
+          AND c.decision = 'granted'
+          AND c.is_current
+          AND (c.expires_at IS NULL OR c.expires_at > now())
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.person_contacts pc
+        JOIN public.contact_suppressions sup
+          ON sup.organization_id = v_operator
+         AND sup.channel = 'email'
+         AND lower(btrim(sup.address)) = lower(btrim(pc.value))
+        WHERE pc.person_id = NEW.booker_id
+          AND pc.kind = 'email'
+          AND pc.verified_at IS NOT NULL
+      )
+      THEN 'queued'
+      ELSE 'suppressed'
+    END
+    INTO v_delivery_state;
+
+    INSERT INTO public.domain_events (
+      id, scope_id, event_kind, aggregate_type, aggregate_id,
+      occurred_at, payload
+    ) VALUES (
+      v_event_id,
+      v_scope,
+      'conference.booking.created',
+      'conference_booking',
+      NEW.id,
+      clock_timestamp(),
+      jsonb_build_object(
+        'bookingId', NEW.id::text,
+        'recipientId', NEW.booker_id::text,
+        'notificationId', v_notification_id::text
+      )
+    ) ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.notifications (
+      id, person_id, kind, payload, state
+    ) VALUES (
+      v_notification_id,
+      NEW.booker_id,
+      'reminder',
+      jsonb_build_object(
+        'source', 'conference_booking',
+        'eventId', v_event_id::text,
+        'bookingId', NEW.id::text,
+        'eventKind', 'conference.booking.created'
+      ),
+      'unread'
+    ) ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.notification_deliveries (
+      id, notification_id, channel, provider_ref, state, attempted_at
+    ) VALUES (
+      v_delivery_id,
+      v_notification_id,
+      'email',
+      NULL,
+      v_delivery_state,
+      clock_timestamp()
+    ) ON CONFLICT (id) DO NOTHING;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+     AND OLD.state = 'booked'
+     AND NEW.state = 'cancelled' THEN
+    v_event_id := md5(
+      'ws07:conference:cancelled:' || NEW.id::text
+    )::uuid;
+    v_notification_id := md5(
+      'ws07:conference:notification:' || NEW.id::text
+    )::uuid;
+
+    UPDATE public.notification_deliveries
+    SET state = 'suppressed'
+    WHERE notification_id = v_notification_id
+      AND state = 'queued';
+    UPDATE public.notifications
+    SET state = 'archived'
+    WHERE id = v_notification_id;
+
+    SELECT er.id
+    INTO v_scope
+    FROM public.conference_slots sl
+    JOIN public.conference_series cs ON cs.id = sl.series_id
+    JOIN public.entity_refs er ON er.operation_id = cs.operation_id
+    WHERE sl.id = NEW.slot_id
+    ORDER BY er.id
+    LIMIT 1;
+
+    INSERT INTO public.domain_events (
+      id, scope_id, event_kind, aggregate_type, aggregate_id,
+      occurred_at, payload
+    ) VALUES (
+      v_event_id,
+      v_scope,
+      'conference.booking.cancelled',
+      'conference_booking',
+      NEW.id,
+      clock_timestamp(),
+      jsonb_build_object(
+        'bookingId', NEW.id::text,
+        'recipientId', NEW.booker_id::text,
+        'notificationId', v_notification_id::text
+      )
+    ) ON CONFLICT (id) DO NOTHING;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.notification_class(text,jsonb),
+  becomuna_auth.notification_email_wanted(uuid,text,jsonb),
+  becomuna_auth.begin_notification_delivery(uuid,uuid,text)
+FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.begin_notification_delivery(uuid,uuid,text)
+TO becomuna_communications_worker;
+
+-- forward/0123-learning-workspace-reads.sql
+-- Role-specific projections for the existing assignment/submission/gradebook
+-- lifecycle. No learner receives a class-wide submission or unreleased grade.
+CREATE FUNCTION becomuna_auth.my_class_submissions(
+  p_class uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL
+) RETURNS TABLE (
+  submission_id uuid, revision_id uuid, assignment_id uuid, state text,
+  revision integer, submitted_at timestamptz
+) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT s.id, sr.id, ar_rev.assignment_id, s.state, sr.revision, sr.submitted_at
+  FROM public.submissions s
+  JOIN public.assignment_recipients ar ON ar.id=s.recipient_id
+  JOIN public.class_enrollments ce ON ce.id=ar.class_enrollment_id
+  JOIN public.assignment_revisions ar_rev ON ar_rev.id=ar.assignment_revision_id
+  JOIN LATERAL (
+    SELECT r.* FROM public.submission_revisions r WHERE r.submission_id=s.id
+    ORDER BY r.revision DESC LIMIT 1
+  ) sr ON true
+  WHERE ce.class_id=p_class AND ce.person_id=becomuna_auth.actor()
+    AND (p_after IS NULL OR s.id>p_after)
+  ORDER BY s.id LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+CREATE FUNCTION becomuna_auth.staff_class_assignments(
+  p_class uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL
+) RETURNS TABLE (
+  assignment_id uuid, title text, state text, revision_id uuid,
+  revision integer, instructions text, due_at timestamptz
+) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT a.id,a.title,a.state,r.id,r.revision,r.instructions,r.due_at
+  FROM public.assignments a
+  JOIN LATERAL (
+    SELECT ar.* FROM public.assignment_revisions ar WHERE ar.assignment_id=a.id
+    ORDER BY ar.revision DESC LIMIT 1
+  ) r ON true
+  WHERE a.class_id=p_class AND (p_after IS NULL OR a.id>p_after)
+    AND EXISTS (
+      SELECT 1 FROM public.class_staff_assignments ca
+      WHERE ca.class_id=p_class AND ca.person_id=becomuna_auth.actor()
+        AND ca.role IN ('teacher','instructor','grader')
+        AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+    )
+  ORDER BY a.id LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+CREATE FUNCTION becomuna_auth.staff_class_gradebook(
+  p_class uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL
+) RETURNS TABLE (
+  evaluation_id uuid, item_id uuid, title text, max_points numeric,
+  learner_person_id uuid, given_name text, family_name text,
+  revision_id uuid, revision integer, points numeric, feedback text,
+  disposition text, state text, released_at timestamptz
+) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT e.id,i.id,i.title,i.max_points,ce.person_id,p.given_name,p.family_name,
+         v.id,v.revision,v.points,v.feedback,v.disposition,v.state,v.released_at
+  FROM public.evaluations e
+  JOIN public.gradebook_items i ON i.id=e.item_id
+  JOIN public.class_enrollments ce ON ce.id=e.class_enrollment_id
+  JOIN public.persons p ON p.id=ce.person_id
+  JOIN LATERAL (
+    SELECT r.* FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id
+    ORDER BY r.revision DESC LIMIT 1
+  ) v ON true
+  WHERE e.class_id=p_class AND (p_after IS NULL OR e.id>p_after)
+    AND EXISTS (
+      SELECT 1 FROM public.class_staff_assignments ca
+      WHERE ca.class_id=p_class AND ca.person_id=becomuna_auth.actor()
+        AND ca.role IN ('teacher','instructor','grader')
+        AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+    )
+    AND becomuna_auth.can_read_evaluation(ce.id,v.released_at)
+  ORDER BY e.id LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+-- Extend the existing teacher-only projection, preserving its class-staff
+-- and pagination gates. Only actual submitted revisions expose work/assets.
+CREATE FUNCTION becomuna_auth.staff_submission_review(
+  p_class uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL
+) RETURNS TABLE (
+  submission_id uuid, revision_id uuid, recipient_id uuid, assignment_id uuid,
+  evaluation_id uuid, learner_person_id uuid, given_name text, family_name text,
+  state text, revision integer, expected_head integer, points numeric,
+  feedback text, released_at timestamptz, response jsonb, assignment_title text,
+  submitted_at timestamptz, releasable_grade_revision_id uuid, attachments jsonb
+) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT s.submission_id,s.revision_id,s.recipient_id,s.assignment_id,
+         s.evaluation_id,s.learner_person_id,s.given_name,s.family_name,
+         s.state,s.revision,s.expected_head,s.points,s.feedback,s.released_at,
+         CASE WHEN sr.submitted_at IS NOT NULL AND s.state IN ('submitted','reviewed','returned')
+              THEN s.response END,
+         a.title,sr.submitted_at,
+         CASE WHEN head.state='finalized' AND head.released_at IS NULL
+                    AND head.submission_revision_id=s.revision_id THEN head.id END,
+         CASE WHEN sr.submitted_at IS NOT NULL AND s.state IN ('submitted','reviewed','returned')
+           THEN coalesce((
+             SELECT jsonb_agg(jsonb_build_object('assetId',sa.asset_id,'contentType',f.content_type)
+                              ORDER BY sa.id)
+             FROM public.submission_assets sa
+             JOIN public.file_upload_intents f ON f.activated_asset_id=sa.asset_id
+             JOIN public.assignment_recipients ar ON ar.id=s.recipient_id
+             JOIN public.class_enrollments ce ON ce.id=ar.class_enrollment_id
+             WHERE sa.revision_id=s.revision_id AND f.state='verified'
+               AND f.recipient_id=s.recipient_id AND f.actor_id=s.learner_person_id
+               AND f.operation_id=ce.operation_id
+           ),'[]'::jsonb) ELSE '[]'::jsonb END
+  FROM becomuna_auth.class_submissions(p_class,p_limit,p_after) s
+  JOIN public.assignments a ON a.id=s.assignment_id
+  JOIN public.submission_revisions sr ON sr.id=s.revision_id
+  LEFT JOIN LATERAL (
+    SELECT r.* FROM public.evaluation_revisions r WHERE r.evaluation_id=s.evaluation_id
+    ORDER BY r.revision DESC LIMIT 1
+  ) head ON true
+  ORDER BY s.submission_id
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.my_class_submissions(uuid,integer,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.staff_class_assignments(uuid,integer,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.staff_class_gradebook(uuid,integer,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.staff_submission_review(uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_class_submissions(uuid,integer,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.staff_class_assignments(uuid,integer,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.staff_class_gradebook(uuid,integer,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.staff_submission_review(uuid,integer,uuid) TO becomuna_app;
+
+-- forward/0125-calendar-sources-and-feeds.sql
 -- WS-CALENDAR: My Calendar shows everything a person is scheduled for, and a
 -- private, revocable subscription feed publishes it to external calendar apps.
 --

@@ -1,0 +1,106 @@
+import type { NotificationPreference } from '@becomuna/brentwood';
+import {
+  marketingEmailPurpose,
+  notificationChannelPolicy,
+  notificationPreferenceGroups,
+} from '@becomuna/sdk';
+
+/** Row wording for each preference group the SDK derives from the classes. */
+const groupText: Record<string, { label: string; description: string }> = {
+  security: {
+    label: 'Security and account',
+    description: 'Sign-in and account changes. Always sent by email.',
+  },
+  emergency: {
+    label: 'Emergencies',
+    description: 'Closures and safety alerts. Always sent by email.',
+  },
+  action_required: {
+    label: 'Needs your attention',
+    description:
+      'Absences, missing work, schedule changes and upcoming appointments or sessions. Email is on unless you turn it off.',
+  },
+  'activity:Learning': {
+    label: 'Learning updates',
+    description:
+      'Grades and feedback for you or a learner you support. Email is off until you turn it on.',
+  },
+  'activity:Communications': {
+    label: 'Messages',
+    description:
+      'New messages in your Class conversations. Email is off until you turn it on.',
+  },
+  transactional: {
+    label: 'Receipts, confirmations and records',
+    description:
+      'Enrollment changes, absence excuse decisions, report cards, credentials, bookings and purchases. Always sent by email.',
+  },
+};
+
+const inApp = {
+  id: 'in_app',
+  label: 'In the app',
+  description: 'Always on, so nothing that needs you is missed.',
+  mandatory: true,
+} as const;
+const email = { id: 'email', label: 'Email' } as const;
+const requiredEmail = {
+  id: 'email',
+  label: 'Email',
+  description: 'Always sent.',
+  mandatory: true,
+} as const;
+
+/** A saved email choice by purpose. */
+export type EmailChoices = ReadonlyMap<string, { id: string; on: boolean }>;
+
+/**
+ * Preference rows by message class (docs/engineering/NOTIFICATION-CHANNEL-STANDARD.md).
+ * In-app notifications are always on. Email for security, emergency and
+ * transactional classes is always sent; email for things that need attention
+ * is on unless its choice is turned off; activity email is per category and
+ * off until turned on. `purposeOf` maps each row with an email choice to its
+ * `communication_preferences` purpose.
+ */
+export function notificationPreferenceRows(emailChoices: EmailChoices): {
+  items: NotificationPreference[];
+  purposeOf: Map<string, string>;
+} {
+  const purposeOf = new Map<string, string>();
+  const items: NotificationPreference[] = notificationPreferenceGroups().map(
+    (group) => {
+      const text = groupText[group.id] ?? {
+        label: group.categories.join(', '),
+        description: '',
+      };
+      const rule = notificationChannelPolicy[group.messageClass].email;
+      const purpose = group.emailPurpose;
+      if (!purpose)
+        return {
+          id: group.id,
+          ...text,
+          channels: [inApp, requiredEmail],
+          enabled: [inApp.id, requiredEmail.id],
+        };
+      purposeOf.set(group.id, purpose);
+      const choice = emailChoices.get(purpose);
+      const on = choice ? choice.on : rule === 'default_on';
+      return {
+        id: group.id,
+        ...text,
+        channels: [inApp, email],
+        enabled: on ? [inApp.id, email.id] : [inApp.id],
+      };
+    },
+  );
+  purposeOf.set('marketing', marketingEmailPurpose);
+  items.push({
+    id: 'marketing',
+    label: 'News and offers',
+    description:
+      'Organization announcements and offers by email. An organization also needs your marketing consent before it can send them.',
+    channels: [email],
+    enabled: emailChoices.get(marketingEmailPurpose)?.on ? [email.id] : [],
+  });
+  return { items, purposeOf };
+}

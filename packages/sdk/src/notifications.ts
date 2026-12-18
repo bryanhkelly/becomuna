@@ -124,12 +124,100 @@ export type EnrollmentNotificationState = (typeof enrollmentStates)[number];
 
 export type NotificationPriority = 'routine' | 'action-required';
 
+/**
+ * Message classes from the notification channel standard
+ * (docs/engineering/NOTIFICATION-CHANNEL-STANDARD.md). Every notification type
+ * has exactly one; the class, not the producer, decides channels and defaults.
+ * Marketing is not a notification class: campaigns have their own consent.
+ */
+export const notificationClasses = [
+  'security',
+  'emergency',
+  'transactional',
+  'action_required',
+  'activity',
+] as const;
+export type NotificationClass = (typeof notificationClasses)[number];
+
+/**
+ * How a channel treats a class. `always`: sent and cannot be turned off.
+ * `default_on`: sent unless the person turns it off. `opt_in`: sent only when
+ * the person turns it on. `never`: the channel does not carry the class.
+ */
+export type ChannelRule = 'always' | 'default_on' | 'opt_in' | 'never';
+
+export interface ChannelPolicy {
+  inApp: 'always';
+  email: ChannelRule;
+  /** Mobile and web push. Not delivered yet; the policy is fixed ahead of it. */
+  push: ChannelRule;
+  /** Whether quiet hours delay push and email for the class. */
+  quietHours: 'respect' | 'override';
+  /** Whether an email still goes out once the person has read it in the app. */
+  afterReadInApp: 'send' | 'skip';
+  /** Minutes an email waits so that reading it in the app can skip it. */
+  emailGraceMinutes: number;
+}
+
+export const notificationChannelPolicy: Readonly<
+  Record<NotificationClass, ChannelPolicy>
+> = {
+  security: {
+    inApp: 'always',
+    email: 'always',
+    push: 'default_on',
+    quietHours: 'override',
+    afterReadInApp: 'send',
+    emailGraceMinutes: 0,
+  },
+  emergency: {
+    inApp: 'always',
+    email: 'always',
+    push: 'always',
+    quietHours: 'override',
+    afterReadInApp: 'send',
+    emailGraceMinutes: 0,
+  },
+  transactional: {
+    inApp: 'always',
+    email: 'always',
+    push: 'never',
+    quietHours: 'respect',
+    afterReadInApp: 'send',
+    emailGraceMinutes: 0,
+  },
+  action_required: {
+    inApp: 'always',
+    email: 'default_on',
+    push: 'default_on',
+    quietHours: 'respect',
+    afterReadInApp: 'skip',
+    emailGraceMinutes: 0,
+  },
+  activity: {
+    inApp: 'always',
+    email: 'opt_in',
+    push: 'default_on',
+    quietHours: 'respect',
+    afterReadInApp: 'skip',
+    emailGraceMinutes: 10,
+  },
+};
+
+/** Campaign email: explicit consent, never in the feed and never pushed. */
+export const marketingChannelPolicy = {
+  inApp: 'never',
+  email: 'opt_in',
+  push: 'never',
+} as const satisfies Record<'inApp' | 'email' | 'push', ChannelRule>;
+
 export interface NotificationTypeDefinition {
   kind: NotificationKind;
   /** The payload `source` or `event` value the producer writes. */
   producerKey: { field: 'source' | 'event'; value: string };
   category: NotificationCategory;
-  priority: NotificationPriority;
+  /** The type's usual class; {@link notificationClass} applies event overrides. */
+  messageClass: NotificationClass;
 }
 
 export const notificationTypes: Readonly<
@@ -139,79 +227,79 @@ export const notificationTypes: Readonly<
     kind: 'reminder',
     producerKey: { field: 'source', value: 'conference_booking' },
     category: 'Schedule',
-    priority: 'routine',
+    messageClass: 'transactional',
   },
   calendar_change: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'calendar.event.changed' },
     category: 'Schedule',
-    priority: 'action-required',
+    messageClass: 'action_required',
   },
   calendar_reminder: {
     kind: 'reminder',
     producerKey: { field: 'source', value: 'calendar_reminder' },
     category: 'Schedule',
-    priority: 'routine',
+    messageClass: 'action_required',
   },
   attendance_excuse_reviewed: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'attendance.excuse.reviewed' },
     category: 'Learning',
-    priority: 'routine',
+    messageClass: 'transactional',
   },
   attendance_notice_acknowledged: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'attendance.notice.acknowledged' },
     category: 'Learning',
-    priority: 'routine',
+    messageClass: 'transactional',
   },
   attendance_absence_recorded: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'attendance.absence.recorded' },
     category: 'Learning',
-    priority: 'action-required',
+    messageClass: 'action_required',
   },
   enrollment_changed: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'enrollment.changed' },
     category: 'Learning',
-    priority: 'routine',
+    messageClass: 'transactional',
   },
   private_class_message: {
     kind: 'message',
     producerKey: { field: 'source', value: 'private_class_message' },
     category: 'Communications',
-    priority: 'routine',
+    messageClass: 'activity',
   },
   report_card: {
     kind: 'academic',
     producerKey: { field: 'source', value: 'report_card' },
     category: 'Learning',
-    priority: 'routine',
+    messageClass: 'transactional',
   },
   learning_credential: {
     kind: 'academic',
     producerKey: { field: 'source', value: 'learning_credential' },
     category: 'Learning',
-    priority: 'routine',
+    messageClass: 'transactional',
   },
   grade: {
     kind: 'academic',
     producerKey: { field: 'source', value: 'grade' },
     category: 'Learning',
-    priority: 'routine',
+    messageClass: 'activity',
   },
   purchase_fulfilled: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'purchase.fulfilled' },
     category: 'Commercial',
-    priority: 'routine',
+    messageClass: 'transactional',
   },
   purchase_refunded: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'purchase.refunded' },
     category: 'Commercial',
-    priority: 'routine',
+    messageClass: 'transactional',
   },
 };
 
@@ -227,18 +315,86 @@ export const notificationEmailPurposes = {
   Commercial: 'purchases',
 } as const satisfies Partial<Record<NotificationCategory, string>>;
 
-/**
- * Email purposes that are on until the person turns them off. Schedule
- * notices (bookings, changes, cancellations, invitations, reminders) are
- * transactional, so they follow the common practice of opt-out email. Other
- * categories, and marketing, stay off until turned on.
- */
-export const defaultOnEmailPurposes: ReadonlySet<string> = new Set([
-  notificationEmailPurposes.Schedule,
-]);
-
 /** Purpose of the separate marketing email choice used by campaigns. */
 export const marketingEmailPurpose = 'marketing';
+
+/**
+ * Purpose of the one email choice for action-required notifications. It is on
+ * unless the person turns it off; activity email stays per category and off
+ * until turned on.
+ */
+export const alertEmailPurpose = 'alerts';
+
+export interface NotificationPreferenceGroup {
+  id: string;
+  messageClass: NotificationClass;
+  /** The email choice purpose, absent when email cannot be turned off. */
+  emailPurpose?: string;
+  /** Categories whose types this group covers. */
+  categories: NotificationCategory[];
+}
+
+/**
+ * The rows of the preference screen, in order: one row per class that has
+ * produced types, except activity, which has one row per category so a person
+ * can take grade email without message email.
+ */
+export function notificationPreferenceGroups(): NotificationPreferenceGroup[] {
+  const subjects = Object.entries(notificationTypes) as [
+    NotificationType,
+    NotificationTypeDefinition,
+  ][];
+  // Missing work is the one event-level override; it adds Learning to alerts.
+  const classOf = (
+    type: NotificationType,
+    definition: NotificationTypeDefinition,
+  ) =>
+    type === 'grade'
+      ? (['activity', 'action_required'] as const)
+      : [definition.messageClass];
+  const categoriesFor = (messageClass: NotificationClass) =>
+    notificationCategories.filter((category) =>
+      subjects.some(
+        ([type, definition]) =>
+          definition.category === category &&
+          classOf(type, definition).includes(messageClass as never),
+      ),
+    );
+  const groups: NotificationPreferenceGroup[] = [];
+  for (const messageClass of ['security', 'emergency'] as const) {
+    const categories = categoriesFor(messageClass);
+    if (categories.length)
+      groups.push({ id: messageClass, messageClass, categories });
+  }
+  const alerts = categoriesFor('action_required');
+  if (alerts.length)
+    groups.push({
+      id: 'action_required',
+      messageClass: 'action_required',
+      emailPurpose: alertEmailPurpose,
+      categories: alerts,
+    });
+  for (const category of categoriesFor('activity')) {
+    const emailPurpose = (
+      notificationEmailPurposes as Partial<Record<NotificationCategory, string>>
+    )[category];
+    if (emailPurpose)
+      groups.push({
+        id: `activity:${category}`,
+        messageClass: 'activity',
+        emailPurpose,
+        categories: [category],
+      });
+  }
+  const records = categoriesFor('transactional');
+  if (records.length)
+    groups.push({
+      id: 'transactional',
+      messageClass: 'transactional',
+      categories: records,
+    });
+  return groups;
+}
 
 /** Categories that at least one registered notification type belongs to. */
 export function producedNotificationCategories(): NotificationCategory[] {
@@ -476,15 +632,26 @@ export function notificationTitle(subject: NotificationSubject): string {
 }
 
 /**
- * Priority for a classified notification. Missing work asks for action even
- * though other grade events are routine.
+ * Class of a classified notification. Missing work asks for action even
+ * though other grade events are activity. The database function
+ * `becomuna_auth.notification_class` must agree; the SDK test checks it.
  */
+export function notificationClass(
+  subject: NotificationSubject,
+): NotificationClass {
+  return subject.type === 'grade' && subject.event === 'missing'
+    ? 'action_required'
+    : notificationTypes[subject.type].messageClass;
+}
+
+/** Feed priority: everything that is not routine activity or a record. */
 export function notificationPriority(
   subject: NotificationSubject,
 ): NotificationPriority {
-  return subject.type === 'grade' && subject.event === 'missing'
-    ? 'action-required'
-    : notificationTypes[subject.type].priority;
+  const messageClass = notificationClass(subject);
+  return messageClass === 'transactional' || messageClass === 'activity'
+    ? 'routine'
+    : 'action-required';
 }
 
 /** Category for a classified notification, or a neutral fallback. */

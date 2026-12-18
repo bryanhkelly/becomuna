@@ -80,9 +80,54 @@ export interface CheckoutPolicies {
   supportUrl: string | null;
 }
 
+/** Connected seller account status, read back from the provider. */
+export interface PayoutAccountStatus {
+  reference: string;
+  payoutsEnabled: boolean;
+  detailsSubmitted: boolean;
+}
+
+export interface SellerTransferRequest {
+  /** Becomuna payment whose net share is transferred; one transfer each. */
+  paymentId: string;
+  paymentReference: string;
+  destination: string;
+  amountMinor: number;
+  currency: string;
+}
+
+export interface TransferReversalRequest {
+  refundId: string;
+  transferReference: string;
+  amountMinor: number;
+}
+
+/** Merchant-of-record seller payouts through connected provider accounts
+ * ("separate charges and transfers"). Present only when configured. */
+export interface SellerPayoutProvider {
+  /** Provider account scope label, the same as the payment worker's. */
+  readonly account: string;
+  /** Platform fee in basis points, copied onto each new payout account. */
+  readonly feeBasisPoints: number;
+  createAccount(organizationId: string): Promise<{ reference: string }>;
+  /** Single-use provider onboarding page for the seller's finance staff. */
+  createOnboardingLink(
+    reference: string,
+    organizationId: string,
+  ): Promise<{ url: string }>;
+  readAccount(reference: string): Promise<PayoutAccountStatus>;
+  createTransfer(
+    input: Readonly<SellerTransferRequest>,
+  ): Promise<{ reference: string }>;
+  createTransferReversal(
+    input: Readonly<TransferReversalRequest>,
+  ): Promise<{ reference: string }>;
+}
+
 export interface PaymentProvider {
   readonly name: string;
   readonly policies?: CheckoutPolicies;
+  readonly payouts?: SellerPayoutProvider;
   createCheckout(input: Readonly<CheckoutRequest>): Promise<CheckoutReceipt>;
   readPayment(
     reference: string,

@@ -18,6 +18,10 @@ import {
   recoverPaidFulfillment,
   type ProviderPaymentRepository,
 } from '../../src/modules/commerce/payment-worker.js';
+import {
+  createSellerPayoutRepository,
+  runSellerPayouts,
+} from '../../src/modules/commerce/seller-payouts.js';
 import { createStripeProvider } from '../../src/modules/commerce/stripe.js';
 
 const DATABASE = 'becomuna_test_ws08_checkout';
@@ -141,8 +145,70 @@ function stripeDouble() {
   >();
   const checkouts: URLSearchParams[] = [];
   const disputes = new Map<string, Record<string, unknown>>();
+  // Stripe Connect: one connected seller account, transfers and reversals.
+  const connect = {
+    accounts: [] as URLSearchParams[],
+    account: { payouts_enabled: false, details_submitted: false },
+    transfers: [] as URLSearchParams[],
+    reversals: [] as { transfer: string; body: URLSearchParams }[],
+  };
   const request: typeof fetch = (input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
+    const body = init?.body as URLSearchParams | undefined;
+    if (url === 'https://api.stripe.com/v1/accounts' && body) {
+      connect.accounts.push(body);
+      return Promise.resolve(
+        Response.json({
+          id: 'acct_testseller',
+          metadata: {
+            becomuna_organization_id: body.get(
+              'metadata[becomuna_organization_id]',
+            ),
+          },
+        }),
+      );
+    }
+    if (url === 'https://api.stripe.com/v1/accounts/acct_testseller') {
+      return Promise.resolve(
+        Response.json({
+          id: 'acct_testseller',
+          ...connect.account,
+          capabilities: {
+            transfers: connect.account.payouts_enabled ? 'active' : 'inactive',
+          },
+        }),
+      );
+    }
+    if (url === 'https://api.stripe.com/v1/account_links' && body) {
+      return Promise.resolve(
+        Response.json({
+          url: 'https://connect.stripe.com/setup/e/' + body.get('account'),
+        }),
+      );
+    }
+    if (url === 'https://api.stripe.com/v1/transfers' && body) {
+      connect.transfers.push(body);
+      return Promise.resolve(
+        Response.json({
+          id: 'tr_test_' + connect.transfers.length,
+          amount: Number(body.get('amount')),
+          currency: body.get('currency'),
+          destination: body.get('destination'),
+          livemode: false,
+        }),
+      );
+    }
+    const reversalOf = /\/transfers\/(tr_[A-Za-z0-9_]+)\/reversals$/.exec(url);
+    if (reversalOf?.[1] && body) {
+      connect.reversals.push({ transfer: reversalOf[1], body });
+      return Promise.resolve(
+        Response.json({
+          id: 'trr_test_' + connect.reversals.length,
+          amount: Number(body.get('amount')),
+          transfer: reversalOf[1],
+        }),
+      );
+    }
     const disputeReference = url.split('/disputes/')[1];
     if (disputeReference) {
       const dispute = disputes.get(disputeReference);
@@ -195,11 +261,12 @@ function stripeDouble() {
         livemode: false,
         currency: 'usd',
         status: intent.status,
+        latest_charge: 'ch_' + reference.slice(3),
         metadata: { becomuna_order_id: intent.orderId },
       }),
     );
   };
-  return { intents, checkouts, disputes, request };
+  return { intents, checkouts, disputes, connect, request };
 }
 
 function signedEvent(
@@ -250,6 +317,7 @@ void test(
     const subjects = new Map([
       ['identity-token-learner-a', 'learner-a'],
       ['identity-token-guardian-a', 'guardian-a'],
+      ['identity-token-finance-a', 'finance-a'],
     ]);
     const verifier: IdentityVerifier = {
       verify(token) {
@@ -283,6 +351,10 @@ void test(
         apiKey: 'sk_test_synthetic',
         successUrl: 'https://learn.example.test/purchases/complete',
         cancelUrl: 'https://learn.example.test/purchases/cancelled',
+        connect: {
+          returnUrl: 'https://learn.example.test/finance/payouts',
+          feeBasisPoints: 1000,
+        },
       },
       stripe.request,
     );
@@ -815,6 +887,157 @@ void test(
           `SET ROLE becomuna_app; SELECT becomuna_auth.deployment_open_seat('${IDS.harborDeployment}')`,
         ),
         /permission denied/,
+      );
+
+      // Seller payouts. Only finance opens the seller's connected account,
+      // once; the worker transfers the net of the settled, fulfilled and
+      // undisputed sale after the hold and reverses the seller share of a
+      // later refund.
+      const sellerOrg = psql(
+        DATABASE,
+        `SELECT seller_organization_id FROM purchase_orders WHERE id='${recoveryOrder}'`,
+      ).trim();
+      const payoutPath = { params: { path: { organizationId: sellerOrg } } };
+      const learnerPayouts = await client.GET(
+        '/api/v1/organizations/{organizationId}/payout-account',
+        payoutPath,
+      );
+      assert.deepEqual(learnerPayouts.data, { available: true, account: null });
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/organizations/{organizationId}/payout-account/onboarding',
+            payoutPath,
+          )
+        ).response.status,
+        404,
+      );
+      assert.equal(stripe.connect.accounts.length, 0);
+      await signIn('identity-token-finance-a');
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const onboarding = await client.POST(
+          '/api/v1/organizations/{organizationId}/payout-account/onboarding',
+          payoutPath,
+        );
+        assert.equal(onboarding.response.status, 200);
+        assert.equal(
+          onboarding.data?.onboardingUrl,
+          'https://connect.stripe.com/setup/e/acct_testseller',
+        );
+      }
+      assert.equal(stripe.connect.accounts.length, 1);
+      const payoutAccount = await client.GET(
+        '/api/v1/organizations/{organizationId}/payout-account',
+        payoutPath,
+      );
+      assert.equal(payoutAccount.data?.account?.state, 'onboarding');
+      assert.equal(payoutAccount.data?.account?.feeBasisPoints, 1000);
+      const payoutProvider = provider.payouts;
+      assert.ok(payoutProvider);
+      const payoutRepository = createSellerPayoutRepository(workerDatabase, {
+        provider: 'stripe',
+        account: 'platform:test',
+      });
+      // Onboarding incomplete: nothing is transferred.
+      const notReady = await runSellerPayouts(
+        payoutRepository,
+        payoutProvider,
+        { holdHours: 0 },
+      );
+      assert.equal(notReady.transfers.sent.length, 0);
+      stripe.connect.account = {
+        payouts_enabled: true,
+        details_submitted: true,
+      };
+      // Within the hold: the account becomes active, still no transfer.
+      const held = await runSellerPayouts(payoutRepository, payoutProvider, {
+        holdHours: 24,
+      });
+      assert.equal(held.accounts.refreshed, 1);
+      assert.equal(held.transfers.sent.length, 0);
+      const recoveryPayment = psql(
+        DATABASE,
+        `SELECT id FROM payments WHERE external_id='pi_test_checkout_c'`,
+      ).trim();
+      const paid = await runSellerPayouts(payoutRepository, payoutProvider, {
+        holdHours: 0,
+      });
+      assert.equal(paid.alert, false);
+      assert.ok(paid.transfers.sent.includes(recoveryPayment));
+      // Disputed payments wait for finance.
+      for (const disputed of ['pi_test_checkout_a', 'pi_test_checkout_d']) {
+        assert.equal(
+          count(
+            `SELECT count(*) FROM seller_transfers t JOIN payments p ON p.id=t.payment_id
+             WHERE p.external_id='${disputed}'`,
+          ),
+          0,
+        );
+      }
+      const sentTransfer = stripe.connect.transfers.find(
+        (form) => form.get('transfer_group') === 'pi_test_checkout_c',
+      );
+      assert.equal(sentTransfer?.get('amount'), '10800');
+      assert.equal(sentTransfer?.get('destination'), 'acct_testseller');
+      assert.equal(
+        sentTransfer?.get('source_transaction'),
+        'ch_test_checkout_c',
+      );
+      const repeated = await runSellerPayouts(
+        payoutRepository,
+        payoutProvider,
+        {
+          holdHours: 0,
+        },
+      );
+      assert.deepEqual(repeated.transfers, { sent: [], failed: [] });
+      psql(
+        DATABASE,
+        `INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
+         VALUES (gen_random_uuid(),'${recoveryPayment}','re_test_partial',60,'settled',now())`,
+      );
+      const reversed = await runSellerPayouts(
+        payoutRepository,
+        payoutProvider,
+        { holdHours: 0 },
+      );
+      assert.equal(reversed.reversals.sent.length, 1);
+      assert.equal(stripe.connect.reversals[0]?.body.get('amount'), '5400');
+      const statement = await client.GET(
+        '/api/v1/organizations/{organizationId}/seller-transfers',
+        payoutPath,
+      );
+      const line = statement.data?.items.find(
+        (item) => item.paymentReference === 'pi_test_checkout_c',
+      );
+      assert.equal(line?.orderId, recoveryOrder);
+      assert.equal(Number(line?.gross), 120);
+      assert.equal(Number(line?.fee), 12);
+      assert.equal(Number(line?.net), 108);
+      assert.equal(Number(line?.reversed), 54);
+      assert.match(
+        restricted(
+          runtimeUrl,
+          `SET ROLE becomuna_app; SELECT * FROM becomuna_auth.pending_seller_transfers('stripe','platform:test',0,5)`,
+        ),
+        /permission denied/,
+      );
+      assert.match(
+        restricted(
+          workerUrl,
+          `SET ROLE becomuna_payment_worker; SELECT count(*) FROM seller_transfers`,
+        ),
+        /permission denied/,
+      );
+      await signIn('identity-token-learner-a');
+      assert.deepEqual(
+        (
+          await client.GET(
+            '/api/v1/organizations/{organizationId}/seller-transfers',
+            payoutPath,
+          )
+        ).data?.items,
+        [],
       );
 
       // Restricted roles: the application cannot record payments, and the

@@ -435,12 +435,14 @@ try {
       .waitFor();
     const learningEmail = () =>
       page
-        .getByRole('group', { name: 'Learning', exact: true })
+        .getByRole('group', { name: 'Learning updates', exact: true })
         .getByRole('checkbox', { name: /^Email/ });
-    await page
-      .getByRole('group', { name: 'Learning', exact: true })
-      .getByRole('checkbox', { name: /^In the app \(required\)/ })
-      .waitFor();
+    const learningInApp = page
+      .getByRole('group', { name: 'Learning updates', exact: true })
+      .getByRole('checkbox', { name: /^In the app \(required\)/ });
+    await learningInApp.waitFor();
+    assert.ok(await learningInApp.isChecked());
+    assert.ok(await learningInApp.isDisabled());
     // The controlled preference remains unchanged until the mutation and
     // canonical readback complete. A Playwright check() requires a synchronous
     // state change; click and await the real command instead.
@@ -454,21 +456,34 @@ try {
     ]);
     assert.equal(preferenceSaved.status(), 200);
     await page
-      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('group', { name: 'Learning updates', exact: true })
       .getByRole('checkbox', { name: /^Email/, checked: true })
       .waitFor();
-    await page.reload();
+    const [choicesReadback] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === '/api/v1/me/channel-choices',
+      ),
+      page.reload(),
+    ]);
     await assertWorkspace(page);
     await page
       .getByRole('heading', { name: 'Notifications', exact: true })
       .waitFor();
+    assert.equal(choicesReadback.status(), 200);
+    const choices = await choicesReadback.json();
+    assert.ok(
+      choices.items.some(
+        (choice) =>
+          choice.purpose === 'learning' &&
+          choice.channel === 'email' &&
+          choice.state === 'opted_in',
+      ),
+      'The persisted learning email choice survives reload',
+    );
     await page
-      .getByRole('row')
-      .filter({ hasText: 'learning' })
-      .filter({ hasText: 'opted_in' })
-      .waitFor();
-    await page
-      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('group', { name: 'Learning updates', exact: true })
       .getByRole('checkbox', { name: /^Email/, checked: true })
       .waitFor();
     await page
@@ -656,8 +671,55 @@ try {
           },
         },
       );
+      const learnerCalendarRead =
+        persona.key === 'learner-harbor'
+          ? page.waitForResponse(
+              (response) =>
+                new URL(response.url()).pathname === '/api/v1/me/calendar' &&
+                response.request().method() === 'GET',
+            )
+          : null;
       await page.reload();
       await assertWorkspace(page);
+      if (persona.key === 'teacher') {
+        await page
+          .getByRole('heading', {
+            name: "Today's facilitated sessions",
+            exact: true,
+          })
+          .waitFor();
+        await page
+          .getByRole('heading', {
+            name: "Today's room supervision",
+            exact: true,
+          })
+          .waitFor();
+        await page
+          .getByRole('link', {
+            name: 'View all sessions and room duties',
+            exact: true,
+          })
+          .waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: '/',
+          check: 'teaching-day',
+        });
+      }
+      if (learnerCalendarRead) {
+        assert.equal((await learnerCalendarRead).status(), 200);
+        await page
+          .getByRole('heading', {
+            name: "Today's learning schedule",
+            exact: true,
+          })
+          .waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: '/',
+          check: 'learner-day',
+        });
+      }
       for (const width of [390, 1440]) {
         await inspect(page, persona.key + ' home', width);
         await page.screenshot({
@@ -1175,10 +1237,46 @@ try {
             assert.equal((await acceptance).status(), 200);
             await recipient.waitForURL(webUrl + '/');
             assert.deepEqual(await readPending(), []);
-            await recipient.goto(destination);
-            await recipient
-              .getByText('No pending role invitations.', { exact: true })
-              .waitFor();
+            // Wait for the restored authenticated shell after acceptance before
+            // leaving it. Role acceptance can re-resolve the operation and
+            // briefly unmount the shell; navigate through the user's actual
+            // account action, then prove the empty read survives a full reload.
+            await assertWorkspace(recipient);
+            const noPending = recipient.getByText(
+              'No pending role invitations.',
+              { exact: true },
+            );
+            try {
+              await recipient
+                .getByRole('button', {
+                  name: 'Accept role invitation',
+                  exact: true,
+                })
+                .click();
+              await recipient.waitForURL(destination);
+              await noPending.waitFor();
+              await recipient.reload();
+              await assertWorkspace(recipient);
+              await noPending.waitFor();
+              assert.deepEqual(await readPending(), []);
+            } catch (error) {
+              // The runner uses disposable synthetic data; retain the relevant
+              // screen when this post-acceptance regression fails.
+              await recipient
+                .screenshot({
+                  path: evidence + '/invited-registrar-post-acceptance.png',
+                  fullPage: true,
+                })
+                .catch(() => undefined);
+              globalThis.console.error('Post-acceptance view:', {
+                pathname: new URL(recipient.url()).pathname,
+                main: await recipient
+                  .locator('#main-content')
+                  .innerText({ timeout: 2000 })
+                  .catch(() => 'Unavailable'),
+              });
+              throw error;
+            }
             await managerPage.reload();
             await staffRow.getByText('accepted', { exact: true }).waitFor();
             coverage.push({

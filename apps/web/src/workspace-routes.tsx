@@ -7,6 +7,7 @@ import {
   Route,
   Routes,
   useNavigate,
+  useSearchParams,
   useParams,
 } from 'react-router-dom';
 import {
@@ -247,6 +248,18 @@ function DashboardRoute() {
     'instructional',
   );
   return instructional ? <TeachingDashboardPage /> : <DashboardPage />;
+}
+
+/** Payout onboarding returns here from the payment provider with the
+ * organization in the query; continue on that organization's Online sales. */
+function PayoutReturn() {
+  const [params] = useSearchParams();
+  const id = decodeUuidPathParam(params.get('organization') ?? '');
+  return id ? (
+    <Navigate to={`/organizations/${id}/online-sales`} replace />
+  ) : (
+    <NotFoundPage />
+  );
 }
 
 /** Retained CAN OS compact Class links use the canonical Class workspace. */
@@ -560,6 +573,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/organizations/:organizationId/online-sales',
     element: <OrganizationOnlineSalesPage />,
   },
+  { path: '/finance/payout-return', element: <PayoutReturn /> },
   {
     path: '/organizations/:organizationId/billing/:invoiceId',
     element: <OrganizationInvoicePage />,

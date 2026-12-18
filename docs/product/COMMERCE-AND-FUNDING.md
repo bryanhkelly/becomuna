@@ -26,7 +26,7 @@ Order, allocate/reconcile payment, fulfill entitlement, refund or correct; publi
 
 Buyer/beneficiary identity and seller-scoped finance/funding grants; conceal unauthorized resources.
 
-Becomuna is the merchant of record: one platform provider account receives buyer payments, and seller organizations keep their own invoice, allocation and fulfillment records. A restricted payment worker records a verified provider payment, applies it to the issued invoice and fulfills separately; failed fulfillment is recovered later.
+Becomuna is the merchant of record: one platform provider account receives buyer payments, and seller organizations keep their own invoice, allocation and fulfillment records. A restricted payment worker records a verified provider payment, applies it to the issued invoice and fulfills separately; failed fulfillment is recovered later. Each seller organization is paid through its own connected provider account: after a holding period, the worker transfers the seller's share of each settled, fulfilled and undisputed sale, less the platform fee, and takes back the seller's share of later refunds. Seller finance opens the account, completes the provider's onboarding and reads its payout statement.
 
 Provider readback must match the authorized order, expected payment amount in minor units and currency. A refund retry reads the existing refund by reference and verifies payment, refund ID, currency and amount. Signed signals bind the configured organization, account and environment to an event ID. Compare normalized signal hashes on replay. Persist deduplication and the business effect atomically before acknowledging processing. The adapter alone provides no persistence or settlement.
 

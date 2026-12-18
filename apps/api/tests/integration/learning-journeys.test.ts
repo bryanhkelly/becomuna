@@ -393,6 +393,22 @@ void test(
         },
       });
       assert.equal(edited.response.status, 200);
+      const drafts = await client.GET(
+        '/api/v1/classes/{classId}/staff-assignments',
+        { params: { path: { classId: IDS.classId } } },
+      );
+      assert.equal(drafts.response.status, 200);
+      const reopened = drafts.data?.items.find(
+        (item) => item.assignmentId === assignmentId,
+      );
+      assert.ok(reopened);
+      assert.equal(reopened.state, 'draft');
+      assert.equal(reopened.title, 'Write a concise paragraph');
+      assert.equal(reopened.revisionId, revisionId);
+      assert.equal(
+        reopened.instructions,
+        'Use one claim and one supporting detail.',
+      );
       // PLAT-03 authenticated SDK attachment journey with persisted readback.
       const teacherUploadId = await uploadFile('ws04-teacher-upload', {
         assignmentRevisionId: revisionId,
@@ -576,6 +592,10 @@ void test(
         (row) => text(row, 'id') === submissionId,
       );
       assert.ok(visible);
+      assert.equal(visible.responseText, 'A revised paragraph.');
+      assert.deepEqual(visible.attachments, [
+        { assetId: learnerUploadId, contentType: 'application/pdf' },
+      ]);
       const teacherQueue = await loadTeacherReviewQueue(sdkOptions, {
         organizationId: IDS.harbor,
         classId: IDS.classId,

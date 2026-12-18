@@ -877,6 +877,89 @@ export function purchaseOrderHasOpenSeat(sql: Sql, orderId: string) {
   );
 }
 
+export function canManagePayouts(sql: Sql, organizationId: string) {
+  return sql.query<{ allowed: boolean }>(
+    'SELECT becomuna_auth.can_manage_payouts($1) AS allowed',
+    [organizationId],
+  );
+}
+
+export interface PayoutAccountRow extends QueryResultRow {
+  account_id: string;
+  external_id: string;
+  state: string;
+  payouts_enabled: boolean;
+  fee_basis_points: number;
+  updated_at: Date;
+}
+
+export function organizationPayoutAccount(
+  sql: Sql,
+  organizationId: string,
+  scope: { provider: string; account: string },
+) {
+  return sql.query<PayoutAccountRow>(
+    `SELECT account_id, external_id, state, payouts_enabled, fee_basis_points, updated_at
+     FROM becomuna_auth.organization_payout_account($1,$2,$3)`,
+    [organizationId, scope.provider, scope.account],
+  );
+}
+
+export function recordSellerPayoutAccount(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    provider: string;
+    account: string;
+    reference: string;
+    feeBasisPoints: number;
+    accountId: string;
+  },
+) {
+  return sql.query<{ account_id: string; external_id: string; state: string }>(
+    `SELECT account_id, external_id, state
+     FROM becomuna_auth.record_seller_payout_account($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.provider,
+      input.account,
+      input.reference,
+      input.feeBasisPoints,
+      input.accountId,
+    ],
+  );
+}
+
+export interface SellerTransferRow extends QueryResultRow {
+  transfer_id: string;
+  order_id: string;
+  payment_reference: string;
+  transfer_reference: string;
+  gross: string;
+  fee: string;
+  net: string;
+  reversed: string;
+  currency: string;
+  created_at: Date;
+}
+
+export function organizationSellerTransfers(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+) {
+  return sql.query<SellerTransferRow>(
+    `SELECT transfer_id, order_id, payment_reference, transfer_reference,
+            gross::text, fee::text, net::text, reversed::text, currency, created_at
+     FROM becomuna_auth.organization_seller_transfers($1,$2)`,
+    [organizationId, limit],
+  );
+}
+
 export interface RefundRequestRow extends QueryResultRow {
   refund_id: string;
   payment_reference: string;

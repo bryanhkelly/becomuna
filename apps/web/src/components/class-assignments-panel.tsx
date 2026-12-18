@@ -12,6 +12,8 @@ import {
   Field,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
+import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -151,6 +153,8 @@ function AssignmentSubmission({
   const { client, context, headers } = useScopedSdk();
   const [response, setResponse] = useState('');
   const [file, setFile] = useState<File>();
+  const [owner] = useState(() => Symbol('assignment-response'));
+  useUnsavedChangesRegistration(owner, Boolean(response.trim() || file));
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
@@ -173,7 +177,7 @@ function AssignmentSubmission({
             ),
           ]
         : [];
-      const result = unwrap(
+      unwrap(
         await client.POST('/api/v1/assignments/{assignmentId}/submissions', {
           headers,
           params: { path: { assignmentId: assignment.assignmentId } },
@@ -186,7 +190,7 @@ function AssignmentSubmission({
       );
       setResponse('');
       setFile(undefined);
-      setNotice(`Submission ${result.submissionId} is ${result.state}.`);
+      setNotice('Assignment submitted.');
       await refresh();
     } catch (cause) {
       setError(
@@ -216,16 +220,18 @@ function AssignmentSubmission({
         <div className="page-stack">
           {own.map((item) => (
             <p key={item.id}>
-              Submission <code>{item.id}</code>:{' '}
+              Submission {item.revision}:{' '}
               <StatusBadge>{item.state}</StatusBadge>
-              {item.releasedAt ? `, released ${dateTime(item.releasedAt)}` : ''}
+              {item.submittedAt
+                ? `, submitted ${dateTime(item.submittedAt)}`
+                : ''}
             </p>
           ))}
         </div>
       ) : (
         <p>
           {submissionsComplete
-            ? 'No owned submission is currently returned.'
+            ? 'You have not submitted this assignment yet.'
             : 'Submission history is incomplete. Additional submissions may exist.'}
         </p>
       )}
@@ -269,8 +275,14 @@ function AssignmentSubmission({
   );
 }
 
-export function AssignmentsPanel({ classId }: { classId: string }) {
-  const { client, session, headers, scopeKey } = useScopedSdk();
+export function AssignmentsPanel({
+  classId,
+  requestedAssignmentId,
+}: {
+  classId: string;
+  requestedAssignmentId?: string | null;
+}) {
+  const { client, headers, scopeKey } = useScopedSdk();
   const data = useSdkQuery(
     `${scopeKey}:assignments:${classId}`,
     async (signal) => {
@@ -292,7 +304,7 @@ export function AssignmentsPanel({ classId }: { classId: string }) {
         iterateCollection<Submission>(
           async (cursor) =>
             unwrap(
-              await client.GET('/api/v1/classes/{classId}/submissions', {
+              await client.GET('/api/v1/classes/{classId}/my-submissions', {
                 headers,
                 signal,
                 params: {
@@ -308,16 +320,17 @@ export function AssignmentsPanel({ classId }: { classId: string }) {
         assignments: assignments.items,
         complete: assignments.complete,
         submissionsComplete: submissions.complete,
-        submissions: submissions.items.filter(
-          (item) =>
-            item.learnerPersonId === session?.context.representedPersonId,
-        ),
+        submissions: submissions.items,
       };
     },
   );
+  const visible = data.data?.assignments.filter(
+    (item) =>
+      !requestedAssignmentId || item.assignmentId === requestedAssignmentId,
+  );
   return (
     <CollectionState
-      query={data}
+      query={{ ...data, loading: data.loading && !data.data }}
       itemCount={data.data?.assignments.length ?? 0}
       loadingLabel="Loading assignments and your submissions."
       emptyLabel="No assignments published"
@@ -330,7 +343,20 @@ export function AssignmentsPanel({ classId }: { classId: string }) {
         </Notice>
       ) : null}
       <div className="page-stack">
-        {data.data?.assignments.map((assignment) => (
+        {requestedAssignmentId ? (
+          <Button asChild variant="secondary">
+            <Link to={`/learning/classes/${classId}?view=assignments`}>
+              All assignments
+            </Link>
+          </Button>
+        ) : null}
+        {requestedAssignmentId && visible?.length === 0 ? (
+          <Notice tone="attention">
+            This assignment was not found in the authorized results. Open all
+            assignments to review available work.
+          </Notice>
+        ) : null}
+        {visible?.map((assignment) => (
           <AssignmentSubmission
             key={assignment.assignmentId}
             classId={classId}

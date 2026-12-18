@@ -39950,10 +39950,274 @@
       "history": "Current provider state; each applied event is recorded in payment_provider_events",
       "security": "Worker writes; seller finance reads through a governed function"
     },
+    "seller_payout_accounts": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Seller organization's connected provider account for merchant-of-record payouts",
+      "introduced_by_forward": "0121-commerce-seller-payouts.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_account",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "onboarding",
+            "restricted",
+            "active"
+          ]
+        },
+        {
+          "name": "payouts_enabled",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "fee_basis_points",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "organization_id",
+          "provider",
+          "provider_account"
+        ],
+        [
+          "provider",
+          "provider_account",
+          "external_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "seller_payout_accounts_state_check",
+          "kind": "check",
+          "expression": "state IN ('onboarding', 'restricted', 'active')"
+        },
+        {
+          "name": "seller_payout_accounts_fee_basis_points_check",
+          "kind": "check",
+          "expression": "fee_basis_points BETWEEN 0 AND 10000"
+        },
+        {
+          "name": "seller_payout_accounts_active_check",
+          "kind": "check",
+          "expression": "(state = 'active') = payouts_enabled"
+        }
+      ],
+      "constraints": [
+        "Opened by seller finance; the fee rate is server configuration; status comes only from a provider readback by the payment worker."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "See business transactions and verification plan",
+      "history": "Current provider status",
+      "security": "Seller finance records and reads through governed functions; worker refreshes status"
+    },
+    "seller_transfers": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Provider transfer of a seller's net share of one settled online sale",
+      "introduced_by_forward": "0121-commerce-seller-payouts.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "payments.id"
+        },
+        {
+          "name": "payout_account_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "seller_payout_accounts.id"
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "gross",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "fee",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "net",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "reversed",
+          "type": "numeric(18,6)",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "payment_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "seller_transfers_amounts_check",
+          "kind": "check",
+          "expression": "gross > 0 AND fee >= 0 AND net > 0 AND gross = fee + net"
+        },
+        {
+          "name": "seller_transfers_reversed_check",
+          "kind": "check",
+          "expression": "reversed >= 0 AND reversed <= net"
+        }
+      ],
+      "constraints": [
+        "Recorded only by the payment worker with amounts equal to the terms read under the payment lock."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "payout_account_id"
+          ]
+        }
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Append-only except the reversed total",
+      "security": "Worker writes; seller finance reads its statement through a governed function"
+    },
+    "seller_transfer_reversals": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Seller share of a refund taken back from a transfer",
+      "introduced_by_forward": "0121-commerce-seller-payouts.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "transfer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "seller_transfers.id"
+        },
+        {
+          "name": "refund_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "refunds.id"
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "refund_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "seller_transfer_reversals_amount_check",
+          "kind": "check",
+          "expression": "amount >= 0 AND (amount = 0) = (external_id IS NULL)"
+        }
+      ],
+      "constraints": [
+        "A refund netted out before the transfer is recorded with no amount and no provider reference."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "transfer_id"
+          ]
+        }
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Append-only",
+      "security": "Worker writes only"
+    },
     "calendar_feeds": {
       "domain": "04 SIS and operations",
       "meaning": "Private calendar subscription feed; only the token digest is stored",
-      "introduced_by_forward": "0121-calendar-sources-and-feeds.sql",
+      "introduced_by_forward": "0125-calendar-sources-and-feeds.sql",
       "columns": [
         {
           "name": "id",

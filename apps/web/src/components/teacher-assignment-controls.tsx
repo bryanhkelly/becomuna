@@ -3,6 +3,7 @@ import {
   Button,
   Notice,
   Panel,
+  RecordFacts,
   Input,
   Textarea,
   Field,
@@ -11,6 +12,12 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useState } from 'react';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { requestId, unwrap } from '../lib/api.js';
+import { localDateTimeInput } from '../lib/personal-calendar.js';
+import { formatDateTime } from '../lib/format.js';
+import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
+import type { paths } from '@becomuna/sdk';
+type StaffAssignment =
+  paths['/api/v1/classes/{classId}/staff-assignments']['get']['responses'][200]['content']['application/json']['items'][number];
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -19,18 +26,33 @@ function messageOf(error: unknown): string | undefined {
 export function AssignmentAuthoringPanel({
   classId,
   reload,
+  initialDraft,
+  onPublished,
 }: {
   classId: string;
   reload: () => Promise<void>;
+  initialDraft?: StaffAssignment | undefined;
+  onPublished: () => void;
 }) {
   const { client, headers } = useScopedSdk();
-  const [title, setTitle] = useState('');
-  const [instructions, setInstructions] = useState('');
-  const [dueAt, setDueAt] = useState('');
+  const [title, setTitle] = useState(initialDraft?.title || '');
+  const [instructions, setInstructions] = useState(
+    initialDraft?.instructions || '',
+  );
+  const [dueAt, setDueAt] = useState(
+    initialDraft?.dueAt ? localDateTimeInput(initialDraft.dueAt) : '',
+  );
   const [maxPoints, setMaxPoints] = useState('100');
   const [draft, setDraft] = useState<
     { assignmentId: string; revisionId: string; revision: number } | undefined
-  >();
+  >(initialDraft);
+  const [owner] = useState(() => Symbol('assignment-authoring'));
+  const [saved, setSaved] = useState(() =>
+    JSON.stringify([title, instructions, dueAt]),
+  );
+  const snapshot = JSON.stringify([title, instructions, dueAt]);
+  const dirty = saved !== snapshot;
+  useUnsavedChangesRegistration(owner, dirty);
   const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -58,7 +80,7 @@ export function AssignmentAuthoringPanel({
           revisionId: result.revisionId,
           revision: 1,
         });
-        setNotice(`Draft assignment ${result.assignmentId} was created.`);
+        setNotice('Draft assignment created.');
       } else {
         const result = unwrap(
           await client.PATCH('/api/v1/assignments/{assignmentId}', {
@@ -79,6 +101,7 @@ export function AssignmentAuthoringPanel({
         });
         setNotice(`Draft revision ${result.revision} was saved.`);
       }
+      setSaved(snapshot);
       await reload();
     } catch (cause) {
       setError(messageOf(cause) || 'The assignment draft could not be saved.');
@@ -88,7 +111,14 @@ export function AssignmentAuthoringPanel({
   }
 
   async function publish() {
-    if (!draft || !maxPoints.trim()) return;
+    if (
+      !draft ||
+      dirty ||
+      !maxPoints.trim() ||
+      !Number.isFinite(Number(maxPoints)) ||
+      Number(maxPoints) <= 0
+    )
+      return;
     if (
       !(await confirmation.ask('Publish this exact draft assignment revision?'))
     )
@@ -114,7 +144,9 @@ export function AssignmentAuthoringPanel({
       setTitle('');
       setInstructions('');
       setDueAt('');
+      setSaved(JSON.stringify(['', '', '']));
       await reload();
+      onPublished();
     } catch (cause) {
       setError(messageOf(cause) || 'The assignment could not be published.');
     } finally {
@@ -125,7 +157,7 @@ export function AssignmentAuthoringPanel({
   return (
     <Panel
       title="Draft assignment"
-      description="Create, revise, and explicitly publish one exact assignment revision. Files remain available only through the canonical upload lifecycle."
+      description="Save assignment details before publishing. Maximum points are set when publishing."
     >
       <div className="form-stack">
         <Field label="Title">
@@ -168,7 +200,13 @@ export function AssignmentAuthoringPanel({
             variant="secondary"
             onClick={() => void publish()}
             loading={pending}
-            disabled={!draft || !maxPoints.trim()}
+            disabled={
+              !draft ||
+              dirty ||
+              !maxPoints.trim() ||
+              !Number.isFinite(Number(maxPoints)) ||
+              Number(maxPoints) <= 0
+            }
           >
             Publish draft
           </Button>
@@ -186,6 +224,14 @@ export function AssignmentAuthoringPanel({
 }
 
 export function SubmissionReviewItem({
+  classId,
+  submissionRevisionId,
+  assignmentTitle,
+  responseText,
+  submittedAt,
+  attachments,
+  savedFeedback,
+  releasableGradeRevisionId,
   submissionId,
   learner,
   state,
@@ -194,6 +240,14 @@ export function SubmissionReviewItem({
   revision,
   reload,
 }: {
+  classId: string;
+  submissionRevisionId: string;
+  assignmentTitle: string;
+  responseText: string | null;
+  submittedAt: string | null;
+  attachments: { assetId: string; contentType: string }[];
+  savedFeedback: string | null;
+  releasableGradeRevisionId: string | null;
   submissionId: string;
   learner: string;
   state: string;
@@ -204,8 +258,15 @@ export function SubmissionReviewItem({
 }) {
   const { client, headers } = useScopedSdk();
   const [nextPoints, setNextPoints] = useState(points || '');
-  const [feedback, setFeedback] = useState('');
-  const [revisionId, setRevisionId] = useState<string>();
+  const [feedback, setFeedback] = useState(savedFeedback || '');
+  const [owner] = useState(() => Symbol('submission-grade'));
+  const [saved, setSaved] = useState(() =>
+    JSON.stringify([points || '', savedFeedback || '']),
+  );
+  const snapshot = JSON.stringify([nextPoints, feedback]);
+  const dirty = snapshot !== saved;
+  useUnsavedChangesRegistration(owner, dirty);
+  const revisionId = releasableGradeRevisionId;
   const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState<'grade' | 'release'>();
   const [notice, setNotice] = useState<string>();
@@ -215,7 +276,7 @@ export function SubmissionReviewItem({
     setPending('grade');
     setError(undefined);
     try {
-      const result = unwrap(
+      unwrap(
         await client.POST('/api/v1/submissions/{submissionId}/grades', {
           headers,
           params: { path: { submissionId } },
@@ -227,8 +288,8 @@ export function SubmissionReviewItem({
           },
         }),
       );
-      setRevisionId(result.revisionId);
-      setNotice(`Draft grade revision ${result.revisionId} was finalized.`);
+      setSaved(snapshot);
+      setNotice('Grade saved, ready for release.');
       await reload();
     } catch (cause) {
       setError(messageOf(cause) || 'The submission grade was not recorded.');
@@ -238,7 +299,7 @@ export function SubmissionReviewItem({
   }
 
   async function release() {
-    if (!revisionId) return;
+    if (!revisionId || dirty) return;
     if (
       !(await confirmation.ask(
         'Release this exact grade revision to authorized readers?',
@@ -264,10 +325,50 @@ export function SubmissionReviewItem({
     }
   }
 
+  async function download(assetId: string) {
+    try {
+      const result = unwrap(
+        await client.POST(
+          '/api/v1/classes/{classId}/submission-revisions/{revisionId}/files/{assetId}/download',
+          {
+            headers,
+            params: {
+              path: { classId, revisionId: submissionRevisionId, assetId },
+            },
+          },
+        ),
+      );
+      window.open(result.url, '_blank', 'noopener,noreferrer');
+    } catch (cause) {
+      setError(messageOf(cause) || 'The attachment could not be opened.');
+    }
+  }
+
   return (
     <li className="review-item">
-      <strong>{learner}</strong>
-      <span>{state}</span>
+      <strong>
+        {learner} · {assignmentTitle}
+      </strong>
+      <span>
+        {state}
+        {submittedAt ? ` · ${formatDateTime(submittedAt)}` : ''}
+      </span>
+      {responseText !== null ? (
+        <RecordFacts
+          items={[{ label: 'Submitted response', value: responseText }]}
+        />
+      ) : null}
+      {attachments.map((file) => (
+        <Button
+          key={file.assetId}
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void download(file.assetId)}
+        >
+          Open attachment ({file.contentType})
+        </Button>
+      ))}
       <small>
         Current points {points ?? 'not recorded'} · submission revision{' '}
         {revision}
@@ -293,7 +394,12 @@ export function SubmissionReviewItem({
           size="sm"
           onClick={() => void grade()}
           loading={pending === 'grade'}
-          disabled={!nextPoints.trim()}
+          disabled={
+            !nextPoints.trim() ||
+            !Number.isFinite(Number(nextPoints)) ||
+            Number(nextPoints) < 0 ||
+            Boolean(pending)
+          }
         >
           Save grade draft
         </Button>
@@ -303,7 +409,7 @@ export function SubmissionReviewItem({
           variant="secondary"
           onClick={() => void release()}
           loading={pending === 'release'}
-          disabled={!revisionId}
+          disabled={!revisionId || dirty || Boolean(pending)}
         >
           Release revision
         </Button>

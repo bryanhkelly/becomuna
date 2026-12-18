@@ -1200,14 +1200,44 @@
       "skippedMessage": "skipped 0120-calendar-invitations-and-schedule-email; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0121-calendar-sources-and-feeds",
-      "sql": "0121-calendar-sources-and-feeds.sql",
-      "modelSha256": "b49d1dea55b644e75d7f46dba4d4602f60af25e91e1ef9ade425ee1a09c0ab87",
-      "schemaSha256": "73bfe44e6e8a2091f50f9736d0932b8a94af8de2e767efa7e5601e0cae0716fa",
-      "artifact": "../forward/0121-calendar-sources-and-feeds.sql",
+      "version": "0121-commerce-seller-payouts",
+      "sql": "0121-commerce-seller-payouts.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "b58c421b87d4529b0935e8c82762987a80c1bd57beeb037d47e92a81b2036fc3",
+      "artifact": "../forward/0121-commerce-seller-payouts.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0121-calendar-sources-and-feeds and recorded its artifact checksum",
-      "skippedMessage": "skipped 0121-calendar-sources-and-feeds; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0121-commerce-seller-payouts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0121-commerce-seller-payouts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0122-notification-channel-policy",
+      "sql": "0122-notification-channel-policy.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "113fc5948ed54cf9fe6eeb0220ec30e6070b7ad81992cbdbfe034c035beb1518",
+      "artifact": "../forward/0122-notification-channel-policy.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0122-notification-channel-policy and recorded its artifact checksum",
+      "skippedMessage": "skipped 0122-notification-channel-policy; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0123-learning-workspace-reads",
+      "sql": "0123-learning-workspace-reads.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "78b202b23eaf8dbe8e8d1bd6c12a9f440c084b783d2613ebc50d8d7276e2dd76",
+      "artifact": "../forward/0123-learning-workspace-reads.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0123-learning-workspace-reads and recorded its artifact checksum",
+      "skippedMessage": "skipped 0123-learning-workspace-reads; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0125-calendar-sources-and-feeds",
+      "sql": "0125-calendar-sources-and-feeds.sql",
+      "modelSha256": "52007b9c1abb6c33ac7f8255e81da0afa3e753d6f48da50e9372e048dddbb01a",
+      "schemaSha256": "73bfe44e6e8a2091f50f9736d0932b8a94af8de2e767efa7e5601e0cae0716fa",
+      "artifact": "../forward/0125-calendar-sources-and-feeds.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0125-calendar-sources-and-feeds and recorded its artifact checksum",
+      "skippedMessage": "skipped 0125-calendar-sources-and-feeds; recorded checksum matches the forward artifact"
     }
   ]
 }

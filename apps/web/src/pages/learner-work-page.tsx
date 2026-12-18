@@ -55,7 +55,11 @@ function AssignmentList({ item }: { item: LearningClass }) {
       <ul className="workspace-list">
         {assignments.data?.items.map((assignment) => (
           <li key={assignment.assignmentId}>
-            <strong>{assignment.title}</strong>
+            <Link
+              to={`/learning/classes/${item.id}?view=assignments&assignment=${encodeURIComponent(assignment.assignmentId)}`}
+            >
+              <strong>{assignment.title}</strong>
+            </Link>
             <small>
               {assignment.dueAt
                 ? formatDateTime(assignment.dueAt)

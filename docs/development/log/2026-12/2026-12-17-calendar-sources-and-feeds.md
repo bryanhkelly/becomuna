@@ -4,7 +4,7 @@
 
 This is WS-CALENDAR follow-up work, committed directly to main by the product owner's direction ("do the deferred as well").
 
-- **Migration `0121-calendar-sources-and-feeds`.** It guards on the `0120-calendar-invitations-and-schedule-email` ledger row.
+- **Migration `0125-calendar-sources-and-feeds`.** It was written as 0121 and moved to 0125 by owner direction after main allocated 0121 to 0123 and 0124 was allocated to other work. Its wrapper guards the 0124 ledger row once 0124 is on main.
   - `my_calendar_range` adds three sources:
     - `teaching`: class sessions of classes the person is assigned to at the session start. The source id is the class.
     - `conference`: slots with a booked, completed or no-show booking that the person organizes, booked, or is the learner of. The source id is the series. Unbooked slots stay off.
@@ -25,7 +25,7 @@ This is WS-CALENDAR follow-up work, committed directly to main by the product ow
 
 ## Verification
 
-- The schema compiles and matches the model (`calendar_feeds` is forward-owned). The numbered chain applied through 0121 on a disposable database.
+- The schema compiles and matches the model (`calendar_feeds` is forward-owned). The numbered chain applied through 0121 (as numbered then) on a disposable database.
 - In a rolled-back transaction on the API fixture database, the teacher sees teaching, an organized booked conference and a supervision duty; the learner sees the booked conference; an unrelated person sees neither; the feed read returns the owner's calendar and leaves no actor set.
 - `launch-workflows.test.ts` (API integration) passed:
   - feed creation;
@@ -39,7 +39,7 @@ This is WS-CALENDAR follow-up work, committed directly to main by the product ow
 
 - Repeating events and the server-side workspace calendar range read are in progress.
 - Brentwood reference calendar families, in the Brentwood repository.
-- Primary application of 0114, 0120 and 0121 needs separate owner authorization.
+- Primary application of 0114, 0120, 0122 and 0125 needs separate owner authorization.
 
 ## References
 

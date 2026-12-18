@@ -2,43 +2,23 @@ import {
   Notice,
   NotificationPreferenceFields,
   Panel,
-  type NotificationPreference,
 } from '@becomuna/brentwood';
-import {
-  defaultOnEmailPurposes,
-  iterateCollection,
-  marketingEmailPurpose,
-  notificationEmailPurposes,
-  producedNotificationCategories,
-} from '@becomuna/sdk';
+import { iterateCollection } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { notificationPreferenceRows } from '../lib/notification-preference-rows.js';
 import { MutationNotice } from './mutation-notice.js';
 
-const categoryDescriptions: Record<string, string> = {
-  Learning:
-    'Grades, attendance, enrollment, report cards and credentials for you or a learner you support.',
-  Communications: 'New messages in your Class conversations.',
-  Schedule:
-    'Invitations, changes, cancellations and reminders for appointments, events, class sessions and conferences. Email is on unless you turn it off.',
-};
-
-const inApp = {
-  id: 'in_app',
-  label: 'In the app',
-  description: 'Always on, so nothing that needs you is missed.',
-  mandatory: true,
-} as const;
-const email = { id: 'email', label: 'Email' } as const;
-
 /**
- * Per-category channel choices. In-app notifications are always on; the email
- * choice for each category is a `communication_preferences` row for the email
- * channel and that category's purpose. A category with no saved row uses its
- * default: Schedule email is on, every other category is off.
+ * Channel choices by message class (docs/engineering/NOTIFICATION-CHANNEL-STANDARD.md).
+ * In-app notifications are always on. Email for security, emergency and
+ * transactional classes is always sent; email for things that need attention
+ * is on unless the `alerts` choice is turned off; activity email is per
+ * category and off until turned on. Each optional choice is a
+ * `communication_preferences` row for the email channel and its purpose.
  */
 export function NotificationPreferences() {
   const { client, scopeKey } = useScopedSdk();
@@ -68,44 +48,15 @@ export function NotificationPreferences() {
     return byPurpose;
   }, [saved.data]);
 
-  const rows = useMemo(() => {
-    const purposeOf = new Map<string, string>();
-    const items: NotificationPreference[] = producedNotificationCategories()
-      .filter((category) => Object.hasOwn(notificationEmailPurposes, category))
-      .map((category) => {
-        const purpose =
-          notificationEmailPurposes[
-            category as keyof typeof notificationEmailPurposes
-          ];
-        purposeOf.set(category, purpose);
-        return {
-          id: category,
-          label: category,
-          description: categoryDescriptions[category] ?? '',
-          channels: [inApp, email],
-          enabled:
-            (emailChoices.get(purpose)?.on ??
-            defaultOnEmailPurposes.has(purpose))
-              ? [inApp.id, email.id]
-              : [inApp.id],
-        };
-      });
-    purposeOf.set('marketing', marketingEmailPurpose);
-    items.push({
-      id: 'marketing',
-      label: 'News and offers',
-      description:
-        'Organization announcements and offers by email. An organization also needs your marketing consent before it can send them.',
-      channels: [email],
-      enabled: emailChoices.get(marketingEmailPurpose)?.on ? [email.id] : [],
-    });
-    return { items, purposeOf };
-  }, [emailChoices]);
+  const rows = useMemo(
+    () => notificationPreferenceRows(emailChoices),
+    [emailChoices],
+  );
 
   function change(categoryId: string, channelIds: readonly string[]) {
     const purpose = rows.purposeOf.get(categoryId);
     if (!purpose) return;
-    const state = channelIds.includes(email.id) ? 'opted_in' : 'opted_out';
+    const state = channelIds.includes('email') ? 'opted_in' : 'opted_out';
     const existing = emailChoices.get(purpose);
     void mutation.execute(
       async (idempotencyKey) =>
@@ -126,7 +77,7 @@ export function NotificationPreferences() {
   return (
     <Panel
       title="Notification preferences"
-      description="In-app notifications are always on. Schedule email is on unless you turn it off; email for other categories is off until you turn it on. Marketing email also needs the organization's consent."
+      description="In-app notifications are always on. Receipts, records and account email are always sent; email for things that need your attention is on unless you turn it off; email for updates and messages is off until you turn it on."
     >
       <NotificationPreferenceFields
         items={rows.items}

@@ -1,8 +1,10 @@
 -- Requires migrations 0114-calendar-notifications and
--- 0120-calendar-invitations-and-schedule-email, and the core.sql fixtures.
+-- 0120-calendar-invitations-and-schedule-email, 0122-notification-channel-policy
+-- and the core.sql fixtures.
 -- Reschedules and cancellations notify the audience except the actor and
 -- archive stale notices; reminders are issued once per recipient and start
--- time; email follows the Schedule preference. Guardian recipients use the
+-- time; calendar changes and reminders are action_required, so email follows
+-- the "alerts" choice. Guardian recipients use the
 -- notification_guardians rule that the absence notice scenarios cover.
 \set ON_ERROR_STOP on
 BEGIN;
@@ -21,13 +23,13 @@ INSERT INTO calendar_participants(id,event_id,person_id,role,response_state,resp
   ('fa100000-0000-4000-8000-000000000013','fa100000-0000-4000-8000-000000000002','00000000-0000-4000-8000-00000000000d','invitee','declined',now());
 INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state) VALUES
   ('fa100000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000010','online_live','fa100000-0000-4000-8000-000000000003','scheduled');
--- Schedule email is on unless turned off: Ada has no saved choice, Nia
+-- Alerts email is on unless turned off: Ada has no saved choice, Nia
 -- turned it off.
 DELETE FROM communication_preferences
 WHERE person_id IN ('00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-00000000000d')
-  AND channel='email' AND purpose='schedule';
+  AND channel='email' AND purpose='alerts';
 INSERT INTO communication_preferences(id,person_id,channel,purpose,state) VALUES
-  ('fa100000-0000-4000-8000-000000000031','00000000-0000-4000-8000-00000000000d','email','schedule','opted_out');
+  ('fa100000-0000-4000-8000-000000000031','00000000-0000-4000-8000-00000000000d','email','alerts','opted_out');
 
 CREATE FUNCTION pg_temp.notices(p_person uuid,p_event uuid,p_state text DEFAULT 'unread')
 RETURNS SETOF jsonb LANGUAGE sql AS $$
@@ -54,17 +56,17 @@ BEGIN
   IF becomuna_auth.notification_email_title('workflow',p-'kind')<>'Appointment rescheduled' THEN
     RAISE EXCEPTION 'reschedule email title is wrong';
   END IF;
-  -- Schedule email is on by default, so one email decision exists.
+  -- Alerts email is on by default, so one email decision exists.
   SELECT count(*) INTO n FROM notification_deliveries d JOIN notifications x ON x.id=d.notification_id
   WHERE x.person_id='00000000-0000-4000-8000-00000000000b' AND x.payload->>'eventId'='fa100000-0000-4000-8000-000000000002'
     AND d.state IN ('queued','suppressed');
   IF n<>1 THEN RAISE EXCEPTION 'expected one email decision for the invitee by default, got %', n; END IF;
-  IF becomuna_auth.notification_email_opted_in('00000000-0000-4000-8000-00000000000d','schedule')
-     OR NOT becomuna_auth.notification_email_opted_in('00000000-0000-4000-8000-00000000000b','schedule')
+  IF becomuna_auth.notification_email_wanted('00000000-0000-4000-8000-00000000000d','workflow',p-'kind')
+     OR NOT becomuna_auth.notification_email_wanted('00000000-0000-4000-8000-00000000000b','workflow',p-'kind')
      OR becomuna_auth.notification_email_opted_in('00000000-0000-4000-8000-00000000000b','learning') IS DISTINCT FROM
         EXISTS (SELECT 1 FROM communication_preferences WHERE person_id='00000000-0000-4000-8000-00000000000b'
           AND channel='email' AND purpose='learning' AND state='opted_in') THEN
-    RAISE EXCEPTION 'schedule email default or opt-out is wrong';
+    RAISE EXCEPTION 'alerts email default or opt-out is wrong';
   END IF;
 
   -- Reminders: the appointment 23.5 hours out gets its one-day reminder for

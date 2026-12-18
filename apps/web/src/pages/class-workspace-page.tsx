@@ -28,21 +28,25 @@ import {
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { confirmLeave } from '../lib/unsaved-changes.js';
 
 export function ClassWorkspacePage() {
   const { classId = '' } = useParams();
   const { client, context, session, scopeKey } = useScopedSdk();
   const [searchParams, setSearchParams] = useSearchParams();
   function setTab(view: string, activityId?: string) {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      if (view === 'overview') next.delete('view');
-      else next.set('view', view);
-      if (view !== 'curriculum') next.delete('activity');
-      else if (activityId) next.set('activity', activityId);
-      else next.delete('activity');
-      return next;
-    });
+    confirmLeave(() =>
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        if (view === 'overview') next.delete('view');
+        else next.set('view', view);
+        if (view !== 'curriculum') next.delete('activity');
+        else if (activityId) next.set('activity', activityId);
+        else next.delete('activity');
+        if (view !== 'assignments') next.delete('assignment');
+        return next;
+      }),
+    );
   }
   const workspace = useSdkQuery(
     `${scopeKey}:class:${classId}`,
@@ -159,7 +163,12 @@ export function ClassWorkspacePage() {
         {
           id: 'assignments',
           label: 'Assignments',
-          content: <AssignmentsPanel classId={classId} />,
+          content: (
+            <AssignmentsPanel
+              classId={classId}
+              requestedAssignmentId={searchParams.get('assignment')}
+            />
+          ),
         },
         {
           id: 'assessment',
