@@ -16,6 +16,10 @@ import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
 import { createCampaignDispatchRepository } from '../../src/modules/communications/dispatch-repository.js';
+import {
+  assembleNotificationDigests,
+  createNotificationDigestRepository,
+} from '../../src/modules/communications/notification-dispatch-repository.js';
 import { dispatchCampaignEmails } from '../../src/modules/communications/dispatch-worker.js';
 import type { EmailProvider } from '../../src/modules/communications/email-provider.js';
 
@@ -63,6 +67,7 @@ const IDS = {
 
 const LEARNER_EMAIL = 'ada.learner@harbor.example.test';
 const SECOND_LEARNER_EMAIL = 'milo.learner@harbor.example.test';
+const DIGEST_EMAIL = 'teacher.digest@harbor.example.test';
 
 const forbiddenDatabases = new Set([
   'becomuna_v1',
@@ -1868,6 +1873,118 @@ void test(
         assert.equal(originalIntent.response.status, 200);
         assert.equal(originalIntent.data?.state, 'queued');
         assert.equal(originalIntent.data?.providerAccepted, false);
+
+        // A daily summary: the teacher's activity email waits for one digest,
+        // which the same restricted worker assembles and sends. (The learner's
+        // address has a recorded complaint, so it gets no notification email.)
+        const gradeNotification = ws07(0x380);
+        const gradeDelivery = scalar(
+          `SELECT md5('notification-email:${gradeNotification}')::uuid`,
+        );
+        psql(
+          DATABASE,
+          `INSERT INTO person_contacts(id,person_id,kind,value,verified_at)
+           VALUES ('${ws07(0x386)}','${IDS.teacher}','email','${DIGEST_EMAIL}',now());
+           INSERT INTO communication_preferences(id,person_id,channel,purpose,state)
+           VALUES ('${ws07(0x381)}','${IDS.teacher}','email','learning','opted_in')
+           ON CONFLICT DO NOTHING;
+           INSERT INTO notification_digest_schedules(id,person_id,cadence,send_at,time_zone,updated_at)
+           VALUES ('${ws07(0x382)}','${IDS.teacher}','daily',
+             ((now() AT TIME ZONE 'UTC') - interval '1 hour')::time,'UTC',now()-interval '2 days');
+           INSERT INTO notifications(id,person_id,kind,payload,state)
+           VALUES ('${gradeNotification}','${IDS.teacher}','academic',
+             jsonb_build_object('source','grade','event','released','evaluationId','${ws07(0x383)}',
+               'revisionId','${ws07(0x384)}','classId','${ws07(0x385)}','hasFeedback',false,'family',false),
+             'unread');
+           UPDATE notification_deliveries SET created_at=now()-interval '3 hours'
+           WHERE id='${gradeDelivery}';`,
+        );
+        assert.equal(await assembleNotificationDigests(workerDatabase, 10), 1);
+        assert.equal(
+          scalar(
+            `SELECT state FROM notification_deliveries WHERE id='${gradeDelivery}'`,
+          ),
+          'digested',
+        );
+        const digestId = scalar(
+          `SELECT id FROM notification_digests WHERE person_id='${IDS.teacher}'`,
+        );
+        const sent: { subject: string; text: string; to: string }[] = [];
+        const digestProvider: EmailProvider = {
+          name: 'controlled',
+          send(input) {
+            assert.equal(input.deliveryId, digestId);
+            assert.equal(
+              input.idempotencyKey,
+              'notification-digest/' + digestId,
+            );
+            sent.push({
+              subject: input.subject,
+              text: input.text,
+              to: input.to,
+            });
+            return Promise.resolve({
+              state: 'accepted',
+              provider: 'controlled',
+              reference: 'controlled-digest-380',
+            });
+          },
+        };
+        const digestRepository = createNotificationDigestRepository(
+          workerDatabase,
+          { sender: 'notify@example.test', origin: 'https://app.example.test' },
+        );
+        const digestPasses = await Promise.all([
+          dispatchCampaignEmails(digestRepository, digestProvider),
+          dispatchCampaignEmails(digestRepository, digestProvider),
+        ]);
+        assert.equal(
+          digestPasses.reduce((n, pass) => n + pass.accepted, 0),
+          1,
+        );
+        assert.deepEqual(sent, [
+          {
+            subject: 'Your daily summary: 1 update',
+            to: DIGEST_EMAIL,
+            text: [
+              'Your daily Becomuna summary',
+              '',
+              '- Grade released',
+              '',
+              'Sign in to Becomuna to see the details: https://app.example.test/notifications',
+              '',
+              'You receive this summary because you chose a daily summary of update email in your notification preferences. Change it at https://app.example.test/me/settings/notifications',
+            ].join('\n'),
+          },
+        ]);
+        assert.equal(
+          scalar(
+            `SELECT state || '|' || provider_ref FROM notification_digests WHERE id='${digestId}'`,
+          ),
+          'accepted|controlled-digest-380',
+        );
+        assert.equal(
+          await digestRepository.recordReceipt({
+            provider: 'controlled',
+            eventId: 'controlled-digest-delivered-380',
+            reference: 'controlled-digest-380',
+            deliveryId: digestId,
+            occurredAt: new Date().toISOString(),
+            state: 'delivered',
+          }),
+          true,
+        );
+        assert.equal(
+          scalar(
+            `SELECT state FROM notification_digests WHERE id='${digestId}'`,
+          ),
+          'delivered',
+        );
+        assert.equal(
+          (await dispatchCampaignEmails(digestRepository, digestProvider))
+            .claimed,
+          0,
+        );
       } finally {
         await workerDatabase.close();
       }

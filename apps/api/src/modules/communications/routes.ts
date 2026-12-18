@@ -12,7 +12,10 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
-import { createCommunicationsService } from './service.js';
+import {
+  createCommunicationsService,
+  type DigestScheduleInput,
+} from './service.js';
 
 const notificationSchema = {
   type: 'object',
@@ -67,6 +70,26 @@ const quietHoursSchema = {
       properties: {
         startsAt: clockTime,
         endsAt: clockTime,
+        timeZone: { type: 'string' },
+        updatedAt: { type: 'string', format: 'date-time' },
+      },
+    },
+  },
+} as const;
+const digestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['digest'],
+  properties: {
+    digest: {
+      type: 'object',
+      nullable: true,
+      additionalProperties: false,
+      required: ['cadence', 'sendAt', 'weekday', 'timeZone', 'updatedAt'],
+      properties: {
+        cadence: { type: 'string', enum: ['daily', 'weekly'] },
+        sendAt: clockTime,
+        weekday: { type: 'integer', minimum: 1, maximum: 7, nullable: true },
         timeZone: { type: 'string' },
         updatedAt: { type: 'string', format: 'date-time' },
       },
@@ -365,6 +388,69 @@ export function registerCommunicationsRoutes(
     },
     async (request) =>
       service.clearQuietHours(bearerCredential(request.headers.authorization)),
+  );
+
+  // A summary replaces one-at-a-time activity email (grades, feedback and
+  // messages) with one daily or weekly email. Other classes are unaffected.
+  const digestPath = '/api/v1/me/notification-digest';
+  app.get(
+    digestPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'getMyNotificationDigest',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: digestSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.digestSchedule(bearerCredential(request.headers.authorization)),
+  );
+  app.put(
+    digestPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'setMyNotificationDigest',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['cadence', 'sendAt', 'timeZone'],
+          properties: {
+            cadence: { type: 'string', enum: ['daily', 'weekly'] },
+            sendAt: clockTime,
+            // ISO weekday, Monday is 1; required for a weekly summary only.
+            weekday: { type: 'integer', minimum: 1, maximum: 7 },
+            timeZone: { type: 'string', minLength: 1, maxLength: 64 },
+          },
+        },
+        response: { 200: digestSchema, 400: errorSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.setDigestSchedule(
+        bearerCredential(request.headers.authorization),
+        request.body as DigestScheduleInput,
+      ),
+  );
+  app.delete(
+    digestPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'clearMyNotificationDigest',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: digestSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.clearDigestSchedule(
+        bearerCredential(request.headers.authorization),
+      ),
   );
 
   app.post(

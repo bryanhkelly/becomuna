@@ -3,6 +3,8 @@ import { loadEmailProvider } from './modules/communications/configuration.js';
 import { createCampaignDispatchRepository } from './modules/communications/dispatch-repository.js';
 import { dispatchCampaignEmails } from './modules/communications/dispatch-worker.js';
 import {
+  assembleNotificationDigests,
+  createNotificationDigestRepository,
   createNotificationDispatchRepository,
   notificationEmailSettings,
   webOriginSetting,
@@ -12,11 +14,14 @@ import { campaignWorkerTarget } from './modules/communications/worker-configurat
 /** Upper bound on calendar reminders issued in one pass. */
 const calendarReminderBatch = 500;
 
+/** Upper bound on notification summaries assembled in one pass. */
+const digestAssemblyBatch = 200;
+
 /**
  * One worker pass, one role and one provider: calendar reminders, campaign
  * email, each with an unsubscribe link, then notification email when it is
- * configured. The notification pass runs the
- * same bounded dispatch loop over notification_deliveries.
+ * configured: single notification email, then the summaries whose time has
+ * come. Both notification passes run the same bounded dispatch loop.
  */
 async function run() {
   const target = campaignWorkerTarget(process.env);
@@ -55,18 +60,34 @@ async function run() {
             target.limit,
           )
         : undefined;
+    const digestsAssembled =
+      notifications && !campaigns.stopped && !notificationResult?.stopped
+        ? await assembleNotificationDigests(database, digestAssemblyBatch)
+        : 0;
+    const digestResult =
+      notifications && !campaigns.stopped && !notificationResult?.stopped
+        ? await dispatchCampaignEmails(
+            createNotificationDigestRepository(database, notifications),
+            provider,
+            target.limit,
+          )
+        : undefined;
     process.stdout.write(
       JSON.stringify({
         reminders,
         campaigns,
         notifications: notificationResult ?? null,
+        digestsAssembled,
+        digests: digestResult ?? null,
       }) + '\n',
     );
     if (
       campaigns.stopped ||
       campaigns.unrecorded > 0 ||
       notificationResult?.stopped ||
-      (notificationResult?.unrecorded ?? 0) > 0
+      (notificationResult?.unrecorded ?? 0) > 0 ||
+      digestResult?.stopped ||
+      (digestResult?.unrecorded ?? 0) > 0
     )
       process.exitCode = 1;
   } finally {

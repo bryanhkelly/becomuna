@@ -31,8 +31,85 @@ function quietHoursOf(row: repository.QuietHoursRow | undefined) {
   };
 }
 
+function digestOf(row: repository.DigestScheduleRow | undefined) {
+  return {
+    digest: row
+      ? {
+          cadence: row.cadence,
+          sendAt: row.send_at,
+          weekday: row.weekday,
+          timeZone: row.time_zone,
+          updatedAt: instant(row.updated_at),
+        }
+      : null,
+  };
+}
+
+export interface DigestScheduleInput {
+  cadence: 'daily' | 'weekly';
+  sendAt: string;
+  weekday?: number;
+  timeZone: string;
+}
+
 export function createCommunicationsService(database: Database) {
   return {
+    /** The person's own summary schedule; null when activity email is sent one at a time. */
+    digestSchedule(credential: string) {
+      return withSessionSql(database, credential, true, async (sql) =>
+        digestOf((await repository.myDigestSchedule(sql)).rows[0]),
+      );
+    },
+    setDigestSchedule(credential: string, body: DigestScheduleInput) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql) => {
+          const weekday = body.weekday ?? null;
+          const saved = await repository.setDigestSchedule(
+            sql,
+            body.cadence,
+            body.sendAt,
+            weekday,
+            body.timeZone,
+          );
+          const readback = (await repository.myDigestSchedule(sql)).rows[0];
+          if (
+            !saved.rows[0]?.id ||
+            readback?.cadence !== body.cadence ||
+            readback.send_at !== body.sendAt ||
+            readback.weekday !== weekday ||
+            readback.time_zone !== body.timeZone
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The summary schedule could not be verified.',
+            );
+          }
+          return digestOf(readback);
+        },
+      );
+    },
+    clearDigestSchedule(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql) => {
+          await repository.clearDigestSchedule(sql);
+          if ((await repository.myDigestSchedule(sql)).rows[0]) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The summary schedule could not be verified.',
+            );
+          }
+          return digestOf(undefined);
+        },
+      );
+    },
     /** The person's own quiet hours; null when none are set. */
     quietHours(credential: string) {
       return withSessionSql(database, credential, true, async (sql) =>

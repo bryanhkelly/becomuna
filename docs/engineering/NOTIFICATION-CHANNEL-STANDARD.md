@@ -78,13 +78,19 @@ Quiet hours are implemented in migration `0126-notification-quiet-hours`, Decemb
 - the email worker does not claim notification email for that person during the window, except `security` and `emergency`; the email is sent once the window ends;
 - the setting is on the notification settings screen (`getMyNotificationQuietHours`, `setMyNotificationQuietHours`, `clearMyNotificationQuietHours`).
 
+Digests are implemented in migration `0138-notification-digests`, December 18, 2026 ([log](../development/log/2026-12/2026-12-18-notification-digests.md)):
+
+- each person can choose a daily or weekly summary of update (`activity`) email at a time and, for weekly, a day in their own time zone;
+- while a summary is chosen, activity email is held instead of sent one by one; other classes are not held;
+- at each scheduled time the worker gathers the held updates into one summary email, skipping any already read in the app; quiet hours, consent, suppression, retries and provider receipts follow the notification email contract;
+- the setting is on the notification settings screen (`getMyNotificationDigest`, `setMyNotificationDigest`, `clearMyNotificationDigest`). Clearing it releases held email to the normal path.
+
 Campaign email is scheduled by staff and is not yet held by quiet hours.
 
 Not yet built:
 
 - push delivery;
 - quiet hours for campaign email;
-- digests;
 - escalation from push to email for unread action-required items;
 - `List-Unsubscribe` on optional notification email;
 - separate sending subdomains;

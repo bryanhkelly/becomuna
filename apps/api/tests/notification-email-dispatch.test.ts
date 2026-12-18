@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   combinedReceiptRepository,
+  notificationDigestSubject,
+  notificationDigestText,
   notificationEmailSettings,
   notificationEmailText,
   webOriginSetting,
@@ -157,4 +159,39 @@ void test('the web origin must be a bare https origin', () => {
   ]) {
     assert.throws(() => webOriginSetting({ BECOMUNA_WEB_ORIGIN: origin }));
   }
+});
+
+void test('a summary lists stored titles only, with fixed links', () => {
+  assert.equal(
+    notificationDigestText(
+      'daily',
+      ['Grade released', 'New message'],
+      3,
+      'https://app.example.test',
+    ),
+    [
+      'Your daily Becomuna summary',
+      '',
+      '- Grade released',
+      '- New message',
+      '- and 3 more',
+      '',
+      'Sign in to Becomuna to see the details: https://app.example.test/notifications',
+      '',
+      'You receive this summary because you chose a daily summary of update email in your notification preferences. Change it at https://app.example.test/me/settings/notifications',
+    ].join('\n'),
+  );
+  assert.ok(
+    !notificationDigestText('weekly', ['One'], 0, 'https://a.example').includes(
+      'more',
+    ),
+  );
+  assert.equal(
+    notificationDigestSubject('weekly', 1),
+    'Your weekly summary: 1 update',
+  );
+  assert.equal(
+    notificationDigestSubject('daily', 5),
+    'Your daily summary: 5 updates',
+  );
 });

@@ -987,7 +987,10 @@
         "markAllMyNotificationsRead",
         "getMyNotificationQuietHours",
         "setMyNotificationQuietHours",
-        "clearMyNotificationQuietHours"
+        "clearMyNotificationQuietHours",
+        "getMyNotificationDigest",
+        "setMyNotificationDigest",
+        "clearMyNotificationDigest"
       ],
       "dependency_ids": ["AUTH-05", "PLAT-05"],
       "consumers": ["apps/api/src/modules/communications/routes.ts"],
@@ -1015,7 +1018,10 @@
           "markAllMyNotificationsRead",
           "getMyNotificationQuietHours",
           "setMyNotificationQuietHours",
-          "clearMyNotificationQuietHours"
+          "clearMyNotificationQuietHours",
+          "getMyNotificationDigest",
+          "setMyNotificationDigest",
+          "clearMyNotificationDigest"
         ]
       }
     },

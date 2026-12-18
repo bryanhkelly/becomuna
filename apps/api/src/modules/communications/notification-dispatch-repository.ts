@@ -81,6 +81,154 @@ export function notificationEmailText(
   ].join('\n');
 }
 
+/**
+ * A summary of activity notifications: the stored titles and fixed links,
+ * nothing from the payloads. `remaining` counts titles left out of the list.
+ */
+export function notificationDigestText(
+  cadence: 'daily' | 'weekly',
+  titles: readonly string[],
+  remaining: number,
+  origin: string,
+): string {
+  return [
+    `Your ${cadence} Becomuna summary`,
+    '',
+    ...titles.map((title) => `- ${title}`),
+    ...(remaining > 0 ? [`- and ${remaining} more`] : []),
+    '',
+    `Sign in to Becomuna to see the details: ${origin}/notifications`,
+    '',
+    `You receive this summary because you chose a ${cadence} summary of update email in your notification preferences. Change it at ${origin}/me/settings/notifications`,
+  ].join('\n');
+}
+
+export function notificationDigestSubject(
+  cadence: 'daily' | 'weekly',
+  count: number,
+): string {
+  return `Your ${cadence} summary: ${count} ${count === 1 ? 'update' : 'updates'}`;
+}
+
+/**
+ * Assembles the summaries whose scheduled time has passed. Runs before the
+ * digest dispatch pass so a summary is sent in the pass that assembles it.
+ */
+export function assembleNotificationDigests(database: Database, limit: number) {
+  return database.run({ readOnly: false }, async (sql) => {
+    const result = await sql.query<{ assembled: number }>(
+      'SELECT becomuna_auth.assemble_notification_digests($1) AS assembled',
+      [limit],
+    );
+    return result.rows[0]?.assembled ?? 0;
+  });
+}
+
+/**
+ * Summary email through the same lease, attempt, outcome and receipt contract
+ * as single notification email, on the same worker connection.
+ */
+export function createNotificationDigestRepository(
+  database: Database,
+  settings: NotificationEmailSettings,
+): CampaignDispatchRepository & CampaignReceiptRepository {
+  return {
+    claimNext(claimId, provider) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{
+          digest_id: string;
+          claim_id: string;
+          expires_at: Date;
+        }>('SELECT * FROM becomuna_auth.claim_notification_digest($1,$2)', [
+          claimId,
+          provider,
+        ]);
+        const row = optionalWorkerRow(result.rows);
+        return row
+          ? {
+              deliveryId: row.digest_id,
+              claimId: row.claim_id,
+              expiresAt: row.expires_at,
+            }
+          : undefined;
+      });
+    },
+    beginAttempt(claim, provider) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{
+          attempt_id: string;
+          provider: string;
+          destination: string;
+          cadence: 'daily' | 'weekly';
+          titles: string[];
+          remaining: number;
+          idempotency_key: string;
+        }>('SELECT * FROM becomuna_auth.begin_notification_digest($1,$2,$3)', [
+          claim.deliveryId,
+          claim.claimId,
+          provider,
+        ]);
+        const row = optionalWorkerRow(result.rows);
+        return row
+          ? {
+              attemptId: row.attempt_id,
+              provider: row.provider,
+              message: {
+                from: settings.sender,
+                to: row.destination,
+                subject: notificationDigestSubject(
+                  row.cadence,
+                  row.titles.length + row.remaining,
+                ),
+                text: notificationDigestText(
+                  row.cadence,
+                  row.titles,
+                  row.remaining,
+                  settings.origin,
+                ),
+                deliveryId: claim.deliveryId,
+                idempotencyKey: row.idempotency_key,
+              },
+            }
+          : undefined;
+      });
+    },
+    recordOutcome(claim, attemptId, outcome) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{ recorded: boolean }>(
+          'SELECT becomuna_auth.record_notification_digest_outcome($1,$2,$3,$4,$5,$6,$7) AS recorded',
+          [
+            claim.deliveryId,
+            claim.claimId,
+            attemptId,
+            outcome.provider,
+            outcome.state,
+            outcome.state === 'accepted' ? outcome.reference : null,
+            outcome.state === 'rejected' && outcome.retryable,
+          ],
+        );
+        return workerRecorded(result.rows[0]?.recorded);
+      });
+    },
+    recordReceipt(event) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{ recorded: boolean }>(
+          'SELECT becomuna_auth.record_notification_digest_receipt($1,$2,$3,$4,$5,$6) AS recorded',
+          [
+            event.deliveryId,
+            event.provider,
+            event.eventId,
+            event.reference,
+            event.occurredAt,
+            event.state,
+          ],
+        );
+        return workerRecorded(result.rows[0]?.recorded);
+      });
+    },
+  };
+}
+
 /** A dedicated worker connection, never an ordinary application principal. */
 export function createNotificationDispatchRepository(
   database: Database,
@@ -179,8 +327,9 @@ export function createNotificationDispatchRepository(
 }
 
 /**
- * Receipts carry only the delivery id. Campaign and notification deliveries
- * are separate tables with random ids, so each receipt matches at most one.
+ * Receipts carry only the delivery id. Campaign deliveries, notification
+ * deliveries and notification digests are separate tables with random ids,
+ * so each receipt matches at most one.
  */
 export function combinedReceiptRepository(
   ...repositories: CampaignReceiptRepository[]

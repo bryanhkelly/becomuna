@@ -2473,6 +2473,76 @@ void test(
           ).trim(),
           '0',
         );
+        const noDigest = await client.GET('/api/v1/me/notification-digest');
+        assert.equal(noDigest.response.status, 200);
+        assert.equal(noDigest.data?.digest, null);
+        const weeklyWithoutDay = await client.PUT(
+          '/api/v1/me/notification-digest',
+          { body: { cadence: 'weekly', sendAt: '08:00', timeZone: 'UTC' } },
+        );
+        assert.equal(weeklyWithoutDay.response.status, 400);
+        const digestBadZone = await client.PUT(
+          '/api/v1/me/notification-digest',
+          {
+            body: { cadence: 'daily', sendAt: '08:00', timeZone: 'Mars/Base' },
+          },
+        );
+        assert.equal(digestBadZone.response.status, 400);
+        const weekly = await client.PUT('/api/v1/me/notification-digest', {
+          body: {
+            cadence: 'weekly',
+            sendAt: '17:30',
+            weekday: 5,
+            timeZone: 'Europe/London',
+          },
+        });
+        assert.equal(weekly.response.status, 200);
+        assert.deepEqual(
+          {
+            cadence: weekly.data?.digest?.cadence,
+            sendAt: weekly.data?.digest?.sendAt,
+            weekday: weekly.data?.digest?.weekday,
+            timeZone: weekly.data?.digest?.timeZone,
+          },
+          {
+            cadence: 'weekly',
+            sendAt: '17:30',
+            weekday: 5,
+            timeZone: 'Europe/London',
+          },
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT cadence||'|'||to_char(send_at,'HH24:MI')||'|'||weekday||'|'||time_zone
+               FROM notification_digest_schedules WHERE person_id='${IDS.ruth}'`,
+          ).trim(),
+          'weekly|17:30|5|Europe/London',
+        );
+        const daily = await client.PUT('/api/v1/me/notification-digest', {
+          body: { cadence: 'daily', sendAt: '07:15', timeZone: 'UTC' },
+        });
+        assert.equal(daily.response.status, 200);
+        assert.equal(daily.data?.digest?.weekday, null);
+        const digestRead = await client.GET('/api/v1/me/notification-digest');
+        assert.deepEqual(digestRead.data, daily.data);
+        await signIn('teacher-a');
+        const otherDigest = await client.GET('/api/v1/me/notification-digest');
+        assert.equal(otherDigest.response.status, 200);
+        assert.equal(otherDigest.data?.digest, null);
+        await signIn('guardian-a');
+        const digestCleared = await client.DELETE(
+          '/api/v1/me/notification-digest',
+        );
+        assert.equal(digestCleared.response.status, 200);
+        assert.equal(digestCleared.data?.digest, null);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_digest_schedules WHERE person_id='${IDS.ruth}'`,
+          ).trim(),
+          '0',
+        );
         const persisted = psql(
           DATABASE,
           `SELECT b.state, count(DISTINCT n.id), max(de.event_kind),

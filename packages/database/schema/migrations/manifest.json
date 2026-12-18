@@ -1368,6 +1368,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0137-calendar-event-series-edits and recorded its artifact checksum",
       "skippedMessage": "skipped 0137-calendar-event-series-edits; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0138-notification-digests",
+      "sql": "0138-notification-digests.sql",
+      "modelSha256": "7937a289edcbe67e07b7d39fb971155be954e0e694172a4ffa6cecadd2a66250",
+      "schemaSha256": "bd72e05505e8f59ac99e92b7ad877d51a982e8cdcaecb71bb0c934ee608c720c",
+      "artifact": "../forward/0138-notification-digests.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0138-notification-digests and recorded its artifact checksum",
+      "skippedMessage": "skipped 0138-notification-digests; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -15099,7 +15099,8 @@
             "bounced",
             "accepted",
             "unconfirmed",
-            "complained"
+            "complained",
+            "digested"
           ]
         },
         {
@@ -15119,7 +15120,7 @@
         {
           "name": "notification_deliveries_state_allowed",
           "kind": "check",
-          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained')"
+          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained', 'digested')"
         }
       ]
     },
@@ -27087,7 +27088,7 @@
         }
       ],
       "constraints": [
-        "ISO weekday 1–7, same-day end after start; overnight activities use separate calendar events."
+        "ISO weekday 1\u20137, same-day end after start; overnight activities use separate calendar events."
       ],
       "index_candidates": [
         "template_id"
@@ -41619,6 +41620,204 @@
       ],
       "history": "Replaced in place; audit events record each change",
       "security": "Catalog managers of the operation declare and withdraw; people taking part in the operation see closures on their calendars"
+    },
+    "notification_digest_schedules": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A person's choice to receive activity email as a daily or weekly summary, in their own time zone",
+      "introduced_by_forward": "0138-notification-digests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "cadence",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "send_at",
+          "type": "time",
+          "nullable": false
+        },
+        {
+          "name": "weekday",
+          "type": "smallint",
+          "nullable": true
+        },
+        {
+          "name": "time_zone",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_digest_schedules_cadence_check",
+          "kind": "check",
+          "expression": "(cadence = 'daily' AND weekday IS NULL) OR (cadence = 'weekly' AND weekday BETWEEN 1 AND 7)"
+        }
+      ],
+      "constraints": [
+        "One row per person; set and cleared only by the person through governed functions; weekday is ISO (Monday is 1) and only for weekly summaries; the time zone is a PostgreSQL time zone name."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Set, read and clear one's own summary schedule; the communications worker assembles summaries from it",
+      "history": "Current setting only",
+      "security": "The person reads and writes their own row through governed functions; no direct table access"
+    },
+    "notification_digests": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "One summary email of a person's activity notifications for a scheduled period",
+      "introduced_by_forward": "0138-notification-digests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "period_ends_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "cadence",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_ref",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "attempted_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "person_id",
+          "period_ends_at"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_digests_cadence_check",
+          "kind": "check",
+          "expression": "cadence IN ('daily', 'weekly')"
+        },
+        {
+          "name": "notification_digests_state_check",
+          "kind": "check",
+          "expression": "state IN ('queued', 'unconfirmed', 'accepted', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'complained')"
+        }
+      ],
+      "constraints": [
+        "One summary per person and scheduled period; delivered through the same lease, attempt, outcome and receipt contract as notification email."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Assembled, claimed, attempted and receipted by the communications worker only",
+      "history": "Delivery evidence is kept in domain_events under the notification_digest aggregate",
+      "security": "Communications worker functions only; no application or direct table access"
+    },
+    "notification_digest_items": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A notification email delivery included in a summary",
+      "introduced_by_forward": "0138-notification-digests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "digest_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "notification_digests.id"
+        },
+        {
+          "name": "delivery_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "notification_deliveries.id"
+        }
+      ],
+      "unique": [
+        [
+          "delivery_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "constraints": [
+        "A delivery belongs to at most one summary; its delivery state becomes digested."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "digest_id"
+          ]
+        }
+      ],
+      "verbs": "Written by summary assembly only",
+      "history": "Append-only",
+      "security": "Communications worker functions only; no application or direct table access"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

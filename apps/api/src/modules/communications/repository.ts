@@ -243,3 +243,36 @@ export function clearQuietHours(sql: Sql) {
     'SELECT becomuna_auth.clear_my_notification_quiet_hours() AS cleared',
   );
 }
+
+export interface DigestScheduleRow {
+  cadence: 'daily' | 'weekly';
+  send_at: string;
+  weekday: number | null;
+  time_zone: string;
+  updated_at: Date;
+}
+
+export function myDigestSchedule(sql: Sql) {
+  return sql.query<DigestScheduleRow>(
+    'SELECT * FROM becomuna_auth.my_notification_digest()',
+  );
+}
+
+export function setDigestSchedule(
+  sql: Sql,
+  cadence: string,
+  sendAt: string,
+  weekday: number | null,
+  timeZone: string,
+) {
+  return sql.query<{ id: string | null }>(
+    'SELECT becomuna_auth.set_my_notification_digest($1, $2::time, $3::smallint, $4) AS id',
+    [cadence, sendAt, weekday, timeZone],
+  );
+}
+
+export function clearDigestSchedule(sql: Sql) {
+  return sql.query<{ cleared: boolean }>(
+    'SELECT becomuna_auth.clear_my_notification_digest() AS cleared',
+  );
+}
