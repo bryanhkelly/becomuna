@@ -1591,6 +1591,13 @@ try {
             await managerPage
               .getByRole('button', { name: 'Apply filters' })
               .click();
+            // Wait for the filtered read, not the unfiltered page before it.
+            await managerPage.waitForURL(
+              (url) => url.searchParams.get('name') === 'Pending',
+            );
+            await managerPage
+              .getByText('Loading people.', { exact: true })
+              .waitFor({ state: 'detached' });
             const personLink = directory.getByRole('link', {
               name: 'Pending Registrar',
               exact: true,
