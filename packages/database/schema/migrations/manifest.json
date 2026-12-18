@@ -1408,6 +1408,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0141-notification-web-push and recorded its artifact checksum",
       "skippedMessage": "skipped 0141-notification-web-push; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0142-person-record-depth",
+      "sql": "0142-person-record-depth.sql",
+      "modelSha256": "650dd66523a2f06caa07a0fda6050c6947e6662fc9eee633e840886cecba4d75",
+      "schemaSha256": "c26ba317336c8ce63a2fb681779e691131e6b5cfb48ae1ca1f2aa4ce862fe7b4",
+      "artifact": "../forward/0142-person-record-depth.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0142-person-record-depth and recorded its artifact checksum",
+      "skippedMessage": "skipped 0142-person-record-depth; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -13,11 +13,13 @@ import { formatDate, formatDateTime } from '../../lib/format.js';
 import {
   readableCode,
   stateTone,
+  type PersonDetails,
   type PersonRecord,
 } from '../../lib/person-record.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
+import { PersonProfessionalRecords } from './person-professional-records.js';
 import { recordField, ScopeSelector } from '../record-selectors.js';
 
 const staffRoles = [
@@ -55,9 +57,11 @@ function ended(validTo: string | null) {
  */
 export function PersonTeachingTab({
   record,
+  details,
   refresh,
 }: {
   record: PersonRecord;
+  details: PersonDetails | undefined;
   refresh: () => Promise<void>;
 }) {
   const { client } = useScopedSdk();
@@ -269,6 +273,13 @@ export function PersonTeachingTab({
           />
         </Panel>
       )}
+      {details && details.qualifications !== null ? (
+        <PersonProfessionalRecords
+          record={record}
+          details={details}
+          refresh={refresh}
+        />
+      ) : null}
     </>
   );
 }

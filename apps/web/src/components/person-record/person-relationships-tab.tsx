@@ -9,10 +9,12 @@ import { unwrap } from '../../lib/api.js';
 import { formatDate } from '../../lib/format.js';
 import {
   authorityAreas,
+  guardianFeaturesApply,
   personRecordHref,
   readableCode,
   stateTone,
   type PersonAuthority,
+  type PersonDetails,
   type PersonRecord,
 } from '../../lib/person-record.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
@@ -87,11 +89,14 @@ function AuthorityRows({
  */
 export function PersonRelationshipsTab({
   record,
+  details,
   refresh,
 }: {
   record: PersonRecord;
+  details: PersonDetails | undefined;
   refresh: () => Promise<void>;
 }) {
+  const minorRules = guardianFeaturesApply(details);
   const name = `${record.givenName} ${record.familyName}`;
   const isLearner = record.roles.some(
     (role) =>
@@ -128,10 +133,16 @@ export function PersonRelationshipsTab({
           refresh={refresh}
         />
       </Panel>
+      {isLearner && !minorRules ? (
+        <Notice tone="info">
+          {name} is an adult by their recorded birth date, so no guardian
+          authority is granted over them here. They manage their own records.
+        </Notice>
+      ) : null}
       {record.canManage ? (
         <GuardianAuthorityGrant
           organizationId={record.organizationId}
-          {...(isLearner
+          {...(isLearner && minorRules
             ? { dependentId: record.personId }
             : { guardianId: record.personId })}
           onGranted={refresh}

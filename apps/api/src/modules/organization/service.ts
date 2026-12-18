@@ -55,6 +55,27 @@ function personRecordItems(items: PersonRecordItem[] | null | undefined) {
   );
 }
 
+const detailInstants = new Set([
+  ...personRecordInstants,
+  'occurredAt',
+  'submittedAt',
+  'issuedAt',
+  'expiresAt',
+  'verifiedAt',
+]);
+
+/** Normalize the jsonb timestamps of one person-details section. */
+function detailItems(items: PersonRecordItem[] | null | undefined) {
+  return (items ?? []).map((item) =>
+    Object.fromEntries(
+      Object.entries(item).map(([key, value]) => [
+        key,
+        detailInstants.has(key) ? instant(value) : (value ?? null),
+      ]),
+    ),
+  );
+}
+
 type PersonActivity = {
   occurredAt: string;
   kind: string;
@@ -1227,6 +1248,8 @@ export function createOrganizationService(
         cursor?: string;
         roleCode?: string;
         name?: string;
+        siteId?: string;
+        state?: 'active' | 'pending';
       },
     ) {
       assertOrganization(header, organizationId);
@@ -1241,8 +1264,12 @@ export function createOrganizationService(
             organizationId,
             paging.fetchLimit,
             paging.after,
-            query.roleCode ?? null,
-            query.name ?? null,
+            {
+              roleCode: query.roleCode ?? null,
+              name: query.name ?? null,
+              siteId: query.siteId ?? null,
+              state: query.state ?? null,
+            },
           );
           const page = pageOf(rows.rows, paging.limit, (row) => row.person_id);
           return {
@@ -1736,6 +1763,264 @@ export function createOrganizationService(
               givenName: row.given_name,
               familyName: row.family_name,
               established: row.established,
+            })),
+          };
+        },
+      );
+    },
+
+    personSchedule(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      header: string | undefined,
+      range: { start: string; end: string },
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.organizationPersonSchedule(
+            sql,
+            organizationId,
+            personId,
+            range.start,
+            range.end,
+          );
+          return {
+            items: rows.rows.map((row) => ({
+              eventId: row.event_id,
+              sourceKind: row.source_kind,
+              sourceId: row.source_id,
+              classId: row.class_id,
+              title: row.title,
+              state: row.event_state,
+              operationId: row.operation_id,
+              startsAt: instant(row.starts_at),
+              endsAt: instant(row.ends_at),
+              timezone: row.timezone,
+            })),
+          };
+        },
+      );
+    },
+
+    /** The record's deeper sections. A null section is one the actor may not read. */
+    personDetails(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const row = one(
+            (
+              await repository.organizationPersonDetails(
+                sql,
+                organizationId,
+                personId,
+              )
+            ).rows,
+          );
+          const section = (items: PersonRecordItem[] | null) =>
+            items === null ? null : detailItems(items);
+          return {
+            adult: row.adult,
+            teachingLoad: detailItems(row.teaching_load),
+            classAge: detailItems(row.class_age),
+            collectors: section(row.collectors),
+            custodyHold: row.custody_hold,
+            communication: row.communication,
+            audit: section(row.audit),
+            admissions: section(row.admissions),
+            purchases: section(row.purchases),
+            invoices: section(row.invoices),
+            credentials: section(row.credentials),
+            qualifications: section(row.qualifications),
+            canOffboard: row.can_offboard,
+            canRecordQualifications: row.can_record_qualifications,
+          };
+        },
+      );
+    },
+
+    async setRoleEnd(
+      credential: string,
+      organizationId: string,
+      assignmentId: string,
+      header: string | undefined,
+      validTo: string | null,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = one(
+            (
+              await repository.setRoleAssignmentEnd(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                assignmentId,
+                validTo,
+              })
+            ).rows,
+          );
+          return {
+            assignmentId: row.assignment_id,
+            validTo: instant(row.valid_to),
+          };
+        },
+      );
+    },
+
+    /** Ends staffing, placements and roles in the organization, with a reason. */
+    async offboardPerson(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      header: string | undefined,
+      reason: string,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = one(
+            (
+              await repository.offboardOrganizationPerson(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                personId,
+                reason,
+              })
+            ).rows,
+          );
+          return {
+            personId: row.person_id,
+            organizationId,
+            endedClassStaffing: row.ended_class_staffing,
+            endedPlacements: row.ended_placements,
+            revokedRoles: row.revoked_roles,
+          };
+        },
+      );
+    },
+
+    async recordQualification(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      qualificationId: string,
+      header: string | undefined,
+      body: {
+        kind: string;
+        title: string;
+        issuer: string;
+        identifier?: string | null;
+        validFrom: string;
+        validTo?: string | null;
+        verified: boolean;
+      },
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = one(
+            (
+              await repository.recordProfessionalQualification(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                qualificationId,
+                organizationId,
+                personId,
+                kind: body.kind,
+                title: body.title,
+                issuer: body.issuer,
+                identifier: body.identifier ?? null,
+                validFrom: body.validFrom,
+                validTo: body.validTo ?? null,
+                verified: body.verified,
+              })
+            ).rows,
+          );
+          return { qualificationId: row.qualification_id, state: row.state };
+        },
+      );
+    },
+
+    async decideQualification(
+      credential: string,
+      organizationId: string,
+      qualificationId: string,
+      header: string | undefined,
+      body: { decision: 'verify' | 'revoke'; reason?: string | null },
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = one(
+            (
+              await repository.decideProfessionalQualification(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                qualificationId,
+                decision: body.decision,
+                reason: body.reason ?? null,
+              })
+            ).rows,
+          );
+          return { qualificationId: row.qualification_id, state: row.state };
+        },
+      );
+    },
+
+    expiringQualifications(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      withinDays: number,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.expiringQualifications(
+            sql,
+            organizationId,
+            withinDays,
+          );
+          return {
+            items: rows.rows.map((row) => ({
+              qualificationId: row.qualification_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              kind: row.kind,
+              title: row.title,
+              validTo: instant(row.valid_to),
+              expired: row.expired,
             })),
           };
         },

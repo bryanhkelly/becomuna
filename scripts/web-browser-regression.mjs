@@ -1704,10 +1704,19 @@ try {
             const directory = managerPage.getByRole('table', {
               name: 'People',
             });
-            await managerPage.getByLabel('Search by name').fill('Pending');
+            await managerPage
+              .getByLabel('Search', { exact: true })
+              .fill('Pending');
             await managerPage
               .getByRole('button', { name: 'Apply filters' })
               .click();
+            // Wait for the filtered read, not the unfiltered page before it.
+            await managerPage.waitForURL(
+              (url) => url.searchParams.get('name') === 'Pending',
+            );
+            await managerPage
+              .getByText('Loading people.', { exact: true })
+              .waitFor({ state: 'detached' });
             const personLink = directory.getByRole('link', {
               name: 'Pending Registrar',
               exact: true,
@@ -1736,6 +1745,38 @@ try {
               persona: 'platform-administrator',
               destination: recordUrl,
               check: 'person-directory-record-roles-reload',
+            });
+            // A role end date saved from the record persists and appears in
+            // the audited activity with who made the change.
+            const endsOn = new Date(Date.now() + 30 * 86_400_000);
+            const pad = (part) => String(part).padStart(2, '0');
+            await managerPage.getByRole('tab', { name: 'Access' }).click();
+            await managerPage
+              .getByLabel('End registrar role on (local time)')
+              .fill(
+                `${endsOn.getFullYear()}-${pad(endsOn.getMonth() + 1)}-${pad(endsOn.getDate())}T09:00`,
+              );
+            await managerPage
+              .getByRole('button', { name: 'Save end date', exact: true })
+              .click();
+            await managerPage
+              .getByText('Role end date saved.', { exact: true })
+              .waitFor();
+            await managerPage.reload();
+            await managerPage.getByRole('tab', { name: 'Activity' }).click();
+            await managerPage
+              .getByRole('list', { name: 'Activity for Pending Registrar' })
+              .getByText(/^Role end date changed by /)
+              .first()
+              .waitFor();
+            await managerPage.getByRole('tab', { name: 'Schedule' }).click();
+            await managerPage
+              .getByRole('heading', { name: 'Next two weeks', exact: true })
+              .waitFor();
+            coverage.push({
+              persona: 'platform-administrator',
+              destination: recordUrl,
+              check: 'person-record-role-end-audit-schedule',
             });
           } finally {
             await inviteContext.close();

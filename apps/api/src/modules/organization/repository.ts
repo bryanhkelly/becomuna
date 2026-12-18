@@ -652,13 +652,223 @@ export function personDirectory(
   organizationId: string,
   limit: number,
   after: string | null,
-  roleCode: string | null,
-  name: string | null,
+  filters: {
+    roleCode: string | null;
+    name: string | null;
+    siteId: string | null;
+    state: 'active' | 'pending' | null;
+  },
 ) {
   return sql.query<PersonDirectoryRow>(
     `SELECT person_id, given_name, family_name, preferred_name, roles
-     FROM becomuna_auth.organization_person_directory($1, $2, $3, $4, $5)`,
-    [organizationId, limit, after, roleCode, name],
+     FROM becomuna_auth.organization_person_directory($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      organizationId,
+      limit,
+      after,
+      filters.roleCode,
+      filters.name,
+      filters.siteId,
+      filters.state,
+    ],
+  );
+}
+
+export type PersonScheduleRow = {
+  event_id: string;
+  source_kind: 'teaching' | 'learning' | 'supervision' | 'conference';
+  source_id: string;
+  class_id: string | null;
+  title: string;
+  event_state: string;
+  operation_id: string;
+  starts_at: Date;
+  ends_at: Date;
+  timezone: string;
+};
+
+/** Organization calendar events a person teaches, attends, supervises or meets in. */
+export function organizationPersonSchedule(
+  sql: Sql,
+  organizationId: string,
+  personId: string,
+  start: string,
+  end: string,
+) {
+  return sql.query<PersonScheduleRow>(
+    `SELECT event_id, source_kind, source_id, class_id, title, event_state,
+            operation_id, starts_at, ends_at, timezone
+     FROM becomuna_auth.organization_person_schedule($1, $2, $3, $4)`,
+    [organizationId, personId, start, end],
+  );
+}
+
+type JsonRecords = Record<string, unknown>[];
+
+export type PersonDetailsRow = {
+  adult: boolean | null;
+  teaching_load: JsonRecords;
+  class_age: JsonRecords;
+  collectors: JsonRecords | null;
+  custody_hold: boolean | null;
+  communication: {
+    quietHours: { startsAt: string; endsAt: string; timeZone: string } | null;
+    preferences: { channel: string; purpose: string; state: string }[];
+  } | null;
+  audit: JsonRecords | null;
+  admissions: JsonRecords | null;
+  purchases: JsonRecords | null;
+  invoices: JsonRecords | null;
+  credentials: JsonRecords | null;
+  qualifications: JsonRecords | null;
+  can_offboard: boolean;
+  can_record_qualifications: boolean;
+};
+
+/** Workload, safety, communication, audit, finance and professional records. */
+export function organizationPersonDetails(
+  sql: Sql,
+  organizationId: string,
+  personId: string,
+) {
+  return sql.query<PersonDetailsRow>(
+    `SELECT adult, teaching_load, class_age, collectors, custody_hold,
+            communication, audit, admissions, purchases, invoices, credentials,
+            qualifications, can_offboard, can_record_qualifications
+     FROM becomuna_auth.organization_person_details($1, $2)`,
+    [organizationId, personId],
+  );
+}
+
+export function setRoleAssignmentEnd(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    assignmentId: string;
+    validTo: string | null;
+  },
+) {
+  return sql.query<{ assignment_id: string; valid_to: Date | null }>(
+    `SELECT assignment_id, valid_to
+     FROM becomuna_auth.set_role_assignment_end($1, $2, $3, $4, $5)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.assignmentId,
+      input.validTo,
+    ],
+  );
+}
+
+export function offboardOrganizationPerson(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+    reason: string;
+  },
+) {
+  return sql.query<{
+    person_id: string;
+    ended_class_staffing: number;
+    ended_placements: number;
+    revoked_roles: number;
+  }>(
+    `SELECT person_id, ended_class_staffing, ended_placements, revoked_roles
+     FROM becomuna_auth.offboard_organization_person($1, $2, $3, $4, $5)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+      input.reason,
+    ],
+  );
+}
+
+export function recordProfessionalQualification(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    qualificationId: string;
+    organizationId: string;
+    personId: string;
+    kind: string;
+    title: string;
+    issuer: string;
+    identifier: string | null;
+    validFrom: string;
+    validTo: string | null;
+    verified: boolean;
+  },
+) {
+  return sql.query<{ qualification_id: string; state: string }>(
+    `SELECT qualification_id, state
+     FROM becomuna_auth.record_professional_qualification(
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.qualificationId,
+      input.organizationId,
+      input.personId,
+      input.kind,
+      input.title,
+      input.issuer,
+      input.identifier,
+      input.validFrom,
+      input.validTo,
+      input.verified,
+    ],
+  );
+}
+
+export function decideProfessionalQualification(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    qualificationId: string;
+    decision: 'verify' | 'revoke';
+    reason: string | null;
+  },
+) {
+  return sql.query<{ qualification_id: string; state: string }>(
+    `SELECT qualification_id, state
+     FROM becomuna_auth.decide_professional_qualification($1, $2, $3, $4, $5, $6)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.qualificationId,
+      input.decision,
+      input.reason,
+    ],
+  );
+}
+
+export function expiringQualifications(
+  sql: Sql,
+  organizationId: string,
+  withinDays: number,
+) {
+  return sql.query<{
+    qualification_id: string;
+    person_id: string;
+    given_name: string;
+    family_name: string;
+    kind: string;
+    title: string | null;
+    valid_to: Date;
+    expired: boolean;
+  }>(
+    `SELECT qualification_id, person_id, given_name, family_name, kind, title,
+            valid_to, expired
+     FROM becomuna_auth.organization_expiring_qualifications($1, $2)`,
+    [organizationId, withinDays],
   );
 }
 
