@@ -38,6 +38,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "delivery_lifecycle.sql",
     ROOT / "schema" / "scenarios" / "classroom_adult_departure.sql",
     ROOT / "schema" / "scenarios" / "class_age_policy.sql",
+    ROOT / "schema" / "scenarios" / "site_device_administration.sql",
     ROOT / "schema" / "scenarios" / "assessed_delivery.sql",
     ROOT / "schema" / "scenarios" / "academic_issuance.sql",
     ROOT / "schema" / "scenarios" / "benefit_ledger.sql",

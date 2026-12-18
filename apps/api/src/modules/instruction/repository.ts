@@ -813,11 +813,12 @@ export function pairDevice(
     clientId: string;
     deviceId: string;
     pairingDigest: string;
+    deviceDigest: string;
   },
 ) {
   return sql.query<{ id: string }>(
-    `SELECT becomuna_auth.instruction_pair_device(
-       $1,$2,$3,$4,$5,$6,$7,$8
+    `SELECT becomuna_auth.instruction_pair_registered_device(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9
      ) AS id`,
     [
       input.sessionId,
@@ -828,6 +829,107 @@ export function pairDevice(
       input.clientId,
       input.deviceId,
       input.pairingDigest,
+      input.deviceDigest,
+    ],
+  );
+}
+
+export interface SiteDeviceRow {
+  device_id: string;
+  label: string;
+  category: string;
+  managed: boolean;
+  state: 'active' | 'suspended' | 'retired';
+  registered_at: Date;
+  last_seen_at: Date | null;
+  open_connections: number;
+}
+
+type SiteScope = CommandScope & { siteId: string };
+
+function siteArgs(scope: SiteScope) {
+  return [
+    scope.sessionId,
+    scope.digest,
+    scope.siteId,
+    scope.operationId,
+    scope.organizationId,
+  ];
+}
+
+export function listSiteDevices(sql: Sql, scope: SiteScope) {
+  return sql.query<SiteDeviceRow>(
+    'SELECT * FROM becomuna_auth.list_site_devices($1,$2,$3,$4,$5)',
+    siteArgs(scope),
+  );
+}
+
+export function setSiteDeviceState(
+  sql: Sql,
+  scope: SiteScope,
+  deviceId: string,
+  state: string,
+) {
+  return sql.query<{ state: string }>(
+    'SELECT becomuna_auth.set_site_device_state($1,$2,$3,$4,$5,$6,$7) AS state',
+    [
+      scope.sessionId,
+      scope.digest,
+      deviceId,
+      scope.siteId,
+      scope.operationId,
+      scope.organizationId,
+      state,
+    ],
+  );
+}
+
+export interface SiteDevicePolicyRow {
+  policy_id: string;
+  revision: number;
+  shared_device_required: boolean;
+  managed_assessments_required: boolean;
+  idle_timeout_minutes: number;
+  allowed_categories: string[];
+  approved_by: string;
+  valid_from: Date;
+}
+
+export function readSiteDevicePolicy(sql: Sql, scope: SiteScope) {
+  return sql.query<SiteDevicePolicyRow>(
+    'SELECT * FROM becomuna_auth.read_site_device_policy($1,$2,$3,$4,$5)',
+    siteArgs(scope),
+  );
+}
+
+export function setSiteDevicePolicy(
+  sql: Sql,
+  scope: SiteScope,
+  input: {
+    policyId: string;
+    expectedRevision: number;
+    sharedDeviceRequired: boolean;
+    managedAssessmentsRequired: boolean;
+    idleTimeoutMinutes: number;
+    allowedCategories: string[];
+  },
+) {
+  return sql.query<{ revision: number }>(
+    `SELECT becomuna_auth.set_site_device_policy(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb
+     ) AS revision`,
+    [
+      scope.sessionId,
+      scope.digest,
+      input.policyId,
+      scope.siteId,
+      scope.operationId,
+      scope.organizationId,
+      input.expectedRevision,
+      input.sharedDeviceRequired,
+      input.managedAssessmentsRequired,
+      input.idleTimeoutMinutes,
+      JSON.stringify(input.allowedCategories),
     ],
   );
 }

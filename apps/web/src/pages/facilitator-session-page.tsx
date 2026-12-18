@@ -51,7 +51,7 @@ import {
   ClassroomSupervisionPanel,
   useFacilitatedRunReadiness,
 } from '../components/classroom-supervision-panel.js';
-import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
+import { ClassSessionMeeting } from '../components/class-session-meeting.js';
 import {
   classRecordLink,
   institutionalScopeLink,
@@ -750,7 +750,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               participation, completion, or a grade. The presentation panel is a
               read-only view of the current server-recorded prompt.
             </Notice>
-            <MeetingLaunchButton
+            <ClassSessionMeeting
               occurrenceId={occurrenceId}
               schedule={session}
             />

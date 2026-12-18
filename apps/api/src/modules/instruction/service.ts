@@ -100,6 +100,21 @@ function requireOperationScope(principal: Principal, permission: string) {
   };
 }
 
+/** Device administration addresses one site of the selected operation. A
+ * workspace narrowed to another site does not reach it; the database
+ * decides whether the actor manages devices at that site. */
+function requireDeviceSiteScope(principal: Principal, siteId: string) {
+  const scope = requireOperationScope(principal, 'manage_devices');
+  if (principal.workspace.siteId && principal.workspace.siteId !== siteId) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  return { ...scope, siteId };
+}
+
+function isoOrNull(value: Date | null) {
+  return value ? new Date(value).toISOString() : null;
+}
+
 function requirePlacementScope(
   principal: Principal,
   path: { organizationId: string; operationId: string },
@@ -402,31 +417,138 @@ export function createInstructionService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          const scope = requireOperationScope(principal, 'manage_devices');
-          if (
-            !principal.workspace.siteId ||
-            principal.workspace.siteId !== siteId
-          ) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
-          const result = await repository.registerDevice(
-            sql,
-            { ...scope, siteId },
-            {
-              deviceId: body.deviceId,
-              deviceDigest: createHash('sha256')
-                .update(body.deviceKey)
-                .digest('hex'),
-              label: body.label,
-              category: body.category,
-              managed: body.managed,
-            },
-          );
+          const scope = requireDeviceSiteScope(principal, siteId);
+          const result = await repository.registerDevice(sql, scope, {
+            deviceId: body.deviceId,
+            deviceDigest: createHash('sha256')
+              .update(body.deviceKey)
+              .digest('hex'),
+            label: body.label,
+            category: body.category,
+            managed: body.managed,
+          });
           return {
             deviceId: instructionReceipt(result.rows[0]?.id, body.deviceId),
             siteId,
             state: 'active',
           };
+        },
+      );
+    },
+    listSiteDevices(credential: string, siteId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const scope = requireDeviceSiteScope(principal, siteId);
+          const result = await repository.listSiteDevices(sql, scope);
+          return {
+            siteId,
+            items: result.rows.map((row) => ({
+              deviceId: row.device_id,
+              label: row.label,
+              category: row.category,
+              managed: row.managed,
+              state: row.state,
+              registeredAt: new Date(row.registered_at).toISOString(),
+              lastSeenAt: isoOrNull(row.last_seen_at),
+              openConnections: row.open_connections,
+            })),
+          };
+        },
+      );
+    },
+    setSiteDeviceState(
+      credential: string,
+      siteId: string,
+      deviceId: string,
+      state: 'active' | 'suspended' | 'retired',
+    ) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireDeviceSiteScope(principal, siteId);
+          const result = await repository.setSiteDeviceState(
+            sql,
+            scope,
+            deviceId,
+            state,
+          );
+          if (result.rows[0]?.state !== state) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { siteId, deviceId, state };
+        },
+      );
+    },
+    readSiteDevicePolicy(credential: string, siteId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const scope = requireDeviceSiteScope(principal, siteId);
+          const row = (await repository.readSiteDevicePolicy(sql, scope))
+            .rows[0];
+          return {
+            siteId,
+            policy: row
+              ? {
+                  policyId: row.policy_id,
+                  revision: row.revision,
+                  sharedDeviceRequired: row.shared_device_required,
+                  managedAssessmentsRequired: row.managed_assessments_required,
+                  idleTimeoutMinutes: row.idle_timeout_minutes,
+                  allowedCategories: row.allowed_categories,
+                  approvedBy: row.approved_by,
+                  validFrom: new Date(row.valid_from).toISOString(),
+                }
+              : null,
+          };
+        },
+      );
+    },
+    setSiteDevicePolicy(
+      credential: string,
+      siteId: string,
+      body: {
+        policyId: string;
+        expectedRevision: number;
+        sharedDeviceRequired: boolean;
+        managedAssessmentsRequired: boolean;
+        idleTimeoutMinutes: number;
+        allowedCategories: string[];
+      },
+    ) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireDeviceSiteScope(principal, siteId);
+          const categories = body.allowedCategories.map((value) =>
+            value.trim(),
+          );
+          const result = await repository.setSiteDevicePolicy(sql, scope, {
+            ...body,
+            allowedCategories: categories,
+          });
+          const revision = result.rows[0]?.revision;
+          if (typeof revision !== 'number') {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { siteId, policyId: body.policyId, revision };
         },
       );
     },
@@ -470,6 +592,7 @@ export function createInstructionService(database: Database) {
         connectionId: string;
         clientId: string;
         deviceId: string;
+        deviceKey: string;
         pairingToken: string;
       },
     ) {
@@ -488,6 +611,9 @@ export function createInstructionService(database: Database) {
             deviceId: body.deviceId,
             pairingDigest: createHash('sha256')
               .update(body.pairingToken)
+              .digest('hex'),
+            deviceDigest: createHash('sha256')
+              .update(body.deviceKey)
               .digest('hex'),
           });
           return {

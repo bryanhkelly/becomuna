@@ -65,6 +65,16 @@ import {
   registerResourceGrantRoutes,
   registerResourceRoutes,
 } from './modules/resources/routes.js';
+import {
+  loadNativeLiveKitBinding,
+  type NativeLiveKitBinding,
+} from './modules/resources/native-livekit-account.js';
+import { registerNativeMediaRoutes } from './modules/resources/native-media-routes.js';
+import {
+  loadNativeMediaWebhookTarget,
+  registerNativeMediaWebhookRoute,
+  type NativeMediaWebhookTarget,
+} from './modules/resources/native-media-webhook-routes.js';
 import { registerReportingRoutes } from './modules/reporting/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
 import { registerSisRoutes } from './modules/sis/routes.js';
@@ -129,6 +139,8 @@ export interface AppOverrides {
   resendReceiptTarget?: ResendReceiptTarget;
   paymentProvider?: PaymentProvider | null;
   paymentWebhookTarget?: PaymentWebhookTarget | null;
+  nativeLiveKitBinding?: NativeLiveKitBinding | null;
+  nativeMediaWebhookTarget?: NativeMediaWebhookTarget | null;
 }
 
 export async function createApp(
@@ -495,6 +507,17 @@ export async function createApp(
   registerResourceRoutes(app, database, resourceAccessKeys);
   registerResourceGrantRoutes(app, database);
   registerClassSessionMeetingLaunchRoute(app, database, resourceAccessKeys);
+  const nativeLiveKitBinding =
+    overrides.nativeLiveKitBinding === undefined
+      ? loadNativeLiveKitBinding(process.env)
+      : (overrides.nativeLiveKitBinding ?? undefined);
+  registerNativeMediaRoutes(app, database, nativeLiveKitBinding);
+  await registerNativeMediaWebhookRoute(
+    app,
+    overrides.nativeMediaWebhookTarget === undefined
+      ? loadNativeMediaWebhookTarget(process.env, nativeLiveKitBinding)
+      : (overrides.nativeMediaWebhookTarget ?? undefined),
+  );
 
   return app;
 }

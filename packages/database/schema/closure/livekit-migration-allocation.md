@@ -1,6 +1,6 @@
-# Migration allocation — LiveKit native realtime (next eligible 0108)
+# Migration allocation — LiveKit native realtime (registered as 0132)
 
-**Status:** Pending, not registered. Earlier 0098 reservation is superseded by the December 17 baseline reconciliation. Allocate the next contiguous manifest id when ready.
+**Status:** Registered on December 18, 2026 as `0132-native-livekit-media` (product-owner directed, "fully implement livekit"). The native media candidates (room instances and connections, server-authorized join, signed provider observations, the restricted worker role) were promoted into the forward artifact together with organization activation, Class Session provisioning, detach and status commands. Not applied to primary. The history below is retained as evidence.
 
 | Field | Value |
 | ----- | ----- |

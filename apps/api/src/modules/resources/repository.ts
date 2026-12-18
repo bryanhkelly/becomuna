@@ -178,7 +178,7 @@ export function authorizeMeetingLaunch(
   );
 }
 
-/** Pending canonical native-media authorization command. */
+/** Canonical native-media join authorization (migration 0132). */
 export interface NativeMeetingJoinRow {
   owner_organization_id: string;
   room_instance_id: string;
@@ -209,6 +209,104 @@ export function authorizeNativeMeetingJoin(
       siteId,
       requestId,
     ],
+  );
+}
+
+export interface ClassSessionMeetingStatusRow {
+  meeting_kind: 'none' | 'external' | 'native';
+  can_join: boolean;
+  can_manage: boolean;
+  native_available: boolean;
+}
+
+function occurrenceArgs(
+  command: ResourceCommand,
+  occurrenceId: string,
+  operationId: string,
+  siteId: string | null,
+) {
+  return [
+    command.sessionId,
+    command.digest,
+    occurrenceId,
+    command.organizationId,
+    operationId,
+    siteId,
+  ];
+}
+
+export function classSessionMeetingStatus(
+  sql: Sql,
+  command: ResourceCommand,
+  occurrenceId: string,
+  operationId: string,
+  siteId: string | null,
+) {
+  return sql.query<ClassSessionMeetingStatusRow>(
+    'SELECT * FROM becomuna_auth.class_session_meeting_status($1,$2,$3,$4,$5,$6)',
+    occurrenceArgs(command, occurrenceId, operationId, siteId),
+  );
+}
+
+export function provisionClassSessionNativeMeeting(
+  sql: Sql,
+  command: ResourceCommand,
+  occurrenceId: string,
+  operationId: string,
+  siteId: string | null,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.provision_class_session_native_meeting($1,$2,$3,$4,$5,$6) AS id',
+    occurrenceArgs(command, occurrenceId, operationId, siteId),
+  );
+}
+
+export function detachClassSessionNativeMeeting(
+  sql: Sql,
+  command: ResourceCommand,
+  occurrenceId: string,
+  operationId: string,
+  siteId: string | null,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.detach_class_session_native_meeting($1,$2,$3,$4,$5,$6) AS id',
+    occurrenceArgs(command, occurrenceId, operationId, siteId),
+  );
+}
+
+export interface NativeMediaAccountRow {
+  connection_id: string;
+  state: 'active' | 'revoked';
+  authorized_at: Date;
+  revoked_at: Date | null;
+}
+
+export function readNativeMediaAccount(sql: Sql, command: ResourceCommand) {
+  return sql.query<NativeMediaAccountRow>(
+    'SELECT * FROM becomuna_auth.read_native_media_connection($1,$2,$3)',
+    commandArgs(command),
+  );
+}
+
+export function activateNativeMediaAccount(
+  sql: Sql,
+  command: ResourceCommand,
+  connectionId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.activate_native_media_connection($1,$2,$3,$4) AS id',
+    [...commandArgs(command), connectionId],
+  );
+}
+
+export function revokeNativeMediaAccount(
+  sql: Sql,
+  command: ResourceCommand,
+  connectionId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.revoke_native_media_connection($1,$2,$3,$4) AS id',
+    [...commandArgs(command), connectionId],
   );
 }
 

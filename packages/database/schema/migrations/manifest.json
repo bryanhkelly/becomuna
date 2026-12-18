@@ -1308,6 +1308,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0131-curriculum-purchase-readback and recorded its artifact checksum",
       "skippedMessage": "skipped 0131-curriculum-purchase-readback; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0132-native-livekit-media",
+      "sql": "0132-native-livekit-media.sql",
+      "modelSha256": "bce8c884c02ddff1280835bad0f8ab55fe3e39f6be45cb852f6dbf3a3366f90e",
+      "schemaSha256": "a260da212348fc93c063fdc34f823868bcad240aeb5ef4ceb1d33222de005a13",
+      "artifact": "../forward/0132-native-livekit-media.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0132-native-livekit-media and recorded its artifact checksum",
+      "skippedMessage": "skipped 0132-native-livekit-media; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0133-site-device-administration",
+      "sql": "0133-site-device-administration.sql",
+      "modelSha256": "bce8c884c02ddff1280835bad0f8ab55fe3e39f6be45cb852f6dbf3a3366f90e",
+      "schemaSha256": "3399edbaa7489b6772ff1c3bf06c9afe447d7021ad74cbf44c88a72d1e81800d",
+      "artifact": "../forward/0133-site-device-administration.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0133-site-device-administration and recorded its artifact checksum",
+      "skippedMessage": "skipped 0133-site-device-administration; recorded checksum matches the forward artifact"
     }
   ]
 }

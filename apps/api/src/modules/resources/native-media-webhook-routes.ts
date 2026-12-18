@@ -1,31 +1,68 @@
 import type { FastifyInstance } from 'fastify';
-import type { Database } from '../../foundation/database.js';
+import { createDatabase } from '../../foundation/database.js';
+import { ApiError } from '../../foundation/errors.js';
 import { errorSchema } from '../../foundation/http.js';
+import type { NativeLiveKitBinding } from './native-livekit-account.js';
 import type { NativeMediaWebhookAccount } from './native-media-observation.js';
 import {
   createNativeMediaReceiptRepository,
   reconcileNativeMediaReceipt,
+  type NativeMediaReceiptRepository,
 } from './native-media-receipts.js';
+import { nativeMediaWorkerTarget } from './native-media-worker-configuration.js';
 
 const maxBodyBytes = 1024 * 1024;
 
-/** Unregistered until the receipt migration, restricted worker and provider
- * account binding are accepted. The endpoint never accepts a tenant/account
- * identifier from the payload, path or query. */
-export function registerNativeMediaWebhookRoute(
+export interface NativeMediaWebhookTarget {
+  account: NativeMediaWebhookAccount;
+  repository: NativeMediaReceiptRepository;
+  close?: () => Promise<void>;
+}
+
+/** Receipts need the hosting binding and the restricted worker database;
+ * without either the callback answers 503 and records nothing. */
+export function loadNativeMediaWebhookTarget(
+  environment: NodeJS.ProcessEnv,
+  binding: NativeLiveKitBinding | undefined,
+): NativeMediaWebhookTarget | undefined {
+  if (environment['BECOMUNA_LIVEKIT_RECEIPTS_ENABLED'] !== '1') {
+    return undefined;
+  }
+  if (!binding) {
+    throw new Error('LiveKit receipts require the LiveKit account binding');
+  }
+  const database = createDatabase(nativeMediaWorkerTarget(environment));
+  return {
+    account: {
+      ownerOrganizationId: binding.ownerOrganizationId,
+      providerConnectionId: binding.providerConnectionId,
+      signingKey: {
+        apiKey: binding.configuration.apiKey,
+        apiSecret: binding.configuration.apiSecret,
+      },
+    },
+    repository: createNativeMediaReceiptRepository(database),
+    close: () => database.close(),
+  };
+}
+
+/** The endpoint never accepts a tenant or account identifier from the
+ * payload, path or query: the configured binding scopes every receipt. */
+export async function registerNativeMediaWebhookRoute(
   app: FastifyInstance,
-  workerDatabase: Database,
-  account: NativeMediaWebhookAccount,
-): void {
-  const repository = createNativeMediaReceiptRepository(workerDatabase);
+  target: NativeMediaWebhookTarget | undefined,
+): Promise<void> {
   // Scope the raw-body parser to the provider callback. Do not change the
   // existing JSON parser or consume a body before signature verification.
-  void app.register((scope, _options, done) => {
+  await app.register((scope, _options, done) => {
     scope.addContentTypeParser(
       'application/webhook+json',
       { parseAs: 'buffer', bodyLimit: maxBodyBytes },
       (_request, body, callback) => callback(null, body),
     );
+    scope.addHook('onClose', async () => {
+      await target?.close?.();
+    });
     scope.post<{ Body: Buffer }>(
       '/api/v1/provider-callbacks/livekit',
       {
@@ -33,24 +70,40 @@ export function registerNativeMediaWebhookRoute(
         schema: {
           operationId: 'receiveNativeMediaObservation',
           tags: ['Resources'],
+          summary: 'Receive a signed LiveKit room or participant event',
+          description:
+            'The exact request bytes and the LiveKit Authorization JWT authenticate the provider callback. Not an end-user operation.',
           response: {
+            204: { type: 'null' },
             401: errorSchema,
             404: errorSchema,
             409: errorSchema,
+            415: errorSchema,
             503: errorSchema,
           },
         },
       },
       async (request, reply) => {
         reply.header('Cache-Control', 'private, no-store');
+        if (!target) {
+          throw new ApiError(
+            503,
+            'unavailable',
+            'Media callbacks are unavailable.',
+          );
+        }
         if (!Buffer.isBuffer(request.body)) {
-          return reply.code(415).send();
+          throw new ApiError(
+            415,
+            'unsupported_media_type',
+            'Media callbacks use application/webhook+json.',
+          );
         }
         await reconcileNativeMediaReceipt(
-          repository,
+          target.repository,
           request.body,
           request.headers.authorization,
-          account,
+          target.account,
         );
         return reply.code(204).send();
       },

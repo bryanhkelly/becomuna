@@ -14,6 +14,7 @@ import {
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { SiteDeviceAdministration } from '../components/site-device-administration.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -64,6 +65,13 @@ export function SiteSettingsPage() {
   // These existing commands still require organization-level authority.
   // A delegated site leader can use site-scoped Launch Studio and branding.
   const canManageOrganization = canManageSite && !workspace.siteScoped;
+  // Device administration runs in the selected operation workspace.
+  const canManageDevices =
+    workspace?.state === 'resolved' &&
+    workspace.organizationId === organizationId &&
+    Boolean(workspace.operationId) &&
+    workspace.capabilities.includes('manage_devices') &&
+    (!workspace.siteId || workspace.siteId === siteId);
   const spaces = useSdkQuery(
     `${scopeKey}:site-spaces:${organizationId}:${siteId}`,
     async (signal) => {
@@ -402,6 +410,9 @@ export function SiteSettingsPage() {
                     }
                   />
                 </Panel>
+                {canManageDevices && data.status === 'active' ? (
+                  <SiteDeviceAdministration siteId={siteId} />
+                ) : null}
                 {canManageOrganization && data.status !== 'closed' ? (
                   <Panel title="Create learning space">
                     <OperationForm

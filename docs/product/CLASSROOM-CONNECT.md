@@ -28,13 +28,15 @@ Authorized pickup is a separate, explicit in-person safeguarding policy applicab
 
 Implementation status: adult voluntary departure is enforced in duty check-out and run closure from the canonical operation-scoped birth date (migration `0103-classroom-adult-departure`, applied to primary; see the [December 17 coordination reset](../development/log/2026-12/2026-12-17-coordination-reset.md)). Safe pickup (migration `0116-classroom-safe-pickup`, applied to primary on 2026-12-17): the room roster states whether each learner may leave on their own (a verified adult) or requires release, room check-out is refused for anyone who is not a verified adult, and supervising staff release such a learner only to a collector the canonical read verifies (no collectors under a custody hold). Class age designation (migration `0119-class-age-policy`, applied to primary on 2026-12-18): a Class manager sets 18+, under 18 or all ages and whether authorized pickup is required. Enrollment refuses a learner the designation does not admit, including an unknown birth date for an age-restricted Class, on every enrollment path. A designation that current enrollments do not satisfy is refused. A minor enrolled only in Classes designated without pickup may leave the room on their own; otherwise a minor is released to an authorized collector. A Class with no designation keeps the earlier rules. Defaults at Class creation and reconciliation of existing Classes are not yet implemented; see the active work record.
 
+Site devices and online video (migrations `0133-site-device-administration` and `0132-native-livekit-media`, not yet applied to primary): a site device manager (`manage_devices`, granted to organization administrators and site leaders) registers a classroom device in Site settings, suspends, reactivates or retires it, and revises the site device policy against its current revision. Suspending or retiring a device ends its open connections; retirement is final. A registered device pairs only by proving the device key it was registered with, so a copied device id is not enough. An organization manager activates Becomuna-hosted online video for the organization once the hosting binding is configured. A Class Session's assigned teacher or a delivery manager then adds or removes online video for the session; an online session holds one current meeting, native or external. Participants receive a short-lived join credential from the canonical API; a media connection is not attendance, and revoking the organization's activation closes every room.
+
 ## Lifecycle
 
 Schedule occurrence, plan activities from the adopted curriculum, rehearse authorized video, start run, open pairing, present synchronized media, release activity, collect responses, disconnect/close, finish run.
 
 ## Authorization
 
-Resource and run membership, authorized staff and scoped device connections; conceal unauthorized resources.
+Resource and run membership, authorized staff and scoped device connections; conceal unauthorized resources. Site device administration requires `manage_devices` for the device's site. Online video activation requires `manage_organization`; provisioning requires session staff, a current Class staff assignment or `manage_delivery`.
 
 ## Dependencies
 
@@ -43,6 +45,7 @@ Learning, scheduling, attendance and communications.
 ## Implementation
 
 - [instruction module](../../apps/api/src/modules/instruction)
+- [resources module: native media](../../apps/api/src/modules/resources/native-media-routes.ts)
 - [WS-03 detailed consumer contract](../api/workstreams/ws-03/consumer-contract.md)
 - [Generated OpenAPI](../../packages/contracts/openapi/openapi.json) and [SDK](../../packages/sdk).
 

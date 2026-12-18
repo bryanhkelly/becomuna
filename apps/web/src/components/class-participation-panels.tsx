@@ -13,7 +13,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ScheduleSession } from '../lib/learner-data.js';
-import { MeetingLaunchButton } from './meeting-launch-button.js';
+import { ClassSessionMeeting } from './class-session-meeting.js';
 import { unwrap } from '../lib/api.js';
 
 import { useSdkQuery } from '../lib/query.js';
@@ -58,7 +58,7 @@ export function SchedulePanel({
               { label: 'Actual end', value: dateTime(session.actualEnd) },
             ]}
           />
-          <MeetingLaunchButton
+          <ClassSessionMeeting
             occurrenceId={session.id}
             schedule={session}
             audience="learner"
