@@ -21,7 +21,7 @@ Owner clarification, 2026-12-16: support 18+, under 18 and all ages as explicit 
 
 - Safe pickup (migration `0116-classroom-safe-pickup`; see the [development log](../log/2026-12/2026-12-17-classroom-connect-safe-pickup.md)): the roster states each learner's departure rule, room check-out is refused for anyone who may not leave alone, and supervising staff release a learner only to a verified collector.
 - Class age designation (migration `0119-class-age-policy`; see the [development log](../log/2026-12/2026-12-17-classroom-connect-class-age-policy.md)): `getClassAgePolicy` and `setClassAgePolicy` on the Class, enrollment eligibility enforced by a trigger on every enrollment path, and room departure resolved from the learner's Classes on the session. The class detail page shows the designation and lets a Class manager set it.
-- Room roster departures (migration `0130-classroom-roster-departures`; see the [development log](../log/2026-12/2026-12-18-classroom-connect-roster-departures.md)): the roster keeps each learner's latest presence, so a learner who left reads as departed and the departed count is real.
+- Room roster departures (migration `0130-classroom-roster-departures`; see the [development log](../log/2026-12/2026-12-18-classroom-connect-roster-departures.md)): the roster keeps each learner's latest presence, so a learner who left reads as departed and the departed count is real; applied to primary on 2026-12-18.
 - Next: organization and Program defaults at Class creation, explicit reconciliation of existing Classes before a designation is required, and an escalation path for a custody hold. `supervisionRequired` is still derived from delivery mode.
 
 ## Traceability

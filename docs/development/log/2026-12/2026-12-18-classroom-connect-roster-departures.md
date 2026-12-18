@@ -19,7 +19,7 @@ WS-CLASSROOM-CONNECT, owner-directed ("Fix roster departures"). Base: main `7580
 
 ## Remaining work
 
-- Not applied to primary `becomuna_v1`; that needs separate owner authorization.
+- Applied to primary `becomuna_v1` on the owner's instruction; see [Primary application of 0130](2026-12-18-primary-0130.md).
 - Canonical CI (`verify` and `browser-regression`) on the pushed revision is the acceptance record.
 
 ## References
