@@ -208,8 +208,8 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CURRICULUM-MARKETPLACE.md",
-      "note": "#139 merged; 0071 is on main and primary. Purchase list/detail registered as 0131 (not applied to primary) with routes in the generated SDK. Supplier settlement and independent integration acceptance remain. No payout/provider activation or parallel UI work.",
-      "evidence": "log/2026-12/2026-12-18-curriculum-purchase-readback.md"
+      "note": "#139 merged; 0071 is on main and primary. Purchase list/detail (0131) and supplier payouts with buyer checkout (0134) are registered, not applied to primary. Web screens and independent integration acceptance remain. No live provider activation.",
+      "evidence": "log/2026-12/2026-12-18-curriculum-supplier-payouts.md"
     },
     {
       "id": "WS-AI-EXECUTION-FOUNDATION",

@@ -945,6 +945,7 @@ export interface SellerTransferRow extends QueryResultRow {
   reversed: string;
   currency: string;
   created_at: Date;
+  supplier_share: string;
 }
 
 export function organizationSellerTransfers(
@@ -954,8 +955,36 @@ export function organizationSellerTransfers(
 ) {
   return sql.query<SellerTransferRow>(
     `SELECT transfer_id, order_id, payment_reference, transfer_reference,
-            gross::text, fee::text, net::text, reversed::text, currency, created_at
+            gross::text, fee::text, net::text, reversed::text, currency, created_at,
+            supplier_share::text
      FROM becomuna_auth.organization_seller_transfers($1,$2)`,
+    [organizationId, limit],
+  );
+}
+
+export interface SupplierTransferRow extends QueryResultRow {
+  transfer_id: string;
+  order_id: string;
+  payable_id: string;
+  distributor_id: string;
+  course_version_id: string;
+  title: string;
+  transfer_reference: string;
+  amount: string;
+  reversed: string;
+  currency: string;
+  created_at: Date;
+}
+
+export function organizationSupplierTransfers(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+) {
+  return sql.query<SupplierTransferRow>(
+    `SELECT transfer_id, order_id, payable_id, distributor_id, course_version_id,
+            title, transfer_reference, amount::text, reversed::text, currency, created_at
+     FROM becomuna_auth.organization_supplier_transfers($1,$2)`,
     [organizationId, limit],
   );
 }

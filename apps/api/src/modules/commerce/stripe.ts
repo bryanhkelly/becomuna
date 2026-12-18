@@ -450,8 +450,15 @@ export function createStripeProvider(
           transfer_group: input.paymentReference,
           'metadata[becomuna_payment_id]': input.paymentId,
         });
+        // A sale pays at most one seller and one supplier transfer.
+        const supplier = input.recipient === 'supplier';
+        if (supplier) form.set('metadata[becomuna_recipient]', 'supplier');
         const result = transferSchema.safeParse(
-          await call('transfers', form, 'transfer/' + input.paymentId),
+          await call(
+            'transfers',
+            form,
+            (supplier ? 'supplier-transfer/' : 'transfer/') + input.paymentId,
+          ),
         );
         if (
           !result.success ||
@@ -481,13 +488,20 @@ export function createStripeProvider(
             ? { 'metadata[becomuna_refund_id]': input.refundId }
             : { 'metadata[becomuna_dispute_id]': input.disputeId ?? '' }),
         });
+        const prefix =
+          input.recipient === 'supplier'
+            ? 'supplier-transfer-reversal/'
+            : 'transfer-reversal/';
+        if (input.recipient === 'supplier') {
+          form.set('metadata[becomuna_recipient]', 'supplier');
+        }
         const result = transferReversalSchema.safeParse(
           await call(
             'transfers/' + input.transferReference + '/reversals',
             form,
             input.refundId
-              ? 'transfer-reversal/' + input.refundId
-              : 'transfer-reversal/dispute/' + (input.disputeId ?? ''),
+              ? prefix + input.refundId
+              : prefix + 'dispute/' + (input.disputeId ?? ''),
           ),
         );
         if (

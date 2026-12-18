@@ -87,9 +87,14 @@ export interface PayoutAccountStatus {
   detailsSubmitted: boolean;
 }
 
+/** Who a transfer pays: the seller of the sale, or the curriculum supplier
+ * whose accepted share of it Becomuna pays directly. Defaults to seller. */
+export type TransferRecipient = 'seller' | 'supplier';
+
 export interface SellerTransferRequest {
   /** Becomuna payment whose net share is transferred; one transfer each. */
   paymentId: string;
+  recipient?: TransferRecipient;
   paymentReference: string;
   destination: string;
   amountMinor: number;
@@ -104,6 +109,7 @@ export type TransferReversalRequest = (
 ) & {
   transferReference: string;
   amountMinor: number;
+  recipient?: TransferRecipient;
 };
 
 /** Merchant-of-record seller payouts through connected provider accounts
