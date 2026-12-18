@@ -49,7 +49,7 @@ function brentwoodImports(path, source) {
 }
 
 /**
- * @param {{ migrationCeiling: number, pages: Record<string, {status: string, brentwood?: string, reason?: string}> }} inventory
+ * @param {{ migrationCeiling: number, pages: Record<string, {status: string, brentwood?: string | string[], reason?: string}> }} inventory
  * @param {Map<string, string>} files page file name -> source
  * @param {Set<string>} pageExports page exports of the pinned Brentwood archive
  */
@@ -79,17 +79,20 @@ export function pageCompositionFailures(inventory, files, pageExports) {
         ([local, imported]) => pageExports.has(imported) && rendered.has(local),
       )
       .map(([, imported]) => imported);
-    if (entry.brentwood && !pageExports.has(entry.brentwood))
-      failures.push(
-        `${name}: ${entry.brentwood} is not a page export of the pinned Brentwood archive`,
-      );
-    if (entry.status === 'canonical') {
-      if (!entry.brentwood)
-        failures.push(`${name}: a canonical page names its Brentwood export`);
-      else if (!used.includes(entry.brentwood))
+    const targets = [entry.brentwood ?? []].flat();
+    for (const target of targets) {
+      if (!pageExports.has(target))
         failures.push(
-          `${name}: must import and render Brentwood ${entry.brentwood}`,
+          `${name}: ${target} is not a page export of the pinned Brentwood archive`,
         );
+    }
+    if (entry.status === 'canonical') {
+      if (!targets.length)
+        failures.push(`${name}: a canonical page names its Brentwood export`);
+      for (const target of targets) {
+        if (!used.includes(target))
+          failures.push(`${name}: must import and render Brentwood ${target}`);
+      }
     } else if (entry.status === 'exempt') {
       if (!entry.reason)
         failures.push(`${name}: an exempt page records its reason`);
@@ -99,7 +102,7 @@ export function pageCompositionFailures(inventory, files, pageExports) {
         );
     } else {
       migrating += 1;
-      if (entry.status === 'pending' && !entry.brentwood)
+      if (entry.status === 'pending' && !targets.length)
         failures.push(`${name}: a pending page names its Brentwood target`);
       if (used.length)
         failures.push(

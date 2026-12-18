@@ -117,3 +117,22 @@ test('an exempt surface records why', () => {
   );
   assert.match(failures.join('\n'), /records its reason/);
 });
+
+test('a page file may render several Brentwood page exports', () => {
+  const both =
+    "import { AccountSettingsPage, ClassroomConnectPage } from '@becomuna/brentwood';\n" +
+    'export const A = () => <AccountSettingsPage />;\n';
+  const failures = check(
+    {
+      'both.tsx': {
+        status: 'canonical',
+        brentwood: ['AccountSettingsPage', 'ClassroomConnectPage'],
+      },
+    },
+    { 'both.tsx': both },
+    0,
+  );
+  assert.deepEqual(failures, [
+    'both.tsx: must import and render Brentwood ClassroomConnectPage',
+  ]);
+});
