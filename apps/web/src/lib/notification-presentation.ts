@@ -26,7 +26,10 @@ export function notificationDestination(
       return '/conferences';
     case 'calendar_change':
     case 'calendar_reminder':
-      if (subject.context === 'appointment') {
+      if (
+        subject.context === 'appointment' ||
+        subject.context === 'organization_event'
+      ) {
         return `/me/calendar/events/${encodeURIComponent(subject.eventId)}`;
       }
       if (subject.family) return '/family';
@@ -74,30 +77,36 @@ function calendarStart(startsAt: string): string {
       }).format(date);
 }
 
+function calendarSubject(
+  subject: Extract<
+    NotificationSubject,
+    { type: 'calendar_change' | 'calendar_reminder' }
+  >,
+): string {
+  if (subject.context === 'appointment') return 'An appointment';
+  if (subject.context === 'organization_event') return 'An event';
+  return subject.family
+    ? 'A class session for a learner you support'
+    : 'A class session';
+}
+
 function notificationBody(subject: NotificationSubject | undefined): string {
   switch (subject?.type) {
     case 'conference_booking':
       return 'Your conference booking is recorded.';
     case 'calendar_change': {
-      const what =
-        subject.context === 'appointment'
-          ? 'An appointment'
-          : subject.family
-            ? 'A class session for a learner you support'
-            : 'A class session';
+      const what = calendarSubject(subject);
+      if (subject.change === 'invited') {
+        return `You are invited to an event on ${calendarStart(subject.startsAt)}.`;
+      }
       return subject.change === 'cancelled'
         ? `${what} was cancelled.`
         : `${what} moved to ${calendarStart(subject.startsAt)}.`;
     }
-    case 'calendar_reminder': {
-      const what =
-        subject.context === 'appointment'
-          ? 'An appointment'
-          : subject.family
-            ? 'A class session for a learner you support'
-            : 'A class session';
-      return `${what} starts ${calendarStart(subject.startsAt)}.`;
-    }
+    case 'calendar_reminder':
+      return subject.lead === 'PT1H'
+        ? `${calendarSubject(subject)} starts in about an hour.`
+        : `${calendarSubject(subject)} starts ${calendarStart(subject.startsAt)}.`;
     case 'attendance_excuse_reviewed':
       return 'A reviewer decided an absence excuse request.';
     case 'attendance_notice_acknowledged':
@@ -151,9 +160,11 @@ function actionLabel(subject: NotificationSubject): string {
     case 'calendar_reminder':
       return subject.context === 'appointment'
         ? 'View appointment'
-        : subject.family
-          ? 'Open family'
-          : 'Open class';
+        : subject.context === 'organization_event'
+          ? 'View event'
+          : subject.family
+            ? 'Open family'
+            : 'Open class';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
     case 'attendance_absence_recorded':

@@ -80,3 +80,17 @@ export function projectMyLearning(
     }),
   };
 }
+
+/** Group only the enrollment categories already established by the projection. */
+export function groupMyLearning(items: readonly MyLearningRow[]) {
+  return (
+    [
+      { category: 'active', title: 'In progress' },
+      { category: 'completed', title: 'Completed classes' },
+      { category: 'other', title: 'Other classes' },
+    ] as const
+  ).map((group) => ({
+    ...group,
+    items: items.filter((item) => item.status.category === group.category),
+  }));
+}

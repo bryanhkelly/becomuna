@@ -1880,6 +1880,111 @@ void test(
       const publishedEventId = await createWebsiteEvent('public', true);
       const draftEventId = await createWebsiteEvent('public', false);
       const membersEventId = await createWebsiteEvent('members', true);
+      // Invitees: organizers list, search, invite and remove people taking
+      // part in the operation; other people and other actors are refused.
+      const ADA = 'f1000000-0000-4000-8000-000000000020';
+      const inviteeName = scalar(
+        `SELECT given_name FROM persons WHERE id='${ADA}'`,
+      );
+      const candidates = await client.GET(
+        '/api/v1/organization-events/invitee-candidates',
+        {
+          params: {
+            query: {
+              operationId: IDS.operation,
+              query: inviteeName.slice(0, 3),
+            },
+          },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(candidates.response.status, 200);
+      assert.ok(
+        candidates.data?.items.some((item) => item.personId === ADA),
+        JSON.stringify(candidates.data),
+      );
+      const inviteePath = (personId: string) => ({
+        params: { path: { eventId: membersEventId, personId } },
+        headers: harborHeaders,
+      });
+      const invited = await client.PUT(
+        '/api/v1/organization-events/{eventId}/invitees/{personId}',
+        inviteePath(ADA),
+      );
+      assert.equal(invited.response.status, 200, JSON.stringify(invited.error));
+      const outsiderInvite = await client.PUT(
+        '/api/v1/organization-events/{eventId}/invitees/{personId}',
+        inviteePath(IDS.teacher),
+      );
+      assert.ok([403, 404, 409, 422].includes(outsiderInvite.response.status));
+      const inviteeList = await client.GET(
+        '/api/v1/organization-events/{eventId}/invitees',
+        {
+          params: { path: { eventId: membersEventId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(inviteeList.response.status, 200);
+      assert.deepEqual(
+        inviteeList.data?.items.map((item) => item.personId),
+        [ADA],
+      );
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM notifications WHERE person_id='${ADA}'
+           AND payload->>'change'='invited'`,
+        ),
+        '1',
+      );
+      // Learners do not organize events (teachers do, through write_event).
+      await signIn('learner-a');
+      const teacherList = await client.GET(
+        '/api/v1/organization-events/{eventId}/invitees',
+        {
+          params: { path: { eventId: membersEventId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.ok(
+        [403, 404].includes(teacherList.response.status),
+        `${teacherList.response.status} ${JSON.stringify(teacherList.data ?? teacherList.error)}`,
+      );
+      const teacherInvite = await client.PUT(
+        '/api/v1/organization-events/{eventId}/invitees/{personId}',
+        inviteePath(IDS.staff),
+      );
+      assert.ok([403, 404].includes(teacherInvite.response.status));
+      await signIn('outsider');
+      const outsiderSearch = await client.GET(
+        '/api/v1/organization-events/invitee-candidates',
+        {
+          params: {
+            query: {
+              operationId: IDS.operation,
+              query: inviteeName.slice(0, 3),
+            },
+          },
+          headers: { 'X-Becomuna-Organization': IDS.otherOrganization },
+        },
+      );
+      assert.ok(
+        outsiderSearch.response.status !== 200 ||
+          outsiderSearch.data?.items.length === 0,
+      );
+      await signIn('staff-a');
+      const removed = await client.DELETE(
+        '/api/v1/organization-events/{eventId}/invitees/{personId}',
+        inviteePath(ADA),
+      );
+      assert.equal(removed.response.status, 200, JSON.stringify(removed.error));
+      const emptied = await client.GET(
+        '/api/v1/organization-events/{eventId}/invitees',
+        {
+          params: { path: { eventId: membersEventId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.deepEqual(emptied.data?.items, []);
       const anonymousClient = createBecomunaClient({
         baseUrl: `http://127.0.0.1:${bound.port}`,
       });

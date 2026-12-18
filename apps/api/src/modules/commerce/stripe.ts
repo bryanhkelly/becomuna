@@ -10,6 +10,7 @@ import {
   type RefundExpectation,
   type RefundReceipt,
   type RefundRequest,
+  type SellerPayoutProvider,
 } from './payment-provider.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_]{1,255}$/);
@@ -108,6 +109,41 @@ const paymentListSchema = z.object({
   ),
 });
 
+const connectedAccountSchema = z.object({
+  id,
+  payouts_enabled: z.boolean().nullable().optional(),
+  details_submitted: z.boolean().nullable().optional(),
+  capabilities: z
+    .object({ transfers: z.string().optional() })
+    .passthrough()
+    .nullable()
+    .optional(),
+  metadata: z
+    .object({ becomuna_organization_id: z.string().optional() })
+    .passthrough()
+    .nullable()
+    .optional(),
+});
+
+const accountLinkSchema = z.object({ url: z.string().url() });
+
+const chargeOfPaymentSchema = z.object({
+  id,
+  livemode: z.boolean(),
+  status: z.string(),
+  latest_charge: id,
+});
+
+const transferSchema = z.object({
+  id,
+  amount,
+  currency,
+  destination: id,
+  livemode: z.boolean(),
+});
+
+const transferReversalSchema = z.object({ id, amount, transfer: id });
+
 function httpsUrl(value: string): URL {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password) {
@@ -179,6 +215,10 @@ export function createStripeProvider(
      * dashboard. */
     requireTerms?: boolean;
     policies?: Partial<CheckoutPolicies>;
+    /** Seller payouts through Stripe Connect. Onboarding returns to this
+     * https page with the organization added. Not available when the
+     * platform itself acts as a connected account. */
+    connect?: { returnUrl: string; feeBasisPoints: number };
   },
   request: typeof fetch = fetch,
   clock: () => number = Date.now,
@@ -191,7 +231,13 @@ export function createStripeProvider(
   ) {
     throw new Error('Payment provider configuration is invalid');
   }
+  if (config.connect && connectedAccount !== undefined) {
+    throw new Error('Payment provider configuration is invalid');
+  }
   const liveMode = apiKey.split('_')[1] === 'live';
+  const connectReturnUrl = config.connect
+    ? httpsUrl(config.connect.returnUrl).href
+    : undefined;
   const successUrl = httpsUrl(config.successUrl).href;
   const cancelUrl = httpsUrl(config.cancelUrl).href;
   const policy = (value: string | null | undefined) =>
@@ -282,9 +328,179 @@ export function createStripeProvider(
     }
   }
 
+  const feeBasisPoints = config.connect?.feeBasisPoints ?? 0;
+  if (
+    !Number.isInteger(feeBasisPoints) ||
+    feeBasisPoints < 0 ||
+    feeBasisPoints > 10000
+  ) {
+    throw new Error('Payment provider configuration is invalid');
+  }
+  const payouts: SellerPayoutProvider | undefined = connectReturnUrl
+    ? createPayouts(connectReturnUrl)
+    : undefined;
+
+  function createPayouts(returnUrl: string): SellerPayoutProvider {
+    const accountPattern = stripeConnectedAccountPattern;
+    return {
+      account: 'platform' + (liveMode ? ':live' : ':test'),
+      feeBasisPoints,
+      async createAccount(organizationId) {
+        if (!uuidPattern.test(organizationId)) {
+          throw new PaymentProviderError('invalid');
+        }
+        const form = new URLSearchParams({
+          type: 'express',
+          'capabilities[transfers][requested]': 'true',
+          'metadata[becomuna_organization_id]': organizationId,
+        });
+        const result = connectedAccountSchema.safeParse(
+          await call('accounts', form, 'payout-account/' + organizationId),
+        );
+        if (
+          !result.success ||
+          !accountPattern.test(result.data.id) ||
+          result.data.metadata?.becomuna_organization_id !== organizationId
+        ) {
+          throw new PaymentProviderError('unconfirmed');
+        }
+        return { reference: result.data.id };
+      },
+      async createOnboardingLink(reference, organizationId) {
+        if (
+          !accountPattern.test(reference) ||
+          !uuidPattern.test(organizationId)
+        ) {
+          throw new PaymentProviderError('invalid');
+        }
+        const back = new URL(returnUrl);
+        back.searchParams.set('organization', organizationId);
+        const refresh = new URL(back);
+        refresh.searchParams.set('payouts', 'refresh');
+        const form = new URLSearchParams({
+          account: reference,
+          type: 'account_onboarding',
+          return_url: back.href,
+          refresh_url: refresh.href,
+        });
+        const result = accountLinkSchema.safeParse(
+          await call('account_links', form),
+        );
+        if (!result.success) throw new PaymentProviderError('unconfirmed');
+        const url = new URL(result.data.url);
+        if (
+          url.protocol !== 'https:' ||
+          url.username ||
+          url.password ||
+          url.port ||
+          url.hostname !== 'connect.stripe.com'
+        ) {
+          throw new PaymentProviderError('unconfirmed');
+        }
+        return { url: url.href };
+      },
+      async readAccount(reference) {
+        if (!accountPattern.test(reference)) {
+          throw new PaymentProviderError('invalid');
+        }
+        const result = connectedAccountSchema.safeParse(
+          await call('accounts/' + reference),
+        );
+        if (!result.success || result.data.id !== reference) {
+          throw new PaymentProviderError('unconfirmed');
+        }
+        const value = result.data;
+        return {
+          reference,
+          payoutsEnabled:
+            value.payouts_enabled === true &&
+            value.capabilities?.transfers === 'active',
+          detailsSubmitted: value.details_submitted === true,
+        };
+      },
+      async createTransfer(input) {
+        if (
+          !uuidPattern.test(input.paymentId) ||
+          !/^pi_[A-Za-z0-9_]{1,252}$/.test(input.paymentReference) ||
+          !accountPattern.test(input.destination) ||
+          !validAmount(input.amountMinor) ||
+          !currency.safeParse(input.currency).success
+        ) {
+          throw new PaymentProviderError('invalid');
+        }
+        // The transfer is funded by the sale's own charge, so it never
+        // draws on unrelated platform balance.
+        const payment = chargeOfPaymentSchema.safeParse(
+          await call('payment_intents/' + input.paymentReference),
+        );
+        if (
+          !payment.success ||
+          payment.data.id !== input.paymentReference ||
+          payment.data.livemode !== liveMode ||
+          payment.data.status !== 'succeeded' ||
+          !/^(ch|py)_[A-Za-z0-9_]+$/.test(payment.data.latest_charge)
+        ) {
+          throw new PaymentProviderError('unconfirmed');
+        }
+        const form = new URLSearchParams({
+          amount: String(input.amountMinor),
+          currency: input.currency,
+          destination: input.destination,
+          source_transaction: payment.data.latest_charge,
+          transfer_group: input.paymentReference,
+          'metadata[becomuna_payment_id]': input.paymentId,
+        });
+        const result = transferSchema.safeParse(
+          await call('transfers', form, 'transfer/' + input.paymentId),
+        );
+        if (
+          !result.success ||
+          !/^tr_[A-Za-z0-9_]+$/.test(result.data.id) ||
+          result.data.amount !== input.amountMinor ||
+          result.data.currency !== input.currency ||
+          result.data.destination !== input.destination ||
+          result.data.livemode !== liveMode
+        ) {
+          throw new PaymentProviderError('unconfirmed');
+        }
+        return { reference: result.data.id };
+      },
+      async createTransferReversal(input) {
+        if (
+          !uuidPattern.test(input.refundId) ||
+          !/^tr_[A-Za-z0-9_]{1,252}$/.test(input.transferReference) ||
+          !validAmount(input.amountMinor)
+        ) {
+          throw new PaymentProviderError('invalid');
+        }
+        const form = new URLSearchParams({
+          amount: String(input.amountMinor),
+          'metadata[becomuna_refund_id]': input.refundId,
+        });
+        const result = transferReversalSchema.safeParse(
+          await call(
+            'transfers/' + input.transferReference + '/reversals',
+            form,
+            'transfer-reversal/' + input.refundId,
+          ),
+        );
+        if (
+          !result.success ||
+          !/^trr_[A-Za-z0-9_]+$/.test(result.data.id) ||
+          result.data.amount !== input.amountMinor ||
+          result.data.transfer !== input.transferReference
+        ) {
+          throw new PaymentProviderError('unconfirmed');
+        }
+        return { reference: result.data.id };
+      },
+    };
+  }
+
   return {
     name: 'stripe',
     policies,
+    ...(payouts ? { payouts } : {}),
     async createCheckout(input: Readonly<CheckoutRequest>) {
       if (
         !uuidPattern.test(input.orderId) ||

@@ -28,6 +28,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "public_organization_events.sql",
     ROOT / "schema" / "scenarios" / "calendar_lookups.sql",
     ROOT / "schema" / "scenarios" / "calendar_notifications.sql",
+    ROOT / "schema" / "scenarios" / "notification_channel_policy.sql",
     ROOT / "schema" / "scenarios" / "authorization.sql",
     ROOT / "schema" / "scenarios" / "authorized_commands.sql",
     ROOT / "schema" / "scenarios" / "persona_operations.sql",
@@ -35,6 +36,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "grade_release.sql",
     ROOT / "schema" / "scenarios" / "delivery_lifecycle.sql",
     ROOT / "schema" / "scenarios" / "classroom_adult_departure.sql",
+    ROOT / "schema" / "scenarios" / "class_age_policy.sql",
     ROOT / "schema" / "scenarios" / "assessed_delivery.sql",
     ROOT / "schema" / "scenarios" / "academic_issuance.sql",
     ROOT / "schema" / "scenarios" / "benefit_ledger.sql",
@@ -98,8 +100,6 @@ def main() -> None:
     print("attendance schedule and batch scenarios passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "attendance-site-verification-scenario.sql", database)
     print("attendance exact-site and facilitated verification scenarios passed (rolled back)")
-    psql_file(ROOT / "schema" / "candidates" / "class-age-policy-scenario.sql", database)
-    print("class age eligibility and departure policy candidate passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "attendance-advance-notices-scenario.sql", database)
     print("advance absence notices passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "admission-application-readback-scenario.sql", database)

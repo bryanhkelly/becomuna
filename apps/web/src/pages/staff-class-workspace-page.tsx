@@ -26,7 +26,11 @@ import {
 } from '../components/teacher-assignment-controls.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
-import { useSdkQuery } from '../lib/query.js';
+import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
+import { useState } from 'react';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { confirmLeave } from '../lib/unsaved-changes.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -37,21 +41,51 @@ export function StaffClassWorkspacePage() {
   const { classId = '' } = useParams();
   const { client, session, headers, scopeKey } = useScopedSdk();
   const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get('view') || 'overview';
+  const [draftSelection, setDraftSelection] = useState<string | null>(null);
   function setTab(view: string) {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      if (view === 'overview') next.delete('view');
-      else next.set('view', view);
-      return next;
-    });
+    confirmLeave(() =>
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        if (view === 'overview') next.delete('view');
+        else next.set('view', view);
+        return next;
+      }),
+    );
   }
   const roles = session?.workspace.roles || [];
   const canTeach = roles.some((role) =>
     /teacher|instructor|educator/i.test(role),
   );
-  const canScore = roles.some((role) => /teacher|scorer|assessor/i.test(role));
+  const canScore = roles.some((role) =>
+    /teacher|instructor|grader|scorer|assessor/i.test(role),
+  );
+  // Read the class title through the same authorized registration projection
+  // used by the learner and administrative class workspaces.
+  const registration = useSdkQuery(
+    `${scopeKey}:staff-class:${classId}:registration`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/classes/{classId}/registration', {
+          headers,
+          signal,
+          params: { path: { classId } },
+        }),
+      ),
+  );
+  useRecordRecentDestination(
+    useRecentDestinationScope(),
+    registration.data?.title
+      ? {
+          path: `/teaching/classes/${encodeURIComponent(classId)}`,
+          label: registration.data.title,
+          kind: 'class',
+        }
+      : null,
+  );
 
-  const curriculum = useSdkQuery(
+  const curriculum = useOptionalSdkQuery(
+    view === 'overview' || view === 'curriculum',
     `${scopeKey}:staff-class:${classId}:curriculum`,
     async (signal) =>
       unwrap(
@@ -62,7 +96,8 @@ export function StaffClassWorkspacePage() {
         }),
       ),
   );
-  const activities = useSdkQuery(
+  const activities = useOptionalSdkQuery(
+    view === 'curriculum',
     `${scopeKey}:staff-class:${classId}:activities`,
     (signal) =>
       iterateCollection(
@@ -83,7 +118,8 @@ export function StaffClassWorkspacePage() {
         { maxPages: 4, signal },
       ),
   );
-  const schedule = useSdkQuery(
+  const schedule = useOptionalSdkQuery(
+    view === 'schedule',
     `${scopeKey}:staff-class:${classId}:schedule`,
     (signal) =>
       iterateCollection(
@@ -101,7 +137,8 @@ export function StaffClassWorkspacePage() {
         { maxPages: 4, signal },
       ),
   );
-  const roster = useSdkQuery(
+  const roster = useOptionalSdkQuery(
+    view === 'roster' || view === 'study-groups',
     `${scopeKey}:staff-class:${classId}:roster`,
     (signal) =>
       iterateCollection(
@@ -119,13 +156,14 @@ export function StaffClassWorkspacePage() {
         { maxPages: 4, signal },
       ),
   );
-  const assignments = useSdkQuery(
+  const assignments = useOptionalSdkQuery(
+    canTeach && view === 'assignments',
     `${scopeKey}:staff-class:${classId}:assignments`,
     (signal) =>
       iterateCollection(
         async (cursor) =>
           unwrap(
-            await client.GET('/api/v1/classes/{classId}/assignments', {
+            await client.GET('/api/v1/classes/{classId}/staff-assignments', {
               headers,
               signal,
               params: {
@@ -137,7 +175,8 @@ export function StaffClassWorkspacePage() {
         { maxPages: 4, signal },
       ),
   );
-  const submissions = useSdkQuery(
+  const submissions = useOptionalSdkQuery(
+    canTeach && view === 'assignments',
     `${scopeKey}:staff-class:${classId}:submissions`,
     (signal) =>
       iterateCollection(
@@ -155,13 +194,14 @@ export function StaffClassWorkspacePage() {
         { maxPages: 4, signal },
       ),
   );
-  const gradebook = useSdkQuery(
+  const gradebook = useOptionalSdkQuery(
+    canScore && view === 'grades',
     `${scopeKey}:staff-class:${classId}:gradebook`,
     (signal) =>
       iterateCollection(
         async (cursor) =>
           unwrap(
-            await client.GET('/api/v1/classes/{classId}/gradebook', {
+            await client.GET('/api/v1/classes/{classId}/staff-gradebook', {
               headers,
               signal,
               params: {
@@ -174,6 +214,9 @@ export function StaffClassWorkspacePage() {
       ),
   );
 
+  const selectedDraft = assignments.data?.items.find(
+    (item) => item.assignmentId === draftSelection && item.state === 'draft',
+  );
   const tabs = [
     ...(canTeach
       ? [
@@ -368,9 +411,23 @@ export function StaffClassWorkspacePage() {
                   >
                     <ul className="workspace-list">
                       {assignments.data?.items.map((item) => (
-                        <li key={item.id}>
+                        <li key={item.assignmentId}>
                           <strong>{item.title}</strong>
-                          <span>Revision {item.revisionId}</span>
+                          <StatusBadge>{item.state}</StatusBadge>
+                          <span>Revision {item.revision}</span>
+                          {item.state === 'draft' ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                confirmLeave(() =>
+                                  setDraftSelection(item.assignmentId),
+                                )
+                              }
+                            >
+                              Edit draft
+                            </Button>
+                          ) : null}
                           <p>{item.instructions}</p>
                           <small>Due {dateTime(item.dueAt)}</small>
                         </li>
@@ -378,13 +435,27 @@ export function StaffClassWorkspacePage() {
                     </ul>
                   </CollectionState>
                 </Panel>
+                {selectedDraft ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => confirmLeave(() => setDraftSelection(null))}
+                  >
+                    New assignment
+                  </Button>
+                ) : null}
                 <AssignmentAuthoringPanel
+                  key={selectedDraft?.assignmentId || 'new'}
+                  initialDraft={selectedDraft}
+                  onPublished={() => setDraftSelection(null)}
                   classId={classId}
                   reload={() => assignments.refetch()}
                 />
                 <Panel title="Submission review">
                   <CollectionState
-                    query={submissions}
+                    query={{
+                      ...submissions,
+                      loading: submissions.loading && !submissions.data,
+                    }}
                     itemCount={submissions.data?.items.length ?? 0}
                     loadingLabel="Loading authorized submissions."
                     emptyLabel="No submissions"
@@ -393,7 +464,17 @@ export function StaffClassWorkspacePage() {
                     <ul className="workspace-list">
                       {submissions.data?.items.map((item) => (
                         <SubmissionReviewItem
-                          key={item.id}
+                          key={`${item.id}:${item.revisionId}:${item.expectedHead}:${item.releasedAt ?? ''}`}
+                          classId={classId}
+                          submissionRevisionId={item.revisionId}
+                          assignmentTitle={item.assignmentTitle}
+                          responseText={item.responseText}
+                          submittedAt={item.submittedAt}
+                          attachments={item.attachments}
+                          savedFeedback={item.feedback}
+                          releasableGradeRevisionId={
+                            item.releasableGradeRevisionId
+                          }
                           submissionId={item.id}
                           learner={`${item.givenName} ${item.familyName}`}
                           state={item.state}
@@ -431,14 +512,17 @@ export function StaffClassWorkspacePage() {
                   <ul className="workspace-list">
                     {gradebook.data?.items.map((item) => (
                       <li key={item.id}>
-                        <strong>{item.title}</strong>
+                        <strong>
+                          {item.title} · {item.givenName} {item.familyName}
+                        </strong>
                         <span>
                           {item.points ?? 'No points'}
                           {item.maxPoints ? ` / ${item.maxPoints}` : ''}
                         </span>
                         <small>
-                          {item.releasedAt ? 'Released' : 'Draft'} · revision{' '}
-                          {item.revisionId}
+                          {item.releasedAt ? 'Released' : 'Not released'} ·{' '}
+                          {item.state} · {item.disposition} · revision{' '}
+                          {item.revision}
                         </small>
                       </li>
                     ))}
@@ -455,12 +539,14 @@ export function StaffClassWorkspacePage() {
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
         eyebrow="Class"
-        title="Teaching and facilitation workspace"
+        title={
+          registration.data?.title || 'Teaching and facilitation workspace'
+        }
         subtitle="Authorized curriculum, schedule, roster, assignment review, and scoring views for this Class."
         actions={
           <>
             <Button asChild variant="secondary">
-              <Link to="/">Back to workspace</Link>
+              <Link to="/teaching">Back to teaching classes</Link>
             </Button>
             <Button asChild variant="secondary">
               <Link to={`/classes/${classId}/credentials`}>Credentials</Link>

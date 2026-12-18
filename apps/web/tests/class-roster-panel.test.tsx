@@ -101,3 +101,52 @@ void test('a roster learner links to that person and class', () => {
     '/registrar?learnerId=person-1',
   );
 });
+
+void test('roster filters do not hide the bounded-read warning or claim there are no learners', () => {
+  const view = render(
+    <MemoryRouter>
+      <ClassRosterPanel
+        classId="class-1"
+        roster={{
+          loading: false,
+          refetch: () => Promise.resolve(),
+          error: undefined,
+          data: {
+            nextCursor: 'more',
+            items: [
+              {
+                id: 'roster-1',
+                personId: 'person-1',
+                givenName: 'Ada',
+                familyName: 'Lovelace',
+                state: 'active',
+                creditMode: 'credit',
+              },
+              {
+                id: 'roster-2',
+                personId: 'person-2',
+                givenName: 'Grace',
+                familyName: 'Hopper',
+                state: 'completed',
+                creditMode: 'noncredit',
+              },
+            ],
+          },
+        }}
+      />
+    </MemoryRouter>,
+  );
+  fireEvent.change(view.getByLabelText('Find a learner'), {
+    target: { value: 'grace' },
+  });
+  assert.equal(view.queryByText('Ada Lovelace'), null);
+  assert.ok(view.getByText('Grace Hopper'));
+  fireEvent.change(view.getByLabelText('Enrollment status'), {
+    target: { value: 'active' },
+  });
+  assert.ok(view.getByText('No matching learners in the loaded roster'));
+  assert.ok(view.getByText(/Additional authorized roster records/));
+  fireEvent.click(view.getByRole('button', { name: 'Clear filters' }));
+  assert.ok(view.getByText('Ada Lovelace'));
+  assert.ok(view.getByText('Grace Hopper'));
+});

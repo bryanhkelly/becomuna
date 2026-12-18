@@ -18,6 +18,7 @@ import {
   workspaceRecordAction,
 } from '../lib/workspace-actions.js';
 import { requestErrorMessage } from '../lib/api-error.js';
+import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
 import { RecentDestinationsPanel } from '../components/recent-destinations-panel.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -142,6 +143,7 @@ export function DashboardPage() {
                   </div>
                 </DashboardPanel>
               ) : null}
+              {learningClasses.length ? <LearnerDailyAgenda /> : null}
               <DashboardPanel
                 title="My classes"
                 description="Classes you are enrolled in."

@@ -26,6 +26,10 @@ export interface SubmissionRow extends QueryResultRow {
   feedback: string | null;
   released_at: Date | null;
   response: unknown;
+  assignment_title?: string;
+  submitted_at?: Date | null;
+  releasable_grade_revision_id?: string | null;
+  attachments?: { assetId: string; contentType: string }[];
 }
 
 export interface GradebookRow extends QueryResultRow {
@@ -131,12 +135,78 @@ export function submissions(
   after: string | null,
 ) {
   return sql.query<SubmissionRow>(
-    `SELECT submission_id, revision_id, recipient_id, assignment_id, evaluation_id,
-            learner_person_id, given_name, family_name, state, revision, expected_head,
-            points::text, feedback, released_at, response
-     FROM becomuna_auth.class_submissions($1, $2, $3)`,
+    `SELECT * FROM becomuna_auth.staff_submission_review($1, $2, $3)`,
     [classId, limit, after],
   );
+}
+
+export function mySubmissions(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    submission_id: string;
+    revision_id: string;
+    assignment_id: string;
+    state: string;
+    revision: number;
+    submitted_at: Date | null;
+  }>(`SELECT * FROM becomuna_auth.my_class_submissions($1, $2, $3)`, [
+    classId,
+    limit,
+    after,
+  ]);
+}
+
+export function staffAssignments(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    assignment_id: string;
+    title: string;
+    state: string;
+    revision_id: string;
+    revision: number;
+    instructions: string;
+    due_at: Date | null;
+  }>(`SELECT * FROM becomuna_auth.staff_class_assignments($1, $2, $3)`, [
+    classId,
+    limit,
+    after,
+  ]);
+}
+
+export function staffGradebook(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    evaluation_id: string;
+    item_id: string;
+    title: string;
+    max_points: string | null;
+    learner_person_id: string;
+    given_name: string;
+    family_name: string;
+    revision_id: string;
+    revision: number;
+    points: string | null;
+    feedback: string | null;
+    disposition: string;
+    state: string;
+    released_at: Date | null;
+  }>(`SELECT * FROM becomuna_auth.staff_class_gradebook($1, $2, $3)`, [
+    classId,
+    limit,
+    after,
+  ]);
 }
 
 export function assignmentRecipientById(sql: Sql, assignmentId: string) {

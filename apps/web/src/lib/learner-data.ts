@@ -29,7 +29,7 @@ export type PrivateNote =
 export type Assignment =
   paths['/api/v1/classes/{classId}/assignments']['get']['responses'][200]['content']['application/json']['items'][number];
 export type Submission =
-  paths['/api/v1/classes/{classId}/submissions']['get']['responses'][200]['content']['application/json']['items'][number];
+  paths['/api/v1/classes/{classId}/my-submissions']['get']['responses'][200]['content']['application/json']['items'][number];
 export type GradebookItem =
   paths['/api/v1/learners/{learnerId}/classes/{classId}/gradebook']['get']['responses'][200]['content']['application/json']['items'][number];
 export type InstructionalTrack =

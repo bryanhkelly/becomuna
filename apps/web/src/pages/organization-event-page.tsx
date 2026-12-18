@@ -8,6 +8,7 @@ import {
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
+import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
 import { formText, OperationForm } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import {
@@ -44,6 +45,13 @@ const eventTabs = [
 ] as const;
 
 type Visibility = 'public' | 'members' | 'invited';
+
+function inviteeAnswer(state: string | null): string {
+  if (state === 'accepted') return 'accepted';
+  if (state === 'declined') return 'declined';
+  if (state === 'tentative') return 'maybe';
+  return 'no answer yet';
+}
 
 export function OrganizationEventPage() {
   const { eventId: eventParam } = useParams();
@@ -85,6 +93,50 @@ export function OrganizationEventPage() {
       ).items;
     },
   );
+  const invitees = useSdkQuery(
+    `${scopeKey}:organization-event-invitees:${eventId ?? 'invalid'}`,
+    async (signal) => {
+      if (!eventId) return [];
+      return unwrap(
+        await client.GET('/api/v1/organization-events/{eventId}/invitees', {
+          signal,
+          params: { path: { eventId } },
+        }),
+      ).items;
+    },
+  );
+  const invitation = useSdkMutation<unknown>();
+  function changeInvitees(next: Invitee[]) {
+    if (!eventId) return;
+    const current = invitees.data ?? [];
+    const added = next.find(
+      (person) => !current.some((item) => item.personId === person.personId),
+    );
+    const removed = current.find(
+      (item) => !next.some((person) => person.personId === item.personId),
+    );
+    const target = added ?? removed;
+    if (!target) return;
+    const path = { params: { path: { eventId, personId: target.personId } } };
+    void invitation.execute(
+      async () =>
+        unwrap(
+          added
+            ? await client.PUT(
+                '/api/v1/organization-events/{eventId}/invitees/{personId}',
+                path,
+              )
+            : await client.DELETE(
+                '/api/v1/organization-events/{eventId}/invitees/{personId}',
+                path,
+              ),
+        ),
+      {
+        intent: `${eventId}:${added ? 'invite' : 'remove'}:${target.personId}`,
+        refresh: [invitees.refetch],
+      },
+    );
+  }
   const currentRoom = rooms.data?.find(
     (room) => room.spaceId === query.data?.spaceId,
   );
@@ -151,6 +203,16 @@ export function OrganizationEventPage() {
               {
                 label: 'Who can see it',
                 value: eventVisibilityLabel(event.visibility),
+              },
+              {
+                label: 'Invitees',
+                value: invitees.data
+                  ? `${invitees.data.length} invited, ${
+                      invitees.data.filter(
+                        (person) => person.responseState === 'accepted',
+                      ).length
+                    } accepted`
+                  : 'Loading',
               },
               {
                 label: 'Room',
@@ -280,6 +342,31 @@ export function OrganizationEventPage() {
                     ),
                   );
                 }}
+              />
+            </Panel>
+            <Panel
+              title="Invitees"
+              description={
+                event.publicationState === 'published'
+                  ? 'Each new invitee is notified now and sees the event on My Calendar.'
+                  : 'Invitees are notified when you publish the event.'
+              }
+            >
+              {invitees.error instanceof Error ? (
+                <Notice tone="attention">{invitees.error.message}</Notice>
+              ) : null}
+              {invitation.error instanceof Error ? (
+                <Notice tone="danger">{invitation.error.message}</Notice>
+              ) : null}
+              <InviteePicker
+                kind="organization-event"
+                operationId={event.operationId}
+                value={(invitees.data ?? []).map((person) => ({
+                  personId: person.personId,
+                  displayName: `${person.displayName} (${inviteeAnswer(person.responseState)})`,
+                }))}
+                onChange={changeInvitees}
+                disabled={invitees.loading || invitation.pending}
               />
             </Panel>
             <Panel

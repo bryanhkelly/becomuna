@@ -7,6 +7,10 @@ import {
   notificationEmailPurposes,
   producedNotificationCategories,
   notificationKinds,
+  notificationChannelPolicy,
+  notificationClass,
+  notificationClasses,
+  notificationPreferenceGroups,
   notificationPriority,
   notificationTitle,
   notificationTypes,
@@ -17,14 +21,19 @@ const forward = new URL('../../database/schema/forward/', import.meta.url);
 const notificationMigration = new URL('0106-notification-feed.sql', forward);
 /** 0109 replaces the grade producer and the email title function. */
 const notificationActions = new URL('0110-notification-actions.sql', forward);
-/** 0114 replaces the email purpose and title functions with calendar entries. */
-const calendarNotificationMigration = new URL(
-  '0114-calendar-notifications.sql',
-  forward,
-);
-/** 0115 adds purchase producers and replaces the purpose and title again. */
-const purchaseNotificationMigration = new URL(
-  '0115-commerce-purchase-notifications.sql',
+
+/** Forward migrations that define a function, oldest first. */
+function definitions(name: string): string[] {
+  return readdirSync(forward)
+    .filter((entry) => entry.endsWith('.sql'))
+    .sort()
+    .map((entry) => readFileSync(new URL(entry, forward), 'utf8'))
+    .filter((source) => source.includes(`FUNCTION becomuna_auth.${name}(`));
+}
+
+/** 0119 adds the message class function that decides email. */
+const channelPolicyMigration = new URL(
+  '0122-notification-channel-policy.sql',
   forward,
 );
 
@@ -295,12 +304,14 @@ void test('every produced category has an email preference purpose', () => {
 
 void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   // The latest definitions of the email purpose and title functions.
-  const source = readFileSync(purchaseNotificationMigration, 'utf8');
-  const titles = source.slice(
-    source.indexOf('FUNCTION becomuna_auth.notification_email_title'),
+  const source = definitions('notification_email_purpose').at(-1) ?? '';
+  const titleSources = definitions('notification_email_title');
+  const latestTitles = titleSources.at(-1) ?? '';
+  const titles = latestTitles.slice(
+    latestTitles.indexOf('FUNCTION becomuna_auth.notification_email_title'),
   );
   // Every earlier title branch survives the replacement.
-  const previous = readFileSync(calendarNotificationMigration, 'utf8');
+  const previous = titleSources.at(-2) ?? '';
   const previousTitles = previous.slice(
     previous.indexOf('FUNCTION becomuna_auth.notification_email_title'),
   );
@@ -313,24 +324,37 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   const subjects: NotificationSubject[] = [
     { type: 'conference_booking', bookingId: id },
     ...(['rescheduled', 'cancelled'] as const).flatMap((change) =>
-      (['appointment', 'class_session'] as const).map((context) => ({
-        type: 'calendar_change' as const,
-        change,
+      (['appointment', 'class_session', 'organization_event'] as const).map(
+        (context) => ({
+          type: 'calendar_change' as const,
+          change,
+          context,
+          eventId: id,
+          classId: id,
+          startsAt,
+          family: false,
+        }),
+      ),
+    ),
+    {
+      type: 'calendar_change',
+      change: 'invited',
+      context: 'organization_event',
+      eventId: id,
+      startsAt,
+      family: false,
+    },
+    ...(['appointment', 'class_session', 'organization_event'] as const).map(
+      (context) => ({
+        type: 'calendar_reminder' as const,
+        lead: 'P1D' as const,
         context,
         eventId: id,
         classId: id,
         startsAt,
         family: false,
-      })),
+      }),
     ),
-    ...(['appointment', 'class_session'] as const).map((context) => ({
-      type: 'calendar_reminder' as const,
-      context,
-      eventId: id,
-      classId: id,
-      startsAt,
-      family: false,
-    })),
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'approved' },
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'denied' },
     { type: 'attendance_notice_acknowledged', noticeId: id },
@@ -481,4 +505,86 @@ void test('missing work asks for action; other grade events are routine', () => 
   assert.equal(notificationTitle(missing), 'Missing work');
   assert.equal(notificationPriority(missing), 'action-required');
   assert.equal(notificationPriority(released), 'routine');
+});
+
+void test('the SQL message class agrees with the SDK for every type', () => {
+  const source = readFileSync(channelPolicyMigration, 'utf8');
+  const start = source.indexOf('FUNCTION becomuna_auth.notification_class');
+  const body = source.slice(start, source.indexOf('$$;', start));
+  for (const [type, definition] of Object.entries(notificationTypes)) {
+    const at = body.indexOf(`'${definition.producerKey.value}'`);
+    assert.ok(at > 0, `${type} has no class in SQL`);
+    const rest = body.slice(at);
+    if (type === 'grade') {
+      assert.match(
+        rest,
+        /^'grade' THEN\s+CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END/,
+      );
+      continue;
+    }
+    const match = /THEN '([a-z_]+)'/.exec(rest);
+    assert.equal(match?.[1], definition.messageClass, type);
+  }
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const grade = (event: 'released' | 'missing') =>
+    ({
+      type: 'grade',
+      event,
+      evaluationId: id,
+      classId: id,
+      hasFeedback: false,
+      family: false,
+    }) as const;
+  assert.equal(notificationClass(grade('missing')), 'action_required');
+  assert.equal(notificationClass(grade('released')), 'activity');
+});
+
+void test('the channel policy follows the standard', () => {
+  for (const messageClass of notificationClasses) {
+    const policy = notificationChannelPolicy[messageClass];
+    assert.equal(policy.inApp, 'always');
+    if (messageClass === 'security' || messageClass === 'emergency') {
+      assert.equal(policy.email, 'always');
+      assert.equal(policy.quietHours, 'override');
+      assert.equal(policy.afterReadInApp, 'send');
+    }
+  }
+  assert.equal(notificationChannelPolicy.transactional.email, 'always');
+  assert.equal(notificationChannelPolicy.transactional.push, 'never');
+  assert.equal(notificationChannelPolicy.action_required.email, 'default_on');
+  assert.equal(notificationChannelPolicy.activity.email, 'opt_in');
+  assert.equal(notificationChannelPolicy.activity.afterReadInApp, 'skip');
+  // The SQL claim waits the same time before activity email.
+  const source = readFileSync(channelPolicyMigration, 'utf8');
+  assert.match(
+    source,
+    new RegExp(
+      `interval '${notificationChannelPolicy.activity.emailGraceMinutes} minutes'`,
+    ),
+  );
+});
+
+void test('preference rows cover every class and optional email has a purpose', () => {
+  const groups = notificationPreferenceGroups();
+  assert.deepEqual(
+    groups.map((group) => group.id),
+    [
+      'action_required',
+      'activity:Learning',
+      'activity:Communications',
+      'transactional',
+    ],
+  );
+  for (const group of groups) {
+    const rule = notificationChannelPolicy[group.messageClass].email;
+    assert.equal(
+      group.emailPurpose !== undefined,
+      rule === 'default_on' || rule === 'opt_in',
+      group.id,
+    );
+  }
+  const alerts = groups.find((group) => group.id === 'action_required');
+  assert.deepEqual(alerts?.categories, ['Learning', 'Schedule']);
+  const records = groups.find((group) => group.id === 'transactional');
+  assert.deepEqual(records?.categories, ['Learning', 'Schedule', 'Commercial']);
 });

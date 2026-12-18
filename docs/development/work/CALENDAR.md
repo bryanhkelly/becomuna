@@ -42,9 +42,13 @@ Event registration, waitlists and attendance are out of scope. Class registratio
    - Register calendar, event, conference and room families in Brentwood SDK reconciliation.
 6. **Notifications.** Through the existing communications module, send reminders and reschedule or cancellation notices for events, appointments and class sessions. Respect communication preferences. Do not add a separate notification path.
    - Done on main: migration `0114-calendar-notifications`. Reschedules and cancellations of appointments and class sessions notify participants who have not declined, active learners and their guardians with attendance authority, except the actor who made the change, and archive stale notices. The communications worker issues one reminder per recipient and start time in the 24 hours before. Email follows the Schedule preference. The SDK vocabulary registers `calendar_change` and `calendar_reminder`, and the feed links to the appointment or class.
-   - Organization events have no person audience: registration is out of scope and interest registrations name prospects, so they produce no notices.
+   - Done on main: migration `0120-calendar-invitations-and-schedule-email`, by product-owner decision.
+     - Audience: learners are notified. Guardians are notified only for minors and for learners with no recorded birth date. Adult learners (18 or older in the calendar's time zone, the 0103 rule) are notified alone.
+     - Schedule email is transactional and on by default: it is sent unless the person opted out. The `conference` email preference became `schedule`.
+     - Reminders go 1 day before (feed and email) and 1 hour before (feed only). A reminder whose time had already passed when the event was created or moved is not sent late. `npm run calendar:reminders -w apps/api` runs the pass without an email provider.
+     - Organization events have an invitee list. Organizers search people taking part in the operation, then invite and remove them. Invitees are notified when the event is published or, if it is already published, when they are invited. They see the event on My Calendar, answer it, and get its change notices and reminders. Registered people whose prospect record names a person are also notified.
 
-Later and separately assigned: a server-side workspace calendar range read, conferences and supervision on My Calendar, bounded repeating events materialized as occurrences, and a revocable subscription feed. Not in scope: event registration, waitlist and attendance, two-way external calendar sync, tickets and payments, drag-and-drop.
+Product-owner directed on December 17 and in progress: a server-side workspace calendar range read, conferences, supervision and teaching on My Calendar, bounded repeating events materialized as occurrences, and a revocable subscription feed. Not in scope: event registration, waitlist and attendance, two-way external calendar sync, tickets and payments, drag-and-drop.
 
 ## Dependencies and blocked actions
 

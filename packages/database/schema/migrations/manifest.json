@@ -1180,14 +1180,64 @@
       "skippedMessage": "skipped 0118-commerce-deployment-seat-check; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0119-organization-person-record",
-      "sql": "0119-organization-person-record.sql",
-      "modelSha256": "f79e78e2ab7f1b67ef7024efca06bdc768ff30a1ecdaa8e09373865da865c765",
-      "schemaSha256": "f264fcb4f3d90fce8efcc989fac9e26417483aff7bdf645ab4b0a6420d7a4ef0",
-      "artifact": "../forward/0119-organization-person-record.sql",
+      "version": "0119-class-age-policy",
+      "sql": "0119-class-age-policy.sql",
+      "modelSha256": "ee4349a6f036e2871ae8004f3d384b1be305a80e674363e1ed59ae98201d875f",
+      "schemaSha256": "cde143a7b314a842da37e70b8be10ec8714344d928fd7d84e902305aa7ca1e03",
+      "artifact": "../forward/0119-class-age-policy.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0119-organization-person-record and recorded its artifact checksum",
-      "skippedMessage": "skipped 0119-organization-person-record; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0119-class-age-policy and recorded its artifact checksum",
+      "skippedMessage": "skipped 0119-class-age-policy; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0120-calendar-invitations-and-schedule-email",
+      "sql": "0120-calendar-invitations-and-schedule-email.sql",
+      "modelSha256": "ee4349a6f036e2871ae8004f3d384b1be305a80e674363e1ed59ae98201d875f",
+      "schemaSha256": "d86cb43cd39824645f1b0acf7d5b48e3c5738c53d14971a058122f4411294c35",
+      "artifact": "../forward/0120-calendar-invitations-and-schedule-email.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0120-calendar-invitations-and-schedule-email and recorded its artifact checksum",
+      "skippedMessage": "skipped 0120-calendar-invitations-and-schedule-email; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0121-commerce-seller-payouts",
+      "sql": "0121-commerce-seller-payouts.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "b58c421b87d4529b0935e8c82762987a80c1bd57beeb037d47e92a81b2036fc3",
+      "artifact": "../forward/0121-commerce-seller-payouts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0121-commerce-seller-payouts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0121-commerce-seller-payouts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0122-notification-channel-policy",
+      "sql": "0122-notification-channel-policy.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "113fc5948ed54cf9fe6eeb0220ec30e6070b7ad81992cbdbfe034c035beb1518",
+      "artifact": "../forward/0122-notification-channel-policy.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0122-notification-channel-policy and recorded its artifact checksum",
+      "skippedMessage": "skipped 0122-notification-channel-policy; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0123-learning-workspace-reads",
+      "sql": "0123-learning-workspace-reads.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "78b202b23eaf8dbe8e8d1bd6c12a9f440c084b783d2613ebc50d8d7276e2dd76",
+      "artifact": "../forward/0123-learning-workspace-reads.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0123-learning-workspace-reads and recorded its artifact checksum",
+      "skippedMessage": "skipped 0123-learning-workspace-reads; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0124-organization-person-record",
+      "sql": "0124-organization-person-record.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "f264fcb4f3d90fce8efcc989fac9e26417483aff7bdf645ab4b0a6420d7a4ef0",
+      "artifact": "../forward/0124-organization-person-record.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0124-organization-person-record and recorded its artifact checksum",
+      "skippedMessage": "skipped 0124-organization-person-record; recorded checksum matches the forward artifact"
     }
   ]
 }

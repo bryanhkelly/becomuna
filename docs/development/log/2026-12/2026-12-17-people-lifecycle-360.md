@@ -1,6 +1,6 @@
 # People lifecycle 360: unified person records
 
-[WS-PEOPLE-LIFECYCLE-360](../../work/PEOPLE-LIFECYCLE-360.md), product-owner dispatch, December 17. Built on main `d6d1575e`.
+[WS-PEOPLE-LIFECYCLE-360](../../work/PEOPLE-LIFECYCLE-360.md), product-owner dispatch, December 17. Built on main `d6d1575e` and merged with main `3270d86f`.
 
 The owner's review found four problems:
 
@@ -13,9 +13,9 @@ The review also found one backend gap: an existing program profile could not be 
 
 ## Meaningful changes
 
-### Database: `0119-organization-person-record`
+### Database: `0124-organization-person-record`
 
-The migration is function-only. It is registered and verified on disposable databases, and it is not applied to primary. It was written as `0109` and renumbered to `0119` because main allocated `0109` to `0118` first.
+The migration is function-only. It is registered and verified on disposable databases, and it is not applied to primary. It was written as `0109` and renumbered to `0124` because main allocated `0109` to `0123` first.
 
 - **`organization_person(org, person)`**
   - Requires directory access (`read_directory` or `manage_organization`). It is denied, and concealed as 404, unless the person holds a role in the organization within a scope the actor reads.
@@ -65,7 +65,7 @@ There is no Brentwood change. `PersonProfilePage`, `RecordList`, `RecordRow`, `S
 
 ## Verification
 
-All on a local disposable PostgreSQL 16 cluster with Node 22. CI pins PostgreSQL 18 and Node 24.
+All on a local disposable PostgreSQL 16 cluster with Node 22, on the tree merged with main `3270d86f` (migrations through 0124). CI pins PostgreSQL 18 and Node 24.
 
 **Repository gates**
 
@@ -80,7 +80,7 @@ All on a local disposable PostgreSQL 16 cluster with Node 22. CI pins PostgreSQL
 **Database gates**
 
 - `db:apply` and `db:scenarios` passed.
-- The canonical runner applied migrations `0001` through `0119` to a fresh database, and the synthetic ecosystem seed applied on top.
+- The canonical runner applied migrations `0001` through `0124` to a fresh database, and the synthetic ecosystem seed applied on top.
 - `db:migration-equivalence`: fresh install, historical upgrade and compiled catalog match.
 
 **`organization-journeys` integration (16/16)**
@@ -101,11 +101,13 @@ New assertions on persisted readback cover:
 - learner program and class enrollments
 - profile correction persisted, with exactly one audit event; a person mismatch refused with 409; the original restored
 
-The full `npm run test:integration` result is recorded below.
+**Full API integration suite**
+
+- `npm run test:integration`: 62 tests in 26 files passed, including `organization-journeys` (16/16) and the learning, programs-enrollment and reference workflows changed on main.
 
 **Browser regression**
 
-- `npm run test:browser` against migrations through 0119 and the synthetic ecosystem: 10 personas, 50 destinations, 162 persona-route checks passed.
+- `npm run test:browser` against migrations through 0124 and the synthetic ecosystem: 10 personas, 50 destinations, 164 persona-route checks passed.
 - The new `person-directory-record-roles-reload` check:
   1. Searches the directory for the accepted registrar and confirms exactly one link.
   2. Opens the person record.
@@ -116,7 +118,7 @@ The full `npm run test:integration` result is recorded below.
 
 These gaps are owned by this workstream.
 
-- **Primary:** `0119-organization-person-record` is not applied to primary. It needs separate owner authorization. Until then the person record, directory and profile correction return errors against primary.
+- **Primary:** `0124-organization-person-record` is not applied to primary. It needs separate owner authorization. Until then the person record, directory and profile correction return errors against primary.
 - **Teacher 360:**
   - Qualifications, a professional profile, workload and performance have no canonical records, so they are not shown.
   - Class staffing still requires the registrar's operation-scoped `write_catalog`, through the class page.

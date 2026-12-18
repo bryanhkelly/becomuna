@@ -16,6 +16,18 @@ Empty strings are treated as unset. Logs redact `authorization`, `cookie`, acces
 
 The isolated test issuer in the integration harness is not a production value. A future approved provider changes the three OIDC variables without changing the canonical session contract or downstream consumers.
 
+## Calendar reminders
+
+`npm run calendar:reminders -w @becomuna/api` issues due calendar reminders as
+in-app notifications. It uses the same explicit communications worker target
+as dispatch (`BECOMUNA_COMMUNICATIONS_WORKER_ENABLED=1`,
+`COMMUNICATIONS_WORKER_DATABASE_URL`, `COMMUNICATIONS_WORKER_DATABASE_NAME`)
+and needs no email provider. Schedule it at least every 15 minutes: reminders
+go one day and one hour before an event, and a reminder more than its grace
+past due is skipped rather than sent late. The dispatch pass also issues
+reminders first, so an opted-in one-day reminder's email is queued promptly.
+Only the count is logged.
+
 ## Email transport and bounded dispatch (not activated)
 
 The communications module provides the Resend transport and a durable dispatch
@@ -128,6 +140,12 @@ Optional checkout settings:
 - Any other value fails startup.
 
 The payment worker runs `payments:reconcile` on a schedule. It uses `PAYMENT_RECONCILIATION_HOURS` (default 72) and an optional https `PAYMENT_ALERT_WEBHOOK_URL`.
+
+Seller payouts (Stripe Connect, separate charges and transfers):
+
+- `STRIPE_CONNECT_RETURN_URL` (https) enables payouts. Point it at the web app's `/finance/payout-return`; Stripe onboarding returns there with the organization, and the app continues on that organization's Online sales page. It cannot be combined with `STRIPE_CONNECTED_ACCOUNT`.
+- `PAYMENT_PLATFORM_FEE_BPS` is the platform fee in basis points (default 0, at most 10000; 750 is 7.5%). It is copied onto each seller account when the account is opened, so a later change applies to new accounts only.
+- The payment worker runs `payments:payout` daily. `PAYMENT_PAYOUT_HOLD_HOURS` (default 168) is how long a settled sale waits before its net share is transferred. Exit code 2 means an item failed and will be retried by the next pass.
 
 ## Domains (not activated)
 

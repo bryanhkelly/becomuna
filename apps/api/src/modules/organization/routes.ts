@@ -2362,6 +2362,57 @@ export function registerOrganizationEventRoutes(
   );
 
   app.get(
+    '/api/v1/organization-events/invitee-candidates',
+    {
+      schema: {
+        operationId: 'searchOrganizationEventInvitees',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'Active people taking part in the operation whose name matches the query. Empty when the actor cannot plan events in the operation.',
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'query'],
+          properties: {
+            operationId: uuidSchema,
+            query: { type: 'string', minLength: 2, maxLength: 100 },
+            limit: { type: 'integer', minimum: 1, maximum: 25 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                maxItems: 25,
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['personId', 'displayName'],
+                  properties: {
+                    personId: uuidSchema,
+                    displayName: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          ...eventReadErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.inviteeCandidates(
+        credential(request),
+        request.query as { operationId: string; query: string; limit?: number },
+      ),
+  );
+
+  app.get(
     '/api/v1/organization-events/:eventId',
     {
       schema: {
@@ -2528,5 +2579,110 @@ export function registerOrganizationEventRoutes(
         'cancel',
         request.body as { expectedRevision: number },
       ),
+  );
+
+  const inviteeList = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        maxItems: 500,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'participantId',
+            'personId',
+            'displayName',
+            'responseState',
+            'respondedAt',
+          ],
+          properties: {
+            participantId: uuidSchema,
+            personId: uuidSchema,
+            displayName: { type: 'string' },
+            responseState: {
+              type: ['string', 'null'],
+              enum: ['invited', 'accepted', 'declined', 'tentative', null],
+            },
+            respondedAt: { type: ['string', 'null'], format: 'date-time' },
+          },
+        },
+      },
+    },
+  } as const;
+  const inviteeParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['eventId', 'personId'],
+    properties: { eventId: uuidSchema, personId: uuidSchema },
+  } as const;
+  const inviteeTarget = (request: { params: unknown }) =>
+    request.params as { eventId: string; personId: string };
+
+  app.get(
+    '/api/v1/organization-events/:eventId/invitees',
+    {
+      schema: {
+        operationId: 'listOrganizationEventInvitees',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'People invited to the event, with their answers. Organizers only.',
+        params: eventParams,
+        response: { 200: inviteeList, ...eventReadErrors },
+      },
+    },
+    async (request) => service.invitees(credential(request), eventId(request)),
+  );
+
+  app.put(
+    '/api/v1/organization-events/:eventId/invitees/:personId',
+    {
+      schema: {
+        operationId: 'inviteOrganizationEventPerson',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'Invites a person who takes part in the operation. Repeating the invitation changes nothing. A published event notifies the invitee.',
+        params: inviteeParams,
+        response: { 200: inviteeList, ...eventWriteErrors },
+      },
+    },
+    async (request) => {
+      const target = inviteeTarget(request);
+      return service.changeInvitee(
+        credential(request),
+        target.eventId,
+        target.personId,
+        'invite',
+      );
+    },
+  );
+
+  app.delete(
+    '/api/v1/organization-events/:eventId/invitees/:personId',
+    {
+      schema: {
+        operationId: 'removeOrganizationEventInvitee',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'Removes an invitee and withdraws their open notices about the event. Removing someone not invited changes nothing.',
+        params: inviteeParams,
+        response: { 200: inviteeList, ...eventWriteErrors },
+      },
+    },
+    async (request) => {
+      const target = inviteeTarget(request);
+      return service.changeInvitee(
+        credential(request),
+        target.eventId,
+        target.personId,
+        'remove',
+      );
+    },
   );
 }

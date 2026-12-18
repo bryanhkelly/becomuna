@@ -1365,8 +1365,36 @@ void test(
           `SELECT count(*) FROM submissions WHERE id = '${submissionId}' AND state = 'submitted'`,
         ).trim();
         assert.equal(stored, '1');
+        const mine = await client.GET(
+          '/api/v1/classes/{classId}/my-submissions',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(mine.response.status, 200);
+        assert.equal(mine.data?.items.length, 1);
+        assert.equal(mine.data?.items[0]?.id, submissionId);
+        assert.ok(mine.data?.items[0]?.submittedAt);
+        assert.equal('points' in (mine.data?.items[0] ?? {}), false);
+        for (const route of [
+          '/api/v1/classes/{classId}/staff-assignments',
+          '/api/v1/classes/{classId}/staff-gradebook',
+          '/api/v1/classes/{classId}/submissions',
+        ] as const) {
+          const denied = await client.GET(route, {
+            params: { path: { classId: IDS.writing } },
+          });
+          assert.ok([403, 404].includes(denied.response.status));
+        }
 
         await signIn('learner-b');
+        const otherHistory = await client.GET(
+          '/api/v1/classes/{classId}/my-submissions',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.ok(
+          [403, 404].includes(otherHistory.response.status) ||
+            otherHistory.data?.items.every((item) => item.id !== submissionId),
+        );
+
         const deniedSubmit = await client.POST(
           '/api/v1/assignments/{assignmentId}/submissions',
           {
@@ -1536,7 +1564,31 @@ void test(
         );
         assert.ok(visible);
         assert.equal(field(visible, 'expectedHead'), '0');
+        assert.equal(visible.responseText, 'A useful paragraph.');
+        assert.ok(visible.assignmentTitle);
+        assert.ok(visible.submittedAt);
+        assert.deepEqual(visible.attachments, []);
+        assert.equal(visible.releasableGradeRevisionId, null);
         evaluationId = field(visible, 'evaluationId');
+        const staff = await client.GET(
+          '/api/v1/classes/{classId}/staff-assignments',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(staff.response.status, 200);
+        assert.ok(
+          staff.data?.items.some(
+            (item) => item.assignmentId === IDS.assignment,
+          ),
+        );
+        for (const route of [
+          '/api/v1/classes/{classId}/staff-assignments',
+          '/api/v1/classes/{classId}/staff-gradebook',
+        ] as const) {
+          const denied = await client.GET(route, {
+            params: { path: { classId: IDS.composition } },
+          });
+          assert.equal(denied.response.status, 404);
+        }
       });
 
       await test('REF-03 teacher grading with optimistic concurrency', async () => {
@@ -1587,6 +1639,28 @@ void test(
           `SELECT count(*) FROM evaluation_revisions WHERE id = '${gradeRevision}' AND points = 18.5 AND released_at IS NULL`,
         ).trim();
         assert.equal(gradeRows, '1');
+        const grades = await client.GET(
+          '/api/v1/classes/{classId}/staff-gradebook',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(grades.response.status, 200);
+        const grade = grades.data?.items.find(
+          (item) => item.revisionId === gradeRevision,
+        );
+        assert.ok(grade);
+        assert.equal(grade.learnerPersonId, IDS.ada);
+        assert.equal(grade.releasedAt, null);
+        assert.equal(Number(grade.points), 18.5);
+        const review = await client.GET(
+          '/api/v1/classes/{classId}/submissions',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(review.response.status, 200);
+        assert.equal(
+          review.data?.items.find((item) => item.id === submissionId)
+            ?.releasableGradeRevisionId,
+          gradeRevision,
+        );
       });
 
       await test('REF-04 grade release and learner gradebook readback', async () => {
@@ -1609,6 +1683,17 @@ void test(
         );
         assert.equal(released.response.status, 200);
         assert.equal(field(released.data ?? {}, 'state'), 'released');
+        workspaceOrganization = IDS.harbor;
+        const review = await client.GET(
+          '/api/v1/classes/{classId}/submissions',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(review.response.status, 200);
+        assert.equal(
+          review.data?.items.find((item) => item.id === submissionId)
+            ?.releasableGradeRevisionId,
+          null,
+        );
 
         await signIn('learner-a');
         const gradebook = await client.GET(

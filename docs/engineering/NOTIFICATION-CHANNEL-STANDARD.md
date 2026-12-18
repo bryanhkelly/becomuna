@@ -1,0 +1,83 @@
+# Notification channel standard
+
+The product owner approved this standard on December 17, 2026. It decides, for every notification, which channels carry it and whether the person can turn a channel off. Producers choose a message class; they never choose channels. The [WS-COMMUNICATIONS work specification](../development/work/COMMUNICATIONS.md) tracks delivery.
+
+It follows:
+
+- the CAN-SPAM distinction between transactional or relationship messages and commercial messages;
+- the Gmail and Yahoo bulk-sender requirements for authenticated, easily unsubscribed commercial mail (RFC 8058 one-click unsubscribe);
+- Apple and Google guidance that push is for timely, personal and actionable content, and that sensitive content stays off the lock screen;
+- FERPA and COPPA data minimization for learners, especially minors.
+
+## Message classes
+
+Every notification type has exactly one class. An event can override its type's class; missing work is an `action_required` grade event while other grade events are `activity`.
+
+| Class             | Meaning                                                                                                   | Current types                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `security`        | Sign-in and account changes the person must know about.                                                   | None produced yet                                                                                                                                               |
+| `emergency`       | Closures and safety alerts from an organization.                                                          | None produced yet                                                                                                                                               |
+| `transactional`   | A record of something that happened to the person's own account, enrollment, purchase or official record. | Purchase complete, refund issued, enrollment changes, absence excuse decisions, absence notice acknowledgements, report cards, credentials, conference bookings |
+| `action_required` | Something the person should act on or attend soon.                                                        | Absence recorded, missing work, calendar changes, calendar reminders                                                                                            |
+| `activity`        | Updates the person may want to follow.                                                                    | Grades, feedback, private Class messages                                                                                                                        |
+
+Marketing is not a notification class. Campaigns use their own explicit, recorded consent and never appear in the feed.
+
+## Channel matrix
+
+| Class                 | In app | Email                             | Push          | Quiet hours | Read in the app first                 |
+| --------------------- | ------ | --------------------------------- | ------------- | ----------- | ------------------------------------- |
+| `security`            | Always | Always                            | On by default | Ignored     | Still emailed                         |
+| `emergency`           | Always | Always                            | Always        | Ignored     | Still emailed                         |
+| `transactional`       | Always | Always                            | Never         | Respected   | Still emailed                         |
+| `action_required`     | Always | On unless turned off              | On by default | Respected   | Email skipped                         |
+| `activity`            | Always | Off until turned on, per category | On by default | Respected   | Email skipped; email waits 10 minutes |
+| Marketing (campaigns) | Never  | Explicit opt-in only              | Never         | Respected   | Not applicable                        |
+
+The SDK exports this table as `notificationChannelPolicy` and `marketingChannelPolicy` (`packages/sdk/src/notifications.ts`). The database function `becomuna_auth.notification_class` mirrors the SDK class of every type, and an SDK test fails when they disagree.
+
+## Channel roles
+
+- **In app.** The feed is the system of record for every class except marketing. Read, unread and dismiss state lives there. It is never the only channel for security or emergency content.
+- **Email.**
+  - It goes to people who are not in the app, so it says what happened and links to it.
+  - It carries the stored title only: no grades, learner names or message text.
+  - The footer names the preference that turned the email on, or says that the email cannot be turned off.
+  - A dismissed notification is not emailed unless it is `security` or `emergency`.
+  - Optional notification email and campaign email will carry `List-Unsubscribe`. Transactional, security and emergency mail does not.
+- **Push** (mobile and web).
+  - Push interrupts, so it carries only short, actionable text that links into the app.
+  - Nothing sensitive appears on the lock screen.
+  - Repeats are collapsed and push is rate-limited.
+  - The app badge counts only action-required items.
+- **SMS** is reserved for emergencies and needs documented consent.
+
+## Preferences
+
+The preference screen has one row per class, except `activity`, which has one row per category so a person can take grade email without message email. In-app delivery and every channel marked "Always" are shown locked. Each optional email choice is a `communication_preferences` row for the email channel:
+
+- `alerts` for `action_required`, on until set to `opted_out`;
+- `learning` and `communications` for activity, off until set to `opted_in`;
+- `marketing` for campaigns, together with the organization's marketing consent.
+
+## Sending identities
+
+Transactional, security and emergency email should be sent from a different subdomain than campaign email, so complaints about campaigns cannot affect delivery of account and record email. This needs the owner's DNS and Resend configuration.
+
+## Status
+
+Implemented in migration `0122-notification-channel-policy`, December 17, 2026 ([log](../development/log/2026-12/2026-12-17-notification-channel-policy.md)):
+
+- the message classes and channel policy;
+- the email decisions, including the activity wait and skipping email for notifications already read;
+- the preference screen by class.
+
+Not yet built:
+
+- push delivery;
+- quiet hours;
+- digests;
+- escalation from push to email for unread action-required items;
+- `List-Unsubscribe` on optional notification email;
+- separate sending subdomains;
+- security and emergency producers.

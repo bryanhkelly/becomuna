@@ -697,3 +697,162 @@ void test('checkout policies, inclusive tax and terms consent are opt-in', async
     }),
   );
 });
+
+void test('seller payouts are opt-in and pin accounts, amounts and keys', async () => {
+  assert.equal(createStripeProvider(config).payouts, undefined);
+  assert.throws(() =>
+    createStripeProvider({
+      ...config,
+      connectedAccount: 'acct_platform',
+      connect: {
+        returnUrl: 'https://school.example.test/back',
+        feeBasisPoints: 0,
+      },
+    }),
+  );
+  assert.throws(() =>
+    createStripeProvider({
+      ...config,
+      connect: {
+        returnUrl: 'https://school.example.test/back',
+        feeBasisPoints: 10001,
+      },
+    }),
+  );
+  assert.throws(() =>
+    loadPaymentProvider({
+      STRIPE_API_KEY: 'sk_test_x',
+      STRIPE_SUCCESS_URL: 'https://a.test/s',
+      STRIPE_CANCEL_URL: 'https://a.test/c',
+      STRIPE_CONNECT_RETURN_URL: 'https://a.test/r',
+      PAYMENT_PLATFORM_FEE_BPS: '12.5',
+    }),
+  );
+  const calls: { url: string; key: string | null; body?: URLSearchParams }[] =
+    [];
+  let linkHost = 'connect.stripe.com';
+  let accountMetadata = orderId;
+  const provider = createStripeProvider(
+    {
+      ...config,
+      connect: {
+        returnUrl: 'https://school.example.test/back',
+        feeBasisPoints: 750,
+      },
+    },
+    (url, init) => {
+      const body = init?.body as URLSearchParams | undefined;
+      const headers = new Headers(init?.headers);
+      calls.push({
+        url: href(url),
+        key: headers.get('Idempotency-Key'),
+        ...(body ? { body } : {}),
+      });
+      const path = href(url).replace('https://api.stripe.com/v1/', '');
+      if (path === 'accounts')
+        return Promise.resolve(
+          Response.json({
+            id: 'acct_seller',
+            metadata: { becomuna_organization_id: accountMetadata },
+          }),
+        );
+      if (path === 'account_links')
+        return Promise.resolve(
+          Response.json({ url: `https://${linkHost}/setup/x` }),
+        );
+      if (path === 'accounts/acct_seller')
+        return Promise.resolve(
+          Response.json({
+            id: 'acct_seller',
+            payouts_enabled: true,
+            details_submitted: true,
+            capabilities: { transfers: 'pending' },
+          }),
+        );
+      if (path === 'payment_intents/pi_sale')
+        return Promise.resolve(
+          Response.json({
+            id: 'pi_sale',
+            livemode: false,
+            status: 'succeeded',
+            latest_charge: 'ch_sale',
+          }),
+        );
+      if (path === 'transfers')
+        return Promise.resolve(
+          Response.json({
+            id: 'tr_sale',
+            amount: Number(body?.get('amount')),
+            currency: 'usd',
+            destination: 'acct_seller',
+            livemode: false,
+          }),
+        );
+      if (path === 'transfers/tr_sale/reversals')
+        return Promise.resolve(
+          Response.json({ id: 'trr_sale', amount: 99, transfer: 'tr_sale' }),
+        );
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    },
+  );
+  const payouts = provider.payouts;
+  assert.ok(payouts);
+  assert.equal(payouts.account, 'platform:test');
+  assert.equal(payouts.feeBasisPoints, 750);
+  assert.deepEqual(await payouts.createAccount(orderId), {
+    reference: 'acct_seller',
+  });
+  assert.equal(calls.at(-1)?.key, `payout-account/${orderId}`);
+  assert.equal(calls.at(-1)?.body?.get('type'), 'express');
+  accountMetadata = refundId;
+  await assert.rejects(payouts.createAccount(orderId), { code: 'unconfirmed' });
+  const link = await payouts.createOnboardingLink('acct_seller', orderId);
+  assert.equal(link.url, 'https://connect.stripe.com/setup/x');
+  assert.equal(
+    calls.at(-1)?.body?.get('return_url'),
+    `https://school.example.test/back?organization=${orderId}`,
+  );
+  linkHost = 'connect.stripe.com.evil.test';
+  await assert.rejects(payouts.createOnboardingLink('acct_seller', orderId), {
+    code: 'unconfirmed',
+  });
+  await assert.rejects(payouts.createOnboardingLink('acct_x\r\n', orderId), {
+    code: 'invalid',
+  });
+  // Payouts enabled but transfers capability not active is not ready.
+  assert.deepEqual(await payouts.readAccount('acct_seller'), {
+    reference: 'acct_seller',
+    payoutsEnabled: false,
+    detailsSubmitted: true,
+  });
+  const transfer = await payouts.createTransfer({
+    paymentId: refundId,
+    paymentReference: 'pi_sale',
+    destination: 'acct_seller',
+    amountMinor: 2312,
+    currency: 'usd',
+  });
+  assert.deepEqual(transfer, { reference: 'tr_sale' });
+  const sent = calls.at(-1);
+  assert.equal(sent?.key, `transfer/${refundId}`);
+  assert.equal(sent?.body?.get('source_transaction'), 'ch_sale');
+  assert.equal(sent?.body?.get('amount'), '2312');
+  // A reversal answered with another amount is not confirmed.
+  await assert.rejects(
+    payouts.createTransferReversal({
+      refundId,
+      transferReference: 'tr_sale',
+      amountMinor: 100,
+    }),
+    { code: 'unconfirmed' },
+  );
+  assert.deepEqual(
+    await payouts.createTransferReversal({
+      refundId,
+      transferReference: 'tr_sale',
+      amountMinor: 99,
+    }),
+    { reference: 'trr_sale' },
+  );
+  assert.equal(calls.at(-1)?.key, `transfer-reversal/${refundId}`);
+});

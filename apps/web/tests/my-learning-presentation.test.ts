@@ -4,7 +4,10 @@ import type {
   LearningClass,
   PersonalClassPlacement,
 } from '../src/lib/learner-data.js';
-import { projectMyLearning } from '../src/lib/my-learning-presentation.js';
+import {
+  groupMyLearning,
+  projectMyLearning,
+} from '../src/lib/my-learning-presentation.js';
 
 const course = (id: string): LearningClass => ({
   id,
@@ -71,4 +74,31 @@ void test('missing, repeated or incomplete history does not infer completion', (
       'Enrollment status unavailable',
     );
   }
+});
+
+void test('learning sections put active classes first without inventing enrollment outcomes', () => {
+  const result = projectMyLearning(
+    {
+      complete: true,
+      items: [course('completed'), course('unknown'), course('active')],
+    },
+    {
+      complete: true,
+      items: [
+        placement('one', 'active', 'active'),
+        placement('two', 'completed', 'completed'),
+      ],
+    },
+  );
+  assert.deepEqual(
+    groupMyLearning(result.items).map((group) => [
+      group.category,
+      group.items.map((item) => item.id),
+    ]),
+    [
+      ['active', ['active']],
+      ['completed', ['completed']],
+      ['other', ['unknown']],
+    ],
+  );
 });
