@@ -1431,6 +1431,99 @@ export function createOrganizationService(
       );
     },
 
+    /** Ends every session of a person the caller manages in this
+     * organization. The person is notified; each session is audited. */
+    async signOutPerson(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.signOutOrganizationPerson(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            personId,
+          });
+          const revoked = result.rows[0]?.revoked;
+          if (typeof revoked !== 'number') {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'The sign-out could not be confirmed.',
+            );
+          }
+          return { personId, organizationId, revokedCount: revoked };
+        },
+      );
+    },
+
+    async sessionPolicy(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const row = (
+            await repository.organizationSessionPolicy(sql, organizationId)
+          ).rows[0];
+          return {
+            organizationId,
+            idleTimeoutMinutes: row?.idle_timeout_minutes ?? null,
+            updatedAt: row ? row.updated_at.toISOString() : null,
+          };
+        },
+      );
+    },
+
+    async setSessionPolicy(
+      credential: string,
+      organizationId: string,
+      idleTimeoutMinutes: number | null,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await repository.setOrganizationSessionPolicy(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            idleTimeoutMinutes,
+          });
+          const row = (
+            await repository.organizationSessionPolicy(sql, organizationId)
+          ).rows[0];
+          if ((row?.idle_timeout_minutes ?? null) !== idleTimeoutMinutes) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'The idle limit could not be confirmed.',
+            );
+          }
+          return {
+            organizationId,
+            idleTimeoutMinutes,
+            updatedAt: row ? row.updated_at.toISOString() : null,
+          };
+        },
+      );
+    },
+
     async restoreAccess(
       credential: string,
       organizationId: string,

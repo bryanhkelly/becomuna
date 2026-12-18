@@ -1228,6 +1228,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0123-learning-workspace-reads and recorded its artifact checksum",
       "skippedMessage": "skipped 0123-learning-workspace-reads; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0126-session-security",
+      "sql": "0126-session-security.sql",
+      "modelSha256": "50c49dfba73eb3cf37ac7824fc90cdc96eaedb6fdcfedc0eeffe96806e7c21fa",
+      "schemaSha256": "3a61bafe847cf0a1bdcc9fb84aae3be5083494765af35475dbc6c177ed10ee97",
+      "artifact": "../forward/0126-session-security.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0126-session-security and recorded its artifact checksum",
+      "skippedMessage": "skipped 0126-session-security; recorded checksum matches the forward artifact"
     }
   ]
 }

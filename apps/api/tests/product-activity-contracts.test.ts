@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { parseActivityBatch } from '../src/modules/product-activity/contracts.js';
+import { fileURLToPath } from 'node:url';
+import {
+  parseActivityBatch,
+  personalActivityDefinitions,
+} from '../src/modules/product-activity/contracts.js';
 import { createProductActivityService } from '../src/modules/product-activity/service.js';
 import type { Database } from '../src/foundation/database.js';
 
@@ -66,4 +71,31 @@ void test('invalid batches cannot reach the database', () => {
   );
   assert.throws(() => service.listCurrent('synthetic', 100), /invalid/);
   assert.equal(calls, 0);
+});
+
+void test('the personal activity allowlist equals the database identifier registry', () => {
+  const source = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../packages/database/schema/forward/0126-session-security.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+  const seed = source.slice(
+    source.indexOf('INSERT INTO public.product_activity_identifiers'),
+  );
+  const rows = [
+    ...seed
+      .slice(0, seed.indexOf(';'))
+      .matchAll(/\('(page|action)', '([^']+)', '([^']+)'\)/g),
+  ].map((match) => `${match[1]} ${match[2]} ${match[3]}`);
+  const expected = Object.entries(personalActivityDefinitions).flatMap(
+    ([pageId, actionIds]) => [
+      `page ${pageId} ${pageId}`,
+      ...actionIds.map((actionId) => `action ${pageId} ${actionId}`),
+    ],
+  );
+  assert.deepEqual(rows.sort(), expected.sort());
 });

@@ -55,6 +55,41 @@ const sessionSchema = {
   },
 } as const;
 
+/** Random per-browser marker the web client sends at sign-in. Only its digest
+ * is stored, to recognize a device the account has used before. */
+function deviceMarker(request: FastifyRequest): string | undefined {
+  const value = request.headers['x-becomuna-device'];
+  return typeof value === 'string' ? value : undefined;
+}
+
+const confirmationStateSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['confirmed', 'confirmedUntil', 'canConfirmWithPassword'],
+  properties: {
+    confirmed: { type: 'boolean' },
+    confirmedUntil: { type: 'string' },
+    canConfirmWithPassword: { type: 'boolean' },
+  },
+} as const;
+
+const confirmationErrors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  409: errorSchema,
+  429: errorSchema,
+  500: errorSchema,
+  503: errorSchema,
+} as const;
+
+const confirmationReceiptSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['confirmedUntil'],
+  properties: { confirmedUntil: { type: 'string' } },
+} as const;
+
 function selectedOrganization(request: FastifyRequest): string | undefined {
   return readOrganizationHeader(request.headers['x-becomuna-organization']);
 }
@@ -133,7 +168,11 @@ export function registerIdentityRoutes(
         .header('Cache-Control', 'no-store')
         .status(201)
         .send(
-          await service.signInByEmail(request.body as EmailProof, request.ip),
+          await service.signInByEmail(
+            request.body as EmailProof,
+            request.ip,
+            deviceMarker(request),
+          ),
         ),
   );
   app.post(
@@ -212,6 +251,7 @@ export function registerIdentityRoutes(
             body,
             request.ip,
             selectedOrganization(request),
+            deviceMarker(request),
           ),
         );
     },
@@ -250,8 +290,103 @@ export function registerIdentityRoutes(
       };
       return reply
         .status(201)
-        .send(await service.acceptInvitation(body, request.ip));
+        .send(
+          await service.acceptInvitation(
+            body,
+            request.ip,
+            deviceMarker(request),
+          ),
+        );
     },
+  );
+
+  app.get(
+    '/api/v1/auth/sessions/current/confirmation',
+    {
+      schema: {
+        operationId: 'getCurrentSessionConfirmation',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: confirmationStateSchema, ...confirmationErrors },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .send(
+          await service.confirmation(
+            bearerCredential(request.headers.authorization),
+          ),
+        ),
+  );
+  app.post(
+    '/api/v1/auth/sessions/current/confirmation',
+    {
+      schema: {
+        operationId: 'confirmCurrentSession',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            accessCode: { type: 'string', minLength: 12, maxLength: 256 },
+            challengeId: uuidSchema,
+            code: { type: 'string', pattern: '^[0-9]{8}$', maxLength: 8 },
+          },
+          oneOf: [
+            { required: ['accessCode'] },
+            { required: ['challengeId', 'code'] },
+          ],
+        },
+        response: { 200: confirmationReceiptSchema, ...confirmationErrors },
+      },
+    },
+    async (request, reply) => {
+      const credential = bearerCredential(request.headers.authorization);
+      const body = request.body as
+        { accessCode: string } | { challengeId: string; code: string };
+      return reply
+        .header('Cache-Control', 'no-store')
+        .send(
+          'accessCode' in body
+            ? await service.confirmWithAccessCode(
+                credential,
+                body.accessCode,
+                request.ip,
+              )
+            : await service.confirmWithEmailCode(credential, body, request.ip),
+        );
+    },
+  );
+  app.post(
+    '/api/v1/auth/sessions/current/confirmation-codes',
+    {
+      schema: {
+        operationId: 'requestSessionConfirmationCode',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: {
+          202: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['challengeId'],
+            properties: { challengeId: uuidSchema },
+          },
+          ...confirmationErrors,
+        },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .status(202)
+        .send(
+          await service.requestConfirmationCode(
+            bearerCredential(request.headers.authorization),
+            request.ip,
+          ),
+        ),
   );
 
   app.get(

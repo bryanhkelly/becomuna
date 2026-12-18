@@ -241,6 +241,10 @@ EXPECTED_TRIGGERS = {
     # Forward 0115 purchase notifications.
     ("purchase_fulfillments", "notify_purchase_fulfilled"),
     ("refunds", "notify_purchase_refunded"),
+    # Forward 0126 session security: activity identifier registry and
+    # erasure of an anonymized person's activity.
+    ("product_activity_events", "require_registered_product_activity"),
+    ("persons", "erase_anonymized_person_activity"),
     ("funding_allocations", "funding_allocations_award_total"),
     ("session_participants", "session_participants_context"),
     ("session_activity_responses", "session_activity_responses_context"),

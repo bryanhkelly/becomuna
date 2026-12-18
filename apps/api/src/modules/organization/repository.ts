@@ -1418,6 +1418,25 @@ export function changeOrganizationEventInvitee(
   );
 }
 
+export function signOutOrganizationPerson(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+  },
+) {
+  return sql.query<{ revoked: number }>(
+    'SELECT becomuna_auth.sign_out_organization_person($1,$2,$3,$4) AS revoked',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+    ],
+  );
+}
+
 export function searchOrganizationEventInvitees(
   sql: Sql,
   operationId: string,
@@ -1427,5 +1446,31 @@ export function searchOrganizationEventInvitees(
   return sql.query<{ person_id: string; display_name: string }>(
     'SELECT person_id, display_name FROM becomuna_auth.organization_event_invitee_search($1,$2,$3)',
     [operationId, query, limit],
+  );
+}
+
+export function organizationSessionPolicy(sql: Sql, organizationId: string) {
+  return sql.query<{ idle_timeout_minutes: number; updated_at: Date }>(
+    'SELECT idle_timeout_minutes, updated_at FROM becomuna_auth.organization_session_policy($1)',
+    [organizationId],
+  );
+}
+
+export function setOrganizationSessionPolicy(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    idleTimeoutMinutes: number | null;
+  },
+) {
+  return sql.query<{ idle_timeout_minutes: number | null }>(
+    'SELECT becomuna_auth.set_organization_session_policy($1,$2,$3,$4) AS idle_timeout_minutes',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.idleTimeoutMinutes,
+    ],
   );
 }

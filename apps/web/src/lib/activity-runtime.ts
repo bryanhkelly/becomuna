@@ -6,6 +6,7 @@ import {
   type ActivityQueue,
 } from './activity-queue.js';
 import { attachActivityCollector } from './activity-collector.js';
+import { isRegisteredPersonalAction } from './activity-registry.js';
 import {
   activityRoutePolicies,
   resolveActivityRoute,
@@ -26,8 +27,7 @@ export function permitsPersonalActivity(event: ActivityObservation): boolean {
   if (!personalPages.has(event.pageId)) return false;
   return (
     event.kind === 'page_view' ||
-    (event.pageId === 'me.activity' &&
-      ['me.activity.previous', 'me.activity.next'].includes(event.actionId))
+    isRegisteredPersonalAction(event.pageId, event.actionId)
   );
 }
 

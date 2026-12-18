@@ -92,6 +92,17 @@ export type NotificationSubject =
   | { type: 'purchase_fulfilled'; orderId: string }
   | { type: 'purchase_refunded'; orderId: string; refundId: string }
   | {
+      type: 'account_new_sign_in';
+      sessionId: string;
+      method?: string;
+      signedInAt: string;
+    }
+  | {
+      type: 'account_signed_out_by_administrator';
+      organizationId: string;
+      revokedCount: number;
+    }
+  | {
       type: 'grade';
       event: 'released' | 'corrected' | 'feedback' | 'missing';
       evaluationId: string;
@@ -300,6 +311,21 @@ export const notificationTypes: Readonly<
     producerKey: { field: 'event', value: 'purchase.refunded' },
     category: 'Commercial',
     messageClass: 'transactional',
+  },
+  account_new_sign_in: {
+    kind: 'other',
+    producerKey: { field: 'event', value: 'account.sign_in.new_device' },
+    category: 'Account & security',
+    messageClass: 'security',
+  },
+  account_signed_out_by_administrator: {
+    kind: 'other',
+    producerKey: {
+      field: 'event',
+      value: 'account.sessions.revoked_by_administrator',
+    },
+    category: 'Account & security',
+    messageClass: 'security',
   },
 };
 
@@ -513,6 +539,33 @@ export function classifyNotification(notification: {
       ? { type: 'purchase_refunded', orderId, refundId }
       : undefined;
   }
+  if (kind === 'other' && event === 'account.sign_in.new_device') {
+    const sessionId = text(payload['sessionId']);
+    const signedInAt = text(payload['signedInAt']);
+    const method = text(payload['method']);
+    return sessionId && signedInAt
+      ? {
+          type: 'account_new_sign_in',
+          sessionId,
+          ...(method ? { method } : {}),
+          signedInAt,
+        }
+      : undefined;
+  }
+  if (
+    kind === 'other' &&
+    event === 'account.sessions.revoked_by_administrator'
+  ) {
+    const organizationId = text(payload['organizationId']);
+    const revokedCount = payload['revokedCount'];
+    return organizationId && typeof revokedCount === 'number'
+      ? {
+          type: 'account_signed_out_by_administrator',
+          organizationId,
+          revokedCount,
+        }
+      : undefined;
+  }
   if (kind === 'message' && source === 'private_class_message') {
     const classId = text(payload['classId']);
     const threadId = text(payload['threadId']);
@@ -608,6 +661,10 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'Purchase complete';
     case 'purchase_refunded':
       return 'Refund issued';
+    case 'account_new_sign_in':
+      return 'New sign-in to your account';
+    case 'account_signed_out_by_administrator':
+      return 'Signed out by an administrator';
     case 'report_card':
       return subject.event === 'corrected'
         ? 'Report card corrected'

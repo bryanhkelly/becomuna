@@ -4,6 +4,7 @@ import {
   type WorkspaceRow,
 } from '../../foundation/context.js';
 import type { Sql } from '../../foundation/database.js';
+import type { Principal } from '../../foundation/context.js';
 
 export interface OpenedSession extends QueryResultRow {
   session_id: string;
@@ -348,4 +349,51 @@ export async function consumeEmailChallenge(
     [email, id, mac, newHash],
   );
   return result.rows[0]?.accepted === true;
+}
+
+/** Records the browser device marker digest for a just-opened session and
+ * issues the new-device alert when one is due. */
+export async function recordSignInDevice(
+  sql: Sql,
+  sessionId: string,
+  deviceDigest: string | null,
+) {
+  const result = await sql.query<{ alerted: boolean }>(
+    'SELECT becomuna_auth.record_sign_in_device($1,$2) AS alerted',
+    [sessionId, deviceDigest],
+  );
+  return result.rows[0]?.alerted === true;
+}
+
+export function currentSessionConfirmationTarget(
+  sql: Sql,
+  principal: Principal,
+) {
+  return sql.query<{ email: string; credential_hash: string }>(
+    'SELECT email, credential_hash FROM becomuna_auth.current_session_confirmation_target($1,$2)',
+    [principal.sessionId, principal.digest],
+  );
+}
+
+export function currentSessionConfirmation(sql: Sql, principal: Principal) {
+  return sql.query<{
+    confirmed: boolean;
+    confirmed_until: Date;
+    can_confirm_with_password: boolean;
+  }>(
+    'SELECT confirmed, confirmed_until, can_confirm_with_password FROM becomuna_auth.current_session_confirmation($1,$2)',
+    [principal.sessionId, principal.digest],
+  );
+}
+
+export async function confirmCurrentSession(
+  sql: Sql,
+  principal: Principal,
+  method: 'password' | 'email_otp',
+) {
+  const result = await sql.query<{ confirmed_at: Date }>(
+    'SELECT becomuna_auth.confirm_current_session($1,$2,$3) AS confirmed_at',
+    [principal.sessionId, principal.digest, method],
+  );
+  return result.rows[0]?.confirmed_at;
 }

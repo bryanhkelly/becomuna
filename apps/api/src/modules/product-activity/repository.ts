@@ -63,3 +63,17 @@ export function eraseMyProductActivity(sql: Sql, principal: Principal) {
     [principal.sessionId, principal.digest],
   );
 }
+
+export function exportMyProductActivity(sql: Sql, principal: Principal) {
+  return sql.query<{
+    id: string;
+    auth_session_id: string;
+    event_kind: 'page_view' | 'action';
+    page_id: string;
+    action_id: string | null;
+    received_at: Date;
+  }>(
+    'SELECT id, auth_session_id, event_kind, page_id, action_id, received_at FROM becomuna_auth.export_my_product_activity($1,$2)',
+    [principal.sessionId, principal.digest],
+  );
+}

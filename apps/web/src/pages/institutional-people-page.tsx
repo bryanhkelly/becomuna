@@ -22,6 +22,7 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { GuardianAuthorityGrant } from '../components/guardian-authority-grant.js';
+import { useOrganizationAccountSignOut } from '../components/organization-account-sign-out.js';
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import {
@@ -144,6 +145,8 @@ export function InstitutionalPeoplePage() {
     !workspace.siteScoped &&
     workspace.capabilities.includes('manage_organization');
   const recentScope = useRecentDestinationScope();
+  const accountSignOut = useOrganizationAccountSignOut(organizationId);
+  const ownPersonId = session?.personId;
   const organizationName =
     workspace?.organizationId === organizationId
       ? workspace.organizationName || 'our organization'
@@ -283,20 +286,37 @@ export function InstitutionalPeoplePage() {
               id: 'actions',
               title: 'Actions',
               render: (item: PersonRow) => (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => startAssignment(item)}
-                >
-                  Assign role
-                </Button>
+                <Inline>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => startAssignment(item)}
+                  >
+                    Assign role
+                  </Button>
+                  {item.personId === ownPersonId ? null : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        accountSignOut.start({
+                          personId: item.personId,
+                          name: `${item.givenName} ${item.familyName}`,
+                        })
+                      }
+                    >
+                      Sign out everywhere
+                    </Button>
+                  )}
+                </Inline>
               ),
             },
           ]
         : []),
     ],
-    [organizationId, scopeNames, canManage],
+    [organizationId, scopeNames, canManage, ownPersonId],
   );
   const roleColumns = useMemo<DirectoryColumn<RoleRow>[]>(
     () => [
@@ -388,6 +408,7 @@ export function InstitutionalPeoplePage() {
             Apply filters
           </Button>
         </div>
+        {accountSignOut.outcome}
         <DirectoryTable
           label="People"
           caption="People visible only within the current organization scope."
@@ -1076,6 +1097,7 @@ export function InstitutionalPeoplePage() {
           </Panel>
         </div>
       ) : null}
+      {accountSignOut.dialog}
     </PageFrame>
   );
 }

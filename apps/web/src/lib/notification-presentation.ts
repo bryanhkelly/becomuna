@@ -64,6 +64,9 @@ export function notificationDestination(
       return subject.family
         ? `/family/classes/${encodeURIComponent(subject.classId)}/grades`
         : '/learning/grades';
+    case 'account_new_sign_in':
+    case 'account_signed_out_by_administrator':
+      return '/me/settings/security';
   }
 }
 
@@ -147,6 +150,12 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         ? `${what} available for a learner you support.`
         : `${what} available.`;
     }
+    case 'account_new_sign_in':
+      return `Your account was signed in on a new device ${calendarStart(subject.signedInAt)}. If this was not you, sign that session out and change your password.`;
+    case 'account_signed_out_by_administrator':
+      return subject.revokedCount === 1
+        ? 'An organization administrator signed you out of 1 session.'
+        : `An organization administrator signed you out of ${subject.revokedCount} sessions.`;
     default:
       return 'Open the related workspace for details.';
   }
@@ -182,6 +191,9 @@ function actionLabel(subject: NotificationSubject): string {
       return 'View credentials';
     case 'grade':
       return subject.event === 'feedback' ? 'View feedback' : 'View grades';
+    case 'account_new_sign_in':
+    case 'account_signed_out_by_administrator':
+      return 'Review sign-ins';
   }
 }
 

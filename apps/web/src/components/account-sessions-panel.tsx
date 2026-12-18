@@ -10,10 +10,13 @@ import {
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { orderAccountSessions } from '../lib/account-sessions.js';
+import { recordedActivityLabel } from '../lib/activity-labels.js';
+import { formatDateTime } from '../lib/format.js';
 import { unwrap } from '../lib/api.js';
 import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useIdentityConfirmation } from './identity-confirmation.js';
 
 const pageSize = 25;
 
@@ -50,6 +53,7 @@ export function AccountSessionsPanel() {
     { tone: 'success' | 'danger'; text: string } | undefined
   >();
   const refresh = [() => invalidateSdkQuery(`${key}:${pages}`)];
+  const { confirmThen, dialog } = useIdentityConfirmation();
 
   async function revoke(sessionId: string) {
     setRevokingId(sessionId);
@@ -78,6 +82,12 @@ export function AccountSessionsPanel() {
 
   async function revokeAllOthers() {
     setOutcome(undefined);
+    // Signing out every other device needs a recent confirmation that it is
+    // this person, not just someone holding an unlocked session.
+    await confirmThen(signOutOthers);
+  }
+
+  async function signOutOthers() {
     const accepted = await revokeOthers.execute(
       async () =>
         unwrap(await client.DELETE('/api/v1/auth/sessions/others', {})),
@@ -95,7 +105,8 @@ export function AccountSessionsPanel() {
     }
   }
 
-  const commandError = revokeOne.error ?? revokeOthers.error;
+  const [confirmFailure, setFailure] = useState<unknown>();
+  const commandError = revokeOne.error ?? revokeOthers.error ?? confirmFailure;
   const shown =
     commandError !== undefined
       ? {
@@ -130,7 +141,7 @@ export function AccountSessionsPanel() {
           state={state}
           {...(revokingId ? { revokingId } : {})}
           onRevoke={(sessionId) => void revoke(sessionId)}
-          onRevokeOthers={() => void revokeAllOthers()}
+          onRevokeOthers={() => void revokeAllOthers().catch(setFailure)}
           revokingOthers={revokeOthers.pending}
           {...(shown
             ? { outcome: <Notice tone={shown.tone}>{shown.text}</Notice> }
@@ -149,7 +160,90 @@ export function AccountSessionsPanel() {
             Sign out of this session
           </Button>
         </Inline>
+        <SessionActivityReview
+          sessions={orderAccountSessions(inventory.data?.items ?? [])}
+        />
       </Stack>
+      {dialog}
     </Panel>
+  );
+}
+
+/** What each of your sign-ins recently did in your personal area, so an
+ * unrecognized session can be judged before it is signed out. */
+function SessionActivityReview({
+  sessions,
+}: {
+  sessions: readonly AccountSession[];
+}) {
+  const [selected, setSelected] = useState<string>();
+  if (sessions.length === 0) return null;
+  return (
+    <section aria-label="Recent activity by sign-in">
+      <h3>Recent activity by sign-in</h3>
+      <ul className="workspace-list">
+        {sessions.map((session) => (
+          <li key={session.id}>
+            <strong>
+              {session.current ? 'This session' : 'Signed in'}{' '}
+              <time dateTime={session.authenticatedAt}>
+                {formatDateTime(session.authenticatedAt)}
+              </time>
+            </strong>
+            <Button
+              type="button"
+              variant="outline"
+              data-activity-action="me.settings.sessions.show-activity"
+              aria-expanded={selected === session.id}
+              onClick={() =>
+                setSelected((current) =>
+                  current === session.id ? undefined : session.id,
+                )
+              }
+            >
+              {selected === session.id ? 'Hide activity' : 'Show activity'}
+            </Button>
+            {selected === session.id ? (
+              <SessionActivityList sessionId={session.id} />
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function SessionActivityList({ sessionId }: { sessionId: string }) {
+  const { client, scopeKey } = useScopedSdk();
+  const activity = useSdkQuery(
+    `${scopeKey}:account-session-activity:${sessionId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/auth/sessions/{sessionId}/activity', {
+          signal,
+          params: { path: { sessionId }, query: { limit: 20 } },
+        }),
+      ).data,
+  );
+  if (activity.loading && !activity.data) return <p>Loading activity.</p>;
+  if (activity.error !== undefined && !activity.data) {
+    return (
+      <Notice tone="danger">
+        {failure(activity.error, 'Activity could not be loaded.')}
+      </Notice>
+    );
+  }
+  if (!activity.data?.length) return <p>Nothing recorded for this sign-in.</p>;
+  return (
+    <ul>
+      {activity.data.map((item) => (
+        <li key={item.id}>
+          {recordedActivityLabel(item.pageId, item.actionId)}{' '}
+          <time dateTime={item.receivedAt}>
+            {formatDateTime(item.receivedAt)}
+          </time>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -58,3 +58,23 @@ export function currentSessionIdleState(
     [principal.sessionId, principal.digest, record],
   );
 }
+
+interface SessionActivityRow {
+  id: string;
+  event_kind: 'page_view' | 'action';
+  page_id: string;
+  action_id: string | null;
+  received_at: Date;
+}
+
+export function listSessionActivity(
+  sql: Sql,
+  principal: Principal,
+  target: string,
+  limit: number,
+) {
+  return sql.query<SessionActivityRow>(
+    'SELECT id, event_kind, page_id, action_id, received_at FROM becomuna_auth.list_my_session_activity($1,$2,$3,$4)',
+    [principal.sessionId, principal.digest, target, limit],
+  );
+}

@@ -20,6 +20,8 @@ import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
+import { downloadActivityExport } from '../lib/activity-export.js';
+import { useIdentityConfirmation } from '../components/identity-confirmation.js';
 
 function PersonalClassHistory() {
   const { client, session, scopeKey } = useScopedSdk();
@@ -133,12 +135,37 @@ function RecordedSessionActivity() {
   );
   const erase = useSdkMutation<{ erasedCount: number }>();
   const [confirming, setConfirming] = useState(false);
-  async function clearActivity() {
+  const identity = useIdentityConfirmation();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string>();
+  async function exportActivity() {
+    setExporting(true);
+    setExportError(undefined);
+    try {
+      downloadActivityExport(
+        unwrap(await client.GET('/api/v1/me/activity-events/export', {})),
+      );
+    } catch (cause) {
+      setExportError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : 'Your activity could not be downloaded. Try again.',
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+  async function eraseActivity() {
     const accepted = await erase.execute(
       async () => unwrap(await client.DELETE('/api/v1/me/activity-events', {})),
       { intent: 'erase-activity', refresh: [() => recorded.refetch()] },
     );
     if (accepted) setConfirming(false);
+  }
+  // Clearing is permanent, so the server asks for a recent confirmation.
+  async function clearActivity() {
+    setConfirming(false);
+    await identity.confirmThen(eraseActivity);
   }
   return (
     <>
@@ -154,6 +181,7 @@ function RecordedSessionActivity() {
             : `Cleared ${erase.result.erasedCount} recorded ${erase.result.erasedCount === 1 ? 'entry' : 'entries'}.`}
         </Notice>
       ) : null}
+      {exportError ? <Notice tone="danger">{exportError}</Notice> : null}
       {erase.error !== undefined ? (
         <Notice tone="danger">
           {erase.error instanceof Error && erase.error.message
@@ -187,6 +215,7 @@ function RecordedSessionActivity() {
         <Button
           type="button"
           variant="outline"
+          data-activity-action="me.activity.refresh"
           disabled={recorded.loading}
           onClick={() => void recorded.refetch()}
         >
@@ -195,6 +224,16 @@ function RecordedSessionActivity() {
         <Button
           type="button"
           variant="outline"
+          data-activity-action="me.activity.export"
+          disabled={exporting}
+          onClick={() => void exportActivity()}
+        >
+          Download my activity
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          data-activity-action="me.activity.clear"
           disabled={erase.pending}
           onClick={() => setConfirming(true)}
         >
@@ -214,6 +253,7 @@ function RecordedSessionActivity() {
           if (!erase.pending) setConfirming(false);
         }}
       />
+      {identity.dialog}
     </>
   );
 }

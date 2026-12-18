@@ -1,13 +1,29 @@
 import { ApiError } from '../../foundation/errors.js';
 import { uuidPattern, uuidSchema } from '../../foundation/http.js';
 
-/** Explicit initial personal-page allowlist. No dynamic paths, labels, search
+/** Personal-page allowlist. It must equal the product_activity_identifiers
+ * registry (forward 0126); a test compares them. No dynamic paths, labels, search
  * terms, entity IDs or sensitive student support pages are collected. */
 export const personalActivityDefinitions = {
-  'me.activity': ['me.activity.previous', 'me.activity.next'],
-  'me.settings': [],
+  'me.activity': [
+    'me.activity.previous',
+    'me.activity.next',
+    'me.activity.refresh',
+    'me.activity.export',
+    'me.activity.clear',
+  ],
+  'me.settings': ['me.settings.sessions.show-activity'],
   'me.events': [],
-  'me.calendar': [],
+  'me.calendar': [
+    'me.calendar.previous',
+    'me.calendar.next',
+    'me.calendar.today',
+    'me.calendar.refresh',
+    'me.calendar.download',
+    'me.calendar.new-appointment',
+  ],
+  'me.calendar.events.new': [],
+  'me.calendar.events.by-event-id': [],
 } as const;
 
 const pageIds = Object.keys(personalActivityDefinitions);

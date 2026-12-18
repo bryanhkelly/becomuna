@@ -83,6 +83,32 @@ export function createSessionAdministrationService(database: Database) {
         },
       );
     },
+    /** The most recent observations recorded by one of the caller's own
+     * sessions, newest first. */
+    sessionActivity(credential: string, target: string, limit: number) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.listSessionActivity(
+            sql,
+            principal,
+            target,
+            limit,
+          );
+          return {
+            data: result.rows.map((row) => ({
+              id: row.id,
+              kind: row.event_kind,
+              pageId: row.page_id,
+              ...(row.action_id ? { actionId: row.action_id } : {}),
+              receivedAt: row.received_at.toISOString(),
+            })),
+          };
+        },
+      );
+    },
     /** Idle state of the calling session; `record` is the explicit
      * stay-signed-in action and records activity before reporting. */
     idleState(credential: string, record: boolean) {

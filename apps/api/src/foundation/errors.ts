@@ -74,6 +74,13 @@ export function translateDatabaseError(error: unknown): ApiError {
         'Authentication is required.',
       );
     }
+    if (message.includes('recent confirmation required')) {
+      return new ApiError(
+        403,
+        'confirmation_required',
+        'Confirm it is you to continue.',
+      );
+    }
     if (message.includes('active self context')) {
       return new ApiError(
         403,

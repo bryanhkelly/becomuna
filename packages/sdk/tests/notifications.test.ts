@@ -291,7 +291,19 @@ void test('grade payloads classify with feedback-aware titles', () => {
 });
 
 void test('every produced category has an email preference purpose', () => {
+  // A category whose notices are all security or emergency is always emailed
+  // and has no choice to hold.
+  const optional = new Set(
+    Object.values(notificationTypes)
+      .filter(
+        (definition) =>
+          definition.messageClass !== 'security' &&
+          definition.messageClass !== 'emergency',
+      )
+      .map((definition) => definition.category),
+  );
   for (const category of producedNotificationCategories()) {
+    if (!optional.has(category)) continue;
     assert.ok(
       Object.hasOwn(notificationEmailPurposes, category),
       `${category} has no email preference purpose`,
@@ -374,6 +386,17 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
     { type: 'private_class_message', classId: id, threadId: id, messageId: id },
     { type: 'purchase_fulfilled', orderId: id },
     { type: 'purchase_refunded', orderId: id, refundId: id },
+    {
+      type: 'account_new_sign_in',
+      sessionId: id,
+      method: 'password',
+      signedInAt: startsAt,
+    },
+    {
+      type: 'account_signed_out_by_administrator',
+      organizationId: id,
+      revokedCount: 2,
+    },
     ...(['published', 'corrected'] as const).map((event) => ({
       type: 'report_card' as const,
       event,
@@ -409,12 +432,20 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   for (const [category, purpose] of Object.entries(notificationEmailPurposes)) {
     assert.match(source, new RegExp(`THEN '${purpose}'`), category);
   }
+  // Security and emergency notices are always emailed, so they have no
+  // preference purpose; every other producer does.
   for (const definition of Object.values(notificationTypes)) {
-    assert.match(
-      source,
-      new RegExp(`'${definition.producerKey.value.replace(/\./g, '\\.')}'`),
-      definition.producerKey.value,
+    const pattern = new RegExp(
+      `'${definition.producerKey.value.replace(/\./g, '\\.')}'`,
     );
+    if (
+      definition.messageClass === 'security' ||
+      definition.messageClass === 'emergency'
+    ) {
+      assert.doesNotMatch(source, pattern, definition.producerKey.value);
+      continue;
+    }
+    assert.match(source, pattern, definition.producerKey.value);
   }
 });
 
@@ -508,7 +539,8 @@ void test('missing work asks for action; other grade events are routine', () => 
 });
 
 void test('the SQL message class agrees with the SDK for every type', () => {
-  const source = readFileSync(channelPolicyMigration, 'utf8');
+  // The latest definition of the class function.
+  const source = definitions('notification_class').at(-1) ?? '';
   const start = source.indexOf('FUNCTION becomuna_auth.notification_class');
   const body = source.slice(start, source.indexOf('$$;', start));
   for (const [type, definition] of Object.entries(notificationTypes)) {
@@ -569,6 +601,7 @@ void test('preference rows cover every class and optional email has a purpose', 
   assert.deepEqual(
     groups.map((group) => group.id),
     [
+      'security',
       'action_required',
       'activity:Learning',
       'activity:Communications',

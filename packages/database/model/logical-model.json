@@ -33683,11 +33683,6 @@
           "expression": "action_id ~ '^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+$' AND length(action_id) <= 96"
         },
         {
-          "name": "product_activity_events_check",
-          "kind": "check",
-          "expression": "(event_kind = 'page_view' AND action_id IS NULL AND page_id IN ('me.activity', 'me.settings', 'me.events', 'me.calendar')) OR (event_kind = 'action' AND page_id = 'me.activity' AND action_id IN ('me.activity.previous', 'me.activity.next') AND action_id IS NOT NULL)"
-        },
-        {
           "name": "product_activity_events_check1",
           "kind": "check",
           "expression": "actor_person_id = represented_person_id"
@@ -33722,7 +33717,7 @@
         }
       ],
       "constraints": [
-        "Only self-context, governed page/action identifiers; replay-safe client events."
+        "Only self-context identifiers registered in product_activity_identifiers; replay-safe client events."
       ],
       "index_candidates": [],
       "structured_indexes": [
@@ -40213,6 +40208,254 @@
       "verbs": "See business transactions and verification plan",
       "history": "Append-only",
       "security": "Worker writes only"
+    },
+    "product_activity_identifiers": {
+      "domain": "01 Foundation",
+      "meaning": "Governed registry of personal product activity page and action identifiers",
+      "introduced_by_forward": "0126-session-security.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "page_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "identifier",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "kind",
+          "page_id",
+          "identifier"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "product_activity_identifiers_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('page', 'action')"
+        },
+        {
+          "name": "product_activity_identifiers_page_id_check",
+          "kind": "check",
+          "expression": "page_id ~ '^[a-z][a-z0-9._-]{0,95}$'"
+        },
+        {
+          "name": "product_activity_identifiers_identifier_check",
+          "kind": "check",
+          "expression": "length(identifier) <= 96"
+        },
+        {
+          "name": "product_activity_identifiers_check",
+          "kind": "check",
+          "expression": "(kind = 'page' AND identifier = page_id) OR (kind = 'action' AND identifier ~ '^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+$')"
+        }
+      ],
+      "constraints": [
+        "A page row allows views of that page; an action row allows that action on its page."
+      ],
+      "index_candidates": [],
+      "structured_indexes": []
+    },
+    "account_sign_in_devices": {
+      "domain": "01 Foundation",
+      "meaning": "Digest of a browser device marker an account has signed in from, for new-device alerts",
+      "introduced_by_forward": "0126-session-security.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "device_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "first_seen_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "account_id",
+          "device_digest"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "account_sign_in_devices_device_digest_check",
+          "kind": "check",
+          "expression": "device_digest ~ '^[0-9a-f]{64}$'"
+        },
+        {
+          "name": "account_sign_in_devices_check",
+          "kind": "check",
+          "expression": "last_seen_at >= first_seen_at"
+        },
+        {
+          "name": "account_sign_in_devices_account_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "account_id"
+          ],
+          "target_table": "accounts",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Stores only a SHA-256 digest of a random browser marker; no address, user agent or location."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "last_seen_at"
+          ]
+        }
+      ]
+    },
+    "auth_session_confirmations": {
+      "domain": "01 Foundation",
+      "meaning": "Most recent explicit identity confirmation of a sign-in session",
+      "introduced_by_forward": "0126-session-security.sql",
+      "columns": [
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "confirmed_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "auth_session_confirmations_method_check",
+          "kind": "check",
+          "expression": "method IN ('password', 'email_otp')"
+        },
+        {
+          "name": "auth_session_confirmations_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Recorded only after the API verified the access code or consumed a confirmation code."
+      ],
+      "index_candidates": [],
+      "structured_indexes": []
+    },
+    "organization_session_policies": {
+      "domain": "01 Foundation",
+      "meaning": "Organization idle limit for sessions on unmanaged devices",
+      "introduced_by_forward": "0126-session-security.sql",
+      "columns": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "idle_timeout_minutes",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "organization_session_policies_idle_timeout_minutes_check",
+          "kind": "check",
+          "expression": "idle_timeout_minutes >= 5 AND idle_timeout_minutes <= 1440"
+        },
+        {
+          "name": "organization_session_policies_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_session_policies_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "The strictest limit among a person's organizations applies; registered devices keep their site policy."
+      ],
+      "index_candidates": [],
+      "structured_indexes": []
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

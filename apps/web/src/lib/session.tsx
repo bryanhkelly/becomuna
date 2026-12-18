@@ -1,4 +1,5 @@
 import type { paths } from '@becomuna/sdk';
+import { signInHeaders } from './device-marker.js';
 import {
   createContext,
   type ReactNode,
@@ -255,6 +256,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/sessions', {
+          headers: signInHeaders(),
           body: { idToken: providerCredential },
         });
         return await acceptSession(unwrap(response));
@@ -277,6 +279,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/sessions', {
+          headers: signInHeaders(),
           body: { email, accessCode },
         });
         return await acceptSession(unwrap(response));
@@ -297,6 +300,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setError(undefined);
       try {
         const response = await client.POST('/api/v1/auth/registrations', {
+          headers: signInHeaders(),
           body: { email, invitationCode, accessCode },
         });
         return await acceptSession(unwrap(response));
@@ -457,7 +461,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setError(undefined);
         return acceptSession(
           unwrap(
-            await client.POST('/api/v1/auth/email-sessions', { body: proof }),
+            await client.POST('/api/v1/auth/email-sessions', {
+              headers: signInHeaders(),
+              body: proof,
+            }),
           ),
         );
       },

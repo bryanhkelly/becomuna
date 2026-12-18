@@ -76,6 +76,7 @@ export const becomunaErrorCodes = [
   'invalid_request',
   'unauthenticated',
   'forbidden',
+  'confirmation_required',
   'context_required',
   'not_found',
   'conflict',

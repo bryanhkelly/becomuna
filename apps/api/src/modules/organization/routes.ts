@@ -295,6 +295,23 @@ const listedProfile = recordSchemaOf({
   localIdentifier: nullableText,
 });
 
+/** Organization idle limit for sessions on unmanaged devices; null when the
+ * organization sets none. */
+const sessionPolicySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId', 'idleTimeoutMinutes', 'updatedAt'],
+  properties: {
+    organizationId: uuidSchema,
+    idleTimeoutMinutes: {
+      type: ['integer', 'null'],
+      minimum: 5,
+      maximum: 1440,
+    },
+    updatedAt: { type: ['string', 'null'] },
+  },
+} as const;
+
 const readErrors = {
   400: errorSchema,
   401: errorSchema,
@@ -1652,6 +1669,100 @@ export function registerOrganizationRoutes(
         selectedOrganization(request),
       );
     },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/accounts/:personId/sign-out',
+    {
+      schema: {
+        operationId: 'signOutOrganizationPerson',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'personId'],
+          properties: { organizationId: uuidSchema, personId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['personId', 'organizationId', 'revokedCount'],
+            properties: {
+              personId: uuidSchema,
+              organizationId: uuidSchema,
+              revokedCount: { type: 'integer', minimum: 0 },
+            },
+          },
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+      };
+      return service.signOutPerson(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        selectedOrganization(request),
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/session-policy',
+    {
+      schema: {
+        operationId: 'getOrganizationSessionPolicy',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        response: { 200: sessionPolicySchema, ...readErrors },
+      },
+    },
+    async (request) =>
+      service.sessionPolicy(
+        credential(request),
+        (request.params as { organizationId: string }).organizationId,
+        selectedOrganization(request),
+      ),
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/session-policy',
+    {
+      schema: {
+        operationId: 'setOrganizationSessionPolicy',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['idleTimeoutMinutes'],
+          properties: {
+            idleTimeoutMinutes: {
+              type: ['integer', 'null'],
+              minimum: 5,
+              maximum: 1440,
+            },
+          },
+        },
+        response: { 200: sessionPolicySchema, ...writeErrors },
+      },
+    },
+    async (request) =>
+      service.setSessionPolicy(
+        credential(request),
+        (request.params as { organizationId: string }).organizationId,
+        (request.body as { idleTimeoutMinutes: number | null })
+          .idleTimeoutMinutes,
+        selectedOrganization(request),
+      ),
   );
 
   app.post(

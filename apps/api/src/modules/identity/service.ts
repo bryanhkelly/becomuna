@@ -38,6 +38,19 @@ import {
   withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import * as repository from './repository.js';
+import { createHash } from 'node:crypto';
+
+/** SHA-256 of the browser's random device marker, or null when the request
+ * carried none or a malformed one. The marker itself is never stored. */
+export function deviceMarkerDigest(marker: unknown): string | null {
+  if (typeof marker !== 'string' || !/^[A-Za-z0-9_-]{22,128}$/.test(marker)) {
+    return null;
+  }
+  return createHash('sha256').update(marker).digest('hex');
+}
+
+/** How long a sign-in or explicit confirmation counts as recent. */
+export const SESSION_CONFIRMATION_MILLISECONDS = 10 * 60 * 1000;
 
 export type AuthenticationCredentials =
   { idToken: string } | { email: string; accessCode: string };
@@ -51,6 +64,7 @@ export interface IdentityService {
   signInByEmail(
     proof: EmailProof,
     address: string,
+    deviceMarker?: string,
   ): Promise<Record<string, unknown>>;
   resetPassword(
     input: EmailProof & { accessCode: string },
@@ -83,6 +97,7 @@ export interface IdentityService {
     credentials: AuthenticationCredentials,
     clientAddress: string,
     organizationId?: string,
+    deviceMarker?: string,
   ): Promise<Record<string, unknown>>;
   acceptInvitation(
     input: {
@@ -91,6 +106,7 @@ export interface IdentityService {
       accessCode: string;
     },
     clientAddress: string,
+    deviceMarker?: string,
   ): Promise<Record<string, unknown>>;
   current(
     credential: string,
@@ -111,12 +127,55 @@ export interface IdentityService {
     credential: string,
     authorityId: string,
   ): Promise<Record<string, unknown>>;
+  confirmation(credential: string): Promise<{
+    confirmed: boolean;
+    confirmedUntil: string;
+    canConfirmWithPassword: boolean;
+  }>;
+  confirmWithAccessCode(
+    credential: string,
+    accessCode: string,
+    address: string,
+  ): Promise<{ confirmedUntil: string }>;
+  requestConfirmationCode(
+    credential: string,
+    address: string,
+  ): Promise<{ challengeId: string }>;
+  confirmWithEmailCode(
+    credential: string,
+    proof: { challengeId: string; code: string },
+    address: string,
+  ): Promise<{ confirmedUntil: string }>;
 }
 
 const NATIVE_ISSUER = 'urn:becomuna:native';
 const NATIVE_ATTEMPT_LIMIT = 5;
 const NATIVE_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 const NATIVE_SESSION_MILLISECONDS = 8 * 60 * 60 * 1000;
+
+/** Not 401: a rejected confirmation must not end the signed-in session. */
+function confirmationRejected(): ApiError {
+  return new ApiError(
+    400,
+    'invalid_request',
+    'That code was not accepted. Check it and try again.',
+  );
+}
+
+function confirmedUntil(confirmedAt: Date | undefined) {
+  if (!confirmedAt) {
+    throw new ApiError(
+      500,
+      'internal_error',
+      'The confirmation could not be recorded.',
+    );
+  }
+  return {
+    confirmedUntil: new Date(
+      confirmedAt.getTime() + SESSION_CONFIRMATION_MILLISECONDS,
+    ).toISOString(),
+  };
+}
 
 function invalidNativeCredentials(): ApiError {
   return new ApiError(
@@ -140,6 +199,7 @@ export function createIdentityService(
       authenticationMethod: 'oidc' | 'password' | 'email_otp';
       verifiedHash?: string;
       organizationId?: string;
+      deviceMarker?: string | undefined;
     },
   ) {
     const credential = createSessionCredential();
@@ -169,6 +229,11 @@ export function createIdentityService(
     await sql.query(`SELECT set_config('becomuna.actor_person_id', $1, true)`, [
       row.person_id,
     ]);
+    await repository.recordSignInDevice(
+      sql,
+      row.session_id,
+      deviceMarkerDigest(input.deviceMarker),
+    );
     const workspaces = await repository.listWorkspaces(sql);
     const projected = projectWorkspace(workspaces.rows, input.organizationId);
     return {
@@ -295,6 +360,25 @@ export function createIdentityService(
     return outcome;
   }
 
+  async function confirmationTarget(credential: string) {
+    const target = await withSessionPrincipal(
+      database,
+      credential,
+      true,
+      async (sql, principal) =>
+        (await repository.currentSessionConfirmationTarget(sql, principal))
+          .rows[0],
+    );
+    if (!target) {
+      throw new ApiError(
+        409,
+        'conflict',
+        'This account signs in without an access code. Sign in again to confirm it is you.',
+      );
+    }
+    return target;
+  }
+
   return {
     async requestEmailCode(value, purpose, address) {
       const sender = requireDelivery(delivery);
@@ -308,13 +392,14 @@ export function createIdentityService(
       if (issued) deliverCode(sender, purpose, proof);
       return { challengeId: proof.challengeId };
     },
-    async signInByEmail(proof, address) {
+    async signInByEmail(proof, address, deviceMarker) {
       return verifyEmailCode(proof, address, undefined, (sql, email) =>
         openSessionOnSql(sql, {
           issuer: NATIVE_ISSUER,
           subject: email,
           expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
           authenticationMethod: 'email_otp',
+          deviceMarker,
         }),
       );
     },
@@ -323,7 +408,12 @@ export function createIdentityService(
         Promise.resolve({ reset: true }),
       );
     },
-    async authenticate(credentials, clientAddress, organizationId) {
+    async authenticate(
+      credentials,
+      clientAddress,
+      organizationId,
+      deviceMarker,
+    ) {
       if ('idToken' in credentials) {
         if (!verifier) {
           throw new ApiError(
@@ -339,6 +429,7 @@ export function createIdentityService(
             subject: identity.subject,
             expiresAt: identity.expiresAt,
             authenticationMethod: 'oidc',
+            deviceMarker,
             ...(organizationId ? { organizationId } : {}),
           }),
         );
@@ -376,6 +467,7 @@ export function createIdentityService(
             expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
             authenticationMethod: 'password',
             verifiedHash: found.credential_hash,
+            deviceMarker,
             ...(organizationId ? { organizationId } : {}),
           }),
         );
@@ -387,7 +479,7 @@ export function createIdentityService(
       }
     },
 
-    async acceptInvitation(input, clientAddress) {
+    async acceptInvitation(input, clientAddress, deviceMarker) {
       let email: string;
       try {
         email = normalizeAccessEmail(input.email);
@@ -416,6 +508,7 @@ export function createIdentityService(
             expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
             authenticationMethod: 'password',
             verifiedHash: credentialHash,
+            deviceMarker,
           });
         });
         await releaseAttempts(attempts);
@@ -505,6 +598,103 @@ export function createIdentityService(
         },
         organizationId,
       );
+    },
+
+    async confirmation(credential) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const row = (
+            await repository.currentSessionConfirmation(sql, principal)
+          ).rows[0];
+          if (!row) {
+            throw new ApiError(
+              401,
+              'unauthenticated',
+              'Authentication is required.',
+            );
+          }
+          return {
+            confirmed: row.confirmed,
+            confirmedUntil: row.confirmed_until.toISOString(),
+            canConfirmWithPassword: row.can_confirm_with_password,
+          };
+        },
+      );
+    },
+
+    async confirmWithAccessCode(credential, accessCode, address) {
+      const target = await confirmationTarget(credential);
+      const attempts = await claimAttempts('login', target.email, address);
+      if (!(await verifyAccessCode(accessCode, target.credential_hash))) {
+        throw confirmationRejected();
+      }
+      const confirmedAt = await withSessionPrincipal(
+        database,
+        credential,
+        false,
+        (sql, principal) =>
+          repository.confirmCurrentSession(sql, principal, 'password'),
+      );
+      await releaseAttempts(attempts);
+      return confirmedUntil(confirmedAt);
+    },
+
+    async requestConfirmationCode(credential, address) {
+      const sender = requireDelivery(delivery);
+      const target = await confirmationTarget(credential);
+      await claimAttempts('send-code', target.email, address);
+      const proof = {
+        email: target.email,
+        challengeId: newId(),
+        code: createCode(),
+      };
+      const mac = challengeMac(sender.key, 'sign-in', proof);
+      const issued = await database.run({ readOnly: false }, (sql) =>
+        repository.issueEmailChallenge(
+          sql,
+          proof.email,
+          proof.challengeId,
+          mac,
+        ),
+      );
+      if (issued) deliverCode(sender, 'sign-in', proof);
+      return { challengeId: proof.challengeId };
+    },
+
+    async confirmWithEmailCode(credential, input, address) {
+      const { key } = requireDelivery(delivery);
+      const target = await confirmationTarget(credential);
+      const attempts = await claimAttempts('check-code', target.email, address);
+      const mac = challengeMac(key, 'sign-in', {
+        email: target.email,
+        challengeId: input.challengeId,
+        code: input.code,
+      });
+      const confirmedAt = await withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          if (
+            !(await repository.consumeEmailChallenge(
+              sql,
+              target.email,
+              input.challengeId,
+              mac,
+              null,
+            ))
+          )
+            return null;
+          return repository.confirmCurrentSession(sql, principal, 'email_otp');
+        },
+      );
+      // The failed attempt is committed before the rejection is reported.
+      if (confirmedAt === null) throw confirmationRejected();
+      await releaseAttempts(attempts);
+      return confirmedUntil(confirmedAt);
     },
 
     async revoke(credential: string) {

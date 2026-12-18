@@ -121,6 +121,47 @@ export function registerProductActivityRoutes(
       );
     },
   );
+  app.get(
+    '/api/v1/me/activity-events/export',
+    {
+      onRequest: preventCaching,
+      schema: {
+        operationId: 'exportMyPersonalActivity',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['exportedAt', 'retentionDays', 'events'],
+            properties: {
+              exportedAt: { type: 'string' },
+              retentionDays: { type: 'integer' },
+              events: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['id', 'sessionId', 'kind', 'pageId', 'receivedAt'],
+                  properties: {
+                    id: uuidSchema,
+                    sessionId: uuidSchema,
+                    kind: { type: 'string', enum: ['page_view', 'action'] },
+                    pageId: { type: 'string' },
+                    actionId: { type: 'string' },
+                    receivedAt: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.exportMine(bearerCredential(request.headers.authorization)),
+  );
   app.delete(
     '/api/v1/me/activity-events',
     {

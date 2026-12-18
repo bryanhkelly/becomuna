@@ -114,16 +114,27 @@ function PersonalCalendarAgenda() {
         }}
       />
       <Inline role="group" aria-label={`Calendar ${unit}`}>
-        <Button type="button" variant="outline" onClick={() => move(-1)}>
+        <Button
+          type="button"
+          variant="outline"
+          data-activity-action="me.calendar.previous"
+          onClick={() => move(-1)}
+        >
           Previous {unit}
         </Button>
         <strong>{range.label}</strong>
-        <Button type="button" variant="outline" onClick={() => move(1)}>
+        <Button
+          type="button"
+          variant="outline"
+          data-activity-action="me.calendar.next"
+          onClick={() => move(1)}
+        >
           Next {unit}
         </Button>
         <Button
           type="button"
           variant="secondary"
+          data-activity-action="me.calendar.today"
           onClick={() => setSelectedDate(localDateKey(new Date()))}
         >
           This {unit}
@@ -131,6 +142,7 @@ function PersonalCalendarAgenda() {
         <Button
           type="button"
           variant="secondary"
+          data-activity-action="me.calendar.refresh"
           onClick={() => void calendar.refetch()}
         >
           Refresh
@@ -138,6 +150,7 @@ function PersonalCalendarAgenda() {
         <Button
           type="button"
           variant="secondary"
+          data-activity-action="me.calendar.download"
           disabled={!calendar.data || calendar.data.items.length === 0}
           onClick={() => {
             const seen = new Set<string>();
@@ -243,7 +256,12 @@ export function PersonalCalendarPage() {
         actions={
           isPersonalContext(session) ? (
             <Button asChild>
-              <Link to="/me/calendar/events/new">New appointment</Link>
+              <Link
+                to="/me/calendar/events/new"
+                data-activity-action="me.calendar.new-appointment"
+              >
+                New appointment
+              </Link>
             </Button>
           ) : undefined
         }

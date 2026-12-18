@@ -96,6 +96,59 @@ export function registerSessionAdministrationRoutes(
       ),
   );
   app.get(
+    '/api/v1/auth/sessions/:sessionId/activity',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'listAccountSessionActivity',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['sessionId'],
+          properties: { sessionId: uuidSchema },
+        },
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { limit: { type: 'integer', minimum: 1, maximum: 50 } },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['data'],
+            properties: {
+              data: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['id', 'kind', 'pageId', 'receivedAt'],
+                  properties: {
+                    id: uuidSchema,
+                    kind: { type: 'string', enum: ['page_view', 'action'] },
+                    pageId: { type: 'string' },
+                    actionId: { type: 'string' },
+                    receivedAt: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.sessionActivity(
+        bearerCredential(request.headers.authorization),
+        (request.params as { sessionId: string }).sessionId,
+        (request.query as { limit?: number }).limit ?? 10,
+      ),
+  );
+  app.get(
     '/api/v1/auth/sessions/current/idle',
     {
       onRequest: noStore,

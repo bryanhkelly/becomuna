@@ -7,6 +7,7 @@ import { ApiError, requireSingleMutationRow } from '../../foundation/errors.js';
 import { parseActivityBatch } from './contracts.js';
 import {
   eraseMyProductActivity,
+  exportMyProductActivity,
   readCurrentProductActivity,
   recordProductActivity,
 } from './repository.js';
@@ -107,6 +108,31 @@ export function createProductActivityService(database: Database) {
       );
     },
     /** Erase every observation of the calling person, in all sessions. */
+    /** Every retained observation of the person, oldest first, as a
+     * downloadable record. The export itself is audited. */
+    exportMine(credential: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalActivityPrincipal(principal);
+          const result = await exportMyProductActivity(sql, principal);
+          return {
+            exportedAt: new Date().toISOString(),
+            retentionDays: 90,
+            events: result.rows.map((row) => ({
+              id: row.id,
+              sessionId: row.auth_session_id,
+              kind: row.event_kind,
+              pageId: row.page_id,
+              ...(row.action_id ? { actionId: row.action_id } : {}),
+              receivedAt: row.received_at.toISOString(),
+            })),
+          };
+        },
+      );
+    },
     eraseMine(credential: string) {
       return withSessionPrincipal(
         database,
