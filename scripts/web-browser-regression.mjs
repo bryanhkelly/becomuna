@@ -1237,10 +1237,46 @@ try {
             assert.equal((await acceptance).status(), 200);
             await recipient.waitForURL(webUrl + '/');
             assert.deepEqual(await readPending(), []);
-            await recipient.goto(destination);
-            await recipient
-              .getByText('No pending role invitations.', { exact: true })
-              .waitFor();
+            // Wait for the restored authenticated shell after acceptance before
+            // leaving it. Role acceptance can re-resolve the operation and
+            // briefly unmount the shell; navigate through the user's actual
+            // account action, then prove the empty read survives a full reload.
+            await assertWorkspace(recipient);
+            const noPending = recipient.getByText(
+              'No pending role invitations.',
+              { exact: true },
+            );
+            try {
+              await recipient
+                .getByRole('button', {
+                  name: 'Accept role invitation',
+                  exact: true,
+                })
+                .click();
+              await recipient.waitForURL(destination);
+              await noPending.waitFor();
+              await recipient.reload();
+              await assertWorkspace(recipient);
+              await noPending.waitFor();
+              assert.deepEqual(await readPending(), []);
+            } catch (error) {
+              // The runner uses disposable synthetic data; retain the relevant
+              // screen when this post-acceptance regression fails.
+              await recipient
+                .screenshot({
+                  path: evidence + '/invited-registrar-post-acceptance.png',
+                  fullPage: true,
+                })
+                .catch(() => undefined);
+              globalThis.console.error('Post-acceptance view:', {
+                pathname: new URL(recipient.url()).pathname,
+                main: await recipient
+                  .locator('#main-content')
+                  .innerText({ timeout: 2000 })
+                  .catch(() => 'Unavailable'),
+              });
+              throw error;
+            }
             await managerPage.reload();
             await staffRow.getByText('accepted', { exact: true }).waitFor();
             coverage.push({
