@@ -178,6 +178,48 @@ export function createSlot(
   );
 }
 
+export function createSlotRun(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    seriesId: string;
+    runId: string;
+    calendarId: string;
+    title: string;
+    firstStartsAt: string;
+    slotMinutes: number;
+    slotsPerDay: number;
+    weeks: number;
+    capacity: number;
+  },
+) {
+  return sql.query<{
+    slot_id: string;
+    event_id: string;
+    starts_at: Date;
+    ends_at: Date;
+  }>(
+    `SELECT slot_id, event_id, starts_at, ends_at
+     FROM becomuna_auth.create_conference_slot_run(
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+     )`,
+    [
+      input.sessionId,
+      input.digest,
+      input.seriesId,
+      input.runId,
+      input.calendarId,
+      input.title,
+      input.firstStartsAt,
+      input.slotMinutes,
+      input.slotsPerDay,
+      input.weeks,
+      input.capacity,
+    ],
+  );
+}
+
 export function complete(
   sql: Sql,
   input: {

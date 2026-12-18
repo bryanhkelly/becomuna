@@ -17,6 +17,7 @@ import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form.js';
+import { MeetingLinkPanel } from '../components/meeting-link-panel.js';
 import { unwrap } from '../lib/api.js';
 import {
   calendarFileName,
@@ -198,6 +199,9 @@ export function PersonalCalendarEventPage() {
                     Add to calendar
                   </Button>
                 </div>
+              ) : null}
+              {eventId ? (
+                <MeetingLinkPanel eventId={eventId} open={open} />
               ) : null}
               {canReply ? (
                 <div className="action-row" role="group" aria-label="Reply">

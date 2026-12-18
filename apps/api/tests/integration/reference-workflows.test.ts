@@ -2009,6 +2009,49 @@ void test(
         );
         assert.equal(published.response.status, 200);
         assert.deepEqual(published.data, { seriesId, state: 'published' });
+        // Office hours: three 15-minute slots a week for two weeks.
+        const firstStartsAt = new Date(
+          Math.ceil((Date.now() + 2 * 86_400_000) / 60_000) * 60_000,
+        ).toISOString();
+        const runBody = {
+          calendarId: IDS.harborCalendar,
+          title: 'Office hours',
+          firstStartsAt,
+          slotMinutes: 15,
+          slotsPerDay: 3,
+          weeks: 2,
+          capacity: 1,
+          idempotencyKey: 'create-office-hours',
+        };
+        const run = await client.POST(
+          '/api/v1/conference-series/{seriesId}/slot-runs',
+          { params: { path: { seriesId } }, body: runBody },
+        );
+        assert.equal(run.response.status, 201, JSON.stringify(run.error));
+        const runSlots = run.data?.slots ?? [];
+        assert.equal(runSlots.length, 6);
+        assert.equal(runSlots[0]?.startsAt, firstStartsAt);
+        assert.equal(
+          Date.parse(runSlots[1]?.startsAt ?? '') - Date.parse(firstStartsAt),
+          15 * 60_000,
+        );
+        const weekGap =
+          Date.parse(runSlots[3]?.startsAt ?? '') - Date.parse(firstStartsAt);
+        assert.ok(Math.abs(weekGap - 7 * 86_400_000) <= 3_600_000);
+        const runReplay = await client.POST(
+          '/api/v1/conference-series/{seriesId}/slot-runs',
+          { params: { path: { seriesId } }, body: runBody },
+        );
+        assert.equal(runReplay.response.status, 201);
+        assert.deepEqual(runReplay.data, run.data);
+        const tooLong = await client.POST(
+          '/api/v1/conference-series/{seriesId}/slot-runs',
+          {
+            params: { path: { seriesId } },
+            body: { ...runBody, weeks: 27, idempotencyKey: 'too-long' },
+          },
+        );
+        assert.equal(tooLong.response.status, 400);
         const series = await client.GET('/api/v1/conference-series', {
           params: { query: { operationId: IDS.harborOperation } },
         });

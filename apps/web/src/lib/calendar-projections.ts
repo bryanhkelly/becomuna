@@ -21,7 +21,7 @@ export const workspaceCalendarOmission =
   'Personal appointments and community events stay on My Calendar.';
 
 export const accountCalendarSummary =
-  'Class sessions, teaching, conferences, supervision duties, community events and personal appointments on your account. Shown in local time.';
+  'Class sessions, teaching, conferences, supervision duties, community events, personal appointments on your account and, for guardians, your children’s classes and due dates. Shown in local time.';
 
 export const accountCalendarOmission =
   'Facilitation and the full schedule of this workspace stay on the workspace calendar.';

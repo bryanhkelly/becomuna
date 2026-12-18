@@ -68,10 +68,12 @@ const sourceCategory: Record<string, string> = {
   personal: 'Appointment',
   closure: 'No classes',
   due: 'Due date',
+  family: 'Family',
 };
 
-/** Deadlines and closures inform; they do not make the person busy. */
-const freeSources = new Set(['due', 'closure']);
+/** Deadlines, closures and a dependent's schedule inform; they do not make
+ * the person busy. */
+const freeSources = new Set(['due', 'closure', 'family']);
 
 /** Subscription calendar: titles, times, state and organization only. No
  * attendees, descriptions, rooms, meeting links or invitation semantics. */
@@ -94,7 +96,7 @@ export function calendarFeedDocument(
   for (const item of occurrences) {
     // A due date is an instant: DTSTART alone (RFC 5545 3.6.1).
     const instantOnly =
-      item.sourceKind === 'due' &&
+      (item.sourceKind === 'due' || item.sourceKind === 'family') &&
       item.endsAt.getTime() === item.startsAt.getTime();
     if (item.endsAt <= item.startsAt && !instantOnly) continue;
     lines.push(

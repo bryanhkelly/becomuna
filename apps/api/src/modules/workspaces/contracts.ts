@@ -135,6 +135,7 @@ export const personalCalendarProjection = collectionSchemaOf(
         'personal',
         'closure',
         'due',
+        'family',
       ],
     },
     state: text,
@@ -254,3 +255,14 @@ export const workspaceCalendarProjection = collectionSchemaOf(
     endsAt: instantSchema,
   }),
 );
+
+export const calendarBusyProjection = recordSchemaOf({
+  busyPersonIds: { type: 'array', items: uuidSchema },
+});
+
+export const calendarEventLinkProjection = recordSchemaOf({
+  eventId: uuidSchema,
+  url: nullableText,
+  setAt: { ...instantSchema, nullable: true },
+  canEdit: { type: 'boolean' },
+});

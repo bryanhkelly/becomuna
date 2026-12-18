@@ -55,6 +55,7 @@ const sourceOptions: readonly {
   { value: 'personal', label: 'Personal appointments' },
   { value: 'due', label: 'Due dates' },
   { value: 'closure', label: 'No-class days' },
+  { value: 'family', label: 'Family' },
 ];
 
 function PersonalCalendarAgenda() {

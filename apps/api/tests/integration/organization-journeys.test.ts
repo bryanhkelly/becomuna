@@ -3593,7 +3593,7 @@ void test(
         const closureDay =
           read(`SELECT (min(e.starts_at) AT TIME ZONE 'America/Los_Angeles')::date
           FROM class_sessions cs JOIN calendar_events e ON e.id=cs.event_id
-          WHERE cs.class_id='${scheduledId}'`);
+          WHERE cs.class_id='${scheduledId}' AND e.starts_at>now()`);
         const sessionsOnDay = read(`SELECT count(*) FROM class_sessions cs
           JOIN calendar_events e ON e.id=cs.event_id
           WHERE cs.class_id='${scheduledId}' AND e.starts_at>now()
@@ -3808,6 +3808,53 @@ void test(
           );
           assert.equal(creationReplay.response.status, 200);
           assert.deepEqual(creationReplay.data, created.data);
+          // Busy times: the organizer is busy; an invitee who has not
+          // accepted is not. Nothing about the appointment is returned.
+          const busy = await client.GET('/api/v1/me/calendar/busy', {
+            params: {
+              query: {
+                operationId: body.operationId,
+                personIds: [learnerId, secondLearnerId].join(','),
+                startsAt: firstBody.startsAt,
+                endsAt: firstBody.endsAt,
+              },
+            },
+          });
+          assert.equal(busy.response.status, 200, JSON.stringify(busy.error));
+          assert.deepEqual(busy.data, { busyPersonIds: [learnerId] });
+          const outsider = await client.GET('/api/v1/me/calendar/busy', {
+            params: {
+              query: {
+                operationId: body.operationId,
+                personIds: unrelatedPersonId,
+                startsAt: firstBody.startsAt,
+                endsAt: firstBody.endsAt,
+              },
+            },
+          });
+          assert.deepEqual(outsider.data, { busyPersonIds: [] });
+          // Meeting links: https only, set by the organizer.
+          const meetingPath = { params: { path: { eventId: firstEventId } } };
+          const insecure = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}/meeting-link',
+            { ...meetingPath, body: { url: 'http://meet.example.test/ada' } },
+          );
+          assert.equal(insecure.response.status, 400);
+          const linked = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}/meeting-link',
+            { ...meetingPath, body: { url: 'https://meet.example.test/ada' } },
+          );
+          assert.equal(
+            linked.response.status,
+            200,
+            JSON.stringify(linked.error),
+          );
+          assert.equal(linked.data?.url, 'https://meet.example.test/ada');
+          const organizerLink = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}/meeting-link',
+            meetingPath,
+          );
+          assert.equal(organizerLink.data?.canEdit, true);
           const conflictingReplay = await client.PUT(
             '/api/v1/me/calendar/events/{eventId}',
             {
@@ -3916,6 +3963,21 @@ void test(
           );
 
           await signIn('permanent-school-learner');
+          const inviteeLink = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}/meeting-link',
+            { params: { path: { eventId: firstEventId } } },
+          );
+          assert.equal(inviteeLink.response.status, 200);
+          assert.equal(inviteeLink.data?.url, 'https://meet.example.test/ada');
+          assert.equal(inviteeLink.data?.canEdit, false);
+          const inviteeChange = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}/meeting-link',
+            {
+              params: { path: { eventId: firstEventId } },
+              body: { url: null },
+            },
+          );
+          assert.ok([403, 404].includes(inviteeChange.response.status));
           const freshRead = await client.GET(
             '/api/v1/me/calendar/events/{eventId}',
             { params: { path: { eventId: firstEventId } } },
@@ -4424,6 +4486,29 @@ void test(
               AND payload->>'assignmentId'='${assignmentId}'`),
           '1',
         );
+        // Family view: a guardian with gradebook authority sees the due date
+        // with the learner's name, until the learner is an adult.
+        const familyDue = (adult: boolean) =>
+          read(`BEGIN;
+            INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+            VALUES ('1000000c-0000-4000-8000-000000001130',
+              '10000000-0000-4000-8000-000000001005','${learnerId}',
+              '{"attendance":true,"gradebook":true}','10000000-0000-4000-8000-000000001006',now()-interval '1 day');
+            ${
+              adult
+                ? `UPDATE person_operation_profiles SET birth_date=current_date-interval '30 years'
+              WHERE person_id='${learnerId}';`
+                : ''
+            }
+            SELECT set_config('becomuna.actor_person_id','10000000-0000-4000-8000-000000001005',true);
+            SELECT count(*) FROM becomuna_auth.my_calendar_range(now(),now()+interval '2 days',100,NULL)
+              WHERE source_kind='family' AND source_id='${classId}' AND title LIKE '%due';
+            ROLLBACK;`)
+            .split('\n')
+            .filter(Boolean)
+            .at(-2);
+        assert.equal(familyDue(false), '1');
+        assert.equal(familyDue(true), '0');
         const submittedAssignment = await client.POST(
           '/api/v1/assignments/{assignmentId}/submissions',
           {

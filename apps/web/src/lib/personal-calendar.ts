@@ -8,7 +8,8 @@ export type AccountCalendarSource =
   | 'supervision'
   | 'personal'
   | 'closure'
-  | 'due';
+  | 'due'
+  | 'family';
 
 export function accountCalendarSourceLabel(
   source: AccountCalendarSource,
@@ -20,6 +21,7 @@ export function accountCalendarSourceLabel(
   if (source === 'supervision') return 'Supervision duty';
   if (source === 'closure') return 'No classes';
   if (source === 'due') return 'Due date';
+  if (source === 'family') return 'Family';
   return 'Personal appointment';
 }
 
@@ -51,6 +53,9 @@ export function accountCalendarDestination(item: {
   }
   if (item.source === 'due') {
     return { href: '/learning/assignments', label: 'Assignments' };
+  }
+  if (item.source === 'family') {
+    return { href: '/family', label: 'Family' };
   }
   // An event the person was invited to opens like an appointment, where they
   // can answer the invitation; registered events stay with My Events.
@@ -156,6 +161,7 @@ const sourceActivity = {
   personal: 'appointment',
   closure: 'observance',
   due: 'assignment',
+  family: 'class-session',
 } as const;
 
 const sourceKind = {
@@ -167,6 +173,7 @@ const sourceKind = {
   personal: 'appointment',
   closure: 'observance',
   due: 'assignment',
+  family: 'session',
 } as const;
 
 /** A My Calendar occurrence as a Brentwood schedule entry, in viewer-local time. */
@@ -193,7 +200,7 @@ export function accountCalendarEntry(item: {
     date: localDateKey(start),
     title: item.title,
     timeLabel:
-      item.source === 'due'
+      item.source === 'due' || (item.source === 'family' && end <= start)
         ? `Due ${time.format(start)}`
         : item.source === 'closure'
           ? 'All day'

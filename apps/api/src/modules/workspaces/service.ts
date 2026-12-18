@@ -420,6 +420,94 @@ export function createWorkspaceService(database: Database) {
         },
       );
     },
+    personalCalendarBusy(
+      credential: string,
+      query: {
+        operationId: string;
+        personIds: string;
+        startsAt: string;
+        endsAt: string;
+      },
+    ) {
+      const personIds = [...new Set(query.personIds.split(','))];
+      const from = Date.parse(query.startsAt);
+      const until = Date.parse(query.endsAt);
+      if (
+        !Number.isFinite(from) ||
+        !Number.isFinite(until) ||
+        until <= from ||
+        until - from > 24 * 60 * 60 * 1000
+      ) {
+        throw new ApiError(
+          400,
+          'invalid_request',
+          'Choose a time of up to 24 hours.',
+        );
+      }
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          requireOperationWorkspace(principal, query.operationId);
+          const rows = await repository.personalCalendarBusy(sql, {
+            ...query,
+            personIds,
+          });
+          return { busyPersonIds: rows.rows.map((row) => row.person_id) };
+        },
+      );
+    },
+    calendarEventLink(credential: string, eventId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const row = one(
+            (await repository.calendarEventLink(sql, eventId)).rows,
+          );
+          return {
+            eventId: row.event_id,
+            url: row.url,
+            setAt: row.set_at ? row.set_at.toISOString() : null,
+            canEdit: row.can_edit,
+          };
+        },
+      );
+    },
+    setCalendarEventLink(
+      credential: string,
+      eventId: string,
+      body: { url: string | null },
+    ) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const row = one(
+            (
+              await repository.setCalendarEventLink(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                eventId,
+                url: body.url,
+              })
+            ).rows,
+          );
+          return {
+            eventId: row.event_id,
+            url: row.url,
+            setAt: row.set_at ? row.set_at.toISOString() : null,
+            canEdit: true,
+          };
+        },
+      );
+    },
     workspaceCalendar(
       credential: string,
       query: {

@@ -1338,6 +1338,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0134-calendar-closures-and-due-dates and recorded its artifact checksum",
       "skippedMessage": "skipped 0134-calendar-closures-and-due-dates; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0135-calendar-family-office-hours-and-links",
+      "sql": "0135-calendar-family-office-hours-and-links.sql",
+      "modelSha256": "02b38a726d4f52c804bf15afb2fc823dec36d2bf2b2b9d1cdbde981c86ee7980",
+      "schemaSha256": "eb0d794649f23f37804f480719c2f3eb23a0017da09ac3bd6e2f877255442da2",
+      "artifact": "../forward/0135-calendar-family-office-hours-and-links.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0135-calendar-family-office-hours-and-links and recorded its artifact checksum",
+      "skippedMessage": "skipped 0135-calendar-family-office-hours-and-links; recorded checksum matches the forward artifact"
     }
   ]
 }

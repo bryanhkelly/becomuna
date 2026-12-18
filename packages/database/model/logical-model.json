@@ -41318,6 +41318,70 @@
       "verbs": "Declare and withdraw a closure; read the school calendar",
       "history": "Withdrawn closures keep their withdrawal time; audit events record declaration and withdrawal",
       "security": "Catalog managers of the operation declare and withdraw; people taking part in the operation see closures on their calendars"
+    },
+    "calendar_event_links": {
+      "domain": "04 SIS and operations",
+      "meaning": "Meeting link of an appointment or organization event, set by its organizer and shown to its participants",
+      "introduced_by_forward": "0135-calendar-family-office-hours-and-links.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "set_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "set_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "event_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "calendar_event_links_url_check",
+          "kind": "check",
+          "expression": "url ~ '^https://[^[:space:]]+$' AND length(url)<=500"
+        }
+      ],
+      "constraints": [
+        "url is an https address of at most 500 characters"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": [
+        "set",
+        "remove"
+      ],
+      "history": "Replaced in place; audit events record each change",
+      "security": "Catalog managers of the operation declare and withdraw; people taking part in the operation see closures on their calendars"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
