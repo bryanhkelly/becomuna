@@ -6,11 +6,13 @@ set -e
 
 pushes_main=0
 while read -r local_ref local_sha remote_ref remote_sha; do
-  [ "$remote_ref" = "refs/heads/main" ] && pushes_main=1
+  case "$remote_ref" in
+    refs/heads/main | refs/heads/verify/*) pushes_main=1 ;;
+  esac
 done
 [ "$pushes_main" = 1 ] || exit 0
 
-echo "pre-push: checking the database model, migrations and register for main"
+echo "pre-push: checking the database model, migrations and register"
 npm run --silent db:verify
 npm run --silent migrations:check
 

@@ -2,16 +2,18 @@ name: verify
 
 on:
   push:
-    branches: [main, acceptance/brentwood]
+    # verify/** is the pre-merge route: main only accepts commits whose
+    # verify and browser-regression checks passed.
+    branches: [main, acceptance/brentwood, 'verify/**']
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.ref }}
-  # Every main revision must finish, so main always has a verified result;
-  # other refs drop superseded runs.
+  # Every main revision runs to completion in its own group, so main always
+  # has a verified result; other refs drop superseded runs.
+  group: verify-${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
