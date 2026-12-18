@@ -1036,7 +1036,8 @@
         "CampaignDispatchRepository",
         "CampaignReceiptRepository",
         "receiveResendDeliveryReceipt",
-        "unsubscribeFromCampaignEmail"
+        "unsubscribeFromCampaignEmail",
+        "unsubscribeFromNotificationEmail"
       ],
       "dependency_ids": ["CORE-02", "AUTH-05", "PLAT-04"],
       "consumers": [
@@ -1059,7 +1060,8 @@
         "reason": "Scheduled campaign delivery requires durable email attempts and signed receipt reconciliation.",
         "operation_ids": [
           "receiveResendDeliveryReceipt",
-          "unsubscribeFromCampaignEmail"
+          "unsubscribeFromCampaignEmail",
+          "unsubscribeFromNotificationEmail"
         ]
       },
       "operation_access": [
@@ -1085,6 +1087,17 @@
           "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
           "positive": "assert.equal(unsubscribed.response.status, 200)",
           "negative": "assert.equal(unknownUnsubscribe.response.status, 404)"
+        },
+        {
+          "operation_id": "unsubscribeFromNotificationEmail",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/notification-unsubscribes/{token}",
+          "method": "post",
+          "policy": "The token is an optional notification email's or summary's first attempt id, carried only by that email's one-click List-Unsubscribe header. It turns off only the email choice that sent it (alerts, an activity category, or the summary), cannot turn off security, emergency or transactional email, discloses nothing about the person, and unknown tokens are concealed.",
+          "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
+          "positive": "assert.equal(oneClick.status, 200)",
+          "negative": "assert.equal(unknownOneClick.status, 404)"
         }
       ],
       "evidence": {

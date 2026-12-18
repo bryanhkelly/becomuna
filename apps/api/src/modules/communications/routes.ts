@@ -453,33 +453,92 @@ export function registerCommunicationsRoutes(
       ),
   );
 
-  app.post(
-    '/api/v1/public/campaign-unsubscribes/:token',
-    {
-      schema: {
-        operationId: 'unsubscribeFromCampaignEmail',
-        tags: ['Communications'],
-        security: [],
-        params: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['token'],
-          properties: { token: uuidSchema },
-        },
-        response: {
-          200: {
+  // Public unsubscribe, the token in the path being the only authority. Mail
+  // providers send one-click unsubscribe (RFC 8058) as a form POST with the
+  // body "List-Unsubscribe=One-Click", so form bodies are accepted and ignored
+  // here only; elsewhere the API stays JSON.
+  app.register((scope, _options, done) => {
+    for (const type of [
+      'application/x-www-form-urlencoded',
+      'multipart/form-data',
+    ]) {
+      scope.addContentTypeParser(
+        type,
+        { parseAs: 'string', bodyLimit: 4096 },
+        (_request, _body, next) => next(null, undefined),
+      );
+    }
+    scope.post(
+      '/api/v1/public/campaign-unsubscribes/:token',
+      {
+        schema: {
+          operationId: 'unsubscribeFromCampaignEmail',
+          tags: ['Communications'],
+          security: [],
+          params: {
             type: 'object',
             additionalProperties: false,
-            required: ['organizationName'],
-            properties: { organizationName: { type: 'string' } },
+            required: ['token'],
+            properties: { token: uuidSchema },
           },
-          ...errors,
+          response: {
+            200: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['organizationName'],
+              properties: { organizationName: { type: 'string' } },
+            },
+            ...errors,
+          },
         },
       },
-    },
-    async (request) =>
-      service.unsubscribe((request.params as { token: string }).token),
-  );
+      async (request) =>
+        service.unsubscribe((request.params as { token: string }).token),
+    );
+
+    scope.post(
+      '/api/v1/public/notification-unsubscribes/:token',
+      {
+        schema: {
+          operationId: 'unsubscribeFromNotificationEmail',
+          tags: ['Communications'],
+          security: [],
+          params: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['token'],
+            properties: { token: uuidSchema },
+          },
+          response: {
+            200: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['choice'],
+              properties: {
+                choice: {
+                  type: 'string',
+                  enum: [
+                    'alerts',
+                    'learning',
+                    'communications',
+                    'purchases',
+                    'schedule',
+                    'summary',
+                  ],
+                },
+              },
+            },
+            ...errors,
+          },
+        },
+      },
+      async (request) =>
+        service.unsubscribeNotificationEmail(
+          (request.params as { token: string }).token,
+        ),
+    );
+    done();
+  });
 
   app.get(
     '/api/v1/organizations/:organizationId/campaigns',

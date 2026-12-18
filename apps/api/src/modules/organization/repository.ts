@@ -702,6 +702,29 @@ export function organizationPerson(
   );
 }
 
+/** A managed person's recent notification email deliveries, without content. */
+export function organizationPersonNotificationDeliveries(
+  sql: Sql,
+  organizationId: string,
+  personId: string,
+) {
+  return sql.query<{
+    delivery_id: string;
+    created_at: Date;
+    title: string | null;
+    message_class: string | null;
+    state: string;
+    attempts: number;
+    last_reason: string | null;
+    email_status: string;
+  }>(
+    `SELECT delivery_id, created_at, title, message_class, state, attempts,
+            last_reason, email_status
+     FROM becomuna_auth.organization_person_notification_deliveries($1, $2)`,
+    [organizationId, personId],
+  );
+}
+
 /** People already in this organization under an email address the actor manages. */
 export function organizationPersonByEmail(
   sql: Sql,

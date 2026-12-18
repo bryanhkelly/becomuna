@@ -1,12 +1,75 @@
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import { optionalWorkerRow, workerRecorded } from '../../foundation/errors.js';
 import type { CampaignReceiptRepository } from './dispatch-receipts.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
 
-/** Sender and web origin for notification email; both come from deployment. */
+/**
+ * Sender and web origin for notification email; both come from deployment.
+ * `transactionalSender` sends security, emergency and transactional email
+ * from its own address (a separate sending subdomain), so optional email
+ * cannot harm their reputation; it falls back to `sender`. With
+ * `unsubscribeOrigin`, the public API origin, optional email carries a
+ * one-click List-Unsubscribe header.
+ */
 export interface NotificationEmailSettings {
   sender: string;
   origin: string;
+  transactionalSender?: string;
+  unsubscribeOrigin?: string;
+}
+
+/** Message classes that are always emailed and cannot be unsubscribed. */
+const mandatoryClasses = new Set(['security', 'emergency', 'transactional']);
+
+/**
+ * RFC 8058 one-click unsubscribe headers. The URL is the public API route;
+ * mail providers POST to it, and the token is its only authority.
+ */
+export function oneClickUnsubscribeHeaders(
+  apiOrigin: string,
+  path: string,
+  token: string,
+): Record<string, string> {
+  return {
+    'List-Unsubscribe': `<${apiOrigin}${path}/${encodeURIComponent(token)}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+}
+
+/** The https public API origin for one-click links; undefined when unset. */
+export function apiOriginSetting(
+  environment: NodeJS.ProcessEnv,
+): string | undefined {
+  const origin = environment['BECOMUNA_API_ORIGIN']?.trim();
+  if (!origin) return undefined;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    throw new Error('API origin configuration is invalid');
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.origin !== origin.replace(/\/$/, '') ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error('API origin configuration is invalid');
+  }
+  return url.origin;
+}
+
+async function notificationUnsubscribeToken(
+  sql: Sql,
+  aggregateType: 'notification_delivery' | 'notification_digest',
+  aggregateId: string,
+  attemptId: string,
+): Promise<string | undefined> {
+  const result = await sql.query<{ token: string | null }>(
+    'SELECT becomuna_auth.notification_unsubscribe_token($1,$2,$3) AS token',
+    [aggregateType, aggregateId, attemptId],
+  );
+  return result.rows[0]?.token ?? undefined;
 }
 
 const senderPattern =
@@ -47,12 +110,26 @@ export function notificationEmailSettings(
 ): NotificationEmailSettings | undefined {
   const sender = environment['COMMUNICATIONS_NOTIFICATION_SENDER']?.trim();
   const origin = environment['BECOMUNA_WEB_ORIGIN']?.trim();
+  const transactionalSender =
+    environment['COMMUNICATIONS_TRANSACTIONAL_SENDER']?.trim() || undefined;
   if (!sender && !origin) return undefined;
-  if (!sender || !origin || !senderPattern.test(sender)) {
+  if (
+    !sender ||
+    !origin ||
+    !senderPattern.test(sender) ||
+    (transactionalSender !== undefined &&
+      !senderPattern.test(transactionalSender))
+  ) {
     throw new Error('Notification email configuration is invalid');
   }
   try {
-    return { sender, origin: webOriginSetting(environment) ?? '' };
+    const unsubscribeOrigin = apiOriginSetting(environment);
+    return {
+      sender,
+      origin: webOriginSetting(environment) ?? '',
+      ...(transactionalSender ? { transactionalSender } : {}),
+      ...(unsubscribeOrigin ? { unsubscribeOrigin } : {}),
+    };
   } catch {
     throw new Error('Notification email configuration is invalid');
   }
@@ -169,12 +246,30 @@ export function createNotificationDigestRepository(
           provider,
         ]);
         const row = optionalWorkerRow(result.rows);
+        const token =
+          row && settings.unsubscribeOrigin
+            ? await notificationUnsubscribeToken(
+                sql,
+                'notification_digest',
+                claim.deliveryId,
+                row.attempt_id,
+              )
+            : undefined;
         return row
           ? {
               attemptId: row.attempt_id,
               provider: row.provider,
               message: {
                 from: settings.sender,
+                ...(token && settings.unsubscribeOrigin
+                  ? {
+                      headers: oneClickUnsubscribeHeaders(
+                        settings.unsubscribeOrigin,
+                        '/api/v1/public/notification-unsubscribes',
+                        token,
+                      ),
+                    }
+                  : {}),
                 to: row.destination,
                 subject: notificationDigestSubject(
                   row.cadence,
@@ -270,12 +365,33 @@ export function createNotificationDispatchRepository(
           [claim.deliveryId, claim.claimId, provider],
         );
         const row = optionalWorkerRow(result.rows);
+        const mandatory = row ? mandatoryClasses.has(row.message_class) : true;
+        const token =
+          row && !mandatory && settings.unsubscribeOrigin
+            ? await notificationUnsubscribeToken(
+                sql,
+                'notification_delivery',
+                claim.deliveryId,
+                row.attempt_id,
+              )
+            : undefined;
         return row
           ? {
               attemptId: row.attempt_id,
               provider: row.provider,
               message: {
-                from: settings.sender,
+                from: mandatory
+                  ? (settings.transactionalSender ?? settings.sender)
+                  : settings.sender,
+                ...(token && settings.unsubscribeOrigin
+                  ? {
+                      headers: oneClickUnsubscribeHeaders(
+                        settings.unsubscribeOrigin,
+                        '/api/v1/public/notification-unsubscribes',
+                        token,
+                      ),
+                    }
+                  : {}),
                 to: row.destination,
                 subject: row.subject,
                 text: notificationEmailText(

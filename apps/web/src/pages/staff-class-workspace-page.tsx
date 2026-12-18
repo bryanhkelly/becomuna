@@ -18,6 +18,7 @@ import { unwrap } from '../lib/api.js';
 import { ClassConnections } from '../components/class-connections.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
+import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 import {
@@ -498,37 +499,40 @@ export function StaffClassWorkspacePage() {
             id: 'grades',
             label: 'Gradebook',
             content: (
-              <Panel
-                title="Authorized gradebook"
-                description="Draft, released, corrected, zero, and missing outcomes must remain distinct. This read view does not grant a facilitator scoring authority."
-              >
-                <CollectionState
-                  query={gradebook}
-                  itemCount={gradebook.data?.items.length ?? 0}
-                  loadingLabel="Loading Class gradebook."
-                  emptyLabel="No gradebook revisions"
-                  incompleteLabel="More gradebook revisions may exist beyond this bounded read."
+              <>
+                <OutstandingWork classId={classId} />
+                <Panel
+                  title="Authorized gradebook"
+                  description="Draft, released, corrected, zero, and missing outcomes must remain distinct. This read view does not grant a facilitator scoring authority."
                 >
-                  <ul className="workspace-list">
-                    {gradebook.data?.items.map((item) => (
-                      <li key={item.id}>
-                        <strong>
-                          {item.title} · {item.givenName} {item.familyName}
-                        </strong>
-                        <span>
-                          {item.points ?? 'No points'}
-                          {item.maxPoints ? ` / ${item.maxPoints}` : ''}
-                        </span>
-                        <small>
-                          {item.releasedAt ? 'Released' : 'Not released'} ·{' '}
-                          {item.state} · {item.disposition} · revision{' '}
-                          {item.revision}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                </CollectionState>
-              </Panel>
+                  <CollectionState
+                    query={gradebook}
+                    itemCount={gradebook.data?.items.length ?? 0}
+                    loadingLabel="Loading Class gradebook."
+                    emptyLabel="No gradebook revisions"
+                    incompleteLabel="More gradebook revisions may exist beyond this bounded read."
+                  >
+                    <ul className="workspace-list">
+                      {gradebook.data?.items.map((item) => (
+                        <li key={item.id}>
+                          <strong>
+                            {item.title} · {item.givenName} {item.familyName}
+                          </strong>
+                          <span>
+                            {item.points ?? 'No points'}
+                            {item.maxPoints ? ` / ${item.maxPoints}` : ''}
+                          </span>
+                          <small>
+                            {item.releasedAt ? 'Released' : 'Not released'} ·{' '}
+                            {item.state} · {item.disposition} · revision{' '}
+                            {item.revision}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                  </CollectionState>
+                </Panel>
+              </>
             ),
           },
         ]

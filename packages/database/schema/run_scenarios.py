@@ -31,6 +31,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "notification_channel_policy.sql",
     ROOT / "schema" / "scenarios" / "notification_quiet_hours.sql",
     ROOT / "schema" / "scenarios" / "notification_digests.sql",
+    ROOT / "schema" / "scenarios" / "notification_delivery_controls.sql",
     ROOT / "schema" / "scenarios" / "authorization.sql",
     ROOT / "schema" / "scenarios" / "authorized_commands.sql",
     ROOT / "schema" / "scenarios" / "persona_operations.sql",

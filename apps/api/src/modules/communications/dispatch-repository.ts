@@ -1,3 +1,4 @@
+import { oneClickUnsubscribeHeaders } from './notification-dispatch-repository.js';
 import type { Database } from '../../foundation/database.js';
 import { optionalWorkerRow, workerRecorded } from '../../foundation/errors.js';
 import type { CampaignReceiptRepository } from './dispatch-receipts.js';
@@ -38,7 +39,7 @@ export function campaignUnsubscribeUrl(origin: string, token: string): string {
  */
 export function createCampaignDispatchRepository(
   database: Database,
-  options: { origin?: string } = {},
+  options: { origin?: string; unsubscribeOrigin?: string } = {},
 ): CampaignDispatchRepository & CampaignReceiptRepository {
   return {
     claimNext(claimId, provider) {
@@ -92,13 +93,23 @@ export function createCampaignDispatchRepository(
               origin && token
                 ? campaignEmailText(row.body_text, origin, token)
                 : row.body_text,
-            ...(origin && token
+            // With the public API origin, mail providers can unsubscribe in
+            // one click (RFC 8058); otherwise the header names the web page.
+            ...(token && options.unsubscribeOrigin
               ? {
-                  headers: {
-                    'List-Unsubscribe': `<${campaignUnsubscribeUrl(origin, token)}>`,
-                  },
+                  headers: oneClickUnsubscribeHeaders(
+                    options.unsubscribeOrigin,
+                    '/api/v1/public/campaign-unsubscribes',
+                    token,
+                  ),
                 }
-              : {}),
+              : origin && token
+                ? {
+                    headers: {
+                      'List-Unsubscribe': `<${campaignUnsubscribeUrl(origin, token)}>`,
+                    },
+                  }
+                : {}),
             deliveryId: claim.deliveryId,
             idempotencyKey: row.idempotency_key,
           },

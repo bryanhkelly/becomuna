@@ -1617,6 +1617,43 @@ export function createOrganizationService(
       );
     },
 
+    /** Why a person did or did not receive notification email. */
+    personNotificationDeliveries(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = (
+            await repository.organizationPersonNotificationDeliveries(
+              sql,
+              organizationId,
+              personId,
+            )
+          ).rows;
+          return {
+            emailStatus: (rows[0]?.email_status ?? 'none') as
+              'usable' | 'none' | 'blocked',
+            items: rows.map((row) => ({
+              deliveryId: row.delivery_id,
+              createdAt: instant(row.created_at) ?? '',
+              title: row.title,
+              messageClass: row.message_class,
+              state: row.state,
+              attempts: row.attempts,
+              lastReason: row.last_reason,
+            })),
+          };
+        },
+      );
+    },
+
     person(
       credential: string,
       organizationId: string,

@@ -852,6 +852,53 @@ export function grade(
   );
 }
 
+export function staffOutstandingWork(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    evaluation_id: string;
+    title: string;
+    learner_person_id: string;
+    given_name: string;
+    family_name: string;
+    due_at: Date | null;
+    expected_head: number;
+    disposition: string | null;
+    released_at: Date | null;
+  }>(`SELECT * FROM becomuna_auth.staff_outstanding_work($1, $2, $3)`, [
+    classId,
+    limit,
+    after,
+  ]);
+}
+
+export function recordMissingWork(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    evaluationId: string;
+    revisionId: string;
+    expectedHead: number;
+    reason: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.record_missing_work($1, $2, $3, $4, $5, $6) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.evaluationId,
+      input.revisionId,
+      input.expectedHead,
+      input.reason,
+    ],
+  );
+}
+
 export function release(
   sql: Sql,
   input: { sessionId: string; digest: string; revisionId: string },

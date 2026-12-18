@@ -263,6 +263,26 @@ export const learningProjections = {
     releasedAt: nullableInstant,
     expectedHead: integer,
   }),
+  recordMissingWork: recordSchemaOf({
+    revisionId: uuidSchema,
+    evaluationId: uuidSchema,
+    disposition: { type: 'string', enum: ['missing'] },
+    state: { type: 'string', enum: ['released'] },
+    expectedHead: integer,
+  }),
+  staffOutstandingWork: collectionSchemaOf(
+    recordSchemaOf({
+      evaluationId: uuidSchema,
+      title: text,
+      learnerPersonId: uuidSchema,
+      givenName: text,
+      familyName: text,
+      dueAt: nullableInstant,
+      expectedHead: integer,
+      recordedMissing: { type: 'boolean' },
+      releasedAt: nullableInstant,
+    }),
+  ),
   releaseGradeRevision: recordSchemaOf({
     revisionId: uuidSchema,
     state: { type: 'string', enum: ['released'] },

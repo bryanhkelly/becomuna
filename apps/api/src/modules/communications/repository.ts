@@ -64,6 +64,14 @@ export function unsubscribeCampaignRecipient(sql: Sql, token: string) {
   );
 }
 
+/** Public: turns off the one email choice that sent a notification email. */
+export function unsubscribeNotificationEmail(sql: Sql, token: string) {
+  return sql.query<{ choice: string }>(
+    `SELECT choice FROM becomuna_auth.unsubscribe_notification_email($1)`,
+    [token],
+  );
+}
+
 export interface CampaignRow extends QueryResultRow {
   id: string;
   owner_id: string;

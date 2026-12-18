@@ -1770,6 +1770,127 @@ void test(
         assert.equal(evaluationId.length > 0, true);
       });
 
+      await test('REF-04b missing work for past-due assignment work', async () => {
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        // A published assignment already past due, with nothing submitted.
+        const missingIds = {
+          assignment: 'f1350000-0000-4000-8000-000000000001',
+          revision: 'f1350000-0000-4000-8000-000000000002',
+          recipient: 'f1350000-0000-4000-8000-000000000003',
+          item: 'f1350000-0000-4000-8000-000000000004',
+          evaluation: 'f1350000-0000-4000-8000-000000000005',
+        };
+        psql(
+          DATABASE,
+          `WITH ce AS (
+             SELECT id FROM class_enrollments
+             WHERE class_id='${IDS.writing}' AND person_id='${IDS.ada}' AND state='active'
+             LIMIT 1),
+           a AS (INSERT INTO assignments(id,class_id,title,state)
+             VALUES ('${missingIds.assignment}','${IDS.writing}','Reading log','published')),
+           r AS (INSERT INTO assignment_revisions(id,assignment_id,revision,instructions,due_at,published_at)
+             VALUES ('${missingIds.revision}','${missingIds.assignment}',1,'Log your reading.',
+               now()-interval '1 day',now()-interval '3 days')),
+           g AS (INSERT INTO gradebook_items(id,class_id,assignment_id,administration_key,title,category,max_points)
+             VALUES ('${missingIds.item}','${IDS.writing}','${missingIds.assignment}','none','Reading log','assignment',10)),
+           rc AS (INSERT INTO assignment_recipients(id,assignment_revision_id,class_enrollment_id)
+             SELECT '${missingIds.recipient}','${missingIds.revision}',ce.id FROM ce)
+           INSERT INTO evaluations(id,item_id,administration_key,class_enrollment_id,class_id)
+           SELECT '${missingIds.evaluation}','${missingIds.item}','none',ce.id,'${IDS.writing}' FROM ce`,
+        );
+        const outstanding = await client.GET(
+          '/api/v1/classes/{classId}/outstanding-work',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(outstanding.response.status, 200);
+        const due = outstanding.data?.items.find(
+          (item) => item.evaluationId === missingIds.evaluation,
+        );
+        assert.ok(due);
+        assert.equal(due.learnerPersonId, IDS.ada);
+        assert.equal(due.recordedMissing, false);
+        assert.equal(due.expectedHead, 0);
+        assert.ok(
+          !outstanding.data?.items.some(
+            (item) => item.evaluationId === evaluationId,
+          ),
+          'submitted work is not outstanding',
+        );
+        const foreign = await client.GET(
+          '/api/v1/classes/{classId}/outstanding-work',
+          { params: { path: { classId: IDS.composition } } },
+        );
+        assert.equal(foreign.response.status, 404);
+        const submitted = await client.POST(
+          '/api/v1/classes/{classId}/evaluations/{evaluationId}/missing-work',
+          {
+            params: { path: { classId: IDS.writing, evaluationId } },
+            body: { expectedHead: 1, idempotencyKey: 'missing-submitted' },
+          },
+        );
+        assert.equal(submitted.response.status, 422);
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const recorded = await client.POST(
+            '/api/v1/classes/{classId}/evaluations/{evaluationId}/missing-work',
+            {
+              params: {
+                path: {
+                  classId: IDS.writing,
+                  evaluationId: missingIds.evaluation,
+                },
+              },
+              body: { expectedHead: 0, idempotencyKey: 'missing-key-01' },
+            },
+          );
+          assert.equal(recorded.response.status, 200);
+          assert.equal(recorded.data?.disposition, 'missing');
+        }
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) || '|' || bool_and(released_at IS NOT NULL)
+               FROM evaluation_revisions
+              WHERE evaluation_id='${missingIds.evaluation}' AND disposition='missing'`,
+          ).trim(),
+          '1|true',
+        );
+        // The grade producer notified Ada that work is missing.
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notifications
+              WHERE person_id='${IDS.ada}' AND kind='academic'
+                AND payload->>'event'='missing'
+                AND payload->>'evaluationId'='${missingIds.evaluation}'`,
+          ).trim(),
+          '1',
+        );
+        const readback = await client.GET(
+          '/api/v1/classes/{classId}/outstanding-work',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(
+          readback.data?.items.find(
+            (item) => item.evaluationId === missingIds.evaluation,
+          )?.recordedMissing,
+          true,
+        );
+        const stale = await client.POST(
+          '/api/v1/classes/{classId}/evaluations/{evaluationId}/missing-work',
+          {
+            params: {
+              path: {
+                classId: IDS.writing,
+                evaluationId: missingIds.evaluation,
+              },
+            },
+            body: { expectedHead: 0, idempotencyKey: 'missing-key-02' },
+          },
+        );
+        assert.equal(stale.response.status, 409);
+      });
+
       await test('REF-05 guardian conference booking for a named learner', async () => {
         const guardian = await signIn('guardian-a');
         const dependents = await client.GET('/api/v1/dependents');

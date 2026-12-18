@@ -276,6 +276,33 @@ export function createCommunicationsService(database: Database) {
       });
     },
 
+    /** Public one-click unsubscribe from optional notification email. */
+    unsubscribeNotificationEmail(token: string) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await repository.unsubscribeNotificationEmail(
+          sql,
+          token,
+        );
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(
+            404,
+            'not_found',
+            'This unsubscribe link is not valid.',
+          );
+        }
+        return {
+          choice: row.choice as
+            | 'alerts'
+            | 'learning'
+            | 'communications'
+            | 'purchases'
+            | 'schedule'
+            | 'summary',
+        };
+      });
+    },
+
     listCampaigns(
       credential: string,
       organizationId: string,

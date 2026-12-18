@@ -1567,6 +1567,87 @@ export function registerLearningRoutes(
   );
 
   app.get(
+    '/api/v1/classes/:classId/outstanding-work',
+    {
+      schema: {
+        operationId: 'listStaffOutstandingWork',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.staffOutstandingWork,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.staffOutstandingWork(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/evaluations/:evaluationId/missing-work',
+    {
+      schema: {
+        operationId: 'recordMissingWork',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'evaluationId'],
+          properties: { classId: uuidSchema, evaluationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedHead', 'idempotencyKey'],
+          properties: {
+            reason: { type: 'string', minLength: 1, maxLength: 1000 },
+            expectedHead: { type: 'integer', minimum: 0 },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: learningProjections.recordMissingWork,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        classId: string;
+        evaluationId: string;
+      };
+      return service.recordMissingWork(
+        bearerCredential(request.headers.authorization),
+        params.classId,
+        params.evaluationId,
+        request.body as {
+          expectedHead: number;
+          reason?: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.get(
     '/api/v1/classes/:classId/submissions',
     {
       schema: {

@@ -1648,6 +1648,32 @@ void test(
           [[IDS.guardian, 'active', true, { learning: true }]],
         );
         assert.equal(learnerRecord.data?.account?.status, 'pending');
+        // A manager reads why notification email did or did not reach Len:
+        // the address state and delivery facts, never content.
+        const learnerEmail = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/notification-deliveries',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.learner },
+            },
+          },
+        );
+        assert.equal(learnerEmail.response.status, 200);
+        assert.ok(
+          ['usable', 'none', 'blocked'].includes(
+            learnerEmail.data?.emailStatus ?? '',
+          ),
+        );
+        assert.ok(Array.isArray(learnerEmail.data?.items));
+        const foreignEmail = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/notification-deliveries',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: randomUUID() },
+            },
+          },
+        );
+        assert.equal(foreignEmail.response.status, 404);
         assert.ok(
           learnerRecord.data?.activity.some(
             (event) =>

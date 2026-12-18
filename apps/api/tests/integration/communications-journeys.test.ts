@@ -1985,6 +1985,54 @@ void test(
             .claimed,
           0,
         );
+        // One-click unsubscribe (RFC 8058): the summary's first attempt is its
+        // token; the provider POSTs a form body and the summary is turned off.
+        const digestToken = scalar(
+          `SELECT id FROM domain_events WHERE aggregate_type='notification_digest'
+             AND aggregate_id='${digestId}'
+             AND event_kind='notification.digest.attempt_started'`,
+        );
+        assert.equal(
+          await workerDatabase.run({ readOnly: true }, async (sql) => {
+            const tokens = await sql.query<{ token: string }>(
+              `SELECT becomuna_auth.notification_unsubscribe_token(
+                 'notification_digest',$1,$2) AS token`,
+              [digestId, digestToken],
+            );
+            return tokens.rows[0]?.token;
+          }),
+          digestToken,
+        );
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const oneClick = await fetch(
+            `http://127.0.0.1:${bound.port}/api/v1/public/notification-unsubscribes/${digestToken}`,
+            {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/x-www-form-urlencoded',
+              },
+              body: 'List-Unsubscribe=One-Click',
+            },
+          );
+          assert.equal(oneClick.status, 200);
+          assert.deepEqual(await oneClick.json(), { choice: 'summary' });
+        }
+        assert.equal(
+          scalar(
+            `SELECT count(*) FROM notification_digest_schedules
+              WHERE person_id='${IDS.teacher}'`,
+          ),
+          '0',
+        );
+        const unknownOneClick = await fetch(
+          `http://127.0.0.1:${bound.port}/api/v1/public/notification-unsubscribes/${ws07(0x387)}`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            body: 'List-Unsubscribe=One-Click',
+          },
+        );
+        assert.equal(unknownOneClick.status, 404);
       } finally {
         await workerDatabase.close();
       }
