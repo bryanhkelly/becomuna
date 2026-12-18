@@ -40459,6 +40459,11 @@
           "type": "timestamptz",
           "nullable": false,
           "default": "clock_timestamp()"
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": true
         }
       ],
       "unique": [
@@ -40479,6 +40484,11 @@
           "expression": "last_seen_at >= first_seen_at"
         },
         {
+          "name": "account_sign_in_devices_label_check",
+          "kind": "check",
+          "expression": "label IS NULL OR (label = btrim(label) AND length(label) BETWEEN 1 AND 60)"
+        },
+        {
           "name": "account_sign_in_devices_account_id_fkey",
           "kind": "foreign_key",
           "columns": [
@@ -40491,7 +40501,8 @@
         }
       ],
       "constraints": [
-        "Stores only a SHA-256 digest of a random browser marker; no address, user agent or location."
+        "Stores only a SHA-256 digest of a random browser marker; no address, user agent or location.",
+        "The label is the person's own name for the device, never derived from the browser."
       ],
       "index_candidates": [],
       "structured_indexes": [
@@ -41203,6 +41214,59 @@
       "verbs": "Recorded only by the restricted realtime callback worker",
       "history": "Append-only",
       "security": "Callback worker executes the record command only; no table access for the application"
+    },
+    "auth_session_devices": {
+      "domain": "01 Foundation",
+      "meaning": "The sign-in device a session came from",
+      "introduced_by_forward": "0134-account-security-devices.sql",
+      "columns": [
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "device_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "auth_session_devices_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "auth_session_devices_device_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "device_id"
+          ],
+          "target_table": "account_sign_in_devices",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Recorded at sign-in; removed with the device when it is forgotten or pruned."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "device_id"
+          ]
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

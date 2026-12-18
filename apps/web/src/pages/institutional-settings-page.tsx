@@ -16,6 +16,7 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { OrganizationSecurityEventsPanel } from '../components/organization-security-events-panel.js';
 import { OrganizationSessionPolicyPanel } from '../components/organization-session-policy-panel.js';
 import { OrganizationNativeMediaPanel } from '../components/organization-native-media-panel.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -201,6 +202,7 @@ export function InstitutionalSettingsPage() {
           </Notice>
         ) : null}
         <OrganizationSessionPolicyPanel organizationId={organizationId} />
+        <OrganizationSecurityEventsPanel organizationId={organizationId} />
         <OrganizationNativeMediaPanel organizationId={organizationId} />
         {sitesPanel}
       </OrganizationSettings>

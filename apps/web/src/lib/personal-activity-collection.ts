@@ -9,8 +9,8 @@ import { useActivityRuntime } from './use-activity-runtime.js';
 
 /**
  * Host policy for personal product activity. Collection is limited to the
- * governed `me.*` page and pagination identifiers in the person's own self
- * context; it records no URLs, labels, keystrokes or form values, and only
+ * governed registry (personal `me.*` pages and actions, and workspace page
+ * views by route identity) in the person's own self context; it records no URLs, labels, keystrokes or form values, and only
  * the person reads it back. Delegated and institutional contexts collect
  * nothing.
  */

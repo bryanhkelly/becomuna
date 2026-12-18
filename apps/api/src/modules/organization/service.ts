@@ -1794,6 +1794,53 @@ export function createOrganizationService(
       );
     },
 
+    /** Account security events an administrator of this organization may
+     * read: idle limit changes, administrator sign-outs and the security
+     * events of people they manage here. Newest first. */
+    async securityEvents(
+      credential: string,
+      organizationId: string,
+      query: { limit?: number; cursor?: string },
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const rows = await repository.listOrganizationSecurityEvents(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            before: paging.after,
+            limit: paging.fetchLimit,
+          });
+          const page = pageOf(rows.rows, paging.limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              action: row.action,
+              occurredAt: row.occurred_at.toISOString(),
+              actor: row.actor_person_id
+                ? { personId: row.actor_person_id, name: row.actor_name ?? '' }
+                : null,
+              subject: row.subject_person_id
+                ? {
+                    personId: row.subject_person_id,
+                    name: row.subject_name ?? '',
+                  }
+                : null,
+              revokedCount: row.revoked_count,
+              idleTimeoutMinutes: row.idle_timeout_minutes,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     async sessionPolicy(
       credential: string,
       organizationId: string,

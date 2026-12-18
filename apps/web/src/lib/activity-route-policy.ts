@@ -11,9 +11,9 @@ interface RouteActivityDefinition {
 /** Explicit classification of the canonical router, including non-product
  * surfaces. Restricted routes share a generic identity; they must not expose
  * educational, safety, financial, or communication details in product events.
- * A classification is NOT permission to collect or persist a visit.
- * Workspace/public policies require their respective server-side authorization
- * and retention contracts before collection can be enabled. */
+ * A classification is NOT permission to collect or persist a visit: only
+ * personal and workspace pages in the governed registry are collected, in the
+ * person's own self context. Public pages need their own contract first. */
 export const activityRoutePolicies = {
   '/': {
     policy: 'workspace',
@@ -239,7 +239,7 @@ export const activityRoutePolicies = {
     {
       policy: 'workspace',
       pageId:
-        'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.launches.by-launch-id',
+        'organizations.by-organization-id.sites.by-site-id.launches.by-launch-id',
     },
   '/organizations/:organizationId/surveys': {
     policy: 'restricted',

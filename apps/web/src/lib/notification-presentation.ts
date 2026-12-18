@@ -65,6 +65,7 @@ export function notificationDestination(
         ? `/family/classes/${encodeURIComponent(subject.classId)}/grades`
         : '/learning/grades';
     case 'account_new_sign_in':
+      return `/me/settings/security?review=${encodeURIComponent(subject.sessionId)}`;
     case 'account_signed_out_by_administrator':
       return '/me/settings/security';
   }
@@ -151,7 +152,7 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         : `${what} available.`;
     }
     case 'account_new_sign_in':
-      return `Your account was signed in on a new device ${calendarStart(subject.signedInAt)}. If this was not you, sign that session out and change your password.`;
+      return `Your account was signed in on a new device ${calendarStart(subject.signedInAt)}. If this was not you, choose This wasn't me to sign it out.`;
     case 'account_signed_out_by_administrator':
       return subject.revokedCount === 1
         ? 'An organization administrator signed you out of 1 session.'
@@ -192,6 +193,7 @@ function actionLabel(subject: NotificationSubject): string {
     case 'grade':
       return subject.event === 'feedback' ? 'View feedback' : 'View grades';
     case 'account_new_sign_in':
+      return 'Review this sign-in';
     case 'account_signed_out_by_administrator':
       return 'Review sign-ins';
   }

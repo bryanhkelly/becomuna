@@ -223,4 +223,142 @@ export function registerSessionAdministrationRoutes(
       return reply.status(204).send();
     },
   );
+
+  const deviceParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['deviceId'],
+    properties: { deviceId: uuidSchema },
+  } as const;
+  const revokedSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['revokedCount'],
+    properties: { revokedCount: { type: 'integer', minimum: 0 } },
+  } as const;
+  app.get(
+    '/api/v1/auth/devices',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'listSignInDevices',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['data'],
+            properties: {
+              data: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'id',
+                    'label',
+                    'firstSeenAt',
+                    'lastSeenAt',
+                    'current',
+                    'activeSessions',
+                  ],
+                  properties: {
+                    id: uuidSchema,
+                    label: { type: ['string', 'null'] },
+                    firstSeenAt: { type: 'string' },
+                    lastSeenAt: { type: 'string' },
+                    current: { type: 'boolean' },
+                    activeSessions: { type: 'integer', minimum: 0 },
+                  },
+                },
+              },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.devices(bearerCredential(request.headers.authorization)),
+  );
+  app.patch<{ Params: { deviceId: string }; Body: { label: string | null } }>(
+    '/api/v1/auth/devices/:deviceId',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'renameSignInDevice',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        params: deviceParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['label'],
+          properties: {
+            label: { type: ['string', 'null'], maxLength: 60 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'label'],
+            properties: {
+              id: uuidSchema,
+              label: { type: ['string', 'null'] },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.renameDevice(
+        bearerCredential(request.headers.authorization),
+        request.params.deviceId,
+        request.body.label,
+      ),
+  );
+  app.delete<{ Params: { deviceId: string } }>(
+    '/api/v1/auth/devices/:deviceId',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'forgetSignInDevice',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        params: deviceParams,
+        response: { 200: revokedSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.forgetDevice(
+        bearerCredential(request.headers.authorization),
+        request.params.deviceId,
+      ),
+  );
+  app.post<{ Params: { sessionId: string } }>(
+    '/api/v1/auth/sessions/:sessionId/report-unrecognized',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'reportUnrecognizedSignIn',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['sessionId'],
+          properties: { sessionId: uuidSchema },
+        },
+        response: { 200: revokedSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.reportUnrecognized(
+        bearerCredential(request.headers.authorization),
+        request.params.sessionId,
+      ),
+  );
 }
