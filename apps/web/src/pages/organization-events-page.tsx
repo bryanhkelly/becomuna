@@ -24,6 +24,18 @@ import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSession } from '../lib/session.js';
 
+const repeatChoices = [
+  { value: 'none', label: 'Does not repeat' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+] as const;
+
+function wholeBetween(value: unknown, min: number, max: number) {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min && number <= max;
+}
+
 export function OrganizationEventsPage() {
   const { client, scopeKey } = useScopedSdk();
   const { session } = useSession();
@@ -150,28 +162,85 @@ export function OrganizationEventsPage() {
                   type: 'datetime-local',
                   required: true,
                 },
+                {
+                  name: 'repeat',
+                  label: 'Repeats',
+                  type: 'select',
+                  initialValue: 'none',
+                  options: repeatChoices,
+                },
+                {
+                  name: 'interval',
+                  label: 'Every',
+                  description:
+                    'Days, weeks or months between events, from 1 to 12.',
+                  type: 'number',
+                  initialValue: 1,
+                  validate: (value, values) =>
+                    values['repeat'] === 'none' || wholeBetween(value, 1, 12)
+                      ? undefined
+                      : 'Enter a whole number from 1 to 12.',
+                },
+                {
+                  name: 'count',
+                  label: 'Number of events',
+                  description:
+                    'Each event is a separate draft you publish, change or cancel, up to 52 within two years.',
+                  type: 'number',
+                  initialValue: 6,
+                  validate: (value, values) =>
+                    values['repeat'] === 'none' || wholeBetween(value, 2, 52)
+                      ? undefined
+                      : 'Enter a whole number from 2 to 52.',
+                },
               ]}
               submitLabel="Create draft"
               successLabel="Draft created."
               onSubmit={async (values) => {
                 const description = formText(values.description).trim();
+                const body = {
+                  operationId,
+                  purpose: formText(values.purpose) as
+                    'community' | 'organization' | 'recruitment',
+                  visibility: formText(values.visibility) as
+                    'public' | 'members' | 'invited',
+                  title: formText(values.title),
+                  ...(description ? { description } : {}),
+                  startsAt: localDateTimeInstant(values.start),
+                  endsAt: localDateTimeInstant(values.end),
+                  timezone,
+                };
+                const key = formText(values.idempotencyKey);
+                const repeat = formText(values['repeat']);
+                if (
+                  repeat === 'daily' ||
+                  repeat === 'weekly' ||
+                  repeat === 'monthly'
+                ) {
+                  const series = unwrap(
+                    await client.PUT(
+                      '/api/v1/organization-event-series/{seriesId}',
+                      {
+                        params: { path: { seriesId: key } },
+                        body: {
+                          ...body,
+                          frequency: repeat,
+                          interval: Number(values['interval']),
+                          count: Number(values['count']),
+                        },
+                      },
+                    ),
+                  );
+                  const first = series.occurrences[0];
+                  if (!first) throw new Error('The series has no events.');
+                  return { id: first.eventId };
+                }
                 return unwrap(
                   await client.PUT('/api/v1/organization-events/{eventId}', {
                     params: {
-                      path: { eventId: formText(values.idempotencyKey) },
+                      path: { eventId: key },
                     },
-                    body: {
-                      operationId,
-                      purpose: formText(values.purpose) as
-                        'community' | 'organization' | 'recruitment',
-                      visibility: formText(values.visibility) as
-                        'public' | 'members' | 'invited',
-                      title: formText(values.title),
-                      ...(description ? { description } : {}),
-                      startsAt: localDateTimeInstant(values.start),
-                      endsAt: localDateTimeInstant(values.end),
-                      timezone,
-                    },
+                    body,
                   }),
                 );
               }}

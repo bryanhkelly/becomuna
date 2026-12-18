@@ -91,7 +91,7 @@ export function personalEvents(sql: Sql, limit: number, after: string | null) {
 export interface PersonalCalendarRow extends QueryResultRow {
   event_id: string;
   source_id: string | null;
-  calendar_id: string;
+  calendar_id: string | null;
   title: string;
   source_kind:
     | 'learning'
@@ -99,7 +99,10 @@ export interface PersonalCalendarRow extends QueryResultRow {
     | 'event'
     | 'conference'
     | 'supervision'
-    | 'personal';
+    | 'personal'
+    | 'closure'
+    | 'due'
+    | 'family';
   event_state: string;
   organization_id: string;
   organization_name: string;
@@ -386,9 +389,15 @@ export function cancelPersonalCalendarSeriesFrom(
 export interface WorkspaceCalendarRow {
   row_key: string;
   record_id: string;
-  event_id: string;
+  event_id: string | null;
   source_kind:
-    'learning' | 'teaching' | 'facilitation' | 'conference' | 'supervision';
+    | 'learning'
+    | 'teaching'
+    | 'facilitation'
+    | 'conference'
+    | 'supervision'
+    | 'closure'
+    | 'due';
   class_id: string | null;
   delivery_mode: string | null;
   title: string;
@@ -412,5 +421,81 @@ export function workspaceCalendar(
        title, record_state, starts_at, ends_at
      FROM becomuna_auth.workspace_calendar_range($1, $2, $3, $4, $5)`,
     [input.operationId, input.startsAt, input.endsAt, input.limit, input.after],
+  );
+}
+
+export function personalCalendarBusy(
+  sql: Sql,
+  input: {
+    operationId: string;
+    personIds: readonly string[];
+    startsAt: string;
+    endsAt: string;
+  },
+) {
+  return sql.query<{ person_id: string }>(
+    `SELECT person_id
+     FROM becomuna_auth.personal_calendar_busy($1, $2::uuid[], $3, $4)`,
+    [input.operationId, input.personIds, input.startsAt, input.endsAt],
+  );
+}
+
+export interface CalendarEventLinkRow {
+  event_id: string;
+  url: string | null;
+  set_at: Date | null;
+  can_edit: boolean;
+}
+
+export function calendarEventLink(sql: Sql, eventId: string) {
+  return sql.query<CalendarEventLinkRow>(
+    `SELECT event_id, url, set_at, can_edit
+     FROM becomuna_auth.my_calendar_event_link($1)`,
+    [eventId],
+  );
+}
+
+export function setCalendarEventLink(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    url: string | null;
+  },
+) {
+  return sql.query<{
+    event_id: string;
+    url: string | null;
+    set_at: Date | null;
+  }>(
+    `SELECT event_id, url, set_at
+     FROM becomuna_auth.set_my_calendar_event_link($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.eventId, input.url],
+  );
+}
+
+export function changePersonalCalendarSeriesFrom(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+  },
+) {
+  return sql.query<{ changed: number }>(
+    `SELECT becomuna_auth.change_calendar_series_from(
+       $1, $2, $3, false, $4, NULL, $5, $6) AS changed`,
+    [
+      input.sessionId,
+      input.digest,
+      input.eventId,
+      input.title,
+      input.startsAt,
+      input.endsAt,
+    ],
   );
 }

@@ -255,6 +255,56 @@ export function createConferenceService(database: Database) {
         },
       );
     },
+    createSlotRun(
+      credential: string,
+      seriesId: string,
+      body: {
+        calendarId: string;
+        title: string;
+        firstStartsAt: string;
+        slotMinutes: number;
+        slotsPerDay: number;
+        weeks: number;
+        capacity: number;
+        idempotencyKey: string;
+      },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const runId = deterministicId([
+            'conference-slot-run',
+            seriesId,
+            body.idempotencyKey,
+          ]);
+          const rows = await repository.createSlotRun(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            seriesId,
+            runId,
+            calendarId: body.calendarId,
+            title: body.title,
+            firstStartsAt: body.firstStartsAt,
+            slotMinutes: body.slotMinutes,
+            slotsPerDay: body.slotsPerDay,
+            weeks: body.weeks,
+            capacity: body.capacity,
+          });
+          return {
+            runId,
+            seriesId,
+            slots: rows.rows.map((row) => ({
+              slotId: row.slot_id,
+              eventId: row.event_id,
+              startsAt: row.starts_at.toISOString(),
+              endsAt: row.ends_at.toISOString(),
+            })),
+          };
+        },
+      );
+    },
     series(
       credential: string,
       operationId: string,
