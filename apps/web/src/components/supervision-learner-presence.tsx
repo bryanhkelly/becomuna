@@ -86,8 +86,8 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
       id: item.enrollmentId,
       name: `${item.givenName} ${item.familyName}`,
       status: item.onSite ? 'here' : item.presenceId ? 'departed' : 'expected',
-      // The API resolves departure from the canonical adult rule; learners
-      // who require release are routed to the release panel, not check-out.
+      // The API resolves departure from the adult rule and the Class age
+      // designation; learners who require release go to the release panel.
       departure: item.departure === 'self' ? 'self' : 'release-required',
       ...(item.onSite && item.arrivedAt
         ? { sinceLabel: dateTime(item.arrivedAt) }
@@ -109,8 +109,9 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
         Learner room presence is separate from staff duty check-in and session
         attendance. The roster lists active Class enrollees on the same room
         reservation who may receive room check-in, including before the
-        facilitated run opens. Adults may leave on their own; every other
-        learner leaves only when released to a verified authorized adult.
+        facilitated run opens. Adults, and learners whose Classes are designated
+        without authorized pickup, may leave on their own; every other learner
+        leaves only when released to a verified authorized adult.
       </Notice>
       {roster.data && !roster.data.complete ? (
         <Notice tone="attention">

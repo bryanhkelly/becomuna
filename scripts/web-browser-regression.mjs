@@ -30,6 +30,8 @@ const attendanceSessionId = '1000000c-0000-4000-8000-000000000002';
 const classroomPlanOccurrenceId = '1000000d-0000-4000-8000-000000000061';
 const classroomConnectOccurrenceId = '1000000d-0000-4000-8000-000000000031';
 const classroomConnectRunId = '1000000d-0000-4000-8000-000000000050';
+const classroomConnectClassId = '1000000d-0000-4000-8000-000000000001';
+const classroomSupervisionBlockId = '1000000d-0000-4000-8000-000000000040';
 const classroomActivityTitle = 'Browser check-in';
 const classroomActivityPrompt = 'Name one thing you learned today.';
 /** @type {string | undefined} */
@@ -118,6 +120,92 @@ async function inspect(page, label, width) {
     layout.scrollWidth <= layout.width + 1,
     label + ': horizontal overflow at ' + width,
   );
+}
+
+// Opens the production web app as an already opened synthetic native session.
+async function signedInPage(context, opened, organizationId) {
+  const page = await context.newPage();
+  await page.goto(webUrl);
+  await page.evaluate(
+    ({ credential, configuration }) => {
+      globalThis.sessionStorage.setItem('becomuna.app.token', credential);
+      globalThis.localStorage.setItem(
+        'becomuna.app.context',
+        JSON.stringify(configuration),
+      );
+    },
+    {
+      credential: opened.credentials.accessToken(),
+      configuration: {
+        baseUrl: apiUrl,
+        organizationId:
+          organizationId || opened.session.workspace.organizationId || '',
+        operationId: opened.session.workspace.operationId || '',
+        siteId: opened.session.workspace.siteId || '',
+      },
+    },
+  );
+  return page;
+}
+
+// Records a learner's room check-in or check-out from the Brentwood room
+// roster and waits for the server-accepted state.
+function roomRosterRow(page, learnerName) {
+  return page
+    .getByRole('table')
+    .filter({ hasText: 'Room presence, not attendance.' })
+    .getByRole('row')
+    .filter({ hasText: learnerName });
+}
+
+async function recordRoomPresence(page, learnerName, action) {
+  const row = roomRosterRow(page, learnerName);
+  const path =
+    action === 'Check in' ? '/presence/check-in' : '/presence/check-out';
+  const accepted = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname ===
+        `/api/v1/supervision-blocks/${classroomSupervisionBlockId}${path}`,
+  );
+  let response;
+  try {
+    await row
+      .getByRole('button', { name: new RegExp(`^${action}`) })
+      .click({ timeout: 20_000 });
+    response = await accepted;
+  } catch (error) {
+    mkdirSync(evidence, { recursive: true });
+    await page.screenshot({
+      path: `${evidence}/room-presence-${action.replace(' ', '-')}.png`,
+      fullPage: true,
+    });
+    throw error;
+  }
+  assert.equal(response.status(), 200, await response.text());
+  await row
+    // The roster returns only open presence, so a departed learner reads as
+    // expected again (eligible for a new check-in).
+    .getByText(action === 'Check in' ? 'Here' : 'Expected', { exact: true })
+    .waitFor();
+  return row;
+}
+
+// Reads the canonical room roster entry for one learner.
+async function rosterEntry(opened, givenName) {
+  const roster = await opened.client.GET(
+    '/api/v1/supervision-blocks/{blockId}/presence/roster',
+    {
+      params: {
+        path: { blockId: classroomSupervisionBlockId },
+        query: { limit: 99 },
+      },
+    },
+  );
+  assert.equal(roster.response.status, 200);
+  const entry = roster.data?.items.find((item) => item.givenName === givenName);
+  assert.ok(entry, `${givenName} is on the room roster`);
+  return entry;
 }
 
 async function inspectAdaptations(page, label, evidenceKey) {
@@ -973,6 +1061,184 @@ try {
           check: 'classroom-pairing-release',
         });
         visited.add(connectDestination);
+
+        // Room presence on the same console: an adult leaves on their own;
+        // a minor is released only to a collector the server verifies.
+        const adultRow = await recordRoomPresence(
+          page,
+          'Ada Learner',
+          'Check in',
+        );
+        await adultRow
+          .getByText('May leave independently', { exact: true })
+          .waitFor();
+        await recordRoomPresence(page, 'Ada Learner', 'Check out');
+        const minorRow = await recordRoomPresence(
+          page,
+          'Theo Minor',
+          'Check in',
+        );
+        await minorRow
+          .getByText('Release to an authorized adult', { exact: true })
+          .waitFor();
+        assert.equal(
+          await minorRow.getByRole('button', { name: /^Check out/ }).count(),
+          0,
+          'a minor who requires release has no direct check-out',
+        );
+        await minorRow
+          .getByRole('button', { name: /^Release to adult/ })
+          .click();
+        await page
+          .getByLabel('Authorized adult', { exact: false })
+          .selectOption({ label: 'Ruth Guardian' });
+        await page
+          .getByLabel('Identity and release authorization verified', {
+            exact: false,
+          })
+          .check();
+        const releaseAccepted = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname.endsWith('/authorized-checkout'),
+        );
+        await page
+          .getByRole('button', { name: 'Confirm release', exact: true })
+          .click();
+        const releaseResponse = await releaseAccepted;
+        assert.equal(
+          releaseResponse.status(),
+          200,
+          await releaseResponse.text(),
+        );
+        await minorRow.getByText('Expected', { exact: true }).waitFor();
+        const adultEntry = await rosterEntry(opened, 'Ada');
+        assert.equal(adultEntry.departure, 'self');
+        assert.equal(adultEntry.onSite, false);
+        const minorEntry = await rosterEntry(opened, 'Theo');
+        assert.equal(minorEntry.departure, 'release_required');
+        assert.equal(minorEntry.onSite, false);
+        coverage.push({
+          persona: persona.key,
+          destination: connectDestination,
+          check: 'classroom-room-presence-release',
+        });
+
+        // The registrar (the Class catalog manager) sets the age designation. A
+        // designation current enrollments do not satisfy is refused. Room
+        // departure then follows the Class on this console.
+        const designationScope = '10000000-0000-4000-8000-000000000013';
+        const classManager = await openSyntheticNativeSession({
+          personaKey: 'registrar',
+          organizationId: designationScope,
+          baseUrl: apiUrl,
+          accessCode,
+        });
+        const managerContext = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+        });
+        const classDestination = `/classes/${classroomConnectClassId}`;
+        try {
+          const managerPage = await signedInPage(
+            managerContext,
+            classManager,
+            designationScope,
+          );
+          const failedReads = [];
+          managerPage.on('response', (response) => {
+            if (response.status() >= 400) {
+              failedReads.push(
+                `${response.status()} ${new URL(response.url()).pathname}`,
+              );
+            }
+          });
+          await managerPage.goto(new URL(classDestination, webUrl).toString());
+          await assertWorkspace(managerPage);
+          try {
+            await managerPage
+              .getByText('Not designated', { exact: true })
+              .first()
+              .waitFor();
+          } catch (error) {
+            mkdirSync(evidence, { recursive: true });
+            await managerPage.screenshot({
+              path: `${evidence}/class-age-designation.png`,
+              fullPage: true,
+            });
+            throw new Error(
+              `Class detail failed: ${failedReads.join(', ') || 'no failed reads'}`,
+              { cause: error },
+            );
+          }
+          const designation = managerPage.getByLabel(
+            'Age designation (required)',
+            { exact: true },
+          );
+          const submitDesignation = async (expected) => {
+            const saved = managerPage.waitForResponse(
+              (response) =>
+                response.request().method() === 'PUT' &&
+                new URL(response.url()).pathname ===
+                  `/api/v1/classes/${classroomConnectClassId}/age-policy`,
+            );
+            await managerPage
+              .getByRole('button', { name: 'Set age designation', exact: true })
+              .click();
+            const response = await saved;
+            assert.equal(response.status(), expected, await response.text());
+          };
+          // Theo is ten, so an 18+ designation is refused.
+          await designation.selectOption('adult_only');
+          await submitDesignation(422);
+          await designation.selectOption('all_ages');
+          await managerPage
+            .getByLabel('Authorized pickup required', { exact: true })
+            .uncheck();
+          await submitDesignation(200);
+          await managerPage
+            .getByText('All ages', { exact: true })
+            .first()
+            .waitFor();
+          await managerPage
+            .getByText('Learners may leave alone', { exact: true })
+            .waitFor();
+          const policy = await classManager.client.GET(
+            '/api/v1/classes/{classId}/age-policy',
+            { params: { path: { classId: classroomConnectClassId } } },
+          );
+          assert.equal(policy.response.status, 200);
+          assert.equal(policy.data?.ageClassification, 'all_ages');
+          assert.equal(policy.data?.authorizedPickupRequired, false);
+          assert.equal(policy.data?.canManage, true);
+          coverage.push({
+            persona: 'registrar',
+            destination: classDestination,
+            check: 'class-age-designation',
+          });
+          visited.add(classDestination);
+        } finally {
+          await managerContext.close();
+        }
+
+        await page.reload();
+        await assertWorkspace(page);
+        const independentRow = await recordRoomPresence(
+          page,
+          'Theo Minor',
+          'Check in',
+        );
+        await independentRow
+          .getByText('May leave independently', { exact: true })
+          .waitFor();
+        await recordRoomPresence(page, 'Theo Minor', 'Check out');
+        const independentEntry = await rosterEntry(opened, 'Theo');
+        assert.equal(independentEntry.departure, 'self');
+        assert.equal(independentEntry.onSite, false);
+        coverage.push({
+          persona: persona.key,
+          destination: connectDestination,
+          check: 'classroom-departure-follows-class',
+        });
       }
       if (persona.key === 'learner-harbor' && classroomJoinLink) {
         const destination = '/learning/classroom-connect';

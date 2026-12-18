@@ -113,9 +113,11 @@ export function ClassDetailPage() {
     return {
       registration: unwrap(registration),
       curriculum: unwrapOptional(curriculum),
-      roster: unwrap(roster),
+      // Roster and schedule reads are narrower than the Class itself: a
+      // Class manager without learner access still manages the Class.
+      roster: unwrapOptional(roster),
       tracks: unwrap(tracks),
-      schedule: unwrap(schedule),
+      schedule: unwrapOptional(schedule),
     };
   });
   useRecordRecentDestination(
@@ -307,110 +309,122 @@ export function ClassDetailPage() {
                 title="Roster"
                 description="Enrollment facts only. No inferred attendance, grade, completion, or academic award."
               >
-                <DirectoryTable
-                  label="Authorized Class roster"
-                  caption="People currently returned by the authoritative Class roster projection."
-                  rows={query.data?.roster.items ?? []}
-                  rowKey={(row) => row.id}
-                  columns={[
-                    {
-                      id: 'person',
-                      title: 'Learner',
-                      render: (row) => (
-                        <div className="page-stack">
-                          <strong>
-                            {row.givenName} {row.familyName}
-                          </strong>
-                          <RecordLinks
-                            links={classRosterRecordLinks({
-                              personId: row.personId,
-                              classId,
-                              teacher,
-                              instructional,
-                            })}
-                            label={`Records for ${row.givenName} ${row.familyName}`}
-                          />
-                        </div>
-                      ),
-                    },
-                    {
-                      id: 'personId',
-                      title: 'Person ID',
-                      render: (row) => <code>{row.personId}</code>,
-                    },
-                    {
-                      id: 'state',
-                      title: 'State',
-                      render: (row) => <StatusBadge>{row.state}</StatusBadge>,
-                    },
-                    {
-                      id: 'mode',
-                      title: 'Mode',
-                      render: (row) => row.creditMode,
-                    },
-                  ]}
-                  empty={
-                    <EmptyState
-                      title="No placements"
-                      description="Approved applications and seats are not enrollments; a completed enrollment will appear here."
-                    />
-                  }
-                />
+                {query.data?.roster === null ? (
+                  <Notice tone="info">
+                    Your access does not include this Class's learner roster.
+                  </Notice>
+                ) : (
+                  <DirectoryTable
+                    label="Authorized Class roster"
+                    caption="People currently returned by the authoritative Class roster projection."
+                    rows={query.data?.roster?.items ?? []}
+                    rowKey={(row) => row.id}
+                    columns={[
+                      {
+                        id: 'person',
+                        title: 'Learner',
+                        render: (row) => (
+                          <div className="page-stack">
+                            <strong>
+                              {row.givenName} {row.familyName}
+                            </strong>
+                            <RecordLinks
+                              links={classRosterRecordLinks({
+                                personId: row.personId,
+                                classId,
+                                teacher,
+                                instructional,
+                              })}
+                              label={`Records for ${row.givenName} ${row.familyName}`}
+                            />
+                          </div>
+                        ),
+                      },
+                      {
+                        id: 'personId',
+                        title: 'Person ID',
+                        render: (row) => <code>{row.personId}</code>,
+                      },
+                      {
+                        id: 'state',
+                        title: 'State',
+                        render: (row) => <StatusBadge>{row.state}</StatusBadge>,
+                      },
+                      {
+                        id: 'mode',
+                        title: 'Mode',
+                        render: (row) => row.creditMode,
+                      },
+                    ]}
+                    empty={
+                      <EmptyState
+                        title="No placements"
+                        description="Approved applications and seats are not enrollments; a completed enrollment will appear here."
+                      />
+                    }
+                  />
+                )}
               </Panel>
 
               <Panel
                 title="Instructional schedule"
                 description="Planned and actual Class-session records. Times are displayed in this browser's local timezone."
               >
-                <DirectoryTable
-                  label="Authorized Class schedule"
-                  caption="Authoritative occurrence state and timing for the current Class."
-                  rows={query.data?.schedule.items ?? []}
-                  rowKey={(row) => row.id}
-                  columns={[
-                    {
-                      id: 'session',
-                      title: 'Session',
-                      render: (row) => {
-                        const title = row.title || 'Class session';
-                        if (!instructional) return <strong>{title}</strong>;
-                        const sessionLink = classOccurrenceLink(row.id);
-                        return (
-                          <Link to={sessionLink.href}>
-                            <strong>{title}</strong>
-                          </Link>
-                        );
+                {query.data?.schedule === null ? (
+                  <Notice tone="info">
+                    Your access does not include this Class's session schedule.
+                  </Notice>
+                ) : (
+                  <DirectoryTable
+                    label="Authorized Class schedule"
+                    caption="Authoritative occurrence state and timing for the current Class."
+                    rows={query.data?.schedule?.items ?? []}
+                    rowKey={(row) => row.id}
+                    columns={[
+                      {
+                        id: 'session',
+                        title: 'Session',
+                        render: (row) => {
+                          const title = row.title || 'Class session';
+                          if (!instructional) return <strong>{title}</strong>;
+                          const sessionLink = classOccurrenceLink(row.id);
+                          return (
+                            <Link to={sessionLink.href}>
+                              <strong>{title}</strong>
+                            </Link>
+                          );
+                        },
                       },
-                    },
-                    {
-                      id: 'state',
-                      title: 'State',
-                      render: (row) => <StatusBadge>{row.state}</StatusBadge>,
-                    },
-                    {
-                      id: 'planned',
-                      title: 'Planned',
-                      render: (row) =>
-                        row.startsAt
-                          ? `${formatDateTime(row.startsAt)} to ${row.endsAt ? formatDateTime(row.endsAt) : 'unspecified'}`
-                          : 'Not scheduled',
-                    },
-                    {
-                      id: 'actual',
-                      title: 'Actual',
-                      render: (row) =>
-                        row.actualStart
-                          ? `${formatDateTime(row.actualStart)}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd)}` : ''}`
-                          : 'Not started',
-                    },
-                    {
-                      id: 'id',
-                      title: 'Occurrence',
-                      render: (row) => <code>{row.id}</code>,
-                    },
-                  ]}
-                  empty={<EmptyState title="No scheduled occurrences" />}
-                />
+                      {
+                        id: 'state',
+                        title: 'State',
+                        render: (row) => <StatusBadge>{row.state}</StatusBadge>,
+                      },
+                      {
+                        id: 'planned',
+                        title: 'Planned',
+                        render: (row) =>
+                          row.startsAt
+                            ? `${formatDateTime(row.startsAt)} to ${row.endsAt ? formatDateTime(row.endsAt) : 'unspecified'}`
+                            : 'Not scheduled',
+                      },
+                      {
+                        id: 'actual',
+                        title: 'Actual',
+                        render: (row) =>
+                          row.actualStart
+                            ? `${formatDateTime(row.actualStart)}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd)}` : ''}`
+                            : 'Not started',
+                      },
+                      {
+                        id: 'id',
+                        title: 'Occurrence',
+                        render: (row) => <code>{row.id}</code>,
+                      },
+                    ]}
+                    empty={<EmptyState title="No scheduled occurrences" />}
+                  />
+                )}
               </Panel>
 
               <Panel
