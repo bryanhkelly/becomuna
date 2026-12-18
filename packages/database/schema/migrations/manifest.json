@@ -1448,6 +1448,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0145-retire-calendar-activity-identifiers and recorded its artifact checksum",
       "skippedMessage": "skipped 0145-retire-calendar-activity-identifiers; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0146-launch-studio-conversations",
+      "sql": "0146-launch-studio-conversations.sql",
+      "modelSha256": "b249226a0d3f5c7d38025e8bb1fc00fdb4bc83373018f8ec993da92c2b88a966",
+      "schemaSha256": "cd6ce9b697c406ad1aa616b5ee39c8e560636fba3d11c144a9e3ab01a91ec59c",
+      "artifact": "../forward/0146-launch-studio-conversations.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0146-launch-studio-conversations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0146-launch-studio-conversations; recorded checksum matches the forward artifact"
     }
   ]
 }

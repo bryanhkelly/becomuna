@@ -6,6 +6,9 @@
  */
 
 export const workstreamKeys = [
+  'site_identity',
+  'delivery',
+  'network_affiliation',
   'website_brand',
   'programs_curriculum',
   'faculty_staffing',
@@ -112,6 +115,34 @@ export const briefFields: Record<
   WorkstreamKey,
   Readonly<Record<string, FieldDefinition>>
 > = {
+  site_identity: {
+    'site.name': field('Site name', 'text', REQUIRED),
+    'site.organization': field('Responsible organization', 'text', REQUIRED),
+    'site.description': field('What the site is', 'long_text', REQUIRED),
+    'community.served': field('Community served', 'text', REQUIRED),
+    'location.address': field('Street address', 'long_text'),
+    'contact.email': field('Public contact email', 'text'),
+    'contact.phone': field('Public contact phone', 'text'),
+  },
+  delivery: {
+    'delivery.mode': field('How learning is delivered', 'choice', REQUIRED, [
+      'physical',
+      'digital',
+      'both',
+    ]),
+    'delivery.facility': field('Physical facility', 'long_text'),
+    'delivery.platform': field('Online platform', 'text'),
+    'delivery.schedulePattern': field('Typical schedule', 'long_text'),
+    'delivery.accessibility': field('Access and accommodations', 'long_text'),
+  },
+  network_affiliation: {
+    'network.choice': field('Network affiliation', 'choice', REQUIRED, [
+      'independent',
+      'affiliate',
+    ]),
+    'network.name': field('Network to join', 'text'),
+    'network.reason': field('Why this choice', 'long_text'),
+  },
   website_brand: {
     'institution.name': field('Institution name', 'text', REQUIRED),
     'audience.primary': field('Primary audience', 'text', REQUIRED),

@@ -7929,6 +7929,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCurrentSiteLaunch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/studio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLaunchStudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLaunchConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}/conversation/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["postLaunchConversationMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workspace": {
         parameters: {
             query?: never;
@@ -84786,6 +84850,867 @@ export interface operations {
             };
         };
     };
+    getCurrentSiteLaunch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                operationId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        launchId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getLaunchStudio: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                operationId: string;
+                siteId: string;
+                launchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        assistant: {
+                            available: boolean;
+                        };
+                        sections: {
+                            /** @enum {string} */
+                            key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                            title: string;
+                            purpose: string;
+                            opening: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getLaunchConversation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                operationId: string;
+                siteId: string;
+                launchId: string;
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        section: {
+                            /** @enum {string} */
+                            key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                            title: string;
+                            purpose: string;
+                            opening: string;
+                        };
+                        assistant: {
+                            available: boolean;
+                        };
+                        workstream: {
+                            /** @enum {string} */
+                            key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                            /** @enum {string} */
+                            state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
+                            revision: number;
+                            briefRevision: number;
+                            blocker: string | null;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            openProposals: number;
+                            generation: {
+                                ready: boolean;
+                                missing: string[];
+                                unresolved: string[];
+                                undecided: string[];
+                            };
+                            fields: {
+                                [key: string]: {
+                                    /** @enum {string} */
+                                    state: "known" | "unknown" | "conflicted";
+                                    value?: unknown;
+                                    /** @enum {string} */
+                                    basis?: "source" | "inferred" | "recommended" | "user_confirmed";
+                                    evidence?: {
+                                        inputId: string;
+                                        start?: number;
+                                        end?: number;
+                                    }[];
+                                    note?: string;
+                                    alternatives?: {
+                                        value: unknown;
+                                        evidence?: {
+                                            inputId: string;
+                                            start?: number;
+                                            end?: number;
+                                        }[];
+                                    }[];
+                                };
+                            };
+                            decidedPaths: string[];
+                            definitions: {
+                                path: string;
+                                label: string;
+                                /** @enum {string} */
+                                type: "text" | "long_text" | "text_list" | "choice" | "color" | "count" | "date";
+                                required: boolean;
+                                options: string[];
+                            }[];
+                        };
+                        turns: {
+                            id: string;
+                            sequence: number;
+                            /** @enum {string} */
+                            author: "person" | "assistant";
+                            /** @enum {string} */
+                            state: "pending" | "submitted" | "completed" | "failed" | "uncertain";
+                            body: string | null;
+                            replyTo: string | null;
+                            failure: string | null;
+                            proposal: {
+                                id: string;
+                                baseBriefRevision: number;
+                                /** @enum {string} */
+                                origin: "person" | "assistant";
+                                changes: {
+                                    set: {
+                                        [key: string]: {
+                                            /** @enum {string} */
+                                            state: "known" | "unknown" | "conflicted";
+                                            value?: unknown;
+                                            /** @enum {string} */
+                                            basis?: "source" | "inferred" | "recommended" | "user_confirmed";
+                                            evidence?: {
+                                                inputId: string;
+                                                start?: number;
+                                                end?: number;
+                                            }[];
+                                            note?: string;
+                                            alternatives?: {
+                                                value: unknown;
+                                                evidence?: {
+                                                    inputId: string;
+                                                    start?: number;
+                                                    end?: number;
+                                                }[];
+                                            }[];
+                                        };
+                                    };
+                                    clear: string[];
+                                };
+                                findings: {
+                                    /** @enum {string} */
+                                    kind: "contradiction" | "missing_information" | "uncertain_inference" | "recommendation" | "question";
+                                    message: string;
+                                    path?: string;
+                                    options?: string[];
+                                    evidence?: {
+                                        inputId: string;
+                                        start?: number;
+                                        end?: number;
+                                    }[];
+                                }[];
+                                generator: {
+                                    provider: string;
+                                    model: string;
+                                    task: string;
+                                    inputDigest: string;
+                                } | null;
+                                /** @enum {string} */
+                                state: "submitted" | "applied" | "rejected";
+                                createdBy: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                decidedBy: string | null;
+                                /** Format: date-time */
+                                decidedAt: string | null;
+                                decisionNote: string | null;
+                                appliedBriefRevision: number | null;
+                            } | null;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            settledAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postLaunchConversationMessage: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                operationId: string;
+                siteId: string;
+                launchId: string;
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        section: {
+                            /** @enum {string} */
+                            key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                            title: string;
+                            purpose: string;
+                            opening: string;
+                        };
+                        assistant: {
+                            available: boolean;
+                        };
+                        workstream: {
+                            /** @enum {string} */
+                            key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                            /** @enum {string} */
+                            state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
+                            revision: number;
+                            briefRevision: number;
+                            blocker: string | null;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            openProposals: number;
+                            generation: {
+                                ready: boolean;
+                                missing: string[];
+                                unresolved: string[];
+                                undecided: string[];
+                            };
+                            fields: {
+                                [key: string]: {
+                                    /** @enum {string} */
+                                    state: "known" | "unknown" | "conflicted";
+                                    value?: unknown;
+                                    /** @enum {string} */
+                                    basis?: "source" | "inferred" | "recommended" | "user_confirmed";
+                                    evidence?: {
+                                        inputId: string;
+                                        start?: number;
+                                        end?: number;
+                                    }[];
+                                    note?: string;
+                                    alternatives?: {
+                                        value: unknown;
+                                        evidence?: {
+                                            inputId: string;
+                                            start?: number;
+                                            end?: number;
+                                        }[];
+                                    }[];
+                                };
+                            };
+                            decidedPaths: string[];
+                            definitions: {
+                                path: string;
+                                label: string;
+                                /** @enum {string} */
+                                type: "text" | "long_text" | "text_list" | "choice" | "color" | "count" | "date";
+                                required: boolean;
+                                options: string[];
+                            }[];
+                        };
+                        turns: {
+                            id: string;
+                            sequence: number;
+                            /** @enum {string} */
+                            author: "person" | "assistant";
+                            /** @enum {string} */
+                            state: "pending" | "submitted" | "completed" | "failed" | "uncertain";
+                            body: string | null;
+                            replyTo: string | null;
+                            failure: string | null;
+                            proposal: {
+                                id: string;
+                                baseBriefRevision: number;
+                                /** @enum {string} */
+                                origin: "person" | "assistant";
+                                changes: {
+                                    set: {
+                                        [key: string]: {
+                                            /** @enum {string} */
+                                            state: "known" | "unknown" | "conflicted";
+                                            value?: unknown;
+                                            /** @enum {string} */
+                                            basis?: "source" | "inferred" | "recommended" | "user_confirmed";
+                                            evidence?: {
+                                                inputId: string;
+                                                start?: number;
+                                                end?: number;
+                                            }[];
+                                            note?: string;
+                                            alternatives?: {
+                                                value: unknown;
+                                                evidence?: {
+                                                    inputId: string;
+                                                    start?: number;
+                                                    end?: number;
+                                                }[];
+                                            }[];
+                                        };
+                                    };
+                                    clear: string[];
+                                };
+                                findings: {
+                                    /** @enum {string} */
+                                    kind: "contradiction" | "missing_information" | "uncertain_inference" | "recommendation" | "question";
+                                    message: string;
+                                    path?: string;
+                                    options?: string[];
+                                    evidence?: {
+                                        inputId: string;
+                                        start?: number;
+                                        end?: number;
+                                    }[];
+                                }[];
+                                generator: {
+                                    provider: string;
+                                    model: string;
+                                    task: string;
+                                    inputDigest: string;
+                                } | null;
+                                /** @enum {string} */
+                                state: "submitted" | "applied" | "rejected";
+                                createdBy: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                decidedBy: string | null;
+                                /** Format: date-time */
+                                decidedAt: string | null;
+                                decisionNote: string | null;
+                                appliedBriefRevision: number | null;
+                            } | null;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            settledAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     getLaunchWorkspace: {
         parameters: {
             query?: never;
@@ -84816,7 +85741,7 @@ export interface operations {
                         opened: boolean;
                         workstreams: {
                             /** @enum {string} */
-                            key: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                            key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                             /** @enum {string} */
                             state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
                             revision: number;
@@ -84989,7 +85914,7 @@ export interface operations {
                         opened: boolean;
                         workstreams: {
                             /** @enum {string} */
-                            key: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                            key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                             /** @enum {string} */
                             state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
                             revision: number;
@@ -85313,7 +86238,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    workstream?: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                    workstream?: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                     /** @enum {string} */
                     kind: "text" | "url" | "document";
                     label: string;
@@ -85797,7 +86722,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -85811,7 +86736,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                        key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                         /** @enum {string} */
                         state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
                         revision: number;
@@ -85984,7 +86909,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -86007,7 +86932,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                        key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                         /** @enum {string} */
                         state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
                         revision: number;
@@ -86183,7 +87108,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -86382,7 +87307,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -86429,7 +87354,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                        key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                         /** @enum {string} */
                         state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
                         revision: number;
@@ -86602,7 +87527,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                 revision: number;
             };
             cookie?: never;
@@ -86802,7 +87727,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -86978,7 +87903,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -87000,7 +87925,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                        key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                         /** @enum {string} */
                         state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
                         revision: number;
@@ -87173,7 +88098,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                 decisionId: string;
             };
             cookie?: never;
@@ -87195,7 +88120,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        key: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                        key: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                         /** @enum {string} */
                         state: "not_started" | "in_progress" | "blocked" | "ready_for_review" | "approved";
                         revision: number;
@@ -87371,7 +88296,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -87571,7 +88496,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -87801,7 +88726,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
                 proposalId: string;
             };
             cookie?: never;
@@ -88011,7 +88936,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };
@@ -88161,7 +89086,7 @@ export interface operations {
                 operationId: string;
                 siteId: string;
                 launchId: string;
-                workstream: "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
+                workstream: "site_identity" | "delivery" | "network_affiliation" | "website_brand" | "programs_curriculum" | "faculty_staffing" | "outreach_recruitment" | "enrollment_registration" | "operational_readiness" | "opening_readiness_review" | "site_operations_transition";
             };
             cookie?: never;
         };

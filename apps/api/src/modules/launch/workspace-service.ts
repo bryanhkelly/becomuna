@@ -138,7 +138,7 @@ function revisionView(row: repository.BriefRevisionRow) {
   };
 }
 
-function proposalView(row: repository.ProposalRow) {
+export function proposalView(row: repository.ProposalRow) {
   return {
     id: row.id,
     baseBriefRevision: row.base_brief_revision,
@@ -167,14 +167,14 @@ function outputView(row: repository.OutputRow) {
   };
 }
 
-async function readStream(sql: Sql, scope: StreamTarget) {
+export async function readStream(sql: Sql, scope: StreamTarget) {
   const { rows } = await repository.readWorkspace(sql, scope);
   return requireVisibleResult(
     rows.filter((row) => row.key === scope.workstream),
   );
 }
 
-async function streamDetail(sql: Sql, scope: StreamTarget) {
+export async function streamDetail(sql: Sql, scope: StreamTarget) {
   const row = await readStream(sql, scope);
   return {
     ...streamView(row),
@@ -241,7 +241,8 @@ async function readProposal(sql: Sql, scope: StreamTarget, id: string) {
   );
 }
 
-export function createLaunchWorkspaceService(database: Database) {
+/** The protected read and write transactions every launch command shares. */
+export function launchTransactions(database: Database) {
   function read<T, S extends LaunchTarget>(
     credential: string,
     scope: S,
@@ -265,6 +266,7 @@ export function createLaunchWorkspaceService(database: Database) {
       sql: Sql,
       command: WorkspaceCommand,
       identify: (kind: string, ...parts: string[]) => string,
+      principal: Principal,
     ) => Promise<T>,
   ) {
     return withAttributedPrincipal(
@@ -290,10 +292,17 @@ export function createLaunchWorkspaceService(database: Database) {
               scope.organizationId,
               ...parts,
             ]),
+          principal,
         );
       },
     );
   }
+
+  return { read, write };
+}
+
+export function createLaunchWorkspaceService(database: Database) {
+  const { read, write } = launchTransactions(database);
 
   function list<Row extends { id: string }, View>(
     credential: string,

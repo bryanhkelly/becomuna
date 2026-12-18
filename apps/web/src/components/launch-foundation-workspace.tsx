@@ -18,6 +18,9 @@ export type LaunchStreamKey =
   paths[`${typeof launch}/workstreams/{workstream}`]['get']['parameters']['path']['workstream'];
 
 const labels: Record<LaunchStreamKey, string> = {
+  site_identity: 'Your Site',
+  delivery: 'Delivery',
+  network_affiliation: 'Network',
   website_brand: 'Website & Brand',
   programs_curriculum: 'Programs & Curriculum',
   faculty_staffing: 'Faculty & Staffing',

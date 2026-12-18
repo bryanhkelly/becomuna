@@ -17,7 +17,7 @@ const problemsFor = (path: string, field: BriefField) =>
   briefChangeProblems('website_brand', { set: { [path]: field }, clear: [] });
 
 void test('every workstream has a bounded contract the database accepts', () => {
-  assert.equal(workstreamKeys.length, 8);
+  assert.equal(workstreamKeys.length, 11);
   for (const key of workstreamKeys) {
     const entries = Object.entries(briefFields[key]);
     assert.ok(entries.some(([, definition]) => definition.required));

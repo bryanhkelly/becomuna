@@ -16,6 +16,7 @@ import type {
   SiteMediaInput,
   SiteMediaSigner,
 } from './contracts.js';
+import type { LaunchConversationAssistant } from './conversation-service.js';
 import { createLaunchService } from './service.js';
 import { registerLaunchWorkspaceRoutes } from './workspace-routes.js';
 
@@ -88,11 +89,12 @@ export function registerLaunchRoutes(
   database: Database,
   signMedia?: SiteMediaSigner,
   publicAppOrigin?: string,
+  assistant?: LaunchConversationAssistant | null,
 ) {
   const service = createLaunchService(database, signMedia, publicAppOrigin);
   registerReleasedProfessionalProfileRoutes(app, service);
   registerManagedGoLinkRoutes(app, service);
-  registerLaunchWorkspaceRoutes(app, database);
+  registerLaunchWorkspaceRoutes(app, database, assistant);
   app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
     base,
     {

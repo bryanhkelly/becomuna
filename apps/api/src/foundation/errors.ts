@@ -66,6 +66,21 @@ export function translateDatabaseError(error: unknown): ApiError {
   const code = pgError?.code ?? '';
   const message = pgError?.message ?? '';
 
+  if (message.includes('launch assistant daily limit reached')) {
+    return new ApiError(
+      429,
+      'assistant_limit_reached',
+      'The launch assistant has reached its daily limit for this organization. Try again tomorrow, or continue in the form.',
+    );
+  }
+  if (message.includes('launch assistant is already replying')) {
+    return new ApiError(
+      409,
+      'assistant_replying',
+      'The launch assistant is still replying in this section.',
+    );
+  }
+
   if (code === '42501' || message.includes('invalid command session')) {
     if (message.includes('invalid command session')) {
       return new ApiError(
