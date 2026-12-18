@@ -34,7 +34,7 @@ export function notificationDestination(
       }
       if (subject.family) return '/family';
       return subject.classId
-        ? `/learning/classes/${encodeURIComponent(subject.classId)}`
+        ? `/learning/classes/${encodeURIComponent(subject.classId)}?view=schedule`
         : '/learning';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
@@ -63,7 +63,7 @@ export function notificationDestination(
     case 'grade':
       return subject.family
         ? `/family/classes/${encodeURIComponent(subject.classId)}/grades`
-        : '/learning/grades';
+        : `/learning/classes/${encodeURIComponent(subject.classId)}?view=grades`;
   }
 }
 

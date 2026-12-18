@@ -14,6 +14,8 @@ import { Link } from 'react-router-dom';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
+import { CollectionState } from '../components/collection-state.js';
+import { submissionNeedsReview } from '../lib/work-queues.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
@@ -53,6 +55,59 @@ function SupervisionAssignmentItem({
       />
       {!releasedAt ? <SupervisionLearnerPresence blockId={blockId} /> : null}
     </li>
+  );
+}
+
+function ClassReviewQueue({ classId }: { classId: string }) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const submissions = useOptionalSdkQuery(
+    true,
+    `${scopeKey}:staff-class:${classId}:submissions`,
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/submissions', {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 4, signal },
+      ),
+  );
+  const outstanding = (submissions.data?.items ?? []).filter((item) =>
+    submissionNeedsReview(item),
+  );
+  return (
+    <CollectionState
+      query={submissions}
+      itemCount={outstanding.length}
+      loadingLabel="Checking submissions."
+      emptyLabel="No submissions awaiting review or release"
+      incompleteLabel="More submissions may exist; this is not a complete queue."
+    >
+      <ul className="workspace-list">
+        {outstanding.map((item) => (
+          <li key={item.id}>
+            <Link
+              to={`/teaching/classes/${classId}?view=assignments&submission=${encodeURIComponent(item.id)}`}
+            >
+              {submissionNeedsReview(item) === 'release'
+                ? 'Release grade'
+                : 'Review submission'}
+              : {item.assignmentTitle}
+            </Link>
+            <small>
+              {item.givenName} {item.familyName}
+            </small>
+          </li>
+        ))}
+      </ul>
+    </CollectionState>
   );
 }
 
@@ -271,6 +326,35 @@ export function TeachingDashboardPage({
             </QueryState>
           </Panel>
         )}
+        {(view === 'home' || view === 'grades') &&
+        session?.workspace.roles.some((role) =>
+          /teacher|instructor|educator/i.test(role),
+        ) ? (
+          <Panel
+            title="Grading queue"
+            description="Submitted work and grades ready to release in your authorized Classes."
+          >
+            <CollectionState
+              query={teaching}
+              itemCount={teaching.data?.items.length ?? 0}
+              loadingLabel="Loading teaching Classes."
+              emptyLabel="No teaching Classes"
+              incompleteLabel="Additional teaching Classes may exist."
+            >
+              {teaching.data?.items.slice(0, 10).map((item) => (
+                <Panel key={item.id} title={item.title}>
+                  <ClassReviewQueue classId={item.id} />
+                </Panel>
+              ))}
+              {(teaching.data?.items.length ?? 0) > 10 ? (
+                <Notice tone="attention">
+                  Showing the first 10 Classes. Open other Class assignment
+                  workspaces below.
+                </Notice>
+              ) : null}
+            </CollectionState>
+          </Panel>
+        ) : null}
         {view !== 'sessions' && (
           <Panel
             title={view === 'grades' ? 'Class gradebooks' : 'Teaching Classes'}

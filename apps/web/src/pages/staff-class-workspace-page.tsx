@@ -4,6 +4,9 @@ import { iterateCollection } from '@becomuna/sdk';
 import { CollectionState } from '../components/collection-state.js';
 import {
   Button,
+  Field,
+  Input,
+  Select,
   ContentTabs,
   PageFrame,
   PageHeader,
@@ -27,6 +30,7 @@ import {
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
+import { matchesGradebookFilter } from '../lib/work-queues.js';
 import { useState } from 'react';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
@@ -42,11 +46,15 @@ export function StaffClassWorkspacePage() {
   const { client, session, headers, scopeKey } = useScopedSdk();
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') || 'overview';
+  const requestedSubmission = searchParams.get('submission');
+  const [gradeSearch, setGradeSearch] = useState('');
+  const [gradeRelease, setGradeRelease] = useState('all');
   const [draftSelection, setDraftSelection] = useState<string | null>(null);
   function setTab(view: string) {
     confirmLeave(() =>
       setSearchParams((current) => {
         const next = new URLSearchParams(current);
+        if (view !== 'assignments') next.delete('submission');
         if (view === 'overview') next.delete('view');
         else next.set('view', view);
         return next;
@@ -214,6 +222,14 @@ export function StaffClassWorkspacePage() {
       ),
   );
 
+  const visibleSubmissions =
+    submissions.data?.items.filter(
+      (item) => !requestedSubmission || item.id === requestedSubmission,
+    ) ?? [];
+  const visibleGrades =
+    gradebook.data?.items.filter((item) =>
+      matchesGradebookFilter(item, gradeSearch, gradeRelease),
+    ) ?? [];
   const selectedDraft = assignments.data?.items.find(
     (item) => item.assignmentId === draftSelection && item.state === 'draft',
   );
@@ -451,18 +467,38 @@ export function StaffClassWorkspacePage() {
                   reload={() => assignments.refetch()}
                 />
                 <Panel title="Submission review">
+                  {requestedSubmission ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        confirmLeave(() =>
+                          setSearchParams((current) => {
+                            const next = new URLSearchParams(current);
+                            next.delete('submission');
+                            return next;
+                          }),
+                        )
+                      }
+                    >
+                      Show all submissions
+                    </Button>
+                  ) : null}
                   <CollectionState
                     query={{
                       ...submissions,
                       loading: submissions.loading && !submissions.data,
                     }}
-                    itemCount={submissions.data?.items.length ?? 0}
+                    itemCount={visibleSubmissions.length}
                     loadingLabel="Loading authorized submissions."
-                    emptyLabel="No submissions"
+                    emptyLabel={
+                      requestedSubmission
+                        ? 'Requested submission not found in authorized results'
+                        : 'No submissions'
+                    }
                     incompleteLabel="More submissions may exist beyond this bounded read."
                   >
                     <ul className="workspace-list">
-                      {submissions.data?.items.map((item) => (
+                      {visibleSubmissions.map((item) => (
                         <SubmissionReviewItem
                           key={`${item.id}:${item.revisionId}:${item.expectedHead}:${item.releasedAt ?? ''}`}
                           classId={classId}
@@ -502,15 +538,37 @@ export function StaffClassWorkspacePage() {
                 title="Authorized gradebook"
                 description="Draft, released, corrected, zero, and missing outcomes must remain distinct. This read view does not grant a facilitator scoring authority."
               >
+                <div className="inline-actions">
+                  <Field label="Search learner or assignment">
+                    <Input
+                      value={gradeSearch}
+                      onChange={(event) => setGradeSearch(event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Release status">
+                    <Select
+                      value={gradeRelease}
+                      onChange={(event) => setGradeRelease(event.target.value)}
+                    >
+                      <option value="all">All statuses</option>
+                      <option value="released">Released</option>
+                      <option value="unreleased">Not released</option>
+                    </Select>
+                  </Field>
+                </div>
                 <CollectionState
                   query={gradebook}
-                  itemCount={gradebook.data?.items.length ?? 0}
+                  itemCount={visibleGrades.length}
                   loadingLabel="Loading Class gradebook."
-                  emptyLabel="No gradebook revisions"
+                  emptyLabel={
+                    gradeSearch.trim() || gradeRelease !== 'all'
+                      ? 'No matching gradebook revisions'
+                      : 'No gradebook revisions'
+                  }
                   incompleteLabel="More gradebook revisions may exist beyond this bounded read."
                 >
                   <ul className="workspace-list">
-                    {gradebook.data?.items.map((item) => (
+                    {visibleGrades.map((item) => (
                       <li key={item.id}>
                         <strong>
                           {item.title} · {item.givenName} {item.familyName}
