@@ -1423,7 +1423,7 @@
       "version": "0143-account-security-devices",
       "sql": "0143-account-security-devices.sql",
       "modelSha256": "c19ab4b7ca20877e77bfe6ac5662a4f5295ba5890f43c4cd270fe07b69797add",
-      "schemaSha256": "6267a3958e1551b977eee62ec5d0c0172a76a7c30f50f6e07fed4adea0affabc",
+      "schemaSha256": "451c778d8ed9cd9a9b399c1d9b9c28f32f45ca758ef43a4f2f5d82068caf90a7",
       "artifact": "../forward/0143-account-security-devices.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0143-account-security-devices and recorded its artifact checksum",

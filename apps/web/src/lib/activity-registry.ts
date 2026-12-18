@@ -75,6 +75,7 @@ export const personalActivityActions = {
   'organizations.by-organization-id.relationships': {},
   'organizations.by-organization-id.classification': {},
   'organizations.by-organization-id.settings': {},
+  'organizations.by-organization-id.go-links': {},
 } as const satisfies Record<string, Record<string, string>>;
 
 export type PersonalActivityPage = keyof typeof personalActivityActions;
@@ -139,6 +140,7 @@ export const personalActivityPageLabels: Record<PersonalActivityPage, string> =
     'organizations.by-organization-id.relationships': 'Opened relationships',
     'organizations.by-organization-id.classification': 'Opened classification',
     'organizations.by-organization-id.settings': 'Opened organization settings',
+    'organizations.by-organization-id.go-links': 'Opened Go Links',
   };
 
 /** True when the action is registered on that page. */

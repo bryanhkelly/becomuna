@@ -17,7 +17,7 @@ Status: **implemented and verified on disposable databases as migration `0143-ac
   - **Organization security history.**
     - `sign_out_organization_person` also writes one `organization.person.signed_out` summary row with the count.
     - `list_organization_security_events` needs `manage_organization` and returns, newest first with an event-id cursor: idle limit changes, administrator sign-outs, and the new-device, reported and forgotten-device events of people the caller manages there (the rule administrator sign-out uses). It returns only names, times and counts.
-  - **Workspace page activity.** 46 workspace page identifiers join `product_activity_identifiers` as page views. Restricted surfaces (grades, attendance, support, billing, person records) and public pages stay unregistered. Collection is still only in the person's own self context, with 90-day retention and self-only readback.
+  - **Workspace page activity.** 47 workspace page identifiers join `product_activity_identifiers` as page views. Restricted surfaces (grades, attendance, support, billing, person records) and public pages stay unregistered. Collection is still only in the person's own self context, with 90-day retention and self-only readback.
 - **API** (OpenAPI and SDK regenerated):
   - `GET /api/v1/auth/devices`, `PATCH` and `DELETE /api/v1/auth/devices/:deviceId`
   - `POST /api/v1/auth/sessions/:sessionId/report-unrecognized`

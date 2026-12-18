@@ -554,4 +554,5 @@ INSERT INTO public.product_activity_identifiers(kind, page_id, identifier) VALUE
   ('page', 'organizations.by-organization-id.people', 'organizations.by-organization-id.people'),
   ('page', 'organizations.by-organization-id.relationships', 'organizations.by-organization-id.relationships'),
   ('page', 'organizations.by-organization-id.classification', 'organizations.by-organization-id.classification'),
-  ('page', 'organizations.by-organization-id.settings', 'organizations.by-organization-id.settings');
+  ('page', 'organizations.by-organization-id.settings', 'organizations.by-organization-id.settings'),
+  ('page', 'organizations.by-organization-id.go-links', 'organizations.by-organization-id.go-links');
