@@ -78,7 +78,7 @@ function isOneOf<T extends string>(
 
 /** Regional format, time zone, date order and clock for dates and times. */
 export function LanguageRegionPanel() {
-  const { preferences, error, update } = useAccountPreferences();
+  const { preferences, error, update, announcement } = useAccountPreferences();
   const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zones = useMemo(timeZones, []);
   const [locale, setLocale] = useState('en-US');
@@ -88,7 +88,14 @@ export function LanguageRegionPanel() {
   const [hourCycle, setHourCycle] =
     useState<AccountPreferences['hourCycle']>('locale');
   const [pending, setPending] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback>();
+  // A new format remounts the page; the provider carries the saved message across.
+  const [feedback, setFeedback] = useState<Feedback | undefined>(() => {
+    const text = announcement.peek();
+    return text ? { tone: 'success', text } : undefined;
+  });
+  useEffect(() => {
+    if (announcement.peek()) announcement.set(undefined);
+  }, [announcement]);
 
   useEffect(() => {
     if (!preferences) return;
@@ -101,6 +108,7 @@ export function LanguageRegionPanel() {
   async function save() {
     setPending(true);
     setFeedback(undefined);
+    announcement.set('Language and region saved.');
     try {
       await update({
         locale,
@@ -110,6 +118,7 @@ export function LanguageRegionPanel() {
       });
       setFeedback({ tone: 'success', text: 'Language and region saved.' });
     } catch (cause) {
+      announcement.set(undefined);
       setFeedback({
         tone: 'danger',
         text: requestErrorMessage(cause, 'Your choices were not saved.'),

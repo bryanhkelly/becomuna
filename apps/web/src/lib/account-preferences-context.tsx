@@ -5,6 +5,7 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useRef,
   type ReactNode,
 } from 'react';
 import { unwrap } from './api.js';
@@ -27,6 +28,15 @@ interface PreferencesValue {
   error: unknown;
   /** Saves a partial change and applies the result everywhere. */
   update: (change: AccountPreferencesChange) => Promise<AccountPreferences>;
+  /**
+   * Keeps a message across the remount a new display format causes. Set it
+   * before a save that may remount; `peek` returns it only once the display
+   * format has changed since it was set.
+   */
+  announcement: {
+    set: (text: string | undefined) => void;
+    peek: () => string | undefined;
+  };
 }
 
 const PreferencesContext = createContext<PreferencesValue | null>(null);
@@ -132,8 +142,29 @@ export function AccountPreferencesProvider({
       save(next);
   }, [synced?.theme, synced?.density]);
 
+  // The message is released only after the display format, and so the page, changed.
+  const shownKey = useRef(displayKey);
+  shownKey.current = displayKey;
+  const announced = useRef<{ text: string; key: string } | undefined>(
+    undefined,
+  );
+  const announcement = useMemo(
+    () => ({
+      set: (text: string | undefined) => {
+        announced.current =
+          text === undefined ? undefined : { text, key: shownKey.current };
+      },
+      peek: () =>
+        announced.current && announced.current.key !== shownKey.current
+          ? announced.current.text
+          : undefined,
+    }),
+    [],
+  );
+
   const value = useMemo<PreferencesValue>(
     () => ({
+      announcement,
       preferences,
       loading: query.loading,
       error: query.error,
@@ -145,7 +176,7 @@ export function AccountPreferencesProvider({
         return saved;
       },
     }),
-    [client, key, preferences, query],
+    [announcement, client, key, preferences, query],
   );
 
   return (
