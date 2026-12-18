@@ -118,7 +118,7 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0131-curriculum-purchase-readback` (WS-CURRICULUM-MARKETPLACE, product-owner directed, December 18). Function-only: registers the staged read-only `read_curriculum_purchases` command so the curriculum purchase list and detail routes can be activated. Its wrapper guards the `0130-classroom-roster-departures` ledger row. It is **not applied to primary**.
 
-**Next manifest id:** `0131`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
+**Next manifest id:** `0132`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

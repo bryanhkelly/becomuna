@@ -1,15 +1,10 @@
 # Curriculum purchase recovery activation and supplier settlement handoff
 
-This is the bounded continuation of [WS-CURRICULUM-MARKETPLACE](../../../../docs/development/work/CURRICULUM-MARKETPLACE.md) and [issue #134](https://github.com/bryanhkelly/becomuna/issues/134). The temporary verification ref targets main; neither this document nor the rehearsal allocates a canonical migration.
+This is the bounded continuation of [WS-CURRICULUM-MARKETPLACE](../../../../docs/development/work/CURRICULUM-MARKETPLACE.md) and [issue #134](https://github.com/bryanhkelly/becomuna/issues/134). The temporary verification ref targets main; the purchase readback is registered as 0131; supplier settlement is not allocated.
 
 ## Purchase recovery promotion
 
-The read-only command has no logical-model delta. The existing Commerce service/repository and candidate list/detail routes use an organization-wide financial principal and the existing paging contract (1–99 records, plus one lookahead). Do not expose the candidate until the coordinator allocates a migration.
-
-1. Run `python packages/database/schema/closure/stage_curriculum_purchase_readback.py /tmp/becomuna-readback-rehearsal --verify` against explicitly approved isolated loopback PostgreSQL with `BECOMUNA_DISPOSABLE=1` and `BECOMUNA_ADMIN_URL`. The staging script writes only to its new destination and exercises the compiled, fresh and upgraded catalogs with the installed function. Do not promote its temporary number.
-2. After WS-00 allocation, use the exact approved current predecessor and model checksum, copy the accepted function into the allocated forward artifact, generate the wrapper/manifest with the frozen predecessor and duplicate-execution guards, and compile the schema using the canonical compiler.
-3. Replace the candidate-only database and HTTP test installations with installed-migration acceptance. Retain the restricted lifecycle, exact grant, paid-state guard, actual authenticated buyer/distributor readback and pagination assertions. Register the two routes through the existing Commerce composition, remove candidate-only wiring, generate OpenAPI and SDK with the repository scripts, then use the generated SDK in the HTTP journey.
-4. Run both canonical CI jobs on the same integrated revision, obtain independent acceptance and coordinated merge. Primary application and deployed Brentwood/Becomuna consumer acceptance are separate.
+Done: migration `0131-curriculum-purchase-readback` installs the read-only command; the list and detail routes are registered through the existing Commerce composition and are in the generated OpenAPI and SDK. The staging script, candidate file and rehearsal overlay are removed; the curriculum scenario and the WS06 HTTP journey run against the installed function. Primary application is separate.
 
 ## Supplier settlement and post-settlement recovery: proposed next scope
 

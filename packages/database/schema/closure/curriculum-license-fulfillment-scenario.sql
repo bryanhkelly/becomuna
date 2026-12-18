@@ -9,15 +9,6 @@
 -- All scenario data and any temporary grants roll back.
 -- All API command and projection calls use becomuna_app; owner setup/readback only.
 BEGIN;
-\if :{?curriculum_purchase_readback_rehearsal}
-DO $readback_guard$ BEGIN
- IF current_database() NOT LIKE 'becomuna_test_%' THEN
-  RAISE EXCEPTION 'curriculum readback rehearsal requires disposable database';
- END IF;
-END $readback_guard$;
-\ir curriculum-purchase-readback-candidate.sql
-SET LOCAL becomuna.curriculum_purchase_readback_rehearsal = 'on';
-\endif
 DO $scenario$
 DECLARE
   supplier uuid:=gen_random_uuid(); distributor uuid:=gen_random_uuid(); buyer uuid:=gen_random_uuid(); paid_buyer uuid:=gen_random_uuid();
@@ -65,7 +56,8 @@ DECLARE
   paid_event uuid:=gen_random_uuid(); paid_completion uuid:=gen_random_uuid();
   paid_event_at timestamptz;
   activation_rehearsal boolean:=coalesce(current_setting('becomuna.curriculum_activation_rehearsal',true),'')='on';
-  readback_rehearsal boolean:=coalesce(current_setting('becomuna.curriculum_purchase_readback_rehearsal',true),'')='on';
+  -- 0131 installs the purchase readback; assert it wherever it is registered.
+  readback_rehearsal boolean:=to_regprocedure('becomuna_auth.read_curriculum_purchases(uuid,text,uuid,uuid,integer,uuid)') IS NOT NULL;
 BEGIN
   IF current_database() NOT LIKE 'becomuna_test_%' THEN
     RAISE EXCEPTION 'curriculum fulfillment scenario requires disposable database';
