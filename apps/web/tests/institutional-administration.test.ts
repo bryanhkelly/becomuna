@@ -81,8 +81,7 @@ void test('institutional administration uses the canonical supported operations'
 
 void test('personal choices are not institutional policy', () => {
   assert.match(accountSettings, /do not change institutional policy/);
-  assert.match(accountSettings, /AccountSettingsDirectory/);
-  assert.match(accountSettings, /AccountPageNavigation/);
+  assert.match(accountSettings, /AccountSettingsPage as AccountSettingsLayout/);
   assert.match(accountSettings, /AccountIdentityCard/);
   assert.match(accountSettings, /AccountAppearancePreview/);
   assert.match(settings, /InstitutionalSettingsPage/);

@@ -2,9 +2,12 @@ import {
   ActionDialog,
   Button,
   Field,
+  Inline,
   Input,
   PageFrame,
+  ProductAccountMenu,
   ProductContextSwitcher,
+  ProductIcon,
   ProductShell,
   Notice,
   SegmentedControl,
@@ -391,7 +394,7 @@ function ContextControls() {
   }
 
   return (
-    <div className="context-controls">
+    <Inline wrap gap="standard">
       <ProductContextSwitcher
         label="Workspace"
         kind="workspace"
@@ -468,9 +471,15 @@ function ContextControls() {
           if (!confirming) setConfirmation(undefined);
         }}
       />
-    </div>
+    </Inline>
   );
 }
+
+const accountDestinations: Record<string, string> = {
+  profile: '/me/professional-profile',
+  settings: '/me/settings',
+  'role-invitation': '/me/role-invitation',
+};
 
 function AuthenticatedShell({ children }: { children: ReactNode }) {
   const { session, signOut, scopeKey } = useSession();
@@ -505,50 +514,48 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         </>
       }
       account={
-        <div className="account-summary">
-          <strong>{`${session.actor.givenName} ${session.actor.familyName}`}</strong>
-          <span>
-            {session.workspace.roles.join(', ') || 'No workspace role'}
-          </span>
-          {canViewPersonalActivity ? (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => void navigate('/me/professional-profile')}
-              >
-                My profile
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => void navigate('/me/settings')}
-              >
-                Settings
-              </Button>
-            </>
-          ) : null}
-          {canViewPersonalActivity ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => void navigate('/me/role-invitation')}
-            >
-              Accept role invitation
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => confirmLeave(() => void signOut())}
-          >
-            Sign out
-          </Button>
-        </div>
+        <ProductAccountMenu
+          name={`${session.actor.givenName} ${session.actor.familyName}`}
+          {...(session.workspace.roles.length
+            ? { detail: session.workspace.roles.join(', ') }
+            : {})}
+          label="Account menu"
+          items={[
+            ...(canViewPersonalActivity
+              ? [
+                  {
+                    id: 'profile',
+                    label: 'My profile',
+                    icon: <ProductIcon name="user" />,
+                  },
+                  {
+                    id: 'settings',
+                    label: 'Settings',
+                    icon: <ProductIcon name="settings" />,
+                  },
+                  {
+                    id: 'role-invitation',
+                    label: 'Accept role invitation',
+                    icon: <ProductIcon name="organization" />,
+                  },
+                ]
+              : []),
+            {
+              id: 'sign-out',
+              label: 'Sign out',
+              icon: <ProductIcon name="signOut" />,
+              separatorBefore: canViewPersonalActivity,
+            },
+          ]}
+          onSelect={(id) => {
+            if (id === 'sign-out') {
+              confirmLeave(() => void signOut());
+              return;
+            }
+            const destination = accountDestinations[id];
+            if (destination) void navigate(destination);
+          }}
+        />
       }
     >
       {children}
