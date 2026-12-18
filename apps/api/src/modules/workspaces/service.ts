@@ -53,6 +53,23 @@ export function validatePersonalCalendarRange(start: string, end: string) {
   }
 }
 
+export function validateWorkspaceCalendarRange(start: string, end: string) {
+  const from = Date.parse(start);
+  const until = Date.parse(end);
+  if (
+    !Number.isFinite(from) ||
+    !Number.isFinite(until) ||
+    until <= from ||
+    until - from > 186 * 24 * 60 * 60 * 1000
+  ) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Choose a calendar range of up to 186 days.',
+    );
+  }
+}
+
 export function validatePersonalCalendarEvent(start: string, end: string) {
   const from = Date.parse(start);
   const until = Date.parse(end);
@@ -320,6 +337,130 @@ export function createWorkspaceService(database: Database) {
             eventId,
           });
           return mapPersonalCalendarEvent(one(rows.rows));
+        },
+      );
+    },
+    createPersonalCalendarSeries(
+      credential: string,
+      seriesId: string,
+      body: {
+        operationId: string;
+        title: string;
+        startsAt: string;
+        endsAt: string;
+        timezone: string;
+        inviteePersonIds: string[];
+        frequency: 'daily' | 'weekly' | 'monthly';
+        interval: number;
+        count: number;
+      },
+    ) {
+      validatePersonalCalendarEvent(body.startsAt, body.endsAt);
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          requireOperationWorkspace(principal, body.operationId);
+          const rows = await repository.createPersonalCalendarSeries(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            seriesId,
+            ...body,
+          });
+          return {
+            seriesId,
+            occurrences: rows.rows.map((row) => ({
+              sequence: row.sequence,
+              eventId: row.event_id,
+              startsAt: row.starts_at.toISOString(),
+              endsAt: row.ends_at.toISOString(),
+            })),
+          };
+        },
+      );
+    },
+    personalCalendarEventSeries(credential: string, eventId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.personalCalendarEventSeries(
+            sql,
+            eventId,
+          );
+          const row = one(rows.rows);
+          return {
+            seriesId: row.series_id,
+            frequency: row.frequency,
+            interval: row.interval_count,
+            count: row.occurrence_count,
+            sequence: row.sequence,
+            scheduledFollowing: row.scheduled_following,
+          };
+        },
+      );
+    },
+    cancelPersonalCalendarSeriesFrom(credential: string, eventId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.cancelPersonalCalendarSeriesFrom(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+          });
+          return { cancelled: one(rows.rows).cancelled };
+        },
+      );
+    },
+    workspaceCalendar(
+      credential: string,
+      query: {
+        operationId: string;
+        startsAt: string;
+        endsAt: string;
+        limit?: number;
+        cursor?: string;
+      },
+    ) {
+      validateWorkspaceCalendarRange(query.startsAt, query.endsAt);
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withWorkspacePrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperationWorkspace(principal, query.operationId);
+          const rows = await repository.workspaceCalendar(sql, {
+            operationId: query.operationId,
+            startsAt: query.startsAt,
+            endsAt: query.endsAt,
+            limit: fetchLimit,
+            after,
+          });
+          const page = pageOf(rows.rows, limit, (row) => row.row_key);
+          return {
+            items: page.items.map((row) => ({
+              id: row.row_key,
+              recordId: row.record_id,
+              eventId: row.event_id,
+              source: row.source_kind,
+              classId: row.class_id,
+              deliveryMode: row.delivery_mode,
+              title: row.title,
+              state: row.record_state,
+              startsAt: row.starts_at.toISOString(),
+              endsAt: row.ends_at.toISOString(),
+            })),
+            nextCursor: page.nextCursor,
+          };
         },
       );
     },

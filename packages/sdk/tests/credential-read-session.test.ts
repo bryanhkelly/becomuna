@@ -23,7 +23,13 @@ const loaders: Record<
   (options: BecomunaClientOptions) => Promise<unknown>
 > = {
   learning: (options) => loadMyLearning(options, workspace),
-  calendar: (options) => loadPersonalCalendar(options, workspace, ['learning']),
+  calendar: (options) =>
+    loadPersonalCalendar(
+      options,
+      { organizationId, operationId: classId },
+      ['learning'],
+      { startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z' },
+    ),
   classwork: (options) => loadLearnerClasswork(options, input),
   review: (options) => loadTeacherReviewQueue(options, input),
   family: (options) => loadGuardianWorkspace(options, organizationId),

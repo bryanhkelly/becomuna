@@ -29,6 +29,7 @@ import {
   localDateTimeInstant,
 } from '../lib/personal-calendar.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
+import { seriesLabel } from '../lib/calendar-series.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
@@ -66,6 +67,20 @@ export function PersonalCalendarEventPage() {
       );
     },
   );
+  const series = useSdkQuery(
+    `${scopeKey}:personal-calendar-event-series:${eventId ?? 'invalid'}`,
+    async (signal) => {
+      if (!isPersonalContext(session) || !eventId) return null;
+      const result = await client.GET(
+        '/api/v1/me/calendar/events/{eventId}/series',
+        { signal, params: { path: { eventId } } },
+      );
+      if (result.response.status === 404) return null;
+      return unwrap(result);
+    },
+  );
+  const seriesCancellation = useSdkMutation<{ cancelled: number }>();
+  const [confirmSeriesCancel, setConfirmSeriesCancel] = useState(false);
   const reply = useSdkMutation<typeof appointment.data>();
   const cancellation = useSdkMutation<typeof appointment.data>();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -155,6 +170,14 @@ export function PersonalCalendarEventPage() {
                     ),
                   },
                   { label: 'Time zone', value: event.timezone },
+                  ...(series.data
+                    ? [
+                        {
+                          label: 'Repeats',
+                          value: seriesLabel(series.data),
+                        },
+                      ]
+                    : []),
                   {
                     label: 'Your response',
                     value: self ? responseLabel(self.responseState) : 'Hidden',
@@ -280,6 +303,16 @@ export function PersonalCalendarEventPage() {
                     >
                       Cancel appointment
                     </Button>
+                    {series.data && series.data.scheduledFollowing > 1 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={seriesCancellation.pending}
+                        onClick={() => setConfirmSeriesCancel(true)}
+                      >
+                        Cancel this and following
+                      </Button>
+                    ) : null}
                   </div>
                 </Panel>
               ) : null}
@@ -311,6 +344,38 @@ export function PersonalCalendarEventPage() {
               >
                 {cancellation.error instanceof Error ? (
                   <Notice tone="danger">{cancellation.error.message}</Notice>
+                ) : null}
+              </ActionDialog>
+              <ActionDialog
+                open={confirmSeriesCancel}
+                title="Cancel this and following appointments?"
+                description={`${series.data?.scheduledFollowing ?? 0} scheduled appointments from this one onward are cancelled. Earlier appointments are unchanged.`}
+                confirmLabel="Cancel appointments"
+                destructive
+                pending={seriesCancellation.pending}
+                onConfirm={() => {
+                  if (!eventId) return;
+                  void seriesCancellation.execute(
+                    async () =>
+                      unwrap(
+                        await client.POST(
+                          '/api/v1/me/calendar/events/{eventId}/series-cancellation',
+                          { params: { path: { eventId } } },
+                        ),
+                      ),
+                    {
+                      intent: `${eventId}:cancel-following`,
+                      refresh: [appointment.refetch, series.refetch],
+                      onAccepted: () => setConfirmSeriesCancel(false),
+                    },
+                  );
+                }}
+                onClose={() => setConfirmSeriesCancel(false)}
+              >
+                {seriesCancellation.error instanceof Error ? (
+                  <Notice tone="danger">
+                    {seriesCancellation.error.message}
+                  </Notice>
                 ) : null}
               </ActionDialog>
               <h2>Participants</h2>
