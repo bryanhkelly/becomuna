@@ -1,0 +1,24 @@
+#!/bin/sh
+# Installed by `npm install` (package.json "prepare" sets core.hooksPath).
+# Main is pushed to directly, so this is the last check before others build
+# on the push. Bypass only with the owner's agreement: git push --no-verify.
+set -e
+
+pushes_main=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] && pushes_main=1
+done
+[ "$pushes_main" = 1 ] || exit 0
+
+echo "pre-push: checking the database model, migrations and register for main"
+npm run --silent db:verify
+npm run --silent migrations:check
+
+# The compiled schema must load. It needs a disposable PostgreSQL; without
+# one, CI is the only place it runs.
+if [ "${BECOMUNA_DISPOSABLE:-}" = "1" ] && command -v pg_isready >/dev/null 2>&1 && pg_isready -q; then
+  npm run --silent db:apply >/dev/null
+  echo "pre-push: compiled schema loads"
+else
+  echo "pre-push: no disposable PostgreSQL (BECOMUNA_DISPOSABLE=1 and PGHOST); compiled schema load left to CI"
+fi

@@ -106,6 +106,10 @@ jobs:
           fi
       - run: npm run typecheck
       - run: npm run db:verify
+      - name: Check migration wrappers, checksums and register
+        run: |
+          node --test scripts/check-migrations.test.mjs
+          npm run migrations:check
       - name: Verify canonical repository inventory
         run: npm run status:repo
       - run: npm run db:apply
