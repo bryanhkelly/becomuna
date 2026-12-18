@@ -215,3 +215,15 @@ export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
     setData: binding.setData,
   };
 }
+
+/** Keep the authenticated query dormant until its view needs the result. */
+export function useOptionalSdkQuery<T>(
+  enabled: boolean,
+  key: string,
+  load: Loader<T>,
+): QueryResult<T | undefined> {
+  return useSdkQuery<T | undefined>(
+    enabled ? key : `${key}:disabled`,
+    enabled ? load : () => Promise.resolve(undefined),
+  );
+}

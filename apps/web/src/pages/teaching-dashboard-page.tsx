@@ -6,12 +6,14 @@ import {
   PageHeader,
   QueryState,
   Panel,
+  Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';
-import { useSdkQuery } from '../lib/query.js';
+import { useOptionalSdkQuery } from '../lib/query.js';
+import { iterateCollection } from '@becomuna/sdk';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
 import { SupervisionDutyActions } from '../components/supervision-duty-actions.js';
@@ -59,38 +61,57 @@ export function TeachingDashboardPage({
   view?: 'home' | 'classes' | 'grades' | 'sessions';
 }) {
   const { client, session, headers, scopeKey } = useScopedSdk();
-  const teaching = useSdkQuery(`${scopeKey}:teaching-classes`, async (signal) =>
-    unwrap(
-      await client.GET('/api/v1/teaching-classes', {
-        headers,
-        signal,
-        params: { query: { limit: 50 } },
-      }),
-    ),
+  const teaching = useOptionalSdkQuery(
+    view !== 'sessions',
+    `${scopeKey}:teaching-classes`,
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/teaching-classes', {
+              headers,
+              signal,
+              params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+            }),
+          ),
+        { maxPages: 4, signal },
+      ),
   );
-  const facilitated = useSdkQuery(
+
+  const facilitated = useOptionalSdkQuery(
+    view === 'home' || view === 'sessions',
     `${scopeKey}:facilitated-sessions`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/facilitated-sessions', {
-          headers,
-          signal,
-          params: { query: { limit: 50 } },
-        }),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/facilitated-sessions', {
+              headers,
+              signal,
+              params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+            }),
+          ),
+        { maxPages: 4, signal },
       ),
   );
-  const supervision = useSdkQuery(
+  const supervision = useOptionalSdkQuery(
+    view === 'home' || view === 'sessions',
     `${scopeKey}:supervision-assignments`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/supervision-assignments', {
-          headers,
-          signal,
-          params: { query: { limit: 50 } },
-        }),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/supervision-assignments', {
+              headers,
+              signal,
+              params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+            }),
+          ),
+        { maxPages: 4, signal },
       ),
   );
-  const highlights = useSdkQuery(
+  const highlights = useOptionalSdkQuery(
+    view === 'home',
     `${scopeKey}:teaching-dashboard-highlights`,
     async (signal) =>
       unwrap(
@@ -147,9 +168,18 @@ export function TeachingDashboardPage({
               }
               error={messageOf(teaching.error)}
               onRetry={() => void teaching.refetch()}
-              isEmpty={!teaching.loading && !teaching.data?.items.length}
+              isEmpty={
+                !teaching.loading &&
+                teaching.data?.complete === true &&
+                teaching.data.items.length === 0
+              }
               empty={<EmptyState title="No teaching Classes" />}
             >
+              {teaching.data?.complete === false ? (
+                <Notice tone="attention">
+                  Additional records may exist beyond these results.
+                </Notice>
+              ) : null}
               <ul className="workspace-list">
                 {teaching.data?.items.map((item) => (
                   <li key={item.id}>
@@ -171,7 +201,7 @@ export function TeachingDashboardPage({
                         </Link>
                       ) : null}
                       {session?.workspace.roles.some((role) =>
-                        /teacher|scorer|assessor/i.test(role),
+                        /teacher|instructor|grader|scorer|assessor/i.test(role),
                       ) ? (
                         <Link to={`/teaching/classes/${item.id}?view=grades`}>
                           Gradebook
@@ -208,24 +238,36 @@ export function TeachingDashboardPage({
               }
               error={messageOf(facilitated.error)}
               onRetry={() => void facilitated.refetch()}
-              isEmpty={!facilitated.loading && !facilitated.data?.items.length}
+              isEmpty={
+                !facilitated.loading &&
+                facilitated.data?.complete === true &&
+                facilitated.data.items.length === 0
+              }
               empty={<EmptyState title="No facilitated sessions" />}
             >
+              {facilitated.data?.complete === false ? (
+                <Notice tone="attention">
+                  Additional records may exist beyond these results.
+                </Notice>
+              ) : null}
               <ul className="workspace-list">
-                {facilitated.data?.items.map((item) => (
-                  <li key={item.id}>
-                    <StatusBadge>{item.state}</StatusBadge>
-                    <Link to={`/sessions/${item.id}`}>
-                      <strong>{item.title}</strong>
-                    </Link>
-                    <small>{dateTime(item.startsAt)}</small>
-                    <Link
-                      to={`/teaching/classes/${item.classId}?view=schedule`}
-                    >
-                      Open Class schedule
-                    </Link>
-                  </li>
-                ))}
+                {facilitated.data?.items
+                  .slice()
+                  .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+                  .map((item) => (
+                    <li key={item.id}>
+                      <StatusBadge>{item.state}</StatusBadge>
+                      <Link to={`/sessions/${item.id}`}>
+                        <strong>{item.title}</strong>
+                      </Link>
+                      <small>{dateTime(item.startsAt)}</small>
+                      <Link
+                        to={`/teaching/classes/${item.classId}?view=schedule`}
+                      >
+                        Open Class schedule
+                      </Link>
+                    </li>
+                  ))}
               </ul>
             </QueryState>
           </Panel>
@@ -243,22 +285,34 @@ export function TeachingDashboardPage({
               }
               error={messageOf(supervision.error)}
               onRetry={() => void supervision.refetch()}
-              isEmpty={!supervision.loading && !supervision.data?.items.length}
+              isEmpty={
+                !supervision.loading &&
+                supervision.data?.complete === true &&
+                supervision.data.items.length === 0
+              }
               empty={<EmptyState title="No supervision assignments" />}
             >
+              {supervision.data?.complete === false ? (
+                <Notice tone="attention">
+                  Additional records may exist beyond these results.
+                </Notice>
+              ) : null}
               <ul className="workspace-list">
-                {supervision.data?.items.map((item) => (
-                  <SupervisionAssignmentItem
-                    key={item.id}
-                    supervisionStaffId={item.id}
-                    blockId={item.blockId}
-                    role={item.role}
-                    spaceName={item.spaceName}
-                    startsAt={item.startsAt}
-                    endsAt={item.endsAt}
-                    releasedAt={item.releasedAt}
-                  />
-                ))}
+                {supervision.data?.items
+                  .slice()
+                  .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+                  .map((item) => (
+                    <SupervisionAssignmentItem
+                      key={item.id}
+                      supervisionStaffId={item.id}
+                      blockId={item.blockId}
+                      role={item.role}
+                      spaceName={item.spaceName}
+                      startsAt={item.startsAt}
+                      endsAt={item.endsAt}
+                      releasedAt={item.releasedAt}
+                    />
+                  ))}
               </ul>
             </QueryState>
           </Panel>

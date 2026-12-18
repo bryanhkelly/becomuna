@@ -1477,6 +1477,96 @@ export function registerLearningRoutes(
   );
 
   app.get(
+    '/api/v1/classes/:classId/my-submissions',
+    {
+      schema: {
+        operationId: 'listMyClassSubmissions',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.ownSubmissions,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.mySubmissions(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/staff-assignments',
+    {
+      schema: {
+        operationId: 'listStaffClassAssignments',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.staffAssignments,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.staffAssignments(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/staff-gradebook',
+    {
+      schema: {
+        operationId: 'listStaffClassGradebook',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.staffGradebook,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.staffGradebook(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
     '/api/v1/classes/:classId/submissions',
     {
       schema: {

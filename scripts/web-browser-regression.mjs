@@ -435,12 +435,14 @@ try {
       .waitFor();
     const learningEmail = () =>
       page
-        .getByRole('group', { name: 'Learning', exact: true })
+        .getByRole('group', { name: 'Learning updates', exact: true })
         .getByRole('checkbox', { name: /^Email/ });
-    await page
-      .getByRole('group', { name: 'Learning', exact: true })
-      .getByRole('checkbox', { name: /^In the app \(required\)/ })
-      .waitFor();
+    const learningInApp = page
+      .getByRole('group', { name: 'Learning updates', exact: true })
+      .getByRole('checkbox', { name: /^In the app \(required\)/ });
+    await learningInApp.waitFor();
+    assert.ok(await learningInApp.isChecked());
+    assert.ok(await learningInApp.isDisabled());
     // The controlled preference remains unchanged until the mutation and
     // canonical readback complete. A Playwright check() requires a synchronous
     // state change; click and await the real command instead.
@@ -454,21 +456,34 @@ try {
     ]);
     assert.equal(preferenceSaved.status(), 200);
     await page
-      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('group', { name: 'Learning updates', exact: true })
       .getByRole('checkbox', { name: /^Email/, checked: true })
       .waitFor();
-    await page.reload();
+    const [choicesReadback] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === '/api/v1/me/channel-choices',
+      ),
+      page.reload(),
+    ]);
     await assertWorkspace(page);
     await page
       .getByRole('heading', { name: 'Notifications', exact: true })
       .waitFor();
+    assert.equal(choicesReadback.status(), 200);
+    const choices = await choicesReadback.json();
+    assert.ok(
+      choices.items.some(
+        (choice) =>
+          choice.purpose === 'learning' &&
+          choice.channel === 'email' &&
+          choice.state === 'opted_in',
+      ),
+      'The persisted learning email choice survives reload',
+    );
     await page
-      .getByRole('row')
-      .filter({ hasText: 'learning' })
-      .filter({ hasText: 'opted_in' })
-      .waitFor();
-    await page
-      .getByRole('group', { name: 'Learning', exact: true })
+      .getByRole('group', { name: 'Learning updates', exact: true })
       .getByRole('checkbox', { name: /^Email/, checked: true })
       .waitFor();
     await page
