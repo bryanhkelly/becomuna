@@ -301,6 +301,17 @@
       "spec": "work/COMMUNICATIONS.md",
       "note": "#245 merged; notification feed, producers and email worker are 0106 on main and primary. 0110-notification-actions (read/unread/dismiss/mark-all-read, missing-work grade notifications, public campaign unsubscribe) is on main and applied to primary. 0122-notification-channel-policy (message classes from the owner-approved notification channel standard decide email: transactional always, action-required on unless turned off, activity per category with a ten-minute wait and skipped once read; preferences by class) is on main, not applied to primary. Remaining: a gradebook command that records missing work, messaging acceptance, one-click unsubscribe, quiet hours, deployed scheduling and a sender-verified send.",
       "evidence": "log/2026-12/2026-12-17-notification-channel-policy.md"
+    },
+    {
+      "id": "WS-SESSION-SECURITY",
+      "status": "in_progress",
+      "owner": "WS-SESSION-SECURITY implementing owner (Claude Code cloud session, product owner direction 2026-12-17)",
+      "title": "Session security follow-ups: sign-in alerts, step-up confirmation, admin sign-out, idle policy, activity export",
+      "dependsOn": [],
+      "pullRequests": [],
+      "note": "Implemented on branch claude/dazzling-mayer-slye76 as migration 0126-session-security (owner-placed). Waits for 0125 on main: then rebase, guard the 0125 ledger row, recompile, run the full migration chain and equivalence, merge. Primary application, the daily retention schedule and the API release need owner action.",
+      "evidence": "log/2026-12/2026-12-18-session-security-follow-ups.md",
+      "spec": "work/SESSION-SECURITY.md"
     }
   ],
   "deferred": [
