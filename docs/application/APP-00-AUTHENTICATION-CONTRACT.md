@@ -151,7 +151,7 @@ OIDC remains optional and isolated in APP-00. Its PKCE exchange and callback com
 
 ## Native email challenge
 
-APP-00 offers **Forgot password?** and **Sign in with an email code**. Enter the full account email. Only an enabled native credential with an active account, matching native identity, valid self grant and verified email can receive a code. A pending invitation still requires invitation acceptance. Public sites hand off to the application and never collect a password or code.
+APP-00 offers **Forgot password?** and **Email me a code instead**. Enter the full account email. Only an enabled native credential with an active account, matching native identity, valid self grant and verified email can receive a code. A pending invitation still requires invitation acceptance. Public sites hand off to the application and never collect a password or code.
 
 | SDK operation      | Effect                                                                                                                                                |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |

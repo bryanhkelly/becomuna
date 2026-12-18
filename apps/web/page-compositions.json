@@ -294,6 +294,10 @@
       "status": "canonical",
       "brentwood": "SchoolCalendarPage"
     },
+    "site-new-page.tsx": {
+      "status": "canonical",
+      "brentwood": ["AccountAccessPage", "SiteCreationPage"]
+    },
     "site-settings-page.tsx": {
       "status": "canonical",
       "brentwood": "SiteSettingsPage"

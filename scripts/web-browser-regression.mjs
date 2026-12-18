@@ -319,9 +319,7 @@ try {
   try {
     const page = await anonymous.newPage();
     await page.goto(webUrl);
-    await page
-      .getByRole('heading', { name: 'Sign in to your workspace' })
-      .waitFor();
+    await page.getByRole('heading', { name: 'Sign in to Becomuna' }).waitFor();
     for (const width of [320, 390, 768, 1280, 1440]) {
       await inspect(page, 'Native sign-in', width);
       await page.screenshot({
@@ -330,12 +328,37 @@ try {
       });
     }
     await inspectAdaptations(page, 'Native sign-in', 'sign-in');
-    await page.getByText('Accept invitation', { exact: true }).click();
+    await page
+      .getByRole('link', { name: 'Accept an invitation', exact: true })
+      .click();
+    await page
+      .getByRole('heading', { name: 'Accept an invitation', exact: true })
+      .waitFor();
     await page.getByLabel('Invitation code').waitFor();
+    await page.getByLabel('Choose a password').waitFor();
     await page.screenshot({
       path: evidence + '/accept-invitation.png',
       fullPage: true,
     });
+    // A new person can found a site from the sign-in page.
+    await page.getByRole('button', { name: 'Back to sign in' }).click();
+    await page.getByRole('heading', { name: 'Sign in to Becomuna' }).waitFor();
+    await page
+      .getByRole('link', { name: 'Create a site', exact: true })
+      .click();
+    await page.waitForURL(new URL('/site/new', webUrl).toString());
+    await page
+      .getByRole('heading', { name: 'Create your site', exact: true })
+      .waitFor();
+    await page.getByLabel('Site name').waitFor();
+    await page.getByRole('radio', { name: /Online/ }).check();
+    await page.getByRole('button', { name: 'Email me a code' }).waitFor();
+    await inspect(page, 'Site sign-up', 390);
+    await page.screenshot({
+      path: evidence + '/site-sign-up.png',
+      fullPage: true,
+    });
+    coverage.push({ persona: 'anonymous', destination: '/site/new' });
     coverage.push({ persona: 'anonymous', destination: '/' });
     process.stdout.write('Production sign-in layout checks passed.\n');
   } finally {
@@ -406,29 +429,29 @@ try {
   try {
     const page = await auth.newPage();
     await page.goto(webUrl);
-    await page
-      .getByRole('heading', { name: 'Sign in to your workspace' })
-      .waitFor();
+    await page.getByRole('heading', { name: 'Sign in to Becomuna' }).waitFor();
     const learner = syntheticNativePersonas[0];
-    await page.getByLabel('Email').fill(syntheticNativeEmail(learner.personId));
-    await page.getByLabel('Private access code').fill(accessCode);
+    await page
+      .getByLabel('Email address')
+      .fill(syntheticNativeEmail(learner.personId));
+    await page.getByLabel('Password', { exact: true }).fill(accessCode);
     for (const [action, heading] of [
       ['Forgot password?', 'Reset your password'],
-      ['Sign in with an email code', 'Sign in with an email code'],
+      ['Email me a code instead', 'Sign in with an email code'],
     ]) {
       await page.getByRole('button', { name: action, exact: true }).click();
       await page.getByRole('heading', { name: heading, exact: true }).waitFor();
       await page.getByRole('button', { name: 'Email me a code' }).waitFor();
       assert.equal(
-        await page.getByLabel('Email').inputValue(),
+        await page.getByLabel('Email address').inputValue(),
         syntheticNativeEmail(learner.personId),
       );
       await page.getByRole('button', { name: 'Back to sign in' }).click();
       assert.equal(
-        await page.getByLabel('Private access code').inputValue(),
+        await page.getByLabel('Password', { exact: true }).inputValue(),
         '',
       );
-      await page.getByLabel('Private access code').fill(accessCode);
+      await page.getByLabel('Password', { exact: true }).fill(accessCode);
     }
     await page
       .locator('form')
@@ -691,9 +714,7 @@ try {
     coverage.push({ persona: learner.key, destination: '/me/settings' });
 
     await chooseAccountMenuItem(page, 'Sign out');
-    await page
-      .getByRole('heading', { name: 'Sign in to your workspace' })
-      .waitFor();
+    await page.getByRole('heading', { name: 'Sign in to Becomuna' }).waitFor();
   } finally {
     await auth.close();
   }
@@ -774,7 +795,7 @@ try {
       // The other client learns on its next request and names the reason.
       await chooseAccountMenuItem(elsewhere, 'Settings');
       await elsewhere
-        .getByRole('heading', { name: 'Sign in to your workspace' })
+        .getByRole('heading', { name: 'Sign in to Becomuna' })
         .waitFor();
       await elsewhere
         .getByText(

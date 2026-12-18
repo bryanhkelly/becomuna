@@ -22,6 +22,14 @@ Status: **implemented and verified on disposable databases, merged to main from 
   - `/site/new`, public and signed in. A new person enters site name, optional organization name, in person or online, first and last name and email, then the code and a password. A signed-in person enters only the site details. Both land on the new site's Launch Studio page (`/organizations/:organizationId/sites/:siteId/launch`) with the new organization selected. The time zone is the browser's and can be changed in site settings.
   - "New to Becomuna? Create a site" on the sign-in page, **Create a site** in the workspace navigation for everyone, and on the Organizations page.
   - `/site/new` is classified `restricted` for activity: visits are not collected.
+- **Brentwood pages** (product owner directed after main added the page composition rule):
+  - `/site/new` renders `AccountAccessPage` (`site-registration`) for a new person and `SiteCreationPage` when signed in. It is recorded `canonical` in `apps/web/page-compositions.json`.
+  - Both exports were extended or added in Brentwood `1d90230` (branch `claude/awesome-euler-xrnui9` on main `42d9a9f`). That local library build is pinned in `apps/web/vendor`.
+  - The sign-in page now renders `AccountAccessPage`, email only:
+    - Email and password are the main way in. "Email me a code instead" and "Forgot password?" are offered beneath.
+    - "Have an invitation code? Accept an invitation" (`?access=invitation`, dropped once signed in) and "New to Becomuna? Create a site" are separate entry points.
+    - The address the person opened is kept for after sign-in.
+    - The labels "Private access code" and "Sign in to your workspace" are now "Password" and "Sign in to Becomuna". An invited person's field is "Choose a password".
 
 ## Verification
 
@@ -43,7 +51,12 @@ All on local disposable PostgreSQL 18 (`postgres:18`) with `BECOMUNA_DISPOSABLE=
 ## Remaining work
 
 - `0144` is allocated on main; primary application needs separate owner authorization.
-- On PR 256's first revision, `browser-regression` passed and `verify` failed at `foundation:accept` because the two public operations were undeclared. The fix is above, and `foundation:accept`, `architecture:check`, `smoke` and `release:artifact:check` now pass locally. The second revision's `browser-regression` failed at the invited-registrar directory check, which also fails intermittently on main (`ce942dcb`). The check could match the person in the unfiltered rows before the filtered read started, so it now waits for the filtered `person-directory` response. The full browser regression passes locally (10 personas, 185 persona-route checks). The Netlify and Cloudflare preview checks fail on every recent PR, not only this one. No registered browser-regression journey covers sign-up yet, and the walk-through above used the dev server, not the production build.
+- With the Brentwood pin, `brentwood:check`, `brentwood:test`, `brentwood:pages` and `brentwood:audit` pass, along with `typecheck`, `lint`, `format`, `npm test`, `architecture:check`, `foundation:accept`, `docs:check` and `contracts:check`. The production web build passes `release:artifact:check`.
+  - The full browser regression passes locally: 10 personas, 186 persona-route checks.
+  - Its sign-in steps now use the new labels.
+  - A new anonymous check opens **Create a site** from the sign-in page, chooses Online and checks the layout at 390 px.
+- On PR 256's first revision, `browser-regression` passed and `verify` failed at `foundation:accept` because the two public operations were undeclared. The fix is above, and `foundation:accept`, `architecture:check`, `smoke` and `release:artifact:check` now pass locally. The second revision's `browser-regression` failed at the invited-registrar directory check, which also fails intermittently on main (`ce942dcb`). The check could match the person in the unfiltered rows before the filtered read started, so it now waits for the filtered `person-directory` response. The full browser regression passes locally (10 personas, 185 persona-route checks). The Netlify and Cloudflare preview checks fail on every recent PR, not only this one. The walk-through above used the dev server, not the production build. The browser regression opens the sign-up page but does not complete a sign-up.
+- The sign-in page has no privacy, terms or help links yet. `AccountAccessPage` takes `footerLinks` once those pages exist.
 - Production use needs account email delivery configured. Abuse limits are per email, per address and 10 organizations per person a day; there is no CAPTCHA or review queue.
 - Becomuna's Launch Studio entry page is the handoff. The CAN OS five-step journey (delivery, network, programs, readiness) is not part of this change, and the site's in-person or online choice cannot yet be changed after creation.
 - The new person is not added to the organization's People directory beyond their administrator role, which matches `establish_organization`.
