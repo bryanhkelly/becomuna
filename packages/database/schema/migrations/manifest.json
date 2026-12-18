@@ -1238,6 +1238,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0124-organization-person-record and recorded its artifact checksum",
       "skippedMessage": "skipped 0124-organization-person-record; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0125-commerce-dispute-aware-payouts",
+      "sql": "0125-commerce-dispute-aware-payouts.sql",
+      "modelSha256": "a93918cbb2057cfb21bd9aefbdc69ae8cbde571f1848de51132620ae83fa11d4",
+      "schemaSha256": "e92badeed6fcc74c928f809e45aec798648b4c6fdf2ea9033e8259838700fde6",
+      "artifact": "../forward/0125-commerce-dispute-aware-payouts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0125-commerce-dispute-aware-payouts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0125-commerce-dispute-aware-payouts; recorded checksum matches the forward artifact"
     }
   ]
 }

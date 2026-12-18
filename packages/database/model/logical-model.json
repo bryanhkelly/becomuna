@@ -40149,7 +40149,7 @@
     },
     "seller_transfer_reversals": {
       "domain": "06 Commerce partnerships intelligence",
-      "meaning": "Seller share of a refund taken back from a transfer",
+      "meaning": "Seller share of a refund or lost dispute taken back from a transfer",
       "introduced_by_forward": "0121-commerce-seller-payouts.sql",
       "columns": [
         {
@@ -40173,7 +40173,7 @@
         {
           "name": "refund_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "refunds.id"
         },
         {
@@ -40185,11 +40185,20 @@
           "name": "amount",
           "type": "numeric(18,6)",
           "nullable": false
+        },
+        {
+          "name": "dispute_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "payment_disputes.id"
         }
       ],
       "unique": [
         [
           "refund_id"
+        ],
+        [
+          "dispute_id"
         ]
       ],
       "structured_constraints": [
@@ -40197,10 +40206,15 @@
           "name": "seller_transfer_reversals_amount_check",
           "kind": "check",
           "expression": "amount >= 0 AND (amount = 0) = (external_id IS NULL)"
+        },
+        {
+          "name": "seller_transfer_reversals_source_check",
+          "kind": "check",
+          "expression": "num_nonnulls(refund_id, dispute_id) = 1"
         }
       ],
       "constraints": [
-        "A refund netted out before the transfer is recorded with no amount and no provider reference."
+        "Exactly one of refund or lost dispute. A refund or lost dispute netted out before the transfer is recorded with no amount and no provider reference."
       ],
       "index_candidates": [],
       "structured_indexes": [

@@ -16,7 +16,9 @@ export interface PendingSellerTransfer {
 }
 
 export interface PendingTransferReversal {
-  refundId: string;
+  /** A settled refund, or a dispute lost after the transfer. */
+  source: 'refund' | 'dispute';
+  sourceId: string;
   transferId: string;
   transferReference: string;
   amount: string;
@@ -126,38 +128,52 @@ export function createSellerPayoutRepository(
     },
     pendingReversals(limit) {
       return database.run({ readOnly: true }, async (sql) => {
-        const result = await sql.query<{
-          refund_id: string;
+        type Row = {
+          source_id: string;
           transfer_id: string;
           transfer_reference: string;
           amount: string;
           currency: string;
           minor_units: number;
-        }>(
-          `SELECT refund_id, transfer_id, transfer_reference, amount::text,
-                  currency, minor_units
+        };
+        const columns = `transfer_id, transfer_reference, amount::text, currency, minor_units`;
+        const refunds = await sql.query<Row>(
+          `SELECT refund_id AS source_id, ${columns}
            FROM becomuna_auth.pending_transfer_reversals($1,$2,$3)`,
           [scope.provider, scope.account, limit],
         );
-        return result.rows.map((row) => ({
-          refundId: row.refund_id,
+        const disputes = await sql.query<Row>(
+          `SELECT dispute_id AS source_id, ${columns}
+           FROM becomuna_auth.pending_dispute_reversals($1,$2,$3)`,
+          [scope.provider, scope.account, limit],
+        );
+        const item = (source: 'refund' | 'dispute') => (row: Row) => ({
+          source,
+          sourceId: row.source_id,
           transferId: row.transfer_id,
           transferReference: row.transfer_reference,
           amount: row.amount,
           currency: row.currency,
           minorUnits: row.minor_units,
-        }));
+        });
+        return [
+          ...refunds.rows.map(item('refund')),
+          ...disputes.rows.map(item('dispute')),
+        ];
       });
     },
     recordReversal(item, reference) {
       return database.run({ readOnly: false }, async (sql) => {
         await sql.query(
-          `SELECT reversal_id FROM becomuna_auth.record_transfer_reversal(
-             $1,$2,$3,$4,$5::numeric,$6)`,
+          item.source === 'refund'
+            ? `SELECT reversal_id FROM becomuna_auth.record_transfer_reversal(
+                 $1,$2,$3,$4,$5::numeric,$6)`
+            : `SELECT reversal_id FROM becomuna_auth.record_dispute_reversal(
+                 $1,$2,$3,$4,$5::numeric,$6)`,
           [
             scope.provider,
             scope.account,
-            item.refundId,
+            item.sourceId,
             reference,
             item.amount,
             randomUUID(),
@@ -180,7 +196,7 @@ function isZero(amount: string): boolean {
 }
 
 /** One payout pass: read back seller accounts, transfer each due sale's net
- * share and reverse the seller share of later refunds. Provider calls carry
+ * share and reverse the seller share of later refunds and lost disputes. Provider calls carry
  * idempotency keys derived from the payment or refund, so a pass that fails
  * between the provider call and the record is completed by the next pass. */
 export async function runSellerPayouts(
@@ -233,14 +249,16 @@ export async function runSellerPayouts(
         continue;
       }
       const reversal = await payouts.createTransferReversal({
-        refundId: item.refundId,
+        ...(item.source === 'refund'
+          ? { refundId: item.sourceId }
+          : { disputeId: item.sourceId }),
         transferReference: item.transferReference,
         amountMinor: minorUnits(item.amount, item.minorUnits),
       });
       await repository.recordReversal(item, reversal.reference);
-      report.reversals.sent.push(item.refundId);
+      report.reversals.sent.push(item.sourceId);
     } catch {
-      report.reversals.failed.push(item.refundId);
+      report.reversals.failed.push(item.sourceId);
     }
   }
   report.alert =
