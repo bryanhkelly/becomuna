@@ -1438,6 +1438,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0144-site-signup and recorded its artifact checksum",
       "skippedMessage": "skipped 0144-site-signup; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0145-account-self-service",
+      "sql": "0145-account-self-service.sql",
+      "modelSha256": "76deed2d4e29f592cbc59d351c386ef90a69df9b43ab9140235b2eecdeee6140",
+      "schemaSha256": "567d98581fc75a3dbe08d85c8c3671a458e28584ecc70bedd7efd921055fca82",
+      "artifact": "../forward/0145-account-self-service.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0145-account-self-service and recorded its artifact checksum",
+      "skippedMessage": "skipped 0145-account-self-service; recorded checksum matches the forward artifact"
     }
   ]
 }

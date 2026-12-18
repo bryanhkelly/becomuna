@@ -1212,22 +1212,38 @@
       "tier": "D",
       "status": "verified",
       "owner_path": "apps/api/src/modules/organization/service.ts",
-      "public_contracts": ["setChannelChoice", "listChannelChoices"],
+      "public_contracts": [
+        "setChannelChoice",
+        "listChannelChoices",
+        "getMyPreferences",
+        "updateMyPreferences"
+      ],
       "dependency_ids": ["AUTH-05"],
-      "consumers": ["apps/api/src/modules/organization/routes.ts"],
-      "test_refs": ["apps/api/tests/integration/organization-journeys.test.ts"],
+      "consumers": [
+        "apps/api/src/modules/organization/routes.ts",
+        "apps/api/src/modules/identity/account-self-service-routes.ts"
+      ],
+      "test_refs": [
+        "apps/api/tests/integration/organization-journeys.test.ts",
+        "apps/api/tests/integration/account-self-service.test.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/organization-journeys.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Channel choices only; delivery is WS-07 and favorites remain deferred.",
+      "limitations": "Channel choices, and the signed-in person's own display, regional and accessibility preferences (migration 0145-account-self-service, identity module). Delivery is WS-07 and favorites remain deferred.",
       "evidence": {
         "contains": "WS01-05 account status and channel choice keep secrets out of the contract"
       },
       "activation": {
         "workstream": "WS-01",
-        "reason": "Personal channel choices are consumed by the communications domain.",
-        "operation_ids": ["setChannelChoice", "listChannelChoices"]
+        "reason": "Personal channel choices are consumed by the communications domain; account preferences are consumed by the web Settings page.",
+        "operation_ids": [
+          "setChannelChoice",
+          "listChannelChoices",
+          "getMyPreferences",
+          "updateMyPreferences"
+        ]
       }
     },
     {

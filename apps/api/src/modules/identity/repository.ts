@@ -475,3 +475,31 @@ export async function confirmCurrentSession(
   );
   return result.rows[0]?.confirmed_at;
 }
+
+/** After password verification: whether the account needs a second step and,
+ * if so, records the emailed-code challenge. */
+export async function issueTwoStepSignInChallenge(
+  sql: Sql,
+  input: { email: string; verifiedHash: string; id: string; mac: string },
+) {
+  const result = await sql.query<{
+    outcome: 'not_required' | 'issued' | 'invalid';
+  }>(
+    'SELECT becomuna_auth.issue_two_step_sign_in_challenge($1,$2,$3,$4) AS outcome',
+    [input.email, input.verifiedHash, input.id, input.mac],
+  );
+  return result.rows[0]?.outcome ?? 'invalid';
+}
+
+/** Redeems a two-step sign-in code; returns the credential hash to open the
+ * session with, or null. */
+export async function consumeTwoStepSignInChallenge(
+  sql: Sql,
+  input: { email: string; id: string; mac: string },
+) {
+  const result = await sql.query<{ credential_hash: string }>(
+    'SELECT credential_hash FROM becomuna_auth.consume_two_step_sign_in_challenge($1,$2,$3)',
+    [input.email, input.id, input.mac],
+  );
+  return result.rows[0]?.credential_hash ?? null;
+}

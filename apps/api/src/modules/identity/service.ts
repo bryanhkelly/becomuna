@@ -6,6 +6,7 @@ import {
   type EmailPurpose,
   type EmailProof,
   type ChallengeDelivery,
+  maskEmail,
 } from './email-challenge.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
@@ -38,7 +39,7 @@ import {
   withCommandAttributionBoundary,
 } from '../../foundation/context.js';
 import * as repository from './repository.js';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 /** SHA-256 of the browser's random device marker, or null when the request
  * carried none or a malformed one. The marker itself is never stored. */
@@ -115,6 +116,12 @@ export interface IdentityService {
   authenticate(
     credentials: AuthenticationCredentials,
     clientAddress: string,
+    organizationId?: string,
+    deviceMarker?: string,
+  ): Promise<Record<string, unknown>>;
+  completeTwoStepSignIn(
+    proof: EmailProof,
+    address: string,
     organizationId?: string,
     deviceMarker?: string,
   ): Promise<Record<string, unknown>>;
@@ -564,6 +571,40 @@ export function createIdentityService(
       ) {
         throw invalidNativeCredentials();
       }
+      // An account with two-step verification gets an emailed code instead
+      // of a session; createTwoStepSession finishes the sign-in. Without a
+      // mail key the challenge is recorded with an unusable digest and the
+      // sign-in is refused, never let through on the password alone.
+      const step = {
+        email,
+        challengeId: newId(),
+        code: createCode(),
+      };
+      const stepMac = delivery
+        ? challengeMac(delivery.key, 'two-step', step)
+        : randomBytes(32).toString('hex');
+      const twoStep = await database.run({ readOnly: false }, (sql) =>
+        repository.issueTwoStepSignInChallenge(sql, {
+          email,
+          verifiedHash: found.credential_hash,
+          id: step.challengeId,
+          mac: stepMac,
+        }),
+      );
+      if (twoStep === 'invalid') throw invalidNativeCredentials();
+      if (twoStep === 'issued') {
+        const sender = requireDelivery(delivery);
+        void deliverCode(sender, 'two-step', step);
+        await releaseAttempts(attempts);
+        return {
+          twoStep: {
+            challengeId: step.challengeId,
+            method: 'email_otp',
+            destination: maskEmail(email),
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+          },
+        };
+      }
       try {
         const session = await database.run({ readOnly: false }, (sql) =>
           openSessionOnSql(sql, {
@@ -582,6 +623,38 @@ export function createIdentityService(
         if (error instanceof ApiError && error.statusCode >= 500) throw error;
         throw invalidNativeCredentials();
       }
+    },
+
+    async completeTwoStepSignIn(proof, address, organizationId, deviceMarker) {
+      const { key } = requireDelivery(delivery);
+      const email = normalizedEmail(proof.email);
+      const attempts = await claimAttempts('check-code', email, address);
+      const mac = challengeMac(key, 'two-step', { ...proof, email });
+      const outcome = await database.run({ readOnly: false }, async (sql) => {
+        const verifiedHash = await repository.consumeTwoStepSignInChallenge(
+          sql,
+          { email, id: proof.challengeId, mac },
+        );
+        if (verifiedHash === null) return null;
+        return openSessionOnSql(sql, {
+          issuer: NATIVE_ISSUER,
+          subject: email,
+          expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
+          authenticationMethod: 'password',
+          verifiedHash,
+          deviceMarker,
+          ...(organizationId ? { organizationId } : {}),
+        });
+      });
+      // A rejected code is counted before it is reported.
+      if (outcome === null)
+        throw new ApiError(
+          401,
+          'unauthenticated',
+          'This code is invalid or expired. Sign in again for a new code.',
+        );
+      await releaseAttempts(attempts);
+      return outcome;
     },
 
     async acceptInvitation(input, clientAddress, deviceMarker) {

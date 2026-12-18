@@ -90,6 +90,32 @@ const confirmationReceiptSchema = {
   properties: { confirmedUntil: { type: 'string' } },
 } as const;
 
+/** The sign-in error for an account with two-step verification: the
+ * password was accepted and a code was emailed. It extends the common error
+ * body, so the success contract of createAuthSession is unchanged. */
+const signInRefusalSchema = {
+  ...errorSchema,
+  properties: {
+    ...errorSchema.properties,
+    twoStep: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['challengeId', 'method', 'destination', 'expiresAt'],
+      description:
+        "Present only with code 'two_step_required'. Finish with createTwoStepSession.",
+      properties: {
+        challengeId: uuidSchema,
+        method: { type: 'string', enum: ['email_otp'] },
+        destination: {
+          type: 'string',
+          description: 'The masked sign-in email the code was sent to.',
+        },
+        expiresAt: { type: 'string' },
+      },
+    },
+  },
+} as const;
+
 function selectedOrganization(request: FastifyRequest): string | undefined {
   return readOrganizationHeader(request.headers['x-becomuna-organization']);
 }
@@ -366,10 +392,12 @@ export function registerIdentityRoutes(
             { required: ['email', 'accessCode'] },
           ],
         },
+        description:
+          "Signs in. When the account has two-step verification and signs in with a password, the password is accepted but no session is opened: the answer is 401 with code 'two_step_required' and a twoStep challenge, a code is emailed to the sign-in address, and createTwoStepSession finishes the sign-in. Accounts without two-step verification are unaffected.",
         response: {
           201: sessionSchema,
           400: errorSchema,
-          401: errorSchema,
+          401: signInRefusalSchema,
           403: errorSchema,
           429: errorSchema,
           503: errorSchema,
@@ -379,17 +407,54 @@ export function registerIdentityRoutes(
     async (request, reply) => {
       const body = request.body as
         { idToken: string } | { email: string; accessCode: string };
-      return reply
+      const result = await service.authenticate(
+        body,
+        request.ip,
+        selectedOrganization(request),
+        deviceMarker(request),
+      );
+      const twoStep = result['twoStep'];
+      if (twoStep) {
+        return reply.header('Cache-Control', 'no-store').status(401).send({
+          code: 'two_step_required',
+          message: 'Enter the code sent to your email to finish signing in.',
+          correlationId: request.id,
+          twoStep,
+        });
+      }
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/auth/two-step-sessions',
+    {
+      schema: {
+        operationId: 'createTwoStepSession',
+        tags: ['Identity'],
+        description:
+          "Finishes a password sign-in that answered 401 'two_step_required': redeems the code emailed to the sign-in address and opens the session.",
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'challengeId', 'code'],
+          properties: proof,
+        },
+        response: { 201: sessionSchema, ...errors, 403: errorSchema },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
         .status(201)
         .send(
-          await service.authenticate(
-            body,
+          await service.completeTwoStepSignIn(
+            request.body as EmailProof,
             request.ip,
             selectedOrganization(request),
             deviceMarker(request),
           ),
-        );
-    },
+        ),
   );
 
   app.post(

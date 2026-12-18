@@ -65,6 +65,9 @@ void test('native sessions use the common workspace without OIDC', async () => {
           ],
         } as never;
       }
+      if (text.includes('issue_two_step_sign_in_challenge')) {
+        return { rows: [{ outcome: 'not_required' }] } as never;
+      }
       if (text.includes('open_checked_native_session')) {
         sessionRows += 1;
         return {

@@ -12,6 +12,8 @@ const bootstrap = new Map([
     'completeSiteSignup',
     ['post', '/api/v1/site-signups/{challengeId}/completion'],
   ],
+  // Two-step sign-in: the password was verified; the emailed code is the proof.
+  ['createTwoStepSession', ['post', '/api/v1/auth/two-step-sessions']],
 ]);
 
 function bearerOnly(security) {
