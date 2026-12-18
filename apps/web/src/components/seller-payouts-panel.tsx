@@ -150,10 +150,76 @@ export function SellerPayoutsPanel({
               <small>
                 Sale {formatPrice(transfer.gross, transfer.currency)} · Fee{' '}
                 {formatPrice(transfer.fee, transfer.currency)}
+                {Number(transfer.supplierShare) > 0
+                  ? ` · Curriculum supplier ${formatPrice(transfer.supplierShare, transfer.currency)}`
+                  : ''}
                 {Number(transfer.reversed) > 0
                   ? ` · Taken back for refunds ${formatPrice(transfer.reversed, transfer.currency)}`
                   : ''}{' '}
                 · {formatDateTime(transfer.createdAt)} · Order{' '}
+                <code>{transfer.orderId}</code>
+              </small>
+            </li>
+          ))}
+        </ul>
+      </QueryState>
+    </Panel>
+  );
+}
+
+/** Supplier statement: Becomuna pays a curriculum supplier its share of each
+ * paid curriculum sale of its course versions, directly, with the seller's
+ * payout. Refunds and lost disputes are taken back in proportion. */
+export function SupplierPayoutsPanel({
+  organizationId,
+}: {
+  organizationId: string;
+}) {
+  const { client, scopeKey } = useScopedSdk();
+  const transfers = useSdkQuery(
+    `${scopeKey}:supplier-transfers:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/supplier-transfers',
+          {
+            headers: { 'x-becomuna-organization': organizationId },
+            signal,
+            params: { path: { organizationId } },
+          },
+        ),
+      ).items,
+  );
+  return (
+    <Panel
+      title="Curriculum supplier payouts"
+      description="Your share of curriculum sales made by distributors of your course versions. It is paid to the same payout account."
+    >
+      <QueryState
+        loading={transfers.loading ? 'Loading supplier payouts.' : undefined}
+        error={
+          transfers.error instanceof Error ? transfers.error.message : undefined
+        }
+        onRetry={() => void transfers.refetch()}
+        isEmpty={!transfers.loading && transfers.data?.length === 0}
+        empty={
+          <EmptyState
+            title="No supplier payouts yet"
+            description="Each paid curriculum sale of your content appears here once your share is transferred."
+            kind="records"
+          />
+        }
+      >
+        <ul className="workspace-list">
+          {transfers.data?.map((transfer) => (
+            <li key={transfer.transferId}>
+              <strong>{formatPrice(transfer.amount, transfer.currency)}</strong>{' '}
+              {transfer.title}
+              <small>
+                {Number(transfer.reversed) > 0
+                  ? `Taken back for refunds ${formatPrice(transfer.reversed, transfer.currency)} · `
+                  : ''}
+                {formatDateTime(transfer.createdAt)} · Order{' '}
                 <code>{transfer.orderId}</code>
               </small>
             </li>
