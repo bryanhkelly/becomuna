@@ -545,14 +545,13 @@ try {
       .getByRole('group', { name: 'Learning updates', exact: true })
       .getByRole('checkbox', { name: /^Email/, checked: true })
       .waitFor();
-    const [choicesReadback] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'GET' &&
-          new URL(response.url()).pathname === '/api/v1/me/channel-choices',
-      ),
-      page.reload(),
-    ]);
+    // Reload to commit first, so a refetch from the old page cannot match.
+    await page.reload({ waitUntil: 'commit' });
+    const choicesReadback = await page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/v1/me/channel-choices',
+    );
     await assertWorkspace(page);
     await page
       .getByRole('heading', { name: 'Notifications', exact: true })
@@ -585,15 +584,14 @@ try {
       page.getByRole('button', { name: 'Save quiet hours' }).click(),
     ]);
     assert.equal(quietSaved.status(), 200);
-    const [quietReadback] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'GET' &&
-          new URL(response.url()).pathname ===
-            '/api/v1/me/notification-quiet-hours',
-      ),
-      page.reload(),
-    ]);
+    // Reload to commit first, so a refetch from the old page cannot match.
+    await page.reload({ waitUntil: 'commit' });
+    const quietReadback = await page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname ===
+          '/api/v1/me/notification-quiet-hours',
+    );
     await assertWorkspace(page);
     assert.equal(quietReadback.status(), 200);
     const quiet = await quietReadback.json();
@@ -619,14 +617,13 @@ try {
       page.getByRole('button', { name: 'Save email summary' }).click(),
     ]);
     assert.equal(digestSaved.status(), 200);
-    const [digestReadback] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'GET' &&
-          new URL(response.url()).pathname === '/api/v1/me/notification-digest',
-      ),
-      page.reload(),
-    ]);
+    // Reload to commit first, so a refetch from the old page cannot match.
+    await page.reload({ waitUntil: 'commit' });
+    const digestReadback = await page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/v1/me/notification-digest',
+    );
     await assertWorkspace(page);
     assert.equal(digestReadback.status(), 200);
     const digest = await digestReadback.json();
