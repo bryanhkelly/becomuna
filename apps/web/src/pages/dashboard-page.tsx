@@ -1,15 +1,5 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import {
-  Button,
-  DashboardLayout,
-  DashboardPanel,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  StatusBadge,
-} from '@becomuna/brentwood';
-import { Link } from 'react-router-dom';
+import { WorkspaceHomePage as WorkspaceHomeView } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { useUnreadNotificationCount } from '../lib/notifications.js';
 import {
@@ -17,9 +7,14 @@ import {
   workspaceKindLabel,
   workspaceRecordAction,
 } from '../lib/workspace-actions.js';
-import { requestErrorMessage } from '../lib/api-error.js';
 import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
-import { RecentDestinationsPanel } from '../components/recent-destinations-panel.js';
+import { queryView } from '../lib/page-state.js';
+import {
+  clearRecentDestinations,
+  recentDestinationKindLabels,
+  useRecentDestinations,
+} from '../lib/recent-destinations.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useSdkQuery } from '../lib/query.js';
 
 export function DashboardPage() {
@@ -55,6 +50,8 @@ export function DashboardPage() {
   const firstName = session?.actor.givenName || 'there';
   const capabilities = session?.workspace.capabilities ?? [];
   const unread = useUnreadNotificationCount();
+  const recentScope = useRecentDestinationScope();
+  const recent = useRecentDestinations(recentScope);
   const kinds = new Set(sections.map((item) => item.kind));
   const nextSteps = [
     ...(unread.unread
@@ -96,173 +93,59 @@ export function DashboardPage() {
   ];
 
   return (
-    <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Workspace"
-        title={`Welcome, ${firstName}`}
-        subtitle={
-          session?.workspace.organizationName ||
-          'Select an authorized workspace to begin.'
-        }
-      />
-      <QueryState
-        loading={workspace.loading ? 'Loading your workspace.' : undefined}
-        error={
-          workspace.error == null
-            ? undefined
-            : requestErrorMessage(workspace.error)
-        }
-        onRetry={() => void workspace.refetch()}
-        isEmpty={!workspace.loading && sections.length === 0}
-        empty={
-          <EmptyState
-            title="No assigned work yet"
-            description="Classes, applications and duties assigned to you will appear here."
-          />
-        }
-      >
-        <DashboardLayout
-          primary={
-            <>
-              {nextSteps.length ? (
-                <DashboardPanel
-                  title="Next steps"
-                  description="Shortcuts for the work in this workspace."
-                >
-                  <div className="action-row">
-                    {nextSteps.map((step) => (
-                      <Button
-                        key={step.href}
-                        asChild
-                        variant="outline"
-                        size="sm"
-                      >
-                        <Link to={step.href}>{step.label}</Link>
-                      </Button>
-                    ))}
-                  </div>
-                </DashboardPanel>
-              ) : null}
-              {learningClasses.length ? <LearnerDailyAgenda /> : null}
-              <DashboardPanel
-                title="My classes"
-                description="Classes you are enrolled in."
-                action={
-                  <Button asChild variant="ghost" size="sm">
-                    <Link to="/learning">View all</Link>
-                  </Button>
-                }
-              >
-                {learningClasses.length ? (
-                  <ul className="workspace-list">
-                    {learningClasses.map((item) => (
-                      <li key={item.id}>
-                        <StatusBadge>{readable(item.state)}</StatusBadge>
-                        <Link to={`/learning/classes/${item.details.classId}`}>
-                          <strong>{item.title}</strong>
-                        </Link>
-                        <small>{readable(item.details.creditMode)}</small>
-                        <Link to={`/learning/classes/${item.details.classId}`}>
-                          Continue learning
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <EmptyState
-                    title="No current classes"
-                    description="Classes appear here once your enrollment is confirmed."
-                    kind="first-use"
-                    actions={
-                      <Button asChild variant="outline" size="sm">
-                        <Link to="/discover">Find a class</Link>
-                      </Button>
-                    }
-                  />
-                )}
-              </DashboardPanel>
-              <RecentDestinationsPanel />
-              {otherWork.length ? (
-                <DashboardPanel
-                  title="Your work"
-                  description="Classes, applications, sessions and family records in this workspace."
-                >
-                  <ul className="workspace-list">
-                    {otherWork.map((item) => {
-                      const action = workspaceRecordAction(
-                        item.kind,
-                        item.details,
-                        capabilities,
-                      );
-                      return (
-                        <li key={`${item.kind}-${item.id}`}>
-                          <StatusBadge>{readable(item.state)}</StatusBadge>
-                          {action ? (
-                            <Link to={action.href}>
-                              <strong>{item.title}</strong>
-                            </Link>
-                          ) : (
-                            <strong>{item.title}</strong>
-                          )}
-                          <small>{workspaceKindLabel(item.kind)}</small>
-                          {action ? (
-                            <Link to={action.href}>{action.label}</Link>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </DashboardPanel>
-              ) : null}
-              <DashboardPanel
-                title="Highlights"
-                description="News and updates for this workspace."
-              >
-                <QueryState
-                  loading={
-                    highlights.loading ? 'Loading highlights.' : undefined
-                  }
-                  error={
-                    highlights.error instanceof Error
-                      ? highlights.error.message
-                      : undefined
-                  }
-                  onRetry={() => void highlights.refetch()}
-                  isEmpty={
-                    !highlights.loading && highlights.data?.items.length === 0
-                  }
-                  empty={
-                    <EmptyState title="No current highlights" kind="records" />
-                  }
-                >
-                  <ul className="workspace-list">
-                    {highlights.data?.items.map((item) => (
-                      <li key={item.id}>
-                        <strong>{item.title}</strong>
-                        {item.link ? (
-                          <a href={item.link}>Open highlight</a>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </QueryState>
-              </DashboardPanel>
-              {session?.workspace.capabilities.includes(
-                'manage_organization',
-              ) ? (
-                <DashboardPanel
-                  title="Administration"
-                  description="Organization settings, people and sites."
-                >
-                  <Button asChild variant="outline">
-                    <Link to="/organizations">View organizations</Link>
-                  </Button>
-                </DashboardPanel>
-              ) : null}
-            </>
-          }
-        />
-      </QueryState>
-    </PageFrame>
+    <WorkspaceHomeView
+      frameId="main-content"
+      givenName={firstName}
+      {...(session?.workspace.organizationName
+        ? { organizationName: session.workspace.organizationName }
+        : {})}
+      workspace={queryView(
+        workspace,
+        'Loading your workspace.',
+        'The request could not be completed.',
+      )}
+      onRetry={() => void workspace.refetch()}
+      nextSteps={nextSteps}
+      learnerAgenda={<LearnerDailyAgenda />}
+      learningClasses={learningClasses.map((item) => ({
+        id: item.id,
+        title: item.title,
+        state: readable(item.state),
+        creditMode: readable(item.details.creditMode),
+        href: `/learning/classes/${item.details.classId}`,
+      }))}
+      allClassesHref="/learning"
+      findClassHref="/discover"
+      recentDestinations={recent.map((item) => ({
+        href: item.path,
+        label: item.label,
+        kindLabel: recentDestinationKindLabels[item.kind],
+      }))}
+      onClearRecentDestinations={() => clearRecentDestinations(recentScope)}
+      otherWork={otherWork.map((item) => ({
+        key: `${item.kind}-${item.id}`,
+        title: item.title,
+        state: readable(item.state),
+        kindLabel: workspaceKindLabel(item.kind),
+        ...(() => {
+          const action = workspaceRecordAction(
+            item.kind,
+            item.details,
+            capabilities,
+          );
+          return action ? { action } : {};
+        })(),
+      }))}
+      highlights={queryView(highlights, 'Loading highlights.')}
+      highlightItems={(highlights.data?.items ?? []).map((item) => ({
+        id: item.id,
+        title: item.title,
+        ...(item.link ? { href: item.link } : {}),
+      }))}
+      onRetryHighlights={() => void highlights.refetch()}
+      {...(capabilities.includes('manage_organization')
+        ? { organizationsHref: '/organizations' }
+        : {})}
+    />
   );
 }

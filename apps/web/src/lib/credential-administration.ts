@@ -1,6 +1,6 @@
 import { iterateCollection } from '@becomuna/sdk';
 import { unwrap } from './api.js';
-import { useSdkQuery } from './query.js';
+import { useOptionalSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
 import type {
@@ -17,9 +17,11 @@ export * from './credential-administration-model.js';
 export function useCredentialDefinitions(
   scope: CredentialScope,
   permission: CredentialPermission,
+  enabled = true,
 ) {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(
+  return useOptionalSdkQuery(
+    enabled,
     `${scopeKey}:credential-definitions:${scope.kind}:${scope.id}:${permission}`,
     (signal) =>
       iterateCollection<CredentialVersion>(
@@ -59,9 +61,11 @@ export function useCredentialDefinitions(
 export function useCredentialIssuances(
   scope: CredentialScope,
   permission: 'issue_learning_credential' | 'revoke_learning_credential',
+  enabled = true,
 ) {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(
+  return useOptionalSdkQuery(
+    enabled,
     `${scopeKey}:credential-issuances:${scope.kind}:${scope.id}:${permission}`,
     (signal) =>
       iterateCollection<CredentialIssuance>(
@@ -101,9 +105,11 @@ export function useCredentialIssuances(
 export function useCredentialEligibility(
   scope: CredentialScope,
   versionId: string | undefined,
+  enabled = true,
 ) {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(
+  return useOptionalSdkQuery(
+    enabled,
     `${scopeKey}:credential-eligibility:${scope.kind}:${scope.id}:${versionId ?? ''}`,
     (signal) =>
       iterateCollection<CredentialEligible>(
@@ -140,9 +146,13 @@ export function useCredentialEligibility(
   );
 }
 
-export function useDeploymentCredentialClasses(deploymentId: string) {
+export function useDeploymentCredentialClasses(
+  deploymentId: string,
+  enabled = true,
+) {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(
+  return useOptionalSdkQuery(
+    enabled,
     `${scopeKey}:credential-classes:${deploymentId}`,
     (signal) =>
       iterateCollection<RequiredClass>(

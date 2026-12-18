@@ -1,4 +1,6 @@
+import type { PurchaseReceiptDetails } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
+import { formatDate } from './format.js';
 
 export type DeploymentPrice =
   paths['/api/v1/deployments/{deploymentId}/prices']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -89,6 +91,32 @@ export function receiptFacts(invoice: LearnerInvoice) {
     { label: 'Invoice status', value: invoice.state },
     { label: 'Receipt reference', value: invoice.id },
   ];
+}
+
+/** Brentwood receipt view of the authoritative invoice ledger. */
+export function purchaseReceiptDetails(
+  invoice: LearnerInvoice,
+): PurchaseReceiptDetails {
+  return {
+    status: paymentStatus(invoice),
+    ...(invoice.issuedAt ? { issuedAt: formatDate(invoice.issuedAt) } : {}),
+    total: formatPrice(invoice.total, invoice.currency),
+    paid: formatPrice(invoice.allocated, invoice.currency),
+    ...(isZeroAmount(invoice.outstanding)
+      ? {}
+      : { balanceDue: formatPrice(invoice.outstanding, invoice.currency) }),
+    seller: invoice.issuerName,
+    invoiceState: invoice.state,
+    reference: invoice.id,
+    lines: invoice.lines.map((line) => ({
+      id: line.id,
+      ...(line.description ? { description: line.description } : {}),
+      amount:
+        line.amount === null
+          ? null
+          : formatPrice(line.amount, invoice.currency),
+    })),
+  };
 }
 
 export type OfferingPrice =

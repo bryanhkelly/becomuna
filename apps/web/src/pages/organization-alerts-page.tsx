@@ -1,24 +1,20 @@
 import {
-  Notice,
-  PageFrame,
-  PageHeader,
-  Panel,
-  QueryState,
-  RecordList,
-  RecordRow,
+  OrganizationAlertPage as OrganizationAlertView,
+  OrganizationAlertsPage as OrganizationAlertsView,
+  type OrganizationAlertDraft,
 } from '@becomuna/brentwood';
-import { Link, useParams } from 'react-router-dom';
-import { CollectionState } from '../components/collection-state.js';
-import { OperationForm, formText } from '../components/operation-form.js';
+import { useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
+import type { OperationField } from '../lib/operation-draft.js';
+import { usePageDraft } from '../lib/page-draft.js';
+import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
-function audience(siteName: string | null): string {
-  return siteName ? `Everyone at ${siteName}` : 'Everyone in the organization';
-}
+const emptyDraft: OrganizationAlertDraft = { siteId: '', title: '', body: '' };
 
 /** Urgent school-family alerts an organization administrator sends to a
  * site or the whole organization. */
@@ -58,116 +54,79 @@ function OrganizationAlerts({ organizationId }: { organizationId: string }) {
         }),
       ),
   );
-  const siteOptions = [
-    { value: '', label: 'Whole organization' },
-    ...(sites.data?.items ?? [])
-      .filter((site) => site.status === 'active')
-      .map((site) => ({ value: site.id, label: site.name })),
+  const activeSites = (sites.data?.items ?? [])
+    .filter((site) => site.status === 'active')
+    .map((site) => ({ id: site.id, name: site.name }));
+  const fields: readonly OperationField[] = [
+    {
+      name: 'siteId',
+      label: 'Who receives it',
+      type: 'select',
+      options: [
+        { value: '', label: 'Whole organization' },
+        ...activeSites.map((site) => ({ value: site.id, label: site.name })),
+      ],
+    },
+    { name: 'title', label: 'Title', required: true },
+    { name: 'body', label: 'Message', type: 'textarea', required: true },
   ];
+  const sending = useSdkMutation<{ alertId: string }>();
+  const draft = usePageDraft(emptyDraft, fields, sending);
 
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Communications"
-        title="Urgent alerts"
-        subtitle="Closures, lockdowns and other notices everyone must see now."
-      />
-      <Link to={`/organizations/${organizationId}`}>Back to organization</Link>
-      <QueryState
-        loading={alerts.loading ? 'Loading alerts.' : undefined}
-        error={alerts.error instanceof Error ? alerts.error.message : undefined}
-        onRetry={() => void alerts.refetch()}
-      >
-        {alerts.data ? (
-          <>
-            <Panel
-              title="Send an alert"
-              description="An alert reaches everyone with a role in the organization or site, and their guardians. It is emailed and pushed even to people who turned off other messages, and is never held for quiet hours."
-            >
-              <Notice tone="attention">
-                Send alerts only for urgent safety or operational notices. Use
-                class announcements and campaigns for everything else.
-              </Notice>
-              <OperationForm
-                fields={[
-                  {
-                    name: 'siteId',
-                    label: 'Who receives it',
-                    type: 'select',
-                    options: siteOptions,
-                    initialValue: '',
+    <OrganizationAlertsView
+      frameId="main-content"
+      organizationHref={`/organizations/${organizationId}`}
+      alerts={queryView(alerts, 'Loading alerts.')}
+      items={(alerts.data?.items ?? []).map((item) => ({
+        id: item.alertId,
+        title: item.title,
+        href: `/alerts/${encodeURIComponent(item.alertId)}`,
+        sentAt: formatDateTime(item.sentAt),
+        siteName: item.siteName,
+        recipientCount: item.recipientCount,
+        ...(item.authorName ? { authorName: item.authorName } : {}),
+      }))}
+      onRetry={() => void alerts.refetch()}
+      sites={activeSites}
+      draft={draft.values}
+      onDraftChange={(next) => {
+        if (sending.pending) return;
+        draft.update(next);
+        sending.reset();
+      }}
+      dirty={draft.dirty}
+      errors={draft.errors}
+      send={commandState(sending, 'Alert sent.')}
+      onSend={() => {
+        if (sending.pending || !draft.validate()) return;
+        const values = draft.values;
+        void sending.execute(
+          async (idempotencyKey) =>
+            unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/alerts',
+                {
+                  headers,
+                  params: { path: { organizationId } },
+                  body: {
+                    ...(values.siteId ? { siteId: values.siteId } : {}),
+                    title: values.title.trim(),
+                    body: values.body.trim(),
+                    idempotencyKey,
                   },
-                  { name: 'title', label: 'Title', required: true },
-                  {
-                    name: 'body',
-                    label: 'Message',
-                    type: 'textarea',
-                    required: true,
-                  },
-                ]}
-                submitLabel="Send alert"
-                submitTone="danger"
-                successLabel="Alert sent."
-                refresh={[alerts.refetch]}
-                onSubmit={async (values) => {
-                  const siteId = formText(values['siteId']);
-                  return unwrap(
-                    await client.POST(
-                      '/api/v1/organizations/{organizationId}/alerts',
-                      {
-                        headers,
-                        params: { path: { organizationId } },
-                        body: {
-                          ...(siteId ? { siteId } : {}),
-                          title: formText(values['title']).trim(),
-                          body: formText(values['body']).trim(),
-                          idempotencyKey: values.idempotencyKey,
-                        },
-                      },
-                    ),
-                  );
-                }}
-                nextActions={(result) => [
-                  {
-                    href: `/alerts/${encodeURIComponent(result.alertId)}`,
-                    label: 'View alert',
-                  },
-                ]}
-              />
-            </Panel>
-            <Panel title="Sent alerts">
-              <CollectionState
-                query={{ ...alerts, data: { complete: true } }}
-                itemCount={alerts.data.items.length}
-                loadingLabel="Loading alerts."
-                emptyLabel="No alerts sent"
-                incompleteLabel="Only the 50 most recent alerts are shown."
-              >
-                <RecordList label="Sent alerts" presentation="plain">
-                  {alerts.data.items.map((item) => (
-                    <RecordRow
-                      key={item.alertId}
-                      title={item.title}
-                      href={`/alerts/${encodeURIComponent(item.alertId)}`}
-                      detail={[
-                        formatDateTime(item.sentAt),
-                        audience(item.siteName),
-                        item.recipientCount === null
-                          ? null
-                          : `${item.recipientCount} recipients`,
-                        item.authorName,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    />
-                  ))}
-                </RecordList>
-              </CollectionState>
-            </Panel>
-          </>
-        ) : null}
-      </QueryState>
-    </PageFrame>
+                },
+              ),
+            ),
+          { refresh: [alerts.refetch] },
+        );
+      }}
+      {...(sending.accepted && sending.result
+        ? {
+            sentAlertHref: `/alerts/${encodeURIComponent(sending.result.alertId)}`,
+          }
+        : {})}
+    />
   );
 }
 
@@ -190,28 +149,22 @@ function OrganizationAlert({ alertId }: { alertId: string }) {
     ),
   );
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow={alert.data?.organizationName ?? 'Urgent alert'}
-        title={alert.data?.title ?? 'Urgent alert'}
-        subtitle={
-          alert.data
-            ? `${audience(alert.data.siteName)} · ${formatDateTime(alert.data.sentAt)}`
-            : undefined
-        }
-      />
-      <Link to="/notifications">Back to notifications</Link>
-      <QueryState
-        loading={alert.loading ? 'Loading alert.' : undefined}
-        error={alert.error instanceof Error ? alert.error.message : undefined}
-        onRetry={() => void alert.refetch()}
-      >
-        {alert.data ? (
-          <Panel title="Message">
-            <p>{alert.data.body}</p>
-          </Panel>
-        ) : null}
-      </QueryState>
-    </PageFrame>
+    <OrganizationAlertView
+      frameId="main-content"
+      notificationsHref="/notifications"
+      alert={queryView(alert, 'Loading alert.')}
+      {...(alert.data
+        ? {
+            details: {
+              organizationName: alert.data.organizationName,
+              title: alert.data.title,
+              siteName: alert.data.siteName,
+              sentAt: formatDateTime(alert.data.sentAt),
+              body: alert.data.body,
+            },
+          }
+        : {})}
+      onRetry={() => void alert.refetch()}
+    />
   );
 }

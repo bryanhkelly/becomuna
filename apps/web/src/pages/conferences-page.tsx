@@ -1,12 +1,6 @@
 import { formatDateTime } from '../lib/format.js';
 import {
-  DirectoryTable,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  Notice,
-  Panel,
-  type DirectoryColumn,
+  ConferencesPage as ConferencesView,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
@@ -14,17 +8,9 @@ import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
+import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-
-type ConferenceSeries = {
-  id: string;
-  operationId: string;
-  organizerId: string;
-  title: string;
-  state: string;
-  slotCount: number;
-};
 
 type ConferenceBooking = {
   id: string;
@@ -141,102 +127,54 @@ export function ConferencesPage() {
       return unwrap(response);
     },
   );
-  const seriesColumns = useMemo<DirectoryColumn<ConferenceSeries>[]>(
-    () => [
-      { id: 'title', title: 'Series', render: (item) => item.title },
-      { id: 'state', title: 'State', render: (item) => item.state },
-      { id: 'slots', title: 'Slots', render: (item) => item.slotCount },
-    ],
-    [],
-  );
-  const bookingColumns = useMemo<DirectoryColumn<ConferenceBooking>[]>(
-    () => [
-      { id: 'title', title: 'Conference', render: (item) => item.title },
-      {
-        id: 'window',
-        title: 'Scheduled time',
-        render: (item) => formatWindow(item),
-      },
-      { id: 'learner', title: 'Learner', render: (item) => item.learnerId },
-      { id: 'state', title: 'State', render: (item) => item.state },
-    ],
-    [],
-  );
 
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Family and staff"
-        title="Parent-teacher conferences"
-        subtitle="Authorized dependent availability, booking, rescheduling, preparation, and actual conference outcome."
-      />
-      <Notice tone="info">
-        A booking reserves a slot. It is not proof that a conference was held.
-        Times are rendered from server-provided timestamps in the browser's
-        locale; the booking request still uses the canonical learner and slot
-        identifiers.
-      </Notice>
-      <div className="operations-grid">
-        <Panel title="Conference series">
-          <DirectoryTable
-            label="Conference series"
-            caption="Authorized conference series for the current operation."
-            rows={series.data?.items || []}
-            columns={seriesColumns}
-            rowKey={(item) => item.id}
-            loading={series.loading ? 'Loading conference series.' : false}
-            {...(series.error instanceof Error
-              ? { error: series.error.message }
-              : {})}
-            onRetry={() => void series.refetch()}
-            empty={<EmptyState title="No conference series" kind="records" />}
-          />
-        </Panel>
-        <Panel title="Conference bookings">
-          <DirectoryTable
-            label="Conference bookings"
-            caption="Authorized bookings and conference states for this context."
-            rows={bookings.data?.items || []}
-            columns={bookingColumns}
-            rowKey={(item) => item.id}
-            loading={bookings.loading ? 'Loading conference bookings.' : false}
-            {...(bookings.error instanceof Error
-              ? { error: bookings.error.message }
-              : {})}
-            onRetry={() => void bookings.refetch()}
-            empty={<EmptyState title="No conference bookings" kind="records" />}
-          />
-        </Panel>
-      </div>
-      <Panel title="Available slots for a learner">
-        <OperationForm
-          fields={[
-            {
-              name: 'learnerId',
-              label: 'Dependent learner ID',
-              required: true,
-            },
-          ]}
-          submitLabel="Read authorized slots"
-          successLabel="Read complete."
-          renderResult={(result) => <ConferenceSlotsResult result={result} />}
-          onSubmit={async (values) =>
-            unwrap(
-              await client.GET('/api/v1/conference-slots', {
-                headers,
-                params: {
-                  query: {
-                    learnerId: formText(values['learnerId']).trim(),
-                    limit: 99,
+    <ConferencesView
+      frameId="main-content"
+      series={queryView(series, 'Loading conference series.')}
+      seriesItems={series.data?.items ?? []}
+      onRetrySeries={() => void series.refetch()}
+      bookings={queryView(bookings, 'Loading conference bookings.')}
+      bookingItems={(bookings.data?.items ?? []).map(
+        (item: ConferenceBooking) => ({
+          id: item.id,
+          title: item.title,
+          window: formatWindow(item),
+          learnerId: item.learnerId,
+          state: item.state,
+        }),
+      )}
+      onRetryBookings={() => void bookings.refetch()}
+      forms={{
+        availableSlots: (
+          <OperationForm
+            fields={[
+              {
+                name: 'learnerId',
+                label: 'Dependent learner ID',
+                required: true,
+              },
+            ]}
+            submitLabel="Read authorized slots"
+            successLabel="Read complete."
+            renderResult={(result) => <ConferenceSlotsResult result={result} />}
+            onSubmit={async (values) =>
+              unwrap(
+                await client.GET('/api/v1/conference-slots', {
+                  headers,
+                  params: {
+                    query: {
+                      learnerId: formText(values['learnerId']).trim(),
+                      limit: 99,
+                    },
                   },
-                },
-              }),
-            )
-          }
-        />
-      </Panel>
-      <div className="operations-grid">
-        <Panel title="Book conference">
+                }),
+              )
+            }
+          />
+        ),
+
+        book: (
           <OperationForm
             compact
             fields={[
@@ -262,8 +200,8 @@ export function ConferencesPage() {
             }
             onSuccess={bookings.refetch}
           />
-        </Panel>
-        <Panel title="Reschedule booking">
+        ),
+        reschedule: (
           <OperationForm
             compact
             fields={[
@@ -296,8 +234,8 @@ export function ConferencesPage() {
             }
             onSuccess={bookings.refetch}
           />
-        </Panel>
-        <Panel title="Cancel booking">
+        ),
+        cancel: (
           <OperationForm
             compact
             fields={[
@@ -320,8 +258,8 @@ export function ConferencesPage() {
             }
             onSuccess={bookings.refetch}
           />
-        </Panel>
-        <Panel title="Create conference series">
+        ),
+        createSeries: (
           <OperationForm
             compact
             fields={[{ name: 'title', label: 'Series title', required: true }]}
@@ -340,8 +278,8 @@ export function ConferencesPage() {
             }
             onSuccess={series.refetch}
           />
-        </Panel>
-        <Panel title="Publish conference series">
+        ),
+        publishSeries: (
           <OperationForm
             compact
             fields={[{ name: 'seriesId', label: 'Series ID', required: true }]}
@@ -361,8 +299,8 @@ export function ConferencesPage() {
             }
             onSuccess={series.refetch}
           />
-        </Panel>
-        <Panel title="Create conference slot">
+        ),
+        createSlot: (
           <OperationForm
             compact
             fields={[
@@ -406,11 +344,8 @@ export function ConferencesPage() {
             }
             onSuccess={series.refetch}
           />
-        </Panel>
-        <Panel
-          title="Office hours"
-          description="Back-to-back bookable slots at the same local time every week, in the calendar's time zone."
-        >
+        ),
+        officeHours: (
           <OperationForm
             compact
             fields={[
@@ -486,8 +421,8 @@ export function ConferencesPage() {
             }
             onSuccess={series.refetch}
           />
-        </Panel>
-        <Panel title="Prepare conference">
+        ),
+        prepare: (
           <OperationForm
             compact
             fields={[
@@ -533,8 +468,8 @@ export function ConferencesPage() {
               )
             }
           />
-        </Panel>
-        <Panel title="Complete conference">
+        ),
+        complete: (
           <OperationForm
             compact
             fields={[
@@ -601,8 +536,8 @@ export function ConferencesPage() {
             }
             onSuccess={bookings.refetch}
           />
-        </Panel>
-        <Panel title="Read permitted conference notes">
+        ),
+        readNotes: (
           <OperationForm
             compact
             fields={[
@@ -625,8 +560,8 @@ export function ConferencesPage() {
               )
             }
           />
-        </Panel>
-      </div>
-    </PageFrame>
+        ),
+      }}
+    />
   );
 }

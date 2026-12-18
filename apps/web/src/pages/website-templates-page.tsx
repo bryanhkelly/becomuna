@@ -1,14 +1,9 @@
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import {
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Panel,
-} from '@becomuna/brentwood';
+import { WebsiteTemplatesPage as WebsiteTemplatesView } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
+import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 export function WebsiteTemplatesPage() {
   const { scopeKey } = useSession();
@@ -25,35 +20,16 @@ function ScopedWebsiteTemplates() {
       ),
   );
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Launch Studio"
-        title="Website templates"
-        subtitle="Available versioned website templates. Selection and publication require an authorized site and revision."
-      />
-      <QueryState
-        loading={templates.loading ? 'Loading templates.' : undefined}
-        error={
-          templates.error instanceof Error ? templates.error.message : undefined
-        }
-        onRetry={() => void templates.refetch()}
-        isEmpty={!templates.loading && templates.data?.length === 0}
-        empty={<EmptyState title="No available templates" kind="records" />}
-      >
-        <div className="operations-grid">
-          {templates.data?.map((template) => (
-            <Panel
-              key={template.id}
-              title={template.name}
-              description={template.code}
-            >
-              <p>
-                Template version: <code>{template.versionId}</code>
-              </p>
-            </Panel>
-          ))}
-        </div>
-      </QueryState>
-    </PageFrame>
+    <WebsiteTemplatesView
+      frameId="main-content"
+      templates={queryView(templates, 'Loading templates.')}
+      items={(templates.data ?? []).map((template) => ({
+        id: template.id,
+        name: template.name,
+        code: template.code,
+        versionId: template.versionId,
+      }))}
+      onRetry={() => void templates.refetch()}
+    />
   );
 }

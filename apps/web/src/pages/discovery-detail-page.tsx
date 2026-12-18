@@ -1,20 +1,29 @@
 import { learningDestination } from '../lib/learning-destination.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  Button,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  RecordFacts,
-  Notice,
-  StatusBadge,
+  DiscoveryDetailPage as DiscoveryDetailView,
+  type DiscoveryDetailPurchase,
 } from '@becomuna/brentwood';
-import { Link, useParams } from 'react-router-dom';
-import { AdmissionApplicationPanel } from '../components/admission-application-panel.js';
-import { PurchasePanel } from '../components/purchase-panel.js';
+import { useParams } from 'react-router-dom';
+import { AdmissionState } from '../components/admission-application-state.js';
+import { PurchaseState } from '../components/purchase-state.js';
 import { loadDeployment } from '../lib/learner-data.js';
+import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
+
+/** Purchase is read only once the deployment itself has loaded. */
+const unloadedPurchase: DiscoveryDetailPurchase = {
+  prices: { kind: 'ready' },
+  items: [],
+  beneficiaryOptions: [],
+  beneficiary: '',
+  onBeneficiaryChange: () => undefined,
+  state: { kind: 'idle' },
+  soldOut: false,
+  policyLinks: [],
+  purchasesHref: '/me/purchases',
+  onBuy: () => undefined,
+};
 
 export function DiscoveryDetailPage() {
   const { deploymentId = '' } = useParams();
@@ -23,95 +32,54 @@ export function DiscoveryDetailPage() {
     `${scopeKey}:discovery:${deploymentId}`,
     (signal) => loadDeployment({ api: context, client }, deploymentId, signal),
   );
-
+  const view = {
+    frameId: 'main-content',
+    discoveryHref: '/discover',
+    detail: queryView(detail, 'Loading this learning opportunity.'),
+    onRetry: () => void detail.refetch(),
+  };
+  const data = detail.data;
+  if (!data)
+    return <DiscoveryDetailView {...view} purchase={unloadedPurchase} />;
+  const active = data.state === 'active';
+  const opportunity = {
+    state: data.state,
+    authorization: data.authorizationState || 'Not required',
+    creditEligible: data.creditEligible,
+    classes: data.classes.map((item) => ({
+      id: item.id,
+      title: item.title,
+      state: item.state,
+      deliveryMode: item.deliveryMode,
+      sessionCount: item.sessionCount,
+      capacity: item.capacity,
+      registrationHref: learningDestination(`/register/${item.id}`, context),
+    })),
+  };
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Learning opportunity"
-        title={detail.data?.name || 'Deployment'}
-        subtitle="Class availability, capacity, and registration are read from the authoritative deployment and Class records."
-        actions={
-          <Button asChild variant="secondary">
-            <Link to="/discover">Back to discovery</Link>
-          </Button>
-        }
-      />
-      <QueryState
-        loading={
-          detail.loading ? 'Loading this learning opportunity.' : undefined
-        }
-        error={detail.error instanceof Error ? detail.error.message : undefined}
-        onRetry={() => void detail.refetch()}
-      >
-        {detail.data ? (
-          <>
-            <RecordFacts
-              columns={3}
-              items={[
-                { label: 'State', value: detail.data.state },
-                {
-                  label: 'Authorization',
-                  value: detail.data.authorizationState || 'Not required',
-                },
-                {
-                  label: 'Participation',
-                  value: detail.data.creditEligible
-                    ? 'Credit eligible'
-                    : 'Noncredit',
-                },
-              ]}
-            />
-            <Notice tone="info">
-              Class discovery does not grant participation. Registration,
-              consent, capacity, entitlement, and enrollment are checked
-              independently by the API.
-            </Notice>
-            <PurchasePanel
-              deploymentId={detail.data.id}
-              available={detail.data.state === 'active'}
-            />
-            {detail.data.creditEligible ? (
-              <AdmissionApplicationPanel
-                deploymentId={detail.data.id}
-                submissionOpen={detail.data.state === 'active'}
+    <PurchaseState deploymentId={data.id}>
+      {(purchase) =>
+        data.creditEligible ? (
+          <AdmissionState deploymentId={data.id} submissionOpen={active}>
+            {(admission) => (
+              <DiscoveryDetailView
+                {...view}
+                title={data.name || 'Deployment'}
+                opportunity={opportunity}
+                purchase={purchase}
+                admission={admission}
               />
-            ) : null}
-            {detail.data.classes.length === 0 ? (
-              <EmptyState
-                title="No Classes are available"
-                description="Classes appear here once the program creates them."
-              />
-            ) : null}
-            <div className="discovery-grid">
-              {detail.data.classes.map((item) => (
-                <article className="discovery-card" key={item.id}>
-                  <div className="card-actions">
-                    <StatusBadge>{item.state}</StatusBadge>
-                    <StatusBadge>{item.deliveryMode}</StatusBadge>
-                  </div>
-                  <h2>{item.title}</h2>
-                  <p>
-                    {item.sessionCount} scheduled session
-                    {item.sessionCount === 1 ? '' : 's'}
-                  </p>
-                  <p>
-                    {item.capacity === null
-                      ? 'Capacity not limited'
-                      : `${item.capacity} seats configured`}
-                  </p>
-                  <Button asChild>
-                    <Link
-                      to={learningDestination(`/register/${item.id}`, context)}
-                    >
-                      Check registration
-                    </Link>
-                  </Button>
-                </article>
-              ))}
-            </div>
-          </>
-        ) : null}
-      </QueryState>
-    </PageFrame>
+            )}
+          </AdmissionState>
+        ) : (
+          <DiscoveryDetailView
+            {...view}
+            title={data.name || 'Deployment'}
+            opportunity={opportunity}
+            purchase={purchase}
+          />
+        )
+      }
+    </PurchaseState>
   );
 }

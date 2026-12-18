@@ -1,19 +1,14 @@
-import {
-  Button,
-  Notice,
-  PageFrame,
-  PageHeader,
-  QueryState,
-} from '@becomuna/brentwood';
+import { PurchaseReturnPage as PurchaseReturnView } from '@becomuna/brentwood';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { PurchaseReceipt } from '../components/purchase-receipt.js';
+import { useLocation, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import {
   checkoutDestination,
   paymentStatus,
+  purchaseReceiptDetails,
   readPurchaseReturn,
 } from '../lib/learner-purchase.js';
+import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -29,13 +24,11 @@ export function PurchaseReturnPage() {
   const target = readPurchaseReturn(outcome, search);
   if (!target) {
     return (
-      <PageFrame id="main-content" tabIndex={-1}>
-        <PageHeader eyebrow="Purchase" title="Purchase not found" />
-        <Notice tone="attention">
-          This payment link is incomplete. Your purchases are listed in{' '}
-          <Link to="/me/purchases">My purchases</Link>.
-        </Notice>
-      </PageFrame>
+      <PurchaseReturnView
+        frameId="main-content"
+        invalidLink
+        purchasesHref="/me/purchases"
+      />
     );
   }
   return <PurchaseReturn key={target.invoiceId} {...target} />;
@@ -66,10 +59,10 @@ function PurchaseReturn({
   const buyer = invoice.data?.payerOrganizationId ?? null;
   const purchasesLink = buyer
     ? {
-        to: `/organizations/${encodeURIComponent(buyer)}/purchasing`,
+        href: `/organizations/${encodeURIComponent(buyer)}/purchasing`,
         label: 'Curriculum purchases',
       }
-    : { to: '/me/purchases', label: 'My purchases' };
+    : { href: '/me/purchases', label: 'My purchases' };
   const [attempts, setAttempts] = useState(0);
   const refetch = useRef(invoice.refetch);
   refetch.current = invoice.refetch;
@@ -113,90 +106,38 @@ function PurchaseReturn({
       },
     );
 
-  const title =
-    status === 'paid'
-      ? 'Payment received'
-      : outcome === 'cancelled'
-        ? 'Payment not completed'
-        : 'Confirming your payment';
   return (
-    <PageFrame id="main-content" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Purchase"
-        title={title}
-        actions={
-          <Button asChild variant="secondary">
-            <Link to={purchasesLink.to}>{purchasesLink.label}</Link>
-          </Button>
-        }
-      />
-      <QueryState
-        loading={
-          invoice.loading && !invoice.data ? 'Loading your receipt.' : undefined
-        }
-        error={
-          invoice.error instanceof Error ? invoice.error.message : undefined
-        }
-        onRetry={() => void invoice.refetch()}
-      >
-        {status === 'paid' && buyer ? (
-          <Notice tone="success" announcement="polite">
-            Your payment is recorded. The seller fulfills the curriculum license
-            next; follow it in{' '}
-            <Link to={purchasesLink.to}>{purchasesLink.label}</Link>.
-          </Notice>
-        ) : status === 'paid' ? (
-          <Notice tone="success" announcement="polite">
-            Your payment is recorded. Access is granted once fulfillment
-            completes; then register for a Class from{' '}
-            <Link to="/discover">Discover</Link>.
-          </Notice>
-        ) : outcome === 'cancelled' ? (
-          <Notice tone="attention">
-            No payment was taken. Your order is saved and you can return to the
-            payment page.
-          </Notice>
-        ) : waiting ? (
-          <Notice tone="info" announcement="polite">
-            Waiting for the payment provider to confirm. This usually takes a
-            few seconds.
-          </Notice>
-        ) : status === 'awaiting' ? (
-          <Notice tone="attention">
-            We have not received confirmation yet. If you were charged, the
-            payment will appear here automatically; you do not need to pay
-            again.
-          </Notice>
-        ) : null}
-        {status === 'awaiting' && !waiting ? (
-          <div className="action-row">
-            {outcome === 'cancelled' ? (
-              <Button type="button" disabled={retry.pending} onClick={resume}>
-                {retry.pending ? 'Opening payment…' : 'Return to payment'}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setAttempts(0);
-                  void invoice.refetch();
-                }}
-              >
-                Check again
-              </Button>
-            )}
-          </div>
-        ) : null}
-        {retry.error ? (
-          <Notice tone="danger" announcement="assertive">
-            {retry.error instanceof Error
-              ? retry.error.message
-              : 'The payment page could not be opened.'}
-          </Notice>
-        ) : null}
-        {invoice.data ? <PurchaseReceipt invoice={invoice.data} /> : null}
-      </QueryState>
-    </PageFrame>
+    <PurchaseReturnView
+      frameId="main-content"
+      outcome={outcome}
+      {...(status ? { status } : {})}
+      purchasesLink={purchasesLink}
+      organizationPurchase={Boolean(buyer)}
+      discoverHref="/discover"
+      waiting={waiting}
+      invoice={queryView(invoice, 'Loading your receipt.')}
+      {...(invoice.data
+        ? { receipt: purchaseReceiptDetails(invoice.data) }
+        : {})}
+      onRetry={() => void invoice.refetch()}
+      onCheckAgain={() => {
+        setAttempts(0);
+        void invoice.refetch();
+      }}
+      payment={
+        retry.pending
+          ? { kind: 'pending' }
+          : retry.error
+            ? {
+                kind: 'failed',
+                detail:
+                  retry.error instanceof Error
+                    ? retry.error.message
+                    : 'The payment page could not be opened.',
+              }
+            : { kind: 'idle' }
+      }
+      onReturnToPayment={resume}
+    />
   );
 }
