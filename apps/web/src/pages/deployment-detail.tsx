@@ -1,15 +1,11 @@
 import { useSession } from '../lib/session.js';
 import {
   Button,
-  DirectoryTable,
-  EmptyState,
-  QueryState,
-  RecordFacts,
-  RecordHeader,
-  RecordLayout,
+  DeploymentRecordPage as DeploymentRecordView,
   Panel,
-  StatusBadge,
+  type DeploymentRecordPageProps,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -19,6 +15,7 @@ export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
   const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
+  const [tab, setTab] = useState('overview');
   const query = useSdkQuery(
     `${scopeKey}:deployment:${deploymentId}`,
     async (signal) =>
@@ -30,159 +27,119 @@ export function DeploymentDetailPage() {
         }),
       ),
   );
-  if (!configured)
-    return (
-      <div className="page-pad">
-        <EmptyState
-          title="Connect an authorized session"
-          description="Deployment records are protected by the current institutional and operation scope."
-        />
-      </div>
-    );
+  const classesHref = `/classes?deployment=${encodeURIComponent(deploymentId)}`;
   const record = query.data;
+  const state: DeploymentRecordPageProps['state'] = !configured
+    ? {
+        kind: 'restricted',
+        message:
+          'Connect an authorized session. Deployment records are protected by the current institutional and operation scope.',
+      }
+    : record
+      ? {
+          kind: 'ready',
+          record: {
+            name: record.name || 'Deployment',
+            subtitle: deploymentId,
+            status: { label: record.state || 'Unknown', tone: 'neutral' },
+            facts: [
+              {
+                label: 'Operation',
+                value: <code>{record.operationId || '-'}</code>,
+              },
+              {
+                label: 'Program',
+                value: <code>{record.programId || '-'}</code>,
+              },
+              {
+                label: 'Offering',
+                value: <code>{record.offeringId || '-'}</code>,
+              },
+              {
+                label: 'Offering version',
+                value: <code>{record.offeringVersionId || '-'}</code>,
+              },
+              {
+                label: 'Authorization',
+                value: record.authorizationState || 'Not present',
+              },
+              {
+                label: 'Participation',
+                value: record.creditEligible ? 'Credit eligible' : 'Noncredit',
+              },
+              { label: 'Timezone', value: record.timezone || '-' },
+              { label: 'Starts', value: record.startsAt || '-' },
+              { label: 'Ends', value: record.endsAt || '-' },
+            ],
+            classes: {
+              rows: record.classes.map((row) => ({
+                id: row.id,
+                name: row.title,
+                status: { label: row.state, tone: 'neutral' },
+                delivery: row.deliveryMode,
+                capacity:
+                  row.capacity == null ? 'Unbounded' : String(row.capacity),
+                sessions: String(row.sessionCount),
+                openAllowed: true,
+                href: `/classes/${row.id}`,
+              })),
+              description:
+                'Classes projected from this deployment. The offering version does not itself authorize local operation.',
+              caption: 'Classes in this deployment.',
+              empty: {
+                title: 'No Classes deployed',
+                description:
+                  'Create a class once the deployment, curriculum and schedule are ready.',
+                action: { label: 'Create class', href: classesHref },
+              },
+            },
+          },
+        }
+      : query.error != null
+        ? {
+            kind: 'error',
+            message:
+              query.error instanceof Error
+                ? query.error.message
+                : 'The deployment could not load.',
+          }
+        : { kind: 'loading', message: 'Loading deployment...' };
+
   return (
-    <div className="page-pad">
-      <QueryState
-        loading={query.loading ? 'Loading deployment...' : undefined}
-        error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={() => void query.refetch()}
-      >
-        <RecordLayout
-          header={
-            <RecordHeader
-              eyebrow="Institutional deployment"
-              title={record?.name || 'Deployment'}
-              subtitle={<code>{deploymentId}</code>}
-              status={<StatusBadge>{record?.state || 'Unknown'}</StatusBadge>}
-              actions={
-                <>
-                  <Button asChild variant="outline">
-                    <Link to="/deployments">Directory</Link>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <Link to={`/deployments/${deploymentId}/credentials`}>
-                      Program credentials
-                    </Link>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => void query.refetch()}
-                  >
-                    Refresh
-                  </Button>
-                </>
-              }
-            />
-          }
-          main={
-            <Panel
-              title="Classes"
-              description="Classes projected from this deployment. The offering version does not itself authorize local operation."
+    <DeploymentRecordView
+      frameId="main-content"
+      state={state}
+      selectedTab={tab}
+      onTabChange={setTab}
+      onRetry={() => void query.refetch()}
+      actions={
+        configured ? (
+          <>
+            <Button asChild variant="outline">
+              <Link to="/deployments">Directory</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to={`/deployments/${deploymentId}/credentials`}>
+                Program credentials
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void query.refetch()}
             >
-              <DirectoryTable
-                label="Deployment Classes"
-                caption="Classes in this deployment."
-                rows={record?.classes ?? []}
-                rowKey={(row) => row.id}
-                columns={[
-                  {
-                    id: 'title',
-                    title: 'Class',
-                    render: (row) => (
-                      <Link to={`/classes/${row.id}`}>
-                        <strong>{row.title}</strong>
-                      </Link>
-                    ),
-                  },
-                  {
-                    id: 'state',
-                    title: 'State',
-                    render: (row) => <StatusBadge>{row.state}</StatusBadge>,
-                  },
-                  {
-                    id: 'mode',
-                    title: 'Delivery mode',
-                    render: (row) => row.deliveryMode,
-                  },
-                  {
-                    id: 'capacity',
-                    title: 'Capacity',
-                    render: (row) => row.capacity ?? 'Unbounded',
-                  },
-                  {
-                    id: 'sessions',
-                    title: 'Sessions',
-                    render: (row) => row.sessionCount,
-                  },
-                ]}
-                empty={
-                  <EmptyState
-                    title="No Classes deployed"
-                    description="Create a class once the deployment, curriculum and schedule are ready."
-                    actions={
-                      <Button asChild variant="outline">
-                        <Link
-                          to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
-                        >
-                          Create class
-                        </Link>
-                      </Button>
-                    }
-                  />
-                }
-              />
-            </Panel>
-          }
-          rail={
-            <div className="rail-stack">
-              <Panel title="Deployment facts">
-                <RecordFacts
-                  columns={1}
-                  items={[
-                    {
-                      label: 'Operation',
-                      value: <code>{record?.operationId || '-'}</code>,
-                    },
-                    {
-                      label: 'Program',
-                      value: <code>{record?.programId || '-'}</code>,
-                    },
-                    {
-                      label: 'Offering',
-                      value: <code>{record?.offeringId || '-'}</code>,
-                    },
-                    {
-                      label: 'Offering version',
-                      value: <code>{record?.offeringVersionId || '-'}</code>,
-                    },
-                    {
-                      label: 'Authorization',
-                      value: record?.authorizationState || 'Not present',
-                    },
-                    {
-                      label: 'Participation',
-                      value: record?.creditEligible
-                        ? 'Credit eligible'
-                        : 'Noncredit',
-                    },
-                    { label: 'Timezone', value: record?.timezone || '-' },
-                    { label: 'Starts', value: record?.startsAt || '-' },
-                    { label: 'Ends', value: record?.endsAt || '-' },
-                  ]}
-                />
-              </Panel>
-              <Panel title="Owned destinations">
-                <Link
-                  to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
-                >
-                  Manage classes
-                </Link>
-              </Panel>
-            </div>
-          }
-        />
-      </QueryState>
-    </div>
+              Refresh
+            </Button>
+          </>
+        ) : undefined
+      }
+      rail={
+        configured ? (
+          <Panel title="Owned destinations">
+            <Link to={classesHref}>Manage classes</Link>
+          </Panel>
+        ) : undefined
+      }
+    />
   );
 }

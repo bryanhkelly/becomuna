@@ -1,19 +1,14 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  ActionDialog,
-  Button,
-  DirectoryTable,
   EmptyState,
-  Field,
-  Input,
-  PageFrame,
-  PageHeader,
-  Notice,
-  type DirectoryColumn,
+  OrganizationDirectoryPage as OrganizationDirectoryView,
+  type OrganizationDirectoryRow,
+  type PageCommandState,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiRequestError, unwrap } from '../lib/api.js';
+import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 
 type Organization = {
@@ -51,24 +46,9 @@ export function OrganizationsPage() {
   );
   const navigate = useNavigate();
 
-  const columns = useMemo<DirectoryColumn<Organization>[]>(
-    () => [
-      {
-        id: 'name',
-        title: 'Organization',
-        render: (item) => (
-          <Link to={`/organizations/${item.id}`}>{item.name}</Link>
-        ),
-      },
-      { id: 'status', title: 'Status', render: (item) => item.status },
-      { id: 'id', title: 'Reference', render: (item) => item.entityRefId },
-    ],
-    [],
-  );
-
-  function updateIntent(value: string, target: 'name' | 'legalName') {
-    if (target === 'name') setName(value);
-    else setLegalName(value);
+  function updateIntent(next: { name: string; legalName: string }) {
+    setName(next.name);
+    setLegalName(next.legalName);
     setIntentId(crypto.randomUUID());
   }
 
@@ -111,108 +91,69 @@ export function OrganizationsPage() {
     }
   }
 
-  if (!canManage && !canEstablish) {
-    return (
-      <PageFrame id="main-content" tabIndex={-1}>
-        <PageHeader title="Organizations" />
-        <Notice tone="attention">
-          Your current workspace does not authorize organization administration.
-        </Notice>
-        <p>
-          You can still <Link to="/site/new">create your own site</Link> in a
-          new organization you administer.
-        </p>
-      </PageFrame>
-    );
-  }
+  const command: PageCommandState = pending
+    ? { kind: 'pending' }
+    : commandError
+      ? { kind: 'failed', detail: commandError }
+      : { kind: 'idle' };
+  const authorized = canManage || canEstablish;
+  const rows: OrganizationDirectoryRow[] = authorized
+    ? ((page.data?.items ?? []) as readonly Organization[]).map((item) => ({
+        id: item.id,
+        name: item.name,
+        reference: item.entityRefId,
+        status: { label: item.status, tone: 'neutral' },
+        openAllowed: true,
+      }))
+    : [];
+  const nextCursor = page.data?.nextCursor;
 
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Administration"
-        title="Organizations"
-        subtitle="Authorized organizations for the current workspace."
-        actions={
-          <div className="inline-actions">
-            <Link to="/site/new">Create a site</Link>
-            {canEstablish ? (
-              <Button type="button" onClick={() => setDialogOpen(true)}>
-                Create organization
-              </Button>
-            ) : null}
-          </div>
-        }
-      />
-      <DirectoryTable
-        label="Organizations"
-        caption="Authorized organization records in deterministic order."
-        rows={page.data?.items || []}
-        columns={columns}
-        rowKey={(item) => item.id}
-        loading={page.loading ? 'Loading organizations.' : false}
-        {...(page.error instanceof Error ? { error: page.error.message } : {})}
-        onRetry={() => void page.refetch()}
-        empty={<EmptyState title="No organizations found" kind="records" />}
-        pagination={
-          <div className="pagination-controls">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!cursor}
-              onClick={() => window.history.back()}
-            >
-              Previous
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!page.data?.nextCursor}
-              onClick={() => {
-                if (page.data?.nextCursor) {
-                  setParams({ cursor: page.data.nextCursor });
-                }
-              }}
-            >
-              Next
-            </Button>
-          </div>
-        }
-      />
-      <ActionDialog
-        open={dialogOpen}
-        title="Create organization"
-        description="The server will validate authorization and persist the record before this workflow continues."
-        confirmLabel="Create organization"
-        pending={pending}
-        pendingLabel="Creating organization"
-        confirmDisabled={!name.trim()}
-        onClose={() => setDialogOpen(false)}
-        onConfirm={() => void createOrganization()}
-      >
-        <div className="form-stack">
-          <Field label="Name" required>
-            <Input
-              value={name}
-              required
-              autoFocus
-              onChange={(event) => updateIntent(event.target.value, 'name')}
-            />
-          </Field>
-          <Field label="Legal name">
-            <Input
-              value={legalName}
-              onChange={(event) =>
-                updateIntent(event.target.value, 'legalName')
-              }
-            />
-          </Field>
-          {commandError ? (
-            <Notice tone="danger" announcement="assertive">
-              {commandError}
-            </Notice>
-          ) : null}
-        </div>
-      </ActionDialog>
-    </PageFrame>
+    <OrganizationDirectoryView
+      frameId="main-content"
+      {...(authorized
+        ? { subtitle: 'Authorized organizations for the current workspace.' }
+        : {})}
+      detailColumns={['reference']}
+      recordHref={(id) => `/organizations/${id}`}
+      table={{
+        label: 'Organizations',
+        caption: 'Authorized organization records in deterministic order.',
+        rows,
+        state: authorized
+          ? queryView(page, 'Loading organizations.')
+          : {
+              kind: 'restricted',
+              message:
+                'Your current workspace does not authorize organization administration.',
+            },
+        onRetry: () => void page.refetch(),
+        empty: <EmptyState title="No organizations found" kind="records" />,
+      }}
+      {...(authorized
+        ? {
+            paging: {
+              ...(cursor
+                ? { onPreviousPage: () => window.history.back() }
+                : {}),
+              ...(nextCursor
+                ? { onNextPage: () => setParams({ cursor: nextCursor }) }
+                : {}),
+            },
+          }
+        : {})}
+      {...(canEstablish
+        ? {
+            create: {
+              open: dialogOpen,
+              onOpenChange: setDialogOpen,
+              draft: { name, legalName },
+              onDraftChange: updateIntent,
+              command,
+              onSubmit: () => void createOrganization(),
+            },
+          }
+        : {})}
+    />
   );
 }

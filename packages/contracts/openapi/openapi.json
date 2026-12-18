@@ -11079,8 +11079,6 @@
                           "enum": [
                             "me.activity",
                             "me.settings",
-                            "me.events",
-                            "me.calendar",
                             "me.calendar.events.new",
                             "me.calendar.events.by-event-id",
                             "dashboard",
@@ -11088,7 +11086,6 @@
                             "intelligence.by-domain",
                             "reports",
                             "reports.by-report-key",
-                            "events",
                             "events.by-event-id",
                             "learning",
                             "learning.classroom-connect",
@@ -11099,7 +11096,6 @@
                             "facilitation",
                             "calendar",
                             "calendar.by-source.by-event-id",
-                            "school-calendar",
                             "website-templates",
                             "organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website",
                             "organizations.by-organization-id.sites.by-site-id.settings",
@@ -11140,13 +11136,7 @@
                             "me.activity.refresh",
                             "me.activity.export",
                             "me.activity.clear",
-                            "me.settings.sessions.show-activity",
-                            "me.calendar.previous",
-                            "me.calendar.next",
-                            "me.calendar.today",
-                            "me.calendar.refresh",
-                            "me.calendar.download",
-                            "me.calendar.new-appointment"
+                            "me.settings.sessions.show-activity"
                           ]
                         }
                       }

@@ -156,60 +156,17 @@ function registeredNavigation(
           href: '/site/new',
           current: pathname === '/site/new',
         },
-        ...(canViewPersonalActivity
-          ? [
-              {
-                id: 'personal-events',
-                label: 'My Events',
-                icon: <ProductIcon name="calendar" />,
-                href: '/me/events',
-                current: pathname === '/me/events',
-              },
-              {
-                id: 'personal-calendar',
-                label: 'My Calendar',
-                icon: <ProductIcon name="calendar" />,
-                href: '/me/calendar',
-                current:
-                  pathname === '/me/calendar' ||
-                  pathname.startsWith('/me/calendar/'),
-              },
-            ]
-          : []),
-        ...((session.workspace.capabilities.includes('manage_organization') ||
-          session.workspace.capabilities.includes('write_event')) &&
+        ...(canViewPersonalActivity ||
+        canUseCalendar ||
         session.workspace.operationId
           ? [
               {
-                id: 'organization-events',
-                label: 'Events',
-                icon: <ProductIcon name="calendar" />,
-                href: '/events',
-                current:
-                  pathname === '/events' || pathname.startsWith('/events/'),
-              },
-            ]
-          : []),
-        ...(canUseCalendar
-          ? [
-              {
                 id: 'calendar',
-                label: 'Workspace calendar',
+                label: 'Calendar',
                 icon: <ProductIcon name="calendar" />,
                 href: '/calendar',
                 current:
                   pathname === '/calendar' || pathname.startsWith('/calendar/'),
-              },
-            ]
-          : []),
-        ...(session.workspace.operationId
-          ? [
-              {
-                id: 'school-calendar',
-                label: 'School calendar',
-                icon: <ProductIcon name="calendar" />,
-                href: '/school-calendar',
-                current: pathname === '/school-calendar',
               },
             ]
           : []),

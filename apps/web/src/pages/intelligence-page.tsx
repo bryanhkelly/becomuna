@@ -2,17 +2,17 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
+  ContextualReportPage,
   DirectoryTable,
   EmptyState,
-  FilterBar,
-  PageFrame,
-  PageHeader,
+  IntelligencePage as BrentwoodIntelligencePage,
   QueryState,
   RecordFacts,
   ReportChart,
   MetricCard,
   Notice,
   Panel,
+  type IntelligenceReportLink,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
@@ -28,7 +28,6 @@ import {
   primaryReportingDomains,
   relevantReports,
   reportingDomains,
-  reportingLevel,
   type ReportDefinition,
   type LiveReader,
 } from '../lib/reporting-catalog.js';
@@ -68,33 +67,21 @@ function ReportingNavigation() {
   );
 }
 
-function ReportCards({ reports }: { reports: readonly ReportDefinition[] }) {
-  return (
-    <div className="dashboard-grid">
-      {reports.map((report) => (
-        <Panel
-          key={report.key}
-          title={report.title}
-          description={report.description}
-        >
-          <p>
-            {report.key === 'executive-scorecard'
-              ? 'Governed scorecard'
-              : report.reader
-                ? 'Connected source'
-                : 'Governed service pending'}
-          </p>
-          <Button asChild variant="outline">
-            <Link to={`/reports/${report.key}`}>
-              {report.reader || report.key === 'executive-scorecard'
-                ? 'Open report'
-                : 'View report definition'}
-            </Link>
-          </Button>
-        </Panel>
-      ))}
-    </div>
-  );
+function reportLink(report: ReportDefinition): IntelligenceReportLink {
+  const live = Boolean(report.reader) || report.key === 'executive-scorecard';
+  return {
+    id: report.key,
+    title: report.title,
+    description: report.description,
+    availability:
+      report.key === 'executive-scorecard'
+        ? 'Governed scorecard'
+        : report.reader
+          ? 'Connected source'
+          : 'Governed service pending',
+    href: `/reports/${report.key}`,
+    actionLabel: live ? 'Open report' : 'View report definition',
+  };
 }
 
 function ReportingHome({ catalog = false }: { catalog?: boolean }) {
@@ -135,7 +122,6 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
       (report.reader || report.key === 'executive-scorecard') &&
       (priorities[0] === 'personal' || report.domain !== priorities[0]),
   );
-  const level = reportingLevel(session);
   const hasProgress = reports.some((report) => report.reader === 'progress');
   const scope = [
     session.workspace.organizationName,
@@ -145,142 +131,131 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
   ]
     .filter(Boolean)
     .join(' / ');
+  const overview = !catalog && !domain;
+  const instruction = priorities[0] === 'instruction';
   return (
-    <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
-      <PageHeader
-        eyebrow={level}
-        title={
-          catalog ? 'My reports' : (selectedDomain?.title ?? 'My intelligence')
-        }
-        subtitle={scope || 'Current account context'}
-      />
-      <ReportingNavigation />
-      <Panel
-        title="Reporting context"
-        description="Your available reporting experiences follow the current account and workspace."
-      >
-        <p>
-          Represented person: {session.context.givenName}{' '}
-          {session.context.familyName}
-        </p>
-        <p>Roles: {session.workspace.roles.join(', ') || 'Personal account'}</p>
-        <p>
-          Change your account or workspace using the existing context switcher.
-          Reporting access is always rechecked by the source API.
-        </p>
-      </Panel>
-      <nav className="action-row" aria-label="Intelligence domains">
-        <NavLink to="/intelligence" end>
-          Overview
-        </NavLink>
-        {availableDomains.map((item) => (
-          <NavLink key={item.key} to={`/intelligence/${item.key}`}>
-            {item.title}
-          </NavLink>
-        ))}
-      </nav>
-      {domain && !availableDomains.some((item) => item.key === domain) ? (
-        <EmptyState
-          title="Domain unavailable"
-          description="This domain is not relevant to the active reporting context."
-        />
-      ) : (
-        <>
-          {catalog ? (
-            <FilterBar
-              label="Report catalog"
-              query={search}
-              onQueryChange={setSearch}
-              searchLabel="Find a report"
-              searchPlaceholder="Search report titles and descriptions"
-              filters={
-                <div
-                  className="action-row"
-                  role="group"
-                  aria-label="Report availability"
-                >
-                  <Button
-                    type="button"
-                    variant={availability === 'all' ? 'secondary' : 'outline'}
-                    aria-pressed={availability === 'all'}
-                    onClick={() => setAvailability('all')}
-                  >
-                    All definitions
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={
-                      availability === 'connected' ? 'secondary' : 'outline'
-                    }
-                    aria-pressed={availability === 'connected'}
-                    onClick={() => setAvailability('connected')}
-                  >
-                    Connected reports
-                  </Button>
-                </div>
-              }
-            />
-          ) : null}
-          {!catalog && !domain ? (
-            <>
-              {hasProgress && priorities[0] === 'learning' ? (
-                <ClassReport reader="progress" reportKey="learning-progress" />
-              ) : null}
-              {priorities[0] === 'instruction' &&
-              reports.some(
-                (report) => report.reader === 'facilitator-period',
-              ) ? (
-                <FacilitatorPeriodReport />
-              ) : null}
-              {priorities[0] === 'instruction' &&
-              reports.some(
-                (report) => report.reader === 'instructor-review',
-              ) ? (
-                <InstructorReviewReport />
-              ) : null}
-              {priorities[0] && priorities[0] !== 'personal' ? (
-                <Panel
-                  title="Priority insights"
-                  description="Relevant to your current responsibilities; availability is shown on each report."
-                >
-                  <ReportCards
-                    reports={filtered.filter(
-                      (report) => report.domain === priorities[0],
-                    )}
+    <BrentwoodIntelligencePage
+      presentation="hub"
+      frameId="main-content"
+      title={
+        catalog ? 'My reports' : (selectedDomain?.title ?? 'My intelligence')
+      }
+      subtitle={scope || 'Current account context'}
+      navigation={[
+        {
+          id: 'intelligence',
+          label: 'My intelligence',
+          href: '/intelligence',
+          current: overview,
+        },
+        {
+          id: 'reports',
+          label: 'My reports',
+          href: '/reports',
+          current: catalog,
+        },
+      ]}
+      context={{
+        title: 'Reporting context',
+        description:
+          'Your available reporting experiences follow the current account and workspace.',
+        lines: [
+          `Represented person: ${session.context.givenName} ${session.context.familyName}`,
+          `Roles: ${session.workspace.roles.join(', ') || 'Personal account'}`,
+          'Change your account or workspace using the existing context switcher. Reporting access is always rechecked by the source API.',
+        ],
+      }}
+      sections={[
+        {
+          id: 'overview',
+          label: 'Overview',
+          href: '/intelligence',
+          current: overview,
+        },
+        ...availableDomains.map((item) => ({
+          id: item.key,
+          label: item.title,
+          href: `/intelligence/${item.key}`,
+          current: item.key === domain,
+        })),
+      ]}
+      sectionUnavailable={
+        Boolean(domain) && !availableDomains.some((item) => item.key === domain)
+      }
+      {...(catalog
+        ? {
+            catalogFilter: {
+              query: search,
+              onQueryChange: setSearch,
+              availability,
+              options: [
+                { id: 'all', label: 'All definitions' },
+                { id: 'connected', label: 'Connected reports' },
+              ],
+              onAvailabilityChange: (id: string) =>
+                setAvailability(id === 'connected' ? 'connected' : 'all'),
+            },
+          }
+        : {})}
+      {...(overview
+        ? {
+            featured: (
+              <>
+                {hasProgress && priorities[0] === 'learning' ? (
+                  <ClassReport
+                    reader="progress"
+                    reportKey="learning-progress"
                   />
-                </Panel>
-              ) : null}
-              <Panel
-                title="Ready to use"
-                description="Reports connected to canonical source reads."
-              >
-                {connected.length ? (
-                  <ReportCards reports={connected} />
-                ) : (
-                  <EmptyState title="No connected reports for this context yet" />
-                )}
-              </Panel>
-              <Panel
-                title="Intelligence domains"
-                description="Governed analytics will appear here as the reporting service is released."
-              >
-                <div className="action-row">
-                  {availableDomains.map((item) => (
-                    <Button key={item.key} asChild variant="outline">
-                      <Link to={`/intelligence/${item.key}`}>{item.title}</Link>
-                    </Button>
-                  ))}
-                </div>
-              </Panel>
-            </>
-          ) : filtered.length ? (
-            <ReportCards reports={filtered} />
-          ) : (
-            <EmptyState title="No matching reports" />
-          )}
-        </>
-      )}
-    </PageFrame>
+                ) : null}
+                {instruction &&
+                reports.some(
+                  (report) => report.reader === 'facilitator-period',
+                ) ? (
+                  <FacilitatorPeriodReport />
+                ) : null}
+                {instruction &&
+                reports.some(
+                  (report) => report.reader === 'instructor-review',
+                ) ? (
+                  <InstructorReviewReport />
+                ) : null}
+              </>
+            ),
+            groups: [
+              ...(priorities[0] && priorities[0] !== 'personal'
+                ? [
+                    {
+                      id: 'priority',
+                      title: 'Priority insights',
+                      description:
+                        'Relevant to your current responsibilities; availability is shown on each report.',
+                      reports: filtered
+                        .filter((report) => report.domain === priorities[0])
+                        .map(reportLink),
+                    },
+                  ]
+                : []),
+              {
+                id: 'connected',
+                title: 'Ready to use',
+                description: 'Reports connected to canonical source reads.',
+                reports: connected.map(reportLink),
+                empty: 'No connected reports for this context yet',
+              },
+            ],
+            domainLinks: {
+              title: 'Intelligence domains',
+              description:
+                'Governed analytics will appear here as the reporting service is released.',
+              links: availableDomains.map((item) => ({
+                id: item.key,
+                label: item.title,
+                href: `/intelligence/${item.key}`,
+              })),
+            },
+          }
+        : { reports: filtered.map(reportLink) })}
+    />
   );
 }
 
@@ -801,13 +776,15 @@ export function StandardReportPage() {
     ? relevantReports(session).find((item) => item.key === reportKey)
     : undefined;
   return (
-    <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
-      <PageHeader
-        eyebrow="My reports"
-        title={report?.title ?? 'Report unavailable'}
-        subtitle={report?.description ?? 'Not available in the active context.'}
-      />
-      <ReportingNavigation />
+    <ContextualReportPage
+      frameId="main-content"
+      title={report?.title ?? 'Report unavailable'}
+      description={
+        report?.description ?? 'Not available in the active context.'
+      }
+      parent={{ label: 'My reports', href: '/reports' }}
+      navigation={<ReportingNavigation />}
+    >
       {report ? (
         <>
           <Panel title="Report definition">
@@ -848,6 +825,6 @@ export function StandardReportPage() {
       ) : (
         <EmptyState title="Select a report from your catalog" />
       )}
-    </PageFrame>
+    </ContextualReportPage>
   );
 }

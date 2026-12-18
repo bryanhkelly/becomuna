@@ -1,14 +1,14 @@
-import {
-  CredentialAdministrationPage as CredentialAdministrationView,
-  type CredentialDefinitionDraft,
-  type CredentialDefinitionRow,
-  type CredentialIssuanceRow,
-  type CredentialIssueDraft,
-  type CredentialResponsibilityMode,
-  type CredentialRevocationDraft,
-  type CredentialVersionChoiceDraft,
+import type {
+  CredentialAdministrationPage,
+  CredentialDefinitionDraft,
+  CredentialDefinitionRow,
+  CredentialIssuanceRow,
+  CredentialIssueDraft,
+  CredentialResponsibilityMode,
+  CredentialRevocationDraft,
+  CredentialVersionChoiceDraft,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import {
   choiceError,
   formErrors,
@@ -32,6 +32,10 @@ import {
 import { formatDate } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+
+type CredentialAdministrationPageProps = ComponentProps<
+  typeof CredentialAdministrationPage
+>;
 
 const modes: Record<CredentialPermission, CredentialResponsibilityMode> = {
   author_learning_credential: 'author',
@@ -117,13 +121,33 @@ function draftValues(draft: CredentialDefinitionDraft, idempotencyKey: string) {
   } as const;
 }
 
-export function CredentialAdministration({
-  kind,
-  id,
-}: {
-  kind: CredentialScope['kind'];
-  id: string | undefined | null;
-}) {
+type Responsibilities = readonly {
+  value: CredentialResponsibilityMode;
+  label: string;
+}[];
+
+/** Who may administer credentials here, and the page to show when nobody may. */
+export type CredentialAccess =
+  | { kind: 'denied'; props: CredentialAdministrationPageProps }
+  | {
+      kind: 'workspace';
+      /** Changes with the session, scope and responsibility so drafts restart. */
+      key: string;
+      scope: CredentialScope;
+      permission: CredentialPermission;
+      backHref: string;
+      responsibilities: Responsibilities;
+      onResponsibilityChange: (mode: CredentialResponsibilityMode) => void;
+    };
+
+/**
+ * Shared by the deployment and class credential routes: resolves the
+ * responsibilities this session holds for the scope.
+ */
+export function useCredentialAccess(
+  kind: CredentialScope['kind'],
+  id: string | undefined | null,
+): CredentialAccess {
   const { session, scopeKey } = useScopedSdk();
   const available = credentialResponsibilities.filter((item) =>
     session?.workspace.capabilities.includes(item.value),
@@ -142,46 +166,44 @@ export function CredentialAdministration({
     );
   const backHref = `${kind === 'class' ? '/classes' : '/deployments'}${id ? `/${id}` : ''}`;
   if (!id || !permission || session?.workspace.siteScoped)
-    return (
-      <CredentialAdministrationView
-        frameId="main-content"
-        kind={kind}
-        backHref={backHref}
-        authorized={false}
-        responsibilities={responsibilities}
-        onResponsibilityChange={onResponsibilityChange}
-        definitions={{ kind: 'ready' }}
-        definitionItems={[]}
-      />
-    );
-  return (
-    <CredentialWorkspace
-      key={`${scopeKey}:${kind}:${id}:${permission}`}
-      scope={{ kind, id }}
-      permission={permission}
-      backHref={backHref}
-      responsibilities={responsibilities}
-      onResponsibilityChange={onResponsibilityChange}
-    />
-  );
+    return {
+      kind: 'denied',
+      props: {
+        frameId: 'main-content',
+        kind,
+        backHref,
+        authorized: false,
+        responsibilities,
+        onResponsibilityChange,
+        definitions: { kind: 'ready' },
+        definitionItems: [],
+      },
+    };
+  return {
+    kind: 'workspace',
+    key: `${scopeKey}:${kind}:${id}:${permission}`,
+    scope: { kind, id },
+    permission,
+    backHref,
+    responsibilities,
+    onResponsibilityChange,
+  };
 }
 
-function CredentialWorkspace({
+/**
+ * Builds the credential page for one authorized responsibility. Render it
+ * under the access key so a new scope or responsibility starts fresh drafts.
+ */
+export function useCredentialAdministrationProps({
   scope,
   permission,
   backHref,
   responsibilities,
   onResponsibilityChange,
-}: {
-  scope: CredentialScope;
-  permission: CredentialPermission;
-  backHref: string;
-  responsibilities: readonly {
-    value: CredentialResponsibilityMode;
-    label: string;
-  }[];
-  onResponsibilityChange: (mode: CredentialResponsibilityMode) => void;
-}) {
+}: Extract<
+  CredentialAccess,
+  { kind: 'workspace' }
+>): CredentialAdministrationPageProps {
   const { session } = useScopedSdk();
   const commands = useCredentialCommands(scope);
   const isClass = scope.kind === 'class';
@@ -368,87 +390,85 @@ function CredentialWorkspace({
     refresh: [records.refetch],
   });
 
-  return (
-    <CredentialAdministrationView
-      frameId="main-content"
-      kind={scope.kind}
-      backHref={backHref}
-      authorized
-      responsibilities={responsibilities}
-      responsibility={modes[permission]}
-      onResponsibilityChange={onResponsibilityChange}
-      definitions={queryView(
-        definitions,
-        'Loading authorized credential definitions.',
-      )}
-      definitionItems={versions.map(definitionRow)}
-      definitionsIncomplete={definitions.data?.complete === false}
-      onRetryDefinitions={() => void definitions.refetch()}
-      {...(authoring
-        ? {
-            draftForm: {
-              ...draftForm,
-              existingDefinitions,
-              ...(isClass
-                ? {}
-                : {
-                    classes: {
-                      state: queryView(classes, 'Loading classes.'),
-                      options: classOptions,
-                      incomplete: classes.data?.complete === false,
-                      onRetry: () => void classes.refetch(),
-                    },
-                  }),
-            },
-          }
-        : {})}
-      {...(permission === 'approve_learning_credential'
-        ? {
-            publishForm: { ...publishForm, options: publishOptions },
-            retireForm: { ...retireForm, options: retireOptions },
-          }
-        : {})}
-      {...(issuing
-        ? {
-            issuances: {
-              state: queryView(records, 'Loading authorized issuance history.'),
-              items: issuances.map(issuanceRow),
-              incomplete: records.data?.complete === false,
-              onRetry: () => void records.refetch(),
-            },
-          }
-        : {})}
-      {...(permission === 'issue_learning_credential' && !isClass
-        ? {
-            awardChoice: {
-              options: published.map((row) => ({
-                value: row.id,
-                label: row.title,
-              })),
-              selected: awardId,
-              onChange: setAward,
-            },
-          }
-        : {})}
-      {...(permission === 'issue_learning_credential' && (isClass || awardId)
-        ? {
-            issueForm: {
-              ...issueForm,
-              ...(isClass ? { versionOptions } : {}),
-              eligibility: queryView(
-                eligible,
-                'Checking authorized completion evidence.',
-              ),
-              eligibleOptions,
-              eligibilityIncomplete: eligible.data?.complete === false,
-              onRetryEligibility: () => void eligible.refetch(),
-              priorOptions,
-            },
-          }
-        : {})}
-      {...(permission === 'revoke_learning_credential'
-        ? { revokeForm: { ...revokeForm, options: revokeOptions } }
-        : {})}
-    />
-  );
+  return {
+    frameId: 'main-content',
+    kind: scope.kind,
+    backHref,
+    authorized: true,
+    responsibilities,
+    responsibility: modes[permission],
+    onResponsibilityChange,
+    definitions: queryView(
+      definitions,
+      'Loading authorized credential definitions.',
+    ),
+    definitionItems: versions.map(definitionRow),
+    definitionsIncomplete: definitions.data?.complete === false,
+    onRetryDefinitions: () => void definitions.refetch(),
+    ...(authoring
+      ? {
+          draftForm: {
+            ...draftForm,
+            existingDefinitions,
+            ...(isClass
+              ? {}
+              : {
+                  classes: {
+                    state: queryView(classes, 'Loading classes.'),
+                    options: classOptions,
+                    incomplete: classes.data?.complete === false,
+                    onRetry: () => void classes.refetch(),
+                  },
+                }),
+          },
+        }
+      : {}),
+    ...(permission === 'approve_learning_credential'
+      ? {
+          publishForm: { ...publishForm, options: publishOptions },
+          retireForm: { ...retireForm, options: retireOptions },
+        }
+      : {}),
+    ...(issuing
+      ? {
+          issuances: {
+            state: queryView(records, 'Loading authorized issuance history.'),
+            items: issuances.map(issuanceRow),
+            incomplete: records.data?.complete === false,
+            onRetry: () => void records.refetch(),
+          },
+        }
+      : {}),
+    ...(permission === 'issue_learning_credential' && !isClass
+      ? {
+          awardChoice: {
+            options: published.map((row) => ({
+              value: row.id,
+              label: row.title,
+            })),
+            selected: awardId,
+            onChange: setAward,
+          },
+        }
+      : {}),
+    ...(permission === 'issue_learning_credential' && (isClass || awardId)
+      ? {
+          issueForm: {
+            ...issueForm,
+            ...(isClass ? { versionOptions } : {}),
+            eligibility: queryView(
+              eligible,
+              'Checking authorized completion evidence.',
+            ),
+            eligibleOptions,
+            eligibilityIncomplete: eligible.data?.complete === false,
+            onRetryEligibility: () => void eligible.refetch(),
+            priorOptions,
+          },
+        }
+      : {}),
+    ...(permission === 'revoke_learning_credential'
+      ? { revokeForm: { ...revokeForm, options: revokeOptions } }
+      : {}),
+  };
 }

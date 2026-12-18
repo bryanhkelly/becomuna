@@ -38,7 +38,7 @@ const plainClick = {
 };
 const here = {
   origin: 'https://app.example',
-  pathname: '/events',
+  pathname: '/calendar',
   search: '',
 };
 /** The Brentwood dialog stays mounted; `open` reflects whether it is shown. */
@@ -65,7 +65,7 @@ void test('only plain same-origin page changes are intercepted', () => {
   assert.equal(
     interceptableNavigation(
       plainClick,
-      anchor('https://app.example/events#plan-event'),
+      anchor('https://app.example/calendar#plan-event'),
       here,
     ),
     null,

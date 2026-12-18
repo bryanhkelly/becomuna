@@ -5,11 +5,6 @@ export const CalendarPage = lazy(() =>
     default: module.CalendarPage,
   })),
 );
-export const CalendarEventPage = lazy(() =>
-  import('./pages/calendar-page.js').then((module) => ({
-    default: module.CalendarEventPage,
-  })),
-);
 export const DashboardPage = lazy(() =>
   import('./pages/dashboard-page.js').then((module) => ({
     default: module.DashboardPage,
@@ -389,16 +384,6 @@ export const PersonalActivityPage = lazy(() =>
     default: module.PersonalActivityPage,
   })),
 );
-export const PersonalEventsPage = lazy(() =>
-  import('./pages/personal-events-page.js').then((module) => ({
-    default: module.PersonalEventsPage,
-  })),
-);
-export const PersonalCalendarPage = lazy(() =>
-  import('./pages/personal-calendar-page.js').then((module) => ({
-    default: module.PersonalCalendarPage,
-  })),
-);
 export const PersonalCalendarEventPage = lazy(() =>
   import('./pages/personal-calendar-event-page.js').then((module) => ({
     default: module.PersonalCalendarEventPage,
@@ -407,11 +392,6 @@ export const PersonalCalendarEventPage = lazy(() =>
 export const PersonalCalendarNewPage = lazy(() =>
   import('./pages/personal-calendar-new-page.js').then((module) => ({
     default: module.PersonalCalendarNewPage,
-  })),
-);
-export const OrganizationEventsPage = lazy(() =>
-  import('./pages/organization-events-page.js').then((module) => ({
-    default: module.OrganizationEventsPage,
   })),
 );
 export const OrganizationEventPage = lazy(() =>
@@ -448,12 +428,6 @@ export const MyPurchasesPage = lazy(() =>
 export const MyPurchaseReceiptPage = lazy(() =>
   import('./pages/my-purchases-page.js').then((module) => ({
     default: module.MyPurchaseReceiptPage,
-  })),
-);
-
-export const SchoolCalendarPage = lazy(() =>
-  import('./pages/school-calendar-page.js').then((module) => ({
-    default: module.SchoolCalendarPage,
   })),
 );
 export const SiteNewPage = lazy(() =>

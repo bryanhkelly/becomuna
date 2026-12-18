@@ -1,26 +1,29 @@
 import {
-  Button,
-  DirectoryTable,
-  EmptyState,
-  Field,
-  Inline,
-  Input,
-  Notice,
-  PageFrame,
-  PageHeader,
-  Panel,
-  Stack,
-  type DirectoryColumn,
+  ManagedGoLinksPage as ManagedGoLinksView,
+  type ManagedGoLinkAction,
+  type ManagedGoLinkDraft,
+  type ManagedGoLinkRow,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
-import { useId, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { GoLinkCreateForm } from '../components/go-link-create-form.js';
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { ScopeSelector } from '../components/record-selectors.js';
+import {
+  formErrors,
+  requiredError,
+  useAdministrationForm,
+} from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
-import { goLinkActions, type GoLinkAction as Action } from '../lib/go-links.js';
 import { formatDateTime } from '../lib/format.js';
+import { goLinkActions, goLinkCodeError } from '../lib/go-links.js';
+import { commandState, queryView } from '../lib/page-state.js';
+import {
+  localDateTimeInput,
+  localDateTimeInstant,
+} from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
 type GoLink =
   paths['/api/v1/organizations/{organizationId}/go-links']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -31,20 +34,38 @@ const stateLabels: Record<string, string> = {
   disabled: 'Revoked',
 };
 
-const actionLabels: Record<Action, string> = {
-  pause: 'Pause',
-  resume: 'Resume',
-  revoke: 'Revoke',
+const actionAccepted: Record<ManagedGoLinkAction, string> = {
+  pause: 'Go Link paused.',
+  resume: 'Go Link resumed.',
+  revoke: 'Go Link revoked.',
 };
+
+function linkRow(link: GoLink, organizationId: string): ManagedGoLinkRow {
+  return {
+    id: link.id,
+    title: link.title,
+    code: link.code,
+    href: `/go/${encodeURIComponent(link.code)}`,
+    target:
+      link.kind === 'class' && link.classId
+        ? { label: 'Class', href: `/classes/${link.classId}` }
+        : link.siteId
+          ? {
+              label: 'Site',
+              href: `/organizations/${organizationId}/sites/${link.siteId}/settings`,
+            }
+          : { label: link.kind },
+    state: stateLabels[link.state] ?? link.state,
+    window: `${formatDateTime(link.startsAt)} to ${formatDateTime(link.expiresAt, { empty: 'no end' })}`,
+    actions: goLinkActions(link.state),
+  };
+}
 
 export function GoLinksPage() {
   const { organizationId = '' } = useParams();
   const { client, scopeKey, session } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
-  const searchId = useId();
   const [search, setSearch] = useState('');
-  const [pending, setPending] = useState<string>();
-  const [actionError, setActionError] = useState<string>();
   const workspace = session?.workspace;
   const canManage =
     workspace?.state === 'resolved' &&
@@ -71,156 +92,122 @@ export function GoLinksPage() {
         : { items: [], nextCursor: null },
   );
 
-  const transition = async (link: GoLink, action: Action) => {
-    setPending(link.id);
-    setActionError(undefined);
-    try {
-      unwrap(
-        await client.POST(
-          '/api/v1/organizations/{organizationId}/go-links/{linkId}/transitions',
-          {
-            headers,
-            params: { path: { organizationId, linkId: link.id } },
-            body: { action },
-          },
+  const transition = useSdkMutation<unknown>();
+  const [lastAction, setLastAction] = useState<ManagedGoLinkAction>('pause');
+  const onAction = (linkId: string, action: ManagedGoLinkAction) => {
+    setLastAction(action);
+    void transition.execute(
+      async () =>
+        unwrap(
+          await client.POST(
+            '/api/v1/organizations/{organizationId}/go-links/{linkId}/transitions',
+            {
+              headers,
+              params: { path: { organizationId, linkId } },
+              body: { action },
+            },
+          ),
         ),
-      );
-      await links.refetch();
-    } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : 'The link was not changed.',
-      );
-    } finally {
-      setPending(undefined);
-    }
+      { intent: `${linkId}:${action}`, refresh: [links.refetch] },
+    );
   };
 
-  const columns: DirectoryColumn<GoLink>[] = [
-    {
-      id: 'code',
-      title: 'Link',
-      render: (link) => (
-        <Stack>
-          <span>{link.title}</span>
-          <a href={`/go/${encodeURIComponent(link.code)}`}>/go/{link.code}</a>
-        </Stack>
-      ),
+  // The opening time starts at the moment the page opened, as the form did.
+  const [openedAt] = useState(() =>
+    localDateTimeInput(new Date().toISOString()),
+  );
+  const createForm = useAdministrationForm<ManagedGoLinkDraft>({
+    initial: {
+      code: '',
+      title: '',
+      kind: 'site',
+      siteId: '',
+      classId: '',
+      startsAt: openedAt,
+      expiresAt: '',
     },
-    {
-      id: 'target',
-      title: 'Opens',
-      render: (link) =>
-        link.kind === 'class' && link.classId ? (
-          <Link to={`/classes/${link.classId}`}>Class</Link>
-        ) : link.siteId ? (
-          <Link
-            to={`/organizations/${organizationId}/sites/${link.siteId}/settings`}
-          >
-            Site
-          </Link>
-        ) : (
-          link.kind
-        ),
+    draftKey: `go-link:${organizationId}`,
+    accepted: 'Go Link created.',
+    validate: (draft) =>
+      formErrors<ManagedGoLinkDraft>({
+        code: requiredError(draft.code.trim()) ?? goLinkCodeError(draft.code),
+        title: requiredError(draft.title.trim()),
+        kind: requiredError(draft.kind),
+        siteId: undefined,
+        classId: undefined,
+        startsAt: requiredError(draft.startsAt),
+        expiresAt: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const kind = draft.kind;
+      const siteId = draft.siteId.trim();
+      const classId = draft.classId.trim();
+      const target = kind === 'class' ? classId : siteId;
+      if (!target)
+        throw new Error(
+          kind === 'class' ? 'Choose a class.' : 'Choose a site.',
+        );
+      const expires = draft.expiresAt.trim();
+      return unwrap(
+        await client.POST('/api/v1/organizations/{organizationId}/go-links', {
+          headers,
+          params: { path: { organizationId } },
+          body: {
+            code: draft.code.trim(),
+            title: draft.title.trim(),
+            siteId: kind === 'class' ? null : siteId,
+            classId: kind === 'class' ? classId : null,
+            startsAt: localDateTimeInstant(draft.startsAt),
+            expiresAt: expires ? localDateTimeInstant(expires) : null,
+            idempotencyKey,
+          },
+        }),
+      );
     },
-    {
-      id: 'state',
-      title: 'State',
-      render: (link) => stateLabels[link.state] ?? link.state,
-    },
-    {
-      id: 'window',
-      title: 'Open',
-      render: (link) =>
-        `${formatDateTime(link.startsAt)} to ${formatDateTime(link.expiresAt, { empty: 'no end' })}`,
-    },
-    {
-      id: 'actions',
-      title: 'Actions',
-      render: (link) => (
-        <Inline>
-          {goLinkActions(link.state).map((action) => (
-            <Button
-              key={action}
-              variant={action === 'revoke' ? 'destructive' : 'secondary'}
-              disabled={pending !== undefined}
-              onClick={() => void transition(link, action)}
-              aria-label={`${actionLabels[action]} ${link.title}`}
-            >
-              {actionLabels[action]}
-            </Button>
-          ))}
-        </Inline>
-      ),
-    },
-  ];
+    refresh: [links.refetch],
+  });
+  const pending = transition.pending || createForm.command?.kind === 'pending';
+  const picker = (key: 'siteId' | 'classId', scopeKind: 'site' | 'class') => (
+    <ScopeSelector
+      id=""
+      value={createForm.draft[key]}
+      onChange={(value) =>
+        createForm.onDraftChange({ ...createForm.draft, [key]: value })
+      }
+      disabled={pending}
+      organizationId={organizationId}
+      scopeKind={scopeKind}
+    />
+  );
 
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        title="Go Links"
-        subtitle="Short links that open a site or a class registration."
-        breadcrumbs={
-          <nav aria-label="Breadcrumb">
-            <Link to={`/organizations/${organizationId}/settings`}>
-              Organization settings
-            </Link>
-            <span aria-hidden="true"> / </span>
-            <span aria-current="page">Go Links</span>
-          </nav>
-        }
-      />
-      {canManage ? (
-        <Stack>
-          <Panel title="Links">
-            <Field label="Search by code or title">
-              <Input
-                id={searchId}
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </Field>
-            {actionError ? <Notice tone="danger">{actionError}</Notice> : null}
-            {links.data?.nextCursor ? (
-              <Notice tone="attention">
-                More links exist than are shown. Search to narrow the list.
-              </Notice>
-            ) : null}
-            <DirectoryTable
-              label="Go Links"
-              caption="Managed Go Links for this organization."
-              rows={links.data?.items ?? []}
-              columns={columns}
-              rowKey={(link) => link.id}
-              loading={links.loading ? 'Loading Go Links.' : false}
-              {...(links.error instanceof Error
-                ? { error: links.error.message }
-                : {})}
-              onRetry={() => void links.refetch()}
-              empty={
-                <EmptyState
-                  title={query ? 'No matching Go Links' : 'No Go Links yet'}
-                  kind="records"
-                />
-              }
-            />
-          </Panel>
-          <Panel
-            title="Create a Go Link"
-            description="A Go Link opens exactly one site or one class. The code becomes part of the address and cannot be changed later."
-          >
-            <GoLinkCreateForm
-              organizationId={organizationId}
-              onCreated={links.refetch}
-            />
-          </Panel>
-        </Stack>
-      ) : (
-        <Notice tone="info">
-          Managing Go Links needs organization management access in this
-          organization&apos;s workspace.
-        </Notice>
-      )}
-    </PageFrame>
+    <ManagedGoLinksView
+      frameId="main-content"
+      directory={{
+        organizationSettingsHref: `/organizations/${organizationId}/settings`,
+        canManage,
+        query: search,
+        onQueryChange: setSearch,
+        links: queryView(links, 'Loading Go Links.'),
+        items: (links.data?.items ?? []).map((link) =>
+          linkRow(link, organizationId),
+        ),
+        onRetry: () => void links.refetch(),
+        incomplete: !!links.data?.nextCursor,
+        onAction,
+        command: commandState(
+          transition,
+          actionAccepted[lastAction],
+          'The link was not changed.',
+        ),
+        createForm: {
+          ...createForm,
+          controls: {
+            siteId: picker('siteId', 'site'),
+            classId: picker('classId', 'class'),
+          },
+        },
+      }}
+    />
   );
 }

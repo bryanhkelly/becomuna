@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-cdBwCK3dFs+AKZ0HvbaNucJ8qIPXR4PKwN3uBuBcpx4sWJhFW3gr4/PZt1S8CeI2uCc5r1PoKiQ3W9R5sPF0gw==",
-  "sha256": "5c9fd8e1a1410e0ddb604f4be1d107bdd303b22a31573fa6aad50102d2a92350",
-  "sourceRevision": "1d902305171df2a71d8982a9dca7d403dfd19e12",
+  "integrity": "sha512-Ajp63aWwQOwqFU/XJQsGrBTPCwsoQKx8t9yHtIxUavdZZNo+s7BhEuVF/hFq8V2lHoCigkisA3HGlZaZ+4D5HA==",
+  "sha256": "3c3cb85527b864040bbd49ea72435f9a7d66b6a56c1905e79a6c44feb7dda1ee",
+  "sourceRevision": "e2ecb4c8080a615f2a86a63458f4f09991606247",
   "sourceClean": true,
-  "node": "v24.22.1",
+  "node": "v24.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local library build of Brentwood 1d90230 (branch claude/awesome-euler-xrnui9 on main 42d9a9f) on Node v24.22.1: installed package, typed production consumer and browser workflow at 320/1280. Brentwood main CI cannot upload candidate-staging while its size and visual gates fail, so ciRunId is null."
+  "verification": "local library build of Brentwood e2ecb4c on Node v24.24.0: installed package, typed production consumer and browser workflow at 320/1280. Brentwood main CI cannot upload candidate-staging while its size and visual gates fail, so ciRunId is null."
 }

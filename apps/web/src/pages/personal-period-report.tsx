@@ -135,7 +135,7 @@ export function PersonalPeriodReport() {
         state: row.state,
         starts: formatDateTime(row.startsAt),
       }))}
-      calendarHref="/me/calendar"
+      calendarHref="/calendar"
     />
   );
 }

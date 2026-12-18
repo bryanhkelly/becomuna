@@ -32,7 +32,7 @@ export function notificationDestination(
         subject.context === 'appointment' ||
         subject.context === 'organization_event'
       ) {
-        return `/me/calendar/events/${encodeURIComponent(subject.eventId)}`;
+        return `/calendar/appointments/${encodeURIComponent(subject.eventId)}`;
       }
       if (subject.family) return '/family';
       return subject.classId

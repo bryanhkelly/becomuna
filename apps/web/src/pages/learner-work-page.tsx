@@ -3,11 +3,11 @@ import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
+  LearnerWorkPage as BrentwoodLearnerWorkPage,
   PageFrame,
   PageHeader,
   QueryState,
   Notice,
-  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
@@ -19,6 +19,7 @@ import {
   type LearningClass,
   type Submission,
 } from '../lib/learner-data.js';
+import { windowState } from '../lib/collection-view.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useState } from 'react';
 import { useSession } from '../lib/session.js';
@@ -151,64 +152,45 @@ export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
   const learning = useSdkQuery(`${scopeKey}:learner-work-classes`, (signal) =>
     collectLearningClasses({ api: context, client }, signal),
   );
+  const classes = learning.data?.items ?? [];
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="My Learning"
-        title={view === 'assignments' ? 'Assignments' : 'Released grades'}
-        subtitle="Learning records for the selected, authorized account context."
-      />
-      <p>
-        <Link to="/learning">Back to My Learning</Link>
-      </p>
-      <QueryState
-        loading={learning.loading ? 'Loading Classes.' : undefined}
-        error={
-          learning.error instanceof Error ? learning.error.message : undefined
-        }
-        onRetry={() => void learning.refetch()}
-        isEmpty={
-          !learning.loading &&
-          learning.data?.complete === true &&
-          learning.data.items.length === 0
-        }
-        empty={<EmptyState title="No authorized Classes" />}
-      >
-        <div className="page-stack">
-          {learning.data?.items.slice(0, shownClasses).map((item) => (
-            <Panel
-              key={`${scopeKey}:${item.id}`}
-              title={item.title}
-              description={item.state}
-            >
-              {view === 'assignments' ? (
-                <AssignmentList item={item} />
-              ) : (
-                <>
-                  <GradesPanel classId={item.id} />
-                  <Link to={`/learning/classes/${item.id}?view=grades`}>
-                    Open Class results
-                  </Link>
-                </>
-              )}
-            </Panel>
-          ))}
-        </div>
-        {(learning.data?.items.length ?? 0) > shownClasses ? (
-          <Button
-            variant="secondary"
-            onClick={() => setShownClasses((current) => current + 10)}
-          >
-            Show more Classes
-          </Button>
-        ) : null}
-        {learning.data && !learning.data.complete ? (
-          <Notice tone="attention">
-            Additional authorized Classes exist beyond this bounded read.
-          </Notice>
-        ) : null}
-      </QueryState>
-    </PageFrame>
+    <BrentwoodLearnerWorkPage
+      frameId="main-content"
+      view={view}
+      context="Learning records for the selected, authorized account context."
+      navigation={
+        <p>
+          <Link to="/learning">Back to My Learning</Link>
+        </p>
+      }
+      state={windowState(
+        learning,
+        [],
+        learning.data?.complete === false
+          ? 'Additional authorized Classes exist beyond this bounded read.'
+          : undefined,
+      )}
+      onRetry={() => void learning.refetch()}
+      sections={classes.slice(0, shownClasses).map((item) => ({
+        id: `${scopeKey}:${item.id}`,
+        title: item.title,
+        detail: item.state,
+        content:
+          view === 'assignments' ? (
+            <AssignmentList item={item} />
+          ) : (
+            <>
+              <GradesPanel classId={item.id} />
+              <Link to={`/learning/classes/${item.id}?view=grades`}>
+                Open Class results
+              </Link>
+            </>
+          ),
+      }))}
+      {...(classes.length > shownClasses
+        ? { onShowMore: () => setShownClasses((current) => current + 10) }
+        : {})}
+    />
   );
 }
 

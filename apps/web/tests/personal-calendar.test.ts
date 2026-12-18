@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   accountCalendarDestination,
+  appointmentSlot,
   accountCalendarSourceLabel,
   orderPersonalCalendar,
   personalCalendarMonth,
@@ -23,16 +24,24 @@ void test('account calendar keeps personal appointments off community events', (
       id: '11111111-1111-4111-8111-111111111111',
     }),
     {
-      href: '/me/calendar/events/11111111-1111-4111-8111-111111111111',
+      href: '/calendar/appointments/11111111-1111-4111-8111-111111111111',
       label: 'Open appointment',
     },
   );
   assert.equal(
-    accountCalendarDestination({ source: 'event', id: 'event' }).href,
-    '/me/events',
+    accountCalendarDestination({ source: 'event', id: 'event' }),
+    undefined,
   );
   assert.equal(
-    accountCalendarDestination({ source: 'learning', id: 'class' }).href,
+    accountCalendarDestination({
+      source: 'event',
+      id: 'event',
+      participantId: 'participant',
+    })?.href,
+    '/calendar/appointments/event',
+  );
+  assert.equal(
+    accountCalendarDestination({ source: 'learning', id: 'class' })?.href,
     '/me/activity',
   );
 });
@@ -47,15 +56,15 @@ void test('teaching, conferences and supervision open their workspace screens', 
     { href: '/teaching/classes/class-1', label: 'Open class' },
   );
   assert.equal(
-    accountCalendarDestination({ source: 'teaching', id: 'occurrence' }).href,
+    accountCalendarDestination({ source: 'teaching', id: 'occurrence' })?.href,
     '/teaching',
   );
   assert.equal(
-    accountCalendarDestination({ source: 'conference', id: 'slot' }).href,
+    accountCalendarDestination({ source: 'conference', id: 'slot' })?.href,
     '/conferences',
   );
   assert.equal(
-    accountCalendarDestination({ source: 'supervision', id: 'block' }).href,
+    accountCalendarDestination({ source: 'supervision', id: 'block' })?.href,
     '/teaching',
   );
   assert.equal(accountCalendarSourceLabel('supervision'), 'Supervision duty');
@@ -72,4 +81,19 @@ void test('calendar orders all collected pages chronologically', () => {
     ['a', 'c', 'b'],
   );
   assert.equal(entries[0]?.id, 'b');
+});
+
+void test('a chosen calendar slot prefills an hour-long appointment', () => {
+  assert.deepEqual(appointmentSlot('2026-12-21T09:30'), {
+    start: '2026-12-21T09:30',
+    end: '2026-12-21T10:30',
+  });
+  assert.deepEqual(appointmentSlot('2026-12-21T23:30'), {
+    start: '2026-12-21T23:30',
+    end: '2026-12-22T00:30',
+  });
+  assert.equal(appointmentSlot(null), undefined);
+  assert.equal(appointmentSlot('2026-12-21'), undefined);
+  assert.equal(appointmentSlot('2026-02-30T09:00'), undefined);
+  assert.equal(appointmentSlot('javascript:alert(1)'), undefined);
 });

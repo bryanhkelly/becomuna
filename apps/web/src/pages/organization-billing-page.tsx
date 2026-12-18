@@ -1,26 +1,19 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate } from '../lib/format.js';
 import {
-  Button,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Panel,
+  OrganizationBillingPage as BrentwoodOrganizationBillingPage,
+  OrganizationInvoicePage as BrentwoodOrganizationInvoicePage,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
-function FinanceUnavailable() {
-  return (
-    <PageFrame id="main-content" tabIndex={-1}>
-      <EmptyState title="Finance workspace unavailable" kind="records" />
-    </PageFrame>
-  );
+function money(currency: string, amount: string | null) {
+  return amount === null ? 'Unavailable' : currency + ' ' + amount;
 }
 
 export function OrganizationBillingPage() {
@@ -30,7 +23,9 @@ export function OrganizationBillingPage() {
     !session?.workspace.capabilities.includes('read_finance') ||
     session.workspace.organizationId !== organizationId
   ) {
-    return <FinanceUnavailable />;
+    return (
+      <BrentwoodOrganizationBillingPage frameId="main-content" unavailable />
+    );
   }
   return (
     <BillingDirectory
@@ -58,96 +53,51 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
       ),
   );
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Institutional administration"
-        title="Billing"
-        subtitle="Authorized invoice records, payments allocated and outstanding balances."
-      />
-      <nav aria-label="Finance navigation" className="action-row">
-        <Link to={`/organizations/${organizationId}`}>
-          Organization overview
-        </Link>
-        <Link to={`/organizations/${organizationId}/online-sales`}>
-          Online sales
-        </Link>
-        {session?.workspace.capabilities.includes('write_finance') ? (
-          <Link to={`/organizations/${organizationId}/purchasing`}>
-            Purchasing and licensing
-          </Link>
-        ) : null}
-      </nav>
-      <Panel title="Invoices">
-        <QueryState
-          loading={invoices.loading ? 'Loading invoices.' : undefined}
-          error={
-            invoices.error instanceof Error ? invoices.error.message : undefined
-          }
-          onRetry={() => void invoices.refetch()}
-          isEmpty={!invoices.loading && invoices.data?.items.length === 0}
-          empty={<EmptyState title="No available invoices" kind="records" />}
-        >
-          <ul className="workspace-list">
-            {invoices.data?.items.map((invoice) => (
-              <li key={invoice.id}>
-                <Link
-                  to={`/organizations/${organizationId}/billing/${invoice.id}`}
-                >
-                  {invoice.state}
-                </Link>
-                <p>
-                  Issuer:{' '}
-                  <Link to={organizationRecordLink(invoice.issuerId).href}>
-                    {invoice.issuerName}
-                  </Link>
-                </p>
-                <p>
-                  Payer:{' '}
-                  {invoice.payerOrganizationId ? (
-                    <Link
-                      to={
-                        organizationRecordLink(invoice.payerOrganizationId).href
-                      }
-                    >
-                      {invoice.payerName || 'Organization'}
-                    </Link>
-                  ) : (
-                    (invoice.payerName ?? 'Not disclosed')
-                  )}
-                </p>
-                <p>
-                  Total: {invoice.currency} {invoice.total} · Outstanding:{' '}
-                  {invoice.currency} {invoice.outstanding}
-                </p>
-                <small>
-                  {invoice.issuedAt
-                    ? formatDate(invoice.issuedAt)
-                    : 'Not issued'}
-                </small>
-              </li>
-            ))}
-          </ul>
-          <div className="action-row">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!cursor || invoices.loading}
-              onClick={() => setCursor(undefined)}
-            >
-              First page
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!invoices.data?.nextCursor || invoices.loading}
-              onClick={() => setCursor(invoices.data?.nextCursor || undefined)}
-            >
-              Next page
-            </Button>
-          </div>
-        </QueryState>
-      </Panel>
-    </PageFrame>
+    <BrentwoodOrganizationBillingPage
+      frameId="main-content"
+      navigation={[
+        {
+          href: `/organizations/${organizationId}`,
+          label: 'Organization overview',
+        },
+        {
+          href: `/organizations/${organizationId}/online-sales`,
+          label: 'Online sales',
+        },
+        ...(session?.workspace.capabilities.includes('write_finance')
+          ? [
+              {
+                href: `/organizations/${organizationId}/purchasing`,
+                label: 'Purchasing and licensing',
+              },
+            ]
+          : []),
+      ]}
+      invoices={queryView(invoices, 'Loading invoices.')}
+      items={(invoices.data?.items ?? []).map((invoice) => ({
+        id: invoice.id,
+        href: `/organizations/${organizationId}/billing/${invoice.id}`,
+        state: invoice.state,
+        issuer: {
+          label: invoice.issuerName,
+          href: organizationRecordLink(invoice.issuerId).href,
+        },
+        payer: invoice.payerOrganizationId
+          ? {
+              label: invoice.payerName || 'Organization',
+              href: organizationRecordLink(invoice.payerOrganizationId).href,
+            }
+          : { label: invoice.payerName ?? 'Not disclosed' },
+        total: invoice.currency + ' ' + invoice.total,
+        outstanding: invoice.currency + ' ' + invoice.outstanding,
+        issued: invoice.issuedAt ? formatDate(invoice.issuedAt) : 'Not issued',
+      }))}
+      onRetry={() => void invoices.refetch()}
+      canGoToFirstPage={Boolean(cursor) && !invoices.loading}
+      canGoToNextPage={Boolean(invoices.data?.nextCursor) && !invoices.loading}
+      onFirstPage={() => setCursor(undefined)}
+      onNextPage={() => setCursor(invoices.data?.nextCursor || undefined)}
+    />
   );
 }
 
@@ -158,7 +108,13 @@ export function OrganizationInvoicePage() {
     !session?.workspace.capabilities.includes('read_finance') ||
     session.workspace.organizationId !== organizationId
   ) {
-    return <FinanceUnavailable />;
+    return (
+      <BrentwoodOrganizationInvoicePage
+        presentation="record"
+        frameId="main-content"
+        unavailable
+      />
+    );
   }
   return (
     <InvoiceDetail
@@ -198,83 +154,43 @@ function InvoiceDetail({
   );
   const record = invoice.data;
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader eyebrow="Billing" title="Invoice details" />
-      <Link to={`/organizations/${organizationId}/billing`}>
-        Back to invoices
-      </Link>
-      <QueryState
-        loading={invoice.loading ? 'Loading invoice.' : undefined}
-        error={
-          invoice.error instanceof Error ? invoice.error.message : undefined
-        }
-        onRetry={() => void invoice.refetch()}
-      >
-        {record ? (
-          <>
-            <Panel title="Invoice">
-              <p>
-                Issuer:{' '}
-                <Link to={organizationRecordLink(record.issuerId).href}>
-                  {record.issuerName}
-                </Link>
-              </p>
-              {record.payerOrganizationId ? (
-                <p>
-                  Payer:{' '}
-                  <Link
-                    to={organizationRecordLink(record.payerOrganizationId).href}
-                  >
-                    Organization
-                  </Link>
-                </p>
-              ) : null}
-              <p>State: {record.state}</p>
-              <p>Invoice reference: {record.id}</p>
-              <p>
-                Total: {record.currency} {record.total}
-              </p>
-              <p>
-                Allocated: {record.currency} {record.allocated}
-              </p>
-              <p>
-                Outstanding: {record.currency} {record.outstanding}
-              </p>
-            </Panel>
-            <Panel title="Invoice lines">
-              {record.lines.length ? (
-                <ul className="workspace-list">
-                  {record.lines.map((line) => (
-                    <li key={line.id}>
-                      <strong>{line.description || 'Invoice line'}</strong>
-                      <p>
-                        Amount:{' '}
-                        {line.amount === null
-                          ? 'Unavailable'
-                          : record.currency + ' ' + line.amount}
-                      </p>
-                      <p>
-                        Allocated:{' '}
-                        {line.allocated === null
-                          ? 'Unavailable'
-                          : record.currency + ' ' + line.allocated}
-                      </p>
-                      <p>
-                        Outstanding:{' '}
-                        {line.outstanding === null
-                          ? 'Unavailable'
-                          : record.currency + ' ' + line.outstanding}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <EmptyState title="No invoice lines" kind="records" />
-              )}
-            </Panel>
-          </>
-        ) : null}
-      </QueryState>
-    </PageFrame>
+    <BrentwoodOrganizationInvoicePage
+      presentation="record"
+      frameId="main-content"
+      invoicesHref={`/organizations/${organizationId}/billing`}
+      invoice={queryView(invoice, 'Loading invoice.')}
+      onRetry={() => void invoice.refetch()}
+      {...(record
+        ? {
+            record: {
+              issuer: {
+                label: record.issuerName,
+                href: organizationRecordLink(record.issuerId).href,
+              },
+              ...(record.payerOrganizationId
+                ? {
+                    payer: {
+                      label: 'Organization',
+                      href: organizationRecordLink(record.payerOrganizationId)
+                        .href,
+                    },
+                  }
+                : {}),
+              state: record.state,
+              reference: record.id,
+              total: record.currency + ' ' + record.total,
+              allocated: record.currency + ' ' + record.allocated,
+              outstanding: record.currency + ' ' + record.outstanding,
+              lines: record.lines.map((line) => ({
+                id: line.id,
+                description: line.description || 'Invoice line',
+                amount: money(record.currency, line.amount),
+                allocated: money(record.currency, line.allocated),
+                outstanding: money(record.currency, line.outstanding),
+              })),
+            },
+          }
+        : {})}
+    />
   );
 }

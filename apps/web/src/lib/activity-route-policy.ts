@@ -69,30 +69,6 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
-  '/me/events': {
-    policy: 'personal',
-    pageId: 'me.events',
-  },
-  '/me/calendar': {
-    policy: 'personal',
-    pageId: 'me.calendar',
-  },
-  '/events': {
-    policy: 'workspace',
-    pageId: 'events',
-  },
-  '/events/:eventId': {
-    policy: 'workspace',
-    pageId: 'events.by-event-id',
-  },
-  '/me/calendar/events/new': {
-    policy: 'personal',
-    pageId: 'me.calendar.events.new',
-  },
-  '/me/calendar/events/:eventId': {
-    policy: 'personal',
-    pageId: 'me.calendar.events.by-event-id',
-  },
   '/learning': {
     policy: 'workspace',
     pageId: 'learning',
@@ -201,13 +177,21 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'calendar',
   },
+  '/calendar/new': {
+    policy: 'personal',
+    pageId: 'me.calendar.events.new',
+  },
+  '/calendar/appointments/:eventId': {
+    policy: 'personal',
+    pageId: 'me.calendar.events.by-event-id',
+  },
+  '/calendar/events/:eventId': {
+    policy: 'workspace',
+    pageId: 'events.by-event-id',
+  },
   '/calendar/:source/:eventId': {
     policy: 'workspace',
     pageId: 'calendar.by-source.by-event-id',
-  },
-  '/school-calendar': {
-    policy: 'workspace',
-    pageId: 'school-calendar',
   },
   '/messages': {
     policy: 'restricted',

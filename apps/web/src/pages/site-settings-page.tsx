@@ -135,7 +135,9 @@ export function SiteSettingsPage() {
     draftKey: `${sitePath}:${saved?.profileRevision ?? ''}`,
     accepted: 'Site profile saved.',
     validate: (draft) =>
-      formErrors<SiteProfileDraft>({
+      // The site profile API accepts only name and timezone; the address
+      // stays a read-only fact, so the draft never carries one.
+      formErrors<Omit<SiteProfileDraft, 'address'>>({
         name: requiredError(draft.name),
         timezone: requiredError(draft.timezone),
       }),

@@ -79,7 +79,7 @@ export function organizationEventEntry(
     sourceLabel: eventPurposeLabel(event.purpose),
     description: `${eventVisibilityLabel(event.visibility)} · ${status.label}`,
     record: { kind: 'event', id: event.id, occurrenceId: event.id },
-    recordHref: `/events/${encodeURIComponent(event.id)}`,
+    recordHref: `/calendar/events/${encodeURIComponent(event.id)}`,
     activity: 'community-event',
   };
 }

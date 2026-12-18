@@ -162,7 +162,11 @@ export function OrganizationEventPage() {
   useRecordRecentDestination(
     useRecentDestinationScope(),
     event && eventId
-      ? { path: `/events/${eventId}`, label: event.title, kind: 'event' }
+      ? {
+          path: `/calendar/events/${eventId}`,
+          label: event.title,
+          kind: 'event',
+        }
       : null,
   );
   const open =
@@ -253,7 +257,7 @@ export function OrganizationEventPage() {
   const actions = (
     <>
       <Button asChild variant="outline">
-        <RouterLink to="/events">All events</RouterLink>
+        <RouterLink to="/calendar">Calendar</RouterLink>
       </Button>
       {event && open && event.publicationState === 'draft' ? (
         <Button
@@ -373,7 +377,7 @@ export function OrganizationEventPage() {
               title="Invitees"
               description={
                 event.publicationState === 'published'
-                  ? 'Each new invitee is notified now and sees the event on My Calendar.'
+                  ? 'Each new invitee is notified now and sees the event on their calendar.'
                   : 'Invitees are notified when you publish the event.'
               }
             >

@@ -1,21 +1,18 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
-  DirectoryTable,
-  EmptyState,
-  PageFrame,
-  QueryState,
-  RecordFacts,
-  RecordHeader,
-  RecordLayout,
   Notice,
-  Panel,
-  type DirectoryColumn,
-  StatusBadge,
+  OrganizationRecordPage as OrganizationRecordView,
+  type OrganizationRecordPageProps,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { OperationForm, formText } from '../components/operation-form.js';
+import {
+  choiceError,
+  formErrors,
+  requiredError,
+  useAdministrationForm,
+} from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
@@ -38,9 +35,32 @@ type Site = {
   entityRefId: string;
 };
 
+const operationKinds = [
+  { value: 'school', label: 'School' },
+  { value: 'community_learning', label: 'Community learning' },
+  { value: 'workforce_training', label: 'Workforce training' },
+  { value: 'adult_learning', label: 'Adult learning' },
+  { value: 'youth_learning', label: 'Youth learning' },
+  { value: 'online_learning', label: 'Online learning' },
+  { value: 'other', label: 'Other' },
+];
+
+const siteKinds = [
+  { value: 'physical', label: 'Physical' },
+  { value: 'virtual', label: 'Virtual' },
+];
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : undefined;
+
+/** A failed collection read, in the shape the related collections take. */
+const errorProp = (error: unknown): { error?: string } =>
+  error instanceof Error ? { error: error.message } : {};
+
 export function OrganizationPage() {
   const { organizationId = '' } = useParams();
   const { client, scopeKey, session } = useScopedSdk();
+  const [tab, setTab] = useState('overview');
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
@@ -93,38 +113,6 @@ export function OrganizationPage() {
       return unwrap(response);
     },
   );
-  const operationColumns = useMemo<DirectoryColumn<Operation>[]>(
-    () => [
-      { id: 'name', title: 'Operation', render: (item) => item.name },
-      { id: 'kind', title: 'Kind', render: (item) => item.kind },
-      { id: 'status', title: 'Status', render: (item) => item.status },
-      {
-        id: 'id',
-        title: 'Reference',
-        render: (item) => <code>{item.id}</code>,
-      },
-    ],
-    [],
-  );
-  const siteColumns = useMemo<DirectoryColumn<Site>[]>(
-    () => [
-      {
-        id: 'name',
-        title: 'Site',
-        render: (item) => (
-          <Link
-            to={`/organizations/${organizationId}/sites/${item.id}/settings`}
-          >
-            {item.name}
-          </Link>
-        ),
-      },
-      { id: 'kind', title: 'Kind', render: (item) => item.kind },
-      { id: 'timezone', title: 'Timezone', render: (item) => item.timezone },
-      { id: 'status', title: 'Status', render: (item) => item.status },
-    ],
-    [organizationId],
-  );
 
   useRecordRecentDestination(
     useRecentDestinationScope(),
@@ -137,317 +125,222 @@ export function OrganizationPage() {
       : null,
   );
 
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <QueryState
-        loading={
-          record.loading
-            ? 'Reading the persisted organization record.'
-            : undefined
+  const operationOptions = (
+    (operations.data?.items ?? []) as readonly Operation[]
+  ).map((operation) => ({ value: operation.id, label: operation.name }));
+  const establishOperation = useAdministrationForm({
+    initial: { name: '', kind: '' },
+    draftKey: `${organizationId}:establish-operation`,
+    validate: (draft) =>
+      formErrors({
+        name: requiredError(draft.name),
+        kind: choiceError(draft.kind, operationKinds, true),
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const response = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations',
+        {
+          headers,
+          params: { path: { organizationId } },
+          body: { id: idempotencyKey, name: draft.name, kind: draft.kind },
+        },
+      );
+      return unwrap(response);
+    },
+    refresh: [operations.refetch],
+  });
+  const createSite = useAdministrationForm({
+    initial: {
+      operationId: '',
+      name: '',
+      kind: '',
+      timezone: 'America/Los_Angeles',
+    },
+    draftKey: `${organizationId}:create-site`,
+    validate: (draft) =>
+      formErrors({
+        operationId: choiceError(draft.operationId, operationOptions, true),
+        name: requiredError(draft.name),
+        kind: choiceError(draft.kind, siteKinds, true),
+        timezone: requiredError(draft.timezone),
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const response = await client.POST(
+        '/api/v1/organizations/{organizationId}/sites',
+        {
+          headers,
+          params: { path: { organizationId } },
+          body: {
+            id: idempotencyKey,
+            operationId: draft.operationId,
+            name: draft.name,
+            kind: draft.kind,
+            timezone: draft.timezone,
+          },
+        },
+      );
+      return unwrap(response);
+    },
+    refresh: [sites.refetch],
+  });
+
+  const capabilities = session?.workspace.capabilities ?? [];
+  const base = `/organizations/${organizationId}`;
+  const administrationLinks = [
+    { label: 'Overview', href: base },
+    { label: 'People and access', href: `${base}/people` },
+    { label: 'Networks and affiliations', href: `${base}/relationships` },
+    { label: 'Classification', href: `${base}/classification` },
+    ...(canManage
+      ? [
+          { label: 'Surveys', href: `${base}/surveys` },
+          { label: 'Campaigns', href: `${base}/campaigns` },
+          { label: 'Urgent alerts', href: `${base}/alerts` },
+        ]
+      : []),
+    ...(capabilities.includes('read_finance')
+      ? [{ label: 'Billing', href: `${base}/billing` }]
+      : []),
+    ...(capabilities.includes('write_finance')
+      ? [{ label: 'Purchasing and licensing', href: `${base}/purchasing` }]
+      : []),
+    ...(canManage || capabilities.includes('write_finance')
+      ? [{ label: 'Funding', href: `${base}/funding` }]
+      : []),
+    ...(capabilities.includes('write_enrollment')
+      ? [
+          {
+            label: 'Professional services',
+            href: `${base}/professional-services`,
+          },
+        ]
+      : []),
+    { label: 'Settings', href: `${base}/settings` },
+  ];
+
+  const data = record.data;
+  const state: OrganizationRecordPageProps['state'] = data
+    ? {
+        kind: 'ready',
+        record: {
+          name: data.name,
+          subtitle: data.legalName || 'Authorized organization record',
+          status: { label: data.status, tone: 'neutral' },
+          facts: [
+            { label: 'Organization ID', value: <code>{data.id}</code> },
+            {
+              label: 'Entity reference',
+              value: <code>{data.entityRefId}</code>,
+            },
+            { label: 'Status', value: data.status },
+            { label: 'Legal name', value: data.legalName || 'Not set' },
+          ],
+          operations: {
+            rows: ((operations.data?.items ?? []) as readonly Operation[]).map(
+              (item) => ({
+                id: item.id,
+                name: item.name,
+                kind: item.kind,
+                reference: item.id,
+                status: { label: item.status, tone: 'neutral' },
+              }),
+            ),
+            loading: operations.loading ? 'Loading operations.' : false,
+            ...errorProp(operations.error),
+            onRetry: () => void operations.refetch(),
+            description:
+              'Institutional, school, community, and partner activity under this organization.',
+            caption: 'Authorized operations in deterministic order.',
+            empty: { title: 'No operations found' },
+          },
+          sites: {
+            rows: ((sites.data?.items ?? []) as readonly Site[]).map(
+              (item) => ({
+                id: item.id,
+                name: item.name,
+                kind: item.kind,
+                timezone: item.timezone,
+                status: { label: item.status, tone: 'neutral' },
+                openAllowed: true,
+                href: `${base}/sites/${item.id}/settings`,
+              }),
+            ),
+            loading: sites.loading ? 'Loading sites.' : false,
+            ...errorProp(sites.error),
+            onRetry: () => void sites.refetch(),
+            description:
+              'Authorized learning and service locations for the organization.',
+            caption: 'Actual location, timezone, kind, and persisted status.',
+            empty: { title: 'No sites found' },
+          },
+        },
+      }
+    : record.error != null
+      ? {
+          kind: 'error',
+          message: errorMessage(record.error) ?? 'The record could not load.',
         }
-        error={record.error instanceof Error ? record.error.message : undefined}
-        onRetry={() => void record.refetch()}
-      >
-        {record.data ? (
-          <RecordLayout
-            header={
-              <RecordHeader
-                eyebrow="Organization"
-                title={record.data.name}
-                subtitle={
-                  record.data.legalName || 'Authorized organization record'
-                }
-                status={<StatusBadge>{record.data.status}</StatusBadge>}
-                focusOnMount
-                breadcrumbs={
-                  <nav aria-label="Breadcrumb">
-                    <Link to="/organizations">Organizations</Link>
-                    <span aria-hidden="true"> / </span>
-                    <span aria-current="page">{record.data.name}</span>
-                  </nav>
-                }
-                actions={
-                  <>
-                    {canManage ? (
-                      <Button asChild variant="default">
-                        <Link
-                          to={`/organizations/${organizationId}/people#invite-staff`}
-                        >
-                          Invite staff
-                        </Link>
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        void record.refetch();
-                        void operations.refetch();
-                        void sites.refetch();
-                      }}
-                    >
-                      Refresh
-                    </Button>
-                  </>
-                }
-              />
-            }
-            main={
-              <div className="record-stack">
-                <nav
-                  className="institutional-navigation"
-                  aria-label="Institutional administration"
-                >
-                  <Link to={`/organizations/${organizationId}`}>Overview</Link>
-                  <Link to={`/organizations/${organizationId}/people`}>
-                    People and access
-                  </Link>
-                  <Link to={`/organizations/${organizationId}/relationships`}>
-                    Networks and affiliations
-                  </Link>
-                  <Link to={`/organizations/${organizationId}/classification`}>
-                    Classification
-                  </Link>
-                  {canManage ? (
-                    <Link to={`/organizations/${organizationId}/surveys`}>
-                      Surveys
-                    </Link>
-                  ) : null}
-                  {canManage ? (
-                    <Link to={`/organizations/${organizationId}/campaigns`}>
-                      Campaigns
-                    </Link>
-                  ) : null}
-                  {canManage ? (
-                    <Link to={`/organizations/${organizationId}/alerts`}>
-                      Urgent alerts
-                    </Link>
-                  ) : null}
-                  {session?.workspace.capabilities.includes('read_finance') ? (
-                    <Link to={`/organizations/${organizationId}/billing`}>
-                      Billing
-                    </Link>
-                  ) : null}
-                  {session?.workspace.capabilities.includes('write_finance') ? (
-                    <Link to={`/organizations/${organizationId}/purchasing`}>
-                      Purchasing and licensing
-                    </Link>
-                  ) : null}
-                  {canManage ||
-                  session?.workspace.capabilities.includes('write_finance') ? (
-                    <Link to={`/organizations/${organizationId}/funding`}>
-                      Funding
-                    </Link>
-                  ) : null}
-                  {session?.workspace.capabilities.includes(
-                    'write_enrollment',
-                  ) ? (
-                    <Link
-                      to={`/organizations/${organizationId}/professional-services`}
-                    >
-                      Professional services
-                    </Link>
-                  ) : null}
-                  <Link to={`/organizations/${organizationId}/settings`}>
-                    Settings
-                  </Link>
-                </nav>
-                <RecordFacts
-                  label="Organization details"
-                  columns={2}
-                  items={[
-                    {
-                      id: 'id',
-                      label: 'Organization ID',
-                      value: <code>{record.data.id}</code>,
-                    },
-                    {
-                      id: 'entity-ref',
-                      label: 'Entity reference',
-                      value: <code>{record.data.entityRefId}</code>,
-                    },
-                    {
-                      id: 'status',
-                      label: 'Status',
-                      value: record.data.status,
-                    },
-                    {
-                      id: 'legal-name',
-                      label: 'Legal name',
-                      value: record.data.legalName || 'Not set',
-                    },
-                  ]}
-                />
-                <Panel
-                  title="Operations"
-                  description="Institutional, school, community, and partner activity under this organization."
-                >
-                  <DirectoryTable
-                    label="Operations"
-                    caption="Authorized operations in deterministic order."
-                    rows={operations.data?.items || []}
-                    columns={operationColumns}
-                    rowKey={(item) => item.id}
-                    loading={operations.loading ? 'Loading operations.' : false}
-                    {...(operations.error instanceof Error
-                      ? { error: operations.error.message }
-                      : {})}
-                    onRetry={() => void operations.refetch()}
-                    empty={
-                      <EmptyState title="No operations found" kind="records" />
-                    }
-                  />
-                </Panel>
-                <Panel
-                  title="Sites"
-                  description="Authorized learning and service locations for the organization."
-                >
-                  <DirectoryTable
-                    label="Sites"
-                    caption="Actual location, timezone, kind, and persisted status."
-                    rows={sites.data?.items || []}
-                    columns={siteColumns}
-                    rowKey={(item) => item.id}
-                    loading={sites.loading ? 'Loading sites.' : false}
-                    {...(sites.error instanceof Error
-                      ? { error: sites.error.message }
-                      : {})}
-                    onRetry={() => void sites.refetch()}
-                    empty={<EmptyState title="No sites found" kind="records" />}
-                  />
-                </Panel>
-              </div>
-            }
-            rail={
-              <div className="rail-stack">
-                <Notice tone="success">
-                  These views are independent API readbacks. Creation does not
-                  imply accreditation, operating approval, ownership, or public
-                  publication.
-                </Notice>
-                {canEstablish ? (
-                  <>
-                    <Panel title="Establish operation">
-                      <OperationForm
-                        compact
-                        fields={[
-                          {
-                            name: 'name',
-                            label: 'Operation name',
-                            required: true,
-                          },
-                          {
-                            name: 'kind',
-                            label: 'Kind',
-                            type: 'select',
-                            required: true,
-                            options: [
-                              { value: 'school', label: 'School' },
-                              {
-                                value: 'community_learning',
-                                label: 'Community learning',
-                              },
-                              {
-                                value: 'workforce_training',
-                                label: 'Workforce training',
-                              },
-                              {
-                                value: 'adult_learning',
-                                label: 'Adult learning',
-                              },
-                              {
-                                value: 'youth_learning',
-                                label: 'Youth learning',
-                              },
-                              {
-                                value: 'online_learning',
-                                label: 'Online learning',
-                              },
-                              { value: 'other', label: 'Other' },
-                            ],
-                          },
-                        ]}
-                        submitLabel="Create operation"
-                        onSubmit={async (values) => {
-                          const response = await client.POST(
-                            '/api/v1/organizations/{organizationId}/operations',
-                            {
-                              headers,
-                              params: { path: { organizationId } },
-                              body: {
-                                id: values.idempotencyKey,
-                                name: formText(values['name']),
-                                kind: formText(values['kind']),
-                              },
-                            },
-                          );
-                          return unwrap(response);
-                        }}
-                        refresh={[operations.refetch]}
-                      />
-                    </Panel>
-                    <Panel title="Create site">
-                      <OperationForm
-                        compact
-                        fields={[
-                          {
-                            name: 'operationId',
-                            label: 'Operation',
-                            type: 'select',
-                            required: true,
-                            options: (operations.data?.items || []).map(
-                              (operation) => ({
-                                value: operation.id,
-                                label: operation.name,
-                              }),
-                            ),
-                          },
-                          { name: 'name', label: 'Site name', required: true },
-                          {
-                            name: 'kind',
-                            label: 'Kind',
-                            type: 'select',
-                            required: true,
-                            options: [
-                              { value: 'physical', label: 'Physical' },
-                              { value: 'virtual', label: 'Virtual' },
-                            ],
-                          },
-                          {
-                            name: 'timezone',
-                            label: 'Timezone',
-                            required: true,
-                            initialValue: 'America/Los_Angeles',
-                          },
-                        ]}
-                        submitLabel="Create site"
-                        onSubmit={async (values) => {
-                          const response = await client.POST(
-                            '/api/v1/organizations/{organizationId}/sites',
-                            {
-                              headers,
-                              params: { path: { organizationId } },
-                              body: {
-                                id: values.idempotencyKey,
-                                operationId: formText(values['operationId']),
-                                name: formText(values['name']),
-                                kind: formText(values['kind']),
-                                timezone: formText(values['timezone']),
-                              },
-                            },
-                          );
-                          return unwrap(response);
-                        }}
-                        refresh={[sites.refetch]}
-                      />
-                    </Panel>
-                  </>
-                ) : null}
-              </div>
-            }
-          />
-        ) : null}
-      </QueryState>
-    </PageFrame>
+      : {
+          kind: 'loading',
+          message: 'Reading the persisted organization record.',
+        };
+
+  return (
+    <OrganizationRecordView
+      frameId="main-content"
+      state={state}
+      selectedTab={tab}
+      onTabChange={setTab}
+      onRetry={() => void record.refetch()}
+      breadcrumbs={
+        <>
+          <Link to="/organizations">Organizations</Link>
+          <span aria-hidden="true"> / </span>
+          <span aria-current="page">{data?.name ?? 'Organization'}</span>
+        </>
+      }
+      actions={
+        <>
+          {canManage ? (
+            <Button asChild variant="default">
+              <Link to={`${base}/people#invite-staff`}>Invite staff</Link>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              void record.refetch();
+              void operations.refetch();
+              void sites.refetch();
+            }}
+          >
+            Refresh
+          </Button>
+        </>
+      }
+      administrationLinks={administrationLinks}
+      rail={
+        <Notice tone="success">
+          These views are independent API readbacks. Creation does not imply
+          accreditation, operating approval, ownership, or public publication.
+        </Notice>
+      }
+      {...(canEstablish
+        ? {
+            commands: {
+              establishOperation: {
+                ...establishOperation,
+                kindOptions: operationKinds,
+              },
+              createSite: {
+                ...createSite,
+                operationOptions,
+                kindOptions: siteKinds,
+              },
+            },
+          }
+        : {})}
+    />
   );
 }

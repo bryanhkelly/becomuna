@@ -2,9 +2,9 @@
  * Activity the browser may report in the person's own self context, with the
  * label My Activity shows: personal pages with their actions, and workspace
  * page views. It must equal the API allowlist and the database identifier
- * registry (forwards 0128 and 0138), and every action must be tagged by exactly the control it
- * names with `data-activity-action`; tests/activity-registry.test.ts checks
- * all three. Add an entry in all of them, never only here.
+ * registry (forwards 0128 and 0143, less those 0145 retired), and every
+ * action must be tagged by exactly the control it names with
+ * `data-activity-action`; tests/activity-registry.test.ts checks all three. Add an entry in all of them, never only here.
  */
 export const personalActivityActions = {
   'me.activity': {
@@ -17,15 +17,6 @@ export const personalActivityActions = {
   'me.settings': {
     'me.settings.sessions.show-activity': 'Reviewed activity for a sign-in',
   },
-  'me.events': {},
-  'me.calendar': {
-    'me.calendar.previous': 'Moved the calendar back',
-    'me.calendar.next': 'Moved the calendar forward',
-    'me.calendar.today': 'Returned the calendar to today',
-    'me.calendar.refresh': 'Refreshed the calendar',
-    'me.calendar.download': 'Downloaded the calendar',
-    'me.calendar.new-appointment': 'Started a new appointment',
-  },
   'me.calendar.events.new': {},
   'me.calendar.events.by-event-id': {},
   dashboard: {},
@@ -33,7 +24,6 @@ export const personalActivityActions = {
   'intelligence.by-domain': {},
   reports: {},
   'reports.by-report-key': {},
-  events: {},
   'events.by-event-id': {},
   learning: {},
   'learning.classroom-connect': {},
@@ -44,7 +34,6 @@ export const personalActivityActions = {
   facilitation: {},
   calendar: {},
   'calendar.by-source.by-event-id': {},
-  'school-calendar': {},
   'website-templates': {},
   'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website':
     {},
@@ -84,8 +73,6 @@ export const personalActivityPageLabels: Record<PersonalActivityPage, string> =
   {
     'me.activity': 'Opened My Activity',
     'me.settings': 'Opened Settings',
-    'me.events': 'Opened My events',
-    'me.calendar': 'Opened My calendar',
     'me.calendar.events.new': 'Opened a new appointment',
     'me.calendar.events.by-event-id': 'Opened an appointment',
     dashboard: 'Opened Home',
@@ -93,7 +80,6 @@ export const personalActivityPageLabels: Record<PersonalActivityPage, string> =
     'intelligence.by-domain': 'Opened an intelligence area',
     reports: 'Opened Reports',
     'reports.by-report-key': 'Opened a report',
-    events: 'Opened Events',
     'events.by-event-id': 'Opened an event',
     learning: 'Opened Learning',
     'learning.classroom-connect': 'Opened Classroom Connect',
@@ -104,7 +90,6 @@ export const personalActivityPageLabels: Record<PersonalActivityPage, string> =
     facilitation: 'Opened Facilitation',
     calendar: 'Opened the calendar',
     'calendar.by-source.by-event-id': 'Opened a calendar entry',
-    'school-calendar': 'Opened the school calendar',
     'website-templates': 'Opened website templates',
     'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website':
       'Opened a site website',

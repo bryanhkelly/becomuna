@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { PersonalCalendarEvent } from '@becomuna/sdk';
 import {
-  calendarEventPath,
-  findCalendarEvent,
+  calendarEntryKey,
+  calendarEntryPath,
+  findCalendarEntry,
+  workspaceCalendarEntry,
   calendarEventDestination,
 } from '../src/lib/calendar-navigation.js';
 
@@ -17,25 +19,63 @@ const event: PersonalCalendarEvent = {
   endsAt: '2026-12-05T17:00:00Z',
 };
 
-void test('event deep links resolve only within the returned scoped collection', () => {
-  assert.equal(calendarEventPath(event), '/calendar/learning/' + event.id);
-  assert.equal(findCalendarEvent([event], 'learning', event.id), event);
-  assert.equal(findCalendarEvent([event], 'conference', event.id), undefined);
-  assert.equal(findCalendarEvent([], 'learning', event.id), undefined);
-  assert.equal(findCalendarEvent([event], 'learning', 'invalid'), undefined);
+void test('entry deep links resolve only within the returned scoped entries', () => {
+  const entry = { id: 'learning:' + event.id, date: '2026-12-05' };
+  assert.equal(calendarEntryPath(entry.id), '/calendar/learning/' + event.id);
+  const key = calendarEntryKey('learning', event.id);
+  assert.equal(findCalendarEntry([entry], key, entry.date), entry);
+  assert.equal(
+    findCalendarEntry([entry], calendarEntryKey('conference', event.id), ''),
+    undefined,
+  );
+  assert.equal(findCalendarEntry([], key, entry.date), undefined);
+  assert.equal(calendarEntryKey('learning', 'invalid'), undefined);
+  const days = [
+    { id: 'observance:' + event.id + '@2026-12-21', date: '2026-12-21' },
+    { id: 'observance:' + event.id + '@2026-12-22', date: '2026-12-22' },
+  ];
+  assert.equal(
+    calendarEntryPath(days[1]!.id),
+    '/calendar/observance/' + event.id,
+  );
+  assert.equal(
+    findCalendarEntry(days, 'observance:' + event.id, '2026-12-22'),
+    days[1],
+  );
 });
 
 void test('event links use authorized record identity rather than inferred context', () => {
   assert.equal(
-    calendarEventDestination(event).href,
+    calendarEventDestination(event)?.href,
     '/classes/' + event.classId,
   );
   assert.equal(
-    calendarEventDestination({ ...event, source: 'facilitation' }).href,
+    calendarEventDestination({ ...event, source: 'facilitation' })?.href,
     '/sessions/' + event.id,
   );
   assert.equal(
-    calendarEventDestination({ ...event, source: 'conference' }).href,
+    calendarEventDestination({ ...event, source: 'conference' })?.href,
     '/conferences',
   );
+});
+
+void test('timed workspace occurrences sit on the hour grid; due dates do not', () => {
+  const start = new Date(2026, 11, 5, 9, 15);
+  const end = new Date(2026, 11, 5, 10, 45);
+  const timed = workspaceCalendarEntry(
+    { ...event, startsAt: start.toISOString(), endsAt: end.toISOString() },
+    'Class session',
+  );
+  assert.equal(timed.startMinute, 9 * 60 + 15);
+  assert.equal(timed.endMinute, 10 * 60 + 45);
+  const due = workspaceCalendarEntry(
+    {
+      ...event,
+      source: 'due',
+      startsAt: start.toISOString(),
+      endsAt: end.toISOString(),
+    },
+    'Due date',
+  );
+  assert.equal('startMinute' in due, false);
 });
