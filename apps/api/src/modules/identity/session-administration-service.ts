@@ -138,5 +138,95 @@ export function createSessionAdministrationService(database: Database) {
         },
       );
     },
+    /** The caller's own sign-in devices, most recently seen first. */
+    devices(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.listSignInDevices(sql, principal);
+          return {
+            data: result.rows.map((row) => ({
+              id: row.id,
+              label: row.label,
+              firstSeenAt: row.first_seen_at.toISOString(),
+              lastSeenAt: row.last_seen_at.toISOString(),
+              current: row.current_device,
+              activeSessions: row.active_sessions,
+            })),
+          };
+        },
+      );
+    },
+    renameDevice(credential: string, device: string, label: string | null) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const trimmed = label?.trim() || null;
+          const result = await repository.renameSignInDevice(
+            sql,
+            principal,
+            device,
+            trimmed,
+          );
+          requireMutationReceipt(result.rows[0]?.id, device, { exact: true });
+          return { id: device, label: trimmed };
+        },
+      );
+    },
+    /** Signs the device out and forgets it; needs a recent confirmation. */
+    forgetDevice(credential: string, device: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.forgetSignInDevice(
+            sql,
+            principal,
+            device,
+          );
+          return { revokedCount: revokedOf(result.rows[0]?.revoked) };
+        },
+      );
+    },
+    /** "This wasn't me": signs out the reported sign-in and its device and
+     * forgets the device; needs a recent confirmation. */
+    reportUnrecognized(credential: string, reported: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          if (reported === principal.sessionId) {
+            throw new ApiError(
+              409,
+              'conflict',
+              'The current sign-in cannot be reported.',
+            );
+          }
+          const result = await repository.reportUnrecognizedSignIn(
+            sql,
+            principal,
+            reported,
+          );
+          return { revokedCount: revokedOf(result.rows[0]?.revoked) };
+        },
+      );
+    },
   };
+}
+
+function revokedOf(value: number | undefined) {
+  if (typeof value !== 'number') {
+    throw new ApiError(
+      500,
+      'internal_error',
+      'The sign-out could not be confirmed.',
+    );
+  }
+  return value;
 }

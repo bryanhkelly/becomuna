@@ -18,14 +18,16 @@ import {
 } from '@becomuna/brentwood';
 import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { AccountAppearance } from '../components/account-appearance.js';
 import { NotificationPreferences } from '../components/notification-preferences.js';
 import { NotificationDigest } from '../components/notification-digest.js';
 import { NotificationQuietHours } from '../components/notification-quiet-hours.js';
 import { NotificationPushDevice } from '../components/notification-push-device.js';
 import { AccountChannelChoices } from '../components/account-channel-choices.js';
+import { AccountDevicesPanel } from '../components/account-devices-panel.js';
 import { AccountSessionsPanel } from '../components/account-sessions-panel.js';
+import { UnrecognizedSignInReview } from '../components/unrecognized-sign-in-review.js';
 import { useDeviceAppearance } from '../lib/device-appearance-context.js';
 import { formatDateTime } from '../lib/format.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -89,6 +91,11 @@ function isSection(value: string | undefined): value is SectionId {
 
 export function AccountSettingsPage() {
   const { section: requested } = useParams();
+  // A new sign-in alert links here with the sign-in to review.
+  const [search, setSearch] = useSearchParams();
+  const reviewing = search.get('review');
+  const reviewSessionId =
+    reviewing && /^[0-9a-f-]{36}$/i.test(reviewing) ? reviewing : undefined;
   const { session } = useSession();
   const { appearance } = useDeviceAppearance();
   const [query, setQuery] = useState('');
@@ -176,6 +183,13 @@ export function AccountSettingsPage() {
       />
     ) : current === sections.security ? (
       <Stack>
+        {reviewSessionId ? (
+          <UnrecognizedSignInReview
+            key={reviewSessionId}
+            sessionId={reviewSessionId}
+            onDone={() => setSearch({}, { replace: true })}
+          />
+        ) : null}
         <Panel
           title="This session"
           description="How you signed in on this device."
@@ -200,6 +214,7 @@ export function AccountSettingsPage() {
           </SettingsList>
         </Panel>
         <AccountSessionsPanel />
+        <AccountDevicesPanel />
       </Stack>
     ) : current === sections.appearance ? (
       <Stack>

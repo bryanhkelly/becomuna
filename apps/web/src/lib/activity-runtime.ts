@@ -6,21 +6,30 @@ import {
   type ActivityQueue,
 } from './activity-queue.js';
 import { attachActivityCollector } from './activity-collector.js';
-import { isRegisteredPersonalAction } from './activity-registry.js';
+import {
+  isRegisteredPersonalAction,
+  personalActivityActions,
+} from './activity-registry.js';
 import {
   activityRoutePolicies,
   resolveActivityRoute,
 } from './activity-route-policy.js';
 
+const collected = (route: { policy: string; pageId: string }) =>
+  (route.policy === 'personal' || route.policy === 'workspace') &&
+  route.pageId in personalActivityActions;
+
 const personalPages = new Set<string>(
   Object.values(activityRoutePolicies)
-    .filter((route) => route.policy === 'personal')
+    .filter(collected)
     .map((route) => route.pageId),
 );
 
+/** The registered page identity of a personal or workspace route; restricted,
+ * public, redirect and system routes are never collected. */
 export function classifyPersonalActivityPage(pathname: string) {
   const route = resolveActivityRoute(pathname);
-  return route?.policy === 'personal' ? route.pageId : undefined;
+  return route && collected(route) ? route.pageId : undefined;
 }
 
 export function permitsPersonalActivity(event: ActivityObservation): boolean {

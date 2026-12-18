@@ -78,3 +78,53 @@ export function listSessionActivity(
     [principal.sessionId, principal.digest, target, limit],
   );
 }
+
+interface SignInDeviceRow {
+  id: string;
+  label: string | null;
+  first_seen_at: Date;
+  last_seen_at: Date;
+  current_device: boolean;
+  active_sessions: number;
+}
+
+export function listSignInDevices(sql: Sql, principal: Principal) {
+  return sql.query<SignInDeviceRow>(
+    'SELECT id, label, first_seen_at, last_seen_at, current_device, active_sessions FROM becomuna_auth.list_my_sign_in_devices($1,$2)',
+    [principal.sessionId, principal.digest],
+  );
+}
+
+export function renameSignInDevice(
+  sql: Sql,
+  principal: Principal,
+  device: string,
+  label: string | null,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.rename_my_sign_in_device($1,$2,$3,$4) AS id',
+    [principal.sessionId, principal.digest, device, label],
+  );
+}
+
+export function forgetSignInDevice(
+  sql: Sql,
+  principal: Principal,
+  device: string,
+) {
+  return sql.query<{ revoked: number }>(
+    'SELECT becomuna_auth.forget_my_sign_in_device($1,$2,$3) AS revoked',
+    [principal.sessionId, principal.digest, device],
+  );
+}
+
+export function reportUnrecognizedSignIn(
+  sql: Sql,
+  principal: Principal,
+  reported: string,
+) {
+  return sql.query<{ revoked: number }>(
+    'SELECT becomuna_auth.report_unrecognized_sign_in($1,$2,$3) AS revoked',
+    [principal.sessionId, principal.digest, reported],
+  );
+}

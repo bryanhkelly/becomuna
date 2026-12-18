@@ -1888,3 +1888,36 @@ export function changeOrganizationEventSeriesFrom(
     ],
   );
 }
+
+export interface OrganizationSecurityEventRow {
+  id: string;
+  action: string;
+  occurred_at: Date;
+  actor_person_id: string | null;
+  actor_name: string | null;
+  subject_person_id: string | null;
+  subject_name: string | null;
+  revoked_count: number | null;
+  idle_timeout_minutes: number | null;
+}
+
+export function listOrganizationSecurityEvents(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    before: string | null;
+    limit: number;
+  },
+) {
+  return sql.query<OrganizationSecurityEventRow>(
+    'SELECT id, action, occurred_at, actor_person_id, actor_name, subject_person_id, subject_name, revoked_count, idle_timeout_minutes FROM becomuna_auth.list_organization_security_events($1,$2,$3,$4,$5)',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.before,
+      input.limit,
+    ],
+  );
+}

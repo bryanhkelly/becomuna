@@ -312,6 +312,46 @@ const sessionPolicySchema = {
   },
 } as const;
 
+const securityEventPerson = {
+  type: ['object', 'null'],
+  additionalProperties: false,
+  required: ['personId', 'name'],
+  properties: { personId: uuidSchema, name: { type: 'string' } },
+} as const;
+
+/** One organization security event. Names, times and counts only. */
+const securityEventRecord = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'id',
+    'action',
+    'occurredAt',
+    'actor',
+    'subject',
+    'revokedCount',
+    'idleTimeoutMinutes',
+  ],
+  properties: {
+    id: uuidSchema,
+    action: {
+      type: 'string',
+      enum: [
+        'organization.session_policy.changed',
+        'organization.person.signed_out',
+        'account.sign_in.new_device',
+        'account.sign_in.reported_unrecognized',
+        'account.sign_in_device.forgotten',
+      ],
+    },
+    occurredAt: { type: 'string' },
+    actor: securityEventPerson,
+    subject: securityEventPerson,
+    revokedCount: { type: ['integer', 'null'], minimum: 0 },
+    idleTimeoutMinutes: { type: ['integer', 'null'] },
+  },
+} as const;
+
 const personRecordInstant = { type: 'string', format: 'date-time' } as const;
 const nullableRecordInstant = {
   ...personRecordInstant,
@@ -2512,6 +2552,30 @@ export function registerOrganizationRoutes(
         selectedOrganization(request),
       );
     },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/security-events',
+    {
+      schema: {
+        operationId: 'listOrganizationSecurityEvents',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(securityEventRecord),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.securityEvents(
+        credential(request),
+        (request.params as { organizationId: string }).organizationId,
+        request.query as { limit?: number; cursor?: string },
+        selectedOrganization(request),
+      ),
   );
 
   app.get(

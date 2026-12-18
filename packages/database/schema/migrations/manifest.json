@@ -1418,6 +1418,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0142-person-record-depth and recorded its artifact checksum",
       "skippedMessage": "skipped 0142-person-record-depth; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0143-account-security-devices",
+      "sql": "0143-account-security-devices.sql",
+      "modelSha256": "c19ab4b7ca20877e77bfe6ac5662a4f5295ba5890f43c4cd270fe07b69797add",
+      "schemaSha256": "6267a3958e1551b977eee62ec5d0c0172a76a7c30f50f6e07fed4adea0affabc",
+      "artifact": "../forward/0143-account-security-devices.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0143-account-security-devices and recorded its artifact checksum",
+      "skippedMessage": "skipped 0143-account-security-devices; recorded checksum matches the forward artifact"
     }
   ]
 }
