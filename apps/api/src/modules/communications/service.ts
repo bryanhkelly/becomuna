@@ -18,8 +18,78 @@ import * as repository from './repository.js';
  * The database must validate the booking and recipient independently. No external
  * delivery/acceptance is claimed by materializing a feed notification.
  */
+function quietHoursOf(row: repository.QuietHoursRow | undefined) {
+  return {
+    quietHours: row
+      ? {
+          startsAt: row.starts_at,
+          endsAt: row.ends_at,
+          timeZone: row.time_zone,
+          updatedAt: instant(row.updated_at),
+        }
+      : null,
+  };
+}
+
 export function createCommunicationsService(database: Database) {
   return {
+    /** The person's own quiet hours; null when none are set. */
+    quietHours(credential: string) {
+      return withSessionSql(database, credential, true, async (sql) =>
+        quietHoursOf((await repository.myQuietHours(sql)).rows[0]),
+      );
+    },
+    setQuietHours(
+      credential: string,
+      body: { startsAt: string; endsAt: string; timeZone: string },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql) => {
+          const saved = await repository.setQuietHours(
+            sql,
+            body.startsAt,
+            body.endsAt,
+            body.timeZone,
+          );
+          const readback = (await repository.myQuietHours(sql)).rows[0];
+          if (
+            !saved.rows[0]?.id ||
+            readback?.starts_at !== body.startsAt ||
+            readback.ends_at !== body.endsAt ||
+            readback.time_zone !== body.timeZone
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The quiet hours could not be verified.',
+            );
+          }
+          return quietHoursOf(readback);
+        },
+      );
+    },
+    clearQuietHours(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql) => {
+          await repository.clearQuietHours(sql);
+          const readback = (await repository.myQuietHours(sql)).rows[0];
+          if (readback) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The quiet hours could not be verified.',
+            );
+          }
+          return quietHoursOf(undefined);
+        },
+      );
+    },
     list(
       credential: string,
       query: { limit?: number; cursor?: string; state?: 'unread' },

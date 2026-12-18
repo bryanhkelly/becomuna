@@ -1248,6 +1248,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0125-commerce-dispute-aware-payouts and recorded its artifact checksum",
       "skippedMessage": "skipped 0125-commerce-dispute-aware-payouts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0126-notification-quiet-hours",
+      "sql": "0126-notification-quiet-hours.sql",
+      "modelSha256": "d1abcf81c1e3edced3d12c2f08430065b0e1044e024be1a6909023270ee39ff9",
+      "schemaSha256": "6f0248f2f73b036f93685113b49d41ab2d57583bd96bc3a7c7730c313e57e760",
+      "artifact": "../forward/0126-notification-quiet-hours.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0126-notification-quiet-hours and recorded its artifact checksum",
+      "skippedMessage": "skipped 0126-notification-quiet-hours; recorded checksum matches the forward artifact"
     }
   ]
 }

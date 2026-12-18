@@ -21,6 +21,7 @@ import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { AccountAppearance } from '../components/account-appearance.js';
 import { NotificationPreferences } from '../components/notification-preferences.js';
+import { NotificationQuietHours } from '../components/notification-quiet-hours.js';
 import { AccountChannelChoices } from '../components/account-channel-choices.js';
 import { AccountSessionsPanel } from '../components/account-sessions-panel.js';
 import { useDeviceAppearance } from '../lib/device-appearance-context.js';
@@ -209,6 +210,7 @@ export function AccountSettingsPage() {
     ) : current === sections.notifications ? (
       <Stack>
         <NotificationPreferences />
+        <NotificationQuietHours />
         <AccountChannelChoices />
       </Stack>
     ) : current === sections.organizations ? (

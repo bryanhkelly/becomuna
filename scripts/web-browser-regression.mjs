@@ -574,6 +574,38 @@ try {
       .getByRole('group', { name: 'Learning updates', exact: true })
       .getByRole('checkbox', { name: /^Email/, checked: true })
       .waitFor();
+    // Quiet hours are saved through the canonical command and survive reload.
+    await page.getByLabel('Use quiet hours', { exact: true }).click();
+    await page.getByLabel('Start', { exact: true }).fill('21:30');
+    await page.getByLabel('End', { exact: true }).fill('06:45');
+    const [quietSaved] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().endsWith('/me/notification-quiet-hours'),
+      ),
+      page.getByRole('button', { name: 'Save quiet hours' }).click(),
+    ]);
+    assert.equal(quietSaved.status(), 200);
+    const [quietReadback] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname ===
+            '/api/v1/me/notification-quiet-hours',
+      ),
+      page.reload(),
+    ]);
+    await assertWorkspace(page);
+    assert.equal(quietReadback.status(), 200);
+    const quiet = await quietReadback.json();
+    assert.equal(quiet.quietHours?.startsAt, '21:30');
+    assert.equal(quiet.quietHours?.endsAt, '06:45');
+    await page
+      .getByText('Notification email waits from 21:30 to 06:45', {
+        exact: false,
+      })
+      .waitFor();
     await page
       .locator('#main-content')
       .getByRole('link', { name: 'Appearance', exact: true })

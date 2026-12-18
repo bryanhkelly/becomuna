@@ -40227,6 +40227,72 @@
       "verbs": "See business transactions and verification plan",
       "history": "Append-only",
       "security": "Worker writes only"
+    },
+    "notification_quiet_hours": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A person's daily quiet period, in their own time zone, during which notification email waits",
+      "introduced_by_forward": "0126-notification-quiet-hours.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "starts_at",
+          "type": "time",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "time",
+          "nullable": false
+        },
+        {
+          "name": "time_zone",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_quiet_hours_span_check",
+          "kind": "check",
+          "expression": "starts_at <> ends_at"
+        }
+      ],
+      "constraints": [
+        "One row per person; set and cleared only by the person through governed functions; the time zone is a PostgreSQL time zone name."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Set, read and clear one's own quiet hours; the communications worker holds email while they last",
+      "history": "Current setting only",
+      "security": "The person reads and writes their own row through governed functions; no direct table access"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
