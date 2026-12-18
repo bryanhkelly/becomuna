@@ -25,6 +25,6 @@ The product owner dispatched one end-to-end integration agent on December 17 for
   - guardian authority and its revocation
   - multiple roles on one person, without duplicates
   - cross-tenant denial
-- Primary application of `0124-organization-person-record` needs separate owner authorization.
+- `0124-organization-person-record` is applied to primary. Live HTTP acceptance against primary remains.
 
 [Current evidence, delivered slices and owned gaps](../log/2026-12/2026-12-17-people-lifecycle-360.md)

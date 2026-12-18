@@ -23,9 +23,12 @@ This is WS-CALENDAR follow-up work ("do the deferred as well"), committed direct
 - `organization-journeys.test.ts` (API integration) passed with new WS01-10 checks: a weekly series of three is created with the first start as sent; an exact replay matches; a changed count is refused (409); series facts give sequence 2 with 2 scheduled following; an appointment with no series is 404; the invitee cannot cancel the series (404); the organizer cancels from the second appointment (2 cancelled, persisted states scheduled, cancelled, cancelled). The workspace range read returns 200 in the actor's operation, is refused for an operation outside the workspace, and rejects a range over 186 days (400).
 - Unit tests: web 236, API 336, SDK 71, all passing. `typecheck`, `lint`, `contracts:check`, `sdk:check` and `foundation:check` pass.
 
+## Primary application
+
+On the product owner's authorization ("Apply 0129 to primary"), 0129 was applied to `becomuna_v1` at 2026-12-18 05:53 UTC. The primary ledger ended at 0128 with matching checksums beforehand. This session cannot resolve the Neon host, so the migration runner could not connect. The same work ran as one transaction through the Neon SQL interface: the runner's advisory lock 847300, the wrapper's 0128 guard and already-recorded check, the 22 statements of the forward file, and the ledger row with the manifest checksums. Readback: the ledger has 129 rows ending at 0129 with model `9e859038…` and schema `eb3bd45e…`. Both tables exist, `becomuna_app` cannot select from them, it can run the range read, and it cannot run the internal date helper. The monthly helper gives 28 February from 31 January on primary.
+
 ## Remaining work
 
-- 0129 is not applied to primary. That needs separate owner authorization.
 - A person's personal calendar keeps the time zone of its first appointment, so a series in another zone is refused, as single appointments already are.
 - Repeating organization events and editing a whole series at once are not done. Each occurrence is changed on its own.
 - No browser regression was run for these screens, at the product owner's direction to keep verification light.
