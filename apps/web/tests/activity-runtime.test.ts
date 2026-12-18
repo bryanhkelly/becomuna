@@ -34,11 +34,11 @@ void test('runtime is opt-in, classifies routes and deduplicates repeated render
   runtime.sync(allowed, '/me/activity', 'a');
   runtime.sync(allowed, '/me/activity', 'a');
   runtime.sync(allowed, '/student-services/safeguarding/private-id', 'b');
-  runtime.sync(allowed, '/me/calendar', 'c');
+  runtime.sync(allowed, '/calendar/new', 'c');
   await runtime.flush();
   assert.deepEqual(
     batches[0]?.events.map((event) => event.pageId),
-    ['me.activity', 'me.calendar'],
+    ['me.activity', 'me.calendar.events.new'],
   );
   assert.equal(JSON.stringify(batches).includes('private-id'), false);
   runtime.dispose();
@@ -66,8 +66,8 @@ void test('runtime drops old observations on credential and policy changes', asy
     batches[0]?.events.map((event) => event.pageId),
     ['me.settings'],
   );
-  runtime.sync({ ...scope, generation: {} }, '/me/events', 'c');
-  runtime.sync({ ...scope, collectionAllowed: false }, '/me/events', 'c');
+  runtime.sync({ ...scope, generation: {} }, '/calendar/new', 'c');
+  runtime.sync({ ...scope, collectionAllowed: false }, '/calendar/new', 'c');
   await runtime.flush();
   assert.equal(batches.length, 1);
   runtime.dispose();

@@ -8,34 +8,20 @@ import {
 import { unwrap } from '../lib/api.js';
 import { safeMeetingUrl } from '../lib/meeting-navigation.js';
 
-export function MeetingLaunchButton({
-  occurrenceId,
-  schedule,
-  audience = 'staff',
-}: {
-  occurrenceId: string;
-  schedule?: MeetingSchedule;
-  audience?: 'learner' | 'staff';
-}) {
+/**
+ * Opens a class session's authorized online meeting in a new tab. The tab is
+ * opened before the launch request so the browser keeps it a user action.
+ */
+export function useMeetingLaunch() {
   const { client, headers, scopeKey } = useScopedSdk();
   const [pending, setPending] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  const availability = schedule
-    ? meetingAvailability(schedule, now, audience)
-    : null;
   const [error, setError] = useState<string>();
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
     return () => active.current?.abort();
-  }, [occurrenceId, scopeKey]);
-  useEffect(() => {
-    if (!schedule) return;
-    const interval = window.setInterval(() => setNow(Date.now()), 15_000);
-    return () => window.clearInterval(interval);
-  }, [schedule]);
+  }, [scopeKey]);
 
-  async function join() {
-    if (availability && !availability.canJoin) return;
+  async function join(occurrenceId: string) {
     if (active.current && !active.current.signal.aborted) return;
     const tab = window.open('about:blank', '_blank');
     if (!tab) {
@@ -79,6 +65,34 @@ export function MeetingLaunchButton({
         setPending(false);
       }
     }
+  }
+
+  return { join, pending, error };
+}
+
+export function MeetingLaunchButton({
+  occurrenceId,
+  schedule,
+  audience = 'staff',
+}: {
+  occurrenceId: string;
+  schedule?: MeetingSchedule;
+  audience?: 'learner' | 'staff';
+}) {
+  const { join: launch, pending, error } = useMeetingLaunch();
+  const [now, setNow] = useState(() => Date.now());
+  const availability = schedule
+    ? meetingAvailability(schedule, now, audience)
+    : null;
+  useEffect(() => {
+    if (!schedule) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(interval);
+  }, [schedule]);
+
+  function join() {
+    if (availability && !availability.canJoin) return;
+    return launch(occurrenceId);
   }
 
   if (

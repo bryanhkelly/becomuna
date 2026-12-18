@@ -46,7 +46,7 @@ void test('recents are newest first, unique by path and bounded', () => {
     new Date('2026-12-01T00:00:00Z'),
   );
   list = withRecentDestination(list, {
-    path: '/events/2',
+    path: '/calendar/events/2',
     label: 'Community orientation',
     kind: 'event',
   });
@@ -59,12 +59,12 @@ void test('recents are newest first, unique by path and bounded', () => {
     list.map((item) => [item.path, item.label]),
     [
       ['/classes/1', 'Introduction to Digital Skills'],
-      ['/events/2', 'Community orientation'],
+      ['/calendar/events/2', 'Community orientation'],
     ],
   );
   for (let index = 0; index < 20; index += 1)
     list = withRecentDestination(list, {
-      path: `/events/${index}`,
+      path: `/calendar/events/${index}`,
       label: `Event ${index}`,
       kind: 'event',
     });

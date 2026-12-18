@@ -1438,6 +1438,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0144-site-signup and recorded its artifact checksum",
       "skippedMessage": "skipped 0144-site-signup; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0145-retire-calendar-activity-identifiers",
+      "sql": "0145-retire-calendar-activity-identifiers.sql",
+      "modelSha256": "75c29fc822c138c25faa1cf738edd5673992e72f10b5e65e953070a21fe14dc5",
+      "schemaSha256": "c5e32f166b143eb085ef431e8591e9b1edd24f64a9b6a625f020d8ce22543ade",
+      "artifact": "../forward/0145-retire-calendar-activity-identifiers.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0145-retire-calendar-activity-identifiers and recorded its artifact checksum",
+      "skippedMessage": "skipped 0145-retire-calendar-activity-identifiers; recorded checksum matches the forward artifact"
     }
   ]
 }

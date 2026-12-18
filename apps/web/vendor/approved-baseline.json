@@ -1,7 +1,7 @@
 {
-  "sourceRevision": "60f212dcb27d9592be6d0fb1182b9335b7cbe8b4",
-  "sha256": "40ec58412f4bbf0236b5c82998665bb0b456e26a4f8513e2afcc5a72770d64f6",
-  "integrity": "sha512-gFeW6R/qPknWq8+Hkmnbu5GIzSjShQGIKRd2p9EusIinuLJNsmMURZLk8+qEM8t0uZCKGbb8sBmEZIrAfOWZtw==",
+  "sourceRevision": "bf7a69d390ba0d28e35bd35942e19b5874300a59",
+  "sha256": "e5850263d81dcbf448a3772fe7932a1415a1ccecad3beaa555212048aab88c3e",
+  "integrity": "sha512-j1Al6o6k+PgtVY9YInICdsyugDJYG6+GvF0aeAbUV/ElTpKsxY1Rp3trycc4kEQvyAMv8Py4qyy91P2m8fhFrw==",
   "ciRunId": null,
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz"
 }

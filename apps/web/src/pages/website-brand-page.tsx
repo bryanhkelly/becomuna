@@ -1,17 +1,13 @@
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDateTime } from '../lib/format.js';
 import {
-  ActionDialog,
-  Button,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Notice,
-  Panel,
+  WebsiteBrandPage as WebsiteBrandView,
+  type WebsiteBrandPreview,
+  type WebsiteBrandVersionDraft,
+  type WebsiteBrandWebsite,
+  type WebsiteBrandWorkspace,
+  type WebsiteRevisionDraft,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useMemo, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
 import {
   VersionedBrandForm,
@@ -23,11 +19,20 @@ import {
   ReleasedContributorPicker,
   websiteContributorReferences,
 } from '../components/released-contributor-picker.js';
-import { OperationForm, formText } from '../components/operation-form.js';
+import {
+  choiceError,
+  formErrors,
+  requiredError,
+  useAdministrationForm,
+} from '../lib/administration-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { formatDateTime } from '../lib/format.js';
+import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
 type SiteScope = {
   organizationId: string;
@@ -35,11 +40,19 @@ type SiteScope = {
   siteId: string;
 };
 
-function textList(value: unknown): string[] {
-  return formText(value)
+function textList(value: string): string[] {
+  return value
     .split('\n')
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+/** State that starts over whenever `key` changes, as a keyed child remounts. */
+function useKeyedState<T>(key: string, initial: T) {
+  const [state, setState] = useState({ key, value: initial });
+  const current = state.key === key ? state.value : initial;
+  if (state.key !== key) setState({ key, value: initial });
+  return [current, (value: T) => setState({ key, value })] as const;
 }
 
 export function WebsiteBrandPage() {
@@ -94,194 +107,153 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
       label: template.name,
       contract: template.contract,
     }));
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Launch Studio"
-        title="Website & Brand"
-        subtitle="Create immutable brand and website revisions, review them, and publish authorized versions."
-      />
-      <nav aria-label="Website navigation" className="action-row">
-        <Link
-          to={`/organizations/${scope.organizationId}/sites/${scope.siteId}/launch`}
-        >
-          Site launch
-        </Link>
-        {launchId ? (
-          <Link
-            to={`/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/launches/${launchId}`}
-          >
-            Launch brief workspace
-          </Link>
-        ) : (
-          <Notice tone="attention">
-            Open Website &amp; Brand from Launch Studio so drafts compile from
-            the persisted brief, not duplicate form fields.
-          </Notice>
-        )}
-        <Link to="/website-templates">Website templates</Link>
-      </nav>
-      <Panel title="Brand identity">
-        <OperationForm
-          fields={[
-            { name: 'name', label: 'Brand name', required: true },
-            {
-              name: 'primary',
-              label: 'Primary color (hex)',
-              required: true,
-            },
-            {
-              name: 'secondary',
-              label: 'Secondary color (hex)',
-              required: true,
-            },
-            {
-              name: 'heading',
-              label: 'Heading font',
-              initialValue: 'system-ui',
-              required: true,
-            },
-            {
-              name: 'body',
-              label: 'Body font',
-              initialValue: 'system-ui',
-              required: true,
-            },
-            {
-              name: 'parent',
-              label: 'Parent brand version reference (optional)',
-            },
-          ]}
-          submitLabel="Publish brand version"
-          onSubmit={async (values) => {
-            const primary = formText(values['primary']).trim();
-            const secondary = formText(values['secondary']).trim();
-            if (
-              ![primary, secondary].every((color) =>
-                /^#[0-9a-f]{6}$/i.test(color),
-              )
-            ) {
-              throw new Error('Enter six-digit hexadecimal brand colors.');
-            }
-            const record = unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands',
-                {
-                  headers,
-                  params: { path: scope },
-                  body: {
-                    name: formText(values['name']).trim(),
-                    tokens: {
-                      colors: { primary, secondary },
-                      typography: {
-                        heading: formText(values['heading']).trim(),
-                        body: formText(values['body']).trim(),
-                      },
-                    },
-                    parentVersionId: formText(values['parent']).trim() || null,
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
+
+  const brandForm = useAdministrationForm<WebsiteBrandVersionDraft>({
+    initial: {
+      name: '',
+      primary: '',
+      secondary: '',
+      heading: 'system-ui',
+      body: 'system-ui',
+      parent: '',
+    },
+    validate: (draft) =>
+      formErrors<WebsiteBrandVersionDraft>({
+        name: requiredError(draft.name),
+        primary: requiredError(draft.primary),
+        secondary: requiredError(draft.secondary),
+        heading: requiredError(draft.heading),
+        body: requiredError(draft.body),
+        parent: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const primary = draft.primary.trim();
+      const secondary = draft.secondary.trim();
+      if (
+        ![primary, secondary].every((color) => /^#[0-9a-f]{6}$/i.test(color))
+      ) {
+        throw new Error('Enter six-digit hexadecimal brand colors.');
+      }
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands',
+          {
+            headers,
+            params: { path: scope },
+            body: {
+              name: draft.name.trim(),
+              tokens: {
+                colors: { primary, secondary },
+                typography: {
+                  heading: draft.heading.trim(),
+                  body: draft.body.trim(),
                 },
-              ),
-            );
-            setBrandVersionId(record.versionId);
-            return record;
-          }}
-        />
-      </Panel>
-      {versionedTemplates.length ? (
-        <VersionedBrandForm scope={scope} onCreated={setVersionedBrandId} />
-      ) : null}
-      <Panel title="Create website">
-        <OperationForm
-          fields={[{ name: 'name', label: 'Website name', required: true }]}
-          submitLabel="Create website"
-          onSubmit={async (values) => {
-            const record = unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
-                {
-                  headers,
-                  params: { path: scope },
-                  body: {
-                    name: formText(values['name']).trim(),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                },
-              ),
-            );
-            setWebsiteId(record.id);
-            return record;
-          }}
-        />
-      </Panel>
-      <Panel
-        title="Open existing website"
-        description="Website directory discovery is not yet provided by the canonical API. Verify an existing reference before opening it."
-      >
-        <OperationForm
-          fields={[
-            { name: 'websiteId', label: 'Website reference', required: true },
-          ]}
-          submitLabel="Open website"
-          onSubmit={async (values) => {
-            const id = formText(values['websiteId']).trim();
-            const result = unwrap(
-              await client.GET(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
-                {
-                  headers,
-                  params: {
-                    path: { ...scope, websiteId: id },
-                    query: { limit: 1 },
-                  },
-                },
-              ),
-            );
-            setWebsiteId(id);
-            return { websiteId: id, publicationRead: result.items.length };
-          }}
-        />
-      </Panel>
-      {websiteId ? (
-        <WebsiteRevision
-          key={websiteId}
-          scope={scope}
-          launchId={launchId}
-          websiteId={websiteId}
-          brandVersionId={brandVersionId}
-          versionedBrandId={versionedBrandId}
-          briefRevision={websiteBrief.data?.briefRevision ?? 0}
-          briefGenerationReady={websiteBrief.data?.generation?.ready ?? false}
-          versionedTemplates={versionedTemplates}
-          templates={available
-            .filter(
-              (template) => !isVersionedWebsiteTemplate(template.contract),
-            )
-            .map((template) => ({
-              value: template.versionId,
-              label: template.name,
-            }))}
-        />
-      ) : null}
-      <QueryState
-        loading={templates.loading ? 'Loading templates.' : undefined}
-        error={
-          templates.error instanceof Error ? templates.error.message : undefined
+              },
+              parentVersionId: draft.parent.trim() || null,
+              idempotencyKey,
+            },
+          },
+        ),
+      );
+      setBrandVersionId(record.versionId);
+      return record;
+    },
+  });
+  const createWebsiteForm = useAdministrationForm({
+    initial: { name: '' },
+    validate: (draft) =>
+      formErrors<{ name: string }>({ name: requiredError(draft.name) }),
+    submit: async (draft, idempotencyKey) => {
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+          {
+            headers,
+            params: { path: scope },
+            body: { name: draft.name.trim(), idempotencyKey },
+          },
+        ),
+      );
+      setWebsiteId(record.id);
+      return record;
+    },
+  });
+  const openWebsiteForm = useAdministrationForm({
+    initial: { websiteId: '' },
+    validate: (draft) =>
+      formErrors<{ websiteId: string }>({
+        websiteId: requiredError(draft.websiteId),
+      }),
+    submit: async (draft) => {
+      const id = draft.websiteId.trim();
+      const result = unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
+          {
+            headers,
+            params: {
+              path: { ...scope, websiteId: id },
+              query: { limit: 1 },
+            },
+          },
+        ),
+      );
+      setWebsiteId(id);
+      return { websiteId: id, publicationRead: result.items.length };
+    },
+  });
+
+  const website = useWebsiteRevision({
+    scope,
+    launchId,
+    websiteId,
+    brandVersionId,
+    versionedBrandId,
+    briefRevision: websiteBrief.data?.briefRevision ?? 0,
+    briefGenerationReady: websiteBrief.data?.generation?.ready ?? false,
+    versionedTemplates,
+    templates: available
+      .filter((template) => !isVersionedWebsiteTemplate(template.contract))
+      .map((template) => ({
+        value: template.versionId,
+        label: template.name,
+      })),
+  });
+
+  const workspace: WebsiteBrandWorkspace = {
+    links: {
+      siteLaunchHref: `/organizations/${scope.organizationId}/sites/${scope.siteId}/launch`,
+      ...(launchId
+        ? {
+            launchHref: `/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/launches/${launchId}`,
+          }
+        : {}),
+      templatesHref: '/website-templates',
+    },
+    brandForm,
+    ...(versionedTemplates.length
+      ? {
+          versionedBrandForm: (
+            <VersionedBrandForm scope={scope} onCreated={setVersionedBrandId} />
+          ),
         }
-        onRetry={() => void templates.refetch()}
-        isEmpty={!templates.loading && templates.data?.length === 0}
-        empty={<EmptyState title="No available templates" kind="records" />}
-      >
-        <p>
-          {templates.data?.length ?? 0} published template versions available.
-        </p>
-      </QueryState>
-    </PageFrame>
-  );
+      : {}),
+    createWebsiteForm,
+    openWebsiteForm,
+    ...(websiteId ? { website } : {}),
+    templates: queryView(templates, 'Loading templates.'),
+    templateCount: templates.data?.length ?? 0,
+    onRetryTemplates: () => void templates.refetch(),
+  };
+  return <WebsiteBrandView frameId="main-content" workspace={workspace} />;
 }
 
-function WebsiteRevision({
+/**
+ * One website's revision, review, publication and distribution commands.
+ * Everything here starts over when the website changes; drafts that start
+ * from the latest revision or Go Link start over when that changes.
+ */
+function useWebsiteRevision({
   scope,
   launchId,
   websiteId,
@@ -301,273 +273,220 @@ function WebsiteRevision({
   briefGenerationReady: boolean;
   versionedTemplates: VersionedTemplateOption[];
   templates: { value: string; label: string }[];
-}) {
+}): WebsiteBrandWebsite {
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
-  const [revisionId, setRevisionId] = useState('');
+  const [revisionId, setRevisionId] = useKeyedState(websiteId, '');
   const publications = useSdkQuery(
     `${scopeKey}:website:${websiteId}:publications`,
     async (signal) =>
-      unwrap(
-        await client.GET(
-          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
-          { headers, signal, params: { path, query: { limit: 50 } } },
+      websiteId
+        ? unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
+              { headers, signal, params: { path, query: { limit: 50 } } },
+            ),
+          )
+        : null,
+  );
+
+  const revisionForm = useAdministrationForm<WebsiteRevisionDraft>({
+    initial: {
+      templateVersionId: '',
+      brandVersionId,
+      identity: '',
+      about: '',
+      programs: '',
+      audiences: '',
+      featuredProfileSelections: [],
+      contact: '',
+      actions: '',
+    },
+    draftKey: `${websiteId}:${brandVersionId}`,
+    validate: (draft) =>
+      formErrors<WebsiteRevisionDraft>({
+        templateVersionId: choiceError(
+          draft.templateVersionId,
+          templates,
+          true,
         ),
-      ),
-  );
-  return (
-    <>
-      <Panel title="Website revision">
-        <p>Website reference: {websiteId}</p>
-        {templates.length ? (
-          <OperationForm
-            key={brandVersionId}
-            fields={[
-              {
-                name: 'templateVersionId',
-                label: 'Template',
-                type: 'select',
-                options: templates,
-                required: true,
-              },
-              {
-                name: 'brandVersionId',
-                label: 'Brand version reference',
-                initialValue: brandVersionId,
-                required: true,
-              },
-              { name: 'identity', label: 'Site identity', required: true },
-              {
-                name: 'about',
-                label: 'About',
-                type: 'textarea',
-                required: true,
-              },
-              {
-                name: 'programs',
-                label: 'Programs (one per line)',
-                type: 'textarea',
-              },
-              {
-                name: 'audiences',
-                label: 'Audiences (one per line)',
-                type: 'textarea',
-              },
-              {
-                name: 'featuredProfileSelections',
-                label: 'Featured faculty and contributors',
-                renderControl: (props) => (
-                  <ReleasedContributorPicker {...props} scope={path} />
+        brandVersionId: requiredError(draft.brandVersionId),
+        identity: requiredError(draft.identity),
+        about: requiredError(draft.about),
+        programs: undefined,
+        audiences: undefined,
+        featuredProfileSelections: undefined,
+        contact: requiredError(draft.contact),
+        actions: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const actions = textList(draft.actions);
+      if (actions.some((action) => !/^\/(?!\/)[^\\]*$/.test(action))) {
+        throw new Error('Action paths must be local website paths.');
+      }
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+          {
+            headers,
+            params: { path },
+            body: {
+              templateVersionId: draft.templateVersionId,
+              brandVersionId: draft.brandVersionId.trim(),
+              content: {
+                identity: draft.identity,
+                about: draft.about,
+                programs: textList(draft.programs),
+                audiences: textList(draft.audiences),
+                featuredProfileSelections: websiteContributorReferences(
+                  draft.featuredProfileSelections,
                 ),
+                contact: draft.contact,
+                actions,
               },
-              { name: 'contact', label: 'Public contact', required: true },
-              {
-                name: 'actions',
-                label: 'Local action paths (one per line)',
-                type: 'textarea',
-              },
-            ]}
-            submitLabel="Create draft revision"
-            onSubmit={async (values) => {
-              const actions = textList(values['actions']);
-              if (actions.some((action) => !/^\/(?!\/)[^\\]*$/.test(action))) {
-                throw new Error('Action paths must be local website paths.');
-              }
-              const record = unwrap(
-                await client.POST(
-                  '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
-                  {
-                    headers,
-                    params: { path },
-                    body: {
-                      templateVersionId: formText(values['templateVersionId']),
-                      brandVersionId: formText(values['brandVersionId']).trim(),
-                      content: {
-                        identity: formText(values['identity']),
-                        about: formText(values['about']),
-                        programs: textList(values['programs']),
-                        audiences: textList(values['audiences']),
-                        featuredProfileSelections: websiteContributorReferences(
-                          values['featuredProfileSelections'],
-                        ),
-                        contact: formText(values['contact']),
-                        actions,
-                      },
-                      idempotencyKey: formText(values['idempotencyKey']),
-                    },
-                  },
-                ),
-              );
-              setRevisionId(record.id);
-              return record;
-            }}
-          />
-        ) : (
-          <p>No legacy templates are available.</p>
-        )}
-      </Panel>
-      {versionedTemplates.length && launchId && briefRevision > 0 ? (
-        <VersionedWebsiteDraftForm
-          launch={{ ...scope, launchId }}
-          scope={scope}
-          websiteId={websiteId}
-          brandVersionId={versionedBrandId}
-          briefRevision={briefRevision}
-          generationReady={briefGenerationReady}
-          templates={versionedTemplates}
-          onCreated={setRevisionId}
-        />
-      ) : versionedTemplates.length ? (
-        <Notice tone="attention">
-          Link this page from Launch Studio to compile a versioned draft from
-          the persisted brief.
-        </Notice>
-      ) : null}
-      <WebsitePreview
-        key={revisionId}
-        scope={scope}
-        websiteId={websiteId}
-        revisionId={revisionId}
-      />
-      <Panel title="Review and approve revision">
-        <OperationForm
-          key={revisionId}
-          fields={[
-            {
-              name: 'revisionId',
-              label: 'Revision reference',
-              initialValue: revisionId,
-              required: true,
+              idempotencyKey,
             },
-            {
-              name: 'evidenceId',
-              label: 'Review evidence reference (optional)',
+          },
+        ),
+      );
+      setRevisionId(record.id);
+      return record;
+    },
+  });
+
+  const approveForm = useAdministrationForm({
+    initial: { revisionId, evidenceId: '', confirmed: false },
+    draftKey: `${websiteId}:${revisionId}`,
+    validate: (draft) =>
+      formErrors<{
+        revisionId: string;
+        evidenceId: string;
+        confirmed: boolean;
+      }>({
+        revisionId: requiredError(draft.revisionId),
+        evidenceId: undefined,
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      if (!draft.confirmed) throw new Error('Confirm review first.');
+      return unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
+          {
+            headers,
+            params: { path: { ...path, revisionId: draft.revisionId.trim() } },
+            body: {
+              evidenceId: draft.evidenceId.trim() || null,
+              idempotencyKey,
             },
-            {
-              name: 'confirmed',
-              label: 'Confirm review and approval',
-              type: 'checkbox',
-            },
-          ]}
-          submitLabel="Approve revision"
-          onSubmit={async (values) => {
-            if (!values['confirmed']) throw new Error('Confirm review first.');
-            return unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
-                {
-                  headers,
-                  params: {
-                    path: {
-                      ...path,
-                      revisionId: formText(values['revisionId']).trim(),
-                    },
-                  },
-                  body: {
-                    evidenceId: formText(values['evidenceId']).trim() || null,
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                },
+          },
+        ),
+      );
+    },
+  });
+  const publishForm = useAdministrationForm({
+    initial: { revisionId, confirmed: false },
+    draftKey: `${websiteId}:${revisionId}`,
+    validate: (draft) =>
+      formErrors<{ revisionId: string; confirmed: boolean }>({
+        revisionId: requiredError(draft.revisionId),
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      if (!draft.confirmed) throw new Error('Confirm publication first.');
+      return unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
+          {
+            headers,
+            params: { path: { ...path, revisionId: draft.revisionId.trim() } },
+            body: { idempotencyKey },
+          },
+        ),
+      );
+    },
+    refresh: [publications.refetch],
+  });
+  const withdrawForm = useAdministrationForm({
+    initial: { confirmed: false },
+    draftKey: websiteId,
+    validate: () => ({}),
+    submit: async (draft) => {
+      if (!draft.confirmed) throw new Error('Confirm withdrawal first.');
+      return unwrap(
+        await client.DELETE(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publication',
+          { headers, params: { path } },
+        ),
+      );
+    },
+    refresh: [publications.refetch],
+  });
+
+  const preview = useWebsitePreview(scope, websiteId, revisionId);
+  const distribution = useWebsiteDistribution(scope, websiteId);
+
+  const pending = revisionForm.command?.kind === 'pending';
+  return {
+    reference: websiteId,
+    ...(templates.length
+      ? {
+          revisionForm: {
+            ...revisionForm,
+            templates,
+            controls: {
+              featuredProfileSelections: (
+                <ReleasedContributorPicker
+                  id=""
+                  scope={path}
+                  value={revisionForm.draft.featuredProfileSelections}
+                  onChange={(value) =>
+                    revisionForm.onDraftChange({
+                      ...revisionForm.draft,
+                      featuredProfileSelections: value,
+                    })
+                  }
+                  disabled={pending}
+                />
               ),
-            );
-          }}
-        />
-      </Panel>
-      <Panel title="Publish approved revision">
-        <OperationForm
-          key={revisionId}
-          fields={[
-            {
-              name: 'revisionId',
-              label: 'Revision reference',
-              initialValue: revisionId,
-              required: true,
             },
-            {
-              name: 'confirmed',
-              label: 'Confirm public publication',
-              type: 'checkbox',
-            },
-          ]}
-          submitLabel="Publish website"
-          onSubmit={async (values) => {
-            if (!values['confirmed'])
-              throw new Error('Confirm publication first.');
-            return unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
-                {
-                  headers,
-                  params: {
-                    path: {
-                      ...path,
-                      revisionId: formText(values['revisionId']).trim(),
-                    },
-                  },
-                  body: { idempotencyKey: formText(values['idempotencyKey']) },
-                },
-              ),
-            );
-          }}
-          refresh={[publications.refetch]}
-        />
-      </Panel>
-      <WebsiteDistribution scope={scope} websiteId={websiteId} />
-      <Panel title="Publication history">
-        <QueryState
-          loading={publications.loading ? 'Loading publications.' : undefined}
-          error={
-            publications.error instanceof Error
-              ? publications.error.message
-              : undefined
-          }
-          onRetry={() => void publications.refetch()}
-          isEmpty={
-            !publications.loading && publications.data?.items.length === 0
-          }
-          empty={<EmptyState title="No publications" kind="records" />}
-        >
-          <ul className="workspace-list">
-            {publications.data?.items.map((item) => (
-              <li key={item.id}>
-                <strong>Revision {item.revision}</strong>
-                <span>{item.withdrawnAt ? 'Withdrawn' : 'Published'}</span>
-                <small>{formatDateTime(item.publishedAt)}</small>
-              </li>
-            ))}
-          </ul>
-          {publications.data?.nextCursor ? (
-            <p>Showing the first 50 publication records.</p>
-          ) : null}
-        </QueryState>
-      </Panel>
-      <Panel title="Withdraw publication">
-        <OperationForm
-          fields={[
-            {
-              name: 'confirmed',
-              label: 'Confirm withdrawal from public access',
-              type: 'checkbox',
-            },
-          ]}
-          submitTone="danger"
-          submitLabel="Withdraw website"
-          onSubmit={async (values) => {
-            if (!values['confirmed'])
-              throw new Error('Confirm withdrawal first.');
-            return unwrap(
-              await client.DELETE(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publication',
-                { headers, params: { path } },
-              ),
-            );
-          }}
-          refresh={[publications.refetch]}
-        />
-      </Panel>
-    </>
-  );
+          },
+        }
+      : {}),
+    ...(versionedTemplates.length && launchId && briefRevision > 0
+      ? {
+          versionedDraftForm: (
+            <VersionedWebsiteDraftForm
+              launch={{ ...scope, launchId }}
+              scope={scope}
+              websiteId={websiteId}
+              brandVersionId={versionedBrandId}
+              briefRevision={briefRevision}
+              generationReady={briefGenerationReady}
+              templates={versionedTemplates}
+              onCreated={setRevisionId}
+            />
+          ),
+        }
+      : versionedTemplates.length
+        ? { versionedDraftNeedsLaunch: true }
+        : {}),
+    preview,
+    approveForm,
+    publishForm,
+    ...distribution,
+    publications: queryView(publications, 'Loading publications.'),
+    publicationItems: (publications.data?.items ?? []).map((item) => ({
+      id: item.id,
+      revision: String(item.revision),
+      state: item.withdrawnAt ? 'Withdrawn' : 'Published',
+      published: formatDateTime(item.publishedAt),
+    })),
+    publicationsIncomplete: !!publications.data?.nextCursor,
+    onRetryPublications: () => void publications.refetch(),
+    withdrawForm,
+  };
 }
 
 type PreviewGrant = {
@@ -576,15 +495,19 @@ type PreviewGrant = {
   expiresAt: string;
 };
 
-function WebsitePreview({
-  scope,
-  websiteId,
-  revisionId,
-}: {
-  scope: SiteScope;
-  websiteId: string;
-  revisionId: string;
-}) {
+type PreviewRead = {
+  content: Record<string, unknown>;
+  brandTokens: Record<string, unknown>;
+  templateContract: Record<string, unknown>;
+  media: { purpose: string; url: string; contentType: string }[];
+};
+
+/** A private preview grant for one revision, held only in memory. */
+function useWebsitePreview(
+  scope: SiteScope,
+  websiteId: string,
+  revisionId: string,
+): WebsiteBrandPreview {
   const { context, client } = useApiContext();
   const publicClient = useMemo(
     () => createApi({ ...context, accessToken: '' }),
@@ -592,20 +515,22 @@ function WebsitePreview({
   );
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
-  const [grant, setGrant] = useState<PreviewGrant>();
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
-  const [preview, setPreview] = useState<{
-    content: Record<string, unknown>;
-    brandTokens: Record<string, unknown>;
-    templateContract: Record<string, unknown>;
-    media: { purpose: string; url: string; contentType: string }[];
-  }>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
+  const key = `${websiteId}:${revisionId}`;
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  const [grant, setGrant] = useKeyedState<PreviewGrant | undefined>(
+    key,
+    undefined,
+  );
+  const [read, setRead] = useKeyedState<{
+    loading: boolean;
+    error?: string;
+    preview?: PreviewRead;
+  }>(key, { loading: false });
+
   async function readPreview(current: PreviewGrant) {
-    setPreview(undefined);
-    setError(undefined);
-    setLoading(true);
+    const owner = key;
+    setRead({ loading: true });
     try {
       const record = unwrap(
         await publicClient.GET('/api/v1/public/website-preview', {
@@ -613,278 +538,192 @@ function WebsitePreview({
           cache: 'no-store',
         }),
       );
-      setPreview(record);
+      if (keyRef.current === owner)
+        setRead({ loading: false, preview: record });
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Preview unavailable.',
-      );
-    } finally {
-      setLoading(false);
+      if (keyRef.current === owner)
+        setRead({
+          loading: false,
+          error:
+            caught instanceof Error ? caught.message : 'Preview unavailable.',
+        });
     }
   }
-  async function revoke() {
-    if (!grant || loading) {
-      return;
-    }
-    setLoading(true);
-    setError(undefined);
-    setPreview(undefined);
-    try {
-      unwrap(
-        await client.DELETE(
-          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/preview-grants/{grantId}',
-          { headers, params: { path: { ...path, grantId: grant.id } } },
+
+  const form = useAdministrationForm({
+    initial: { revisionId, expiresAt: '' },
+    draftKey: key,
+    validate: (draft) =>
+      formErrors<{ revisionId: string; expiresAt: string }>({
+        revisionId: requiredError(draft.revisionId),
+        expiresAt: requiredError(draft.expiresAt),
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const expiration = new Date(draft.expiresAt);
+      if (
+        !Number.isFinite(expiration.getTime()) ||
+        expiration.getTime() <= Date.now()
+      ) {
+        throw new Error('Choose a future expiration.');
+      }
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/preview-grants',
+          {
+            headers,
+            params: { path: { ...path, revisionId: draft.revisionId.trim() } },
+            body: { expiresAt: expiration.toISOString(), idempotencyKey },
+          },
         ),
       );
-      setGrant(undefined);
-      setConfirmRevoke(false);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Revocation failed.');
-    } finally {
-      setLoading(false);
-    }
-  }
-  return (
-    <Panel
-      title="Private preview"
-      description="A purpose-bound grant resolves a specific revision without using the signed-in session. The preview token is held only in memory."
-    >
-      <OperationForm
-        fields={[
-          {
-            name: 'revisionId',
-            label: 'Revision reference',
-            initialValue: revisionId,
-            required: true,
-          },
-          {
-            name: 'expiresAt',
-            label: 'Preview expiration (local time)',
-            type: 'datetime-local',
-            required: true,
-          },
-        ]}
-        submitLabel="Create preview grant"
-        onSubmit={async (values) => {
-          const expiration = new Date(formText(values['expiresAt']));
-          if (
-            !Number.isFinite(expiration.getTime()) ||
-            expiration.getTime() <= Date.now()
-          ) {
-            throw new Error('Choose a future expiration.');
-          }
-          const record = unwrap(
-            await client.POST(
-              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/preview-grants',
-              {
-                headers,
-                params: {
-                  path: {
-                    ...path,
-                    revisionId: formText(values['revisionId']).trim(),
-                  },
-                },
-                body: {
-                  expiresAt: expiration.toISOString(),
-                  idempotencyKey: formText(values['idempotencyKey']),
-                },
-              },
-            ),
-          );
-          setGrant(record);
-          await readPreview(record);
-          return { grantId: record.id, expiresAt: record.expiresAt };
-        }}
-      />
-      {grant ? (
-        <div className="action-row">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => void readPreview(grant)}
-          >
-            Refresh private preview
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={loading}
-            onClick={() => setConfirmRevoke(true)}
-          >
-            Revoke preview
-          </Button>
-        </div>
-      ) : null}
-      <ActionDialog
-        open={confirmRevoke}
-        title="Revoke this preview grant?"
-        description="The current preview link will no longer grant access."
-        confirmLabel="Revoke preview"
-        destructive
-        pending={loading}
-        onConfirm={() => void revoke()}
-        onClose={() => setConfirmRevoke(false)}
-      >
-        {error ? <Notice tone="danger">{error}</Notice> : null}
-      </ActionDialog>
-      <QueryState
-        loading={loading ? 'Checking preview authorization.' : undefined}
-        error={error}
-      >
-        {preview ? <WebsiteContent {...preview} /> : null}
-      </QueryState>
-    </Panel>
-  );
+      setGrant(record);
+      await readPreview(record);
+      return { grantId: record.id, expiresAt: record.expiresAt };
+    },
+  });
+
+  const revocation = useSdkMutation<unknown>();
+  const revoke = () => {
+    if (!grant || read.loading || revocation.pending) return;
+    setRead({ loading: false });
+    void revocation.execute(
+      async () =>
+        unwrap(
+          await client.DELETE(
+            '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/preview-grants/{grantId}',
+            { headers, params: { path: { ...path, grantId: grant.id } } },
+          ),
+        ),
+      { intent: grant.id, onAccepted: () => setGrant(undefined) },
+    );
+  };
+
+  return {
+    form,
+    granted: !!grant,
+    onRefresh: () => {
+      if (grant && !read.loading) void readPreview(grant);
+    },
+    onRevoke: revoke,
+    revocation: commandState(
+      revocation,
+      'Preview grant revoked.',
+      'Revocation failed.',
+    ),
+    state: read.loading
+      ? { kind: 'loading', message: 'Checking preview authorization.' }
+      : read.error
+        ? { kind: 'error', message: read.error }
+        : { kind: 'ready' },
+    ...(read.preview ? { content: <WebsiteContent {...read.preview} /> } : {}),
+  };
 }
 
-function WebsiteDistribution({
-  scope,
-  websiteId,
-}: {
-  scope: SiteScope;
-  websiteId: string;
-}) {
+/** Domain requests and the website's managed Go Links. */
+function useWebsiteDistribution(
+  scope: SiteScope,
+  websiteId: string,
+): Pick<
+  WebsiteBrandWebsite,
+  'domainForm' | 'goLinkForm' | 'createdGoLinkHref' | 'revokeGoLinkForm'
+> {
   const { client } = useApiContext();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
-  const [linkId, setLinkId] = useState('');
-  const [linkCode, setLinkCode] = useState('');
-  return (
-    <>
-      <Panel
-        title="Website domain"
-        description="Request a hostname. Registration does not establish ownership, DNS configuration, TLS, or domain activation."
-      >
-        <OperationForm
-          fields={[{ name: 'hostname', label: 'Hostname', required: true }]}
-          submitLabel="Request domain"
-          onSubmit={async (values) =>
-            unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
-                {
-                  headers,
-                  params: { path },
-                  body: {
-                    hostname: formText(values['hostname']).trim().toLowerCase(),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                },
-              ),
-            )
-          }
-        />
-      </Panel>
-      <Panel
-        title="Create Go Link"
-        description="A managed code resolves only under the canonical publication and expiration rules. The API validates the destination."
-      >
-        <OperationForm
-          fields={[
-            { name: 'code', label: 'Link code', required: true },
-            {
-              name: 'destination',
-              label: 'Local destination path',
-              required: true,
+  const [link, setLink] = useKeyedState(websiteId, { id: '', code: '' });
+
+  const domainForm = useAdministrationForm({
+    initial: { hostname: '' },
+    draftKey: websiteId,
+    validate: (draft) =>
+      formErrors<{ hostname: string }>({
+        hostname: requiredError(draft.hostname),
+      }),
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
+          {
+            headers,
+            params: { path },
+            body: {
+              hostname: draft.hostname.trim().toLowerCase(),
+              idempotencyKey,
             },
-            {
-              name: 'expiresAt',
-              label: 'Expiration (optional, local time)',
-              type: 'datetime-local',
+          },
+        ),
+      ),
+  });
+  const goLinkForm = useAdministrationForm({
+    initial: { code: '', destination: '', expiresAt: '' },
+    draftKey: websiteId,
+    validate: (draft) =>
+      formErrors<{ code: string; destination: string; expiresAt: string }>({
+        code: requiredError(draft.code),
+        destination: requiredError(draft.destination),
+        expiresAt: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const code = draft.code.trim();
+      const destination = draft.destination.trim();
+      const expiration = draft.expiresAt ? new Date(draft.expiresAt) : null;
+      if (!/^[A-Za-z0-9_-]{6,80}$/.test(code)) {
+        throw new Error('Use a 6–80 character link code.');
+      }
+      if (!/^\/(learn|apply|events)\/[A-Za-z0-9/_-]+$/.test(destination)) {
+        throw new Error('Use a local learning, application, or event path.');
+      }
+      if (
+        expiration &&
+        (!Number.isFinite(expiration.getTime()) ||
+          expiration.getTime() <= Date.now())
+      ) {
+        throw new Error('Choose a future expiration.');
+      }
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links',
+          {
+            headers,
+            params: { path },
+            body: {
+              code,
+              destination,
+              expiresAt: expiration?.toISOString() ?? null,
+              idempotencyKey,
             },
-          ]}
-          submitLabel="Create Go Link"
-          onSubmit={async (values) => {
-            const code = formText(values['code']).trim();
-            const destination = formText(values['destination']).trim();
-            const expiresAt = formText(values['expiresAt']);
-            const expiration = expiresAt ? new Date(expiresAt) : null;
-            if (!/^[A-Za-z0-9_-]{6,80}$/.test(code)) {
-              throw new Error('Use a 6–80 character link code.');
-            }
-            if (
-              !/^\/(learn|apply|events)\/[A-Za-z0-9/_-]+$/.test(destination)
-            ) {
-              throw new Error(
-                'Use a local learning, application, or event path.',
-              );
-            }
-            if (
-              expiration &&
-              (!Number.isFinite(expiration.getTime()) ||
-                expiration.getTime() <= Date.now())
-            ) {
-              throw new Error('Choose a future expiration.');
-            }
-            const record = unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links',
-                {
-                  headers,
-                  params: { path },
-                  body: {
-                    code,
-                    destination,
-                    expiresAt: expiration?.toISOString() ?? null,
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                },
-              ),
-            );
-            setLinkId(record.id);
-            setLinkCode(record.code);
-            return record;
-          }}
-        />
-      </Panel>
-      {linkCode ? (
-        <Panel title="Open managed link">
-          <Link to={`/go/${linkCode}`}>Test managed link</Link>
-          <p>
-            The destination is checked independently of this signed-in
-            workspace. Publication and expiration rules still apply.
-          </p>
-        </Panel>
-      ) : null}
-      <Panel title="Revoke Go Link">
-        <OperationForm
-          key={linkId}
-          fields={[
-            {
-              name: 'linkId',
-              label: 'Go Link reference',
-              initialValue: linkId,
-              required: true,
-            },
-            {
-              name: 'confirmed',
-              label: 'Confirm revocation',
-              type: 'checkbox',
-            },
-          ]}
-          submitTone="danger"
-          submitLabel="Revoke Go Link"
-          onSubmit={async (values) => {
-            if (!values['confirmed'])
-              throw new Error('Confirm revocation first.');
-            return unwrap(
-              await client.DELETE(
-                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links/{linkId}',
-                {
-                  headers,
-                  params: {
-                    path: {
-                      ...path,
-                      linkId: formText(values['linkId']).trim(),
-                    },
-                  },
-                },
-              ),
-            );
-          }}
-        />
-      </Panel>
-    </>
-  );
+          },
+        ),
+      );
+      setLink({ id: record.id, code: record.code });
+      return record;
+    },
+  });
+  const revokeGoLinkForm = useAdministrationForm({
+    initial: { linkId: link.id, confirmed: false },
+    draftKey: `${websiteId}:${link.id}`,
+    validate: (draft) =>
+      formErrors<{ linkId: string; confirmed: boolean }>({
+        linkId: requiredError(draft.linkId),
+        confirmed: undefined,
+      }),
+    submit: async (draft) => {
+      if (!draft.confirmed) throw new Error('Confirm revocation first.');
+      return unwrap(
+        await client.DELETE(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links/{linkId}',
+          {
+            headers,
+            params: { path: { ...path, linkId: draft.linkId.trim() } },
+          },
+        ),
+      );
+    },
+  });
+  return {
+    domainForm,
+    goLinkForm,
+    ...(link.code ? { createdGoLinkHref: `/go/${link.code}` } : {}),
+    revokeGoLinkForm,
+  };
 }

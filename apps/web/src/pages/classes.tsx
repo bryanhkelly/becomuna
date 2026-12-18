@@ -1,21 +1,38 @@
 import { useSession } from '../lib/session.js';
 import {
   Button,
-  DirectoryTable,
+  ClassDirectoryPage as ClassDirectoryView,
   EmptyState,
-  QueryState,
-  Panel,
-  WorkspaceShell,
-  StatusBadge,
 } from '@becomuna/brentwood';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
-import { formText, OperationForm } from '../components/operation-form';
-import { recordField } from '../components/record-selectors.js';
+import { ScopeSelector } from '../components/record-selectors.js';
+import {
+  formErrors,
+  requiredError,
+  useAdministrationForm,
+} from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
+import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
+
+const deliveryOptions = [
+  { value: 'onsite', label: 'On-site' },
+  { value: 'online_live', label: 'Online live' },
+  { value: 'self_paced', label: 'Self-paced' },
+  { value: 'blended', label: 'Blended' },
+  { value: 'facilitated', label: 'Facilitated' },
+] as const;
+
+type DeliveryMode = (typeof deliveryOptions)[number]['value'];
+
+function wholeNumberError(value: string, required: boolean) {
+  if (!value.trim()) return required ? 'This field is required.' : undefined;
+  return /^\d+$/.test(value.trim()) ? undefined : 'Enter a whole number.';
+}
 
 export function ClassesPage() {
   const { context, configured, client: api } = useApiContext();
@@ -57,12 +74,58 @@ export function ClassesPage() {
       };
     },
   );
+  const [created, setCreated] = useState<string | null>(null);
+  const create = useAdministrationForm({
+    initial: {
+      deploymentId: deploymentFilter || '',
+      title: '',
+      deliveryMode: 'onsite',
+      capacity: '',
+      sessionCount: '1',
+      startsAt: '',
+      endsAt: '',
+    },
+    draftKey: `${scopeKey}:${deploymentFilter || ''}`,
+    validate: (draft) =>
+      formErrors<typeof draft>({
+        deploymentId: requiredError(draft.deploymentId),
+        title: requiredError(draft.title.trim()),
+        deliveryMode: requiredError(draft.deliveryMode),
+        capacity: wholeNumberError(draft.capacity, false),
+        sessionCount: wholeNumberError(draft.sessionCount, true),
+        startsAt: undefined,
+        endsAt: undefined,
+      }),
+    accepted: 'Class created.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await api.POST('/api/v1/classes', {
+          headers: apiHeaders(context),
+          body: {
+            deploymentId: draft.deploymentId,
+            title: draft.title,
+            deliveryMode: draft.deliveryMode as DeliveryMode,
+            capacity:
+              Number(draft.capacity) > 0 ? Number(draft.capacity) : null,
+            sessionCount: Number(draft.sessionCount),
+            startsAt: draft.startsAt
+              ? new Date(draft.startsAt).toISOString()
+              : null,
+            endsAt: draft.endsAt ? new Date(draft.endsAt).toISOString() : null,
+            idempotencyKey,
+          },
+        }),
+      ),
+    onAccepted: (result) => setCreated(result.classId),
+    refresh: [query.refetch],
+  });
+  const classes = query.data?.classes ?? [];
 
   return (
-    <WorkspaceShell
+    <ClassDirectoryView
+      frameId="main-content"
       title="Class directory"
       subtitle="Credit and noncredit classes across your programs."
-      width="wide"
       actions={
         <Button
           type="button"
@@ -72,186 +135,84 @@ export function ClassesPage() {
           Refresh
         </Button>
       }
-    >
-      {!configured ? (
-        <EmptyState
-          title="Connect an authorized session"
-          description="Class projections are loaded from authorized deployment records."
-        />
-      ) : (
-        <QueryState
-          loading={query.loading ? 'Loading classes...' : undefined}
-          error={query.error instanceof Error ? query.error.message : undefined}
-          onRetry={() => void query.refetch()}
-        >
-          <Panel
-            title="Classes"
-            description={`${query.data?.classes.length ?? 0} authorized Classes`}
-          >
-            <DirectoryTable
-              label="Class directory"
-              caption="Classes in your program deployments."
-              rows={query.data?.classes ?? []}
-              rowKey={(row) => row.id}
-              columns={[
-                {
-                  id: 'title',
-                  title: 'Class',
-                  render: (row) => (
-                    <div className="page-stack">
-                      <Link to={recordPath({ kind: 'class', classId: row.id })}>
-                        <strong>{row.title}</strong>
-                      </Link>
-                      <Link
-                        to={`/messages?classId=${encodeURIComponent(row.id)}`}
-                      >
-                        Messages
-                      </Link>
-                    </div>
-                  ),
-                },
-                {
-                  id: 'state',
-                  title: 'State',
-                  render: (row) => <StatusBadge>{row.state}</StatusBadge>,
-                },
-                {
-                  id: 'delivery',
-                  title: 'Mode',
-                  render: (row) => row.deliveryMode,
-                },
-                {
-                  id: 'sessions',
-                  title: 'Sessions',
-                  render: (row) => row.sessionCount,
-                },
-                {
-                  id: 'capacity',
-                  title: 'Capacity',
-                  render: (row) => row.capacity ?? 'Unbounded',
-                },
-                {
-                  id: 'policy',
-                  title: 'Policy',
-                  render: (row) =>
-                    row.creditEligible ? 'Credit eligible' : 'Noncredit',
-                },
-                {
-                  id: 'deployment',
-                  title: 'Deployment',
-                  render: (row) => (
-                    <Link to={deploymentRecordLink(row.deploymentId).href}>
-                      Open
-                    </Link>
-                  ),
-                },
-              ]}
-              empty={
-                <EmptyState
-                  title="No Classes in scope"
-                  description="Create a class on a deployment, or switch to another workspace."
+      {...(configured
+        ? { summary: `${classes.length} authorized Classes` }
+        : {})}
+      recordHref={(id) => recordPath({ kind: 'class', classId: id })}
+      table={{
+        label: 'Class directory',
+        caption: 'Classes in your program deployments.',
+        state: configured
+          ? queryView(query, 'Loading classes...')
+          : { kind: 'ready' },
+        onRetry: () => void query.refetch(),
+        rows: configured
+          ? classes.map((row) => ({
+              id: row.id,
+              name: row.title,
+              openAllowed: true,
+              status: { label: row.state, tone: 'neutral' as const },
+              delivery: row.deliveryMode,
+              sessions: String(row.sessionCount),
+              capacity:
+                row.capacity == null ? 'Unbounded' : String(row.capacity),
+              policy: row.creditEligible ? 'Credit eligible' : 'Noncredit',
+              deployment: 'Open',
+              deploymentHref: deploymentRecordLink(row.deploymentId).href,
+              messagesHref: `/messages?classId=${encodeURIComponent(row.id)}`,
+            }))
+          : [],
+        empty: configured ? (
+          <EmptyState
+            title="No Classes in scope"
+            description="Create a class on a deployment, or switch to another workspace."
+          />
+        ) : (
+          <EmptyState
+            title="Connect an authorized session"
+            description="Class projections are loaded from authorized deployment records."
+          />
+        ),
+      }}
+      {...(configured && query.data
+        ? {
+            create: {
+              ...create,
+              deploymentControl: (
+                <ScopeSelector
+                  id="class-deployment"
+                  disabled={create.command.kind === 'pending'}
+                  value={create.draft.deploymentId}
+                  onChange={(deploymentId) =>
+                    create.onDraftChange({ ...create.draft, deploymentId })
+                  }
+                  organizationId={context.organizationId ?? ''}
+                  scopeKind="deployment"
+                  required
                 />
-              }
-            />
-          </Panel>
-
-          <Panel
-            title="Create class"
-            description="One class serves credit and noncredit learners."
-          >
-            <OperationForm
-              fields={[
-                recordField(
-                  {
-                    name: 'deploymentId',
-                    label: 'Program offering',
-                    required: true,
-                    initialValue: deploymentFilter || '',
-                  },
-                  context.organizationId ?? '',
-                  'deployment',
-                ),
-                { name: 'title', label: 'Class title', required: true },
-                {
-                  name: 'deliveryMode',
-                  label: 'Delivery mode',
-                  required: true,
-                  type: 'select',
-                  initialValue: 'onsite',
-                  options: [
-                    { value: 'onsite', label: 'On-site' },
-                    { value: 'online_live', label: 'Online live' },
-                    { value: 'self_paced', label: 'Self-paced' },
-                    { value: 'blended', label: 'Blended' },
-                    { value: 'facilitated', label: 'Facilitated' },
-                  ],
-                },
-                {
-                  name: 'capacity',
-                  label: 'Capacity',
-                  type: 'number',
-                  description: 'Leave at zero for no capacity limit.',
-                },
-                {
-                  name: 'sessionCount',
-                  label: 'Session count',
-                  required: true,
-                  type: 'number',
-                  initialValue: 1,
-                },
-                {
-                  name: 'startsAt',
-                  label: 'Starts at',
-                  type: 'datetime-local',
-                },
-                { name: 'endsAt', label: 'Ends at', type: 'datetime-local' },
-              ]}
-              submitLabel="Create class"
-              successLabel="Class created."
-              onSubmit={async (values) =>
-                unwrap(
-                  await api.POST('/api/v1/classes', {
-                    headers: apiHeaders(context),
-                    body: {
-                      deploymentId: String(values['deploymentId']),
-                      title: String(values['title']),
-                      deliveryMode: String(values['deliveryMode']) as
-                        | 'onsite'
-                        | 'online_live'
-                        | 'self_paced'
-                        | 'blended'
-                        | 'facilitated',
-                      capacity:
-                        Number(values['capacity']) > 0
-                          ? Number(values['capacity'])
-                          : null,
-                      sessionCount: Number(values['sessionCount']),
-                      startsAt: formText(values['startsAt'])
-                        ? new Date(formText(values['startsAt'])).toISOString()
-                        : null,
-                      endsAt: formText(values['endsAt'])
-                        ? new Date(formText(values['endsAt'])).toISOString()
-                        : null,
-                      idempotencyKey: String(values['idempotencyKey']),
-                    },
-                  }),
-                )
-              }
-              refresh={[query.refetch]}
-              nextActions={(result) => [
-                {
-                  href: recordPath({ kind: 'class', classId: result.classId }),
-                  label: 'Open the new class',
-                },
-                {
-                  href: `/enrollments?classId=${encodeURIComponent(result.classId)}`,
-                  label: 'Enroll learners',
-                },
-              ]}
-            />
-          </Panel>
-        </QueryState>
-      )}
-    </WorkspaceShell>
+              ),
+              deliveryOptions,
+              onDraftChange: (draft) => {
+                setCreated(null);
+                create.onDraftChange(draft);
+              },
+              ...(created
+                ? {
+                    nextActions: [
+                      {
+                        href: recordPath({ kind: 'class', classId: created }),
+                        label: 'Open the new class',
+                      },
+                      {
+                        href: `/enrollments?classId=${encodeURIComponent(created)}`,
+                        label: 'Enroll learners',
+                      },
+                    ],
+                  }
+                : {}),
+            },
+          }
+        : {})}
+    />
   );
 }

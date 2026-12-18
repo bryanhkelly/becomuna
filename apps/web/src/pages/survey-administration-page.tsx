@@ -1,37 +1,39 @@
 import {
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  Notice,
-  Panel,
+  SurveyAdministrationPage as BrentwoodSurveyAdministrationPage,
+  type SurveyBranchDraft,
+  type SurveyCampaignDraft,
+  type SurveyCampaignOpeningDraft,
+  type SurveyDefinitionDraft,
+  type SurveyInvitationDraft,
+  type SurveyPublicationDraft,
+  type SurveyQuestionDraft,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import {
-  OperationForm,
-  formText,
-  type OperationField,
-} from '../components/operation-form.js';
+import { useParams } from 'react-router-dom';
+import { formErrors, requiredError } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { useCommandForm } from '../lib/command-form.js';
 import { useSession } from '../lib/session.js';
 import { surveyConfiguration, surveyPredicate } from '../lib/survey-input.js';
 
-const confirmation: OperationField = {
-  name: 'confirmed',
-  label: 'Confirm this action',
-  type: 'checkbox',
-};
-
-function requireConfirmation(values: Record<string, unknown>) {
-  if (!values['confirmed']) throw new Error('Confirm the action first.');
+function requireConfirmation(draft: { confirmed: boolean }) {
+  if (!draft.confirmed) throw new Error('Confirm the action first.');
 }
 
-function dateTime(value: unknown) {
-  const date = new Date(formText(value));
+function dateTime(value: string) {
+  const date = new Date(value);
   if (!Number.isFinite(date.getTime())) throw new Error('Enter a valid date.');
   return date.toISOString();
 }
+
+const purposes = [
+  'feedback',
+  'qualification',
+  'needs',
+  'impact',
+  'other',
+] as const;
 
 export function SurveyAdministrationPage() {
   const { organizationId = '' } = useParams();
@@ -41,9 +43,11 @@ export function SurveyAdministrationPage() {
     !session.workspace.capabilities.includes('manage_organization')
   ) {
     return (
-      <PageFrame id="main-content" tabIndex={-1}>
-        <EmptyState title="Survey administration unavailable" kind="records" />
-      </PageFrame>
+      <BrentwoodSurveyAdministrationPage
+        presentation="commands"
+        frameId="main-content"
+        unavailable
+      />
     );
   }
   return (
@@ -68,479 +72,324 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
     surveyId: crypto.randomUUID(),
     versionId: crypto.randomUUID(),
   }));
-  const versionField: OperationField = {
-    name: 'versionId',
-    label: 'Survey version reference',
-    required: true,
-    initialValue: versionId,
-  };
+  const definition = useCommandForm<SurveyDefinitionDraft>({
+    initial: { code: '', title: '', purpose: 'feedback', locale: 'en-US' },
+    validate: (draft) =>
+      formErrors<SurveyDefinitionDraft>({
+        code: requiredError(draft.code),
+        title: requiredError(draft.title),
+        purpose: requiredError(draft.purpose),
+        locale: requiredError(draft.locale),
+      }),
+    submit: async (draft) => {
+      const purpose = purposes.find((item) => item === draft.purpose);
+      if (!purpose) {
+        throw new Error('Select a survey purpose.');
+      }
+      const record = unwrap(
+        await client.POST('/api/v1/organizations/{organizationId}/surveys', {
+          headers,
+          params: { path: { organizationId } },
+          body: {
+            ...draftIds,
+            code: draft.code.trim(),
+            title: draft.title.trim(),
+            purpose,
+            locale: draft.locale.trim(),
+          },
+        }),
+      );
+      setVersionId(record.versionId);
+      setQuestions([]);
+      setPublishedId('');
+      setDraftIds({
+        surveyId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+      });
+      return record;
+    },
+  });
+  const question = useCommandForm<SurveyQuestionDraft>({
+    initial: {
+      versionId,
+      key: '',
+      position: '1',
+      prompt: '',
+      kind: 'text',
+      options: '',
+      minimum: '1',
+      maximum: '5',
+      required: false,
+    },
+    draftKey: versionId,
+    validate: (draft) =>
+      formErrors<SurveyQuestionDraft>({
+        versionId: requiredError(draft.versionId),
+        key: requiredError(draft.key),
+        position: requiredError(draft.position),
+        prompt: requiredError(draft.prompt),
+        kind: undefined,
+        options: undefined,
+        minimum: undefined,
+        maximum: undefined,
+        required: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const key = draft.key.trim();
+      const position = Number(draft.position);
+      if (!/^[a-z][a-z0-9_]{0,63}$/.test(key))
+        throw new Error('Use a lowercase question key.');
+      if (!Number.isInteger(position) || position < 1 || position > 100)
+        throw new Error('Use a position from 1 to 100.');
+      const { kind, configuration } = surveyConfiguration(draft);
+      const version = draft.versionId.trim();
+      const prompt = draft.prompt.trim();
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/questions',
+          {
+            headers,
+            params: { path: { organizationId, versionId: version } },
+            body: {
+              id: idempotencyKey,
+              key,
+              position,
+              prompt,
+              kind,
+              required: draft.required,
+              configuration,
+            },
+          },
+        ),
+      );
+      setQuestions((current) => [
+        ...current.filter((item) => item.id !== record.questionId),
+        { id: record.questionId, versionId: version, position, prompt },
+      ]);
+      return record;
+    },
+  });
+  const branch = useCommandForm<SurveyBranchDraft>({
+    initial: {
+      versionId,
+      sourceId: '',
+      targetId: '',
+      valueKind: 'string',
+      value: '',
+    },
+    draftKey: versionId,
+    validate: (draft) =>
+      formErrors<SurveyBranchDraft>({
+        versionId: requiredError(draft.versionId),
+        sourceId: requiredError(draft.sourceId),
+        targetId: requiredError(draft.targetId),
+        valueKind: undefined,
+        value: requiredError(draft.value),
+      }),
+    submit: async (draft, idempotencyKey) => {
+      const version = draft.versionId.trim();
+      const sourceId = draft.sourceId.trim();
+      const targetId = draft.targetId.trim();
+      const source = questions.find((item) => item.id === sourceId);
+      const target = questions.find((item) => item.id === targetId);
+      if (
+        sourceId === targetId ||
+        (source && source.versionId !== version) ||
+        (target && target.versionId !== version) ||
+        (source && target && source.position >= target.position)
+      ) {
+        throw new Error('Choose a later question in the same version.');
+      }
+      return unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/branches',
+          {
+            headers,
+            params: { path: { organizationId, versionId: version } },
+            body: {
+              id: idempotencyKey,
+              sourceId,
+              targetId,
+              predicate: surveyPredicate(draft.valueKind, draft.value),
+            },
+          },
+        ),
+      );
+    },
+  });
+  const publication = useCommandForm<SurveyPublicationDraft>({
+    initial: { versionId, confirmed: false },
+    draftKey: versionId,
+    validate: (draft) =>
+      formErrors<SurveyPublicationDraft>({
+        versionId: requiredError(draft.versionId),
+        confirmed: undefined,
+      }),
+    submit: async (draft) => {
+      requireConfirmation(draft);
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/publication',
+          {
+            headers,
+            params: {
+              path: { organizationId, versionId: draft.versionId.trim() },
+            },
+          },
+        ),
+      );
+      setPublishedId(record.versionId);
+      return record;
+    },
+  });
+  const campaign = useCommandForm<SurveyCampaignDraft>({
+    initial: {
+      versionId: publishedId,
+      scopeId: '',
+      mode: 'anonymous',
+      startsAt: '',
+      endsAt: '',
+      minCellSize: '5',
+      confirmed: false,
+    },
+    draftKey: publishedId,
+    validate: (draft) =>
+      formErrors<SurveyCampaignDraft>({
+        versionId: requiredError(draft.versionId),
+        scopeId: requiredError(draft.scopeId),
+        mode: undefined,
+        startsAt: requiredError(draft.startsAt),
+        endsAt: undefined,
+        minCellSize: requiredError(draft.minCellSize),
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      requireConfirmation(draft);
+      const mode = draft.mode;
+      if (
+        mode !== 'anonymous' &&
+        mode !== 'confidential' &&
+        mode !== 'identified'
+      )
+        throw new Error('Select a response identity mode.');
+      const startsAt = dateTime(draft.startsAt);
+      const endsAt = draft.endsAt ? dateTime(draft.endsAt) : null;
+      if (
+        endsAt &&
+        (endsAt <= startsAt || new Date(endsAt).getTime() <= Date.now())
+      )
+        throw new Error('Choose a valid future end.');
+      const minCellSize = Number(draft.minCellSize);
+      if (
+        !Number.isInteger(minCellSize) ||
+        minCellSize < 5 ||
+        minCellSize > 1000
+      )
+        throw new Error('Minimum cell size must be 5–1000.');
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/survey-campaigns',
+          {
+            headers,
+            params: { path: { organizationId } },
+            body: {
+              id: idempotencyKey,
+              versionId: draft.versionId.trim(),
+              scopeId: draft.scopeId.trim(),
+              mode,
+              startsAt,
+              endsAt,
+              minCellSize,
+            },
+          },
+        ),
+      );
+      setCampaignId(record.campaignId);
+      setOpenCampaignId('');
+      return record;
+    },
+  });
+  const opening = useCommandForm<SurveyCampaignOpeningDraft>({
+    initial: { campaignId, confirmed: false },
+    draftKey: campaignId,
+    validate: (draft) =>
+      formErrors<SurveyCampaignOpeningDraft>({
+        campaignId: requiredError(draft.campaignId),
+        confirmed: undefined,
+      }),
+    submit: async (draft) => {
+      requireConfirmation(draft);
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/survey-campaigns/{campaignId}/open',
+          {
+            headers,
+            params: {
+              path: { organizationId, campaignId: draft.campaignId.trim() },
+            },
+          },
+        ),
+      );
+      setOpenCampaignId(record.campaignId);
+      return record;
+    },
+  });
+  const invitation = useCommandForm<SurveyInvitationDraft>({
+    initial: {
+      campaignId: openCampaignId,
+      recipientId: '',
+      expiresAt: '',
+      confirmed: false,
+    },
+    draftKey: openCampaignId,
+    accepted: 'Invitation recorded. External delivery is not confirmed.',
+    validate: (draft) =>
+      formErrors<SurveyInvitationDraft>({
+        campaignId: requiredError(draft.campaignId),
+        recipientId: requiredError(draft.recipientId),
+        expiresAt: requiredError(draft.expiresAt),
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      requireConfirmation(draft);
+      const expiresAt = dateTime(draft.expiresAt);
+      if (new Date(expiresAt).getTime() <= Date.now())
+        throw new Error('Choose a future expiration.');
+      return unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/survey-campaigns/{campaignId}/invitations',
+          {
+            headers,
+            params: {
+              path: { organizationId, campaignId: draft.campaignId.trim() },
+            },
+            body: {
+              id: idempotencyKey,
+              recipientId: draft.recipientId.trim(),
+              expiresAt,
+            },
+          },
+        ),
+      );
+    },
+  });
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Communications and engagement"
-        title="Surveys"
-        subtitle="Author immutable questionnaires and open consent-aware survey campaigns."
-      />
-      <Link to={`/organizations/${organizationId}/campaigns`}>
-        Message campaigns
-      </Link>
-      <Notice tone="info">
-        This workspace issues invitations, not delivery receipts. Response
-        identities and analytics are outside this administrative workflow.
-        Existing survey records require known authorized references.
-      </Notice>
-      <Panel title="Create survey draft">
-        <OperationForm
-          fields={[
-            { name: 'code', label: 'Survey code', required: true },
-            { name: 'title', label: 'Title', required: true },
-            {
-              name: 'purpose',
-              label: 'Purpose',
-              type: 'select',
-              options: [
-                { value: 'feedback', label: 'Feedback' },
-                { value: 'qualification', label: 'Qualification' },
-                { value: 'needs', label: 'Needs assessment' },
-                { value: 'impact', label: 'Impact' },
-                { value: 'other', label: 'Other' },
-              ],
-              initialValue: 'feedback',
-              required: true,
-            },
-            {
-              name: 'locale',
-              label: 'Locale',
-              initialValue: 'en-US',
-              required: true,
-            },
-          ]}
-          submitLabel="Create draft"
-          onSubmit={async (values) => {
-            const purpose = formText(values['purpose']);
-            if (
-              ![
-                'feedback',
-                'qualification',
-                'needs',
-                'impact',
-                'other',
-              ].includes(purpose)
-            ) {
-              throw new Error('Select a survey purpose.');
-            }
-            const record = unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/surveys',
-                {
-                  headers,
-                  params: { path: { organizationId } },
-                  body: {
-                    ...draftIds,
-                    code: formText(values['code']).trim(),
-                    title: formText(values['title']).trim(),
-                    purpose: purpose as
-                      | 'feedback'
-                      | 'qualification'
-                      | 'needs'
-                      | 'impact'
-                      | 'other',
-                    locale: formText(values['locale']).trim(),
-                  },
-                },
-              ),
-            );
-            setVersionId(record.versionId);
-            setQuestions([]);
-            setPublishedId('');
-            setDraftIds({
-              surveyId: crypto.randomUUID(),
-              versionId: crypto.randomUUID(),
-            });
-            return record;
-          }}
-        />
-      </Panel>
-      <Panel title="Add question">
-        <OperationForm
-          key={versionId}
-          fields={[
-            versionField,
-            { name: 'key', label: 'Question key', required: true },
-            {
-              name: 'position',
-              label: 'Position',
-              type: 'number',
-              initialValue: 1,
-              required: true,
-            },
-            {
-              name: 'prompt',
-              label: 'Question',
-              type: 'textarea',
-              required: true,
-            },
-            {
-              name: 'kind',
-              label: 'Answer type',
-              type: 'select',
-              initialValue: 'text',
-              options: [
-                { value: 'text', label: 'Text' },
-                { value: 'number', label: 'Number' },
-                { value: 'single_choice', label: 'Single choice' },
-                { value: 'multiple_choice', label: 'Multiple choice' },
-                { value: 'rating', label: 'Rating' },
-                { value: 'boolean', label: 'Yes / no' },
-              ],
-            },
-            {
-              name: 'options',
-              label: 'Choices (one per line)',
-              type: 'textarea',
-            },
-            {
-              name: 'minimum',
-              label: 'Rating minimum',
-              type: 'number',
-              initialValue: 1,
-            },
-            {
-              name: 'maximum',
-              label: 'Rating maximum',
-              type: 'number',
-              initialValue: 5,
-            },
-            { name: 'required', label: 'Required question', type: 'checkbox' },
-          ]}
-          submitLabel="Add question"
-          onSubmit={async (values) => {
-            const key = formText(values['key']).trim();
-            const position = Number(values['position']);
-            if (!/^[a-z][a-z0-9_]{0,63}$/.test(key))
-              throw new Error('Use a lowercase question key.');
-            if (!Number.isInteger(position) || position < 1 || position > 100)
-              throw new Error('Use a position from 1 to 100.');
-            const { kind, configuration } = surveyConfiguration(values);
-            const record = unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/questions',
-                {
-                  headers,
-                  params: {
-                    path: {
-                      organizationId,
-                      versionId: formText(values['versionId']).trim(),
-                    },
-                  },
-                  body: {
-                    id: formText(values['idempotencyKey']),
-                    key,
-                    position,
-                    prompt: formText(values['prompt']).trim(),
-                    kind,
-                    required: Boolean(values['required']),
-                    configuration,
-                  },
-                },
-              ),
-            );
-            setQuestions((current) => [
-              ...current.filter((item) => item.id !== record.questionId),
-              {
-                id: record.questionId,
-                versionId: formText(values['versionId']).trim(),
-                position,
-                prompt: formText(values['prompt']).trim(),
-              },
-            ]);
-            return record;
-          }}
-        />
-        {questions.length ? (
-          <ul aria-label="Question receipts">
-            {questions.map((item) => (
-              <li key={item.id}>
-                {item.position}. {item.prompt} — {item.id}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </Panel>
-      <Panel
-        title="Add conditional branch"
-        description="An exact answer can skip forward to a later question in the same draft. The server verifies the question order and publication rules."
-      >
-        <OperationForm
-          key={versionId}
-          fields={[
-            versionField,
-            {
-              name: 'sourceId',
-              label: 'Source question reference',
-              required: true,
-            },
-            {
-              name: 'targetId',
-              label: 'Later question reference',
-              required: true,
-            },
-            {
-              name: 'valueKind',
-              label: 'Answer value type',
-              type: 'select',
-              initialValue: 'string',
-              options: [
-                { value: 'string', label: 'Text or choice' },
-                { value: 'number', label: 'Number or rating' },
-                { value: 'boolean', label: 'Yes / no' },
-              ],
-            },
-            {
-              name: 'value',
-              label: 'Exact answer (true / false for yes / no)',
-              required: true,
-            },
-          ]}
-          submitLabel="Add branch"
-          onSubmit={async (values) => {
-            const version = formText(values['versionId']).trim();
-            const sourceId = formText(values['sourceId']).trim();
-            const targetId = formText(values['targetId']).trim();
-            const source = questions.find((item) => item.id === sourceId);
-            const target = questions.find((item) => item.id === targetId);
-            if (
-              sourceId === targetId ||
-              (source && source.versionId !== version) ||
-              (target && target.versionId !== version) ||
-              (source && target && source.position >= target.position)
-            ) {
-              throw new Error('Choose a later question in the same version.');
-            }
-            return unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/branches',
-                {
-                  headers,
-                  params: { path: { organizationId, versionId: version } },
-                  body: {
-                    id: formText(values['idempotencyKey']),
-                    sourceId,
-                    targetId,
-                    predicate: surveyPredicate(
-                      formText(values['valueKind']),
-                      formText(values['value']),
-                    ),
-                  },
-                },
-              ),
-            );
-          }}
-        />
-      </Panel>
-      <Panel title="Publish survey version">
-        <OperationForm
-          key={versionId}
-          fields={[versionField, confirmation]}
-          submitLabel="Publish immutable version"
-          onSubmit={async (values) => {
-            requireConfirmation(values);
-            const record = unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/publication',
-                {
-                  headers,
-                  params: {
-                    path: {
-                      organizationId,
-                      versionId: formText(values['versionId']).trim(),
-                    },
-                  },
-                },
-              ),
-            );
-            setPublishedId(record.versionId);
-            return record;
-          }}
-        />
-      </Panel>
-      <Panel title="Create survey campaign">
-        <OperationForm
-          key={publishedId}
-          fields={[
-            { ...versionField, initialValue: publishedId },
-            {
-              name: 'scopeId',
-              label: 'Authorized entity scope reference',
-              required: true,
-            },
-            {
-              name: 'mode',
-              label: 'Response identity mode',
-              type: 'select',
-              initialValue: 'anonymous',
-              options: [
-                { value: 'anonymous', label: 'Anonymous' },
-                { value: 'confidential', label: 'Confidential' },
-                { value: 'identified', label: 'Identified' },
-              ],
-            },
-            {
-              name: 'startsAt',
-              label: 'Starts (local time)',
-              type: 'datetime-local',
-              required: true,
-            },
-            {
-              name: 'endsAt',
-              label: 'Ends (optional, local time)',
-              type: 'datetime-local',
-            },
-            {
-              name: 'minCellSize',
-              label: 'Minimum aggregate cell size',
-              type: 'number',
-              initialValue: 5,
-              required: true,
-            },
-            confirmation,
-          ]}
-          submitLabel="Create campaign"
-          onSubmit={async (values) => {
-            requireConfirmation(values);
-            const mode = formText(values['mode']);
-            if (
-              mode !== 'anonymous' &&
-              mode !== 'confidential' &&
-              mode !== 'identified'
-            )
-              throw new Error('Select a response identity mode.');
-            const startsAt = dateTime(values['startsAt']);
-            const endsAt = formText(values['endsAt'])
-              ? dateTime(values['endsAt'])
-              : null;
-            if (
-              endsAt &&
-              (endsAt <= startsAt || new Date(endsAt).getTime() <= Date.now())
-            )
-              throw new Error('Choose a valid future end.');
-            const minCellSize = Number(values['minCellSize']);
-            if (
-              !Number.isInteger(minCellSize) ||
-              minCellSize < 5 ||
-              minCellSize > 1000
-            )
-              throw new Error('Minimum cell size must be 5–1000.');
-            const record = unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/survey-campaigns',
-                {
-                  headers,
-                  params: { path: { organizationId } },
-                  body: {
-                    id: formText(values['idempotencyKey']),
-                    versionId: formText(values['versionId']).trim(),
-                    scopeId: formText(values['scopeId']).trim(),
-                    mode,
-                    startsAt,
-                    endsAt,
-                    minCellSize,
-                  },
-                },
-              ),
-            );
-            setCampaignId(record.campaignId);
-            setOpenCampaignId('');
-            return record;
-          }}
-        />
-      </Panel>
-      <Panel title="Open survey campaign">
-        <OperationForm
-          key={campaignId}
-          fields={[
-            {
-              name: 'campaignId',
-              label: 'Campaign reference',
-              initialValue: campaignId,
-              required: true,
-            },
-            confirmation,
-          ]}
-          submitLabel="Open campaign"
-          onSubmit={async (values) => {
-            requireConfirmation(values);
-            const record = unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/survey-campaigns/{campaignId}/open',
-                {
-                  headers,
-                  params: {
-                    path: {
-                      organizationId,
-                      campaignId: formText(values['campaignId']).trim(),
-                    },
-                  },
-                },
-              ),
-            );
-            setOpenCampaignId(record.campaignId);
-            return record;
-          }}
-        />
-      </Panel>
-      <Panel title="Issue recipient invitation">
-        <OperationForm
-          key={openCampaignId}
-          fields={[
-            {
-              name: 'campaignId',
-              label: 'Open campaign reference',
-              initialValue: openCampaignId,
-              required: true,
-            },
-            {
-              name: 'recipientId',
-              label: 'Authorized person reference',
-              required: true,
-            },
-            {
-              name: 'expiresAt',
-              label: 'Invitation expires (local time)',
-              type: 'datetime-local',
-              required: true,
-            },
-            confirmation,
-          ]}
-          submitLabel="Issue invitation"
-          onSubmit={async (values) => {
-            requireConfirmation(values);
-            const expiresAt = dateTime(values['expiresAt']);
-            if (new Date(expiresAt).getTime() <= Date.now())
-              throw new Error('Choose a future expiration.');
-            return unwrap(
-              await client.POST(
-                '/api/v1/organizations/{organizationId}/survey-campaigns/{campaignId}/invitations',
-                {
-                  headers,
-                  params: {
-                    path: {
-                      organizationId,
-                      campaignId: formText(values['campaignId']).trim(),
-                    },
-                  },
-                  body: {
-                    id: formText(values['idempotencyKey']),
-                    recipientId: formText(values['recipientId']).trim(),
-                    expiresAt,
-                  },
-                },
-              ),
-            );
-          }}
-          successLabel="Invitation recorded. External delivery is not confirmed."
-        />
-      </Panel>
-    </PageFrame>
+    <BrentwoodSurveyAdministrationPage
+      presentation="commands"
+      frameId="main-content"
+      campaignsHref={`/organizations/${organizationId}/campaigns`}
+      definition={definition}
+      question={question}
+      questionReceipts={questions.map((item) => ({
+        id: item.id,
+        position: String(item.position),
+        prompt: item.prompt,
+      }))}
+      branch={branch}
+      publication={publication}
+      campaign={campaign}
+      opening={opening}
+      invitation={invitation}
+    />
   );
 }

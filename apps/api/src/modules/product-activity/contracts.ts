@@ -2,10 +2,11 @@ import { ApiError } from '../../foundation/errors.js';
 import { uuidPattern, uuidSchema } from '../../foundation/http.js';
 
 /** Page and action allowlist. It must equal the product_activity_identifiers
- * registry (forwards 0128 and 0138); a test compares them. Workspace pages are
- * page views by authored route identity only. No dynamic paths, labels,
- * search terms, entity IDs or restricted surfaces (grades, attendance,
- * support, billing, person records) are collected. */
+ * registry (registered by forwards 0128 and 0143, less those 0145 retired); a
+ * test compares them. Workspace pages are page views by authored route
+ * identity only. No dynamic paths, labels, search terms, entity IDs or
+ * restricted surfaces (grades, attendance, support, billing, person records)
+ * are collected. */
 export const personalActivityDefinitions = {
   'me.activity': [
     'me.activity.previous',
@@ -15,15 +16,6 @@ export const personalActivityDefinitions = {
     'me.activity.clear',
   ],
   'me.settings': ['me.settings.sessions.show-activity'],
-  'me.events': [],
-  'me.calendar': [
-    'me.calendar.previous',
-    'me.calendar.next',
-    'me.calendar.today',
-    'me.calendar.refresh',
-    'me.calendar.download',
-    'me.calendar.new-appointment',
-  ],
   'me.calendar.events.new': [],
   'me.calendar.events.by-event-id': [],
   dashboard: [],
@@ -31,7 +23,6 @@ export const personalActivityDefinitions = {
   'intelligence.by-domain': [],
   reports: [],
   'reports.by-report-key': [],
-  events: [],
   'events.by-event-id': [],
   learning: [],
   'learning.classroom-connect': [],
@@ -42,7 +33,6 @@ export const personalActivityDefinitions = {
   facilitation: [],
   calendar: [],
   'calendar.by-source.by-event-id': [],
-  'school-calendar': [],
   'website-templates': [],
   'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website':
     [],

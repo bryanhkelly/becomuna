@@ -1,72 +1,399 @@
-import { CollectionState } from '../components/collection-state.js';
-import { formatDateTime } from '../lib/format.js';
 import {
-  AgendaList,
-  Button,
-  EmptyState,
-  Notice,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Select,
-  Field,
-  SegmentedControl,
-  RecordFacts,
+  CalendarPage as CalendarSurface,
+  type CalendarCreateForm,
+  type CalendarCreateOption,
+  type CalendarEntryDetail,
+  type CalendarSource,
+  type CalendarView,
+  type OrganizationEventDraft,
+  type QueryViewState,
+  type ScheduleColor,
+  type ScheduleEntry,
+  type SchoolClosureKind,
 } from '@becomuna/brentwood';
 import {
+  iterateCollection,
   loadPersonalCalendar,
+  type PersonalCalendarEvent,
   type PersonalCalendarSource,
 } from '@becomuna/sdk';
-import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { calendarFeedAddress } from '../lib/calendar-feed.js';
+import { formText } from '../components/operation-form.js';
+import { useMeetingLaunch } from '../components/meeting-launch-button.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
+import { unwrap } from '../lib/api.js';
+import { requestErrorMessage } from '../lib/api-error.js';
 import {
+  calendarOccurrence,
+  downloadCalendar,
+} from '../lib/calendar-download.js';
+import {
+  calendarEntryKey,
+  calendarEntryPath,
   calendarEventDestination,
-  findCalendarEvent,
+  findCalendarEntry,
   workspaceCalendarEntry,
 } from '../lib/calendar-navigation.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
+import { workspaceCalendarSourceLabel } from '../lib/calendar-projections.js';
 import { calendarSources } from '../lib/calendar-sources.js';
+import { webConfiguration } from '../lib/config.js';
+import { formatDateTime, viewerTimeZone } from '../lib/format.js';
+import type { OperationField } from '../lib/operation-draft.js';
 import {
-  workspaceCalendarOmission,
-  workspaceCalendarSourceLabel,
-  workspaceCalendarSummary,
-  workspaceCalendarTitle,
-} from '../lib/calendar-projections.js';
+  eventPurposes,
+  eventVisibilities,
+  organizationEventEntry,
+} from '../lib/organization-events.js';
+import { usePageDraft } from '../lib/page-draft.js';
+import { usePageForm } from '../lib/page-form.js';
+import { commandState, queryView } from '../lib/page-state.js';
+import {
+  accountCalendarDestination,
+  accountCalendarEntry,
+  type AccountCalendarSource,
+  dateFromKey,
+  localDateKey,
+  localDateTimeInstant,
+  monthCalendarGrid,
+  personalCalendarMonth,
+  personalCalendarWeek,
+} from '../lib/personal-calendar.js';
+import { meetingAvailability } from '../lib/meeting-availability.js';
 import { isPersonalContext } from '../lib/personal-context.js';
-import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
-import { useUrlChoice } from '../lib/url-state.js';
-
+import { useSdkQuery } from '../lib/query.js';
 import {
-  calendarRanges,
-  workspaceCalendarRange,
-  type CalendarRange,
-} from '../lib/calendar-series.js';
-const calendarSourceChoices: readonly (PersonalCalendarSource | 'all')[] = [
-  'all',
+  closureKindLabel,
+  schoolCalendarRange,
+  schoolPeriodLabel,
+} from '../lib/school-calendar.js';
+import { urlChoice } from '../lib/url-state.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+
+/** The calendars a person can show or hide, in the order the sidebar lists them. */
+const sourceCatalog = [
+  { id: 'classes', label: 'Classes', color: 'learning' },
+  { id: 'teaching', label: 'Teaching', color: 'service' },
+  { id: 'due', label: 'Due dates', color: 'assessment' },
+  { id: 'conferences', label: 'Conferences', color: 'conference' },
+  { id: 'events', label: 'Community events', color: 'community' },
+  { id: 'organization', label: 'Organization events', color: 'study' },
+  { id: 'personal', label: 'Personal', color: 'personal' },
+  { id: 'observances', label: 'School calendar', color: 'observance' },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  color: ScheduleColor;
+}[];
+
+type SourceGroup = (typeof sourceCatalog)[number]['id'];
+
+const sourceGroup: Record<
+  AccountCalendarSource | PersonalCalendarSource,
+  SourceGroup
+> = {
+  learning: 'classes',
+  family: 'classes',
+  teaching: 'teaching',
+  facilitation: 'teaching',
+  supervision: 'teaching',
+  due: 'due',
+  conference: 'conferences',
+  event: 'events',
+  personal: 'personal',
+  closure: 'observances',
+};
+
+const accountSources: readonly AccountCalendarSource[] = [
   'learning',
   'teaching',
+  'event',
   'conference',
   'supervision',
-  'facilitation',
-  'due',
+  'personal',
   'closure',
+  'due',
+  'family',
 ];
 
-export { calendarSources } from '../lib/calendar-sources.js';
+const views: readonly CalendarView[] = ['month', 'week', 'day', 'agenda'];
 
-function usePersonalCalendar(range: CalendarRange) {
-  const { context } = useApiContext();
-  const { session, scopeKey } = useSession();
-  const sources = calendarSources(
-    session?.workspace.capabilities ?? [],
-    session?.workspace.roles ?? [],
+const purposeOptions = eventPurposes.map(([value, label]) => ({
+  value,
+  label,
+}));
+const visibilityOptions = eventVisibilities.map(([value, label]) => ({
+  value,
+  label,
+}));
+
+const emptyEventDraft: OrganizationEventDraft = {
+  title: '',
+  purpose: 'community',
+  visibility: 'public',
+  description: '',
+  start: '',
+  end: '',
+  repeat: 'none',
+  interval: '1',
+  count: '6',
+};
+
+function wholeBetween(value: unknown, min: number, max: number) {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min && number <= max;
+}
+
+const eventFields: readonly OperationField[] = [
+  { name: 'title', label: 'Title', required: true },
+  {
+    name: 'purpose',
+    label: 'Kind',
+    type: 'select',
+    required: true,
+    options: purposeOptions,
+  },
+  {
+    name: 'visibility',
+    label: 'Who can see it',
+    type: 'select',
+    required: true,
+    options: visibilityOptions,
+  },
+  { name: 'description', label: 'Description', type: 'textarea' },
+  {
+    name: 'start',
+    label: 'Start (local time)',
+    type: 'datetime-local',
+    required: true,
+  },
+  {
+    name: 'end',
+    label: 'End (local time)',
+    type: 'datetime-local',
+    required: true,
+  },
+  {
+    name: 'repeat',
+    label: 'Repeats',
+    type: 'select',
+    options: [
+      { value: 'none', label: 'Does not repeat' },
+      { value: 'daily', label: 'Daily' },
+      { value: 'weekly', label: 'Weekly' },
+      { value: 'monthly', label: 'Monthly' },
+    ],
+  },
+  {
+    name: 'interval',
+    label: 'Every',
+    type: 'number',
+    validate: (value, values) =>
+      values['repeat'] === 'none' || wholeBetween(value, 1, 12)
+        ? undefined
+        : 'Enter a whole number from 1 to 12.',
+  },
+  {
+    name: 'count',
+    label: 'Number of events',
+    type: 'number',
+    validate: (value, values) =>
+      values['repeat'] === 'none' || wholeBetween(value, 2, 52)
+        ? undefined
+        : 'Enter a whole number from 2 to 52.',
+  },
+];
+
+const closureFields: OperationField<'name' | 'kind' | 'startsOn' | 'endsOn'>[] =
+  [
+    { name: 'name', label: 'Name', required: true },
+    { name: 'kind', label: 'Reason', type: 'select', initialValue: 'holiday' },
+    { name: 'startsOn', label: 'First day', required: true },
+    { name: 'endsOn', label: 'Last day', required: true },
+  ];
+
+const yearFields: OperationField<'name' | 'startsOn' | 'endsOn'>[] = [
+  { name: 'name', label: 'Name', required: true },
+  { name: 'startsOn', label: 'First day', required: true },
+  { name: 'endsOn', label: 'Last day', required: true },
+];
+
+function closureKind(value: unknown): SchoolClosureKind {
+  return value === 'weather' || value === 'staff_day' || value === 'other'
+    ? value
+    : 'holiday';
+}
+
+function addDays(key: string, days: number) {
+  const date = dateFromKey(key);
+  return localDateKey(
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() + days),
   );
-  const calendar = useSdkQuery(
-    `${scopeKey}:workspace-calendar:${range}:${sources.join(',')}`,
+}
+
+/** Each calendar date from `startsOn` to `endsOn` inside the visible range. */
+function daysWithin(
+  startsOn: string,
+  endsOn: string,
+  from: string,
+  to: string,
+) {
+  const days: string[] = [];
+  let day = startsOn < from ? from : startsOn;
+  while (day <= endsOn && day < to && days.length < 62) {
+    days.push(day);
+    day = addDays(day, 1);
+  }
+  return days;
+}
+
+/** Several reads as one calendar state: any failure is shown, never an empty calendar. */
+function combinedState(
+  queries: readonly { loading: boolean; error: unknown; data: unknown }[],
+): QueryViewState {
+  const failed = queries.find(
+    (query) => query.error != null && query.data === undefined,
+  );
+  if (failed)
+    return queryView(
+      failed,
+      'Loading your calendar.',
+      'The calendar could not be loaded.',
+    );
+  return queries.some((query) => query.loading && query.data === undefined)
+    ? { kind: 'loading', message: 'Loading your calendar.' }
+    : { kind: 'ready' };
+}
+
+/** What the calendar knows about an entry beyond its schedule row. */
+type EntryRecord =
+  | {
+      kind: 'account';
+      destination?: { href: string; label: string };
+      organizationName: string;
+      invitation?: { eventId: string; response: string };
+    }
+  | {
+      kind: 'workspace';
+      event: PersonalCalendarEvent;
+      destination?: { href: string; label: string };
+    }
+  | { kind: 'organization'; eventId: string }
+  | {
+      kind: 'closure';
+      closureId: string;
+      reason: string;
+      withdrawn: boolean;
+      cancelledSessions?: number;
+    }
+  | { kind: 'period'; label: string };
+
+interface Exportable {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  state: string;
+}
+
+/**
+ * The one calendar: everything scheduled, planned or available to the person
+ * in one place, from each source they may read. `/calendar/:source/:eventId`
+ * is the same calendar with that entry open.
+ */
+export function CalendarPage() {
+  const { client, session, scopeKey, context } = useScopedSdk();
+  const navigate = useGuardedNavigate();
+  const params = useParams();
+  const [search, setSearch] = useSearchParams();
+  const timezone = viewerTimeZone();
+  const personal = isPersonalContext(session);
+  const organizationId = session?.workspace.organizationId;
+  const operationId = session?.workspace.operationId;
+  const capabilities = session?.workspace.capabilities ?? [];
+  const workspaceSources =
+    organizationId && operationId
+      ? calendarSources(capabilities, session?.workspace.roles ?? [])
+      : [];
+  const canManageEvents =
+    Boolean(operationId) &&
+    (capabilities.includes('manage_organization') ||
+      capabilities.includes('write_event'));
+  const canManageSchool =
+    Boolean(operationId) && capabilities.includes('write_catalog');
+
+  const requestedDate = search.get('date') ?? '';
+  const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
+    ? requestedDate
+    : localDateKey(new Date());
+  const view = urlChoice(search.get('view'), views, 'month');
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [query, setQuery] = useState('');
+  const [creating, setCreating] = useState<CalendarCreateForm['kind']>();
+
+  function setLocation(next: { date?: string; view?: CalendarView }) {
+    setSearch(
+      (current) => {
+        const updated = new URLSearchParams(current);
+        if (next.date) updated.set('date', next.date);
+        if (next.view) {
+          if (next.view === 'month') updated.delete('view');
+          else updated.set('view', next.view);
+        }
+        return updated;
+      },
+      { replace: true },
+    );
+  }
+
+  const anchor = dateFromKey(selectedDate);
+  const grid = monthCalendarGrid(anchor.getFullYear(), anchor.getMonth());
+  const week = personalCalendarWeek(anchor);
+  const month = personalCalendarMonth(anchor.getFullYear(), anchor.getMonth());
+  const range = {
+    startsAt: month.startsAt < week.startsAt ? month.startsAt : week.startsAt,
+    endsAt: month.endsAt > week.endsAt ? month.endsAt : week.endsAt,
+  };
+  const from = localDateKey(new Date(range.startsAt));
+  const to = localDateKey(new Date(range.endsAt));
+  const period =
+    view === 'week'
+      ? week.label
+      : view === 'day'
+        ? new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(
+            anchor,
+          )
+        : month.label;
+
+  const account = useSdkQuery(
+    `${scopeKey}:calendar:account:${personal}:${from}:${to}`,
+    async (signal) => {
+      if (!personal) return { items: [], complete: true };
+      return iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/me/calendar', {
+              signal,
+              params: {
+                query: {
+                  startsAt: range.startsAt,
+                  endsAt: range.endsAt,
+                  limit: 99,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { signal, maxPages: 20 },
+      );
+    },
+  );
+  const workspace = useSdkQuery(
+    `${scopeKey}:calendar:workspace:${workspaceSources.join(',')}:${from}:${to}`,
     async () => {
-      if (!context.organizationId || !context.operationId || !sources.length) {
+      if (!organizationId || !operationId || !workspaceSources.length) {
         return { items: [], complete: true };
       }
       return loadPersonalCalendar(
@@ -74,218 +401,799 @@ function usePersonalCalendar(range: CalendarRange) {
           baseUrl: context.baseUrl.replace(/\/$/, ''),
           accessToken: () => context.accessToken || undefined,
         },
-        {
-          organizationId: context.organizationId,
-          operationId: context.operationId,
-        },
-        sources,
-        workspaceCalendarRange(range),
+        { organizationId, operationId },
+        workspaceSources,
+        range,
       );
     },
   );
-  return {
-    calendar,
-    sources,
-    available: Boolean(
-      context.organizationId && context.operationId && sources.length,
-    ),
+  const organization = useSdkQuery(
+    `${scopeKey}:calendar:organization-events:${canManageEvents ? operationId : 'none'}`,
+    async (signal) => {
+      if (!canManageEvents || !operationId) {
+        return { items: [], complete: true };
+      }
+      return iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/organization-events', {
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  limit: 100,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { signal, maxPages: 10 },
+      );
+    },
+  );
+  const schoolRange = schoolCalendarRange();
+  const school = useSdkQuery(
+    `${scopeKey}:calendar:school:${operationId ?? 'none'}:${schoolRange.from}`,
+    async (signal) => {
+      if (!operationId) return { items: [] };
+      return unwrap(
+        await client.GET('/api/v1/school-calendar', {
+          signal,
+          params: { query: { operationId, ...schoolRange } },
+        }),
+      );
+    },
+  );
+
+  const reads = [account, workspace, organization, school];
+  const calendar = combinedState(reads);
+  const refetchAll = () => {
+    for (const read of reads) void read.refetch().catch(() => undefined);
   };
-}
 
-export function CalendarPage() {
-  const [filter, setFilter] = useUrlChoice('range', calendarRanges, 'upcoming');
-  const { calendar, sources, available } = usePersonalCalendar(filter);
-  const { session } = useSession();
-  const navigate = useGuardedNavigate();
-  const [source, setSource] = useUrlChoice<PersonalCalendarSource | 'all'>(
-    'type',
-    calendarSourceChoices,
-    'all',
-  );
-  const selected =
-    source === 'all' || sources.includes(source) ? source : 'all';
-  const events = (calendar.data?.items ?? []).filter(
-    (event) =>
-      (selected === 'all' || event.source === selected) &&
-      (filter === 'all' || Date.parse(event.endsAt) >= Date.now()),
-  );
+  const records = new Map<string, EntryRecord>();
+  const exportable: Exportable[] = [];
+  const all: ScheduleEntry[] = [];
+  const seen = new Set<string>();
+  const groupOf = new Map<string, SourceGroup>();
+  const colorOf = (group: SourceGroup) =>
+    sourceCatalog.find((source) => source.id === group)?.color;
+  const add = (
+    entry: ScheduleEntry,
+    group: SourceGroup,
+    record: EntryRecord,
+    raw?: Exportable,
+  ) => {
+    if (seen.has(entry.id)) return;
+    seen.add(entry.id);
+    const color = colorOf(group);
+    all.push({ ...entry, ...(color ? { color } : {}) });
+    records.set(entry.id, record);
+    groupOf.set(entry.id, group);
+    if (raw) exportable.push(raw);
+  };
+  // Days with no classes in this operation come from the school calendar, which
+  // also carries years, terms and withdrawals.
+  const schoolLoaded = Boolean(operationId && school.data);
 
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Workspace"
-        title={workspaceCalendarTitle}
-        subtitle={workspaceCalendarSummary}
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => void calendar.refetch()}
-          >
-            Refresh
-          </Button>
-        }
-      />
-      {!available ? (
-        <EmptyState
-          title="No calendar sources in this workspace"
-          description="Choose a workspace with learning, instructional or conference access."
-        />
-      ) : (
-        <>
-          <SegmentedControl
-            label="Calendar range"
-            value={filter}
-            options={[
-              { value: 'upcoming', label: 'Upcoming' },
-              { value: 'all', label: 'Past and upcoming' },
-            ]}
-            onValueChange={(value) => {
-              if (value === 'upcoming' || value === 'all') setFilter(value);
-            }}
-          />
-          {isPersonalContext(session) ? (
-            <Notice tone="info">
-              {workspaceCalendarOmission}{' '}
-              <Link to="/me/calendar">Open My Calendar</Link>
-            </Notice>
-          ) : null}
-          <Field label="Event type">
-            <Select
-              value={selected}
-              onChange={(event) => {
-                const next = event.target.value;
-                if (
-                  next === 'all' ||
-                  sources.includes(next as PersonalCalendarSource)
-                ) {
-                  setSource(next as PersonalCalendarSource | 'all');
-                }
-              }}
-            >
-              <option value="all">All types</option>
-              {sources.map((item) => (
-                <option key={item} value={item}>
-                  {workspaceCalendarSourceLabel(item)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <CollectionState
-            query={calendar}
-            itemCount={events.length}
-            loadingLabel="Loading the workspace calendar."
-            incompleteLabel="This calendar read is incomplete. Additional events may exist."
-            emptyLabel="No events in this range"
-          >
-            <AgendaList
-              entries={[...events]
-                .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
-                .map((event) =>
-                  workspaceCalendarEntry(
-                    event,
-                    workspaceCalendarSourceLabel(event.source),
+  // The workspace feed goes first: it knows how a class session is delivered.
+  for (const event of workspace.data?.items ?? []) {
+    if (event.source === 'closure' && schoolLoaded) continue;
+    const destination = calendarEventDestination(event);
+    add(
+      workspaceCalendarEntry(event, workspaceCalendarSourceLabel(event.source)),
+      sourceGroup[event.source],
+      { kind: 'workspace', event, ...(destination ? { destination } : {}) },
+      event,
+    );
+  }
+  for (const item of account.data?.items ?? []) {
+    if (
+      item.source === 'closure' &&
+      schoolLoaded &&
+      item.operationId === operationId
+    )
+      continue;
+    const id = `${item.source}:${item.id}`;
+    const destination = accountCalendarDestination(item);
+    const invited =
+      item.participantId &&
+      item.responseState &&
+      item.organizerPersonId !== session?.actor.personId;
+    add(
+      { ...accountCalendarEntry(item), id },
+      sourceGroup[item.source],
+      {
+        kind: 'account',
+        ...(destination ? { destination } : {}),
+        organizationName: item.organizationName,
+        ...(invited
+          ? { invitation: { eventId: item.id, response: item.responseState! } }
+          : {}),
+      },
+      item,
+    );
+  }
+  for (const event of organization.data?.items ?? []) {
+    const entry = organizationEventEntry(event);
+    if (entry.date < from || entry.date >= to) continue;
+    add(
+      { ...entry, id: `organization:${event.id}` },
+      'organization',
+      { kind: 'organization', eventId: event.id },
+      event,
+    );
+  }
+  const schoolItems = school.data?.items ?? [];
+  for (const item of schoolItems) {
+    if (item.kind === 'closure') {
+      for (const day of daysWithin(item.startsOn, item.endsOn, from, to)) {
+        add(
+          {
+            id: `observance:${item.id}@${day}`,
+            date: day,
+            title: item.name,
+            timeLabel: 'All day',
+            allDay: true,
+            sourceLabel: closureKindLabel(item.closureKind),
+            record: { kind: 'observance', id: item.id, occurrenceId: day },
+            activity: 'observance',
+            ...(item.withdrawnAt ? { status: 'Withdrawn' } : {}),
+          },
+          'observances',
+          {
+            kind: 'closure',
+            closureId: item.id,
+            reason: closureKindLabel(item.closureKind),
+            withdrawn: Boolean(item.withdrawnAt),
+            ...(item.cancelledSessions
+              ? { cancelledSessions: item.cancelledSessions }
+              : {}),
+          },
+        );
+      }
+      continue;
+    }
+    const label = schoolPeriodLabel(item.kind);
+    for (const [day, edge] of [
+      [item.startsOn, 'begins'],
+      [item.endsOn, 'ends'],
+    ] as const) {
+      if (day < from || day >= to) continue;
+      add(
+        {
+          id: `observance:${item.id}@${day}`,
+          date: day,
+          title: `${item.name} ${edge}`,
+          timeLabel: 'All day',
+          allDay: true,
+          sourceLabel: label,
+          record: { kind: 'observance', id: item.id, occurrenceId: day },
+          activity: 'observance',
+        },
+        'observances',
+        { kind: 'period', label },
+      );
+    }
+  }
+
+  const available = new Set<SourceGroup>();
+  if (personal)
+    for (const source of accountSources) available.add(sourceGroup[source]);
+  for (const source of workspaceSources) available.add(sourceGroup[source]);
+  if (canManageEvents) available.add('organization');
+  if (operationId) available.add('observances');
+  for (const group of groupOf.values()) available.add(group);
+  const sources: CalendarSource[] = sourceCatalog
+    .filter((source) => available.has(source.id))
+    .map((source) => ({
+      id: source.id,
+      label: source.label,
+      color: source.color,
+      checked: !hidden.has(source.id),
+    }));
+
+  const needle = query.trim().toLowerCase();
+  const entries = all
+    .filter((entry) => !hidden.has(groupOf.get(entry.id) ?? ''))
+    .filter(
+      (entry) =>
+        !needle ||
+        [entry.title, entry.description, entry.sourceLabel].some((text) =>
+          text?.toLowerCase().includes(needle),
+        ),
+    )
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        Number(!a.allDay) - Number(!b.allDay) ||
+        (a.startMinute ?? 0) - (b.startMinute ?? 0) ||
+        a.title.localeCompare(b.title),
+    );
+
+  const routeKey = params['source']
+    ? calendarEntryKey(params['source'], params['eventId'])
+    : undefined;
+  const found = findCalendarEntry(all, routeKey, selectedDate);
+  const incomplete =
+    account.data?.complete === false ||
+    workspace.data?.complete === false ||
+    organization.data?.complete === false;
+  const opened: ScheduleEntry | 'unavailable' | undefined = params['source']
+    ? (found ??
+      (calendar.kind === 'ready' && !incomplete ? 'unavailable' : undefined))
+    : undefined;
+
+  function locationSearch(date: string) {
+    const next = new URLSearchParams(search);
+    next.set('date', date);
+    return `?${next.toString()}`;
+  }
+
+  // Entry commands.
+  const respond = useSdkMutation<unknown>();
+  const meeting = useMeetingLaunch();
+
+  /** Live and blended class sessions, teaching and facilitation can be joined from the calendar. */
+  function meetingDetail(event: PersonalCalendarEvent): CalendarEntryDetail {
+    const audience = event.source === 'learning' ? 'learner' : 'staff';
+    const online =
+      event.source === 'learning'
+        ? event.deliveryMode === 'online_live' ||
+          event.deliveryMode === 'blended'
+        : event.source === 'teaching' || event.source === 'facilitation';
+    if (!online) return {};
+    const availability = meetingAvailability(event, Date.now(), audience);
+    if (
+      availability.status === 'not_online' ||
+      availability.status === 'staff_only'
+    )
+      return {};
+    return {
+      ...(availability.message
+        ? { facts: [{ label: 'Online meeting', value: availability.message }] }
+        : {}),
+      actionsLabel: 'Online meeting',
+      actions: [
+        {
+          id: 'join',
+          label: 'Join online meeting',
+          disabled: meeting.pending || !availability.canJoin,
+          onSelect: () => void meeting.join(event.id),
+        },
+      ],
+      ...(meeting.pending
+        ? { command: { kind: 'pending' } }
+        : meeting.error
+          ? { command: { kind: 'failed', detail: meeting.error } }
+          : {}),
+    };
+  }
+  const withdrawal = useSdkMutation<unknown>();
+
+  function entryDetail(entry: ScheduleEntry): CalendarEntryDetail {
+    const record = records.get(entry.id);
+    if (!record) return {};
+    if (record.kind === 'account') {
+      const invitation = record.invitation;
+      return {
+        ...(record.destination ? { primaryLink: record.destination } : {}),
+        facts: [{ label: 'Organization', value: record.organizationName }],
+        ...(invitation
+          ? {
+              actionsLabel: 'Your invitation',
+              actions: (
+                [
+                  ['accepted', 'Accept'],
+                  ['tentative', 'Maybe'],
+                  ['declined', 'Decline'],
+                ] as const
+              ).map(([value, label]) => ({
+                id: value,
+                label,
+                variant: 'outline' as const,
+                pressed: invitation.response === value,
+                disabled: respond.pending,
+                onSelect: () =>
+                  void respond.execute(
+                    async () =>
+                      unwrap(
+                        await client.PUT(
+                          '/api/v1/me/calendar/events/{eventId}/response',
+                          {
+                            params: { path: { eventId: invitation.eventId } },
+                            body: { response: value },
+                          },
+                        ),
+                      ),
+                    {
+                      intent: `${invitation.eventId}:${value}`,
+                      refresh: [account.refetch],
+                    },
                   ),
-                )}
-              showDate
-              headingLevel="h3"
-              onEntryOpen={(entry) => {
-                if (entry.recordHref) void navigate(entry.recordHref);
-              }}
-            />
-          </CollectionState>
-        </>
-      )}
-    </PageFrame>
-  );
-}
+              })),
+              command: commandState(respond, 'Your response was saved.'),
+            }
+          : {}),
+      };
+    }
+    if (record.kind === 'workspace') {
+      return {
+        ...(record.destination ? { primaryLink: record.destination } : {}),
+        ...meetingDetail(record.event),
+      };
+    }
+    if (record.kind === 'organization') {
+      return {
+        primaryLink: {
+          href: `/calendar/events/${encodeURIComponent(record.eventId)}`,
+          label: 'Open event',
+        },
+      };
+    }
+    if (record.kind === 'period') {
+      return { facts: [{ label: 'Kind', value: record.label }] };
+    }
+    const withdrawn = commandState(withdrawal, 'Days withdrawn.');
+    return {
+      facts: [
+        { label: 'Reason', value: record.reason },
+        ...(record.cancelledSessions
+          ? [
+              {
+                label: 'Class sessions cancelled',
+                value: String(record.cancelledSessions),
+              },
+            ]
+          : []),
+      ],
+      ...(canManageSchool && !record.withdrawn
+        ? {
+            actionsLabel: 'Manage these days',
+            actions: [
+              {
+                id: 'withdraw',
+                label: 'Withdraw these days',
+                variant: 'outline' as const,
+                disabled: withdrawal.pending,
+                confirm: {
+                  title: 'Withdraw these days?',
+                  description:
+                    'Classes on these days return to their regular schedule.',
+                  confirmLabel: 'Withdraw days',
+                  destructive: true,
+                },
+                onSelect: () =>
+                  void withdrawal.execute(
+                    async () =>
+                      unwrap(
+                        await client.POST(
+                          '/api/v1/school-closures/{closureId}/withdrawal',
+                          {
+                            params: { path: { closureId: record.closureId } },
+                          },
+                        ),
+                      ),
+                    {
+                      intent: `${record.closureId}:withdraw`,
+                      refresh: [school.refetch],
+                    },
+                  ),
+              },
+            ],
+          }
+        : {}),
+      command:
+        withdrawn.kind === 'failed' && withdrawal.error instanceof Error
+          ? {
+              kind: 'failed',
+              detail: requestErrorMessage(
+                withdrawal.error,
+                'The days could not be withdrawn.',
+              ),
+            }
+          : withdrawn,
+    };
+  }
 
-export function CalendarEventPage() {
-  const { source, eventId } = useParams();
-  const { calendar, available } = usePersonalCalendar('all');
-  const event = findCalendarEvent(calendar.data?.items ?? [], source, eventId);
-  const destination = event ? calendarEventDestination(event) : null;
+  // Create forms.
+  const creation = useSdkMutation<{ id: string }>();
+  const eventDraft = usePageDraft(emptyEventDraft, eventFields, creation);
+  const closure = useSdkMutation<unknown>();
+  const year = useSdkMutation<unknown>();
+  const term = useSdkMutation<unknown>();
+  const years = schoolItems.filter((item) => item.kind === 'year');
+  const termFields: OperationField<'year' | 'name' | 'startsOn' | 'endsOn'>[] =
+    [
+      {
+        name: 'year',
+        label: 'Academic year',
+        type: 'select',
+        required: true,
+        initialValue: years[0]?.id ?? '',
+        options: years.map((item) => ({ value: item.id, label: item.name })),
+      },
+      ...yearFields,
+    ];
+  const closureForm = usePageForm(closureFields, closure);
+  const yearForm = usePageForm(yearFields, year);
+  // The first year becomes the default once the calendar has loaded.
+  const termForm = usePageForm(termFields, term, years[0]?.id ?? '');
+  const refreshSchool = { refresh: [school.refetch] };
+
+  const createOptions: CalendarCreateOption[] = [
+    ...(personal
+      ? [{ id: 'appointment', label: 'Appointment', href: '/calendar/new' }]
+      : []),
+    ...(canManageEvents
+      ? [{ id: 'organization-event', label: 'Organization event' }]
+      : []),
+    ...(canManageSchool
+      ? [
+          { id: 'closure', label: 'Days with no classes' },
+          { id: 'academic-year', label: 'Academic year' },
+          ...(years.length ? [{ id: 'academic-term', label: 'Term' }] : []),
+        ]
+      : []),
+  ];
+
+  function createForm(): CalendarCreateForm | undefined {
+    if (creating === 'organization-event') {
+      return {
+        kind: 'organization-event',
+        timezone,
+        purposeOptions,
+        visibilityOptions,
+        form: {
+          draft: eventDraft.values,
+          onDraftChange: (next) => {
+            if (creation.pending) return;
+            eventDraft.update(next);
+            creation.reset();
+          },
+          errors: eventDraft.errors,
+          dirty: eventDraft.dirty,
+          command: commandState(creation, 'Draft created.'),
+          onSubmit: () => {
+            if (creation.pending || !operationId || !eventDraft.validate())
+              return;
+            const values = eventDraft.values;
+            void creation.execute(
+              async (key) => {
+                const description = values.description.trim();
+                const body = {
+                  operationId,
+                  purpose: values.purpose as
+                    'community' | 'organization' | 'recruitment',
+                  visibility: values.visibility as
+                    'public' | 'members' | 'invited',
+                  title: values.title,
+                  ...(description ? { description } : {}),
+                  startsAt: localDateTimeInstant(values.start),
+                  endsAt: localDateTimeInstant(values.end),
+                  timezone,
+                };
+                const repeat = values.repeat;
+                if (
+                  repeat === 'daily' ||
+                  repeat === 'weekly' ||
+                  repeat === 'monthly'
+                ) {
+                  const series = unwrap(
+                    await client.PUT(
+                      '/api/v1/organization-event-series/{seriesId}',
+                      {
+                        params: { path: { seriesId: key } },
+                        body: {
+                          ...body,
+                          frequency: repeat,
+                          interval: Number(values.interval),
+                          count: Number(values.count),
+                        },
+                      },
+                    ),
+                  );
+                  const first = series.occurrences[0];
+                  if (!first) throw new Error('The series has no events.');
+                  return { id: first.eventId };
+                }
+                return unwrap(
+                  await client.PUT('/api/v1/organization-events/{eventId}', {
+                    params: { path: { eventId: key } },
+                    body,
+                  }),
+                );
+              },
+              {
+                onAccepted: (event) =>
+                  void navigate(
+                    `/calendar/events/${encodeURIComponent(event.id)}`,
+                  ),
+              },
+            );
+          },
+        },
+      };
+    }
+    if (creating === 'closure') {
+      return {
+        kind: 'closure',
+        timezone,
+        form: {
+          draft: {
+            name: formText(closureForm.values.name),
+            kind: closureKind(closureForm.values.kind),
+            startsOn: formText(closureForm.values.startsOn),
+            endsOn: formText(closureForm.values.endsOn),
+          },
+          onDraftChange: (next) => closureForm.update(next),
+          errors: closureForm.errors,
+          dirty: closureForm.dirty,
+          command: commandState(closure, 'Days with no classes added.'),
+          onSubmit: () => {
+            if (closure.pending || !operationId || !closureForm.validate())
+              return;
+            const values = closureForm.values;
+            void closure.execute(
+              async (idempotencyKey) =>
+                unwrap(
+                  await client.PUT('/api/v1/school-closures/{closureId}', {
+                    params: { path: { closureId: idempotencyKey } },
+                    body: {
+                      operationId,
+                      name: formText(values.name),
+                      kind: closureKind(values.kind),
+                      startsOn: formText(values.startsOn),
+                      endsOn: formText(values.endsOn),
+                      timezone,
+                    },
+                  }),
+                ),
+              refreshSchool,
+            );
+          },
+        },
+      };
+    }
+    if (creating === 'academic-year') {
+      return {
+        kind: 'academic-year',
+        form: {
+          draft: {
+            name: formText(yearForm.values.name),
+            startsOn: formText(yearForm.values.startsOn),
+            endsOn: formText(yearForm.values.endsOn),
+          },
+          onDraftChange: (next) => yearForm.update(next),
+          errors: yearForm.errors,
+          dirty: yearForm.dirty,
+          command: commandState(year, 'Academic year added.'),
+          onSubmit: () => {
+            if (year.pending || !operationId || !yearForm.validate()) return;
+            const values = yearForm.values;
+            void year.execute(
+              async (idempotencyKey) =>
+                unwrap(
+                  await client.POST('/api/v1/academic-years', {
+                    body: {
+                      operationId,
+                      name: formText(values.name),
+                      startsOn: formText(values.startsOn),
+                      endsOn: formText(values.endsOn),
+                      idempotencyKey,
+                    },
+                  }),
+                ),
+              refreshSchool,
+            );
+          },
+        },
+      };
+    }
+    if (creating === 'academic-term') {
+      return {
+        kind: 'academic-term',
+        years: years.map((item) => ({ id: item.id, name: item.name })),
+        form: {
+          draft: {
+            yearId: formText(termForm.values.year),
+            name: formText(termForm.values.name),
+            startsOn: formText(termForm.values.startsOn),
+            endsOn: formText(termForm.values.endsOn),
+          },
+          onDraftChange: ({ yearId, ...next }) =>
+            termForm.update({ ...next, year: yearId }),
+          errors: {
+            ...termForm.errors,
+            ...(termForm.errors.year ? { yearId: termForm.errors.year } : {}),
+          },
+          dirty: termForm.dirty,
+          command: commandState(term, 'Term added.'),
+          onSubmit: () => {
+            if (term.pending || !termForm.validate()) return;
+            const values = termForm.values;
+            void term.execute(
+              async (idempotencyKey) =>
+                unwrap(
+                  await client.POST('/api/v1/academic-terms', {
+                    body: {
+                      academicYearId: formText(values.year),
+                      name: formText(values.name),
+                      startsOn: formText(values.startsOn),
+                      endsOn: formText(values.endsOn),
+                      idempotencyKey,
+                    },
+                  }),
+                ),
+              refreshSchool,
+            );
+          },
+        },
+      };
+    }
+    return undefined;
+  }
+
+  // The private subscription address, for the person's own account only.
+  const feed = useSdkQuery(
+    `${scopeKey}:calendar-feed:${personal}`,
+    async (signal) =>
+      personal
+        ? unwrap(await client.GET('/api/v1/me/calendar/feed', { signal }))
+        : { active: false, createdAt: null },
+  );
+  const createFeed = useSdkMutation<{ createdAt: string; path: string }>();
+  const revokeFeed = useSdkMutation<unknown>();
+  const address = createFeed.result
+    ? calendarFeedAddress(createFeed.result.path, webConfiguration.apiBaseUrl)
+    : undefined;
+  const createFeedState = commandState(
+    createFeed,
+    'Subscription address created.',
+  );
+  const revokeFeedState = commandState(
+    revokeFeed,
+    'Subscription address turned off.',
+  );
+
+  function move(amount: number) {
+    const next =
+      view === 'week'
+        ? new Date(
+            anchor.getFullYear(),
+            anchor.getMonth(),
+            anchor.getDate() + amount * 7,
+          )
+        : view === 'day'
+          ? new Date(
+              anchor.getFullYear(),
+              anchor.getMonth(),
+              anchor.getDate() + amount,
+            )
+          : new Date(anchor.getFullYear(), anchor.getMonth() + amount, 1);
+    setLocation({ date: localDateKey(next) });
+  }
+
+  const form = createForm();
   return (
-    <PageFrame id="main-content" width="reading" tabIndex={-1}>
-      <PageHeader
-        eyebrow={workspaceCalendarTitle}
-        title="Event details"
-        actions={
-          <Button asChild variant="outline">
-            <Link to="/calendar">Back to workspace calendar</Link>
-          </Button>
-        }
-      />
-      {!available ? (
-        <EmptyState title="Event unavailable in this workspace" />
-      ) : (
-        <QueryState
-          loading={
-            calendar.loading ? 'Loading this workspace event.' : undefined
+    <CalendarSurface
+      frameId="main-content"
+      calendar={calendar}
+      onRetry={refetchAll}
+      entries={entries}
+      incomplete={incomplete}
+      period={period}
+      timezone={timezone}
+      weekdays={grid.weekdays}
+      cells={grid.cells}
+      weekDays={week.days}
+      selectedDate={selectedDate}
+      onDateChange={(date) => setLocation({ date })}
+      view={view}
+      onViewChange={(next) => setLocation({ view: next })}
+      onPrevious={() => move(-1)}
+      onNext={() => move(1)}
+      onToday={() => setLocation({ date: localDateKey(new Date()) })}
+      timeGrid
+      {...(personal
+        ? {
+            onSlotSelect: (date: string, startMinute: number) => {
+              const pad = (part: number) => String(part).padStart(2, '0');
+              void navigate(
+                `/calendar/new?start=${date}T${pad(Math.floor(startMinute / 60))}:${pad(startMinute % 60)}`,
+              );
+            },
           }
-          error={
-            calendar.error instanceof Error ? calendar.error.message : undefined
+        : {})}
+      sources={sources}
+      onSourceChange={(id, checked) =>
+        setHidden((current) => {
+          const next = new Set(current);
+          if (checked) next.delete(id);
+          else next.add(id);
+          return next;
+        })
+      }
+      onShowAllSources={() => setHidden(new Set())}
+      query={query}
+      onQueryChange={setQuery}
+      createOptions={createOptions}
+      onCreate={(id) => {
+        if (
+          id === 'organization-event' ||
+          id === 'closure' ||
+          id === 'academic-year' ||
+          id === 'academic-term'
+        )
+          setCreating(id);
+      }}
+      {...(form ? { createForm: form } : {})}
+      onCreateClose={() => setCreating(undefined)}
+      onEntryOpen={(entry) =>
+        void navigate(calendarEntryPath(entry.id) + locationSearch(entry.date))
+      }
+      {...(opened ? { opened } : {})}
+      onEntryClose={() =>
+        void navigate('/calendar' + locationSearch(selectedDate))
+      }
+      entryDetail={entryDetail}
+      {...(exportable.length
+        ? {
+            onExport: () => {
+              const unique = new Set<string>();
+              downloadCalendar(
+                `calendar-${view}-${selectedDate}.ics`,
+                exportable
+                  .filter((item) => !unique.has(item.id) && unique.add(item.id))
+                  .slice(0, 500)
+                  .map(calendarOccurrence),
+              );
+            },
           }
-          onRetry={() => void calendar.refetch()}
-          isEmpty={!calendar.loading && !event}
-          empty={
-            <EmptyState
-              title="Event unavailable"
-              description={
-                calendar.data?.complete === false
-                  ? 'The calendar read was incomplete. Refresh before concluding this event is absent.'
-                  : 'No matching event was returned for this workspace calendar.'
-              }
-            />
+        : {})}
+      {...(personal
+        ? {
+            subscription: {
+              loading: feed.loading,
+              ...(feed.error instanceof Error
+                ? { error: feed.error.message }
+                : {}),
+              active: feed.data?.active === true,
+              ...(feed.data?.createdAt
+                ? { createdLabel: formatDateTime(feed.data.createdAt) }
+                : {}),
+              ...(address ? { address } : {}),
+              create:
+                createFeedState.kind === 'failed' &&
+                createFeed.error instanceof Error
+                  ? { kind: 'failed', detail: createFeed.error.message }
+                  : createFeedState,
+              revoke:
+                revokeFeedState.kind === 'failed' &&
+                revokeFeed.error instanceof Error
+                  ? { kind: 'failed', detail: revokeFeed.error.message }
+                  : revokeFeedState,
+              onCreate: () =>
+                void createFeed.execute(
+                  async () =>
+                    unwrap(await client.POST('/api/v1/me/calendar/feed', {})),
+                  { intent: 'calendar-feed:create', refresh: [feed.refetch] },
+                ),
+              onCopy: (value: string) =>
+                void navigator.clipboard?.writeText(value),
+              onTurnOff: () =>
+                void revokeFeed.execute(
+                  async () =>
+                    unwrap(await client.DELETE('/api/v1/me/calendar/feed', {})),
+                  {
+                    intent: 'calendar-feed:revoke',
+                    refresh: [feed.refetch],
+                    onAccepted: () => createFeed.reset(),
+                  },
+                ),
+            },
           }
-        >
-          {event && destination ? (
-            <section className="page-stack">
-              <h2>{event.title}</h2>
-              <RecordFacts
-                items={[
-                  {
-                    label: 'Type',
-                    value: workspaceCalendarSourceLabel(event.source),
-                  },
-                  { label: 'Status', value: event.state.replaceAll('_', ' ') },
-                  {
-                    label: 'Starts',
-                    value: (
-                      <time dateTime={event.startsAt}>
-                        {formatDateTime(event.startsAt, { dateStyle: 'full' })}
-                      </time>
-                    ),
-                  },
-                  {
-                    label: 'Ends',
-                    value: (
-                      <time dateTime={event.endsAt}>
-                        {formatDateTime(event.endsAt, { dateStyle: 'full' })}
-                      </time>
-                    ),
-                  },
-                ]}
-              />
-              <Button asChild>
-                <Link to={destination.href}>{destination.label}</Link>
-              </Button>
-              {(event.source === 'learning' &&
-                (event.deliveryMode === 'online_live' ||
-                  event.deliveryMode === 'blended')) ||
-              event.source === 'teaching' ||
-              event.source === 'facilitation' ? (
-                <MeetingLaunchButton
-                  key={event.id}
-                  occurrenceId={event.id}
-                  schedule={event}
-                  audience={event.source === 'learning' ? 'learner' : 'staff'}
-                />
-              ) : null}
-            </section>
-          ) : null}
-        </QueryState>
-      )}
-    </PageFrame>
+        : {})}
+    />
   );
 }

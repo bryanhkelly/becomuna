@@ -1,25 +1,40 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  Notice,
-  Panel,
+  PlatformAccountsPage as PlatformAccountsView,
+  type PlatformAccountStatusDraft,
 } from '@becomuna/brentwood';
-import { OperationForm, formText } from '../components/operation-form.js';
+import {
+  choiceError,
+  formErrors,
+  requiredError,
+  useAdministrationForm,
+} from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
 import { useSession } from '../lib/session.js';
+
+const statusOptions = [
+  { value: 'active', label: 'Active' },
+  { value: 'disabled', label: 'Disabled' },
+];
+
+const notice =
+  'Account status affects access across organizations. Institutional access suspension remains in People and access. A global account directory is not yet exposed by the canonical API.';
 
 export function PlatformAccountsPage() {
   const { session, scopeKey } = useSession();
   if (!session?.workspace.capabilities.includes('administer_accounts')) {
     return (
-      <PageFrame id="main-content" tabIndex={-1}>
-        <EmptyState
-          title="Platform administration unavailable"
-          kind="records"
-        />
-      </PageFrame>
+      <PlatformAccountsView
+        frameId="main-content"
+        available={false}
+        accountStatus={{
+          draft: { personId: '', status: '', confirmed: false },
+          onDraftChange: () => undefined,
+          command: { kind: 'idle' },
+          onSubmit: () => undefined,
+          statusOptions,
+        }}
+      />
     );
   }
   return <PlatformAccountCommands key={scopeKey} />;
@@ -27,66 +42,41 @@ export function PlatformAccountsPage() {
 
 function PlatformAccountCommands() {
   const { client, session } = useScopedSdk();
+  const accountStatus = useAdministrationForm<PlatformAccountStatusDraft>({
+    initial: { personId: '', status: '', confirmed: false },
+    validate: (draft) =>
+      formErrors({
+        personId: requiredError(draft.personId),
+        status: choiceError(draft.status, statusOptions, true),
+        confirmed: undefined,
+      }),
+    submit: async (draft) => {
+      if (!draft.confirmed) {
+        throw new Error('Confirm the global account change first.');
+      }
+      const personId = draft.personId.trim();
+      const status = draft.status;
+      if (status !== 'active' && status !== 'disabled') {
+        throw new Error('Select a valid account status.');
+      }
+      if (personId === session?.actor.personId && status === 'disabled') {
+        throw new Error(
+          'Use another platform administrator to disable your account.',
+        );
+      }
+      return unwrap(
+        await client.POST('/api/v1/account-administration/{personId}/status', {
+          params: { path: { personId } },
+          body: { status },
+        }),
+      );
+    },
+  });
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Platform administration"
-        title="Global accounts"
-        subtitle="Manage account status independently of institutional role assignments."
-      />
-      <Notice tone="attention">
-        Account status affects access across organizations. Institutional access
-        suspension remains in People and access. A global account directory is
-        not yet exposed by the canonical API.
-      </Notice>
-      <Panel title="Set global account status">
-        <OperationForm
-          fields={[
-            { name: 'personId', label: 'Person reference', required: true },
-            {
-              name: 'status',
-              label: 'Account status',
-              type: 'select',
-              options: [
-                { value: 'active', label: 'Active' },
-                { value: 'disabled', label: 'Disabled' },
-              ],
-              required: true,
-            },
-            {
-              name: 'confirmed',
-              label: 'Confirm this change across all organizations',
-              type: 'checkbox',
-            },
-          ]}
-          submitLabel="Apply global account status"
-          submitTone="danger"
-          onSubmit={async (values) => {
-            if (!values['confirmed']) {
-              throw new Error('Confirm the global account change first.');
-            }
-            const personId = formText(values['personId']).trim();
-            const status = formText(values['status']);
-            if (status !== 'active' && status !== 'disabled') {
-              throw new Error('Select a valid account status.');
-            }
-            if (personId === session?.actor.personId && status === 'disabled') {
-              throw new Error(
-                'Use another platform administrator to disable your account.',
-              );
-            }
-            return unwrap(
-              await client.POST(
-                '/api/v1/account-administration/{personId}/status',
-                {
-                  params: { path: { personId } },
-                  body: { status },
-                },
-              ),
-            );
-          }}
-        />
-      </Panel>
-    </PageFrame>
+    <PlatformAccountsView
+      frameId="main-content"
+      notice={notice}
+      accountStatus={{ ...accountStatus, statusOptions }}
+    />
   );
 }

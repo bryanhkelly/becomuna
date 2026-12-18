@@ -1,130 +1,38 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  Button,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Notice,
-  Panel,
-  Checkbox,
-  Input,
-  Select,
-  Textarea,
+  SurveyInvitationPage as BrentwoodSurveyInvitationPage,
+  type PageCommandState,
+  type QueryViewState,
+  type SurveyResponseField,
 } from '@becomuna/brentwood';
 import {
   decodeUuidPathParam,
   prepareSurveySubmission,
   projectQuestionnaire,
   type paths,
-  type QuestionnaireField,
   type QuestionnaireAnswer,
 } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { requestId, unwrap } from '../lib/api.js';
+import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 
 type InvitationForm =
   paths['/api/v1/me/survey-invitations/{invitationId}/form']['get']['responses'][200]['content']['application/json'];
 type PreparedSubmission = ReturnType<typeof prepareSurveySubmission>;
 
-function SurveyField({
-  field,
-  value,
-  disabled,
-  onChange,
-}: {
-  field: QuestionnaireField;
-  value: QuestionnaireAnswer | undefined;
-  disabled: boolean;
-  onChange: (value: QuestionnaireAnswer | undefined) => void;
-}) {
-  return (
-    <fieldset disabled={disabled}>
-      <legend>
-        {field.prompt}
-        {field.required ? ' (required)' : ''}
-      </legend>
-      {field.kind === 'text' ? (
-        <Textarea
-          aria-label={field.prompt}
-          maxLength={4000}
-          value={typeof value === 'string' ? value : ''}
-          onChange={(event) => onChange(event.target.value || undefined)}
-        />
-      ) : field.kind === 'number' || field.kind === 'rating' ? (
-        <Input
-          aria-label={field.prompt}
-          type="number"
-          min={field.min}
-          max={field.max}
-          step="any"
-          value={typeof value === 'number' ? value : ''}
-          onChange={(event) =>
-            onChange(
-              event.target.value === ''
-                ? undefined
-                : event.target.valueAsNumber,
-            )
-          }
-        />
-      ) : field.kind === 'boolean' ? (
-        <Select
-          aria-label={field.prompt}
-          value={typeof value === 'boolean' ? String(value) : ''}
-          onChange={(event) =>
-            onChange(
-              event.target.value === ''
-                ? undefined
-                : event.target.value === 'true',
-            )
-          }
-        >
-          <option value="">Select an answer</option>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
-        </Select>
-      ) : field.kind === 'single_choice' ? (
-        <Select
-          aria-label={field.prompt}
-          value={typeof value === 'string' ? value : ''}
-          onChange={(event) => onChange(event.target.value || undefined)}
-        >
-          <option value="">Select an answer</option>
-          {field.options?.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </Select>
-      ) : (
-        <div className="page-stack">
-          {field.options?.map((option) => {
-            const selected = Array.isArray(value) ? value : [];
-            return (
-              <label key={option}>
-                <Checkbox
-                  checked={selected.includes(option)}
-                  onChange={(event) => {
-                    const next = event.target.checked
-                      ? [...selected, option]
-                      : selected.filter((item) => item !== option);
-                    onChange(next.length ? next : undefined);
-                  }}
-                />{' '}
-                {option}
-              </label>
-            );
-          })}
-        </div>
-      )}
-      {field.issue === 'invalid' ? <p>Enter a valid answer.</p> : null}
-    </fieldset>
-  );
-}
+const notificationsHref = '/notifications';
 
-function SurveyForm({ form }: { form: InvitationForm }) {
+function SurveyForm({
+  form,
+  invitation,
+  onRetry,
+}: {
+  form: InvitationForm;
+  invitation: QueryViewState;
+  onRetry: () => void;
+}) {
   const { client, organizationHeaders } = useScopedSdk();
   const [draft, setDraft] = useState<Record<string, QuestionnaireAnswer>>({});
   const [prepared, setPrepared] = useState<PreparedSubmission>();
@@ -182,62 +90,56 @@ function SurveyForm({ form }: { form: InvitationForm }) {
     }
   }
 
-  if (submitted || form.state === 'redeemed') {
-    return <Notice tone="success">Response received.</Notice>;
-  }
-  if (form.mode === 'confidential') {
-    return (
-      <Notice tone="info">
-        This confidential invitation requires a verified consent record. Ask the
-        issuing organization to complete the consent process before submitting.
-      </Notice>
-    );
-  }
-  if (!projected) {
-    return (
-      <Notice tone="danger">
-        This questionnaire definition is not supported.
-      </Notice>
-    );
-  }
-
+  const status =
+    submitted || form.state === 'redeemed'
+      ? 'received'
+      : form.mode === 'confidential'
+        ? 'consent-required'
+        : projected
+          ? 'open'
+          : 'unsupported';
+  const fields: SurveyResponseField[] = (projected?.fields ?? [])
+    .filter((field) => field.visible)
+    .map((field) => ({
+      id: field.id,
+      prompt: field.prompt,
+      required: field.required,
+      kind: field.kind,
+      ...(field.options ? { options: field.options } : {}),
+      ...(field.min !== undefined ? { min: field.min } : {}),
+      ...(field.max !== undefined ? { max: field.max } : {}),
+      invalid: field.issue === 'invalid',
+    }));
+  const submission: PageCommandState = pending
+    ? { kind: 'pending' }
+    : error
+      ? { kind: 'failed', detail: error }
+      : { kind: 'idle' };
   return (
-    <Panel title="Questionnaire" description={form.mode + ' response'}>
-      <form
-        className="form-stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        {projected.fields
-          .filter((field) => field.visible)
-          .map((field) => (
-            <SurveyField
-              key={field.id}
-              field={field}
-              value={draft[field.id]}
-              disabled={pending || Boolean(prepared)}
-              onChange={(value) =>
-                setDraft((previous) => {
-                  const next = { ...previous };
-                  if (value === undefined) delete next[field.id];
-                  else next[field.id] = value;
-                  return next;
-                })
-              }
-            />
-          ))}
-        {error ? <Notice tone="danger">{error}</Notice> : null}
-        <Button
-          type="submit"
-          loading={pending}
-          disabled={pending || (!prepared && !projected.complete)}
-        >
-          {prepared ? 'Retry submission' : 'Submit response'}
-        </Button>
-      </form>
-    </Panel>
+    <BrentwoodSurveyInvitationPage
+      presentation="questionnaire"
+      frameId="main-content"
+      notificationsHref={notificationsHref}
+      invitation={invitation}
+      onRetry={onRetry}
+      status={status}
+      mode={form.mode}
+      fields={fields}
+      answers={draft}
+      onAnswerChange={(id, value) => {
+        if (pending || prepared) return;
+        setDraft((previous) => {
+          const next = { ...previous };
+          if (value === undefined) delete next[id];
+          else next[id] = value as QuestionnaireAnswer;
+          return next;
+        });
+      }}
+      prepared={Boolean(prepared)}
+      complete={Boolean(projected?.complete)}
+      submission={submission}
+      onSubmit={() => void submit()}
+    />
   );
 }
 
@@ -254,37 +156,38 @@ function AuthorizedSurvey({ invitationId }: { invitationId: string }) {
         }),
       ),
   );
-  return (
-    <QueryState
-      loading={form.loading ? 'Loading your invitation.' : undefined}
-      error={form.error instanceof Error ? form.error.message : undefined}
-      onRetry={() => void form.refetch()}
-    >
-      {form.data ? (
-        <SurveyForm key={form.data.versionId} form={form.data} />
-      ) : null}
-    </QueryState>
+  const invitation = queryView(form, 'Loading your invitation.');
+  const retry = () => void form.refetch();
+  return form.data && invitation.kind === 'ready' ? (
+    <SurveyForm
+      key={form.data.versionId}
+      form={form.data}
+      invitation={invitation}
+      onRetry={retry}
+    />
+  ) : (
+    <BrentwoodSurveyInvitationPage
+      presentation="questionnaire"
+      frameId="main-content"
+      notificationsHref={notificationsHref}
+      invitation={invitation}
+      onRetry={retry}
+    />
   );
 }
 
 export function SurveyInvitationPage() {
   const { invitationId = '' } = useParams();
   const id = decodeUuidPathParam(invitationId);
-  return (
-    <PageFrame id="main-content" width="reading" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Your invitation"
-        title="Survey"
-        subtitle="Complete a questionnaire issued to your account."
-      />
-      <p>
-        <Link to="/notifications">Back to Notifications</Link>
-      </p>
-      {id ? (
-        <AuthorizedSurvey key={id} invitationId={id} />
-      ) : (
-        <EmptyState title="Invitation unavailable" />
-      )}
-    </PageFrame>
+  return id ? (
+    <AuthorizedSurvey key={id} invitationId={id} />
+  ) : (
+    <BrentwoodSurveyInvitationPage
+      presentation="questionnaire"
+      frameId="main-content"
+      notificationsHref={notificationsHref}
+      invalidLink
+      invitation={{ kind: 'ready' }}
+    />
   );
 }

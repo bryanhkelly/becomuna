@@ -26,12 +26,13 @@ export function accountCalendarSourceLabel(
   return 'Personal appointment';
 }
 
+/** The record an account calendar occurrence opens, when it has one. */
 export function accountCalendarDestination(item: {
   source: AccountCalendarSource;
   id: string;
   sourceId?: string | null;
   participantId?: string | null;
-}): { href: string; label: string } {
+}): { href: string; label: string } | undefined {
   if (item.source === 'learning') {
     return { href: '/me/activity', label: 'My Activity' };
   }
@@ -53,29 +54,21 @@ export function accountCalendarDestination(item: {
   if (item.source === 'supervision') {
     return { href: '/teaching', label: 'Supervision duties' };
   }
-  if (item.source === 'closure') {
-    return { href: '/school-calendar', label: 'School calendar' };
-  }
   if (item.source === 'due') {
     return { href: '/learning/assignments', label: 'Assignments' };
   }
   if (item.source === 'family') {
     return { href: '/family', label: 'Family' };
   }
+  // Days with no classes and registered community events have no record of
+  // their own: the calendar shows them in full.
+  if (item.source === 'closure') return undefined;
+  if (item.source === 'event' && !item.participantId) return undefined;
   // An event the person was invited to opens like an appointment, where they
-  // can answer the invitation; registered events stay with My Events.
-  if (item.source === 'event' && !item.participantId) {
-    return { href: '/me/events', label: 'My Events' };
-  }
-  if (item.source === 'event') {
-    return {
-      href: recordPath({ kind: 'personal-event', eventId: item.id }),
-      label: 'Open event',
-    };
-  }
+  // can answer the invitation.
   return {
     href: recordPath({ kind: 'personal-event', eventId: item.id }),
-    label: 'Open appointment',
+    label: item.source === 'event' ? 'Open event' : 'Open appointment',
   };
 }
 
@@ -105,6 +98,29 @@ export function localDateTimeInput(value: string): string {
   if (!Number.isFinite(date.getTime())) return '';
   const pad = (part: number) => String(part).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Start and end of a new appointment from a `?start=` value: a local
+ * `YYYY-MM-DDTHH:MM`, ending an hour later. Undefined for anything else.
+ */
+export function appointmentSlot(
+  value: string | null,
+): { start: string; end: string } | undefined {
+  if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))
+    return undefined;
+  const start = new Date(value);
+  if (
+    !Number.isFinite(start.getTime()) ||
+    localDateTimeInput(start.toISOString()) !== value
+  )
+    return undefined;
+  return {
+    start: value,
+    end: localDateTimeInput(
+      new Date(start.getTime() + 60 * 60_000).toISOString(),
+    ),
+  };
 }
 
 /** Instant from a `datetime-local` control value, read in the viewer's local time. */
@@ -181,7 +197,7 @@ const sourceKind = {
   family: 'session',
 } as const;
 
-/** A My Calendar occurrence as a Brentwood schedule entry, in viewer-local time. */
+/** An account calendar occurrence as a Brentwood schedule entry, in viewer-local time. */
 export function accountCalendarEntry(item: {
   id: string;
   title: string;
@@ -200,6 +216,7 @@ export function accountCalendarEntry(item: {
     minute: '2-digit',
   });
   const sameDay = localDateKey(start) === localDateKey(end);
+  const destination = accountCalendarDestination(item);
   return {
     id: item.id,
     date: localDateKey(start),
@@ -217,7 +234,7 @@ export function accountCalendarEntry(item: {
       id: item.id,
       occurrenceId: item.id,
     },
-    recordHref: accountCalendarDestination(item).href,
+    ...(destination ? { recordHref: destination.href } : {}),
     activity: sourceActivity[item.source],
     ...(sameDay && end > start
       ? {
