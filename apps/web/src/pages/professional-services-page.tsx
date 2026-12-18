@@ -11,6 +11,7 @@ import { useCommandForm } from '../lib/command-form.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function ProfessionalServicesPage() {
   const { organizationId = '' } = useParams();
@@ -95,7 +96,10 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
     <BrentwoodProfessionalServicesPage
       presentation="request"
       frameId="main-content"
-      overviewHref={`/organizations/${organizationId}`}
+      overviewHref={recordPath({
+        kind: 'organization',
+        organizationId: organizationId,
+      })}
       operationSelected={Boolean(context.operationId)}
       deployments={queryView(deployments, 'Loading deployments.')}
       onRetryDeployments={() => void deployments.refetch()}

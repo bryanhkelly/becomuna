@@ -33,6 +33,7 @@ import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function ClassWorkspacePage() {
   const { classId = '' } = useParams();
@@ -298,7 +299,7 @@ export function ClassWorkspacePage() {
     useRecentDestinationScope(),
     workspace.data?.registration.title
       ? {
-          path: `/classes/${classId}`,
+          path: recordPath({ kind: 'class', classId: classId }),
           label: workspace.data.registration.title,
           kind: 'class',
         }

@@ -64,6 +64,12 @@ All six groups of pending pages now render their Brentwood page exports. [`apps/
   - "Finalize attempt …" names its attempt.
 - **Completion policies** now reuse one idempotency key per draft, like the catalog.
 
+### Merged with record addresses and the navigation model
+
+- **Record addresses.** `recordPath` now gives calendar records their new addresses: `event` is `/calendar/events/:id` and `personal-event` is `/calendar/appointments/:id`.
+- **Adapters.** The rewritten page adapters build their record links through `recordPath`, as the hand-built links did in the merged change.
+- **Navigation.** In `navigation-model.ts`, the five calendar destinations are one "Calendar" destination. It is visible in the person's own context, with calendar sources, or with an operation.
+
 ## Verification
 
 All of these passed locally:

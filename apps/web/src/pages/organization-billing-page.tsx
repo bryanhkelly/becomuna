@@ -11,6 +11,7 @@ import { queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 function money(currency: string, amount: string | null) {
   return amount === null ? 'Unavailable' : currency + ' ' + amount;
@@ -57,7 +58,10 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
       frameId="main-content"
       navigation={[
         {
-          href: `/organizations/${organizationId}`,
+          href: recordPath({
+            kind: 'organization',
+            organizationId: organizationId,
+          }),
           label: 'Organization overview',
         },
         {
@@ -76,7 +80,11 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
       invoices={queryView(invoices, 'Loading invoices.')}
       items={(invoices.data?.items ?? []).map((invoice) => ({
         id: invoice.id,
-        href: `/organizations/${organizationId}/billing/${invoice.id}`,
+        href: recordPath({
+          kind: 'invoice',
+          organizationId: organizationId,
+          invoiceId: invoice.id,
+        }),
         state: invoice.state,
         issuer: {
           label: invoice.issuerName,

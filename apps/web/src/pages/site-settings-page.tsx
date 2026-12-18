@@ -20,6 +20,7 @@ import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Space =
   paths['/api/v1/organizations/{organizationId}/spaces']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -357,7 +358,10 @@ export function SiteSettingsPage() {
         : {})}
       launchStudioHref={`${sitePath}/launch`}
       peopleHref={`/organizations/${organizationId}/people`}
-      organizationHref={`/organizations/${organizationId}`}
+      organizationHref={recordPath({
+        kind: 'organization',
+        organizationId: organizationId,
+      })}
     />
   );
 }

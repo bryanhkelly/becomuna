@@ -12,6 +12,7 @@ import { collectionView } from '../lib/collection-view.js';
 import { unwrap } from '../lib/api.js';
 import { loadDeployments } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function DiscoveryPage() {
   const { client, context, headers, scopeKey } = useScopedSdk();
@@ -86,7 +87,10 @@ export function DiscoveryPage() {
             </p>
             <Button asChild variant="outline">
               <Link
-                to={learningDestination(`/discover/${deployment.id}`, context)}
+                to={learningDestination(
+                  recordPath({ kind: 'offering', deploymentId: deployment.id }),
+                  context,
+                )}
               >
                 View Classes
               </Link>

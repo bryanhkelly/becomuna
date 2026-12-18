@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiRequestError, unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Organization = {
   id: string;
@@ -77,7 +78,9 @@ export function OrganizationsPage() {
       setName('');
       setLegalName('');
       setIntentId(crypto.randomUUID());
-      await navigate(`/organizations/${created.id}`);
+      await navigate(
+        recordPath({ kind: 'organization', organizationId: created.id }),
+      );
     } catch (error) {
       setCommandError(
         error instanceof ApiRequestError && error.body
@@ -115,7 +118,9 @@ export function OrganizationsPage() {
         ? { subtitle: 'Authorized organizations for the current workspace.' }
         : {})}
       detailColumns={['reference']}
-      recordHref={(id) => `/organizations/${id}`}
+      recordHref={(id) =>
+        recordPath({ kind: 'organization', organizationId: id })
+      }
       table={{
         label: 'Organizations',
         caption: 'Authorized organization records in deterministic order.',

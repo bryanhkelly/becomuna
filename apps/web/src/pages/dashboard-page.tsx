@@ -16,6 +16,7 @@ import {
 } from '../lib/recent-destinations.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function DashboardPage() {
   const { client, session, headers, scopeKey } = useScopedSdk();
@@ -112,7 +113,11 @@ export function DashboardPage() {
         title: item.title,
         state: readable(item.state),
         creditMode: readable(item.details.creditMode),
-        href: `/learning/classes/${item.details.classId}`,
+        href: recordPath({
+          kind: 'class',
+          classId: item.details.classId,
+          view: { as: 'learner' },
+        }),
       }))}
       allClassesHref="/learning"
       findClassHref="/discover"

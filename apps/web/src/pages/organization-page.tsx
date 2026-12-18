@@ -17,6 +17,7 @@ import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Operation = {
   id: string;
@@ -118,7 +119,10 @@ export function OrganizationPage() {
     useRecentDestinationScope(),
     record.data
       ? {
-          path: `/organizations/${organizationId}`,
+          path: recordPath({
+            kind: 'organization',
+            organizationId: organizationId,
+          }),
           label: record.data.name,
           kind: 'organization',
         }
@@ -185,7 +189,10 @@ export function OrganizationPage() {
   });
 
   const capabilities = session?.workspace.capabilities ?? [];
-  const base = `/organizations/${organizationId}`;
+  const base = recordPath({
+    kind: 'organization',
+    organizationId: organizationId,
+  });
   const administrationLinks = [
     { label: 'Overview', href: base },
     { label: 'People and access', href: `${base}/people` },

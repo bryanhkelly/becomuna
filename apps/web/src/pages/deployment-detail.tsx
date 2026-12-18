@@ -10,6 +10,7 @@ import { Link, useParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
+import { recordPath } from '../lib/record-routes.js';
 
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
@@ -81,7 +82,7 @@ export function DeploymentDetailPage() {
                   row.capacity == null ? 'Unbounded' : String(row.capacity),
                 sessions: String(row.sessionCount),
                 openAllowed: true,
-                href: `/classes/${row.id}`,
+                href: recordPath({ kind: 'class', classId: row.id }),
               })),
               description:
                 'Classes projected from this deployment. The offering version does not itself authorize local operation.',

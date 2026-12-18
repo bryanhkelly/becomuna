@@ -24,6 +24,7 @@ import {
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type GoLink =
   paths['/api/v1/organizations/{organizationId}/go-links']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -48,11 +49,18 @@ function linkRow(link: GoLink, organizationId: string): ManagedGoLinkRow {
     href: `/go/${encodeURIComponent(link.code)}`,
     target:
       link.kind === 'class' && link.classId
-        ? { label: 'Class', href: `/classes/${link.classId}` }
+        ? {
+            label: 'Class',
+            href: recordPath({ kind: 'class', classId: link.classId }),
+          }
         : link.siteId
           ? {
               label: 'Site',
-              href: `/organizations/${organizationId}/sites/${link.siteId}/settings`,
+              href: recordPath({
+                kind: 'site',
+                organizationId: organizationId,
+                siteId: link.siteId,
+              }),
             }
           : { label: link.kind },
     state: stateLabels[link.state] ?? link.state,

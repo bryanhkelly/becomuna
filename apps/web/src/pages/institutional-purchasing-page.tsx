@@ -15,6 +15,7 @@ import { useCommandForm } from '../lib/command-form.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 function dateTime(value: string) {
   const date = new Date(value);
@@ -154,7 +155,10 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
       frameId="main-content"
       navigation={[
         {
-          href: `/organizations/${organizationId}`,
+          href: recordPath({
+            kind: 'organization',
+            organizationId: organizationId,
+          }),
           label: 'Organization overview',
         },
         ...(session?.workspace.capabilities.includes('read_finance')

@@ -31,6 +31,7 @@ import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { recordWindow } from '../lib/window-state.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function StaffClassWorkspacePage() {
   const directoryOrganization = useDirectoryOrganization();
@@ -77,7 +78,11 @@ export function StaffClassWorkspacePage() {
     useRecentDestinationScope(),
     registration.data?.title
       ? {
-          path: `/teaching/classes/${encodeURIComponent(classId)}`,
+          path: recordPath({
+            kind: 'class',
+            classId: classId,
+            view: { as: 'teaching' },
+          }),
           label: registration.data.title,
           kind: 'class',
         }
@@ -353,7 +358,7 @@ export function StaffClassWorkspacePage() {
             rows: (schedule.data?.items ?? []).map((item) => ({
               id: item.id,
               name: item.title || 'Class session',
-              href: `/sessions/${item.id}`,
+              href: recordPath({ kind: 'session', occurrenceId: item.id }),
               status: { label: item.state, tone: 'neutral' as const },
               planned: `${dateTime(item.startsAt)} · planned end ${dateTime(item.endsAt)} · ${item.deliveryMode}`,
               actual: [

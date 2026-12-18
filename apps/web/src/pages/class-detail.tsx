@@ -28,6 +28,7 @@ import { useSdkQuery } from '../lib/query';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { requestErrorMessage } from '../lib/api-error.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
@@ -116,7 +117,7 @@ export function ClassDetailPage() {
     useRecentDestinationScope(),
     query.data?.registration.title
       ? {
-          path: `/classes/${classId}`,
+          path: recordPath({ kind: 'class', classId: classId }),
           label: query.data.registration.title,
           kind: 'class',
         }

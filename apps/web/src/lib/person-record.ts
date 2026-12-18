@@ -1,4 +1,5 @@
 import type { paths } from '@becomuna/sdk';
+import { recordPath } from './record-routes.js';
 
 /** The organization person record exactly as the canonical API returns it. */
 export type PersonRecord =
@@ -12,7 +13,7 @@ export type StatusTone =
   'neutral' | 'info' | 'attention' | 'success' | 'danger';
 
 export function personRecordHref(organizationId: string, personId: string) {
-  return `/organizations/${encodeURIComponent(organizationId)}/people/${encodeURIComponent(personId)}`;
+  return recordPath({ kind: 'person', organizationId, personId });
 }
 
 export function personName(person: {

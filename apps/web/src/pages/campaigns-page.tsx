@@ -17,6 +17,7 @@ import { useCommandForm } from '../lib/command-form.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function CampaignsPage() {
   const { organizationId = '' } = useParams();
@@ -75,12 +76,19 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
     <BrentwoodCampaignsPage
       presentation="records"
       frameId="main-content"
-      organizationHref={`/organizations/${organizationId}`}
+      organizationHref={recordPath({
+        kind: 'organization',
+        organizationId: organizationId,
+      })}
       campaigns={queryView(records, 'Loading campaigns.')}
       items={(records.data?.items || []).map((item) => ({
         id: item.id,
         title: item.title,
-        href: `/organizations/${organizationId}/campaigns/${item.id}`,
+        href: recordPath({
+          kind: 'campaign',
+          organizationId: organizationId,
+          campaignId: item.id,
+        }),
         state: item.state,
         scheduled: item.scheduledAt
           ? formatDateTime(item.scheduledAt)

@@ -16,6 +16,7 @@ import { unwrap } from '../lib/api.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Affiliation = {
   id: string;
@@ -179,7 +180,14 @@ export function InstitutionalRelationshipsPage() {
         <>
           <Link to="/organizations">Organizations</Link>
           <span aria-hidden="true"> / </span>
-          <Link to={`/organizations/${organizationId}`}>Organization</Link>
+          <Link
+            to={recordPath({
+              kind: 'organization',
+              organizationId: organizationId,
+            })}
+          >
+            Organization
+          </Link>
           <span aria-hidden="true"> / </span>
           <span aria-current="page">Networks and affiliations</span>
         </>

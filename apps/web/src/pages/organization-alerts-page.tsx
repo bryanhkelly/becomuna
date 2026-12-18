@@ -13,6 +13,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { recordPath } from '../lib/record-routes.js';
 
 const emptyDraft: OrganizationAlertDraft = { siteId: '', title: '', body: '' };
 
@@ -76,12 +77,15 @@ function OrganizationAlerts({ organizationId }: { organizationId: string }) {
   return (
     <OrganizationAlertsView
       frameId="main-content"
-      organizationHref={`/organizations/${organizationId}`}
+      organizationHref={recordPath({
+        kind: 'organization',
+        organizationId: organizationId,
+      })}
       alerts={queryView(alerts, 'Loading alerts.')}
       items={(alerts.data?.items ?? []).map((item) => ({
         id: item.alertId,
         title: item.title,
-        href: `/alerts/${encodeURIComponent(item.alertId)}`,
+        href: recordPath({ kind: 'alert', alertId: item.alertId }),
         sentAt: formatDateTime(item.sentAt),
         siteName: item.siteName,
         recipientCount: item.recipientCount,
@@ -123,7 +127,10 @@ function OrganizationAlerts({ organizationId }: { organizationId: string }) {
       }}
       {...(sending.accepted && sending.result
         ? {
-            sentAlertHref: `/alerts/${encodeURIComponent(sending.result.alertId)}`,
+            sentAlertHref: recordPath({
+              kind: 'alert',
+              alertId: sending.result.alertId,
+            }),
           }
         : {})}
     />

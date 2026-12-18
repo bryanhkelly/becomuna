@@ -63,6 +63,7 @@ import { requestErrorMessage } from '../lib/api-error.js';
 import { interceptableNavigation } from '../lib/unsaved-changes.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type PersonRow = {
   personId: string;
@@ -729,7 +730,12 @@ export function InstitutionalPeoplePage() {
           <>
             <Link to="/organizations">Organizations</Link>
             <span aria-hidden="true"> / </span>
-            <Link to={`/organizations/${organizationId}`}>
+            <Link
+              to={recordPath({
+                kind: 'organization',
+                organizationId: organizationId,
+              })}
+            >
               {scopeRecords.data?.organization[0]?.label ?? 'Organization'}
             </Link>
             <span aria-hidden="true"> / </span>

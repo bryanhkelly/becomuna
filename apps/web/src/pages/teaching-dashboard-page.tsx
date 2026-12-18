@@ -13,6 +13,7 @@ import { iterateCollection } from '@becomuna/sdk';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
 import { SupervisionDutyActions } from '../components/supervision-duty-actions.js';
+import { recordPath } from '../lib/record-routes.js';
 
 function ClassReviewQueue({ classId }: { classId: string }) {
   const { client, headers, scopeKey } = useScopedSdk();
@@ -193,10 +194,17 @@ export function TeachingDashboardPage({
                   sessionItems.map((item) => ({
                     id: item.id,
                     title: item.title,
-                    href: `/sessions/${item.id}`,
+                    href: recordPath({
+                      kind: 'session',
+                      occurrenceId: item.id,
+                    }),
                     status: { label: item.state, tone: 'neutral' as const },
                     when: `${dateTime(item.startsAt)} – ${dateTime(item.endsAt)}`,
-                    scheduleHref: `/teaching/classes/${item.classId}?view=schedule`,
+                    scheduleHref: recordPath({
+                      kind: 'class',
+                      classId: item.classId,
+                      view: { as: 'teaching', tab: 'schedule' },
+                    }),
                   })),
                 'Facilitated sessions could not be loaded.',
                 partial,
@@ -280,7 +288,14 @@ export function TeachingDashboardPage({
                   data.items.map((item) => ({
                     id: item.id,
                     title: item.title,
-                    href: `/teaching/classes/${item.id}${view === 'grades' ? '?view=grades' : ''}`,
+                    href: recordPath({
+                      kind: 'class',
+                      classId: item.id,
+                      view:
+                        view === 'grades'
+                          ? { as: 'teaching', tab: 'grades' }
+                          : { as: 'teaching' },
+                    }),
                     status: { label: item.state, tone: 'neutral' as const },
                     delivery: item.deliveryMode,
                     starts: item.startsAt
@@ -291,7 +306,11 @@ export function TeachingDashboardPage({
                         ? [
                             {
                               label: 'Assignments and submissions',
-                              href: `/teaching/classes/${item.id}?view=assignments`,
+                              href: recordPath({
+                                kind: 'class',
+                                classId: item.id,
+                                view: { as: 'teaching', tab: 'assignments' },
+                              }),
                             },
                           ]
                         : []),
@@ -299,17 +318,29 @@ export function TeachingDashboardPage({
                         ? [
                             {
                               label: 'Gradebook',
-                              href: `/teaching/classes/${item.id}?view=grades`,
+                              href: recordPath({
+                                kind: 'class',
+                                classId: item.id,
+                                view: { as: 'teaching', tab: 'grades' },
+                              }),
                             },
                           ]
                         : []),
                       {
                         label: 'Roster',
-                        href: `/teaching/classes/${item.id}?view=roster`,
+                        href: recordPath({
+                          kind: 'class',
+                          classId: item.id,
+                          view: { as: 'teaching', tab: 'roster' },
+                        }),
                       },
                       {
                         label: 'Schedule',
-                        href: `/teaching/classes/${item.id}?view=schedule`,
+                        href: recordPath({
+                          kind: 'class',
+                          classId: item.id,
+                          view: { as: 'teaching', tab: 'schedule' },
+                        }),
                       },
                     ],
                   })),

@@ -18,6 +18,7 @@ import { useApiContext } from '../lib/api-context';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query';
 import { useSession } from '../lib/session';
+import { recordPath } from '../lib/record-routes.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
 type Drafts = EnrollmentCommandDrafts;
@@ -302,7 +303,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
           enrollment: row.enrollmentId,
           classPlacement: {
             label: row.classEnrollmentId,
-            href: `/classes/${row.classId}`,
+            href: recordPath({ kind: 'class', classId: row.classId }),
           },
           state: row.state,
           mode: row.creditMode,

@@ -14,6 +14,7 @@ import { useApiContext } from '../lib/api-context.js';
 import { useCommandForm } from '../lib/command-form.js';
 import { currencyCode, positiveDecimal } from '../lib/finance-input.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 function confirmed(draft: { confirmed: boolean }) {
   if (!draft.confirmed) {
@@ -223,7 +224,10 @@ function FundingCommands({
     <BrentwoodFundingWorkspacePage
       presentation="ledger"
       frameId="main-content"
-      overviewHref={`/organizations/${organizationId}`}
+      overviewHref={recordPath({
+        kind: 'organization',
+        organizationId: organizationId,
+      })}
       application={application}
       {...(finance ? { opportunity, award, claim, disbursement } : {})}
     />

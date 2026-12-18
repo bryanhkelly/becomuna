@@ -17,6 +17,7 @@ import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query';
+import { recordPath } from '../lib/record-routes.js';
 
 const deliveryOptions = [
   { value: 'onsite', label: 'On-site' },
@@ -137,7 +138,7 @@ export function ClassesPage() {
       {...(configured
         ? { summary: `${classes.length} authorized Classes` }
         : {})}
-      recordHref={(id) => `/classes/${encodeURIComponent(id)}`}
+      recordHref={(id) => recordPath({ kind: 'class', classId: id })}
       table={{
         label: 'Class directory',
         caption: 'Classes in your program deployments.',
@@ -199,7 +200,7 @@ export function ClassesPage() {
                 ? {
                     nextActions: [
                       {
-                        href: `/classes/${encodeURIComponent(created)}`,
+                        href: recordPath({ kind: 'class', classId: created }),
                         label: 'Open the new class',
                       },
                       {

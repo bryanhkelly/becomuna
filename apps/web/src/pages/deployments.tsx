@@ -18,6 +18,7 @@ import { useApiContext } from '../lib/api-context';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 export function DeploymentsPage() {
   const { scopeKey } = useSession();
@@ -154,7 +155,7 @@ function DeploymentWorkspace() {
           Refresh
         </Button>
       }
-      recordHref={(id) => `/deployments/${id}`}
+      recordHref={(id) => recordPath({ kind: 'deployment', deploymentId: id })}
       table={{
         label: 'Deployment directory',
         caption: 'Offerings deployed for the current institutional operation.',

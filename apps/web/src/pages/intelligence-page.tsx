@@ -43,6 +43,7 @@ import {
 import { ExecutiveScorecard } from './executive-scorecard.js';
 import { PersonalPeriodReport } from './personal-period-report.js';
 import { useUrlChoice, useUrlText } from '../lib/url-state.js';
+import { recordPath } from '../lib/record-routes.js';
 
 const reportAvailabilities = ['all', 'connected'] as const;
 
@@ -461,7 +462,11 @@ function SourceReport({
               title: row.title,
               state: row.state,
               detail: row.deliveryMode,
-              href: `/teaching/classes/${row.id}`,
+              href: recordPath({
+                kind: 'class',
+                classId: row.id,
+                view: { as: 'teaching' },
+              }),
             })),
           };
         }
@@ -480,7 +485,7 @@ function SourceReport({
               title: row.title,
               state: row.state,
               detail: `Scheduled: ${timestamp(row.startsAt)} · Actual: ${timestamp(row.actualStart)} to ${timestamp(row.actualEnd)}`,
-              href: `/sessions/${row.id}`,
+              href: recordPath({ kind: 'session', occurrenceId: row.id }),
             })),
           };
         }
@@ -675,7 +680,15 @@ function ClassProgress({
                 },
               ]}
             />
-            <Link to={`/learning/classes/${classId}`}>Open Class evidence</Link>
+            <Link
+              to={recordPath({
+                kind: 'class',
+                classId: classId,
+                view: { as: 'learner' },
+              })}
+            >
+              Open Class evidence
+            </Link>
           </>
         ) : null}
       </QueryState>
