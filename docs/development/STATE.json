@@ -6,7 +6,7 @@
     "revision": "21da69495178d4ba77511038f8a04971e626e81f",
     "ci": "verify and browser-regression passed on this revision (main after 0132 native LiveKit and 0133 site device administration, 2026-12-18). #249 merged (32856f50). After this revision, #254 and #255 merge to main with the Classroom Connect HTTP acceptance work; #253 is superseded and its 0119-0123 application log is kept.",
     "primaryLedger": "111 entries through 0111-product-activity-retention; ledger digest 3dd893e7d699265c96cb92111678e680 (version|model|schema MD5 in version order) equals the manifest through 0111. 0098-0106 were owner-authorized and read back on 2026-12-17; 0107 and 0108 were applied on 2026-12-17, and 0109-0111 on 2026-12-17 (log/2026-12/2026-12-17-primary-0109-0111.md), all on the owner's instruction (see PRIMARY-MIGRATION-SEQUENCE). becomuna_api_runtime was set NOINHERIT on primary on 2026-12-17 on the owner's instruction, matching every tested environment.",
-    "migrationAllocation": "0107 through 0130 are registered in the manifest and applied to primary: 0107 to 0118 on 2026-12-17 and 0119 to 0130 on 2026-12-18. A read-only ledger readback of becomuna_v1 on 2026-12-18 found every version from 0105 to 0128 with model and schema checksums matching the manifest; 0129-calendar-series-and-workspace-range and 0130-classroom-roster-departures were applied on the product owner's authorization with matching ledger checksums. 0131-curriculum-purchase-readback, 0132-native-livekit-media, 0133-site-device-administration and 0134-curriculum-supplier-payouts are registered, not applied to primary. Next manifest id 0135. Only the coordinator allocates.",
+    "migrationAllocation": "0107 through 0134 are registered in the manifest and applied to primary: 0107 to 0118 on 2026-12-17 and 0119 to 0134 on 2026-12-18. A read-only ledger readback of becomuna_v1 on 2026-12-18 found every version from 0105 to 0128 with model and schema checksums matching the manifest; 0129-calendar-series-and-workspace-range and 0130-classroom-roster-departures were applied on the product owner's authorization with matching ledger checksums. 0131-curriculum-purchase-readback and 0132-native-livekit-media were found applied with matching checksums (ledger rows 07:59 and 08:09 UTC, no session recorded them); 0133-site-device-administration and 0134-curriculum-supplier-payouts were applied on the product owner's authorization, and a readback of 134 ledger rows and the changed objects matches a runner-migrated reference. Next manifest id 0135. Only the coordinator allocates.",
     "repositories": {
       "brentwood": "main 37d6fb41 (#67 merged). verify and performance jobs are red on main; the remaining budgets are open (OPEN-GAPS 5). Becomuna pins 7e7b82f0 (apps/web/vendor, sha256 6d042af1…), 9 commits behind main; promotion waits for green verify, budgets and visual approval.",
       "websiteTemplates": "main 2ccf1ac2 (#7 merged: reference-1.17.0 release candidate). Becomuna still serves renderer 1.16.0 from 136004ab (manifest 6c2c37eb…), which the database install trust names; 1.17.0 is not adopted. CI on main cannot start: GitHub Actions billing.",
@@ -20,7 +20,7 @@
     "authority": "Product owner (GitHub bryanhkelly)",
     "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
     "controls": [
-      "Migration numbering and every primary application. 0107 through 0130 are allocated, registered and applied to primary with ledger checksums matching the manifest. 0131, 0132, 0133 and 0134 are registered, not applied to primary. Next is 0135. Further primary application still needs separate owner authorization.",
+      "Migration numbering and every primary application. 0107 through 0134 are allocated, registered and applied to primary with ledger checksums matching the manifest. Next is 0135. Further primary application still needs separate owner authorization.",
       "OpenAPI generation and the generated SDK",
       "Application shell, identity and authorization",
       "The pinned Brentwood package version",
@@ -208,7 +208,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CURRICULUM-MARKETPLACE.md",
-      "note": "#139 merged; 0071 is on main and primary. Purchase list/detail (0131) and supplier payouts with buyer checkout (0134) are registered, not applied to primary. Web screens and independent integration acceptance remain. No live provider activation.",
+      "note": "#139 merged; 0071 is on main and primary. Purchase list/detail (0131) and supplier payouts with buyer checkout (0134) are applied to primary. Web screens and independent integration acceptance remain. No live provider activation.",
       "evidence": "log/2026-12/2026-12-18-curriculum-supplier-payouts.md"
     },
     {
@@ -256,7 +256,7 @@
       "spec": "work/CLASSROOM-CONNECT.md",
       "owner": "WS-CLASSROOM-CONNECT accountable agent (Claude Code cloud session, owner dispatch 2026-12-16)",
       "intake": "intake/classroom-connect/README.md",
-      "note": "0103 adult departure, 0119 departure rule and 0130 roster departures are on main and primary; 0133 site device administration is registered, not applied to primary. HTTP acceptance covers attendance verification and history, device pairing (outsider, wrong code, wrong key) and classroom and rehearsal media downloads; a connected learner without a workspace can download the playing video (API fix, no migration). Class age policy remains an unregistered candidate.",
+      "note": "0103 adult departure, 0119 departure rule and 0130 roster departures are on main and primary; 0133 site device administration is applied to primary. HTTP acceptance covers attendance verification and history, device pairing (outsider, wrong code, wrong key) and classroom and rehearsal media downloads; a connected learner without a workspace can download the playing video (API fix, no migration). Class age policy remains an unregistered candidate.",
       "evidence": "log/2026-12/2026-12-18-classroom-connect-http-acceptance.md"
     },
     {

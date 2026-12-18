@@ -36,7 +36,7 @@ The product owner asked for a batch of follow-ups that need no database modifica
 ## Remaining work
 
 - Production one-click unsubscribe needs `BECOMUNA_API_ORIGIN` set on the dispatch worker.
-- Deploying current main to production needs 0131 to 0134 applied to primary first, because readiness checks every manifest migration. That application needs owner authorization.
+- Deploying current main needed 0131 to 0134 on primary first, because readiness checks every manifest migration; that is now done ([primary application](2026-12-18-primary-0131-0134.md)).
 - Fresh cloud containers do not install PostgreSQL 18 unless the environment gets a setup script.
 
 ## References
