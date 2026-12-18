@@ -24,7 +24,7 @@ WS-CALENDAR follow-up, committed directly to main by the product owner's directi
 
 ## Remaining work
 
-- 0135 is not applied to primary.
+- 0135 was applied to primary on 2026-12-18 at 09:22 UTC (product-owner authorized; ledger checksums match the manifest). Release the API and web: the My Calendar read now returns closure and due rows, and due rows have no calendar id.
 - Withdrawing a closure does not restore the sessions it cancelled.
 - Guardians do not yet see their children's due dates; that is the family view in the next slice.
 - No browser regression was run for the School calendar page.

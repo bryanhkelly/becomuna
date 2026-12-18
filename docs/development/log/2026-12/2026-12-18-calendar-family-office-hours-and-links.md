@@ -22,7 +22,7 @@ WS-CALENDAR follow-up, committed directly to main by the product owner's directi
 
 ## Remaining work
 
-- 0136 is not applied to primary.
+- 0136 was applied to primary on 2026-12-18 at 09:24 UTC (product-owner authorized; ledger checksums match the manifest). Release the API and web for the family source.
 - The family view has no screen of its own beyond My Calendar entries.
 - Busy times do not cover supervision duties or study groups.
 - No browser regression was run for these screens.
