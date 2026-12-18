@@ -404,6 +404,28 @@ export function createWorkspaceService(database: Database) {
         },
       );
     },
+    changePersonalCalendarSeriesFrom(
+      credential: string,
+      eventId: string,
+      body: { title: string; startsAt: string; endsAt: string },
+    ) {
+      validatePersonalCalendarEvent(body.startsAt, body.endsAt);
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.changePersonalCalendarSeriesFrom(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            ...body,
+          });
+          return { changed: one(rows.rows).changed };
+        },
+      );
+    },
     cancelPersonalCalendarSeriesFrom(credential: string, eventId: string) {
       return withSessionPrincipal(
         database,

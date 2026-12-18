@@ -4141,6 +4141,47 @@ void test(
             { params: { path: { eventId: firstEventId } } },
           );
           assert.equal(noSeries.response.status, 404);
+          // This and following: the second and third move an hour later.
+          const secondStart = Date.parse(occurrences[1]?.startsAt ?? '');
+          const changeBody = {
+            title: 'Ada weekly study (later)',
+            startsAt: new Date(secondStart + 3600000).toISOString(),
+            endsAt: new Date(secondStart + 3600000 + 2700000).toISOString(),
+          };
+          const changedFollowing = await client.POST(
+            '/api/v1/me/calendar/events/{eventId}/series-change',
+            {
+              params: { path: { eventId: secondOccurrence } },
+              body: changeBody,
+            },
+          );
+          assert.equal(
+            changedFollowing.response.status,
+            200,
+            JSON.stringify(changedFollowing.error),
+          );
+          assert.equal(changedFollowing.data?.changed, 2);
+          assert.equal(
+            read(`SELECT string_agg(
+                e.title||'@'||extract(epoch FROM e.starts_at-o_first.starts_at)::bigint/60||
+                  '+'||extract(epoch FROM e.ends_at-e.starts_at)::bigint/60,
+                ',' ORDER BY o.sequence)
+              FROM calendar_series_occurrences o
+              JOIN calendar_events e ON e.id=o.event_id
+              CROSS JOIN (SELECT e1.starts_at FROM calendar_series_occurrences o1
+                JOIN calendar_events e1 ON e1.id=o1.event_id
+                WHERE o1.series_id='${seriesId}' AND o1.sequence=1) o_first
+              WHERE o.series_id='${seriesId}'`),
+            'Ada weekly study@0+30,Ada weekly study (later)@10140+45,Ada weekly study (later)@20220+45',
+          );
+          const changeReplay = await client.POST(
+            '/api/v1/me/calendar/events/{eventId}/series-change',
+            {
+              params: { path: { eventId: secondOccurrence } },
+              body: changeBody,
+            },
+          );
+          assert.equal(changeReplay.response.status, 200);
           await signIn('permanent-school-learner');
           const inviteeCancel = await client.POST(
             '/api/v1/me/calendar/events/{eventId}/series-cancellation',

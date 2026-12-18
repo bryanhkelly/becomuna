@@ -13,6 +13,7 @@ import {
   calendarEventSeriesProjection,
   calendarFeedProjection,
   calendarSeriesCancellationProjection,
+  calendarSeriesChangeProjection,
   createdCalendarSeriesProjection,
   createdCalendarFeedProjection,
   highlightProjection,
@@ -615,6 +616,44 @@ export function registerWorkspaceRoutes(
         (request.params as { eventId: string }).eventId,
       );
     },
+  );
+  app.post(
+    '/api/v1/me/calendar/events/:eventId/series-change',
+    {
+      schema: {
+        operationId: 'changeMyCalendarSeriesFrom',
+        tags: ['Workspaces'],
+        summary:
+          'Change the title, time and length of this appointment and every later one in its series',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'startsAt', 'endsAt'],
+          properties: {
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: calendarSeriesChangeProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.changePersonalCalendarSeriesFrom(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+        request.body as { title: string; startsAt: string; endsAt: string },
+      ),
   );
   app.post(
     '/api/v1/me/calendar/events/:eventId/series-cancellation',

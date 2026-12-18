@@ -474,3 +474,28 @@ export function setCalendarEventLink(
     [input.sessionId, input.digest, input.eventId, input.url],
   );
 }
+
+export function changePersonalCalendarSeriesFrom(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+  },
+) {
+  return sql.query<{ changed: number }>(
+    `SELECT becomuna_auth.change_calendar_series_from(
+       $1, $2, $3, false, $4, NULL, $5, $6) AS changed`,
+    [
+      input.sessionId,
+      input.digest,
+      input.eventId,
+      input.title,
+      input.startsAt,
+      input.endsAt,
+    ],
+  );
+}

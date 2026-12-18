@@ -1348,6 +1348,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0135-calendar-family-office-hours-and-links and recorded its artifact checksum",
       "skippedMessage": "skipped 0135-calendar-family-office-hours-and-links; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0136-calendar-event-series-edits",
+      "sql": "0136-calendar-event-series-edits.sql",
+      "modelSha256": "61d5eaf014fbf18e8be55f19fc02a8f60d2cce5269985ff6b2ee08fd110fb89a",
+      "schemaSha256": "f8f80710aa363644296fd9bf9103fe4fda76ec3deb8819cd96f2455ebc64422f",
+      "artifact": "../forward/0136-calendar-event-series-edits.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0136-calendar-event-series-edits and recorded its artifact checksum",
+      "skippedMessage": "skipped 0136-calendar-event-series-edits; recorded checksum matches the forward artifact"
     }
   ]
 }

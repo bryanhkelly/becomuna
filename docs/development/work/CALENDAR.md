@@ -64,7 +64,10 @@ Event registration, waitlists and attendance are out of scope. Class registratio
   - Office hours (`createConferenceSlotRun`): the organizer of a conference series creates back-to-back slots (5 to 240 minutes, 1 to 12 a week) at the same local time each week for up to 26 weeks, in the calendar's time zone. Each slot is an ordinary conference slot; replays return the same slots.
   - Busy times (`listMyCalendarBusy`): which of up to 25 people taking part in the operation have something scheduled in a window of up to 24 hours, with no details. The new appointment page warns by name and adds the appointment when submitted again.
   - Meeting links (`getMyCalendarMeetingLink`, `setMyCalendarMeetingLink`): one https link per appointment or organization event, set by its organizer, with "Join meeting" for participants. Links stay out of feeds and downloads.
-- Follow-up, not planned: repeating organization events; editing a whole series at once (each appointment is changed on its own).
+- Done on main: migration `0136-calendar-event-series-edits` (product-owner directed December 18; not applied to primary).
+  - Repeating organization events (`createOrganizationEventSeries`): daily, weekly or monthly, 2 to 52 events within two years, on the 0129 series tables. Each event is an ordinary draft that is published, invited, changed and cancelled on its own; replays return the same events.
+  - This and following: an appointment series (`changeMyCalendarSeriesFrom`) or organization event series (`changeOrganizationEventSeriesFrom`) changes title, time and length (and, for events, description) from one occurrence on. Each later scheduled occurrence keeps its place in the pattern at the new local time. Organization event series also cancel from one on (`cancelOrganizationEventSeriesFrom`) and show series facts (`getOrganizationEventSeries`).
+  - The browser regression covers My Calendar filters, the new appointment form and declaring a closure on the School calendar.
 
 Not in scope: event registration, waitlist and attendance, two-way external calendar sync, tickets and payments, drag-and-drop.
 

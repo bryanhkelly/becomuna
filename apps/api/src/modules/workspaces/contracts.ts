@@ -266,3 +266,7 @@ export const calendarEventLinkProjection = recordSchemaOf({
   setAt: { ...instantSchema, nullable: true },
   canEdit: { type: 'boolean' },
 });
+
+export const calendarSeriesChangeProjection = recordSchemaOf({
+  changed: { type: 'integer' },
+});

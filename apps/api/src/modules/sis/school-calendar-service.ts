@@ -107,6 +107,7 @@ export function createSchoolCalendarService(database: Database) {
               cancelledSessions: row.cancelled_sessions,
               withdrawnAt: instant(row.withdrawn_at),
             })),
+            nextCursor: null,
           };
         },
       );

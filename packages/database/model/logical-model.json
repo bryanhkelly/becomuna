@@ -40613,7 +40613,7 @@
     },
     "calendar_event_series": {
       "domain": "04 SIS and operations",
-      "meaning": "Repeating personal appointment; each occurrence is a calendar event",
+      "meaning": "Repeating personal appointment or organization event; each occurrence is a calendar event",
       "introduced_by_forward": "0129-calendar-series-and-workspace-range.sql",
       "columns": [
         {

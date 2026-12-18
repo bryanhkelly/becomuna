@@ -12,6 +12,7 @@ import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
 import { formText, OperationForm } from '../components/operation-form.js';
 import { MeetingLinkPanel } from '../components/meeting-link-panel.js';
 import { unwrap } from '../lib/api.js';
+import { seriesLabel } from '../lib/calendar-series.js';
 import {
   calendarFileName,
   calendarOccurrence,
@@ -143,6 +144,20 @@ export function OrganizationEventPage() {
   );
   const publication = useSdkMutation<typeof query.data>();
   const cancellation = useSdkMutation<typeof query.data>();
+  const seriesCancellation = useSdkMutation<{ cancelled: number }>();
+  const [confirmSeriesCancel, setConfirmSeriesCancel] = useState(false);
+  const series = useSdkQuery(
+    `${scopeKey}:organization-event-series:${eventId ?? 'invalid'}`,
+    async (signal) => {
+      if (!eventId) return null;
+      const result = await client.GET(
+        '/api/v1/organization-events/{eventId}/series',
+        { signal, params: { path: { eventId } } },
+      );
+      if (result.response.status === 404) return null;
+      return unwrap(result);
+    },
+  );
   const event = query.data;
   useRecordRecentDestination(
     useRecentDestinationScope(),
@@ -201,6 +216,14 @@ export function OrganizationEventPage() {
                 }),
               },
               { label: 'Time zone', value: event.timezone },
+              ...(series.data
+                ? [
+                    {
+                      label: 'Repeats',
+                      value: seriesLabel(series.data, 'event'),
+                    },
+                  ]
+                : []),
               {
                 label: 'Who can see it',
                 value: eventVisibilityLabel(event.visibility),
@@ -468,8 +491,105 @@ export function OrganizationEventPage() {
                 }
               />
             </Panel>
+            {series.data && series.data.scheduledFollowing > 1 ? (
+              <Panel
+                title="This and following"
+                description={`Applies to this event and the ${series.data.scheduledFollowing - 1} later scheduled events in the series. Each keeps its place in the pattern at the new local time.`}
+              >
+                <OperationForm
+                  draftKey={`${eventId}:series:${event.revision}:${event.startsAt}`}
+                  fields={[
+                    {
+                      name: 'title',
+                      label: 'Title',
+                      required: true,
+                      initialValue: event.title,
+                    },
+                    {
+                      name: 'description',
+                      label: 'Description',
+                      type: 'textarea',
+                      initialValue: event.description ?? '',
+                    },
+                    {
+                      name: 'start',
+                      label: 'Start (local time)',
+                      type: 'datetime-local',
+                      required: true,
+                      initialValue: localDateTimeInput(event.startsAt),
+                    },
+                    {
+                      name: 'end',
+                      label: 'End (local time)',
+                      type: 'datetime-local',
+                      required: true,
+                      initialValue: localDateTimeInput(event.endsAt),
+                    },
+                  ]}
+                  submitLabel="Change this and following"
+                  successLabel="Events changed."
+                  refresh={[query.refetch, series.refetch, rooms.refetch]}
+                  onSubmit={async (values) => {
+                    const description = formText(values['description']).trim();
+                    return unwrap(
+                      await client.POST(
+                        '/api/v1/organization-events/{eventId}/series-change',
+                        {
+                          params: { path: { eventId } },
+                          body: {
+                            title: formText(values['title']),
+                            description: description || null,
+                            startsAt: localDateTimeInstant(values['start']),
+                            endsAt: localDateTimeInstant(values['end']),
+                          },
+                        },
+                      ),
+                    );
+                  }}
+                />
+                <div className="action-row">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={seriesCancellation.pending}
+                    onClick={() => setConfirmSeriesCancel(true)}
+                  >
+                    Cancel this and following
+                  </Button>
+                </div>
+              </Panel>
+            ) : null}
           </>
         ) : null}
+        <ActionDialog
+          open={confirmSeriesCancel}
+          title="Cancel this and following events?"
+          description="This event and every later scheduled event in the series are cancelled, and reserved rooms are released."
+          confirmLabel="Cancel events"
+          destructive
+          pending={seriesCancellation.pending}
+          onConfirm={() => {
+            void seriesCancellation.execute(
+              async () =>
+                unwrap(
+                  await client.POST(
+                    '/api/v1/organization-events/{eventId}/series-cancellation',
+                    { params: { path: { eventId } } },
+                  ),
+                ),
+              {
+                intent: `${eventId}:series-cancel`,
+                refresh: [query.refetch, series.refetch],
+                onAccepted: () => setConfirmSeriesCancel(false),
+              },
+            );
+          }}
+          onClose={() => setConfirmSeriesCancel(false)}
+        >
+          {seriesCancellation.error instanceof Error ? (
+            <Notice tone="danger">{seriesCancellation.error.message}</Notice>
+          ) : null}
+        </ActionDialog>
         <ActionDialog
           open={confirmCancel}
           title="Cancel this event?"
