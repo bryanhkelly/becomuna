@@ -3,24 +3,24 @@
   "initiative": "consolidation",
   "integrationBranch": "main",
   "baseline": {
-    "revision": "167234f56b74c55df4fc06cfe535ebbcbbd26fbc",
-    "ci": "verify and browser-regression passed on this revision (merge of #248). PR #249 (0107 template install, ecosystem check and this checkpoint) is the next integration candidate.",
+    "revision": "04fded2d0d2756dd18eb239ed0006660a0127117",
+    "ci": "verify and browser-regression passed on this revision (main after the 0131 allocation, 2026-12-18). #249 merged (32856f50). Open pull requests: #253 (primary ledger evidence through 0123), #254 (migration-free learner and teacher work queues) and #255 (account email through shutdown, readiness diagnostics).",
     "primaryLedger": "111 entries through 0111-product-activity-retention; ledger digest 3dd893e7d699265c96cb92111678e680 (version|model|schema MD5 in version order) equals the manifest through 0111. 0098-0106 were owner-authorized and read back on 2026-12-17; 0107 and 0108 were applied on 2026-12-17, and 0109-0111 on 2026-12-17 (log/2026-12/2026-12-17-primary-0109-0111.md), all on the owner's instruction (see PRIMARY-MIGRATION-SEQUENCE). becomuna_api_runtime was set NOINHERIT on primary on 2026-12-17 on the owner's instruction, matching every tested environment.",
-    "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity) through 0128-session-security are registered in the manifest and applied to primary: 0107 to 0118 on 2026-12-17 and 0119 to 0128 on 2026-12-18. A read-only ledger readback of becomuna_v1 on 2026-12-18 found every version from 0105 to 0128 with model and schema checksums matching the manifest. 0129-calendar-series-and-workspace-range is registered on main and applied to primary on 2026-12-18 at 05:53 UTC (product-owner authorized; ledger readback matches the manifest). Next manifest id 0130; LiveKit remains eligible pending coordinator allocation. Only the coordinator allocates.",
+    "migrationAllocation": "0107 through 0130 are registered in the manifest and applied to primary: 0107 to 0118 on 2026-12-17 and 0119 to 0130 on 2026-12-18. A read-only ledger readback of becomuna_v1 on 2026-12-18 found every version from 0105 to 0128 with model and schema checksums matching the manifest; 0129-calendar-series-and-workspace-range (05:53 UTC) and 0130-classroom-roster-departures were applied on the product owner's authorization with matching ledger checksums. 0131-curriculum-purchase-readback is allocated (WS-CURRICULUM-MARKETPLACE) and not registered or applied. The manifest ends at 0130; the next id to allocate is 0132. LiveKit remains eligible pending coordinator allocation. Only the coordinator allocates.",
     "repositories": {
-      "brentwood": "main c54e19c7 (verify green; performance job red on Whole library, Patterns, Domain and Analytics budgets, OPEN-GAPS 5). Open PR #67 brings the core entry under budget. Becomuna pins 7e7b82f0 (apps/web/vendor, sha256 6d042af1…), 7 commits behind main; promotion waits for green budgets and visual approval.",
-      "websiteTemplates": "main 136004ab = renderer 1.16.0, manifest 6c2c37eb…, the release Becomuna serves and the database install trust names. Open PR #7 (0ebca23) is the single reference-1.17.0 release candidate (consolidates #4); exact-revision CI is blocked by GitHub Actions billing.",
+      "brentwood": "main 37d6fb41 (#67 merged). verify and performance jobs are red on main; the core entry fix landed, the remaining budgets are open (OPEN-GAPS 5). Becomuna pins 7e7b82f0 (apps/web/vendor, sha256 6d042af1…), 9 commits behind main; promotion waits for green verify, budgets and visual approval.",
+      "websiteTemplates": "main 2ccf1ac2 (#7 merged: reference-1.17.0 release candidate). Becomuna still serves renderer 1.16.0 from 136004ab (manifest 6c2c37eb…), which the database install trust names; 1.17.0 is not adopted. CI on main cannot start: GitHub Actions billing.",
       "shcu": "main b3028c6 (editorial preview; static pages unchanged). Its drafts validate but do not render on the served renderer: page search needs the unbound search component, page getting-started emits demonstration copy; its render rehearsal pins website-templates 0936c80, not 136004a."
     },
-    "check": "npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu (BUILD-RELEASE-DEPLOYMENT). It fails today on the two SHCU findings only.",
-    "ownerDecisions": "Restore GitHub Actions billing for Website Templates; direction for Brentwood page compositions and tailwind-merge so the remaining budgets pass without raising them; SHCU search and getting-started pages.",
+    "check": "npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu (BUILD-RELEASE-DEPLOYMENT). Rerun on 2026-12-18 against the three current mains: it fails on the two SHCU findings only.",
+    "ownerDecisions": "Restore GitHub Actions billing for Website Templates; whether and when Becomuna adopts renderer 1.17.0; direction for Brentwood page compositions and tailwind-merge so the remaining budgets pass without raising them; SHCU search and getting-started pages; which standard role is granted manage_devices (no canonical role holds it, so site device registration has no real user).",
     "evidence": "log/2026-12/2026-12-17-restart-checkpoint.md"
   },
   "integrationCoordinator": {
     "authority": "Product owner (GitHub bryanhkelly)",
     "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
     "controls": [
-      "Migration numbering and every primary application. 0107 through 0128 (0107-website-template-trusted-install to 0128-session-security) are allocated, registered and applied to primary; a read-only ledger readback on 2026-12-18 matched every checksum to the manifest. 0129-calendar-series-and-workspace-range is also applied to primary (2026-12-18, owner authorized, ledger checksums match). Next is 0130. Further primary application still needs separate owner authorization.",
+      "Migration numbering and every primary application. 0107 through 0130 are allocated, registered and applied to primary with ledger checksums matching the manifest (readback 2026-12-18). 0131-curriculum-purchase-readback is allocated, not registered and not applied. Next to allocate is 0132. Further primary application still needs separate owner authorization.",
       "OpenAPI generation and the generated SDK",
       "Application shell, identity and authorization",
       "The pinned Brentwood package version",
@@ -208,7 +208,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CURRICULUM-MARKETPLACE.md",
-      "note": "#139 merged; 0071 is on main and primary. Independent integration acceptance remains. No payout/provider activation or parallel UI work.",
+      "note": "#139 merged; 0071 is on main and primary. 0131-curriculum-purchase-readback is allocated to activate the purchase list and detail routes; it is not registered or applied. Independent integration acceptance remains. No payout/provider activation or parallel UI work.",
       "evidence": "log/2026-12/2026-12-14-documentation-reconciliation.md"
     },
     {
@@ -243,7 +243,7 @@
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
       "intake": "intake/ecosystem-stabilization/README.md",
-      "note": "Becomuna main and primary are green and consistent through 0106; 0107 is in PR #249 only. Brentwood verify is green and PR #67 fixes the core budget; four budgets remain. Website Templates is consolidated into PR #7, blocked by Actions billing. SHCU smoke tests passed; its drafts need two page decisions to render on the served renderer. The restart checkpoint and npm run ecosystem:check are in place.",
+      "note": "Becomuna main and primary are consistent through 0130, and main is green. #249, Brentwood #67 and Website Templates #7 merged. Brentwood main verify and performance are red. Website Templates CI cannot start (Actions billing), and Becomuna still serves renderer 1.16.0. SHCU drafts need two page decisions to render on the served renderer; ecosystem:check fails on those two findings only.",
       "evidence": "log/2026-12/2026-12-17-restart-checkpoint.md",
       "owner": "Owner-dispatched Codex integration owner (2026-12-17 baseline recovery)"
     },
@@ -256,8 +256,8 @@
       "spec": "work/CLASSROOM-CONNECT.md",
       "owner": "WS-CLASSROOM-CONNECT accountable agent (Claude Code cloud session, owner dispatch 2026-12-16)",
       "intake": "intake/classroom-connect/README.md",
-      "note": "0103 adult departure and Brentwood supervision patterns are on main and primary. Class age policy and native LiveKit remain unregistered candidates.",
-      "evidence": "log/2026-12/2026-12-16-classroom-connect-room-supervision.md"
+      "note": "0103 adult departure, 0119 departure rule and 0130 roster departures are on main and primary, with Brentwood supervision patterns. HTTP acceptance now covers attendance verification and history, device pairing by code, and classroom and rehearsal media downloads; a connected learner without a workspace can download the playing video (API fix, no migration). Site device registration has no UI: no canonical role holds manage_devices. Class age policy and native LiveKit remain unregistered candidates.",
+      "evidence": "log/2026-12/2026-12-18-classroom-connect-http-acceptance.md"
     },
     {
       "id": "WS-PRODUCT-COHESION",
