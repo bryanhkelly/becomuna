@@ -17,6 +17,7 @@ Status: **implemented and verified on disposable databases as candidate migratio
   - `POST /api/v1/site-signups/{challengeId}/completion` (`completeSiteSignup`, public): code plus a new password. Answers 201 with a session whose workspace is the new organization, plus the organization, operation and site ids.
   - `POST /api/v1/me/sites` (`createOwnSite`, signed in): needs no existing authority.
   - The account email for a site sign-up reads "Your code to create your Becomuna site".
+- **Operation access**: `requestSiteSignup` and `completeSiteSignup` are listed as public bootstrap operations in `scripts/operation-access.mjs`, because the account does not exist until the emailed code is redeemed. `createOwnSite` requires a bearer session.
 - **Web**:
   - `/site/new`, public and signed in. A new person enters site name, optional organization name, in person or online, first and last name and email, then the code and a password. A signed-in person enters only the site details. Both land on the new site's Launch Studio page (`/organizations/:organizationId/sites/:siteId/launch`) with the new organization selected. The time zone is the browser's and can be changed in site settings.
   - "New to Becomuna? Create a site" on the sign-in page, **Create a site** in the workspace navigation for everyone, and on the Organizations page.
@@ -42,7 +43,7 @@ All on local disposable PostgreSQL 18 (`postgres:18`) with `BECOMUNA_DISPOSABLE=
 ## Remaining work
 
 - `0144` is a candidate on the branch until the coordinator allocates it on main; primary application needs separate owner authorization.
-- Neither canonical CI job (`verify`, `browser-regression`) has run on this revision. No registered browser-regression journey covers sign-up yet, and the walk-through above used the dev server, not the production build.
+- On PR 256's first revision, `browser-regression` passed and `verify` failed at `foundation:accept` because the two public operations were undeclared. The fix is above, and `foundation:accept`, `architecture:check`, `smoke` and `release:artifact:check` now pass locally. The Netlify and Cloudflare preview checks fail on every recent PR, not only this one. No registered browser-regression journey covers sign-up yet, and the walk-through above used the dev server, not the production build.
 - Production use needs account email delivery configured. Abuse limits are per email, per address and 10 organizations per person a day; there is no CAPTCHA or review queue.
 - Becomuna's Launch Studio entry page is the handoff. The CAN OS five-step journey (delivery, network, programs, readiness) is not part of this change, and the site's in-person or online choice cannot yet be changed after creation.
 - The new person is not added to the organization's People directory beyond their administrator role, which matches `establish_organization`.

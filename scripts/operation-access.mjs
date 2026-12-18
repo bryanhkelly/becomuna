@@ -6,6 +6,12 @@ const bootstrap = new Map([
   ['getReadiness', ['get', '/api/v1/health/ready']],
   ['createAuthSession', ['post', '/api/v1/auth/sessions']],
   ['acceptAccessInvitation', ['post', '/api/v1/auth/registrations']],
+  // Site sign-up: the account does not exist yet; the emailed code is the proof.
+  ['requestSiteSignup', ['post', '/api/v1/site-signups']],
+  [
+    'completeSiteSignup',
+    ['post', '/api/v1/site-signups/{challengeId}/completion'],
+  ],
 ]);
 
 function bearerOnly(security) {
