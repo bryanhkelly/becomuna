@@ -2,11 +2,6 @@
 .rail-stack,
 .record-stack,
 .catalog-stack,
-.context-controls {
-  display: grid;
-  gap: 1rem;
-}
-
 .class-grid,
 .discovery-grid,
 .fact-grid {
@@ -44,11 +39,6 @@
 }
 
 .sign-in-panel,
-.account-summary {
-  display: grid;
-  gap: 0.8rem;
-}
-
 .sign-in-panel {
   padding: 1rem;
 }
@@ -160,11 +150,6 @@
 
 .directory-filters > * {
   min-width: min(16rem, 100%);
-}
-
-.account-summary strong,
-.account-summary span {
-  overflow-wrap: anywhere;
 }
 
 @media (max-width: 768px) {

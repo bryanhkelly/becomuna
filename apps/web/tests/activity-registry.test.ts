@@ -81,6 +81,24 @@ void test('every tagged control is registered and every action is tagged', () =>
       tagged.set(match[1]!, [...(tagged.get(match[1]!) ?? []), file]);
     }
   }
+  // Brentwood product pages tag their own controls through `actionId`, which
+  // renders `data-activity-action`; My Calendar is rendered from Brentwood.
+  const calendarAdapter = readFileSync(
+    root('../src/pages/personal-calendar-page.tsx'),
+    'utf8',
+  );
+  assert.match(
+    calendarAdapter,
+    /PersonalCalendarPage as PersonalCalendarView[\s\S]*<PersonalCalendarView/,
+  );
+  const calendarView = root(
+    '../../../node_modules/@becomuna/brentwood/dist/components/workspace/personal-calendar-page.js',
+  );
+  for (const match of readFileSync(calendarView, 'utf8').matchAll(
+    /actionId: "([^"]+)"/g,
+  )) {
+    tagged.set(match[1]!, [...(tagged.get(match[1]!) ?? []), calendarView]);
+  }
   const registered = Object.values(personalActivityActions).flatMap((actions) =>
     Object.keys(actions),
   );

@@ -284,9 +284,21 @@ async function inspectAdaptations(page, label, evidenceKey) {
   }
 }
 
+function accountMenuTrigger(page) {
+  return page.getByRole('button', { name: /Account menu for / });
+}
+
+async function chooseAccountMenuItem(page, name) {
+  await accountMenuTrigger(page).click();
+  await page
+    .getByRole('menu', { name: 'Account menu' })
+    .getByRole('menuitem', { name, exact: true })
+    .click();
+}
+
 async function assertWorkspace(page) {
   await page.locator('[data-product-shell]').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor();
+  await accountMenuTrigger(page).waitFor();
 }
 
 let browser;
@@ -425,9 +437,7 @@ try {
     await assertWorkspace(page);
 
     // Role invitations are reachable by the actor, not only administrators.
-    await page
-      .getByRole('button', { name: 'Accept role invitation', exact: true })
-      .click();
+    await chooseAccountMenuItem(page, 'Accept role invitation');
     await page
       .getByRole('heading', { name: 'Accept role invitation' })
       .waitFor();
@@ -476,7 +486,7 @@ try {
     });
 
     // The account routes are reached from the actual signed-in shell.
-    await page.getByRole('button', { name: 'My profile', exact: true }).click();
+    await chooseAccountMenuItem(page, 'My profile');
     await page
       .getByRole('heading', { name: 'My professional profile' })
       .waitFor();
@@ -508,7 +518,7 @@ try {
       destination: '/me/professional-profile',
     });
 
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await chooseAccountMenuItem(page, 'Settings');
     await page
       .getByRole('heading', { name: 'Settings', exact: true })
       .waitFor();
@@ -680,7 +690,7 @@ try {
       .waitFor();
     coverage.push({ persona: learner.key, destination: '/me/settings' });
 
-    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await chooseAccountMenuItem(page, 'Sign out');
     await page
       .getByRole('heading', { name: 'Sign in to your workspace' })
       .waitFor();
@@ -762,9 +772,7 @@ try {
       await here.getByText(/Signed out of \d+ other sessions?\./).waitFor();
       await here.locator('[data-product-shell]').waitFor({ state: 'visible' });
       // The other client learns on its next request and names the reason.
-      await elsewhere
-        .getByRole('button', { name: 'Settings', exact: true })
-        .click();
+      await chooseAccountMenuItem(elsewhere, 'Settings');
       await elsewhere
         .getByRole('heading', { name: 'Sign in to your workspace' })
         .waitFor();
@@ -1659,12 +1667,7 @@ try {
               { exact: true },
             );
             try {
-              await recipient
-                .getByRole('button', {
-                  name: 'Accept role invitation',
-                  exact: true,
-                })
-                .click();
+              await chooseAccountMenuItem(recipient, 'Accept role invitation');
               await recipient.waitForURL(destination);
               await noPending.waitFor();
               await recipient.reload();

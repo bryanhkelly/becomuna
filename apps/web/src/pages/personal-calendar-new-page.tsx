@@ -1,13 +1,17 @@
-import { Button, Notice, PageFrame, PageHeader } from '@becomuna/brentwood';
+import { PersonalCalendarNewPage as PersonalCalendarNewView } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
-import { formText, OperationForm } from '../components/operation-form.js';
+import { formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { viewerTimeZone } from '../lib/format.js';
+import type { OperationField } from '../lib/operation-draft.js';
+import { usePageForm } from '../lib/page-form.js';
+import { commandState } from '../lib/page-state.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
 
 const repeatChoices = [
@@ -22,6 +26,51 @@ function wholeBetween(value: unknown, min: number, max: number) {
   return Number.isInteger(number) && number >= min && number <= max;
 }
 
+const fields: OperationField<
+  'title' | 'start' | 'end' | 'repeat' | 'interval' | 'count'
+>[] = [
+  { name: 'title', label: 'Title', required: true },
+  {
+    name: 'start',
+    label: 'Start (local time)',
+    type: 'datetime-local',
+    required: true,
+  },
+  {
+    name: 'end',
+    label: 'End (local time)',
+    type: 'datetime-local',
+    required: true,
+  },
+  {
+    name: 'repeat',
+    label: 'Repeats',
+    type: 'select',
+    initialValue: 'none',
+    options: repeatChoices,
+  },
+  {
+    name: 'interval',
+    label: 'Every',
+    type: 'number',
+    initialValue: '1',
+    validate: (value, values) =>
+      values['repeat'] === 'none' || wholeBetween(value, 1, 12)
+        ? undefined
+        : 'Enter a whole number from 1 to 12.',
+  },
+  {
+    name: 'count',
+    label: 'Number of appointments',
+    type: 'number',
+    initialValue: '10',
+    validate: (value, values) =>
+      values['repeat'] === 'none' || wholeBetween(value, 2, 52)
+        ? undefined
+        : 'Enter a whole number from 2 to 52.',
+  },
+];
+
 export function PersonalCalendarNewPage() {
   const { client } = useScopedSdk();
   const { session } = useSession();
@@ -30,162 +79,114 @@ export function PersonalCalendarNewPage() {
   const timezone = viewerTimeZone();
   const [invitees, setInvitees] = useState<Invitee[]>([]);
   const [acknowledgedBusy, setAcknowledgedBusy] = useState('');
+  const add = useSdkMutation<{ id: string }>();
+  const form = usePageForm(fields, add);
+  const values = form.values;
+  const repeat = formText(values.repeat);
+
+  function submit() {
+    if (add.pending || !operationId || !form.validate()) return;
+    void add.execute(
+      async (idempotencyKey) => {
+        const body = {
+          operationId,
+          title: formText(values.title),
+          startsAt: localDateTimeInstant(values.start),
+          endsAt: localDateTimeInstant(values.end),
+          timezone,
+          inviteePersonIds: invitees.map((person) => person.personId),
+        };
+        if (invitees.length) {
+          const busyKey = [
+            body.startsAt,
+            body.endsAt,
+            ...invitees.map((person) => person.personId),
+          ].join('|');
+          const busy = unwrap(
+            await client.GET('/api/v1/me/calendar/busy', {
+              params: {
+                query: {
+                  operationId,
+                  personIds: body.inviteePersonIds.join(','),
+                  startsAt: body.startsAt,
+                  endsAt: body.endsAt,
+                },
+              },
+            }),
+          ).busyPersonIds;
+          if (busy.length && acknowledgedBusy !== busyKey) {
+            setAcknowledgedBusy(busyKey);
+            const names = invitees
+              .filter((person) => busy.includes(person.personId))
+              .map((person) => person.displayName);
+            throw new Error(
+              `${names.join(', ')} already ${names.length === 1 ? 'has' : 'have'} something scheduled then. Submit again to add the appointment anyway.`,
+            );
+          }
+        }
+        const key = idempotencyKey;
+        if (repeat !== 'daily' && repeat !== 'weekly' && repeat !== 'monthly') {
+          return unwrap(
+            await client.PUT('/api/v1/me/calendar/events/{eventId}', {
+              params: { path: { eventId: key } },
+              body,
+            }),
+          );
+        }
+        const series = unwrap(
+          await client.PUT('/api/v1/me/calendar/series/{seriesId}', {
+            params: { path: { seriesId: key } },
+            body: {
+              ...body,
+              frequency: repeat,
+              interval: Number(values.interval),
+              count: Number(values.count),
+            },
+          }),
+        );
+        const first = series.occurrences[0];
+        if (!first) throw new Error('The series has no appointments.');
+        return { id: first.eventId };
+      },
+      {
+        onAccepted: (event) =>
+          void navigate(`/me/calendar/events/${encodeURIComponent(event.id)}`),
+      },
+    );
+  }
 
   return (
-    <PageFrame id="main-content" width="reading" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Personal account"
-        title="New appointment"
-        subtitle={`A personal appointment on My Calendar. Times use your time zone, ${timezone}.`}
-        actions={
-          <Button asChild variant="outline">
-            <RouterLink to="/me/calendar">Back to My Calendar</RouterLink>
-          </Button>
-        }
-      />
-      {!isPersonalContext(session) ? (
-        <Notice tone="info">
-          Switch to your own account context to add an appointment.
-        </Notice>
-      ) : !operationId ? (
-        <Notice tone="info">
-          Choose an organization operation first. Appointments belong to the
-          operation you are working in.
-        </Notice>
-      ) : (
-        <section className="page-stack">
+    <PersonalCalendarNewView
+      frameId="main-content"
+      calendarHref="/me/calendar"
+      timezone={timezone}
+      personalContext={isPersonalContext(session)}
+      hasOperation={Boolean(operationId)}
+      invitees={
+        operationId ? (
           <InviteePicker
             operationId={operationId}
             value={invitees}
             onChange={setInvitees}
           />
-          <OperationForm
-            fields={[
-              {
-                name: 'title',
-                label: 'Title',
-                required: true,
-              },
-              {
-                name: 'start',
-                label: 'Start (local time)',
-                type: 'datetime-local',
-                required: true,
-              },
-              {
-                name: 'end',
-                label: 'End (local time)',
-                type: 'datetime-local',
-                required: true,
-              },
-              {
-                name: 'repeat',
-                label: 'Repeats',
-                type: 'select',
-                initialValue: 'none',
-                options: repeatChoices,
-              },
-              {
-                name: 'interval',
-                label: 'Every',
-                description:
-                  'Days, weeks or months between appointments, from 1 to 12.',
-                type: 'number',
-                initialValue: 1,
-                validate: (value, values) =>
-                  values['repeat'] === 'none' || wholeBetween(value, 1, 12)
-                    ? undefined
-                    : 'Enter a whole number from 1 to 12.',
-              },
-              {
-                name: 'count',
-                label: 'Number of appointments',
-                description:
-                  'Each appointment is a separate dated entry, up to 52 within two years.',
-                type: 'number',
-                initialValue: 10,
-                validate: (value, values) =>
-                  values['repeat'] === 'none' || wholeBetween(value, 2, 52)
-                    ? undefined
-                    : 'Enter a whole number from 2 to 52.',
-              },
-            ]}
-            submitLabel="Add appointment"
-            successLabel="Appointment added."
-            onSubmit={async (values) => {
-              const body = {
-                operationId,
-                title: formText(values.title),
-                startsAt: localDateTimeInstant(values.start),
-                endsAt: localDateTimeInstant(values.end),
-                timezone,
-                inviteePersonIds: invitees.map((person) => person.personId),
-              };
-              if (invitees.length) {
-                const busyKey = [
-                  body.startsAt,
-                  body.endsAt,
-                  ...invitees.map((person) => person.personId),
-                ].join('|');
-                const busy = unwrap(
-                  await client.GET('/api/v1/me/calendar/busy', {
-                    params: {
-                      query: {
-                        operationId,
-                        personIds: body.inviteePersonIds.join(','),
-                        startsAt: body.startsAt,
-                        endsAt: body.endsAt,
-                      },
-                    },
-                  }),
-                ).busyPersonIds;
-                if (busy.length && acknowledgedBusy !== busyKey) {
-                  setAcknowledgedBusy(busyKey);
-                  const names = invitees
-                    .filter((person) => busy.includes(person.personId))
-                    .map((person) => person.displayName);
-                  throw new Error(
-                    `${names.join(', ')} already ${names.length === 1 ? 'has' : 'have'} something scheduled then. Submit again to add the appointment anyway.`,
-                  );
-                }
-              }
-              const key = formText(values.idempotencyKey);
-              const repeat = formText(values.repeat);
-              if (
-                repeat !== 'daily' &&
-                repeat !== 'weekly' &&
-                repeat !== 'monthly'
-              ) {
-                return unwrap(
-                  await client.PUT('/api/v1/me/calendar/events/{eventId}', {
-                    params: { path: { eventId: key } },
-                    body,
-                  }),
-                );
-              }
-              const series = unwrap(
-                await client.PUT('/api/v1/me/calendar/series/{seriesId}', {
-                  params: { path: { seriesId: key } },
-                  body: {
-                    ...body,
-                    frequency: repeat,
-                    interval: Number(values.interval),
-                    count: Number(values.count),
-                  },
-                }),
-              );
-              const first = series.occurrences[0];
-              if (!first) throw new Error('The series has no appointments.');
-              return { id: first.eventId };
-            }}
-            onSuccess={(event) =>
-              void navigate(
-                `/me/calendar/events/${encodeURIComponent(event.id)}`,
-              )
-            }
-          />
-        </section>
-      )}
-    </PageFrame>
+        ) : null
+      }
+      draft={{
+        title: formText(values.title),
+        start: formText(values.start),
+        end: formText(values.end),
+        repeat:
+          repeat === 'daily' || repeat === 'weekly' || repeat === 'monthly'
+            ? repeat
+            : 'none',
+        interval: formText(values.interval),
+        count: formText(values.count),
+      }}
+      onDraftChange={(next) => form.update(next)}
+      draftErrors={form.errors}
+      dirty={form.dirty}
+      add={commandState(add, 'Appointment added.')}
+      onAdd={submit}
+    />
   );
 }

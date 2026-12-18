@@ -65,6 +65,8 @@ jobs:
           npm run brentwood:test
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Enforce canonical Brentwood page compositions
+        run: npm run brentwood:pages
       - name: Audit installed Brentwood exports and canonical usage
         run: |
           npm run brentwood:audit -- /tmp/becomuna-brentwood-audit.json
@@ -209,6 +211,8 @@ jobs:
           npm run brentwood:test
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Enforce canonical Brentwood page compositions
+        run: npm run brentwood:pages
       - name: Build production web and API artifacts
         run: |
           npm run build -w @becomuna/web

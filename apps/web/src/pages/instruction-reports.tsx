@@ -1,20 +1,20 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDateTime, viewerTimeZone } from '../lib/format.js';
+import { formatDate, formatDateTime, viewerTimeZone } from '../lib/format.js';
 import {
-  Button,
-  DirectoryTable,
-  EmptyState,
-  QueryState,
-  ReportChart,
-  MetricCard,
-  Notice,
-  Panel,
+  FacilitatorPeriodSummaryPage as FacilitatorPeriodSummaryView,
+  InstructorReviewPage as InstructorReviewView,
+  type ClassroomEvidenceOutcome,
+  type QueryViewState,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ClassroomEvidenceReport } from '../components/classroom-evidence-report.js';
-import { unwrap } from '../lib/api.js';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { createApi, unwrap } from '../lib/api.js';
+import {
+  classroomEvidencePeriod,
+  classroomEvidenceSessions,
+  classroomRunEvidence,
+} from '../lib/classroom-evidence.js';
 import {
   completeUnique,
   recordedInterval,
@@ -22,8 +22,9 @@ import {
   sessionPeriod,
   submissionReviewCounts,
 } from '../lib/instruction-reporting.js';
+import { queryView } from '../lib/page-state.js';
 import { personalCalendarMonth } from '../lib/personal-calendar.js';
-import { useSdkQuery } from '../lib/query.js';
+import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 
 type TeachingClass =
   paths['/api/v1/teaching-classes']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -32,141 +33,18 @@ type Submission =
 type Session =
   paths['/api/v1/facilitated-sessions']['get']['responses'][200]['content']['application/json']['items'][number];
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Source unavailable.';
-}
+type EvidenceRow = {
+  session: Session;
+  counts: ReturnType<typeof classroomRunEvidence>;
+  status: string;
+};
 
-function SubmissionReview({ klass }: { klass: TeachingClass }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const query = useSdkQuery(
-    `${scopeKey}:report:submission-review:${klass.id}`,
-    async (signal) => {
-      const result = await iterateCollection<Submission>(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/classes/{classId}/submissions', {
-              headers,
-              signal,
-              params: {
-                path: { classId: klass.id },
-                query: { limit: 99, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { signal, maxPages: 10 },
-      );
-      return { ...result, readAt: new Date().toISOString() };
-    },
-  );
-  const [focus, setFocus] = useState<string | null>(null);
-  const data = query.loading || query.error ? undefined : query.data;
-  const summary = data
-    ? submissionReviewCounts(data.items, data.complete)
-    : null;
-  const rows = [
-    ...new Map((data?.items ?? []).map((row) => [row.id, row])).values(),
-  ];
-  const selected = summary?.points.some((point) => point.id === focus)
-    ? focus
-    : null;
-  const measure = {
-    id: 'instruction.submission-review-head',
-    definition: 'Submission records by current evaluation head release status.',
-    unit: 'count' as const,
-    population: 'Returned submission records for the selected assigned Class',
-    aggregation: 'One record per submission ID; latest revision from source',
-    scope: klass.title,
-    period: 'Current projection, not a historical period',
-    timeBasis:
-      'Current evaluation head; read time does not establish freshness',
-    asOf: data?.readAt ?? 'Unavailable',
-    source: 'GET /api/v1/classes/{classId}/submissions',
-    verification: 'Canonical current source read, not a certified observation',
-    missingValues:
-      'Counts withheld when read is incomplete or duplicates occur.',
-  };
-  return (
-    <Panel title="Submission review and release evidence">
-      <p>
-        Review current evaluation heads for this Class. These are submissions,
-        not all assignment recipients. An unreleased head does not prove that a
-        learner has never received a grade.
-      </p>
-      {data && !summary ? (
-        <Notice tone="attention">
-          Source coverage is incomplete or inconsistent. Summary counts are
-          unavailable; returned evidence remains visible.
-        </Notice>
-      ) : null}
-      {summary ? (
-        <>
-          <MetricCard
-            label="Submission records"
-            value={summary.total}
-            measureContext={measure}
-          />
-          <ReportChart
-            spec={{
-              kind: 'comparison',
-              title: 'Evaluation review stages',
-              description:
-                'Mutually exclusive current evaluation head classifications.',
-              valueLabel: 'Submissions',
-              format: 'count',
-              points: summary.points,
-            }}
-            measureContext={measure}
-            interaction={{ selectedId: selected, onSelectionChange: setFocus }}
-          />
-        </>
-      ) : null}
-      <DirectoryTable
-        label="Submission review evidence"
-        caption="Current submission and evaluation revision evidence; no learner ranking."
-        rows={rows.filter((row) => !selected || reviewStage(row) === selected)}
-        rowKey={(row) => row.id}
-        columns={[
-          {
-            id: 'learner',
-            title: 'Learner',
-            render: (row) => `${row.givenName} ${row.familyName}`,
-          },
-          {
-            id: 'state',
-            title: 'Submission state',
-            render: (row) => row.state,
-          },
-          { id: 'stage', title: 'Evaluation head', render: reviewStage },
-          {
-            id: 'revision',
-            title: 'Submission revision',
-            render: (row) => row.revision,
-          },
-          {
-            id: 'release',
-            title: 'Head released',
-            render: (row) => row.releasedAt ?? 'Not recorded',
-          },
-        ]}
-        loading={query.loading ? 'Loading submission evidence.' : false}
-        {...(query.error ? { error: errorMessage(query.error) } : {})}
-        onRetry={() => void query.refetch()}
-        empty={<EmptyState title="No matching submission records" />}
-      />
-      <div className="action-row">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void query.refetch()}
-        >
-          Refresh
-        </Button>
-        <Link to={`/teaching/classes/${klass.id}?view=assignments`}>
-          Open assignment review workspace
-        </Link>
-      </div>
-    </Panel>
-  );
+const MAX_SESSIONS = 100;
+const sourceUnavailable = 'Source unavailable.';
+
+/** A source read is shown only once it settles; a refresh withholds derived evidence. */
+function settled<T>(query: { loading: boolean; error: unknown; data: T }) {
+  return query.loading || query.error ? undefined : query.data;
 }
 
 export function InstructorReviewReport() {
@@ -186,7 +64,7 @@ export function InstructorReviewReport() {
       { signal, maxPages: 5 },
     ),
   );
-  const data = query.loading || query.error ? undefined : query.data;
+  const data = settled(query);
   const classes = [
     ...new Map((data?.items ?? []).map((row) => [row.id, row])).values(),
   ];
@@ -195,42 +73,245 @@ export function InstructorReviewReport() {
     : data?.complete && classes.length === 1
       ? classes[0]
       : undefined;
-  return (
-    <>
-      <Panel title="Select an assigned teaching Class">
-        <QueryState
-          loading={query.loading ? 'Loading assigned Classes.' : undefined}
-          error={query.error ? errorMessage(query.error) : undefined}
-          onRetry={() => void query.refetch()}
-          isEmpty={data?.complete === true && classes.length === 0}
-          empty={<EmptyState title="No assigned Classes" />}
-        >
-          <ul className="workspace-list">
-            {classes.map((row) => (
-              <li key={row.id}>
-                <Link to={`/reports/instructor-review?classId=${row.id}`}>
-                  {row.title}
-                </Link>
-                {selected?.id === row.id ? <small>Selected</small> : null}
-              </li>
-            ))}
-          </ul>
-        </QueryState>
-        {data && !completeUnique(data.items, data.complete) ? (
-          <Notice tone="attention">
-            Additional Classes may exist or the collection changed during read.
-          </Notice>
-        ) : null}
-      </Panel>
-      {selected ? (
-        <SubmissionReview key={`${scopeKey}:${selected.id}`} klass={selected} />
-      ) : classId && data ? (
-        <Notice tone="info">
-          The requested Class is not in the returned authorized teaching list.
-        </Notice>
-      ) : null}
-    </>
+  const review = useOptionalSdkQuery(
+    Boolean(selected),
+    `${scopeKey}:report:submission-review:${selected?.id ?? ''}`,
+    async (signal) => {
+      const result = await iterateCollection<Submission>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/submissions', {
+              headers,
+              signal,
+              params: {
+                path: { classId: selected?.id ?? '' },
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { signal, maxPages: 10 },
+      );
+      return { ...result, readAt: new Date().toISOString() };
+    },
   );
+  const reviewData = settled(review);
+  const summary = reviewData
+    ? submissionReviewCounts(reviewData.items, reviewData.complete)
+    : null;
+  return (
+    <InstructorReviewView
+      classes={queryView(
+        { ...query, data },
+        'Loading assigned Classes.',
+        sourceUnavailable,
+      )}
+      classItems={classes.map((row) => ({
+        id: row.id,
+        title: row.title,
+        href: `/reports/instructor-review?classId=${row.id}`,
+        selected: selected?.id === row.id,
+      }))}
+      onRetryClasses={() => void query.refetch()}
+      classesIncomplete={
+        data !== undefined && !completeUnique(data.items, data.complete)
+      }
+      requestedClassUnavailable={Boolean(classId && data && !selected)}
+      {...(selected
+        ? {
+            review: {
+              classId: selected.id,
+              submissions: queryView(
+                { ...review, data: reviewData },
+                'Loading submission evidence.',
+                sourceUnavailable,
+              ),
+              onRefresh: () => void review.refetch(),
+              ...(summary
+                ? {
+                    summary: {
+                      total: summary.total,
+                      points: summary.points,
+                      measure: {
+                        id: 'instruction.submission-review-head',
+                        definition:
+                          'Submission records by current evaluation head release status.',
+                        unit: 'count' as const,
+                        population:
+                          'Returned submission records for the selected assigned Class',
+                        aggregation:
+                          'One record per submission ID; latest revision from source',
+                        scope: selected.title,
+                        period: 'Current projection, not a historical period',
+                        timeBasis:
+                          'Current evaluation head; read time does not establish freshness',
+                        asOf: reviewData?.readAt ?? 'Unavailable',
+                        source: 'GET /api/v1/classes/{classId}/submissions',
+                        verification:
+                          'Canonical current source read, not a certified observation',
+                        missingValues:
+                          'Counts withheld when read is incomplete or duplicates occur.',
+                      },
+                    },
+                  }
+                : {}),
+              summaryUnavailable: Boolean(reviewData && !summary),
+              rows: [
+                ...new Map(
+                  (reviewData?.items ?? []).map((row) => [row.id, row]),
+                ).values(),
+              ].map((row) => ({
+                id: row.id,
+                learner: `${row.givenName} ${row.familyName}`,
+                state: row.state,
+                stage: reviewStage(row),
+                revision: row.revision,
+                released: row.releasedAt ?? 'Not recorded',
+              })),
+              assignmentsHref: `/teaching/classes/${selected.id}?view=assignments`,
+            },
+          }
+        : {})}
+    />
+  );
+}
+
+type ClassroomSelection = { start: string; site: string };
+
+/** Classroom Connect evidence controls, kept for the workspace they were chosen in. */
+function useClassroomEvidence(
+  scopeKey: string,
+  sessions: Session[] | undefined,
+  complete: boolean,
+) {
+  const { context, headers } = useScopedSdk();
+  const client = useMemo(() => createApi(context), [context]);
+  const initial = {
+    scope: scopeKey,
+    start: '',
+    site: '',
+    selection: undefined as ClassroomSelection | undefined,
+  };
+  const [stored, setStored] = useState(initial);
+  const state = stored.scope === scopeKey ? stored : initial;
+  const { selection } = state;
+  const selected =
+    sessions && selection
+      ? classroomEvidenceSessions(
+          sessions,
+          complete,
+          selection.start,
+          selection.site,
+        )
+      : null;
+  const period = selection ? classroomEvidencePeriod(selection.start) : null;
+  const evidence = Boolean(
+    sessions &&
+    complete &&
+    selection &&
+    period &&
+    selected &&
+    selected.length <= MAX_SESSIONS,
+  );
+  const query = useOptionalSdkQuery(
+    evidence,
+    scopeKey +
+      ':classroom-evidence:' +
+      (period?.startsAt ?? '') +
+      ':' +
+      (period?.endsAt ?? ''),
+    async (signal) => {
+      const rows: EvidenceRow[] = [];
+      const runs = selected ?? [];
+      for (let offset = 0; offset < runs.length; offset += 4) {
+        signal.throwIfAborted();
+        const batch = await Promise.all(
+          runs.slice(offset, offset + 4).map(async (session) => {
+            if (!session.runId) {
+              return { session, counts: null, status: 'No recorded run' };
+            }
+            try {
+              const classroom = unwrap(
+                await client.GET('/api/v1/class-runs/{runId}/classroom', {
+                  headers,
+                  signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+                  params: { path: { runId: session.runId } },
+                }),
+              );
+              const counts = classroomRunEvidence(session, classroom);
+              return {
+                session,
+                counts,
+                status: counts ? 'Source read' : 'Incomplete or unavailable',
+              };
+            } catch {
+              signal.throwIfAborted();
+              return { session, counts: null, status: 'Source unavailable' };
+            }
+          }),
+        );
+        rows.push(...batch);
+      }
+      return { rows, readAt: new Date().toISOString() };
+    },
+  );
+  if (!sessions) return undefined;
+  const data = settled(query);
+  const runs: QueryViewState = query.error
+    ? { kind: 'error', message: 'Classroom evidence unavailable.' }
+    : queryView({ ...query, data }, 'Loading authorized run evidence.');
+  const outcome: ClassroomEvidenceOutcome | undefined = !complete
+    ? { kind: 'incomplete' }
+    : selection && !selected
+      ? { kind: 'inconsistent' }
+      : selected && selected.length > MAX_SESSIONS
+        ? { kind: 'too-many' }
+        : selected && selection && period
+          ? {
+              kind: 'evidence',
+              periodStart: formatDate(period.startsAt),
+              periodEnd: formatDate(period.endsAt),
+              ...(data
+                ? {
+                    coverage: {
+                      readAt: formatDateTime(data.readAt),
+                      readable: data.rows.filter((row) => row.counts !== null)
+                        .length,
+                      total: data.rows.length,
+                    },
+                  }
+                : {}),
+              runs,
+              rows: (data?.rows ?? []).map((row) => ({
+                id: row.session.id,
+                title: row.session.title,
+                href: `/sessions/${row.session.id}`,
+                scheduledStart: formatDateTime(row.session.startsAt),
+                releases: row.counts?.releases ?? 'Unavailable',
+                closed: row.counts?.closed ?? 'Unavailable',
+                responses:
+                  row.counts?.participantActivityResponses ?? 'Unavailable',
+                coverage: row.status,
+              })),
+              onRefresh: () => void query.refetch(),
+            }
+          : undefined;
+  return {
+    draft: { start: state.start, site: state.site },
+    onDraftChange: (draft: ClassroomSelection) =>
+      setStored({ scope: scopeKey, ...draft, selection: undefined }),
+    siteOptions: [
+      ...new Set(sessions.flatMap((row) => (row.siteId ? [row.siteId] : []))),
+    ]
+      .sort()
+      .map((id) => ({ value: id, label: id })),
+    canLoad: complete && Boolean(classroomEvidencePeriod(state.start)),
+    onLoad: () =>
+      setStored({
+        ...state,
+        selection: { start: state.start, site: state.site },
+      }),
+    ...(outcome ? { outcome } : {}),
+  };
 }
 
 export function FacilitatorPeriodReport() {
@@ -240,7 +321,6 @@ export function FacilitatorPeriodReport() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [compare, setCompare] = useState(false);
-  const [focus, setFocus] = useState<string | null>(null);
   const range = personalCalendarMonth(month.year, month.month);
   const priorRange = personalCalendarMonth(month.year, month.month - 1);
   const timezone = viewerTimeZone();
@@ -261,7 +341,12 @@ export function FacilitatorPeriodReport() {
       return { ...result, readAt: new Date().toISOString() };
     },
   );
-  const data = query.loading || query.error ? undefined : query.data;
+  const data = settled(query);
+  const classroomEvidence = useClassroomEvidence(
+    scopeKey,
+    data?.items,
+    data?.complete ?? false,
+  );
   const current = data
     ? sessionPeriod(data.items, data.complete, range.startsAt, range.endsAt)
     : null;
@@ -300,154 +385,54 @@ export function FacilitatorPeriodReport() {
   };
 
   function moveMonth(amount: number) {
-    setFocus(null);
     setMonth((value) => {
       const next = new Date(value.year, value.month + amount, 1);
       return { year: next.getFullYear(), month: next.getMonth() };
     });
   }
 
-  const selected = current?.points.some((point) => point.id === focus)
-    ? focus
-    : null;
   return (
-    <>
-      <Panel title="My monthly facilitated session evidence">
-        <div className="action-row" role="group" aria-label="Reporting month">
-          <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
-            Previous month
-          </Button>
-          <strong>{range.label}</strong>
-          <Button type="button" variant="outline" onClick={() => moveMonth(1)}>
-            Next month
-          </Button>
-          <Button
-            type="button"
-            variant={compare ? 'secondary' : 'outline'}
-            aria-pressed={compare}
-            onClick={() => setCompare(!compare)}
-          >
-            Compare previous month
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => void query.refetch()}
-          >
-            Refresh
-          </Button>
-        </div>
-        <p>
-          Month membership uses scheduled start, not actual delivery time.
-          Actual timestamp presence is evidence only, not proof of attendance,
-          completion, or individual facilitator working hours.
-        </p>
-        {data && !current ? (
-          <Notice tone="attention">
-            The assigned-session read is incomplete or inconsistent. Period
-            analysis is unavailable.
-          </Notice>
-        ) : null}
-        {current ? (
-          <>
-            <MetricCard
-              label="Assigned session occurrences"
-              value={current.total}
-              measureContext={measure}
-              {...(prior
+    <FacilitatorPeriodSummaryView
+      periodLabel={range.label}
+      onPreviousMonth={() => moveMonth(-1)}
+      onNextMonth={() => moveMonth(1)}
+      compare={compare}
+      onCompareChange={setCompare}
+      sessions={queryView(
+        { ...query, data },
+        'Loading assigned sessions.',
+        sourceUnavailable,
+      )}
+      onRefresh={() => void query.refetch()}
+      {...(current
+        ? {
+            summary: {
+              total: current.total,
+              points: current.points,
+              measure,
+              ...(prior
                 ? {
-                    comparison: {
-                      current: current.total,
-                      prior: prior.total,
-                      basis: priorRange.label,
-                      format: 'count' as const,
+                    prior: {
+                      label: priorRange.label,
+                      total: prior.total,
+                      points: prior.points,
                     },
                   }
-                : {})}
-            />
-            <ReportChart
-              spec={{
-                kind: 'comparison',
-                title: 'Actual timestamp evidence',
-                description:
-                  'Assigned occurrences classified by recorded actual start and end.',
-                valueLabel: 'Sessions',
-                format: 'count',
-                points: current.points,
-                ...(prior
-                  ? {
-                      comparisonSeries: [
-                        {
-                          id: 'prior',
-                          label: priorRange.label,
-                          points: prior.points,
-                        },
-                      ],
-                    }
-                  : {}),
-              }}
-              measureContext={{
-                ...measure,
-                id: 'instruction.session-timestamp-coverage',
-                definition:
-                  'Count of assigned sessions by actual timestamp completeness.',
-              }}
-              interaction={{
-                selectedId: selected,
-                onSelectionChange: setFocus,
-              }}
-            />
-          </>
-        ) : null}
-        <DirectoryTable
-          label="Assigned session evidence"
-          caption="Only sessions in the validated selected month. Open the source report for unfiltered evidence."
-          rows={(current?.items ?? []).filter(
-            (row) => !selected || recordedInterval(row) === selected,
-          )}
-          rowKey={(row) => row.id}
-          columns={[
-            {
-              id: 'title',
-              title: 'Session',
-              render: (row) => (
-                <Link to={`/sessions/${row.id}`}>{row.title}</Link>
-              ),
+                : {}),
             },
-            { id: 'state', title: 'State', render: (row) => row.state },
-            {
-              id: 'start',
-              title: 'Scheduled start',
-              render: (row) => formatDateTime(row.startsAt),
-            },
-            {
-              id: 'evidence',
-              title: 'Actual timestamp evidence',
-              render: recordedInterval,
-            },
-          ]}
-          loading={query.loading ? 'Loading assigned sessions.' : false}
-          {...(query.error ? { error: errorMessage(query.error) } : {})}
-          onRetry={() => void query.refetch()}
-          empty={
-            <EmptyState
-              title={
-                current ? 'No matching sessions' : 'Period evidence unavailable'
-              }
-            />
           }
-        />
-        <Link to="/reports/facilitated-sessions">
-          Open assigned session source report
-        </Link>
-      </Panel>
-      {data && (
-        <ClassroomEvidenceReport
-          key={scopeKey}
-          sessions={data.items}
-          complete={data.complete}
-        />
-      )}
-    </>
+        : {})}
+      summaryUnavailable={Boolean(data && !current)}
+      rows={(current?.items ?? []).map((row) => ({
+        id: row.id,
+        title: row.title,
+        href: `/sessions/${row.id}`,
+        state: row.state,
+        scheduledStart: formatDateTime(row.startsAt),
+        evidence: recordedInterval(row),
+      }))}
+      sourceReportHref="/reports/facilitated-sessions"
+      {...(classroomEvidence ? { classroomEvidence } : {})}
+    />
   );
 }

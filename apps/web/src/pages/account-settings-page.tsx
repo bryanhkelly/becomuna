@@ -1,11 +1,8 @@
 import {
   AccountAppearancePreview,
   AccountIdentityCard,
-  AccountPageNavigation,
-  AccountSettingsDirectory,
+  AccountSettingsPage as AccountSettingsLayout,
   Button,
-  Field,
-  Input,
   Notice,
   PageFrame,
   PageHeader,
@@ -70,7 +67,7 @@ const sections = {
 type SectionId = keyof typeof sections;
 
 const overviewDescription =
-  'Manage your account and personalize your Becomuna experience.';
+  'Manage your account and personalize your Becomuna experience. Your personal preferences do not change institutional policy.';
 
 function sessionMethodLabel(method: string) {
   switch (method) {
@@ -261,58 +258,36 @@ export function AccountSettingsPage() {
       </Panel>
     );
 
-  return (
-    <PageFrame
-      id="main-content"
-      width="standard"
-      alignment="center"
-      tabIndex={-1}
-    >
-      <PageHeader
-        title={current?.label ?? 'Settings'}
-        subtitle={current?.description ?? overviewDescription}
-        breadcrumbs={
-          <AccountPageNavigation
-            workspaceHref="/"
-            {...(section === 'overview'
-              ? {}
-              : { overviewHref: '/me/settings' })}
-          />
-        }
-      />
-      {session && personal ? (
-        <Stack>
-          {section === 'overview' ? (
-            <Notice tone="info">
-              Your personal preferences do not change institutional policy.
-            </Notice>
-          ) : null}
-          <AccountSettingsDirectory
-            emptyMessage="No settings match your search."
-            groups={groups}
-            search={
-              <Field
-                label="Find a setting"
-                visuallyHiddenLabel={section === 'overview'}
-              >
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search settings"
-                />
-              </Field>
-            }
-            {...(section === 'overview' ? {} : { currentId: section })}
-          >
-            {section === 'overview' ? null : detail}
-          </AccountSettingsDirectory>
-        </Stack>
-      ) : (
+  if (!session || !personal) {
+    return (
+      <PageFrame
+        id="main-content"
+        width="standard"
+        alignment="center"
+        tabIndex={-1}
+      >
+        <PageHeader title="Settings" subtitle={overviewDescription} />
         <Notice tone="info">
           Personal settings are available in your own account context.
         </Notice>
-      )}
-    </PageFrame>
+      </PageFrame>
+    );
+  }
+
+  return (
+    <AccountSettingsLayout
+      frameId="main-content"
+      title={current?.label ?? 'Settings'}
+      subtitle={current?.description ?? overviewDescription}
+      groups={groups}
+      query={query}
+      onQueryChange={setQuery}
+      workspaceHref="/"
+      {...(section === 'overview'
+        ? {}
+        : { currentId: section, overviewHref: '/me/settings' })}
+    >
+      {section === 'overview' ? undefined : detail}
+    </AccountSettingsLayout>
   );
 }

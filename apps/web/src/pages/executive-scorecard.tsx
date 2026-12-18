@@ -1,16 +1,9 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
-import {
-  Button,
-  DirectoryTable,
-  EmptyState,
-  QueryState,
-  MetricCard,
-  Notice,
-  Panel,
-} from '@becomuna/brentwood';
+import { ExecutiveScorecardPage as ExecutiveScorecardView } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
+import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 
 const labels: Record<string, string> = {
@@ -21,6 +14,8 @@ const labels: Record<string, string> = {
   sites_created_still_active: 'New sites still active',
   funding_reconciled_receipts: 'Reconciled funding receipts',
 };
+
+const currencies = ['USD', 'CAD', 'GBP', 'EUR'];
 
 export function executiveMonth(offset: number, now = new Date()) {
   const start = new Date(
@@ -59,124 +54,50 @@ export function ExecutiveScorecard() {
   );
   const data = query.loading || query.error ? undefined : query.data;
   return (
-    <Panel
-      title="Executive scorecard"
-      description="Approved organizational observations for the selected UTC calendar month."
-    >
-      <div className="action-row" role="group" aria-label="Scorecard period">
-        <Button
-          variant="outline"
-          onClick={() => setOffset((value) => value - 1)}
-        >
-          Previous month
-        </Button>
-        <strong>{range.start.slice(0, 7)}</strong>
-        <Button
-          variant="outline"
-          disabled={offset >= -1}
-          onClick={() => setOffset((value) => value + 1)}
-        >
-          Next month
-        </Button>
-        {['USD', 'CAD', 'GBP', 'EUR'].map((code) => (
-          <Button
-            key={code}
-            variant={currency === code ? 'secondary' : 'outline'}
-            aria-pressed={currency === code}
-            onClick={() => setCurrency(code)}
-          >
-            {code}
-          </Button>
-        ))}
-        <Button variant="ghost" onClick={() => void query.refetch()}>
-          Refresh
-        </Button>
-      </div>
-      <Notice tone="info">
-        Own-organization results only. Missing or unapproved observations are
-        unavailable, not zero. Funding uses the selected currency without
-        conversion.
-      </Notice>
-      <QueryState
-        loading={query.loading ? 'Loading executive scorecard.' : undefined}
-        error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={() => void query.refetch()}
-      >
-        {data ? (
-          <>
-            <div className="dashboard-grid">
-              {data.items.map((row) => (
-                <MetricCard
-                  key={row.metricCode}
-                  label={labels[row.metricCode] ?? row.metricCode}
-                  value={
-                    row.state === 'approved_internal_only' && row.value !== null
-                      ? row.unit === 'currency'
-                        ? currency + ' ' + row.value
-                        : row.value
-                      : 'Unavailable'
-                  }
-                  hint={row.state.replaceAll('_', ' ')}
-                  measureContext={{
-                    id: row.metricVersionId,
-                    definition: row.population,
-                    population: row.population,
-                    unit:
-                      row.unit === 'minutes'
-                        ? 'minutes'
-                        : row.unit === 'currency'
-                          ? 'decimal'
-                          : 'count',
-                    aggregation: 'Canonical persisted metric observation',
-                    scope:
-                      session?.workspace.organizationName ??
-                      'Selected organization',
-                    period: range.start + ' to ' + range.end + ' (exclusive)',
-                    timeBasis:
-                      'UTC calendar month; metric-specific business date',
-                    asOf: row.capturedAt ?? 'Unavailable',
-                    source: 'Executive scorecard API',
-                    verification: row.state,
-                    missingValues: 'Unavailable is not zero.',
-                  }}
-                />
-              ))}
-            </div>
-            <DirectoryTable
-              label="Scorecard evidence"
-              caption="Persisted metric observations and governance states."
-              rows={data.items}
-              rowKey={(row) => row.metricCode}
-              columns={[
-                {
-                  id: 'metric',
-                  title: 'Measure',
-                  render: (row) => labels[row.metricCode] ?? row.metricCode,
-                },
-                {
-                  id: 'population',
-                  title: 'Population',
-                  render: (row) => row.population,
-                },
-                {
-                  id: 'state',
-                  title: 'Governance',
-                  render: (row) => row.state.replaceAll('_', ' '),
-                },
-                {
-                  id: 'capture',
-                  title: 'Captured',
-                  render: (row) =>
-                    row.capturedAt
-                      ? formatDateTime(row.capturedAt)
-                      : 'Not captured',
-                },
-              ]}
-              empty={<EmptyState title="No scorecard measures returned" />}
-            />
-          </>
-        ) : null}
-      </QueryState>
-    </Panel>
+    <ExecutiveScorecardView
+      periodLabel={range.start.slice(0, 7)}
+      onPreviousMonth={() => setOffset((value) => value - 1)}
+      onNextMonth={() => setOffset((value) => value + 1)}
+      nextDisabled={offset >= -1}
+      currencies={currencies}
+      currency={currency}
+      onCurrencyChange={setCurrency}
+      scorecard={queryView({ ...query, data }, 'Loading executive scorecard.')}
+      onRefresh={() => void query.refetch()}
+      measures={(data?.items ?? []).map((row) => ({
+        id: row.metricCode,
+        label: labels[row.metricCode] ?? row.metricCode,
+        value:
+          row.state === 'approved_internal_only' && row.value !== null
+            ? row.unit === 'currency'
+              ? currency + ' ' + row.value
+              : row.value
+            : 'Unavailable',
+        population: row.population,
+        governance: row.state.replaceAll('_', ' '),
+        captured: row.capturedAt
+          ? formatDateTime(row.capturedAt)
+          : 'Not captured',
+        measure: {
+          id: row.metricVersionId,
+          definition: row.population,
+          population: row.population,
+          unit:
+            row.unit === 'minutes'
+              ? 'minutes'
+              : row.unit === 'currency'
+                ? 'decimal'
+                : 'count',
+          aggregation: 'Canonical persisted metric observation',
+          scope: session?.workspace.organizationName ?? 'Selected organization',
+          period: range.start + ' to ' + range.end + ' (exclusive)',
+          timeBasis: 'UTC calendar month; metric-specific business date',
+          asOf: row.capturedAt ?? 'Unavailable',
+          source: 'Executive scorecard API',
+          verification: row.state,
+          missingValues: 'Unavailable is not zero.',
+        },
+      }))}
+    />
   );
 }

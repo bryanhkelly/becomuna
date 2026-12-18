@@ -1,19 +1,13 @@
 import {
-  ActionDialog,
-  Button,
-  EmptyState,
-  Input,
-  Notice,
-  PageFrame,
-  PageHeader,
-  Panel,
-  QueryState,
-  StatusBadge,
+  SchoolCalendarPage as SchoolCalendarView,
+  type SchoolClosureKind,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
-import { formText, OperationForm } from '../components/operation-form.js';
+import { formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { viewerTimeZone } from '../lib/format.js';
+import type { OperationField } from '../lib/operation-draft.js';
+import { usePageForm } from '../lib/page-form.js';
+import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
   closureKindLabel,
@@ -25,34 +19,24 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
 
-const closureKinds = [
-  { value: 'holiday', label: 'Holiday' },
-  { value: 'weather', label: 'Weather or emergency' },
-  { value: 'staff_day', label: 'Staff day' },
-  { value: 'other', label: 'Other' },
-] as const;
+const closureFields: OperationField<'name' | 'kind' | 'startsOn' | 'endsOn'>[] =
+  [
+    { name: 'name', label: 'Name', required: true },
+    { name: 'kind', label: 'Reason', type: 'select', initialValue: 'holiday' },
+    { name: 'startsOn', label: 'First day', required: true },
+    { name: 'endsOn', label: 'Last day', required: true },
+  ];
 
-function dateControl({
-  id,
-  value,
-  onChange,
-  disabled,
-}: {
-  id: string;
-  value: unknown;
-  onChange: (value: unknown) => void;
-  disabled: boolean;
-}) {
-  return (
-    <Input
-      id={id}
-      type="date"
-      required
-      disabled={disabled}
-      value={formText(value)}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
+const yearFields: OperationField<'name' | 'startsOn' | 'endsOn'>[] = [
+  { name: 'name', label: 'Name', required: true },
+  { name: 'startsOn', label: 'First day', required: true },
+  { name: 'endsOn', label: 'Last day', required: true },
+];
+
+function closureKind(value: unknown): SchoolClosureKind {
+  return value === 'weather' || value === 'staff_day' || value === 'other'
+    ? value
+    : 'holiday';
 }
 
 export function SchoolCalendarPage() {
@@ -76,266 +60,178 @@ export function SchoolCalendarPage() {
     },
   );
   const withdrawal = useSdkMutation<{ closureId: string }>();
-  const [withdrawing, setWithdrawing] = useState<string | null>(null);
+  const closure = useSdkMutation<unknown>();
+  const year = useSdkMutation<unknown>();
+  const term = useSdkMutation<unknown>();
   const items = calendar.data?.items ?? [];
   const years = items.filter((item) => item.kind === 'year');
   const periods = items.filter((item) => item.kind !== 'closure');
   const closures = items.filter((item) => item.kind === 'closure');
+  const termFields: OperationField<'year' | 'name' | 'startsOn' | 'endsOn'>[] =
+    [
+      {
+        name: 'year',
+        label: 'Academic year',
+        type: 'select',
+        required: true,
+        initialValue: years[0]?.id ?? '',
+        options: years.map((item) => ({ value: item.id, label: item.name })),
+      },
+      ...yearFields,
+    ];
+  const closureForm = usePageForm(closureFields, closure);
+  const yearForm = usePageForm(yearFields, year);
+  // The first year becomes the default once the calendar has loaded.
+  const termForm = usePageForm(termFields, term, years[0]?.id ?? '');
+  const refresh = { onAccepted: () => void calendar.refetch() };
+
+  const withdrawalState = commandState(withdrawal, 'Days withdrawn.');
 
   return (
-    <PageFrame id="main-content" width="reading" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Workspace"
-        title="School calendar"
-        subtitle="Academic years, terms, grading periods and days with no classes for this operation."
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => void calendar.refetch()}
-          >
-            Refresh
-          </Button>
-        }
-      />
-      {!operationId ? (
-        <Notice tone="info">Choose an operation to see its calendar.</Notice>
-      ) : (
-        <QueryState
-          loading={
-            calendar.loading ? 'Loading the school calendar.' : undefined
-          }
-          error={
-            calendar.error instanceof Error ? calendar.error.message : undefined
-          }
-          onRetry={() => void calendar.refetch()}
-        >
-          <section className="page-stack">
-            <h2>Years and terms</h2>
-            {periods.length ? (
-              <ul className="workspace-list">
-                {periods.map((item) => (
-                  <li key={item.id}>
-                    <strong>{item.name}</strong>
-                    <StatusBadge>{schoolPeriodLabel(item.kind)}</StatusBadge>
-                    <small>{schoolDateLabel(item.startsOn, item.endsOn)}</small>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState
-                title="No academic years or terms"
-                description="Add an academic year, then its terms."
-              />
-            )}
-            <h2>Days with no classes</h2>
-            {closures.length ? (
-              <ul className="workspace-list">
-                {closures.map((item) => (
-                  <li key={item.id}>
-                    <strong>{item.name}</strong>
-                    <StatusBadge>
-                      {item.withdrawnAt
-                        ? 'Withdrawn'
-                        : closureKindLabel(item.closureKind)}
-                    </StatusBadge>
-                    <small>
-                      {schoolDateLabel(item.startsOn, item.endsOn)}
-                      {item.cancelledSessions
-                        ? ` · ${item.cancelledSessions} class sessions cancelled`
-                        : ''}
-                    </small>
-                    {canManage && !item.withdrawnAt ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setWithdrawing(item.id)}
-                      >
-                        Withdraw
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState title="No days without classes" />
-            )}
-          </section>
-        </QueryState>
-      )}
-      {operationId && canManage ? (
-        <>
-          <Panel
-            title="Add days with no classes"
-            description={`Class sessions that start on these days and have not begun are cancelled, and learners and guardians are notified. Dates use your time zone, ${timezone}.`}
-          >
-            <OperationForm
-              fields={[
-                { name: 'name', label: 'Name', required: true },
-                {
-                  name: 'kind',
-                  label: 'Reason',
-                  type: 'select',
-                  initialValue: 'holiday',
-                  options: closureKinds,
-                },
-                {
-                  name: 'startsOn',
-                  label: 'First day',
-                  required: true,
-                  renderControl: dateControl,
-                },
-                {
-                  name: 'endsOn',
-                  label: 'Last day',
-                  required: true,
-                  renderControl: dateControl,
-                },
-              ]}
-              submitLabel="Add days"
-              successLabel="Days with no classes added."
-              onSubmit={async (values) => {
-                const kind = formText(values.kind);
-                return unwrap(
-                  await client.PUT('/api/v1/school-closures/{closureId}', {
-                    params: {
-                      path: { closureId: formText(values.idempotencyKey) },
-                    },
-                    body: {
-                      operationId,
-                      name: formText(values.name),
-                      kind:
-                        kind === 'weather' ||
-                        kind === 'staff_day' ||
-                        kind === 'other'
-                          ? kind
-                          : 'holiday',
-                      startsOn: formText(values.startsOn),
-                      endsOn: formText(values.endsOn),
-                      timezone,
-                    },
-                  }),
-                );
-              }}
-              onSuccess={() => void calendar.refetch()}
-            />
-          </Panel>
-          <Panel title="Add an academic year">
-            <OperationForm
-              fields={[
-                { name: 'name', label: 'Name', required: true },
-                {
-                  name: 'startsOn',
-                  label: 'First day',
-                  required: true,
-                  renderControl: dateControl,
-                },
-                {
-                  name: 'endsOn',
-                  label: 'Last day',
-                  required: true,
-                  renderControl: dateControl,
-                },
-              ]}
-              submitLabel="Add year"
-              successLabel="Academic year added."
-              onSubmit={async (values) =>
-                unwrap(
-                  await client.POST('/api/v1/academic-years', {
-                    body: {
-                      operationId,
-                      name: formText(values.name),
-                      startsOn: formText(values.startsOn),
-                      endsOn: formText(values.endsOn),
-                      idempotencyKey: formText(values.idempotencyKey),
-                    },
-                  }),
-                )
-              }
-              onSuccess={() => void calendar.refetch()}
-            />
-          </Panel>
-          {years.length ? (
-            <Panel title="Add a term">
-              <OperationForm
-                fields={[
-                  {
-                    name: 'year',
-                    label: 'Academic year',
-                    type: 'select',
-                    required: true,
-                    initialValue: years[0]?.id ?? '',
-                    options: years.map((year) => ({
-                      value: year.id,
-                      label: year.name,
-                    })),
-                  },
-                  { name: 'name', label: 'Name', required: true },
-                  {
-                    name: 'startsOn',
-                    label: 'First day',
-                    required: true,
-                    renderControl: dateControl,
-                  },
-                  {
-                    name: 'endsOn',
-                    label: 'Last day',
-                    required: true,
-                    renderControl: dateControl,
-                  },
-                ]}
-                submitLabel="Add term"
-                successLabel="Term added."
-                onSubmit={async (values) =>
-                  unwrap(
-                    await client.POST('/api/v1/academic-terms', {
-                      body: {
-                        academicYearId: formText(values.year),
-                        name: formText(values.name),
-                        startsOn: formText(values.startsOn),
-                        endsOn: formText(values.endsOn),
-                        idempotencyKey: formText(values.idempotencyKey),
-                      },
-                    }),
-                  )
-                }
-                onSuccess={() => void calendar.refetch()}
-              />
-            </Panel>
-          ) : null}
-        </>
-      ) : null}
-      <ActionDialog
-        open={withdrawing !== null}
-        title="Withdraw these days?"
-        description="The days come off everyone's calendar. Class sessions already cancelled stay cancelled; reschedule them from each class."
-        confirmLabel="Withdraw"
-        destructive
-        pending={withdrawal.pending}
-        onConfirm={() => {
-          const closureId = withdrawing;
-          if (!closureId) return;
-          void withdrawal.execute(
-            async () =>
+    <SchoolCalendarView
+      frameId="main-content"
+      hasOperation={Boolean(operationId)}
+      onRefresh={() => void calendar.refetch()}
+      calendar={queryView(calendar, 'Loading the school calendar.')}
+      onRetry={() => void calendar.refetch()}
+      periods={periods.map((item) => ({
+        id: item.id,
+        name: item.name,
+        kindLabel: schoolPeriodLabel(item.kind),
+        dateLabel: schoolDateLabel(item.startsOn, item.endsOn),
+      }))}
+      closures={closures.map((item) => ({
+        id: item.id,
+        name: item.name,
+        kindLabel: closureKindLabel(item.closureKind),
+        dateLabel: schoolDateLabel(item.startsOn, item.endsOn),
+        withdrawn: Boolean(item.withdrawnAt),
+        ...(item.cancelledSessions
+          ? { cancelledSessions: item.cancelledSessions }
+          : {}),
+      }))}
+      canManage={canManage}
+      timezone={timezone}
+      years={years.map((item) => ({ id: item.id, name: item.name }))}
+      closureForm={{
+        draft: {
+          name: formText(closureForm.values.name),
+          kind: closureKind(closureForm.values.kind),
+          startsOn: formText(closureForm.values.startsOn),
+          endsOn: formText(closureForm.values.endsOn),
+        },
+        onDraftChange: (next) => closureForm.update(next),
+        errors: closureForm.errors,
+        dirty: closureForm.dirty,
+        command: commandState(closure, 'Days with no classes added.'),
+        onSubmit: () => {
+          if (closure.pending || !operationId || !closureForm.validate())
+            return;
+          const values = closureForm.values;
+          void closure.execute(
+            async (idempotencyKey) =>
               unwrap(
-                await client.POST(
-                  '/api/v1/school-closures/{closureId}/withdrawal',
-                  { params: { path: { closureId } } },
-                ),
+                await client.PUT('/api/v1/school-closures/{closureId}', {
+                  params: { path: { closureId: idempotencyKey } },
+                  body: {
+                    operationId,
+                    name: formText(values.name),
+                    kind: closureKind(values.kind),
+                    startsOn: formText(values.startsOn),
+                    endsOn: formText(values.endsOn),
+                    timezone,
+                  },
+                }),
               ),
-            {
-              intent: `${closureId}:withdraw`,
-              refresh: [calendar.refetch],
-              onAccepted: () => setWithdrawing(null),
-            },
+            refresh,
           );
-        }}
-        onClose={() => setWithdrawing(null)}
-      >
-        {withdrawal.error instanceof Error ? (
-          <Notice tone="danger">{withdrawal.error.message}</Notice>
-        ) : null}
-      </ActionDialog>
-    </PageFrame>
+        },
+      }}
+      yearForm={{
+        draft: {
+          name: formText(yearForm.values.name),
+          startsOn: formText(yearForm.values.startsOn),
+          endsOn: formText(yearForm.values.endsOn),
+        },
+        onDraftChange: (next) => yearForm.update(next),
+        errors: yearForm.errors,
+        dirty: yearForm.dirty,
+        command: commandState(year, 'Academic year added.'),
+        onSubmit: () => {
+          if (year.pending || !operationId || !yearForm.validate()) return;
+          const values = yearForm.values;
+          void year.execute(
+            async (idempotencyKey) =>
+              unwrap(
+                await client.POST('/api/v1/academic-years', {
+                  body: {
+                    operationId,
+                    name: formText(values.name),
+                    startsOn: formText(values.startsOn),
+                    endsOn: formText(values.endsOn),
+                    idempotencyKey,
+                  },
+                }),
+              ),
+            refresh,
+          );
+        },
+      }}
+      termForm={{
+        draft: {
+          yearId: formText(termForm.values.year),
+          name: formText(termForm.values.name),
+          startsOn: formText(termForm.values.startsOn),
+          endsOn: formText(termForm.values.endsOn),
+        },
+        onDraftChange: ({ yearId, ...next }) =>
+          termForm.update({ ...next, year: yearId }),
+        errors: {
+          ...termForm.errors,
+          ...(termForm.errors.year ? { yearId: termForm.errors.year } : {}),
+        },
+        dirty: termForm.dirty,
+        command: commandState(term, 'Term added.'),
+        onSubmit: () => {
+          if (term.pending || !termForm.validate()) return;
+          const values = termForm.values;
+          void term.execute(
+            async (idempotencyKey) =>
+              unwrap(
+                await client.POST('/api/v1/academic-terms', {
+                  body: {
+                    academicYearId: formText(values.year),
+                    name: formText(values.name),
+                    startsOn: formText(values.startsOn),
+                    endsOn: formText(values.endsOn),
+                    idempotencyKey,
+                  },
+                }),
+              ),
+            refresh,
+          );
+        },
+      }}
+      withdrawal={
+        withdrawalState.kind === 'failed' && withdrawal.error instanceof Error
+          ? { kind: 'failed', detail: withdrawal.error.message }
+          : withdrawalState
+      }
+      onWithdraw={(closureId) =>
+        void withdrawal.execute(
+          async () =>
+            unwrap(
+              await client.POST(
+                '/api/v1/school-closures/{closureId}/withdrawal',
+                { params: { path: { closureId } } },
+              ),
+            ),
+          {
+            intent: `${closureId}:withdraw`,
+            refresh: [calendar.refetch],
+          },
+        )
+      }
+    />
   );
 }

@@ -1,23 +1,20 @@
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDateTime } from '../lib/format.js';
 import {
-  Button,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Notice,
-  StatusBadge,
+  PersonalEventHistoryPage as PersonalEventHistoryView,
+  PersonalEventsPage as PersonalEventsView,
+  type PersonalEventHistoryPageProps,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { formatDateTime } from '../lib/format.js';
+import { queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
-export function PersonalEventHistory() {
+/** The paged registration list's props, read from `/api/v1/me/events`. */
+function usePersonalEventHistory(): PersonalEventHistoryPageProps {
   const { client, session, scopeKey } = useScopedSdk();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors[cursors.length - 1];
@@ -35,87 +32,65 @@ export function PersonalEventHistory() {
       );
     },
   );
+  const nextCursor = events.data?.nextCursor;
+  return {
+    history: queryView(events, 'Loading your event history.'),
+    items: (events.data?.items ?? []).map((item) => ({
+      id: item.id,
+      title: item.title,
+      organizationName: item.organizationName,
+      organizationHref: organizationRecordLink(item.organizationId).href,
+      registrationLabel: item.registrationState.replaceAll('_', ' '),
+      eventLabel: item.eventState.replaceAll('_', ' '),
+      startsAt: item.startsAt,
+      startsLabel: formatDateTime(item.startsAt, { timeZone: item.timezone }),
+      endsAt: item.endsAt,
+      endsLabel: formatDateTime(item.endsAt, { timeZone: item.timezone }),
+      timezone: item.timezone,
+    })),
+    onRetry: () => void events.refetch(),
+    page: cursors.length,
+    canGoPrevious: !events.loading && cursors.length > 1,
+    canGoNext: !events.loading && Boolean(nextCursor),
+    onPrevious: () => setCursors((current) => current.slice(0, -1)),
+    onNext: () => {
+      if (nextCursor && !cursors.includes(nextCursor)) {
+        setCursors((current) => [...current, nextCursor]);
+      }
+    },
+  };
+}
 
-  return (
-    <>
-      <QueryState
-        loading={events.loading ? 'Loading your event history.' : undefined}
-        error={events.error instanceof Error ? events.error.message : undefined}
-        onRetry={() => void events.refetch()}
-        isEmpty={!events.loading && events.data?.items.length === 0}
-        empty={
-          <EmptyState title="No linked event registrations on this page" />
-        }
-      >
-        <ul className="workspace-list">
-          {events.data?.items.map((item) => (
-            <li key={item.id}>
-              <strong>{item.title}</strong>
-              <Link to={organizationRecordLink(item.organizationId).href}>
-                {item.organizationName}
-              </Link>
-              <StatusBadge>
-                Registration: {item.registrationState.replaceAll('_', ' ')}
-              </StatusBadge>
-              <small>Event: {item.eventState.replaceAll('_', ' ')}</small>
-              <time dateTime={item.startsAt}>
-                {formatDateTime(item.startsAt, { timeZone: item.timezone })}
-              </time>
-              <small>
-                Ends{' '}
-                <time dateTime={item.endsAt}>
-                  {formatDateTime(item.endsAt, { timeZone: item.timezone })}
-                </time>
-              </small>
-              <small>{item.timezone}</small>
-            </li>
-          ))}
-        </ul>
-      </QueryState>
-      <div className="action-row">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={events.loading || cursors.length === 1}
-          onClick={() => setCursors((current) => current.slice(0, -1))}
-        >
-          Previous events
-        </Button>
-        <span>Page {cursors.length}</span>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={events.loading || !events.data?.nextCursor}
-          onClick={() => {
-            const next = events.data?.nextCursor;
-            if (next && !cursors.includes(next)) {
-              setCursors((current) => [...current, next]);
-            }
-          }}
-        >
-          Next events
-        </Button>
-      </div>
-    </>
-  );
+/** The person's linked event registrations, also shown on My Activity. */
+export function PersonalEventHistory() {
+  return <PersonalEventHistoryView {...usePersonalEventHistory()} />;
 }
 
 export function PersonalEventsPage() {
   const { session } = useSession();
+  return isPersonalContext(session) ? (
+    <PersonalEvents />
+  ) : (
+    <PersonalEventsView
+      frameId="main-content"
+      personalContext={false}
+      history={{ kind: 'ready' }}
+      items={[]}
+      page={1}
+      canGoPrevious={false}
+      canGoNext={false}
+      onPrevious={() => {}}
+      onNext={() => {}}
+    />
+  );
+}
+
+function PersonalEvents() {
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Personal account"
-        title="My Events"
-        subtitle="Your linked community event registrations across organizations."
-      />
-      {isPersonalContext(session) ? (
-        <PersonalEventHistory />
-      ) : (
-        <Notice tone="info">
-          Switch to your own account context to see your event history.
-        </Notice>
-      )}
-    </PageFrame>
+    <PersonalEventsView
+      frameId="main-content"
+      personalContext
+      {...usePersonalEventHistory()}
+    />
   );
 }

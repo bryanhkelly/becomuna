@@ -1,60 +1,26 @@
 import {
-  Button,
-  EmptyState,
-  Notice,
-  PageFrame,
-  PageHeader,
-  Panel,
-  QueryState,
-  StatusBadge,
+  OrganizationOnlineSalesPage as OrganizationOnlineSalesView,
+  type OnlineSaleRefundDraft,
+  type PageCommandState,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import type { paths } from '@becomuna/sdk';
-import { MutationNotice } from '../components/mutation-notice.js';
-import { OperationForm, formText } from '../components/operation-form.js';
-import {
-  SellerPayoutsPanel,
-  SupplierPayoutsPanel,
-} from '../components/seller-payouts-panel.js';
+import { useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
 import {
+  checkoutDestination,
   formatPrice,
   isZeroAmount,
   pendingReconciliation,
 } from '../lib/learner-purchase.js';
+import type { OperationField } from '../lib/operation-draft.js';
+import { usePageDraft } from '../lib/page-draft.js';
+import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
-type Dispute =
-  paths['/api/v1/organizations/{organizationId}/purchase-disputes']['get']['responses'][200]['content']['application/json']['items'][number];
-
-const disputeLabels: Record<Dispute['state'], string> = {
-  warning_needs_response: 'Inquiry: response needed',
-  warning_under_review: 'Inquiry under review',
-  warning_closed: 'Inquiry closed',
-  needs_response: 'Response needed',
-  under_review: 'Under review',
-  won: 'Won',
-  lost: 'Lost',
-  prevented: 'Prevented',
-};
-
-function disputeTone(state: Dispute['state']) {
-  if (state === 'needs_response' || state === 'warning_needs_response')
-    return 'danger' as const;
-  if (state === 'lost') return 'danger' as const;
-  if (state === 'won' || state === 'prevented') return 'success' as const;
-  return state.endsWith('closed')
-    ? ('neutral' as const)
-    : ('attention' as const);
-}
-
-type Sale =
-  paths['/api/v1/organizations/{organizationId}/purchase-payments']['get']['responses'][200]['content']['application/json']['items'][number];
+const emptyRefund: OnlineSaleRefundDraft = { orderId: '', amount: '' };
 
 /** Seller finance view of hosted-checkout sales. Becomuna is merchant of
  * record: refunds go back through the payment provider, and access is revoked
@@ -66,11 +32,7 @@ export function OrganizationOnlineSalesPage() {
     !session?.workspace.capabilities.includes('read_finance') ||
     session.workspace.organizationId !== organizationId
   ) {
-    return (
-      <PageFrame id="main-content" tabIndex={-1}>
-        <EmptyState title="Finance workspace unavailable" kind="records" />
-      </PageFrame>
-    );
+    return <OrganizationOnlineSalesView frameId="main-content" unavailable />;
   }
   return (
     <OnlineSales
@@ -81,6 +43,24 @@ export function OrganizationOnlineSalesPage() {
   );
 }
 
+/** A redirecting command: failures are shown, acceptance leaves the page. */
+function redirectState(
+  mutation: {
+    pending: boolean;
+    error: unknown;
+  },
+  failure: string,
+): PageCommandState {
+  if (mutation.pending) return { kind: 'pending' };
+  if (mutation.error)
+    return {
+      kind: 'failed',
+      detail:
+        mutation.error instanceof Error ? mutation.error.message : failure,
+    };
+  return { kind: 'idle' };
+}
+
 function OnlineSales({
   organizationId,
   canRefund,
@@ -89,10 +69,10 @@ function OnlineSales({
   canRefund: boolean;
 }) {
   const { client, scopeKey } = useScopedSdk();
-  const confirmation = useBrentwoodConfirmation();
   const reconciliation = useSdkMutation<unknown>();
   const [reconcilingId, setReconcilingId] = useState<string>();
   const headers = { 'x-becomuna-organization': organizationId };
+  const path = { params: { path: { organizationId } } };
   const sales = useSdkQuery(
     `${scopeKey}:online-sales:${organizationId}`,
     async (signal) =>
@@ -113,16 +93,69 @@ function OnlineSales({
         ),
       ),
   );
-  const refundable = (sales.data?.items ?? []).filter(
-    (sale) => !isZeroAmount(sale.refundable),
+  const account = useSdkQuery(
+    `${scopeKey}:payout-account:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/payout-account',
+          { headers, signal, ...path },
+        ),
+      ),
   );
+  const transfers = useSdkQuery(
+    `${scopeKey}:seller-transfers:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/seller-transfers',
+          { headers, signal, ...path },
+        ),
+      ).items,
+  );
+  const supplierTransfers = useSdkQuery(
+    `${scopeKey}:supplier-transfers:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/supplier-transfers',
+          {
+            headers: { 'x-becomuna-organization': organizationId },
+            signal,
+            params: { path: { organizationId } },
+          },
+        ),
+      ).items,
+  );
+  const onboarding = useSdkMutation<string>();
+  const refunding = useSdkMutation<{
+    amount: string;
+    currency: string;
+    state: string;
+  }>();
+  const saleItems = sales.data?.items ?? [];
+  const refundable = saleItems.filter((sale) => !isZeroAmount(sale.refundable));
+  const refundFields: readonly OperationField[] = [
+    {
+      name: 'orderId',
+      label: 'Purchase',
+      type: 'select',
+      required: true,
+      options: refundable.map((sale) => ({
+        value: sale.orderId,
+        label: sale.orderId,
+      })),
+    },
+    { name: 'amount', label: 'Amount (optional)' },
+  ];
+  const refundDraft = usePageDraft(emptyRefund, refundFields, {
+    ...refunding,
+    draftKey: organizationId,
+  });
 
-  async function reconcile(sale: Sale, refundId: string) {
-    if (reconcilingId) return;
-    const ok = await confirmation.ask(
-      'Apply this settled refund to the invoice? When the purchase is fully refunded, the learner loses access to the offering.',
-    );
-    if (!ok) return;
+  async function reconcile(paymentId: string, refundId: string) {
+    const sale = saleItems.find((item) => item.paymentId === paymentId);
+    if (reconcilingId || !sale) return;
     setReconcilingId(refundId);
     try {
       await reconciliation.execute(
@@ -144,207 +177,162 @@ function OnlineSales({
     }
   }
 
+  const startOnboarding = () =>
+    void onboarding.execute(
+      async () => {
+        const link = unwrap(
+          await client.POST(
+            '/api/v1/organizations/{organizationId}/payout-account/onboarding',
+            { headers, ...path },
+          ),
+        );
+        const url = checkoutDestination(link.onboardingUrl);
+        if (!url) throw new Error('The payout setup page could not be opened.');
+        return url;
+      },
+      {
+        intent: `payout-onboarding:${organizationId}`,
+        onAccepted: (url) => window.location.assign(url),
+      },
+    );
+
+  const currentAccount = account.data?.account;
+  const refundResult = refunding.result;
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Institutional administration"
-        title="Online sales"
-        subtitle="Purchases paid through Becomuna hosted checkout, with refunds."
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              void sales.refetch();
-              void disputes.refetch();
-            }}
-          >
-            Refresh
-          </Button>
-        }
-      />
-      <nav aria-label="Finance navigation" className="action-row">
-        <Link to={`/organizations/${organizationId}/billing`}>Billing</Link>
-      </nav>
-      <Notice tone="info">
-        Becomuna is the merchant of record. A refund is returned to the
-        learner&apos;s original payment method by the payment provider. Once the
-        provider confirms it, reconcile the refund to update the invoice and,
-        for a full refund, end the learner&apos;s access.
-      </Notice>
-      <Panel title="Paid purchases">
-        <QueryState
-          loading={sales.loading ? 'Loading online sales.' : undefined}
-          error={sales.error instanceof Error ? sales.error.message : undefined}
-          onRetry={() => void sales.refetch()}
-          isEmpty={!sales.loading && sales.data?.items.length === 0}
-          empty={
-            <EmptyState
-              title="No online sales"
-              description="Purchases paid through hosted checkout appear here."
-              kind="records"
-            />
+    <OrganizationOnlineSalesView
+      frameId="main-content"
+      billingHref={`/organizations/${organizationId}/billing`}
+      canRefund={canRefund}
+      onRefresh={() => {
+        void sales.refetch();
+        void disputes.refetch();
+      }}
+      sales={queryView(sales, 'Loading online sales.')}
+      saleItems={saleItems.map((sale) => ({
+        id: sale.paymentId,
+        orderId: sale.orderId,
+        paid: formatPrice(sale.paid, sale.currency),
+        lineState: sale.lineState,
+        settledAt: formatDateTime(sale.settledAt),
+        refundable: formatPrice(sale.refundable, sale.currency),
+        canRequestRefund: !isZeroAmount(sale.refundable),
+        refunds: sale.refunds.map((refund) => ({
+          id: refund.refundId,
+          amount: formatPrice(refund.amount, sale.currency),
+          state: refund.state,
+          canReconcile: canRefund && pendingReconciliation(refund),
+        })),
+      }))}
+      onRetrySales={() => void sales.refetch()}
+      reconciliation={commandState(reconciliation, 'Refund reconciled.')}
+      {...(reconcilingId ? { reconcilingId } : {})}
+      onReconcile={(paymentId, refundId) => void reconcile(paymentId, refundId)}
+      disputes={queryView(disputes, 'Loading disputes.')}
+      disputeItems={(disputes.data?.items ?? []).map((dispute) => ({
+        id: dispute.disputeId,
+        amount: formatPrice(dispute.amount, dispute.currency),
+        state: dispute.state,
+        reason: dispute.reason,
+        openedAt: formatDateTime(dispute.openedAt),
+        ...(dispute.evidenceDueBy
+          ? { evidenceDueBy: formatDateTime(dispute.evidenceDueBy) }
+          : {}),
+        ...(dispute.closedAt
+          ? { closedAt: formatDateTime(dispute.closedAt) }
+          : {}),
+        orderId: dispute.orderId,
+        paymentReference: dispute.paymentReference,
+      }))}
+      onRetryDisputes={() => void disputes.refetch()}
+      payoutAccount={queryView(account, 'Loading payout account.')}
+      payoutsAvailable={!account.data || account.data.available}
+      {...(currentAccount
+        ? {
+            account: {
+              state: currentAccount.state,
+              feePercent: (currentAccount.feeBasisPoints / 100).toFixed(2),
+              checkedAt: formatDateTime(currentAccount.updatedAt),
+            },
           }
-        >
-          <ul className="workspace-list">
-            {sales.data?.items.map((sale) => (
-              <li key={sale.paymentId}>
-                <strong>{formatPrice(sale.paid, sale.currency)}</strong>
-                <StatusBadge
-                  tone={sale.lineState === 'refunded' ? 'neutral' : 'success'}
-                >
-                  {sale.lineState}
-                </StatusBadge>
-                <small>
-                  Paid {formatDateTime(sale.settledAt)} · Order{' '}
-                  <code>{sale.orderId}</code> · Refundable{' '}
-                  {formatPrice(sale.refundable, sale.currency)}
-                </small>
-                {sale.refunds.map((refund) => (
-                  <p key={refund.refundId}>
-                    Refund {formatPrice(refund.amount, sale.currency)}{' '}
-                    <StatusBadge
-                      tone={
-                        refund.state === 'settled'
-                          ? 'success'
-                          : refund.state === 'pending'
-                            ? 'attention'
-                            : 'neutral'
-                      }
-                    >
-                      {refund.state}
-                    </StatusBadge>{' '}
-                    {canRefund && pendingReconciliation(refund) ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={Boolean(reconcilingId)}
-                        loading={reconcilingId === refund.refundId}
-                        onClick={() => void reconcile(sale, refund.refundId)}
-                      >
-                        Reconcile refund
-                      </Button>
-                    ) : null}
-                  </p>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </QueryState>
-        <MutationNotice
-          error={reconciliation.error}
-          refreshError={reconciliation.refreshError}
-          accepted={reconciliation.accepted ? 'Refund reconciled.' : undefined}
-        />
-      </Panel>
-      <Panel
-        title="Disputes"
-        description="Chargebacks and inquiries raised with the payment provider. Respond with evidence in the provider dashboard before the due date. A dispute does not end the learner's access; a lost dispute is reconciled like a refund."
-      >
-        <QueryState
-          loading={disputes.loading ? 'Loading disputes.' : undefined}
-          error={
-            disputes.error instanceof Error ? disputes.error.message : undefined
-          }
-          onRetry={() => void disputes.refetch()}
-          isEmpty={!disputes.loading && disputes.data?.items.length === 0}
-          empty={
-            <EmptyState
-              title="No disputes"
-              description="Payment disputes on online sales appear here."
-              kind="records"
-            />
-          }
-        >
-          <ul className="workspace-list">
-            {disputes.data?.items.map((dispute) => (
-              <li key={dispute.disputeId}>
-                <strong>{formatPrice(dispute.amount, dispute.currency)}</strong>
-                <StatusBadge tone={disputeTone(dispute.state)}>
-                  {disputeLabels[dispute.state]}
-                </StatusBadge>
-                <small>
-                  Reason {dispute.reason.replaceAll('_', ' ')} · Opened{' '}
-                  {formatDateTime(dispute.openedAt)}
-                  {dispute.evidenceDueBy && !dispute.closedAt
-                    ? ` · Evidence due ${formatDateTime(dispute.evidenceDueBy)}`
-                    : ''}
-                  {dispute.closedAt
-                    ? ` · Closed ${formatDateTime(dispute.closedAt)}`
-                    : ''}{' '}
-                  · Order <code>{dispute.orderId}</code> · Payment{' '}
-                  <code>{dispute.paymentReference}</code>
-                </small>
-              </li>
-            ))}
-          </ul>
-        </QueryState>
-      </Panel>
-      <SellerPayoutsPanel
-        organizationId={organizationId}
-        canManage={canRefund}
-      />
-      <SupplierPayoutsPanel organizationId={organizationId} />
-      {canRefund ? (
-        <Panel
-          title="Refund a purchase"
-          description="Requires finance authority. Leave the amount blank to refund everything still refundable."
-        >
-          {refundable.length ? (
-            <OperationForm
-              draftKey={organizationId}
-              fields={[
-                {
-                  name: 'orderId',
-                  label: 'Purchase',
-                  type: 'select',
-                  required: true,
-                  options: refundable.map((sale) => ({
-                    value: sale.orderId,
-                    label: `${formatPrice(sale.refundable, sale.currency)} refundable · paid ${formatDateTime(sale.settledAt)}`,
-                  })),
+        : {})}
+      onRetryPayoutAccount={() => void account.refetch()}
+      payoutSetup={redirectState(
+        onboarding,
+        'Payout setup could not be opened.',
+      )}
+      onSetUpPayouts={startOnboarding}
+      payouts={queryView(transfers, 'Loading payouts.')}
+      payoutItems={(transfers.data ?? []).map((transfer) => ({
+        id: transfer.transferId,
+        net: formatPrice(transfer.net, transfer.currency),
+        gross: formatPrice(transfer.gross, transfer.currency),
+        fee: formatPrice(transfer.fee, transfer.currency),
+        ...(Number(transfer.supplierShare) > 0
+          ? {
+              supplierShare: formatPrice(
+                transfer.supplierShare,
+                transfer.currency,
+              ),
+            }
+          : {}),
+        ...(Number(transfer.reversed) > 0
+          ? { reversed: formatPrice(transfer.reversed, transfer.currency) }
+          : {}),
+        createdAt: formatDateTime(transfer.createdAt),
+        orderId: transfer.orderId,
+      }))}
+      onRetryPayouts={() => void transfers.refetch()}
+      supplierPayouts={queryView(
+        supplierTransfers,
+        'Loading supplier payouts.',
+      )}
+      supplierPayoutItems={(supplierTransfers.data ?? []).map((transfer) => ({
+        id: transfer.transferId,
+        amount: formatPrice(transfer.amount, transfer.currency),
+        title: transfer.title,
+        ...(Number(transfer.reversed) > 0
+          ? { reversed: formatPrice(transfer.reversed, transfer.currency) }
+          : {}),
+        createdAt: formatDateTime(transfer.createdAt),
+        orderId: transfer.orderId,
+      }))}
+      onRetrySupplierPayouts={() => void supplierTransfers.refetch()}
+      refundDraft={refundDraft.values}
+      onRefundDraftChange={(next) => {
+        if (refunding.pending) return;
+        refundDraft.update(next);
+        refunding.reset();
+      }}
+      refundDirty={refundDraft.dirty}
+      refundErrors={refundDraft.errors}
+      refund={commandState(
+        refunding,
+        refundResult
+          ? `Refund requested. It completes when the payment provider confirms it. Refund of ${formatPrice(refundResult.amount, refundResult.currency)} is ${refundResult.state}.`
+          : 'Refund requested. It completes when the payment provider confirms it.',
+      )}
+      onRequestRefund={() => {
+        if (refunding.pending || !refundDraft.validate()) return;
+        const values = refundDraft.values;
+        void refunding.execute(
+          async (idempotencyKey) => {
+            const amount = values.amount.trim();
+            if (amount && !/^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(amount))
+              throw new Error('Enter an amount such as 25 or 25.50.');
+            return unwrap(
+              await client.POST('/api/v1/purchases/{orderId}/refunds', {
+                headers,
+                params: { path: { orderId: values.orderId } },
+                body: {
+                  ...(amount ? { amount } : {}),
+                  idempotencyKey,
                 },
-                {
-                  name: 'amount',
-                  label: 'Amount (optional)',
-                  description: 'Up to two decimal places.',
-                },
-              ]}
-              submitLabel="Request refund"
-              submitTone="danger"
-              successLabel="Refund requested. It completes when the payment provider confirms it."
-              onSubmit={async (values) => {
-                const amount = formText(values.amount).trim();
-                if (amount && !/^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(amount))
-                  throw new Error('Enter an amount such as 25 or 25.50.');
-                return unwrap(
-                  await client.POST('/api/v1/purchases/{orderId}/refunds', {
-                    headers,
-                    params: { path: { orderId: formText(values.orderId) } },
-                    body: {
-                      ...(amount ? { amount } : {}),
-                      idempotencyKey: formText(values.idempotencyKey),
-                    },
-                  }),
-                );
-              }}
-              refresh={[sales.refetch]}
-              renderResult={(result) => (
-                <p>
-                  Refund of {formatPrice(result.amount, result.currency)} is{' '}
-                  {result.state}.
-                </p>
-              )}
-            />
-          ) : (
-            <EmptyState
-              title="Nothing to refund"
-              description="Every online sale is fully refunded or has a refund in progress."
-            />
-          )}
-        </Panel>
-      ) : null}
-    </PageFrame>
+              }),
+            );
+          },
+          { refresh: [sales.refetch] },
+        );
+      }}
+    />
   );
 }

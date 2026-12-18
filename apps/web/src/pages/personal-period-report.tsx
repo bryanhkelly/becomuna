@@ -1,18 +1,10 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime, viewerTimeZone } from '../lib/format.js';
-import {
-  Button,
-  DirectoryTable,
-  EmptyState,
-  ReportChart,
-  MetricCard,
-  Notice,
-  Panel,
-} from '@becomuna/brentwood';
+import { PersonalPeriodSummaryPage as PersonalPeriodSummaryView } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
   accountCalendarSourceLabel,
@@ -107,175 +99,43 @@ export function PersonalPeriodReport() {
   }
 
   return (
-    <Panel title="Personal calendar period report">
-      <div className="action-row" role="group" aria-label="Reporting month">
-        <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
-          Previous month
-        </Button>
-        <strong>{range.label}</strong>
-        <Button type="button" variant="outline" onClick={() => moveMonth(1)}>
-          Next month
-        </Button>
-        <Button
-          type="button"
-          variant={compare ? 'secondary' : 'outline'}
-          aria-pressed={compare}
-          onClick={() => setCompare((value) => !value)}
-        >
-          Compare previous month
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => void query.refetch()}
-        >
-          Refresh
-        </Button>
-      </div>
-      <p>
-        Calendar month in {timezone}. Entries overlapping a boundary can appear
-        in both months. These are current schedule records, not proof of
-        attendance or learning hours.
-      </p>
-      {result && !current ? (
-        <Notice tone="attention">
-          The source read is incomplete or contains duplicate records. Period
-          counts are unavailable.
-        </Notice>
-      ) : null}
-      {current && current.personal > 0 ? (
-        <Notice tone="info">
-          Personal appointments are listed in the evidence table and omitted
-          from the class and community counts.
-        </Notice>
-      ) : null}
-      {result && compare && !prior ? (
-        <Notice tone="attention">
-          Prior-month comparison is unavailable. Current-month evidence remains
-          independent of the comparison.
-        </Notice>
-      ) : null}
-      {result ? (
-        <>
-          <div className="dashboard-grid">
-            <MetricCard
-              label="Calendar occurrences"
-              value={current?.total ?? 'Unavailable'}
-              measureContext={measure}
-              {...(compare && current && prior
-                ? {
-                    comparison: {
-                      current: current.total,
-                      prior: prior.total,
-                      basis: previous.label,
-                      format: 'count' as const,
-                    },
-                  }
-                : {})}
-            />
-            <MetricCard
-              label="Class sessions"
-              value={current?.learning ?? 'Unavailable'}
-              measureContext={{
-                ...measure,
-                id: 'personal-calendar.class-sessions',
-                definition:
-                  'Calendar occurrences classified as Class sessions.',
-              }}
-            />
-            <MetricCard
-              label="Community events"
-              value={current?.events ?? 'Unavailable'}
-              measureContext={{
-                ...measure,
-                id: 'personal-calendar.community-events',
-                definition:
-                  'Calendar occurrences classified as community events. Personal appointments are excluded.',
-              }}
-            />
-            <MetricCard
-              label="Personal appointments"
-              value={current?.personal ?? 'Unavailable'}
-              measureContext={{
-                ...measure,
-                id: 'personal-calendar.personal-appointments',
-                definition:
-                  'Owner-calendar appointments where the actor is a participant. Omitted from the class and community counts.',
-              }}
-            />
-          </div>
-          {compare ? (
-            <ReportChart
-              spec={{
-                kind: 'comparison',
-                title: 'Calendar occurrences by month',
-                description:
-                  'Independent current schedule projections; months can overlap in event membership.',
-                valueLabel: 'Occurrences',
-                format: 'count',
-                points: [
-                  {
-                    id: 'prior',
-                    label: previous.label,
-                    value: prior?.total ?? null,
-                  },
-                  {
-                    id: 'current',
-                    label: range.label,
-                    value: current?.total ?? null,
-                  },
-                ],
-              }}
-              measureContext={measure}
-            />
-          ) : null}
-        </>
-      ) : null}
-      <DirectoryTable
-        label="Calendar occurrence evidence"
-        caption="Events overlapping the selected month; source timestamps shown in local time."
-        rows={orderPersonalCalendar([
-          ...new Map(
-            (result?.current.items ?? []).map((row) => [row.id, row]),
-          ).values(),
-        ])}
-        rowKey={(row) => row.id}
-        columns={[
-          { id: 'title', title: 'Event', render: (row) => row.title },
-          {
-            id: 'organization',
-            title: 'Organization',
-            render: (row) => (
-              <Link to={organizationRecordLink(row.organizationId).href}>
-                {row.organizationName}
-              </Link>
-            ),
-          },
-          {
-            id: 'source',
-            title: 'Type',
-            render: (row) => accountCalendarSourceLabel(row.source),
-          },
-          { id: 'state', title: 'State', render: (row) => row.state },
-          {
-            id: 'start',
-            title: 'Starts',
-            render: (row) => formatDateTime(row.startsAt),
-          },
-        ]}
-        loading={query.loading ? 'Loading calendar report.' : false}
-        {...(query.error
-          ? {
-              error:
-                query.error instanceof Error
-                  ? query.error.message
-                  : 'Calendar report unavailable.',
-            }
-          : {})}
-        onRetry={() => void query.refetch()}
-        empty={<EmptyState title="No records returned" />}
-      />
-      <Link to="/me/calendar">Open personal calendar</Link>
-    </Panel>
+    <PersonalPeriodSummaryView
+      periodLabel={range.label}
+      previousPeriodLabel={previous.label}
+      timezone={timezone}
+      onPreviousMonth={() => moveMonth(-1)}
+      onNextMonth={() => moveMonth(1)}
+      compare={compare}
+      onCompareChange={setCompare}
+      calendar={queryView(
+        { ...query, data: result },
+        'Loading calendar report.',
+        'Calendar report unavailable.',
+      )}
+      onRefresh={() => void query.refetch()}
+      {...(result
+        ? {
+            summary: {
+              counts: current,
+              ...(compare ? { prior } : {}),
+              measure,
+            },
+          }
+        : {})}
+      entries={orderPersonalCalendar([
+        ...new Map(
+          (result?.current.items ?? []).map((row) => [row.id, row]),
+        ).values(),
+      ]).map((row) => ({
+        id: row.id,
+        title: row.title,
+        organization: row.organizationName,
+        organizationHref: organizationRecordLink(row.organizationId).href,
+        type: accountCalendarSourceLabel(row.source),
+        state: row.state,
+        starts: formatDateTime(row.startsAt),
+      }))}
+      calendarHref="/me/calendar"
+    />
   );
 }

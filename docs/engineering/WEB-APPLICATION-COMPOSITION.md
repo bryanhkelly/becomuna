@@ -2,7 +2,24 @@
 
 ## Ownership
 
-Route pages resolve the authenticated workspace, route parameters, navigation and feature composition. Extract cohesive feature panels, forms, read projections and controls into components. A component may own a canonical SDK interaction; pure presentation components receive explicit state and callbacks. Avoid page-to-page component imports and duplicate visual primitives. All authenticated UI uses the approved Brentwood public exports and layout-only application styles.
+Route pages resolve the authenticated workspace, route parameters and navigation, and render a [canonical Brentwood page export](#canonical-page-compositions). Extract cohesive feature panels, forms, read projections and controls into components. A component may own a canonical SDK interaction; pure presentation components receive explicit state and callbacks. Avoid page-to-page component imports and duplicate visual primitives. All authenticated UI uses the approved Brentwood public exports and layout-only application styles.
+
+## Canonical page compositions
+
+Brentwood exports complete, visually reviewed product pages, such as `AccountSettingsPage`, `ClassroomConnectPage` and `StaffClassWorkspacePage`. Its Storybook supplies fictional data and callbacks; Becomuna supplies real data, permissions and command callbacks. Both render the same component, so the reference experience and the operational product cannot drift.
+
+| Layer                   | Owner     | Examples                                          |
+| ----------------------- | --------- | ------------------------------------------------- |
+| Components              | Brentwood | Button, Field, Avatar, Panel                      |
+| Patterns                | Brentwood | Directory, record, dashboard, settings directory  |
+| Product pages           | Brentwood | My Learning, Classroom Connect, Registrar         |
+| Application integration | Becomuna  | Routes, SDK, state, authorization and persistence |
+
+- A route page renders one Brentwood page export. Route adapters resolve the session and route parameters, run queries and commands, and pass projections, capability flags, interaction states and callbacks. They do not add their own headers, frames, layouts or sections around or beside the export.
+- Feature components (for example a notification preference form) render inside the slots the page export documents. If a needed region, state or action is missing, extend the Brentwood page contract and its stories first; do not compose around it.
+- A new authenticated route starts in Brentwood: design the page, export it with a typed presentation contract, review it, promote the archive, then add the Becomuna route. Agents creating or substantially changing an authenticated page work across both repositories.
+- [`apps/web/page-compositions.json`](../../apps/web/page-compositions.json) maps every file in `apps/web/src/pages` to its Brentwood export: `canonical` (imports and renders it), `pending` (an export exists but is not yet adopted, or needs its contract extended), `needs-brentwood-page` (no export yet) or `exempt` (an unauthenticated or partner-branded surface, with a reason). `npm run brentwood:pages` (run after install, because it parses pages with TypeScript) verifies canonical entries against the installed, pin-verified archive, refuses unlisted pages, and holds `migrationCeiling` to the exact number of non-canonical pages, so it can only go down. Raising it needs the product owner's approval.
+- Visual parity is checked by rendering the Brentwood story and the Becomuna route with equivalent data and states.
 
 ## Reads
 

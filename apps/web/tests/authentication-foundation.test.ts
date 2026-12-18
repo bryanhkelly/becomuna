@@ -66,8 +66,9 @@ void test('a signed-in actor can accept a pre-issued role without an institution
 });
 
 void test('personal profile and settings are reachable from the account shell', () => {
-  assert.match(app, /navigate\('\/me\/professional-profile'\)/);
-  assert.match(app, /navigate\('\/me\/settings'\)/);
+  assert.match(app, /<ProductAccountMenu/);
+  assert.match(app, /profile: '\/me\/professional-profile'/);
+  assert.match(app, /settings: '\/me\/settings'/);
   assert.ok(routes.includes("path: '/me/settings'"));
   const settings = pages.find(
     (page) => page.name === 'account-settings-page.tsx',

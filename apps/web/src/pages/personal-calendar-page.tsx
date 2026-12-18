@@ -1,22 +1,10 @@
-import { CalendarFeedPanel } from '../components/calendar-feed-panel.js';
-import { CollectionState } from '../components/collection-state.js';
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  AgendaList,
-  Button,
-  MonthCalendar,
-  PageFrame,
-  SegmentedControl,
-  WeekCalendar,
-  PageHeader,
-  Notice,
-  Select,
-  Field,
-  Inline,
+  PersonalCalendarPage as PersonalCalendarView,
+  type PersonalCalendarSource,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { calendarFeedAddress } from '../components/calendar-feed-panel.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { unwrap } from '../lib/api.js';
 import {
@@ -24,10 +12,9 @@ import {
   downloadCalendar,
 } from '../lib/calendar-download.js';
 import { calendarSources } from '../lib/calendar-sources.js';
-import {
-  accountCalendarOmission,
-  accountCalendarSummary,
-} from '../lib/calendar-projections.js';
+import { webConfiguration } from '../lib/config.js';
+import { formatDateTime } from '../lib/format.js';
+import { commandState, queryView } from '../lib/page-state.js';
 import {
   accountCalendarEntry,
   dateFromKey,
@@ -36,32 +23,74 @@ import {
   orderPersonalCalendar,
   personalCalendarMonth,
   personalCalendarWeek,
-  type AccountCalendarSource,
 } from '../lib/personal-calendar.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
-const sourceOptions: readonly {
-  value: 'all' | AccountCalendarSource;
-  label: string;
-}[] = [
-  { value: 'all', label: 'All activities' },
-  { value: 'learning', label: 'Class sessions' },
-  { value: 'teaching', label: 'Teaching' },
-  { value: 'conference', label: 'Conferences' },
-  { value: 'supervision', label: 'Supervision duties' },
-  { value: 'event', label: 'Community events' },
-  { value: 'personal', label: 'Personal appointments' },
-  { value: 'due', label: 'Due dates' },
-  { value: 'closure', label: 'No-class days' },
-  { value: 'family', label: 'Family' },
-];
+export function PersonalCalendarPage() {
+  const { session } = useSession();
+  const workspaceCalendar =
+    Boolean(session?.workspace.organizationId) &&
+    calendarSources(
+      session?.workspace.capabilities ?? [],
+      session?.workspace.roles ?? [],
+    ).length > 0;
+  return isPersonalContext(session) ? (
+    <PersonalCalendar workspaceCalendar={workspaceCalendar} />
+  ) : (
+    <PersonalCalendarView
+      frameId="main-content"
+      personalContext={false}
+      {...(workspaceCalendar ? { workspaceCalendarHref: '/calendar' } : {})}
+      {...withheldCalendar}
+    />
+  );
+}
 
-function PersonalCalendarAgenda() {
+const noop = () => {};
+
+/** Required calendar props for the view that withholds the calendar. */
+const withheldCalendar = {
+  view: 'month',
+  onViewChange: noop,
+  rangeLabel: '',
+  onPrevious: noop,
+  onNext: noop,
+  onCurrent: noop,
+  onRefresh: noop,
+  canDownload: false,
+  onDownload: noop,
+  source: 'all',
+  onSourceChange: noop,
+  weekdays: [],
+  monthCells: [],
+  weekDays: [],
+  entries: [],
+  selectedDate: '',
+  onDateChange: noop,
+  calendar: { kind: 'ready' },
+  feed: {
+    loading: false,
+    active: false,
+    create: { kind: 'idle' },
+    revoke: { kind: 'idle' },
+  },
+  onCreateFeed: noop,
+  onCopyFeedAddress: noop,
+  onTurnOffFeed: noop,
+} as const;
+
+function PersonalCalendar({
+  workspaceCalendar,
+}: {
+  workspaceCalendar: boolean;
+}) {
   const { client, session, scopeKey } = useScopedSdk();
   const [view, setView] = useState<'month' | 'week'>('month');
-  const [source, setSource] = useState<'all' | AccountCalendarSource>('all');
+  const [source, setSource] = useState<PersonalCalendarSource>('all');
   const [selectedDate, setSelectedDate] = useState(() =>
     localDateKey(new Date()),
   );
@@ -104,6 +133,17 @@ function PersonalCalendarAgenda() {
     ),
   ).map(accountCalendarEntry);
 
+  const feed = useSdkQuery(`${scopeKey}:calendar-feed`, async (signal) =>
+    unwrap(await client.GET('/api/v1/me/calendar/feed', { signal })),
+  );
+  const create = useSdkMutation<{ createdAt: string; path: string }>();
+  const revoke = useSdkMutation<unknown>();
+  const address = create.result
+    ? calendarFeedAddress(create.result.path, webConfiguration.apiBaseUrl)
+    : undefined;
+  const createState = commandState(create, 'Subscription address created.');
+  const revokeState = commandState(revoke, 'Subscription address turned off.');
+
   function move(amount: number) {
     const next =
       view === 'week'
@@ -115,187 +155,84 @@ function PersonalCalendarAgenda() {
         : new Date(anchor.getFullYear(), anchor.getMonth() + amount, 1);
     setSelectedDate(localDateKey(next));
   }
-  const unit = view === 'week' ? 'week' : 'month';
 
   return (
-    <>
-      <SegmentedControl
-        label="Calendar view"
-        value={view}
-        options={[
-          { value: 'month', label: 'Month' },
-          { value: 'week', label: 'Week' },
-        ]}
-        onValueChange={(value) => {
-          if (value === 'month' || value === 'week') setView(value);
-        }}
-      />
-      <Inline role="group" aria-label={`Calendar ${unit}`}>
-        <Button
-          type="button"
-          variant="outline"
-          data-activity-action="me.calendar.previous"
-          onClick={() => move(-1)}
-        >
-          Previous {unit}
-        </Button>
-        <strong>{range.label}</strong>
-        <Button
-          type="button"
-          variant="outline"
-          data-activity-action="me.calendar.next"
-          onClick={() => move(1)}
-        >
-          Next {unit}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          data-activity-action="me.calendar.today"
-          onClick={() => setSelectedDate(localDateKey(new Date()))}
-        >
-          This {unit}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          data-activity-action="me.calendar.refresh"
-          onClick={() => void calendar.refetch()}
-        >
-          Refresh
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          data-activity-action="me.calendar.download"
-          disabled={!calendar.data || calendar.data.items.length === 0}
-          onClick={() => {
-            const seen = new Set<string>();
-            downloadCalendar(
-              `my-calendar-${view}-${localDateKey(new Date(range.startsAt))}.ics`,
-              orderPersonalCalendar(calendar.data?.items ?? [])
-                .filter((item) => !seen.has(item.id) && seen.add(item.id))
-                .slice(0, 500)
-                .map(calendarOccurrence),
-            );
-          }}
-        >
-          Download {unit} (.ics)
-        </Button>
-      </Inline>
-      <Field label="Activity type">
-        <Select
-          value={source}
-          onChange={(event) => {
-            const value = event.target.value;
-            const match = sourceOptions.find(
-              (option) => option.value === value,
-            );
-            if (match) setSource(match.value);
-          }}
-        >
-          {sourceOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {view === 'week' ? (
-        <WeekCalendar
-          label={range.label}
-          days={week.days}
-          entries={entries}
-          selectedDate={selectedDate}
-          onDateChange={setSelectedDate}
-          onEntryOpen={(entry) => {
-            if (entry.recordHref) void navigate(entry.recordHref);
-          }}
-          presentation="time-grid"
-        />
-      ) : (
-        <MonthCalendar
-          label={range.label}
-          weekdays={grid.weekdays}
-          cells={grid.cells}
-          entries={entries}
-          selectedDate={selectedDate}
-          onDateChange={setSelectedDate}
-          onEntryOpen={(entry) => {
-            if (entry.recordHref) void navigate(entry.recordHref);
-          }}
-          showSelectedAgenda
-          hideHeading
-        />
+    <PersonalCalendarView
+      frameId="main-content"
+      personalContext
+      newAppointmentHref="/me/calendar/events/new"
+      {...(workspaceCalendar ? { workspaceCalendarHref: '/calendar' } : {})}
+      view={view}
+      onViewChange={setView}
+      rangeLabel={range.label}
+      onPrevious={() => move(-1)}
+      onNext={() => move(1)}
+      onCurrent={() => setSelectedDate(localDateKey(new Date()))}
+      onRefresh={() => void calendar.refetch()}
+      canDownload={Boolean(calendar.data && calendar.data.items.length > 0)}
+      onDownload={() => {
+        const seen = new Set<string>();
+        downloadCalendar(
+          `my-calendar-${view}-${localDateKey(new Date(range.startsAt))}.ics`,
+          orderPersonalCalendar(calendar.data?.items ?? [])
+            .filter((item) => !seen.has(item.id) && seen.add(item.id))
+            .slice(0, 500)
+            .map(calendarOccurrence),
+        );
+      }}
+      source={source}
+      onSourceChange={setSource}
+      weekdays={grid.weekdays}
+      monthCells={grid.cells}
+      weekDays={week.days}
+      entries={entries}
+      selectedDate={selectedDate}
+      onDateChange={setSelectedDate}
+      onEntryOpen={(entry) => {
+        if (entry.recordHref) void navigate(entry.recordHref);
+      }}
+      calendar={queryView(
+        calendar,
+        'Loading your account calendar.',
+        'The collection could not be loaded.',
       )}
-      <CollectionState
-        query={calendar}
-        itemCount={entries.length}
-        loadingLabel="Loading your account calendar."
-        incompleteLabel="This calendar range is incomplete. Additional activities may exist."
-        emptyLabel="No scheduled activities in this range"
-      >
-        <AgendaList
-          entries={entries}
-          days={
-            view === 'week'
-              ? week.days
-              : grid.cells.filter((cell) => cell !== null)
-          }
-          showDate
-          headingLevel="h3"
-          onEntryOpen={(entry) => {
-            if (entry.recordHref) void navigate(entry.recordHref);
-          }}
-        />
-      </CollectionState>
-    </>
-  );
-}
-
-export function PersonalCalendarPage() {
-  const { session } = useSession();
-  const workspaceCalendar =
-    Boolean(session?.workspace.organizationId) &&
-    calendarSources(
-      session?.workspace.capabilities ?? [],
-      session?.workspace.roles ?? [],
-    ).length > 0;
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Personal account"
-        title="My Calendar"
-        subtitle={accountCalendarSummary}
-        actions={
-          isPersonalContext(session) ? (
-            <Button asChild>
-              <Link
-                to="/me/calendar/events/new"
-                data-activity-action="me.calendar.new-appointment"
-              >
-                New appointment
-              </Link>
-            </Button>
-          ) : undefined
-        }
-      />
-      {workspaceCalendar ? (
-        <Notice tone="info">
-          {accountCalendarOmission}{' '}
-          <Link to="/calendar">Open the workspace calendar</Link>
-        </Notice>
-      ) : null}
-      {isPersonalContext(session) ? (
-        <>
-          <PersonalCalendarAgenda />
-          <CalendarFeedPanel />
-        </>
-      ) : (
-        <Notice tone="info">
-          Switch to your own account context to see My Calendar.
-        </Notice>
-      )}
-    </PageFrame>
+      incomplete={calendar.data?.complete === false}
+      onRetry={() => void calendar.refetch().catch(() => undefined)}
+      feed={{
+        loading: feed.loading,
+        ...(feed.error instanceof Error ? { error: feed.error.message } : {}),
+        active: feed.data?.active === true,
+        ...(feed.data?.createdAt
+          ? { createdLabel: formatDateTime(feed.data.createdAt) }
+          : {}),
+        ...(address ? { address } : {}),
+        create:
+          createState.kind === 'failed' && create.error instanceof Error
+            ? { kind: 'failed', detail: create.error.message }
+            : createState,
+        revoke:
+          revokeState.kind === 'failed' && revoke.error instanceof Error
+            ? { kind: 'failed', detail: revoke.error.message }
+            : revokeState,
+      }}
+      onCreateFeed={() =>
+        void create.execute(
+          async () => unwrap(await client.POST('/api/v1/me/calendar/feed', {})),
+          { intent: 'calendar-feed:create', refresh: [feed.refetch] },
+        )
+      }
+      onCopyFeedAddress={(value) => void navigator.clipboard?.writeText(value)}
+      onTurnOffFeed={() =>
+        void revoke.execute(
+          async () =>
+            unwrap(await client.DELETE('/api/v1/me/calendar/feed', {})),
+          {
+            intent: 'calendar-feed:revoke',
+            refresh: [feed.refetch],
+            onAccepted: () => create.reset(),
+          },
+        )
+      }
+    />
   );
 }

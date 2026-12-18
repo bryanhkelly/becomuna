@@ -1,5 +1,4 @@
-import { WorkspaceShell } from '@becomuna/brentwood';
-import { Link } from 'react-router-dom';
+import { ProgramsOverviewPage as ProgramsOverviewView } from '@becomuna/brentwood';
 
 /** Program administration destinations, in the order the work usually happens. */
 const destinations = [
@@ -41,24 +40,6 @@ const destinations = [
 
 export function OverviewPage() {
   return (
-    <WorkspaceShell
-      title="Programs"
-      subtitle="Set up programs, curriculum, classes and enrollment."
-      width="wide"
-    >
-      <div className="package-grid">
-        {destinations.map((destination) => (
-          <Link
-            key={destination.title}
-            className="package-link"
-            to={destination.href}
-          >
-            <strong>{destination.title}</strong>
-            <p>{destination.description}</p>
-            <span className="package-cta">Open</span>
-          </Link>
-        ))}
-      </div>
-    </WorkspaceShell>
+    <ProgramsOverviewView frameId="main-content" destinations={destinations} />
   );
 }
