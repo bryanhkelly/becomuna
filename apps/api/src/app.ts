@@ -1,5 +1,8 @@
 import { loadEmailProvider } from './modules/communications/configuration.js';
-import type { ChallengeDelivery } from './modules/identity/email-challenge.js';
+import {
+  settleAccountEmails,
+  type ChallengeDelivery,
+} from './modules/identity/email-challenge.js';
 import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
@@ -195,6 +198,14 @@ export async function createApp(
   });
 
   app.addHook('onClose', async () => {
+    // Codes already promised to someone finish submitting before exit.
+    const unsent = await settleAccountEmails();
+    if (unsent > 0) {
+      app.log.warn(
+        { unsent },
+        'Account emails were still submitting at shutdown.',
+      );
+    }
     await database.close();
   });
 
@@ -400,6 +411,28 @@ export async function createApp(
     () => ({ status: 'ok' as const }),
   );
 
+  const accountEmailWithLog = (): ChallengeDelivery | undefined => {
+    const delivery = overrides.accountEmail ?? challengeDelivery();
+    return delivery && { log: app.log, ...delivery };
+  };
+
+  // The public response stays generic; the reason goes to the log, once per
+  // change, so a failing deploy names what is missing without repeating it
+  // on every probe.
+  let lastReadiness: string | undefined;
+  const reportReadinessChange = (
+    readiness: Awaited<ReturnType<Database['readiness']>>,
+  ) => {
+    const current = JSON.stringify(readiness);
+    if (current === lastReadiness) return;
+    lastReadiness = current;
+    if (readiness.ok) {
+      app.log.info({ readiness }, 'Readiness: ready.');
+    } else {
+      app.log.warn({ readiness }, 'Readiness: unavailable.');
+    }
+  };
+
   app.get(
     '/api/v1/health/ready',
     {
@@ -418,6 +451,7 @@ export async function createApp(
     },
     async (_request, reply) => {
       const databaseReady = await database.readiness();
+      reportReadinessChange(databaseReady);
       const dependencies = [
         { name: 'database', state: databaseReady.ok ? 'ready' : 'unavailable' },
         {
@@ -436,11 +470,7 @@ export async function createApp(
 
   registerIdentityRoutes(
     app,
-    createIdentityService(
-      database,
-      verifier,
-      overrides.accountEmail ?? challengeDelivery(),
-    ),
+    createIdentityService(database, verifier, accountEmailWithLog()),
   );
   // Requires the account-session administration candidate SQL (migration
   // allocation pending on WS-00 #119).

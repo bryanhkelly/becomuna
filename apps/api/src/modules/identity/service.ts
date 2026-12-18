@@ -389,7 +389,7 @@ export function createIdentityService(
       const issued = await database.run({ readOnly: false }, (sql) =>
         repository.issueEmailChallenge(sql, email, proof.challengeId, mac),
       );
-      if (issued) deliverCode(sender, purpose, proof);
+      if (issued) void deliverCode(sender, purpose, proof);
       return { challengeId: proof.challengeId };
     },
     async signInByEmail(proof, address, deviceMarker) {
@@ -660,7 +660,7 @@ export function createIdentityService(
           mac,
         ),
       );
-      if (issued) deliverCode(sender, 'sign-in', proof);
+      if (issued) void deliverCode(sender, 'sign-in', proof);
       return { challengeId: proof.challengeId };
     },
 
