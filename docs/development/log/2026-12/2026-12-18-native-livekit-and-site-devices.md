@@ -80,7 +80,7 @@ All checks ran against local disposable PostgreSQL 18.
 
 ## Remaining work
 
-- Not applied to primary `becomuna_v1`. Both migrations need separate owner authorization. Release the API before applying `0133`, because it changes registered-device pairing to require key proof.
+- `0132` (with its prerequisite `0131`) was applied to primary on the owner's instruction; see [Primary application of 0131 and 0132](2026-12-18-primary-0131-0132.md). `0133` is not applied and needs separate authorization after the API is released, because it changes registered-device pairing to require key proof.
 - A real LiveKit project has not been exercised. The hosting secrets above go through approved secret configuration, never GitHub or chat.
 - Neither feature is browser-exercised yet. The staff Class workspace list and the calendar still use the external launch button only.
 - Once the API is released, revoke the direct `instruction_pair_device` grant from `becomuna_app`.
