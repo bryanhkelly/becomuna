@@ -55,9 +55,21 @@ Every campaign email ends with an unsubscribe link and carries a
 `List-Unsubscribe` header pointing at `<BECOMUNA_WEB_ORIGIN>/unsubscribe/<token>`,
 so the dispatch command refuses to start without `BECOMUNA_WEB_ORIGIN`. The
 token is the delivery's first attempt id, so retries send identical content.
-The page records the choice only when the person presses Unsubscribe; one-click
-`List-Unsubscribe-Post` is not offered yet. Migration
-`0110-notification-actions` must be applied to the target first.
+The page records the choice only when the person presses Unsubscribe. Set
+`BECOMUNA_API_ORIGIN` (the bare https origin of this API) on the dispatch
+worker to offer RFC 8058 one-click unsubscribe: the header then names
+`<BECOMUNA_API_ORIGIN>/api/v1/public/campaign-unsubscribes/<token>`, which
+unsubscribes on a POST of `List-Unsubscribe=One-Click`, and
+`List-Unsubscribe-Post: List-Unsubscribe=One-Click` is added. The body link
+still opens the web page. Without it, the header names the web page and no
+one-click header is sent. Migration `0110-notification-actions` must be
+applied to the target first.
+
+Notification email that can be turned off (it carries a preference category)
+has a `List-Unsubscribe` header naming
+`<BECOMUNA_WEB_ORIGIN>/me/settings/notifications`. It is not one-click,
+because turning a category off needs the signed-in person. Security,
+emergency and transactional email has no unsubscribe header.
 
 Notification email is a second pass in the same command, with the same role,
 provider and batch size. It runs only when both

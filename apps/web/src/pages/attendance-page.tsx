@@ -22,6 +22,8 @@ import { AttendanceOperationsPanel } from '../components/attendance-operations-p
 import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
+import { usePersonNames } from '../lib/person-names.js';
+import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -49,6 +51,7 @@ export function AttendancePage() {
 
 function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const directoryOrganization = useDirectoryOrganization();
+  const personNames = usePersonNames(directoryOrganization);
   const { client, headers, scopeKey, session } = useScopedSdk();
   const [correctionId, setCorrectionId] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
@@ -120,11 +123,11 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         title: 'Learner',
         render: (item) => (
           <div className="page-stack">
-            <span>{item.learnerId}</span>
+            <span>{personLabel(personNames, item.learnerId)}</span>
             <PersonRecordLinks
               personId={item.learnerId}
               organizationId={directoryOrganization}
-              label={`Records for learner ${item.learnerId}`}
+              label={`Records for ${personLabel(personNames, item.learnerId)}`}
             />
           </div>
         ),
@@ -149,7 +152,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         render: (item) => (item.isCurrent ? 'Current' : 'Superseded'),
       },
     ],
-    [canWrite, directoryOrganization],
+    [canWrite, directoryOrganization, personNames],
   );
 
   return (
@@ -265,7 +268,8 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
               {correction ? (
                 <p>
                   Correcting {correction.attendanceDate} for learner{' '}
-                  {correction.learnerId}. Current state: {correction.state}.
+                  {personLabel(personNames, correction.learnerId)}. Current
+                  state: {correction.state}.
                 </p>
               ) : (
                 <Notice tone="attention">

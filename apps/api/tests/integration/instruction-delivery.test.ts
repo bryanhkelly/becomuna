@@ -546,6 +546,35 @@ void test(
           (item) => item.assetId === classroomVideoAssetId,
         ),
       );
+      // Rehearsal download issues a short-lived private link for planned media
+      // only; an asset outside the session's plan is not found.
+      const rehearsalDownload = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/rehearsal/media/{assetId}/download',
+        { params: { path: { occurrenceId, assetId: classroomVideoAssetId } } },
+      );
+      assert.equal(
+        rehearsalDownload.response.status,
+        200,
+        JSON.stringify(rehearsalDownload.error),
+      );
+      assert.equal(rehearsalDownload.data?.assetId, classroomVideoAssetId);
+      assert.equal(rehearsalDownload.data?.expiresInSeconds, 60);
+      assert.equal(
+        new URL(rehearsalDownload.data?.url ?? '').protocol,
+        'https:',
+      );
+      const unplannedRehearsalDownload = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/rehearsal/media/{assetId}/download',
+        {
+          params: {
+            path: {
+              occurrenceId,
+              assetId: 'f3000000-0000-4000-8000-0000000000ee',
+            },
+          },
+        },
+      );
+      assert.equal(unplannedRehearsalDownload.response.status, 404);
       const explicitPlan = await client.PUT(
         '/api/v1/class-sessions/{occurrenceId}/activity-plan',
         {
@@ -841,6 +870,62 @@ void test(
       );
       assert.equal(stale.response.status, 409);
       assert.equal(becomunaError(stale.error)?.code, 'conflict_revision');
+      // The facilitator reads the verification window and the full revision
+      // history: the correction supersedes the first record and is current.
+      const verification = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/attendance-verification',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(
+        verification.response.status,
+        200,
+        JSON.stringify(verification.error),
+      );
+      assert.equal(verification.data?.requiresVerification, true);
+      assert.equal(verification.data?.runId, runId);
+      assert.equal(verification.data?.verificationOpen, true);
+      assert.ok(verification.data?.closesAt);
+      const attendanceHistory = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/attendance',
+        { params: { path: { occurrenceId }, query: { limit: 10 } } },
+      );
+      assert.equal(
+        attendanceHistory.response.status,
+        200,
+        JSON.stringify(attendanceHistory.error),
+      );
+      const revisions = attendanceHistory.data?.items ?? [];
+      assert.equal(revisions.length, 2);
+      const currentRevision = revisions.find((item) => item.isCurrent);
+      assert.equal(
+        currentRevision?.revisionId,
+        'f3000000-0000-4000-8000-000000000013',
+      );
+      assert.equal(currentRevision?.state, 'late');
+      assert.equal(
+        currentRevision?.supersedesId,
+        'f3000000-0000-4000-8000-000000000012',
+      );
+      assert.equal(currentRevision?.participantId, participantId);
+      const firstRevision = revisions.find((item) => !item.isCurrent);
+      assert.equal(firstRevision?.state, 'present');
+      assert.equal(firstRevision?.supersedesId, null);
+      // The facilitator can also fetch the playing classroom video.
+      const facilitatorMedia = await client.POST(
+        '/api/v1/class-runs/{runId}/media/{assetId}/download',
+        { params: { path: { runId, assetId: classroomVideoAssetId } } },
+      );
+      assert.equal(
+        facilitatorMedia.response.status,
+        200,
+        JSON.stringify(facilitatorMedia.error),
+      );
+      assert.equal(facilitatorMedia.data?.assetId, classroomVideoAssetId);
+      assert.equal(facilitatorMedia.data?.expiresInSeconds, 60);
+      assert.equal(
+        new URL(facilitatorMedia.data?.url ?? '').protocol,
+        'https:',
+      );
 
       await signIn('learner-a');
       const learnerClassroom = await client.GET(
@@ -913,7 +998,67 @@ void test(
         { params: { path: { releaseId } }, body: responseBody },
       );
       assert.equal(unauthorizedResponse.response.status, 404);
+      // Outsiders cannot read attendance, fetch classroom media or pair a
+      // device into the run.
+      const outsiderVerification = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/attendance-verification',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(outsiderVerification.response.status, 404);
+      const outsiderHistory = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/attendance',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(outsiderHistory.response.status, 404);
+      const outsiderMedia = await client.POST(
+        '/api/v1/class-runs/{runId}/media/{assetId}/download',
+        { params: { path: { runId, assetId: classroomVideoAssetId } } },
+      );
+      assert.equal(outsiderMedia.response.status, 404);
+      const outsiderPairing = await client.POST(
+        '/api/v1/class-runs/{runId}/device-connections',
+        {
+          params: { path: { runId } },
+          body: {
+            participantId,
+            connectionId: 'f3000000-0000-4000-8000-0000000000e1',
+            clientId: 'f3000000-0000-4000-8000-0000000000e2',
+            deviceId: 'f3000000-0000-4000-8000-000000000010',
+            deviceKey: 'managed-tablet-device-key-0001',
+            pairingToken: token,
+          },
+        },
+      );
+      assert.equal(outsiderPairing.response.status, 404);
       await signIn('learner-a');
+      // A wrong pairing code does not connect the device.
+      const wrongCodePairing = await client.POST(
+        '/api/v1/class-runs/{runId}/device-connections',
+        {
+          params: { path: { runId } },
+          body: {
+            participantId,
+            connectionId: 'f3000000-0000-4000-8000-0000000000e3',
+            clientId: 'f3000000-0000-4000-8000-0000000000e4',
+            deviceId: 'f3000000-0000-4000-8000-000000000010',
+            deviceKey: 'managed-tablet-device-key-0001',
+            pairingToken: 'INVALIDPAIRING0001',
+          },
+        },
+      );
+      assert.ok(
+        wrongCodePairing.response.status >= 400,
+        `wrong pairing code returned ${wrongCodePairing.response.status}`,
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM session_device_connections
+            WHERE id IN ('f3000000-0000-4000-8000-0000000000e1',
+                         'f3000000-0000-4000-8000-0000000000e3')`,
+        ).trim(),
+        '0',
+      );
       // A registered device proves its key; its id alone does not pair.
       assert.equal(
         (
@@ -967,6 +1112,18 @@ void test(
         ).trim(),
         '1',
       );
+      // A connected learner without a workspace can fetch the classroom video
+      // being played; the database authorizes the open device connection.
+      const learnerMedia = await client.POST(
+        '/api/v1/class-runs/{runId}/media/{assetId}/download',
+        { params: { path: { runId, assetId: classroomVideoAssetId } } },
+      );
+      assert.equal(
+        learnerMedia.response.status,
+        200,
+        JSON.stringify(learnerMedia.error),
+      );
+      assert.equal(learnerMedia.data?.assetId, classroomVideoAssetId);
       const selfPaced = await client.GET('/api/v1/classes/{classId}/schedule', {
         params: {
           path: { classId: IDS.selfPacedClass },

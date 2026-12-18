@@ -367,33 +367,45 @@ export function registerCommunicationsRoutes(
       service.clearQuietHours(bearerCredential(request.headers.authorization)),
   );
 
-  app.post(
-    '/api/v1/public/campaign-unsubscribes/:token',
-    {
-      schema: {
-        operationId: 'unsubscribeFromCampaignEmail',
-        tags: ['Communications'],
-        security: [],
-        params: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['token'],
-          properties: { token: uuidSchema },
-        },
-        response: {
-          200: {
+  // RFC 8058 one-click unsubscribe: mail providers POST
+  // "List-Unsubscribe=One-Click" as a form. The token in the path is the
+  // whole authority, so the form body is accepted and ignored. Encapsulated,
+  // so no other route accepts form bodies.
+  void app.register((scope, _options, done) => {
+    scope.addContentTypeParser(
+      ['application/x-www-form-urlencoded', 'multipart/form-data'],
+      { parseAs: 'string', bodyLimit: 1024 },
+      (_request, _body, parsed) => parsed(null, undefined),
+    );
+    scope.post(
+      '/api/v1/public/campaign-unsubscribes/:token',
+      {
+        schema: {
+          operationId: 'unsubscribeFromCampaignEmail',
+          tags: ['Communications'],
+          security: [],
+          params: {
             type: 'object',
             additionalProperties: false,
-            required: ['organizationName'],
-            properties: { organizationName: { type: 'string' } },
+            required: ['token'],
+            properties: { token: uuidSchema },
           },
-          ...errors,
+          response: {
+            200: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['organizationName'],
+              properties: { organizationName: { type: 'string' } },
+            },
+            ...errors,
+          },
         },
       },
-    },
-    async (request) =>
-      service.unsubscribe((request.params as { token: string }).token),
-  );
+      async (request) =>
+        service.unsubscribe((request.params as { token: string }).token),
+    );
+    done();
+  });
 
   app.get(
     '/api/v1/organizations/:organizationId/campaigns',

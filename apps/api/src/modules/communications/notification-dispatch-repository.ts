@@ -12,20 +12,17 @@ export interface NotificationEmailSettings {
 const senderPattern =
   /^(?:[^<>@\r\n]{1,100} <[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63}>|[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63})$/;
 
-/**
- * The https web origin used for links in email, with no path or credentials,
- * so a link cannot point anywhere else. Undefined when not configured.
- */
-export function webOriginSetting(
-  environment: NodeJS.ProcessEnv,
+function httpsOrigin(
+  value: string | undefined,
+  label: string,
 ): string | undefined {
-  const origin = environment['BECOMUNA_WEB_ORIGIN']?.trim();
+  const origin = value?.trim();
   if (!origin) return undefined;
   let url: URL;
   try {
     url = new URL(origin);
   } catch {
-    throw new Error('Web origin configuration is invalid');
+    throw new Error(`${label} configuration is invalid`);
   }
   if (
     url.protocol !== 'https:' ||
@@ -33,9 +30,29 @@ export function webOriginSetting(
     url.username ||
     url.password
   ) {
-    throw new Error('Web origin configuration is invalid');
+    throw new Error(`${label} configuration is invalid`);
   }
   return url.origin;
+}
+
+/**
+ * The https web origin used for links in email, with no path or credentials,
+ * so a link cannot point anywhere else. Undefined when not configured.
+ */
+export function webOriginSetting(
+  environment: NodeJS.ProcessEnv,
+): string | undefined {
+  return httpsOrigin(environment['BECOMUNA_WEB_ORIGIN'], 'Web origin');
+}
+
+/**
+ * The public https origin of this API, for one-click unsubscribe links in
+ * campaign email. Optional: without it campaign email links the web page.
+ */
+export function apiOriginSetting(
+  environment: NodeJS.ProcessEnv,
+): string | undefined {
+  return httpsOrigin(environment['BECOMUNA_API_ORIGIN'], 'API origin');
 }
 
 /**
@@ -76,9 +93,14 @@ export function notificationEmailText(
     `Sign in to Becomuna to see the details: ${origin}/notifications`,
     '',
     preference
-      ? `You receive this email because ${preference} email is on in your notification preferences. Change it at ${origin}/me/settings/notifications`
-      : `You receive this email because it is about your account, a transaction or an official record. It cannot be turned off. Your notification preferences: ${origin}/me/settings/notifications`,
+      ? `You receive this email because ${preference} email is on in your notification preferences. Change it at ${notificationPreferencesUrl(origin)}`
+      : `You receive this email because it is about your account, a transaction or an official record. It cannot be turned off. Your notification preferences: ${notificationPreferencesUrl(origin)}`,
   ].join('\n');
+}
+
+/** Where a person turns notification email on or off. */
+export function notificationPreferencesUrl(origin: string): string {
+  return `${origin}/me/settings/notifications`;
 }
 
 /** A dedicated worker connection, never an ordinary application principal. */
@@ -135,6 +157,15 @@ export function createNotificationDispatchRepository(
                   row.category,
                   settings.origin,
                 ),
+                // Optional email names the preferences page. Email that
+                // cannot be turned off carries no unsubscribe header.
+                ...(row.category
+                  ? {
+                      headers: {
+                        'List-Unsubscribe': `<${notificationPreferencesUrl(settings.origin)}>`,
+                      },
+                    }
+                  : {}),
                 deliveryId: claim.deliveryId,
                 idempotencyKey: row.idempotency_key,
               },

@@ -231,6 +231,10 @@ export const activityRoutePolicies = {
       pageId:
         'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website',
     },
+  '/organizations/:organizationId/go-links': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.go-links',
+  },
   '/organizations/:organizationId/sites/:siteId/settings': {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.sites.by-site-id.settings',
