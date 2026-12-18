@@ -1393,7 +1393,7 @@
       "version": "0140-class-announcements-and-alerts",
       "sql": "0140-class-announcements-and-alerts.sql",
       "modelSha256": "56bced4d8b010dc5f9baf1315c131dfe83dcb5ca4263fa9f85de7821aab30d42",
-      "schemaSha256": "b84872f58197369b81f371385b35133a1a04f6cdd256cbce8f92061691185112",
+      "schemaSha256": "7f1cbedee4fb98c9f56b5cedd598e6dd8e0fcb744dda1b3f311159328d80a1ab",
       "artifact": "../forward/0140-class-announcements-and-alerts.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0140-class-announcements-and-alerts and recorded its artifact checksum",

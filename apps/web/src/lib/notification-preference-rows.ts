@@ -45,6 +45,12 @@ const inApp = {
   mandatory: true,
 } as const;
 const email = { id: 'email', label: 'Email' } as const;
+const push = {
+  id: 'push',
+  label: 'Push',
+  description: 'On browsers where you turned on push.',
+} as const;
+const requiredPush = { ...push, mandatory: true } as const;
 const requiredEmail = {
   id: 'email',
   label: 'Email',
@@ -52,18 +58,24 @@ const requiredEmail = {
   mandatory: true,
 } as const;
 
-/** A saved email choice by purpose. */
+/** A saved email or push choice by purpose. */
 export type EmailChoices = ReadonlyMap<string, { id: string; on: boolean }>;
+export type PushChoices = EmailChoices;
 
 /**
  * Preference rows by message class (docs/engineering/NOTIFICATION-CHANNEL-STANDARD.md).
  * In-app notifications are always on. Email for security, emergency and
  * transactional classes is always sent; email for things that need attention
  * is on unless its choice is turned off; activity email is per category and
- * off until turned on. `purposeOf` maps each row with an email choice to its
+ * off until turned on. Push is always on for security and emergencies, never
+ * for transactional messages, and otherwise on unless turned off.
+ * `purposeOf` maps each row with an email or push choice to its
  * `communication_preferences` purpose.
  */
-export function notificationPreferenceRows(emailChoices: EmailChoices): {
+export function notificationPreferenceRows(
+  emailChoices: EmailChoices,
+  pushChoices: PushChoices = new Map(),
+): {
   items: NotificationPreference[];
   purposeOf: Map<string, string>;
 } {
@@ -74,23 +86,38 @@ export function notificationPreferenceRows(emailChoices: EmailChoices): {
         label: group.categories.join(', '),
         description: '',
       };
-      const rule = notificationChannelPolicy[group.messageClass].email;
+      const policy = notificationChannelPolicy[group.messageClass];
       const purpose = group.emailPurpose;
+      const pushRule = policy.push;
       if (!purpose)
         return {
           id: group.id,
           ...text,
-          channels: [inApp, requiredEmail],
-          enabled: [inApp.id, requiredEmail.id],
+          channels:
+            pushRule === 'always'
+              ? [inApp, requiredEmail, requiredPush]
+              : [inApp, requiredEmail],
+          enabled:
+            pushRule === 'always'
+              ? [inApp.id, email.id, push.id]
+              : [inApp.id, email.id],
         };
       purposeOf.set(group.id, purpose);
-      const choice = emailChoices.get(purpose);
-      const on = choice ? choice.on : rule === 'default_on';
+      const emailChoice = emailChoices.get(purpose);
+      const emailOn = emailChoice
+        ? emailChoice.on
+        : policy.email === 'default_on';
+      const pushChoice = pushChoices.get(purpose);
+      const pushOn = pushChoice ? pushChoice.on : pushRule === 'default_on';
       return {
         id: group.id,
         ...text,
-        channels: [inApp, email],
-        enabled: on ? [inApp.id, email.id] : [inApp.id],
+        channels: pushRule === 'never' ? [inApp, email] : [inApp, email, push],
+        enabled: [
+          inApp.id,
+          ...(emailOn ? [email.id] : []),
+          ...(pushOn && pushRule !== 'never' ? [push.id] : []),
+        ],
       };
     },
   );

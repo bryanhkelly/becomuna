@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0140-class-announcements-and-alerts'
       AND model_sha256='56bced4d8b010dc5f9baf1315c131dfe83dcb5ca4263fa9f85de7821aab30d42'
-      AND schema_sha256='b84872f58197369b81f371385b35133a1a04f6cdd256cbce8f92061691185112'
+      AND schema_sha256='7f1cbedee4fb98c9f56b5cedd598e6dd8e0fcb744dda1b3f311159328d80a1ab'
   ) THEN
     RAISE EXCEPTION '0141-notification-web-push requires the 0140-class-announcements-and-alerts ledger row';
   END IF;

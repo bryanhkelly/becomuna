@@ -173,7 +173,7 @@ export type ChannelRule = 'always' | 'default_on' | 'opt_in' | 'never';
 export interface ChannelPolicy {
   inApp: 'always';
   email: ChannelRule;
-  /** Mobile and web push. Not delivered yet; the policy is fixed ahead of it. */
+  /** Web push to a person's subscribed browsers (`0141-notification-web-push`). */
   push: ChannelRule;
   /** Whether quiet hours delay push and email for the class. */
   quietHours: 'respect' | 'override';
@@ -189,7 +189,7 @@ export const notificationChannelPolicy: Readonly<
   security: {
     inApp: 'always',
     email: 'always',
-    push: 'default_on',
+    push: 'always',
     quietHours: 'override',
     afterReadInApp: 'send',
     emailGraceMinutes: 0,

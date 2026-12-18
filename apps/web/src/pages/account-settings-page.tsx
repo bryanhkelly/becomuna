@@ -23,6 +23,7 @@ import { AccountAppearance } from '../components/account-appearance.js';
 import { NotificationPreferences } from '../components/notification-preferences.js';
 import { NotificationDigest } from '../components/notification-digest.js';
 import { NotificationQuietHours } from '../components/notification-quiet-hours.js';
+import { NotificationPushDevice } from '../components/notification-push-device.js';
 import { AccountChannelChoices } from '../components/account-channel-choices.js';
 import { AccountSessionsPanel } from '../components/account-sessions-panel.js';
 import { useDeviceAppearance } from '../lib/device-appearance-context.js';
@@ -211,6 +212,7 @@ export function AccountSettingsPage() {
     ) : current === sections.notifications ? (
       <Stack>
         <NotificationPreferences />
+        <NotificationPushDevice />
         <NotificationDigest />
         <NotificationQuietHours />
         <AccountChannelChoices />

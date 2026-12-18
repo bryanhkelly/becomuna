@@ -51,11 +51,11 @@ All of the following ran on local disposable PostgreSQL 16 at this revision:
 
 ## Remaining work
 
-- Apply `0135` to primary (owner authorization; release the API first).
+- Apply `0138` to primary (owner authorization; release the API first).
 - Schedule the dispatch worker in the deployed runtime, which digests depend on.
-- Campaign quiet hours and one-click unsubscribe followed in `0136` ([log](2026-12-18-notification-delivery-controls.md)); push and escalation are `0138`.
+- Campaign quiet hours and one-click unsubscribe followed in `0139` ([log](2026-12-18-notification-delivery-controls.md)); push and escalation are `0141`.
 
-The verification above ran when this work was numbered `0134`, on `c66cc14` (both canonical CI jobs passed there). It was then renumbered `0135` after main took `0134` for curriculum supplier payouts, rebuilt on main `c5263c6`, and checked again with `migrations:check`, `db:verify`, `db:scenarios` and the affected integration tests before landing.
+The verification above ran when this work was numbered `0134`, on `c66cc14` (both canonical CI jobs passed there). It was renumbered twice as main took `0134` (curriculum supplier payouts) and `0135`–`0137` (calendar), rebuilt on main `e8f1419` as `0138`, guarding `0137-calendar-event-series-edits`, with its classifier changes rebased onto the calendar versions, and checked again with `migrations:check`, `db:verify`, `db:scenarios` and the affected integration tests before landing.
 
 ## References
 

@@ -85,12 +85,19 @@ Digests are implemented in migration `0138-notification-digests`, December 18, 2
 - at each scheduled time the worker gathers the held updates into one summary email, skipping any already read in the app; quiet hours, consent, suppression, retries and provider receipts follow the notification email contract;
 - the setting is on the notification settings screen (`getMyNotificationDigest`, `setMyNotificationDigest`, `clearMyNotificationDigest`). Clearing it releases held email to the normal path.
 
-Delivery controls are implemented in migration `0136-notification-delivery-controls` ([log](../development/log/2026-12/2026-12-18-notification-delivery-controls.md)):
+Delivery controls are implemented in migration `0139-notification-delivery-controls` ([log](../development/log/2026-12/2026-12-18-notification-delivery-controls.md)):
 
 - campaign email to a known person waits for the end of their quiet hours;
 - optional notification email (`action_required` and `activity`), summaries and campaign email carry RFC 8058 one-click `List-Unsubscribe`. The link turns off only the choice that sent the message. Security, emergency and transactional email carry none;
 - security, emergency and transactional email can be sent from a separate transactional sender on its own sending subdomain, so optional mail cannot damage the reputation of mandatory mail.
 
-Security notices are produced for a sign-in on a new device and for sign-out by an administrator. Emergency notices are produced by organization alerts, and class announcements are activity, in migration `0137-class-announcements-and-alerts` ([log](../development/log/2026-12/2026-12-18-class-announcements-and-alerts.md)).
+Security notices are produced for a sign-in on a new device and for sign-out by an administrator. Emergency notices are produced by organization alerts, and class announcements are activity, in migration `0140-class-announcements-and-alerts` ([log](../development/log/2026-12/2026-12-18-class-announcements-and-alerts.md)).
 
-Not yet built: push delivery and escalation from push to email for unread action-required items (`0138-notification-web-push`).
+Web push is implemented in migration `0141-notification-web-push` ([log](../development/log/2026-12/2026-12-18-notification-web-push.md)):
+
+- a person turns push on per browser in account settings; the browser subscribes with the server's VAPID key (RFC 8292) and messages are encrypted for it (RFC 8291, `aes128gcm`); no third-party push service is used;
+- security and emergency are always pushed; needs-attention and activity are pushed unless the person turns push off for the row (`communication_preferences` with channel `push`); transactional messages are never pushed;
+- quiet hours hold every push except security and emergency; a push for something already read in the app is not sent, and activity pushes are limited to three in ten minutes per person;
+- a push carries a title, a generic line and a link into the app, never the details;
+- escalation: needs-attention email waits fifteen minutes behind a queued or sent push, so reading the push first skips the email;
+- a browser that the push service reports gone (404 or 410) is removed.

@@ -7,17 +7,19 @@ void test('rows follow the message classes with their email defaults', () => {
   assert.deepEqual(
     items.map((item) => [item.label, item.enabled]),
     [
-      ['Security and account', ['in_app', 'email']],
-      ['Emergencies', ['in_app', 'email']],
-      ['Needs your attention', ['in_app', 'email']],
-      ['Learning updates', ['in_app']],
-      ['Messages', ['in_app']],
+      ['Security and account', ['in_app', 'email', 'push']],
+      ['Emergencies', ['in_app', 'email', 'push']],
+      ['Needs your attention', ['in_app', 'email', 'push']],
+      ['Learning updates', ['in_app', 'push']],
+      ['Messages', ['in_app', 'push']],
       ['Receipts, confirmations and records', ['in_app', 'email']],
       ['News and offers', []],
     ],
   );
   const records = items.find((item) => item.id === 'transactional');
   assert.ok(records?.channels.every((channel) => channel.mandatory));
+  // Receipts and records are never pushed.
+  assert.ok(records?.channels.every((channel) => channel.id !== 'push'));
   assert.equal(purposeOf.has('transactional'), false);
   // Sign-in alerts are always emailed; there is no choice to turn off.
   const security = items.find((item) => item.id === 'security');
@@ -40,6 +42,16 @@ void test('a saved choice overrides the class default', () => {
     ]),
   );
   const enabled = (id: string) => items.find((item) => item.id === id)?.enabled;
-  assert.deepEqual(enabled('action_required'), ['in_app']);
-  assert.deepEqual(enabled('activity:Learning'), ['in_app', 'email']);
+  assert.deepEqual(enabled('action_required'), ['in_app', 'push']);
+  assert.deepEqual(enabled('activity:Learning'), ['in_app', 'email', 'push']);
+});
+
+void test('a saved push choice turns push off for its row only', () => {
+  const { items } = notificationPreferenceRows(
+    new Map(),
+    new Map([['communications', { id: 'c', on: false }]]),
+  );
+  const enabled = (id: string) => items.find((item) => item.id === id)?.enabled;
+  assert.deepEqual(enabled('activity:Communications'), ['in_app']);
+  assert.deepEqual(enabled('activity:Learning'), ['in_app', 'push']);
 });

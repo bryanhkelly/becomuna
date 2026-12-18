@@ -1,10 +1,10 @@
-# Notification delivery controls and missing work (0136)
+# Notification delivery controls and missing work (0139)
 
-WS-COMMUNICATIONS acted on the product owner's December 18 direction to "do all of the recommendations" from the digests review. This slice covers the missing-work command, campaign quiet hours, one-click unsubscribe, a separate transactional sender and a staff view of a person's notification email. The work is migration `0136-notification-delivery-controls`; its wrapper guards the `0135-notification-digests` ledger row. It is **not applied to primary**. It replaces `claim_campaign_delivery`, so release the API before applying it. Base revision: main `c5263c6` plus the `0135`–`0138` allocations.
+WS-COMMUNICATIONS acted on the product owner's December 18 direction to "do all of the recommendations" from the digests review. This slice covers the missing-work command, campaign quiet hours, one-click unsubscribe, a separate transactional sender and a staff view of a person's notification email. The work is migration `0139-notification-delivery-controls`; its wrapper guards the `0138-notification-digests` ledger row. It is **not applied to primary**. It replaces `claim_campaign_delivery`, so release the API before applying it. Base revision: main `c5263c6` plus the `0135`–`0138` allocations.
 
 ## Meaningful changes
 
-**Database** (`0136-notification-delivery-controls`, no tables).
+**Database** (`0139-notification-delivery-controls`, no tables).
 
 - `staff_outstanding_work(class, limit, after)`: past-due assigned work with nothing submitted, and whether it is already recorded missing. Only the class's teachers, instructors and graders may read it.
 - `record_missing_work(session, digest, evaluation, revision, expected_head, reason)`:
@@ -48,7 +48,7 @@ Both canonical CI jobs run on the landing revision.
 
 ## Remaining work
 
-- Apply `0136` to primary (owner authorization; release the API first).
+- Apply `0139` to primary (owner authorization; release the API first).
 - Set `BECOMUNA_API_ORIGIN` and `COMMUNICATIONS_TRANSACTIONAL_SENDER` in the deployed runtime, and publish SPF, DKIM and DMARC records for a separate sending subdomain per sender. These need the Resend account and the DNS owner.
 - Schedule the dispatch worker in the deployed runtime.
 

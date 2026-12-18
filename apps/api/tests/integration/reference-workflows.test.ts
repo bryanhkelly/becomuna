@@ -24,6 +24,7 @@ const ISSUER = 'https://identity.test.becomuna.local';
 const AUDIENCE = 'becomuna-api';
 const PASSWORD = 'foundation-test';
 const LIVEKIT_SECRET = 'synthetic-livekit-secret-0123456789abcdef';
+const WEB_PUSH_PUBLIC_KEY = 'B' + 'Q'.repeat(86);
 const LIVEKIT_CONNECTION = 'f3200000-0000-4000-8000-000000000299';
 const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
 const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
@@ -276,6 +277,7 @@ void test(
       {
         database,
         resourceAccessKeys,
+        webPushPublicKey: WEB_PUSH_PUBLIC_KEY,
         nativeLiveKitBinding: {
           ownerOrganizationId: IDS.fields,
           providerConnectionId: LIVEKIT_CONNECTION,
@@ -2044,6 +2046,97 @@ void test(
           params: { path: { alertId } },
         });
         assert.equal(denied.response.status, 404);
+      });
+
+      await test('REF-04d web push subscriptions', async () => {
+        const endpoint = 'https://push.example.test/send/ref-04d';
+        const keys = { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) };
+        await signIn('learner-a');
+        const listed = await client.GET('/api/v1/me/push-subscriptions');
+        assert.equal(listed.response.status, 200);
+        assert.equal(listed.data?.publicKey, WEB_PUSH_PUBLIC_KEY);
+        assert.deepEqual(listed.data?.items, []);
+        let subscriptionId: string | undefined;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const saved = await client.PUT('/api/v1/me/push-subscriptions', {
+            body: {
+              endpoint,
+              keys,
+              userAgent: 'Synthetic browser',
+              idempotencyKey: 'push-key-01',
+            },
+          });
+          assert.equal(saved.response.status, 200, JSON.stringify(saved.error));
+          subscriptionId ??= saved.data?.subscriptionId;
+          assert.equal(saved.data?.subscriptionId, subscriptionId);
+        }
+        const mine = await client.GET('/api/v1/me/push-subscriptions');
+        assert.deepEqual(
+          mine.data?.items.map((item) => item.endpoint),
+          [endpoint],
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_push_subscriptions
+              WHERE person_id='${IDS.ada}' AND revoked_at IS NULL`,
+          ).trim(),
+          '1',
+        );
+        // Another person cannot see the subscription or remove it.
+        await signIn('outsider');
+        const theirs = await client.GET('/api/v1/me/push-subscriptions');
+        assert.deepEqual(theirs.data?.items, []);
+        const notRemoved = await client.POST(
+          '/api/v1/me/push-subscriptions/removal',
+          { body: { endpoint } },
+        );
+        assert.equal(notRemoved.response.status, 200);
+        assert.equal(notRemoved.data?.removed, false);
+        // An urgent alert is queued as a push for the subscribed learner.
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const sent = await client.POST(
+          '/api/v1/organizations/{organizationId}/alerts',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            body: {
+              title: 'Late start',
+              body: 'School opens two hours late.',
+              idempotencyKey: 'alert-key-02',
+            },
+          },
+        );
+        assert.equal(sent.response.status, 200, JSON.stringify(sent.error));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_deliveries d
+              JOIN notifications n ON n.id=d.notification_id
+              WHERE n.person_id='${IDS.ada}' AND d.channel='push'
+                AND n.payload->>'alertId'='${sent.data?.alertId ?? ''}'`,
+          ).trim(),
+          '1',
+        );
+        await signIn('learner-a');
+        const removed = await client.POST(
+          '/api/v1/me/push-subscriptions/removal',
+          { body: { endpoint } },
+        );
+        assert.equal(removed.data?.removed, true);
+        const again = await client.POST(
+          '/api/v1/me/push-subscriptions/removal',
+          { body: { endpoint } },
+        );
+        assert.equal(again.data?.removed, false);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_push_subscriptions
+              WHERE person_id='${IDS.ada}' AND revoked_at IS NULL`,
+          ).trim(),
+          '0',
+        );
       });
 
       await test('REF-05 guardian conference booking for a named learner', async () => {

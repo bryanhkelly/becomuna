@@ -69034,7 +69034,8 @@ SET search_path=pg_catalog,public,pg_temp AS $$
 $$;
 
 -- Everyone with a current role in the organization, or in the site and the
--- scopes under it, and the guardians of those people.
+-- scopes under it, the learners enrolled in its classes there, and the
+-- guardians of those people.
 CREATE FUNCTION becomuna_auth.organization_alert_audience(p_organization uuid,p_site uuid)
 RETURNS TABLE(person_id uuid) LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $$
@@ -69047,6 +69048,17 @@ SET search_path=pg_catalog,public,pg_temp AS $$
         SELECT 1 FROM public.entity_refs site_ref
         WHERE site_ref.site_id=p_site AND site_ref.kind='site'
           AND becomuna_auth.scope_covers(site_ref.id,ra.scope_id)))
+    UNION
+    -- Learners enrolled in the organization's classes (under the site).
+    SELECT DISTINCT ce.person_id FROM public.class_enrollments ce
+    JOIN public.entity_refs class_ref ON class_ref.class_id=ce.class_id AND class_ref.kind='class'
+    WHERE ce.state='active' AND ce.starts_at<=now()
+      AND (ce.ends_at IS NULL OR ce.ends_at>now())
+      AND becomuna_auth.organization_of_ref(class_ref.id)=p_organization
+      AND (p_site IS NULL OR EXISTS (
+        SELECT 1 FROM public.entity_refs site_ref
+        WHERE site_ref.site_id=p_site AND site_ref.kind='site'
+          AND becomuna_auth.scope_covers(site_ref.id,class_ref.id)))
   )
   SELECT m.person_id FROM members m
   UNION

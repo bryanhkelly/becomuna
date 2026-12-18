@@ -61,7 +61,7 @@ points at the API's public one-click endpoint instead and adds
 `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), so mail
 clients unsubscribe without opening the page. Migration
 `0110-notification-actions` must be applied to the target first, and
-`0136-notification-delivery-controls` before relying on one-click.
+`0139-notification-delivery-controls` before relying on one-click.
 
 Notification email is a second pass in the same command, with the same role,
 provider and batch size. It runs only when both
@@ -83,6 +83,17 @@ Optional notification settings, read by the same pass:
 - `BECOMUNA_API_ORIGIN` adds one-click `List-Unsubscribe` and
   `List-Unsubscribe-Post` headers to optional notification email (activity,
   needs-attention) and to summaries. Mandatory email never carries them.
+
+Web push is a third pass in the same command
+(`0141-notification-web-push`). It runs only when all three of
+`BECOMUNA_VAPID_PUBLIC_KEY`, `BECOMUNA_VAPID_PRIVATE_KEY` (a P-256 key pair,
+URL-safe base64: the 65-byte uncompressed public point and the 32-byte private
+scalar) and `BECOMUNA_VAPID_SUBJECT` (`mailto:` or `https:` contact for push
+services) are set; setting only some is a configuration error. The API reads
+the same public key to give browsers in `GET /api/v1/me/push-subscriptions`;
+without it the routes report push as off and saving a browser returns 503.
+Generate the pair once per environment and keep the private key in the
+secret store: replacing it invalidates every saved browser subscription.
 
 ## Private storage provider
 

@@ -17,8 +17,10 @@ import { MutationNotice } from './mutation-notice.js';
  * In-app notifications are always on. Email for security, emergency and
  * transactional classes is always sent; email for things that need attention
  * is on unless the `alerts` choice is turned off; activity email is per
- * category and off until turned on. Each optional choice is a
- * `communication_preferences` row for the email channel and its purpose.
+ * category and off until turned on. Push follows the same classes on browsers
+ * where the person turned it on. Each optional choice is a
+ * `communication_preferences` row for the email or push channel and its
+ * purpose.
  */
 export function NotificationPreferences() {
   const { client, scopeKey } = useScopedSdk();
@@ -37,47 +39,61 @@ export function NotificationPreferences() {
   );
   const mutation = useSdkMutation<unknown>();
 
-  const emailChoices = useMemo(() => {
-    const byPurpose = new Map<string, { id: string; on: boolean }>();
+  const choices = useMemo(() => {
+    const byChannel = {
+      email: new Map<string, { id: string; on: boolean }>(),
+      push: new Map<string, { id: string; on: boolean }>(),
+    };
     for (const choice of saved.data?.items ?? [])
-      if (choice.channel === 'email')
-        byPurpose.set(choice.purpose, {
+      if (choice.channel === 'email' || choice.channel === 'push')
+        byChannel[choice.channel].set(choice.purpose, {
           id: choice.id,
           on: choice.state === 'opted_in',
         });
-    return byPurpose;
+    return byChannel;
   }, [saved.data]);
 
   const rows = useMemo(
-    () => notificationPreferenceRows(emailChoices),
-    [emailChoices],
+    () => notificationPreferenceRows(choices.email, choices.push),
+    [choices],
   );
 
+  // One control changes at a time; save the channel whose state changed.
   function change(categoryId: string, channelIds: readonly string[]) {
     const purpose = rows.purposeOf.get(categoryId);
-    if (!purpose) return;
-    const state = channelIds.includes('email') ? 'opted_in' : 'opted_out';
-    const existing = emailChoices.get(purpose);
+    const row = rows.items.find((item) => item.id === categoryId);
+    if (!purpose || !row) return;
+    const channel = (['email', 'push'] as const).find(
+      (id) =>
+        row.channels.some((option) => option.id === id && !option.mandatory) &&
+        channelIds.includes(id) !== row.enabled.includes(id),
+    );
+    if (!channel) return;
+    const state = channelIds.includes(channel) ? 'opted_in' : 'opted_out';
+    const existing = choices[channel].get(purpose);
     void mutation.execute(
       async (idempotencyKey) =>
         unwrap(
           await client.PUT('/api/v1/me/channel-choices', {
             body: {
               id: existing?.id ?? idempotencyKey,
-              channel: 'email',
+              channel,
               purpose,
               state,
             },
           }),
         ),
-      { intent: `${purpose}:${state}`, refresh: [saved.refetch] },
+      {
+        intent: `${channel}:${purpose}:${state}`,
+        refresh: [saved.refetch],
+      },
     );
   }
 
   return (
     <Panel
       title="Notification preferences"
-      description="In-app notifications are always on. Receipts, records and account email are always sent; email for things that need your attention is on unless you turn it off; email for updates and messages is off until you turn it on."
+      description="In-app notifications are always on. Receipts, records and account email are always sent; email for things that need your attention is on unless you turn it off; email for updates and messages is off until you turn it on. Push reaches browsers where you turned it on below."
     >
       <NotificationPreferenceFields
         items={rows.items}
