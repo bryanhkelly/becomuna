@@ -12,6 +12,7 @@ Date: 2026-12-18. Product-owner directed: the 26 page files without a Brentwood 
 - **Field errors.** `useAdministrationForm` places server field messages beside their fields through Brentwood `serverErrors`; messages for other fields stay in the failure notice. Award records pass `verifiedMinutes` as the server's string.
 - **Draft helpers.** `usePageForm` (`lib/page-form.ts`), `usePageDraft` (`lib/page-draft.ts`) and `useAdministrationForm` (`lib/administration-form.ts`) carry the draft lifecycle that `OperationForm` provided.
 - **Kept components.** Some components no longer have callers but are kept by direction: `classroom-evidence-report`, `recent-destinations-panel`, `calendar-feed-panel`, `purchase-receipt`, `seller-payouts-panel`, `credential-definition-controls`, `credential-issuance-panel`, `purchase-panel` and `admission-application-panel`.
+- **Check placement.** The page composition check moved from `brentwood:check` to `npm run brentwood:pages`. `brentwood:check` runs before `npm ci` in CI, and the composition check parses pages with TypeScript, so CI now runs it after install.
 
 ## Verification
 
