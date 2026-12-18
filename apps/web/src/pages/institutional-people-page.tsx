@@ -280,7 +280,10 @@ export function InstitutionalPeoplePage() {
         id: 'name',
         title: 'Person',
         render: (item) => (
-          <Link to={personRecordHref(organizationId, item.personId)}>
+          <Link
+            to={personRecordHref(organizationId, item.personId)}
+            state={{ peopleSearch: params.toString() }}
+          >
             {`${item.givenName} ${item.familyName}`}
           </Link>
         ),
@@ -347,7 +350,10 @@ export function InstitutionalPeoplePage() {
         id: 'name',
         title: 'Recipient',
         render: (item) => (
-          <Link to={personRecordHref(organizationId, item.personId)}>
+          <Link
+            to={personRecordHref(organizationId, item.personId)}
+            state={{ peopleSearch: params.toString() }}
+          >
             {`${item.givenName} ${item.familyName}`}
           </Link>
         ),
@@ -513,7 +519,10 @@ export function InstitutionalPeoplePage() {
                 title: 'Recipient',
                 render: (row) => (
                   <>
-                    <Link to={personRecordHref(organizationId, row.personId)}>
+                    <Link
+                      to={personRecordHref(organizationId, row.personId)}
+                      state={{ peopleSearch: params.toString() }}
+                    >
                       {row.givenName} {row.familyName}
                     </Link>{' '}
                     · {row.email}

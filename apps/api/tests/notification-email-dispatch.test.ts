@@ -8,6 +8,7 @@ import {
   notificationEmailSettings,
   notificationEmailText,
   oneClickUnsubscribeHeaders,
+  preferencesUnsubscribeHeader,
   webOriginSetting,
 } from '../src/modules/communications/notification-dispatch-repository.js';
 import {
@@ -255,4 +256,10 @@ void test('a separate sender and one-click origin are optional settings', () => 
       COMMUNICATIONS_TRANSACTIONAL_SENDER: 'not an address',
     }),
   );
+});
+
+void test('optional email without the API origin names the preferences page', () => {
+  assert.deepEqual(preferencesUnsubscribeHeader('https://app.example.test'), {
+    'List-Unsubscribe': '<https://app.example.test/me/settings/notifications>',
+  });
 });

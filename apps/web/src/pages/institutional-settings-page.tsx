@@ -203,6 +203,16 @@ export function InstitutionalSettingsPage() {
         <OrganizationSessionPolicyPanel organizationId={organizationId} />
         <OrganizationNativeMediaPanel organizationId={organizationId} />
         {sitesPanel}
+        <Panel
+          title="Go Links"
+          description="Short links that open a site or a class registration."
+        >
+          <Button asChild variant="secondary">
+            <Link to={`/organizations/${organizationId}/go-links`}>
+              Manage Go Links
+            </Link>
+          </Button>
+        </Panel>
       </OrganizationSettings>
     );
   }

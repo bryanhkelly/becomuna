@@ -227,6 +227,11 @@ export const InstitutionalSettingsPage = lazy(() =>
     default: module.InstitutionalSettingsPage,
   })),
 );
+export const GoLinksPage = lazy(() =>
+  import('./pages/go-links-page.js').then((module) => ({
+    default: module.GoLinksPage,
+  })),
+);
 export const SiteSettingsPage = lazy(() =>
   import('./pages/site-settings-page.js').then((module) => ({
     default: module.SiteSettingsPage,
