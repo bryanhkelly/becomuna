@@ -3909,6 +3909,129 @@ void test(
                 AND object_id IN ('${firstEventId}','${secondEventId}')`),
             '3',
           );
+
+          // Repeating appointments are dated occurrences of one series.
+          await signIn('permanent-learner', harbor);
+          const seriesId = '1000000c-0000-4000-8000-000000001110';
+          const seriesStart = new Date(
+            Math.ceil((Date.now() + 4 * 86400000) / 60000) * 60000,
+          );
+          const seriesBody = {
+            operationId: body.operationId,
+            title: 'Ada weekly study',
+            startsAt: seriesStart.toISOString(),
+            endsAt: new Date(seriesStart.getTime() + 1800000).toISOString(),
+            timezone: 'America/Los_Angeles',
+            inviteePersonIds: [secondLearnerId],
+            frequency: 'weekly' as const,
+            interval: 1,
+            count: 3,
+          };
+          const seriesPath = { params: { path: { seriesId } } };
+          const createdSeries = await client.PUT(
+            '/api/v1/me/calendar/series/{seriesId}',
+            { ...seriesPath, body: seriesBody },
+          );
+          assert.equal(
+            createdSeries.response.status,
+            200,
+            JSON.stringify(createdSeries.error),
+          );
+          const occurrences = createdSeries.data?.occurrences ?? [];
+          assert.deepEqual(
+            occurrences.map((item) => item.sequence),
+            [1, 2, 3],
+          );
+          assert.equal(occurrences[0]?.startsAt, seriesBody.startsAt);
+          const seriesReplay = await client.PUT(
+            '/api/v1/me/calendar/series/{seriesId}',
+            { ...seriesPath, body: seriesBody },
+          );
+          assert.deepEqual(seriesReplay.data, createdSeries.data);
+          const seriesConflict = await client.PUT(
+            '/api/v1/me/calendar/series/{seriesId}',
+            { ...seriesPath, body: { ...seriesBody, count: 4 } },
+          );
+          assert.equal(seriesConflict.response.status, 409);
+          const secondOccurrence = occurrences[1]?.eventId ?? '';
+          const facts = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}/series',
+            { params: { path: { eventId: secondOccurrence } } },
+          );
+          assert.equal(facts.response.status, 200, JSON.stringify(facts.error));
+          assert.equal(facts.data?.sequence, 2);
+          assert.equal(facts.data?.scheduledFollowing, 2);
+          const noSeries = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}/series',
+            { params: { path: { eventId: firstEventId } } },
+          );
+          assert.equal(noSeries.response.status, 404);
+          await signIn('permanent-school-learner');
+          const inviteeCancel = await client.POST(
+            '/api/v1/me/calendar/events/{eventId}/series-cancellation',
+            { params: { path: { eventId: secondOccurrence } } },
+          );
+          assert.equal(inviteeCancel.response.status, 404);
+          await signIn('permanent-learner', harbor);
+          const cancelledFollowing = await client.POST(
+            '/api/v1/me/calendar/events/{eventId}/series-cancellation',
+            { params: { path: { eventId: secondOccurrence } } },
+          );
+          assert.equal(
+            cancelledFollowing.response.status,
+            200,
+            JSON.stringify(cancelledFollowing.error),
+          );
+          assert.equal(cancelledFollowing.data?.cancelled, 2);
+          assert.equal(
+            read(`SELECT string_agg(e.state,',' ORDER BY o.sequence)
+              FROM calendar_series_occurrences o
+              JOIN calendar_events e ON e.id=o.event_id
+              WHERE o.series_id='${seriesId}'`),
+            'scheduled,cancelled,cancelled',
+          );
+          // The workspace calendar is one server range read, bounded to the
+          // operations of the resolved workspace.
+          const rangeQuery = {
+            operationId: body.operationId,
+            startsAt: new Date(Date.now() - 86400000).toISOString(),
+            endsAt: new Date(Date.now() + 92 * 86400000).toISOString(),
+          };
+          const workspaceRange = await client.GET(
+            '/api/v1/workspaces/calendar',
+            {
+              params: { query: rangeQuery },
+            },
+          );
+          assert.equal(
+            workspaceRange.response.status,
+            200,
+            JSON.stringify(workspaceRange.error),
+          );
+          const foreignRange = await client.GET('/api/v1/workspaces/calendar', {
+            params: {
+              query: {
+                ...rangeQuery,
+                operationId: '1000000c-0000-4000-8000-0000000011ff',
+              },
+            },
+          });
+          assert.ok(
+            [403, 404].includes(foreignRange.response.status),
+            String(foreignRange.response.status),
+          );
+          const overlongRange = await client.GET(
+            '/api/v1/workspaces/calendar',
+            {
+              params: {
+                query: {
+                  ...rangeQuery,
+                  endsAt: new Date(Date.now() + 200 * 86400000).toISOString(),
+                },
+              },
+            },
+          );
+          assert.equal(overlongRange.response.status, 400);
         });
 
         // File operations require an explicitly scoped operation workspace.

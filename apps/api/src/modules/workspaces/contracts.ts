@@ -194,3 +194,59 @@ export const createdCalendarFeedProjection = recordSchemaOf({
       'Secret feed path, relative to the API origin. Shown once; anyone with it can read the calendar until the feed is replaced or turned off.',
   },
 });
+
+const instantSchema = { type: 'string', format: 'date-time' } as const;
+const seriesFrequency = {
+  type: 'string',
+  enum: ['daily', 'weekly', 'monthly'],
+} as const;
+
+export const createdCalendarSeriesProjection = recordSchemaOf({
+  seriesId: uuidSchema,
+  occurrences: {
+    type: 'array',
+    items: recordSchemaOf({
+      sequence: { type: 'integer' },
+      eventId: uuidSchema,
+      startsAt: instantSchema,
+      endsAt: instantSchema,
+    }),
+  },
+});
+
+export const calendarEventSeriesProjection = recordSchemaOf({
+  seriesId: uuidSchema,
+  frequency: seriesFrequency,
+  interval: { type: 'integer' },
+  count: { type: 'integer' },
+  sequence: { type: 'integer' },
+  scheduledFollowing: { type: 'integer' },
+});
+
+export const calendarSeriesCancellationProjection = recordSchemaOf({
+  cancelled: { type: 'integer' },
+});
+
+export const workspaceCalendarProjection = collectionSchemaOf(
+  recordSchemaOf({
+    id: uuidSchema,
+    recordId: uuidSchema,
+    eventId: uuidSchema,
+    source: {
+      type: 'string',
+      enum: [
+        'learning',
+        'teaching',
+        'facilitation',
+        'conference',
+        'supervision',
+      ],
+    },
+    classId: nullableUuid,
+    deliveryMode: nullableText,
+    title: text,
+    state: text,
+    startsAt: instantSchema,
+    endsAt: instantSchema,
+  }),
+);

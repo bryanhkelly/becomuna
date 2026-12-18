@@ -2297,8 +2297,9 @@ void test(
       const departedRow = departedRoster.data?.items.find(
         (row) => row.enrollmentId === IDS.enrollment,
       );
+      // The roster keeps the departed presence so the departure is visible.
       assert.equal(departedRow?.onSite, false);
-      assert.equal(departedRow?.presenceId, null);
+      assert.equal(departedRow?.presenceId, presenceId);
 
       // Adults may leave voluntarily: a minor still in the room keeps the
       // primary on duty, while an adult does not. The eighteenth birthday is

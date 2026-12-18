@@ -1278,6 +1278,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0128-session-security and recorded its artifact checksum",
       "skippedMessage": "skipped 0128-session-security; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0129-calendar-series-and-workspace-range",
+      "sql": "0129-calendar-series-and-workspace-range.sql",
+      "modelSha256": "9e8590383003b6b8fc966a6e18a33ccec6efe6f39d41b015af1f4615662b6d65",
+      "schemaSha256": "eb3bd45e4cbea9f58af137fb33a3818c44abc6c5af30805cf2901d42db2e47dc",
+      "artifact": "../forward/0129-calendar-series-and-workspace-range.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0129-calendar-series-and-workspace-range and recorded its artifact checksum",
+      "skippedMessage": "skipped 0129-calendar-series-and-workspace-range; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0130-classroom-roster-departures",
+      "sql": "0130-classroom-roster-departures.sql",
+      "modelSha256": "9e8590383003b6b8fc966a6e18a33ccec6efe6f39d41b015af1f4615662b6d65",
+      "schemaSha256": "f315b0e97f276e02b4d85c31872d6edf74d63158923a9e9967421f6f1bffe254",
+      "artifact": "../forward/0130-classroom-roster-departures.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0130-classroom-roster-departures and recorded its artifact checksum",
+      "skippedMessage": "skipped 0130-classroom-roster-departures; recorded checksum matches the forward artifact"
     }
   ]
 }

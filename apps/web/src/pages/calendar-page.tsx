@@ -38,7 +38,11 @@ import { isPersonalContext } from '../lib/personal-context.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { useUrlChoice } from '../lib/url-state.js';
 
-const calendarRanges = ['upcoming', 'all'] as const;
+import {
+  calendarRanges,
+  workspaceCalendarRange,
+  type CalendarRange,
+} from '../lib/calendar-series.js';
 const calendarSourceChoices: readonly (PersonalCalendarSource | 'all')[] = [
   'all',
   'learning',
@@ -50,7 +54,7 @@ const calendarSourceChoices: readonly (PersonalCalendarSource | 'all')[] = [
 
 export { calendarSources } from '../lib/calendar-sources.js';
 
-function usePersonalCalendar() {
+function usePersonalCalendar(range: CalendarRange) {
   const { context } = useApiContext();
   const { session, scopeKey } = useSession();
   const sources = calendarSources(
@@ -58,9 +62,9 @@ function usePersonalCalendar() {
     session?.workspace.roles ?? [],
   );
   const calendar = useSdkQuery(
-    `${scopeKey}:personal-calendar:${sources.join(',')}`,
+    `${scopeKey}:workspace-calendar:${range}:${sources.join(',')}`,
     async () => {
-      if (!context.organizationId || !sources.length) {
+      if (!context.organizationId || !context.operationId || !sources.length) {
         return { items: [], complete: true };
       }
       return loadPersonalCalendar(
@@ -70,24 +74,27 @@ function usePersonalCalendar() {
         },
         {
           organizationId: context.organizationId,
-          ...(context.operationId ? { operationId: context.operationId } : {}),
+          operationId: context.operationId,
         },
         sources,
+        workspaceCalendarRange(range),
       );
     },
   );
   return {
     calendar,
     sources,
-    available: Boolean(context.organizationId && sources.length),
+    available: Boolean(
+      context.organizationId && context.operationId && sources.length,
+    ),
   };
 }
 
 export function CalendarPage() {
-  const { calendar, sources, available } = usePersonalCalendar();
+  const [filter, setFilter] = useUrlChoice('range', calendarRanges, 'upcoming');
+  const { calendar, sources, available } = usePersonalCalendar(filter);
   const { session } = useSession();
   const navigate = useGuardedNavigate();
-  const [filter, setFilter] = useUrlChoice('range', calendarRanges, 'upcoming');
   const [source, setSource] = useUrlChoice<PersonalCalendarSource | 'all'>(
     'type',
     calendarSourceChoices,
@@ -129,7 +136,7 @@ export function CalendarPage() {
             value={filter}
             options={[
               { value: 'upcoming', label: 'Upcoming' },
-              { value: 'all', label: 'All events' },
+              { value: 'all', label: 'Past and upcoming' },
             ]}
             onValueChange={(value) => {
               if (value === 'upcoming' || value === 'all') setFilter(value);
@@ -193,7 +200,7 @@ export function CalendarPage() {
 
 export function CalendarEventPage() {
   const { source, eventId } = useParams();
-  const { calendar, available } = usePersonalCalendar();
+  const { calendar, available } = usePersonalCalendar('all');
   const event = findCalendarEvent(calendar.data?.items ?? [], source, eventId);
   const destination = event ? calendarEventDestination(event) : null;
   return (

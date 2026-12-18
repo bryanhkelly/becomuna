@@ -6,7 +6,7 @@
     "revision": "167234f56b74c55df4fc06cfe535ebbcbbd26fbc",
     "ci": "verify and browser-regression passed on this revision (merge of #248). PR #249 (0107 template install, ecosystem check and this checkpoint) is the next integration candidate.",
     "primaryLedger": "111 entries through 0111-product-activity-retention; ledger digest 3dd893e7d699265c96cb92111678e680 (version|model|schema MD5 in version order) equals the manifest through 0111. 0098-0106 were owner-authorized and read back on 2026-12-17; 0107 and 0108 were applied on 2026-12-17, and 0109-0111 on 2026-12-17 (log/2026-12/2026-12-17-primary-0109-0111.md), all on the owner's instruction (see PRIMARY-MIGRATION-SEQUENCE). becomuna_api_runtime was set NOINHERIT on primary on 2026-12-17 on the owner's instruction, matching every tested environment.",
-    "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity, product-owner allocated 2026-12-17) are registered and applied to primary on 2026-12-17. 0109 (calendar lookups) and 0110 (notification actions, WS-COMMUNICATIONS, owner directed 2026-12-17) are registered and applied to primary on 2026-12-17. 0111 (product activity retention and erasure, WS-SESSION-ACTIVITY-MANAGEMENT, owner directed 2026-12-17) is registered and applied to primary on 2026-12-17. 0112 (commerce payment disputes, WS-COMMERCE, owner directed 2026-12-17) is registered, not applied to primary. 0113-commerce-payment-reconciliation (WS-COMMERCE) is registered, not applied to primary. 0114-calendar-notifications (WS-CALENDAR) and 0115-commerce-purchase-notifications (WS-COMMERCE) are registered, not applied to primary. 0116-classroom-safe-pickup (WS-CLASSROOM-CONNECT) and 0117-public-website-time-zone (WS-COMMERCE) are registered, not applied to primary. 0118-commerce-deployment-seat-check (WS-COMMERCE) is registered, not applied to primary. 0119-class-age-policy (WS-CLASSROOM-CONNECT) is registered, not applied to primary. 0120-calendar-invitations-and-schedule-email (WS-CALENDAR, owner directed 2026-12-17) is registered, not applied to primary. 0121-commerce-seller-payouts (WS-COMMERCE) is registered, not applied to primary. 0122-notification-channel-policy (WS-COMMUNICATIONS, owner approved 2026-12-17) is registered, not applied to primary. 0123-learning-workspace-reads is owner-authorized (2026-12-17, WS-00 #119) and registered in this candidate; isolated application only, not applied to primary. 0124-organization-person-record (WS-PEOPLE-LIFECYCLE-360, owner directed 2026-12-17) is registered, not applied to primary. 0125-commerce-dispute-aware-payouts (WS-COMMERCE) is registered, not applied to primary. 0126-notification-quiet-hours (WS-COMMUNICATIONS, under the owner-approved notification channel standard) is registered, not applied to primary. 0127-calendar-sources-and-feeds (WS-CALENDAR, owner directed 2026-12-17) is registered, not applied to primary. Next manifest id 0128; LiveKit remains eligible pending coordinator allocation. Only the coordinator allocates.",
+    "migrationAllocation": "0107 (template install trust) and 0108 (template install renderer identity) through 0128-session-security are registered in the manifest and applied to primary: 0107 to 0118 on 2026-12-17 and 0119 to 0128 on 2026-12-18. A read-only ledger readback of becomuna_v1 on 2026-12-18 found every version from 0105 to 0128 with model and schema checksums matching the manifest. 0129-calendar-series-and-workspace-range is registered on main and verified on a disposable database; it is not applied to primary. Next manifest id 0130; LiveKit remains eligible pending coordinator allocation. Only the coordinator allocates.",
     "repositories": {
       "brentwood": "main c54e19c7 (verify green; performance job red on Whole library, Patterns, Domain and Analytics budgets, OPEN-GAPS 5). Open PR #67 brings the core entry under budget. Becomuna pins 7e7b82f0 (apps/web/vendor, sha256 6d042af1…), 7 commits behind main; promotion waits for green budgets and visual approval.",
       "websiteTemplates": "main 136004ab = renderer 1.16.0, manifest 6c2c37eb…, the release Becomuna serves and the database install trust names. Open PR #7 (0ebca23) is the single reference-1.17.0 release candidate (consolidates #4); exact-revision CI is blocked by GitHub Actions billing.",
@@ -20,7 +20,7 @@
     "authority": "Product owner (GitHub bryanhkelly)",
     "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
     "controls": [
-      "Migration numbering and every primary application. 0107-website-template-trusted-install and 0108-website-template-install-renderer-identity, 0109-calendar-lookups, 0110-notification-actions and 0111-product-activity-retention are allocated, registered and applied to primary; 0112-commerce-payment-disputes, 0113-commerce-payment-reconciliation, 0114-calendar-notifications, 0115-commerce-purchase-notifications, 0116-classroom-safe-pickup, 0117-public-website-time-zone, 0118-commerce-deployment-seat-check, 0119-class-age-policy, 0120-calendar-invitations-and-schedule-email and 0121-commerce-seller-payouts, 0122-notification-channel-policy, 0123-learning-workspace-reads, 0124-organization-person-record, 0125-commerce-dispute-aware-payouts and 0126-notification-quiet-hours are registered (not applied to primary); next is 0127",
+      "Migration numbering and every primary application. 0107 through 0128 (0107-website-template-trusted-install to 0128-session-security) are allocated, registered and applied to primary; a read-only ledger readback on 2026-12-18 matched every checksum to the manifest. 0129-calendar-series-and-workspace-range is registered and not applied to primary. Next is 0130. Further primary application still needs separate owner authorization.",
       "OpenAPI generation and the generated SDK",
       "Application shell, identity and authorization",
       "The pinned Brentwood package version",
@@ -113,7 +113,7 @@
       "spec": "work/LAUNCH-STUDIO.md",
       "owner": "WS-LAUNCH-STUDIO integration owner (Cursor dispatch 2026-12-15)",
       "intake": "intake/launch-studio/README.md",
-      "note": "M1 consolidated (#163/#164 merged). Template installation is repaired on main by the coordination reset: one install path for the pinned becomuna-website-pack/v2 release (11 packs), platform permission install_website_templates, and successor migration 0107 (registered, not applied to primary). Integration tests from #174 are recovered and extended to install, preview, publish and serve all 11 packs. Authoring from a brief still targets v1 candidate contracts only; v2 sites are authored through the generic revision route. Live provider, production publication and independent acceptance remain separately gated.",
+      "note": "M1 consolidated (#163/#164 merged). Template installation is repaired on main by the coordination reset: one install path for the pinned becomuna-website-pack/v2 release (11 packs), platform permission install_website_templates, and successor migration 0107 (registered and applied to primary 2026-12-17). Integration tests from #174 are recovered and extended to install, preview, publish and serve all 11 packs. Authoring from a brief still targets v1 candidate contracts only; v2 sites are authored through the generic revision route. Live provider, production publication and independent acceptance remain separately gated.",
       "evidence": "log/2026-12/2026-12-15-launch-studio-revision5-dispatch.md"
     },
     {
@@ -134,7 +134,7 @@
       "pullRequests": [],
       "spec": "work/TEMPLATE-INSTALL.md",
       "intake": "intake/template-install/README.md",
-      "note": "Install route, service and integration tests are on main (recovered from #174): one path for the pinned becomuna-website-pack/v2 release, platform permission install_website_templates and successor migration 0107 (not applied to primary). Activation still requires the approved portfolio and 0107 on primary."
+      "note": "Install route, service and integration tests are on main (recovered from #174): one path for the pinned becomuna-website-pack/v2 release, platform permission install_website_templates and successor migration 0107 (applied to primary 2026-12-17). Activation still requires the approved portfolio and 0107 on primary."
     },
     {
       "id": "WS-KNOWLEDGE-TO-PRODUCT",
@@ -287,7 +287,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/CALENDAR.md",
-      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Calendar lookups (room choice, invitee search) are 0109, on main and primary. Calendar notifications are 0114, on main and not on primary. Calendar invitations with the adult guardian rule and schedule email (0120) and My Calendar sources with subscription feeds (0127) are on main and not on primary. Repeating events and the server-side workspace range read are in progress. Week view, public-visibility and notification scenarios are on main. Remaining: Brentwood reference calendar families (Brentwood-owned) and end-to-end acceptance.",
+      "note": "Organization events, room exclusion, personal appointments and public events are 0100, 0101, 0102 and 0105, all on main and primary. Calendar lookups (room choice, invitee search) are 0109, on main and primary. Calendar notifications (0114), calendar invitations with the adult guardian rule and schedule email (0120) and My Calendar sources with subscription feeds (0127) are on main and primary. Repeating events and the server-side workspace range read are in progress. Week view, public-visibility and notification scenarios are on main. Remaining: Brentwood reference calendar families (Brentwood-owned) and end-to-end acceptance.",
       "owner": "WS-CALENDAR implementing owner (Claude Code cloud session, product owner assignment 2026-12-17)",
       "evidence": "log/2026-12/2026-12-17-calendar-notifications.md"
     },
@@ -299,7 +299,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/COMMUNICATIONS.md",
-      "note": "#245 merged; notification feed, producers and email worker are 0106 on main and primary. 0110-notification-actions (read/unread/dismiss/mark-all-read, missing-work grade notifications, public campaign unsubscribe) is on main and applied to primary. 0122-notification-channel-policy (message classes from the owner-approved notification channel standard decide email: transactional always, action-required on unless turned off, activity per category with a ten-minute wait and skipped once read; preferences by class) is on main, not applied to primary. 0126-notification-quiet-hours (a daily window in the person's time zone during which notification email other than security and emergency waits; settings panel) is on main, not applied to primary. Remaining: a gradebook command that records missing work, messaging acceptance, one-click unsubscribe, push, digests, deployed scheduling and a sender-verified send.",
+      "note": "#245 merged; notification feed, producers and email worker are 0106 on main and primary. 0110-notification-actions (read/unread/dismiss/mark-all-read, missing-work grade notifications, public campaign unsubscribe) is on main and applied to primary. 0122-notification-channel-policy (message classes from the owner-approved notification channel standard decide email: transactional always, action-required on unless turned off, activity per category with a ten-minute wait and skipped once read; preferences by class) is on main and applied to primary (2026-12-18). 0126-notification-quiet-hours (a daily window in the person's time zone during which notification email other than security and emergency waits; settings panel) is on main and applied to primary (2026-12-18). Remaining: a gradebook command that records missing work, messaging acceptance, one-click unsubscribe, push, digests, deployed scheduling and a sender-verified send.",
       "evidence": "log/2026-12/2026-12-17-notification-channel-policy.md"
     },
     {
@@ -310,7 +310,7 @@
       "pullRequests": [],
       "spec": "work/PEOPLE-LIFECYCLE-360.md",
       "owner": "WS-PEOPLE-LIFECYCLE-360 integration agent (Claude Code cloud session, owner dispatch 2026-12-17)",
-      "note": "Person record route, one-row-per-person directory, existing-person invitation guard and correctable program profiles. 0124-organization-person-record is registered, not applied to primary. Remaining gaps are listed in the evidence log.",
+      "note": "Person record route, one-row-per-person directory, existing-person invitation guard and correctable program profiles. 0124-organization-person-record is registered and applied to primary (2026-12-18). Remaining gaps are listed in the evidence log.",
       "evidence": "log/2026-12/2026-12-17-people-lifecycle-360.md"
     },
     {
@@ -321,7 +321,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/SESSION-SECURITY.md",
-      "note": "0128-session-security is on main, not applied to primary. The owner placed it at 0126; main allocated 0126 and 0127 to other work while it waited for 0125, so it landed at the next contiguous id. Remaining: integration coverage of administrator sign-out and the organization policy through a resolved workspace, a browser regression for the step-up dialog, then owner-authorized primary application, the daily retention schedule and the API release.",
+      "note": "0128-session-security is on main and applied to primary (2026-12-18, ledger checksums match). The owner placed it at 0126; main allocated 0126 and 0127 to other work while it waited for 0125, so it landed at the next contiguous id. Remaining: integration coverage of administrator sign-out and the organization policy through a resolved workspace, a browser regression for the step-up dialog, then the daily retention schedule and the API release, which need owner action.",
       "evidence": "log/2026-12/2026-12-18-session-security-follow-ups.md"
     }
   ],

@@ -297,10 +297,16 @@ export interface PersonalCalendarEvent {
   deliveryMode?: string;
 }
 
+/**
+ * The actor's schedule in one operation for a date range, from the server
+ * range read. A class session appears once: learning before teaching before
+ * facilitation.
+ */
 export async function loadPersonalCalendar(
   options: BecomunaClientOptions,
-  workspace: Readonly<{ organizationId: string; operationId?: string }>,
+  workspace: Readonly<{ organizationId: string; operationId: string }>,
   sources: readonly PersonalCalendarSource[],
+  range: Readonly<{ startsAt: string; endsAt: string }>,
 ) {
   const { client, read, requireCurrentCredential } =
     createCredentialReadSession(
@@ -310,137 +316,47 @@ export async function loadPersonalCalendar(
     );
   const header = {
     'x-becomuna-organization': workspace.organizationId,
-    ...(workspace.operationId
-      ? { 'x-becomuna-operation': workspace.operationId }
-      : {}),
+    'x-becomuna-operation': workspace.operationId,
   };
-  const events = new Map<string, PersonalCalendarEvent>();
-  const classIds = new Set<string>();
-  let complete = true;
-  function add(
-    source: PersonalCalendarSource,
-    row: {
-      id: string;
-      title: string | null;
-      state: string;
-      startsAt: string | null;
-      endsAt: string | null;
-      deliveryMode?: string | null;
-    },
-    classId?: string,
-  ) {
-    if (!row.title && !row.startsAt && !row.endsAt) return;
-    if (
-      !row.title ||
-      !row.startsAt ||
-      !row.endsAt ||
-      !Number.isFinite(Date.parse(row.startsAt)) ||
-      !Number.isFinite(Date.parse(row.endsAt)) ||
-      Date.parse(row.endsAt) <= Date.parse(row.startsAt)
-    ) {
-      complete = false;
-      return;
-    }
-    const key =
-      source === 'conference' || source === 'supervision'
-        ? source + ':' + row.id
-        : 'class:' + row.id;
-    if (events.has(key)) return;
-    events.set(key, {
-      id: row.id,
+  const wanted = new Set(sources);
+  const collection = await iterateCollection(async (cursor) => {
+    const result = await read(() =>
+      client.GET('/api/v1/workspaces/calendar', {
+        params: {
+          header,
+          query: {
+            operationId: workspace.operationId,
+            startsAt: range.startsAt,
+            endsAt: range.endsAt,
+            limit: 99,
+            ...(cursor ? { cursor } : {}),
+          },
+        },
+      }),
+    );
+    if (!result.data) throw new Error('Calendar unavailable');
+    return result.data;
+  });
+  requireCurrentCredential();
+  const items: PersonalCalendarEvent[] = collection.items
+    .filter((row) => wanted.has(row.source))
+    .map((row) => ({
+      id: row.recordId,
       title: row.title,
       state: row.state,
       startsAt: row.startsAt,
       endsAt: row.endsAt,
-      source,
-      ...(classId ? { classId } : {}),
+      source: row.source,
+      ...(row.classId ? { classId: row.classId } : {}),
       ...(row.deliveryMode ? { deliveryMode: row.deliveryMode } : {}),
-    });
-  }
-  for (const source of new Set(sources)) {
-    const collection = await iterateCollection(async (cursor) => {
-      const params = {
-        header,
-        query: { limit: 50, ...(cursor ? { cursor } : {}) },
-      };
-      if (source === 'learning' || source === 'teaching') {
-        const endpoint =
-          source === 'learning'
-            ? '/api/v1/learning-classes'
-            : '/api/v1/teaching-classes';
-        const result = await read(() => client.GET(endpoint, { params }));
-        if (!result.data) throw new Error('Calendar unavailable');
-        for (const row of result.data.items) classIds.add(row.id);
-        return { items: [], nextCursor: result.data.nextCursor };
-      }
-      if (source === 'conference') {
-        const response = await read(() =>
-          client.GET('/api/v1/conference-bookings', {
-            params,
-          }),
-        );
-        if (!response.data) throw new Error('Calendar unavailable');
-        for (const row of response.data.items) add(source, row);
-        return { items: [], nextCursor: response.data.nextCursor };
-      }
-      if (source === 'supervision') {
-        const result = await read(() =>
-          client.GET('/api/v1/supervision-assignments', {
-            params,
-          }),
-        );
-        if (!result.data) throw new Error('Calendar unavailable');
-        for (const row of result.data.items) {
-          add(source, {
-            ...row,
-            title: row.spaceName,
-            state: row.releasedAt ? 'released' : 'assigned',
-          });
-        }
-        return { items: [], nextCursor: result.data.nextCursor };
-      }
-      const result = await read(() =>
-        client.GET('/api/v1/facilitated-sessions', {
-          params,
-        }),
-      );
-      if (!result.data) throw new Error('Calendar unavailable');
-      for (const row of result.data.items) add(source, row, row.classId);
-      return { items: [], nextCursor: result.data.nextCursor };
-    });
-    complete = complete && collection.complete;
-    if (source === 'learning' || source === 'teaching') {
-      for (const classId of classIds) {
-        const schedule = await iterateCollection(async (cursor) => {
-          const endpoint = '/api/v1/classes/{classId}/schedule';
-          const result = await read(() =>
-            client.GET(endpoint, {
-              params: {
-                header,
-                path: { classId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          );
-          if (!result.data) throw new Error('Calendar unavailable');
-          return result.data;
-        });
-        complete = complete && schedule.complete;
-        for (const row of schedule.items) {
-          add(source, row, classId);
-        }
-      }
-      classIds.clear();
-    }
-  }
-  requireCurrentCredential();
+    }));
   return {
-    items: [...events.values()].sort(
+    items: items.sort(
       (a, b) =>
         Date.parse(a.startsAt) - Date.parse(b.startsAt) ||
         a.id.localeCompare(b.id),
     ),
-    complete,
+    complete: collection.complete,
   };
 }
 

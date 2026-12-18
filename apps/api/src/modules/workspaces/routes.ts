@@ -8,13 +8,17 @@ import {
 } from '../../foundation/http.js';
 import { calendarFeedTokenPattern } from './calendar-feed.js';
 import {
+  calendarEventSeriesProjection,
   calendarFeedProjection,
+  calendarSeriesCancellationProjection,
+  createdCalendarSeriesProjection,
   createdCalendarFeedProjection,
   highlightProjection,
   personalCalendarEventProjection,
   personalCalendarProjection,
   personalEventProjection,
   personalParticipationProjection,
+  workspaceCalendarProjection,
   workspaceProjection,
 } from './contracts.js';
 import { createWorkspaceService } from './service.js';
@@ -510,5 +514,169 @@ export function registerWorkspaceRoutes(
     },
     async (request) =>
       service.highlights(bearerCredential(request.headers.authorization)),
+  );
+  app.put(
+    '/api/v1/me/calendar/series/:seriesId',
+    {
+      schema: {
+        operationId: 'createMyCalendarSeries',
+        tags: ['Workspaces'],
+        summary: 'Create a repeating personal appointment as dated occurrences',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['seriesId'],
+          properties: { seriesId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'title',
+            'startsAt',
+            'endsAt',
+            'timezone',
+            'inviteePersonIds',
+            'frequency',
+            'interval',
+            'count',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+            timezone: { type: 'string', minLength: 1, maxLength: 100 },
+            inviteePersonIds: {
+              type: 'array',
+              items: uuidSchema,
+              maxItems: 25,
+              uniqueItems: true,
+            },
+            frequency: { type: 'string', enum: ['daily', 'weekly', 'monthly'] },
+            interval: { type: 'integer', minimum: 1, maximum: 12 },
+            count: { type: 'integer', minimum: 2, maximum: 52 },
+          },
+        },
+        response: {
+          200: createdCalendarSeriesProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.createPersonalCalendarSeries(
+        bearerCredential(request.headers.authorization),
+        (request.params as { seriesId: string }).seriesId,
+        request.body as {
+          operationId: string;
+          title: string;
+          startsAt: string;
+          endsAt: string;
+          timezone: string;
+          inviteePersonIds: string[];
+          frequency: 'daily' | 'weekly' | 'monthly';
+          interval: number;
+          count: number;
+        },
+      ),
+  );
+  app.get(
+    '/api/v1/me/calendar/events/:eventId/series',
+    {
+      schema: {
+        operationId: 'getMyCalendarEventSeries',
+        tags: ['Workspaces'],
+        summary: 'The repeating series an appointment belongs to',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        response: {
+          200: calendarEventSeriesProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.personalCalendarEventSeries(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+      );
+    },
+  );
+  app.post(
+    '/api/v1/me/calendar/events/:eventId/series-cancellation',
+    {
+      schema: {
+        operationId: 'cancelMyCalendarSeriesFrom',
+        tags: ['Workspaces'],
+        summary: 'Cancel this appointment and every later one in its series',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        response: {
+          200: calendarSeriesCancellationProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.cancelPersonalCalendarSeriesFrom(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+      ),
+  );
+  app.get(
+    '/api/v1/workspaces/calendar',
+    {
+      schema: {
+        operationId: 'listWorkspaceCalendar',
+        tags: ['Workspaces'],
+        summary: 'The actor’s schedule in one operation for a date range',
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['operationId', 'startsAt', 'endsAt'],
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: workspaceCalendarProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.workspaceCalendar(
+        bearerCredential(request.headers.authorization),
+        request.query as {
+          operationId: string;
+          startsAt: string;
+          endsAt: string;
+          limit?: number;
+          cursor?: string;
+        },
+      );
+    },
   );
 }

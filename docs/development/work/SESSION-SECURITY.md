@@ -8,7 +8,7 @@ People are told when their account signs in on a new device, and confirm it is t
 
 ## Acceptance
 
-1. Migration `0128-session-security` is on main. Once the 0127 `calendar_feeds` ordering defect is fixed, the compiled schema apply, the equivalence check and the restricted-role integration tests must pass from the compiled schema.
+1. Migration `0128-session-security` is on main and primary. The compiled schema apply, the equivalence check and the restricted-role integration tests pass from the compiled schema.
 2. The restricted-role integration tests pass, including administrator sign-out and setting the organization policy through a resolved organization workspace.
 3. The production-build browser regression covers the step-up dialog before "sign out all others".
-4. Applying the migration to primary, scheduling the daily retention worker and releasing the API are separately authorized by the owner.
+4. Migration `0128` is applied to primary (2026-12-18). Scheduling the daily retention worker and releasing the API are separately authorized by the owner.

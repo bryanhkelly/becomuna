@@ -309,3 +309,108 @@ export function calendarFeedEvents(sql: Sql, tokenSha256: string) {
     [tokenSha256],
   );
 }
+
+export interface CalendarSeriesOccurrenceRow {
+  series_id: string;
+  sequence: number;
+  event_id: string;
+  starts_at: Date;
+  ends_at: Date;
+}
+
+export function createPersonalCalendarSeries(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    operationId: string;
+    seriesId: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    timezone: string;
+    inviteePersonIds: string[];
+    frequency: 'daily' | 'weekly' | 'monthly';
+    interval: number;
+    count: number;
+  },
+) {
+  return sql.query<CalendarSeriesOccurrenceRow>(
+    `SELECT series_id, sequence, event_id, starts_at, ends_at
+     FROM becomuna_auth.create_my_calendar_series(
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.seriesId,
+      input.title,
+      input.startsAt,
+      input.endsAt,
+      input.timezone,
+      input.inviteePersonIds,
+      input.frequency,
+      input.interval,
+      input.count,
+    ],
+  );
+}
+
+export function personalCalendarEventSeries(sql: Sql, eventId: string) {
+  return sql.query<{
+    series_id: string;
+    frequency: 'daily' | 'weekly' | 'monthly';
+    interval_count: number;
+    occurrence_count: number;
+    sequence: number;
+    scheduled_following: number;
+  }>(
+    `SELECT series_id, frequency, interval_count, occurrence_count, sequence,
+       scheduled_following
+     FROM becomuna_auth.my_calendar_event_series($1)`,
+    [eventId],
+  );
+}
+
+export function cancelPersonalCalendarSeriesFrom(
+  sql: Sql,
+  input: { sessionId: string; digest: string; eventId: string },
+) {
+  return sql.query<{ cancelled: number }>(
+    `SELECT becomuna_auth.cancel_my_calendar_series_from($1, $2, $3)
+       AS cancelled`,
+    [input.sessionId, input.digest, input.eventId],
+  );
+}
+
+export interface WorkspaceCalendarRow {
+  row_key: string;
+  record_id: string;
+  event_id: string;
+  source_kind:
+    'learning' | 'teaching' | 'facilitation' | 'conference' | 'supervision';
+  class_id: string | null;
+  delivery_mode: string | null;
+  title: string;
+  record_state: string;
+  starts_at: Date;
+  ends_at: Date;
+}
+
+export function workspaceCalendar(
+  sql: Sql,
+  input: {
+    operationId: string;
+    startsAt: string;
+    endsAt: string;
+    limit: number;
+    after: string | null;
+  },
+) {
+  return sql.query<WorkspaceCalendarRow>(
+    `SELECT row_key, record_id, event_id, source_kind, class_id, delivery_mode,
+       title, record_state, starts_at, ends_at
+     FROM becomuna_auth.workspace_calendar_range($1, $2, $3, $4, $5)`,
+    [input.operationId, input.startsAt, input.endsAt, input.limit, input.after],
+  );
+}

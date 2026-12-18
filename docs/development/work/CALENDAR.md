@@ -20,7 +20,7 @@ Event registration, waitlists and attendance are out of scope. Class registratio
 - The SDK has RFC 5545 export (`exportCalendar`, `exportClassCalendar`) with no web consumer.
 - My Calendar uses Brentwood `MonthCalendar` and `AgendaList`, and the workspace calendar uses `AgendaList`; the local `CalendarAgenda` is removed. The pinned Brentwood artifact already exports `MonthCalendar`, `WeekCalendar`, `AgendaList`, `CalendarSourceFilter`, `TimeZoneField`, `RecurrenceFields` and `EventProfilePage`.
 - Brentwood's reference app models an event lifecycle that also includes capacity, waitlist and attendance; only the organizer lifecycle is in scope here. Its SDK reconciliation registers no calendar, event, conference or room family.
-- Migration `0095-calendar-event-child` is on main and, as of the December 17 coordination reset, on primary.
+- Migration `0095-calendar-event-child` is on main and, as of the December 17 coordination reset, on primary. Calendar migrations 0109, 0114, 0120 and 0127 are also on primary (ledger readback, December 18).
 
 ## Slices
 
@@ -52,7 +52,12 @@ Event registration, waitlists and attendance are out of scope. Class registratio
   - My Calendar adds the person's own teaching (class sessions of classes they are assigned to at the session start), conferences (slots with a live booking they organize, booked, or are the learner of) and supervision duties (blocks they are assigned to and not released from). Each opens its workspace screen.
   - A private subscription feed (`calendar_feeds`): the person creates one secret address (shown once, stored only as its SHA-256), creates a new one to replace it, or turns it off. Calendar apps read it anonymously as iCalendar, covering 30 days back to 180 days ahead, with a one-hour refresh hint. It discloses titles, times, state, activity type and organization names only.
 
-Product-owner directed on December 17 and in progress: a server-side workspace calendar range read and bounded repeating events materialized as occurrences. Not in scope: event registration, waitlist and attendance, two-way external calendar sync, tickets and payments, drag-and-drop.
+- Done on main: migration `0129-calendar-series-and-workspace-range` (product-owner directed December 17; registered, not applied to primary).
+  - Repeating appointments. A person creates a daily, weekly or monthly series (every 1 to 12 units, 2 to 52 appointments, no later than two years after the first). Each appointment is an ordinary dated appointment with the same invitees, so invitations, answers, changes, reminders, feeds and downloads work unchanged. The local wall-clock time is kept across daylight-saving changes, and a monthly series on the 29th to 31st falls on the month's last day when the month is shorter. Replaying the same request returns the same appointments; a different request under the same series id is refused. The organizer can cancel one appointment or "this and following" (every later scheduled appointment that has not ended). Series facts (`getMyCalendarEventSeries`) are visible to participants. There is no RRULE in the data: each appointment is a row, and the feed and downloads list each one.
+  - Workspace calendar range read (`listWorkspaceCalendar`). One server read returns the actor's class sessions (learning before teaching before facilitation, one row per session), conferences and supervision duties in one operation for a range of up to 186 days. The workspace calendar page uses it: "Upcoming" is now to 92 days ahead and "Past and upcoming" adds the previous 92 days. The SDK `loadPersonalCalendar` now makes this one paged read instead of a read per source and per class.
+- Follow-up, not planned: repeating organization events; editing a whole series at once (each appointment is changed on its own).
+
+Not in scope: event registration, waitlist and attendance, two-way external calendar sync, tickets and payments, drag-and-drop.
 
 ## Dependencies and blocked actions
 

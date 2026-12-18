@@ -40610,6 +40610,172 @@
       ],
       "index_candidates": [],
       "structured_indexes": []
+    },
+    "calendar_event_series": {
+      "domain": "04 SIS and operations",
+      "meaning": "Repeating personal appointment; each occurrence is a calendar event",
+      "introduced_by_forward": "0129-calendar-series-and-workspace-range.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "calendar_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendars.id"
+        },
+        {
+          "name": "organizer_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "first_starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "duration_minutes",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "frequency",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "daily",
+            "weekly",
+            "monthly"
+          ]
+        },
+        {
+          "name": "interval_count",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "occurrence_count",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "calendar_event_series_title_check",
+          "kind": "check",
+          "expression": "length(btrim(title)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "calendar_event_series_duration_minutes_check",
+          "kind": "check",
+          "expression": "duration_minutes BETWEEN 1 AND 527040"
+        },
+        {
+          "name": "calendar_event_series_frequency_check",
+          "kind": "check",
+          "expression": "frequency IN ('daily','weekly','monthly')"
+        },
+        {
+          "name": "calendar_event_series_interval_count_check",
+          "kind": "check",
+          "expression": "interval_count BETWEEN 1 AND 12"
+        },
+        {
+          "name": "calendar_event_series_occurrence_count_check",
+          "kind": "check",
+          "expression": "occurrence_count BETWEEN 2 AND 52"
+        }
+      ],
+      "constraints": [
+        "Occurrences are created through the personal appointment command; the series never changes after creation."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "calendar_id"
+          ]
+        },
+        {
+          "columns": [
+            "organizer_person_id"
+          ]
+        }
+      ],
+      "verbs": "Create a series; cancel an occurrence and the following ones",
+      "history": "Occurrence state lives on each calendar event; audit events record creation",
+      "security": "Organizer session commands; participants read series facts of occurrences they take part in"
+    },
+    "calendar_series_occurrences": {
+      "domain": "04 SIS and operations",
+      "meaning": "Calendar event materialized for one occurrence of a series",
+      "introduced_by_forward": "0129-calendar-series-and-workspace-range.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "series_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_event_series.id"
+        },
+        {
+          "name": "sequence",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        }
+      ],
+      "unique": [
+        [
+          "event_id"
+        ],
+        [
+          "series_id",
+          "sequence"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "calendar_series_occurrences_sequence_check",
+          "kind": "check",
+          "expression": "sequence BETWEEN 1 AND 52"
+        }
+      ],
+      "constraints": [
+        "One row per occurrence; an event belongs to at most one series."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Link a series to its occurrence events",
+      "history": "Append-only",
+      "security": "Written by the series command only"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
