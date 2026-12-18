@@ -7,6 +7,7 @@ import {
   type paths,
 } from '@becomuna/sdk';
 import type { NotificationItem } from '@becomuna/brentwood';
+import { recordPath } from './record-routes.js';
 
 export type StoredNotification =
   paths['/api/v1/me/notifications']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -32,7 +33,7 @@ export function notificationDestination(
         subject.context === 'appointment' ||
         subject.context === 'organization_event'
       ) {
-        return `/me/calendar/events/${encodeURIComponent(subject.eventId)}`;
+        return recordPath({ kind: 'personal-event', eventId: subject.eventId });
       }
       if (subject.family) return '/family';
       return subject.classId
@@ -46,7 +47,11 @@ export function notificationDestination(
     case 'enrollment_changed':
       if (subject.family) return '/family';
       return subject.state === 'active' && subject.classId
-        ? `/learning/classes/${encodeURIComponent(subject.classId)}`
+        ? recordPath({
+            kind: 'class',
+            classId: subject.classId,
+            view: { as: 'learner' },
+          })
         : '/learning';
     case 'private_class_message': {
       const query = new URLSearchParams({
@@ -73,7 +78,7 @@ export function notificationDestination(
     case 'class_announcement':
       return `/classes/${encodeURIComponent(subject.classId)}/announcements`;
     case 'organization_alert':
-      return `/alerts/${encodeURIComponent(subject.alertId)}`;
+      return recordPath({ kind: 'alert', alertId: subject.alertId });
   }
 }
 

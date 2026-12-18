@@ -18,6 +18,7 @@ import { unwrap } from '../lib/api.js';
 
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Campaign = {
   id: string;
@@ -60,7 +61,13 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
       id: 'title',
       title: 'Campaign',
       render: (item) => (
-        <Link to={`/organizations/${organizationId}/campaigns/${item.id}`}>
+        <Link
+          to={recordPath({
+            kind: 'campaign',
+            organizationId: organizationId,
+            campaignId: item.id,
+          })}
+        >
           {item.title}
         </Link>
       ),
@@ -80,7 +87,14 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
         title="Campaigns"
         subtitle="Organization-owned campaign records and message versions."
       />
-      <Link to={`/organizations/${organizationId}`}>Back to organization</Link>
+      <Link
+        to={recordPath({
+          kind: 'organization',
+          organizationId: organizationId,
+        })}
+      >
+        Back to organization
+      </Link>
       <Panel title="Campaign directory">
         <DirectoryTable
           label="Campaigns"

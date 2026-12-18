@@ -17,6 +17,7 @@ import { OperationForm, formText } from '../components/operation-form.js';
 import { ScopeRecordLink } from '../components/person-record-links.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type OrganizationRecord = {
   entityRefId: string;
@@ -105,7 +106,14 @@ export function InstitutionalTagsPage() {
           <nav aria-label="Breadcrumb">
             <Link to="/organizations">Organizations</Link>
             <span aria-hidden="true"> / </span>
-            <Link to={`/organizations/${organizationId}`}>Organization</Link>
+            <Link
+              to={recordPath({
+                kind: 'organization',
+                organizationId: organizationId,
+              })}
+            >
+              Organization
+            </Link>
             <span aria-hidden="true"> / </span>
             <span aria-current="page">Classification and records</span>
           </nav>

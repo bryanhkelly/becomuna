@@ -19,6 +19,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 const purposeOptions = eventPurposes.map(([value, label]) => ({
   value,
@@ -148,7 +149,7 @@ export function OrganizationEventsPage() {
       entries={entries}
       onRetry={() => void events.refetch()}
       onEntryOpen={(entry) =>
-        void navigate(`/events/${encodeURIComponent(entry.id)}`)
+        void navigate(recordPath({ kind: 'event', eventId: entry.id }))
       }
       timeZone={timezone}
       purposeOptions={purposeOptions}
@@ -214,7 +215,7 @@ export function OrganizationEventsPage() {
           },
           {
             onAccepted: (event) =>
-              void navigate(`/events/${encodeURIComponent(event.id)}`),
+              void navigate(recordPath({ kind: 'event', eventId: event.id })),
           },
         );
       }}

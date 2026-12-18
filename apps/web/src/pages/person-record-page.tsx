@@ -33,6 +33,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { recordPath } from '../lib/record-routes.js';
 
 const tabLabels: Record<PersonRecordTab, string> = {
   access: 'Roles and access',
@@ -130,7 +131,14 @@ export function PersonRecordPage() {
     <nav aria-label="Breadcrumb">
       <Link to="/organizations">Organizations</Link>
       <span aria-hidden="true"> / </span>
-      <Link to={`/organizations/${organizationId}`}>{organizationName}</Link>
+      <Link
+        to={recordPath({
+          kind: 'organization',
+          organizationId: organizationId,
+        })}
+      >
+        {organizationName}
+      </Link>
       <span aria-hidden="true"> / </span>
       <Link
         to={`/organizations/${organizationId}/people${peopleSearch ? `?${peopleSearch}` : ''}`}

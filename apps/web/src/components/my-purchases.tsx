@@ -6,6 +6,7 @@ import { formatPrice, isZeroAmount } from '../lib/learner-purchase.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { recordPath } from '../lib/record-routes.js';
 
 /** The signed-in person's own access and receipts, hosted in Settings under Billing. */
 export function MyPurchases() {
@@ -47,7 +48,7 @@ export function MyPurchases() {
       receipts={queryView(invoices, 'Loading your purchases.')}
       receiptItems={(invoices.data?.items ?? []).map((invoice) => ({
         id: invoice.id,
-        href: `/me/purchases/${invoice.id}`,
+        href: recordPath({ kind: 'purchase', invoiceId: invoice.id }),
         total: formatPrice(invoice.total, invoice.currency),
         ...(isZeroAmount(invoice.outstanding)
           ? {}

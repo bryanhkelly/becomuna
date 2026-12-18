@@ -21,6 +21,7 @@ import {
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { formatDate, formatDateTime } from '../lib/format.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Session =
   paths['/api/v1/facilitated-sessions']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -230,7 +231,12 @@ function ClassroomEvidenceRows({
             id: 'session',
             title: 'Session',
             render: (row) => (
-              <Link to={`/sessions/${row.session.id}`}>
+              <Link
+                to={recordPath({
+                  kind: 'session',
+                  occurrenceId: row.session.id,
+                })}
+              >
                 {row.session.title}
               </Link>
             ),

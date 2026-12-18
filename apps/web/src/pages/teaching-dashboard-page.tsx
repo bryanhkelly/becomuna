@@ -20,6 +20,7 @@ import { iterateCollection } from '@becomuna/sdk';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
 import { SupervisionDutyActions } from '../components/supervision-duty-actions.js';
+import { recordPath } from '../lib/record-routes.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -253,7 +254,12 @@ export function TeachingDashboardPage({
                 {sessionItems.map((item) => (
                   <li key={item.id}>
                     <StatusBadge>{item.state}</StatusBadge>
-                    <Link to={`/sessions/${item.id}`}>
+                    <Link
+                      to={recordPath({
+                        kind: 'session',
+                        occurrenceId: item.id,
+                      })}
+                    >
                       <strong>{item.title}</strong>
                     </Link>
                     <small>

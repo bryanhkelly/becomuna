@@ -16,6 +16,7 @@ import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { currencyCode, positiveDecimal } from '../lib/finance-input.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 const amountField = { name: 'amount', label: 'Amount', required: true };
 const currencyField = {
@@ -86,7 +87,14 @@ function FundingCommands({
         title="Funding and sponsorship"
         subtitle="Publish opportunities, submit applications and record authorized funding decisions."
       />
-      <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
+      <Link
+        to={recordPath({
+          kind: 'organization',
+          organizationId: organizationId,
+        })}
+      >
+        Organization overview
+      </Link>
       <Notice tone="attention">
         These are canonical funding ledger commands. They do not send money.
         Existing opportunities, applications and awards require known record

@@ -21,6 +21,7 @@ import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
 import { recordField } from '../record-selectors.js';
+import { recordPath } from '../../lib/record-routes.js';
 
 function period(from: string | null, to: string | null) {
   const start = formatDate(from, { empty: 'Unscheduled' });
@@ -82,7 +83,10 @@ export function PersonLearningTab({
             <RecordRow
               key={item.enrollmentId}
               title={item.deploymentName}
-              href={`/deployments/${encodeURIComponent(item.deploymentId)}`}
+              href={recordPath({
+                kind: 'deployment',
+                deploymentId: item.deploymentId,
+              })}
               context={item.admissionOfferId ? 'Admitted' : 'Direct enrollment'}
               detail={period(item.startsAt, item.endsAt)}
               status={
@@ -107,7 +111,7 @@ export function PersonLearningTab({
             <RecordRow
               key={item.classEnrollmentId}
               title={item.classTitle}
-              href={`/classes/${encodeURIComponent(item.classId)}`}
+              href={recordPath({ kind: 'class', classId: item.classId })}
               context={`${readableCode(item.creditMode)} · ${readableCode(item.deliveryMode)}`}
               detail={`Class runs ${period(item.classStartsAt, item.classEndsAt)} · Placed ${formatDate(item.startsAt)}`}
               status={
@@ -127,7 +131,7 @@ export function PersonLearningTab({
                 label={`Records for ${name} in ${item.classTitle}`}
                 links={[
                   {
-                    href: `/classes/${encodeURIComponent(item.classId)}`,
+                    href: recordPath({ kind: 'class', classId: item.classId }),
                     label: 'Roster and schedule',
                   },
                   {
@@ -293,7 +297,7 @@ function LearnerSafety({
             <RecordRow
               key={item.classId}
               title={item.title}
-              href={`/classes/${encodeURIComponent(item.classId)}`}
+              href={recordPath({ kind: 'class', classId: item.classId })}
               context={
                 item.ageClassification
                   ? (ageLabels[item.ageClassification] ??
@@ -374,7 +378,10 @@ function LearnerAccounts({
               <RecordRow
                 key={item.applicationId}
                 title={item.deploymentName}
-                href={`/deployments/${encodeURIComponent(item.deploymentId)}`}
+                href={recordPath({
+                  kind: 'deployment',
+                  deploymentId: item.deploymentId,
+                })}
                 context={
                   item.decision
                     ? `Decision: ${readableCode(item.decision)}`

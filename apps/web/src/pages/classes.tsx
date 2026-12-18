@@ -15,6 +15,7 @@ import { recordField } from '../components/record-selectors.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
+import { recordPath } from '../lib/record-routes.js';
 
 export function ClassesPage() {
   const { context, configured, client: api } = useApiContext();
@@ -98,7 +99,7 @@ export function ClassesPage() {
                   title: 'Class',
                   render: (row) => (
                     <div className="page-stack">
-                      <Link to={`/classes/${row.id}`}>
+                      <Link to={recordPath({ kind: 'class', classId: row.id })}>
                         <strong>{row.title}</strong>
                       </Link>
                       <Link
@@ -239,7 +240,7 @@ export function ClassesPage() {
               refresh={[query.refetch]}
               nextActions={(result) => [
                 {
-                  href: `/classes/${encodeURIComponent(result.classId)}`,
+                  href: recordPath({ kind: 'class', classId: result.classId }),
                   label: 'Open the new class',
                 },
                 {

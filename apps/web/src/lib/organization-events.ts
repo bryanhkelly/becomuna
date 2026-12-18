@@ -1,4 +1,5 @@
 import type { ScheduleEntry } from '@becomuna/brentwood';
+import { recordPath } from './record-routes.js';
 
 /** Subset of Brentwood status tones used for event state. */
 type EventStatusTone = 'neutral' | 'success' | 'danger';
@@ -79,7 +80,7 @@ export function organizationEventEntry(
     sourceLabel: eventPurposeLabel(event.purpose),
     description: `${eventVisibilityLabel(event.visibility)} · ${status.label}`,
     record: { kind: 'event', id: event.id, occurrenceId: event.id },
-    recordHref: `/events/${encodeURIComponent(event.id)}`,
+    recordHref: recordPath({ kind: 'event', eventId: event.id }),
     activity: 'community-event',
   };
 }

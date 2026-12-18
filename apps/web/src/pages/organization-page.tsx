@@ -20,6 +20,7 @@ import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Operation = {
   id: string;
@@ -130,7 +131,10 @@ export function OrganizationPage() {
     useRecentDestinationScope(),
     record.data
       ? {
-          path: `/organizations/${organizationId}`,
+          path: recordPath({
+            kind: 'organization',
+            organizationId: organizationId,
+          }),
           label: record.data.name,
           kind: 'organization',
         }
@@ -198,7 +202,14 @@ export function OrganizationPage() {
                   className="institutional-navigation"
                   aria-label="Institutional administration"
                 >
-                  <Link to={`/organizations/${organizationId}`}>Overview</Link>
+                  <Link
+                    to={recordPath({
+                      kind: 'organization',
+                      organizationId: organizationId,
+                    })}
+                  >
+                    Overview
+                  </Link>
                   <Link to={`/organizations/${organizationId}/people`}>
                     People and access
                   </Link>
