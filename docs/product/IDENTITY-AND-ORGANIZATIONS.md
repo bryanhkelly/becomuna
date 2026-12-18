@@ -16,6 +16,8 @@ Identity invitations, verified identity binding, role assignments, scoped organi
 
 ## Business rules
 
+Anyone can create a site ([site sign-up](../development/log/2026-12/2026-12-18-site-signup.md)). A person without an account starts at `/site/new` (`requestSiteSignup`) with the site name, an optional responsible organization name, whether learning happens in person or online, their name and email. Nothing is created until they redeem the emailed 8-digit code and choose a password (`completeSiteSignup`); that one transaction creates their person, account, private access code, a new organization, one operation and the site, makes them `organization_administrator` of that organization only, and signs them in to its Launch Studio. A signed-in person creates a site the same way without the email step (`createOwnSite`). The request answers the same whether or not the email can sign up, an email that already has an account or a pending invitation is not recorded, and one person can found at most ten organizations a day. Creating a site publishes no website, creates no program, opens no enrollment and grants nothing in any other organization. Establishing an organization for someone else, and adding sites to an existing organization, still need `establish_organization` or `manage_organization`.
+
 The authenticated actor never changes when a represented person is selected. Scope headers narrow selection; they do not grant permission. Guardian authority is purpose-bound. Organization administration does not imply every domain grant.
 
 ## Lifecycle

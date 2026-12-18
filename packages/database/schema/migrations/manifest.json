@@ -1428,6 +1428,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0143-account-security-devices and recorded its artifact checksum",
       "skippedMessage": "skipped 0143-account-security-devices; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0144-site-signup",
+      "sql": "0144-site-signup.sql",
+      "modelSha256": "75c29fc822c138c25faa1cf738edd5673992e72f10b5e65e953070a21fe14dc5",
+      "schemaSha256": "7188506f2e37714c22873e6d4470761baa7c4c11e1bc3abf33c2c268c4ca9c2b",
+      "artifact": "../forward/0144-site-signup.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0144-site-signup and recorded its artifact checksum",
+      "skippedMessage": "skipped 0144-site-signup; recorded checksum matches the forward artifact"
     }
   ]
 }

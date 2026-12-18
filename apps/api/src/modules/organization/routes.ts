@@ -966,6 +966,91 @@ export function registerOrganizationRoutes(
   );
 
   app.post(
+    '/api/v1/me/sites',
+    {
+      schema: {
+        operationId: 'createOwnSite',
+        tags: ['Organization'],
+        description:
+          'Creates a site in a new organization the signed-in person administers, with one operation. It needs no existing authority and grants none over other organizations. Retrying with the same identifiers returns the same site.',
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'organizationId',
+            'operationId',
+            'siteId',
+            'siteName',
+            'timezone',
+            'siteKind',
+          ],
+          properties: {
+            organizationId: uuidSchema,
+            operationId: uuidSchema,
+            siteId: uuidSchema,
+            siteName: {
+              type: 'string',
+              minLength: 2,
+              maxLength: 160,
+              pattern: '^\\S(.*\\S)?$',
+            },
+            organizationName: {
+              type: 'string',
+              minLength: 2,
+              maxLength: 160,
+              pattern: '^\\S(.*\\S)?$',
+            },
+            timezone: { type: 'string', minLength: 1, maxLength: 80 },
+            siteKind: {
+              type: 'string',
+              enum: ['physical', 'virtual'],
+              description:
+                'Whether learning happens in person (physical) or online (virtual).',
+            },
+          },
+        },
+        response: {
+          201: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'organizationId',
+              'operationId',
+              'siteId',
+              'siteName',
+              'organizationName',
+            ],
+            properties: {
+              organizationId: uuidSchema,
+              operationId: uuidSchema,
+              siteId: uuidSchema,
+              siteName: { type: 'string' },
+              organizationName: { type: 'string' },
+            },
+          },
+          ...writeErrors,
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        organizationId: string;
+        operationId: string;
+        siteId: string;
+        siteName: string;
+        organizationName?: string;
+        timezone: string;
+        siteKind: 'physical' | 'virtual';
+      };
+      assertIdempotencyKey(request, body.siteId);
+      return reply
+        .status(201)
+        .send(await service.createOwnSite(credential(request), body));
+    },
+  );
+
+  app.post(
     '/api/v1/organizations/:organizationId/sites',
     {
       schema: {

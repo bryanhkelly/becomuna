@@ -269,6 +269,51 @@ export function createOrganizationService(
       );
     },
 
+    /** Any signed-in person creates a site in a new organization they
+     * administer; it needs no existing authority. */
+    async createOwnSite(
+      credential: string,
+      body: {
+        organizationId: string;
+        operationId: string;
+        siteId: string;
+        siteName: string;
+        organizationName?: string | null;
+        timezone: string;
+        siteKind: string;
+      },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = one(
+            (
+              await repository.establishOwnSite(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId: body.organizationId,
+                operationId: body.operationId,
+                siteId: body.siteId,
+                siteName: body.siteName,
+                organizationName: body.organizationName ?? null,
+                timezone: body.timezone,
+                siteKind: body.siteKind,
+              })
+            ).rows,
+          );
+          return {
+            organizationId: row.organization_id,
+            operationId: row.operation_id,
+            siteId: row.site_id,
+            siteName: row.site_name,
+            organizationName: row.organization_name,
+          };
+        },
+      );
+    },
+
     listOrganizations(
       credential: string,
       query: { limit?: number; cursor?: string },

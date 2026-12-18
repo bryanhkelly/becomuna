@@ -456,3 +456,8 @@ export const SchoolCalendarPage = lazy(() =>
     default: module.SchoolCalendarPage,
   })),
 );
+export const SiteNewPage = lazy(() =>
+  import('./pages/site-new-page.js').then((module) => ({
+    default: module.SiteNewPage,
+  })),
+);

@@ -100,7 +100,9 @@ cannot substitute for authenticated live API acceptance.
 
 The first platform administrator is a separately approved operational change,
 not an application self-registration or a migration that grants a person
-privileges. The owner must independently verify the intended recipient and
+privileges. (Public site sign-up at `/site/new` makes a person administrator
+only of the new organization it creates; it never grants platform roles. It
+needs account email delivery configured, as email-code sign-in does.) The owner must independently verify the intended recipient and
 mailbox, the approval record, and the exact production database. Maintain
 evidence of this approval in the owner's private change-management system.
 

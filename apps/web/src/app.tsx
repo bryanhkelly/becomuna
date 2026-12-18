@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  Link,
   matchPath,
   Route,
   Routes,
@@ -47,6 +48,7 @@ import {
   PublicWebsitePage,
   PublicEventPage,
   AuthCallbackPage,
+  SiteNewPage,
 } from './route-pages.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import { buildWorkspaceNavigation } from './workspace-navigation.js';
@@ -332,6 +334,9 @@ function SignInPage() {
                 >
                   Sign in with an email code
                 </Button>
+                <p>
+                  New to Becomuna? <Link to="/site/new">Create a site</Link>
+                </p>
               </>
             )
           )}
@@ -643,6 +648,14 @@ export function App() {
     return (
       <Routes>
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route
+          path="/site/new"
+          element={
+            <Suspense fallback={<Spinner label="Loading…" />}>
+              <SiteNewPage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<SignInPage />} />
       </Routes>
     );

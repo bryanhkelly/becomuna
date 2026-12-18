@@ -156,6 +156,13 @@ function registeredNavigation(
           href: '/reports',
           current: pathname.startsWith('/reports'),
         },
+        {
+          id: 'create-site',
+          label: 'Create a site',
+          icon: <ProductIcon name="site" />,
+          href: '/site/new',
+          current: pathname === '/site/new',
+        },
         ...(canViewPersonalActivity
           ? [
               {
