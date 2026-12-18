@@ -58,6 +58,7 @@ import {
   useGuardedNavigate,
 } from './components/unsaved-changes-guard.js';
 import { confirmLeave } from './lib/unsaved-changes.js';
+import { useInAppLinks } from './lib/in-app-links.js';
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -486,6 +487,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useGuardedNavigate();
   usePersonalActivityCollection();
+  useInAppLinks();
   const groups = useMemo(
     () => (session ? buildWorkspaceNavigation(session, location.pathname) : []),
     [session, location.pathname],

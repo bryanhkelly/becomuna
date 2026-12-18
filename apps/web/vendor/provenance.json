@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-nhUuKHUUZOY9fpg/YiiJ/XVWmjITgD6vjJtbrZeOFUUW8Lwad2nWkZjgvhz6AwfAdVGUvXXgoJb7zMrHulTBIQ==",
-  "sha256": "6d042af1721f9511b2815f9d2925c23bd43df3aebc0bbbd331a3eaa57645fc45",
-  "sourceRevision": "7e7b82f070cb3af4b910a68f22ac4407fa919aba",
+  "integrity": "sha512-3Aii8IefShI/noneNTca16QaDAJNgROV6z1RdoWFCwOSCjktZGkHIdkhO7aVfU/ekXPxnFCAwO447Mo1AmCFmQ==",
+  "sha256": "a21fdf4604c523df2b97ebb10b83ddf905c86e7ff8a7ef570e80cab4ebb658e7",
+  "sourceRevision": "ebeb3019370bf991c46a81bba387db5a5b0116e8",
   "sourceClean": true,
-  "node": "v24.22.3",
+  "node": "v24.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local library build from pushed Brentwood main 7e7b82f (Classroom Connect supervision components fitted to canonical commands) on Node 24.22.3; installed into the web workspace with typecheck, lint and production build. Brentwood main CI cannot upload candidate-staging while its size and visual gates fail, so ciRunId is null."
+  "verification": "local library build of Brentwood ebeb301 on Node v24.24.0: installed package, typed production consumer and browser workflow at 320/1280. Brentwood main CI cannot upload candidate-staging while its size and visual gates fail, so ciRunId is null."
 }
