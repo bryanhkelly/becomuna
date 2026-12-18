@@ -58,9 +58,21 @@ export function useAdministrationForm<D, R = unknown>({
 }: AdministrationFormOptions<D, R>): AdministrationFormState<D> {
   const epoch = useQueryEpoch();
   const identity = `${epoch}:${draftKey}`;
-  const [draftState, setDraftState] = useState({ identity, draft: initial });
-  const draft = draftState.identity === identity ? draftState.draft : initial;
-  if (draftState.identity !== identity) setDraftState({ identity, draft });
+  const base = JSON.stringify(initial);
+  const [draftState, setDraftState] = useState({
+    identity,
+    base,
+    draft: initial,
+  });
+  // A new key, or new starting values under an untouched draft, restarts the
+  // draft. Starting values often arrive after the first render, when the key
+  // alone may not change (a profile that has never been revised).
+  const restart =
+    draftState.identity !== identity ||
+    (draftState.base !== base &&
+      JSON.stringify(draftState.draft) === draftState.base);
+  const draft = restart ? initial : draftState.draft;
+  if (restart) setDraftState({ identity, base, draft });
   const mutation = useSdkMutation<R>();
   const [owner] = useState(() => Symbol('administration-form'));
   const dirty = !mutation.accepted && changed(initial, draft);
@@ -82,7 +94,7 @@ export function useAdministrationForm<D, R = unknown>({
     draft,
     onDraftChange: (next) => {
       if (mutation.pending) return;
-      setDraftState({ identity, draft: next });
+      setDraftState({ identity, base, draft: next });
       mutation.reset();
     },
     errors: validate(draft),
