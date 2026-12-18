@@ -1,6 +1,6 @@
 # Notification digests (0138)
 
-WS-COMMUNICATIONS added daily and weekly summary email for activity notifications, as the owner-approved [notification channel standard](../../../engineering/NOTIFICATION-CHANNEL-STANDARD.md) describes. The product owner asked for digests on December 18. The work is migration `0138-notification-digests`. It was written as `0129` and renumbered several times as main allocated ids. Base revision: main `e8f1419` plus the 0138–0141 allocations. Its wrapper guards the `0137-calendar-event-series-edits` ledger row. It is **not applied to primary**.
+WS-COMMUNICATIONS added daily and weekly summary email for activity notifications, as the owner-approved [notification channel standard](../../../engineering/NOTIFICATION-CHANNEL-STANDARD.md) describes. The product owner asked for digests on December 18. The work is migration `0138-notification-digests`. It was written as `0129` and renumbered several times as main allocated ids. Base revision: main `e8f1419` plus the 0138–0141 allocations. Its wrapper guards the `0137-calendar-event-series-edits` ledger row. It was later applied to primary on December 18 ([primary application log](2026-12-18-primary-0138-0143.md)).
 
 ## Meaningful changes
 
@@ -51,7 +51,7 @@ All of the following ran on local disposable PostgreSQL 16 at this revision:
 
 ## Remaining work
 
-- Apply `0138` to primary (owner authorization; release the API first).
+- Applied to primary on December 18 on the product owner's authorization ([primary application log](2026-12-18-primary-0138-0143.md)). Release the API to use it.
 - Schedule the dispatch worker in the deployed runtime, which digests depend on.
 - Campaign quiet hours and one-click unsubscribe followed in `0139` ([log](2026-12-18-notification-delivery-controls.md)); push and escalation are `0141`.
 

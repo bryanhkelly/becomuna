@@ -5,7 +5,7 @@ WS-COMMUNICATIONS built class announcements and urgent alerts under the product 
 - a class's teachers and the organization's administrators post announcements to the class's learners and their guardians;
 - only organization administrators send alerts, to a site or the whole organization, as emergency class.
 
-The work is migration `0140-class-announcements-and-alerts`; its wrapper guards the `0139-notification-delivery-controls` ledger row. It is **not applied to primary**. It only adds tables and functions and adds new sources to the notification classifiers, so it may be applied before the API release. Base revision: main `c5263c6` plus the `0135`–`0138` allocations.
+The work is migration `0140-class-announcements-and-alerts`; its wrapper guards the `0139-notification-delivery-controls` ledger row. It was later applied to primary on December 18 ([primary application log](2026-12-18-primary-0138-0143.md)). It only adds tables and functions and adds new sources to the notification classifiers, so it may be applied before the API release. Base revision: main `c5263c6` plus the `0135`–`0138` allocations.
 
 ## Meaningful changes
 
@@ -63,7 +63,7 @@ Both canonical CI jobs run on the landing revision. No browser journey exercises
 
 ## Remaining work
 
-- Apply `0140` to primary (owner authorization).
+- Applied to primary on December 18 on the product owner's authorization ([primary application log](2026-12-18-primary-0138-0143.md)). Release the API to use it.
 - Push for alerts arrives with `0141-notification-web-push`.
 - A browser journey for posting and reading an announcement.
 
