@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  apiOriginSetting,
   combinedReceiptRepository,
   notificationEmailSettings,
   notificationEmailText,
+  notificationPreferencesUrl,
   webOriginSetting,
 } from '../src/modules/communications/notification-dispatch-repository.js';
 import {
   campaignEmailText,
+  campaignUnsubscribeHeaders,
   campaignUnsubscribeUrl,
 } from '../src/modules/communications/dispatch-repository.js';
 import type { EmailDeliveryEvent } from '../src/modules/communications/email-provider.js';
@@ -156,5 +159,49 @@ void test('the web origin must be a bare https origin', () => {
     'not a url',
   ]) {
     assert.throws(() => webOriginSetting({ BECOMUNA_WEB_ORIGIN: origin }));
+  }
+});
+
+void test('campaign email offers one-click unsubscribe only through the API', () => {
+  const token = '7d0c1b3e-0000-4000-8000-000000000001';
+  assert.deepEqual(
+    campaignUnsubscribeHeaders('https://app.example.test', token),
+    {
+      'List-Unsubscribe': `<https://app.example.test/unsubscribe/${token}>`,
+    },
+  );
+  assert.deepEqual(
+    campaignUnsubscribeHeaders(
+      'https://app.example.test',
+      token,
+      'https://api.example.test',
+    ),
+    {
+      'List-Unsubscribe': `<https://api.example.test/api/v1/public/campaign-unsubscribes/${token}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  );
+});
+
+void test('optional notification email unsubscribes at the preferences page', () => {
+  assert.equal(
+    notificationPreferencesUrl('https://app.example.test'),
+    'https://app.example.test/me/settings/notifications',
+  );
+});
+
+void test('the API origin is optional and must be a bare https origin', () => {
+  assert.equal(apiOriginSetting({}), undefined);
+  assert.equal(
+    apiOriginSetting({ BECOMUNA_API_ORIGIN: 'https://api.example.test/' }),
+    'https://api.example.test',
+  );
+  for (const origin of [
+    'http://api.example.test',
+    'https://api.example.test/v1',
+    'https://user:secret@api.example.test',
+    'not a url',
+  ]) {
+    assert.throws(() => apiOriginSetting({ BECOMUNA_API_ORIGIN: origin }));
   }
 });

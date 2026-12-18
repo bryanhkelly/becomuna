@@ -36,7 +36,7 @@ Milestones 2 and 3 are done on main; milestones 4 and 5 are in progress. See the
   The preference screen shows one row per class ([log](../log/2026-12/2026-12-17-notification-channel-policy.md)). Quiet hours followed in `0126-notification-quiet-hours` ([log](../log/2026-12/2026-12-18-notification-quiet-hours.md)): during a person's daily window, notification email other than security and emergency waits. Push, digests and escalation come next.
 
 - **Delivery (milestone 5).** People choose notification email in account settings ([preferences log](../log/2026-12/2026-12-17-notification-preferences.md)). Notification email goes through the existing communications worker ([email log](../log/2026-12/2026-12-17-notification-email-delivery.md)). Campaign email carries an unsubscribe link and a `List-Unsubscribe` header. The public unsubscribe page records an organization-scoped suppression, which campaign eligibility already refuses, and it does not turn off notification email. Remaining for milestone 5:
-  - one-click `List-Unsubscribe-Post`, and `List-Unsubscribe` on optional notification email;
+  - turning on one-click campaign unsubscribe in production by setting `BECOMUNA_API_ORIGIN` on the dispatch worker (the code is on main; see [runtime configuration](../../api/foundation/RUNTIME-CONFIGURATION.md)); optional notification email names the preferences page in `List-Unsubscribe`;
   - digests and push, and quiet hours for campaign email;
   - scheduling both dispatch paths in the deployed runtime;
   - a sender-verified Resend send and receipt.

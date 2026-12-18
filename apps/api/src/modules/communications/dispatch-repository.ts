@@ -31,14 +31,39 @@ export function campaignUnsubscribeUrl(origin: string, token: string): string {
   return `${origin}/unsubscribe/${encodeURIComponent(token)}`;
 }
 
+/** The public API route that unsubscribes on a bare POST. */
+export function campaignOneClickUrl(apiOrigin: string, token: string): string {
+  return `${apiOrigin}/api/v1/public/campaign-unsubscribes/${encodeURIComponent(token)}`;
+}
+
+/**
+ * List-Unsubscribe headers for a campaign email. With the API origin they
+ * offer RFC 8058 one-click unsubscribe: one HTTPS URI that unsubscribes on a
+ * POST of "List-Unsubscribe=One-Click". Without it, the header names the web
+ * page, which needs a visit, so no one-click header is sent.
+ */
+export function campaignUnsubscribeHeaders(
+  origin: string,
+  token: string,
+  apiOrigin?: string,
+): Record<string, string> {
+  return apiOrigin
+    ? {
+        'List-Unsubscribe': `<${campaignOneClickUrl(apiOrigin, token)}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      }
+    : { 'List-Unsubscribe': `<${campaignUnsubscribeUrl(origin, token)}>` };
+}
+
 /**
  * A dedicated worker connection, never an ordinary application principal.
  * With an origin, every campaign email carries an unsubscribe link and a
- * List-Unsubscribe header; the dispatch entry point always passes one.
+ * List-Unsubscribe header; the dispatch entry point always passes one. With
+ * the API origin as well, the header is one-click.
  */
 export function createCampaignDispatchRepository(
   database: Database,
-  options: { origin?: string } = {},
+  options: { origin?: string; apiOrigin?: string } = {},
 ): CampaignDispatchRepository & CampaignReceiptRepository {
   return {
     claimNext(claimId, provider) {
@@ -94,9 +119,11 @@ export function createCampaignDispatchRepository(
                 : row.body_text,
             ...(origin && token
               ? {
-                  headers: {
-                    'List-Unsubscribe': `<${campaignUnsubscribeUrl(origin, token)}>`,
-                  },
+                  headers: campaignUnsubscribeHeaders(
+                    origin,
+                    token,
+                    options.apiOrigin,
+                  ),
                 }
               : {}),
             deliveryId: claim.deliveryId,
