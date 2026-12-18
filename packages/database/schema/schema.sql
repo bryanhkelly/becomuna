@@ -8591,7 +8591,6 @@ CREATE TABLE "work_task_dependencies" (
 COMMENT ON TABLE "work_task_dependencies" IS 'Work dependency';
 
 CREATE UNIQUE INDEX "account_person_grants_one_self" ON "account_person_grants" ("account_id") WHERE (grant_kind = 'self' AND revoked_at IS NULL);
-CREATE UNIQUE INDEX "calendar_feeds_one_active" ON "calendar_feeds" ("person_id") WHERE (revoked_at IS NULL);
 CREATE UNIQUE INDEX "calendars_personal_operation_owner_key" ON "calendars" ("operation_id", "owner_person_id") WHERE (owner_person_id IS NOT NULL);
 CREATE UNIQUE INDEX "funding_budget_versions_one_approved" ON "funding_budget_versions" ("award_id") WHERE (state = 'approved');
 CREATE UNIQUE INDEX "graduation_decisions_one_root" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (supersedes_id IS NULL);

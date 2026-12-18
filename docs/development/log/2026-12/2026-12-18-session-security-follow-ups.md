@@ -57,7 +57,7 @@ All checks ran on local disposable PostgreSQL 16 with `BECOMUNA_DISPOSABLE=1`.
 
 - `db:migrate` on a fresh database applies the whole chain through `0128-session-security`.
 - Primary `becomuna_v1` (read-only check, 2026-12-18): the ledger records 128 versions through `0128-session-security`, with model `c68ef7a9f11e` and schema `3a61bafe847c` checksums matching the manifest. The four new tables, both triggers, the seven new functions, the `becomuna_activity_maintenance` role and 18 activity identifiers are present, and `notification_class` returns `security` for new-device alerts.
-- `compile_schema.py --check` passes. `verify_schema.py` and `db:migration-equivalence` fail on main itself before this work: the compiled schema creates the `calendar_feeds_one_active` index before 0127 creates `calendar_feeds`. The new integration test was therefore also run against a database built from the full migration chain, and passed.
+- `compile_schema.py --check` passes. `verify_schema.py` and `db:migration-equivalence` first failed on main itself: the compiled schema created the 0127 `calendar_feeds_one_active` index before 0127 created `calendar_feeds`. The compiler now leaves a forward-owned table's partial unique indexes to its forward artifact and refuses to compile when that artifact does not create one. After the fix `verify_schema.py` passes (455 tables, 92 partial uniques, 148 triggers) and the fresh installation, historical upgrade and compiled catalog match.
 - The unit tests pass: API 334, web 221, SDK 71.
 - Lint, format and typecheck pass.
 - The new integration test, `apps/api/tests/integration/session-security.test.ts`, checks the following under the restricted application role:
@@ -73,7 +73,6 @@ All checks ran on local disposable PostgreSQL 16 with `BECOMUNA_DISPOSABLE=1`.
 
 ## Remaining work
 
-- Compiled-schema apply and the equivalence check are blocked by the 0127 `calendar_feeds` ordering defect on main (WS-CALENDAR). Once it is fixed, rerun them and the restricted-role integration tests from the compiled schema.
 - The browser regression was not run, at the owner's direction.
 - The integration test does not cover administrator sign-out or setting the organization policy. Both need a resolved organization workspace fixture.
 - Neither the migration nor the maintenance schedule is applied anywhere outside disposable databases:

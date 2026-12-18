@@ -144,6 +144,9 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
         table = tables[name]
         columns = table["columns"]
         known = {column["name"] for column in columns}
+        # Partial unique indexes declared for this table, so a forward-owned
+        # table can leave them to its own migration.
+        table_partials_start = len(partials)
         pk = [column["name"] for column in columns if column.get("pk")]
         if pk != [columns[0]["name"]] or len(pk) != 1:
             raise SystemExit(f"{name} must have one primary key")
@@ -242,6 +245,17 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
             for index in table.get("structured_indexes") or []:
                 if not set(index["columns"]) <= known or not set(index.get("descending", [])) <= set(index["columns"]):
                     raise SystemExit(f"{name} has an invalid structured index")
+            # Its partial unique indexes are created by the forward artifact
+            # after the table exists; emitting them here would precede it.
+            for constraint in table.get("structured_constraints") or []:
+                if constraint.get("kind") == "partial_unique" and not re.search(
+                    rf"CREATE UNIQUE INDEX (?:public\.)?{re.escape(constraint['name'])}\s+ON\s+public\.{re.escape(name)}\s*\(",
+                    source.read_text(),
+                ):
+                    raise SystemExit(
+                        f"{constraint['name']} is not created by {forward_name}"
+                    )
+            del partials[table_partials_start:]
             continue
         if table.get("structured_indexes"):
             raise SystemExit(f"{name} has structured indexes without forward ownership")
