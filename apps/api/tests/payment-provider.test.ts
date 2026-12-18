@@ -855,4 +855,27 @@ void test('seller payouts are opt-in and pin accounts, amounts and keys', async 
     { reference: 'trr_sale' },
   );
   assert.equal(calls.at(-1)?.key, `transfer-reversal/${refundId}`);
+  assert.deepEqual(
+    await payouts.createTransferReversal({
+      disputeId: orderId,
+      transferReference: 'tr_sale',
+      amountMinor: 99,
+    }),
+    { reference: 'trr_sale' },
+  );
+  assert.equal(calls.at(-1)?.key, `transfer-reversal/dispute/${orderId}`);
+  assert.equal(
+    calls.at(-1)?.body?.get('metadata[becomuna_dispute_id]'),
+    orderId,
+  );
+  assert.equal(calls.at(-1)?.body?.get('metadata[becomuna_refund_id]'), null);
+  await assert.rejects(
+    payouts.createTransferReversal({
+      refundId,
+      disputeId: orderId,
+      transferReference: 'tr_sale',
+      amountMinor: 99,
+    } as never),
+    { code: 'invalid' },
+  );
 });

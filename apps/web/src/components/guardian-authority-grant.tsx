@@ -53,8 +53,17 @@ function personOptions(people: readonly DirectoryPerson[]) {
  */
 export function GuardianAuthorityGrant({
   organizationId,
+  guardianId = '',
+  dependentId = '',
+  onGranted,
 }: {
   organizationId: string;
+  /** Preselects the guardian when the grant starts from that person's record. */
+  guardianId?: string;
+  /** Preselects the learner when the grant starts from that person's record. */
+  dependentId?: string;
+  /** Readback for the record the grant was started from. */
+  onGranted?: () => Promise<void>;
 }) {
   const { client, scopeKey } = useScopedSdk();
   const headers = useMemo(
@@ -122,6 +131,7 @@ export function GuardianAuthorityGrant({
             label: 'Guardian',
             type: 'select',
             options: guardians,
+            initialValue: guardianId,
             required: true,
           },
           {
@@ -129,6 +139,7 @@ export function GuardianAuthorityGrant({
             label: 'Learner',
             type: 'select',
             options: learners,
+            initialValue: dependentId,
             required: true,
             validate: (value, values) =>
               value && value === values['guardianId']
@@ -141,8 +152,10 @@ export function GuardianAuthorityGrant({
             type: 'checkbox' as const,
           })),
         ]}
+        draftKey={`guardian:${guardianId}:${dependentId}`}
         submitLabel="Grant authority"
         successLabel="Guardian authority granted."
+        {...(onGranted ? { refresh: [onGranted] } : {})}
         onSubmit={async (values) => {
           const scope: GuardianScope = {};
           for (const { key } of scopeLabels) scope[key] = values[key] === true;

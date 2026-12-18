@@ -964,7 +964,8 @@ void test(
       });
       assert.equal(paid.alert, false);
       assert.ok(paid.transfers.sent.includes(recoveryPayment));
-      // Disputed payments wait for finance.
+      // A payment lost in full to a dispute has nothing to transfer, and an
+      // open dispute holds the transfer.
       for (const disputed of ['pi_test_checkout_a', 'pi_test_checkout_d']) {
         assert.equal(
           count(
@@ -1015,6 +1016,58 @@ void test(
       assert.equal(Number(line?.fee), 12);
       assert.equal(Number(line?.net), 108);
       assert.equal(Number(line?.reversed), 54);
+      // A won dispute releases the held transfer.
+      psql(
+        DATABASE,
+        `UPDATE payment_disputes SET state='won', closed_at=now()
+         WHERE external_id='du_test_checkout_d'`,
+      );
+      const released = await runSellerPayouts(
+        payoutRepository,
+        payoutProvider,
+        { holdHours: 0 },
+      );
+      assert.equal(released.transfers.sent.length, 1);
+      assert.equal(
+        count(
+          `SELECT count(*) FROM seller_transfers t JOIN payments p ON p.id=t.payment_id
+           WHERE p.external_id='pi_test_checkout_d'`,
+        ),
+        1,
+      );
+      // A dispute lost after the transfer takes back the seller share,
+      // never more than what remains of the transfer.
+      psql(
+        DATABASE,
+        `INSERT INTO payment_disputes(id,payment_id,provider,provider_account,external_id,
+           amount,currency,reason,state,opened_at,closed_at)
+         VALUES (gen_random_uuid(),'${recoveryPayment}','stripe','platform:test',
+           'du_test_late',80,'USD','fraudulent','lost',now(),now())`,
+      );
+      const clawed = await runSellerPayouts(payoutRepository, payoutProvider, {
+        holdHours: 0,
+      });
+      assert.equal(clawed.alert, false);
+      assert.equal(clawed.reversals.sent.length, 1);
+      const disputeReversal = stripe.connect.reversals.at(-1);
+      assert.equal(disputeReversal?.body.get('amount'), '5400');
+      assert.ok(disputeReversal?.body.get('metadata[becomuna_dispute_id]'));
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT reversed FROM seller_transfers t JOIN payments p ON p.id=t.payment_id
+           WHERE p.external_id='pi_test_checkout_c'`,
+        ).trim(),
+        '108.000000',
+      );
+      assert.deepEqual(
+        (
+          await runSellerPayouts(payoutRepository, payoutProvider, {
+            holdHours: 0,
+          })
+        ).reversals,
+        { sent: [], failed: [] },
+      );
       assert.match(
         restricted(
           runtimeUrl,

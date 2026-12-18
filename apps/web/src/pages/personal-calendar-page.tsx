@@ -1,3 +1,4 @@
+import { CalendarFeedPanel } from '../components/calendar-feed-panel.js';
 import { CollectionState } from '../components/collection-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
@@ -40,6 +41,19 @@ import {
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+
+const sourceOptions: readonly {
+  value: 'all' | AccountCalendarSource;
+  label: string;
+}[] = [
+  { value: 'all', label: 'All activities' },
+  { value: 'learning', label: 'Class sessions' },
+  { value: 'teaching', label: 'Teaching' },
+  { value: 'conference', label: 'Conferences' },
+  { value: 'supervision', label: 'Supervision duties' },
+  { value: 'event', label: 'Community events' },
+  { value: 'personal', label: 'Personal appointments' },
+];
 
 function PersonalCalendarAgenda() {
   const { client, session, scopeKey } = useScopedSdk();
@@ -171,20 +185,17 @@ function PersonalCalendarAgenda() {
           value={source}
           onChange={(event) => {
             const value = event.target.value;
-            if (
-              value === 'all' ||
-              value === 'learning' ||
-              value === 'event' ||
-              value === 'personal'
-            ) {
-              setSource(value);
-            }
+            const match = sourceOptions.find(
+              (option) => option.value === value,
+            );
+            if (match) setSource(match.value);
           }}
         >
-          <option value="all">All activities</option>
-          <option value="learning">Class sessions</option>
-          <option value="event">Community events</option>
-          <option value="personal">Personal appointments</option>
+          {sourceOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
         </Select>
       </Field>
       {view === 'week' ? (
@@ -273,7 +284,10 @@ export function PersonalCalendarPage() {
         </Notice>
       ) : null}
       {isPersonalContext(session) ? (
-        <PersonalCalendarAgenda />
+        <>
+          <PersonalCalendarAgenda />
+          <CalendarFeedPanel />
+        </>
       ) : (
         <Notice tone="info">
           Switch to your own account context to see My Calendar.

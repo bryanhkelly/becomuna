@@ -6,7 +6,10 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
+import { calendarFeedTokenPattern } from './calendar-feed.js';
 import {
+  calendarFeedProjection,
+  createdCalendarFeedProjection,
   highlightProjection,
   personalCalendarEventProjection,
   personalCalendarProjection,
@@ -362,6 +365,105 @@ export function registerWorkspaceRoutes(
           cursor?: string;
         },
       );
+    },
+  );
+  const feedErrors = {
+    400: errorSchema,
+    401: errorSchema,
+    403: errorSchema,
+  };
+  app.get(
+    '/api/v1/me/calendar/feed',
+    {
+      schema: {
+        operationId: 'getMyCalendarFeed',
+        tags: ['Workspaces'],
+        summary: 'Whether the person has an active calendar subscription feed',
+        security: [{ bearerAuth: [] }],
+        response: { 200: calendarFeedProjection, ...feedErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.myCalendarFeed(
+        bearerCredential(request.headers.authorization),
+      );
+    },
+  );
+  app.post(
+    '/api/v1/me/calendar/feed',
+    {
+      schema: {
+        operationId: 'createMyCalendarFeed',
+        tags: ['Workspaces'],
+        summary:
+          'Create a calendar subscription feed, replacing any earlier one',
+        description:
+          'Returns the secret feed path once. Any earlier feed stops working.',
+        security: [{ bearerAuth: [] }],
+        response: { 200: createdCalendarFeedProjection, ...feedErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.replaceMyCalendarFeed(
+        bearerCredential(request.headers.authorization),
+      );
+    },
+  );
+  app.delete(
+    '/api/v1/me/calendar/feed',
+    {
+      schema: {
+        operationId: 'revokeMyCalendarFeed',
+        tags: ['Workspaces'],
+        summary: 'Turn off the calendar subscription feed',
+        security: [{ bearerAuth: [] }],
+        response: { 200: calendarFeedProjection, ...feedErrors },
+      },
+    },
+    async (request) =>
+      service.revokeMyCalendarFeed(
+        bearerCredential(request.headers.authorization),
+      ),
+  );
+  app.get(
+    '/api/v1/public/calendar-feeds/:token',
+    {
+      schema: {
+        operationId: 'readCalendarFeed',
+        tags: ['Workspaces'],
+        summary: 'Calendar subscription feed (iCalendar)',
+        description:
+          "The person's calendar from 30 days back to 180 days ahead: titles, times, state and organization names only. Unknown, replaced and revoked feeds are not found.",
+        security: [],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['token'],
+          properties: {
+            token: { type: 'string', pattern: calendarFeedTokenPattern },
+          },
+        },
+        response: {
+          200: {
+            description: 'iCalendar document',
+            content: { 'text/calendar': { schema: { type: 'string' } } },
+          },
+          400: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = await service.calendarFeed(
+        (request.params as { token: string }).token,
+      );
+      reply
+        .header('cache-control', 'private, max-age=300')
+        .header('referrer-policy', 'no-referrer')
+        .type('text/calendar; charset=utf-8');
+      return body;
     },
   );
   app.get(

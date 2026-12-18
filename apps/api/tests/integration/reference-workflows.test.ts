@@ -2324,6 +2324,63 @@ void test(
           ).trim(),
           'archived',
         );
+        const noQuiet = await client.GET('/api/v1/me/notification-quiet-hours');
+        assert.equal(noQuiet.response.status, 200);
+        assert.equal(noQuiet.data?.quietHours, null);
+        const badZone = await client.PUT(
+          '/api/v1/me/notification-quiet-hours',
+          {
+            body: { startsAt: '21:00', endsAt: '07:00', timeZone: 'Mars/Base' },
+          },
+        );
+        assert.equal(badZone.response.status, 400);
+        const sameTimes = await client.PUT(
+          '/api/v1/me/notification-quiet-hours',
+          { body: { startsAt: '07:00', endsAt: '07:00', timeZone: 'UTC' } },
+        );
+        assert.equal(sameTimes.response.status, 400);
+        const quiet = await client.PUT('/api/v1/me/notification-quiet-hours', {
+          body: {
+            startsAt: '21:30',
+            endsAt: '07:00',
+            timeZone: 'America/Chicago',
+          },
+        });
+        assert.equal(quiet.response.status, 200);
+        assert.equal(quiet.data?.quietHours?.startsAt, '21:30');
+        assert.equal(quiet.data?.quietHours?.endsAt, '07:00');
+        assert.equal(quiet.data?.quietHours?.timeZone, 'America/Chicago');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT to_char(starts_at,'HH24:MI')||'|'||to_char(ends_at,'HH24:MI')||'|'||time_zone
+               FROM notification_quiet_hours WHERE person_id='${IDS.ruth}'`,
+          ).trim(),
+          '21:30|07:00|America/Chicago',
+        );
+        const quietRead = await client.GET(
+          '/api/v1/me/notification-quiet-hours',
+        );
+        assert.deepEqual(quietRead.data, quiet.data);
+        await signIn('teacher-a');
+        const otherQuiet = await client.GET(
+          '/api/v1/me/notification-quiet-hours',
+        );
+        assert.equal(otherQuiet.response.status, 200);
+        assert.equal(otherQuiet.data?.quietHours, null);
+        await signIn('guardian-a');
+        const cleared = await client.DELETE(
+          '/api/v1/me/notification-quiet-hours',
+        );
+        assert.equal(cleared.response.status, 200);
+        assert.equal(cleared.data?.quietHours, null);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_quiet_hours WHERE person_id='${IDS.ruth}'`,
+          ).trim(),
+          '0',
+        );
         const persisted = psql(
           DATABASE,
           `SELECT b.state, count(DISTINCT n.id), max(de.event_kind),

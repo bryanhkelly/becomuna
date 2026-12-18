@@ -124,7 +124,17 @@ export const personalCalendarProjection = collectionSchemaOf(
     sourceId: nullableUuid,
     calendarId: uuidSchema,
     title: text,
-    source: { type: 'string', enum: ['learning', 'event', 'personal'] },
+    source: {
+      type: 'string',
+      enum: [
+        'learning',
+        'teaching',
+        'event',
+        'conference',
+        'supervision',
+        'personal',
+      ],
+    },
     state: text,
     organizationId: uuidSchema,
     organizationName: text,
@@ -168,5 +178,19 @@ export const personalCalendarEventProjection = recordSchemaOf({
       },
       respondedAt: nullableInstant,
     }),
+  },
+});
+
+export const calendarFeedProjection = recordSchemaOf({
+  active: { type: 'boolean' },
+  createdAt: nullableInstant,
+});
+
+export const createdCalendarFeedProjection = recordSchemaOf({
+  createdAt: { type: 'string', format: 'date-time' },
+  path: {
+    type: 'string',
+    description:
+      'Secret feed path, relative to the API origin. Shown once; anyone with it can read the calendar until the feed is replaced or turned off.',
   },
 });

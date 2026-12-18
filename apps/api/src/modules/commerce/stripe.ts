@@ -466,8 +466,10 @@ export function createStripeProvider(
         return { reference: result.data.id };
       },
       async createTransferReversal(input) {
+        const source = input.refundId ?? input.disputeId;
         if (
-          !uuidPattern.test(input.refundId) ||
+          (input.refundId === undefined) === (input.disputeId === undefined) ||
+          !uuidPattern.test(source ?? '') ||
           !/^tr_[A-Za-z0-9_]{1,252}$/.test(input.transferReference) ||
           !validAmount(input.amountMinor)
         ) {
@@ -475,13 +477,17 @@ export function createStripeProvider(
         }
         const form = new URLSearchParams({
           amount: String(input.amountMinor),
-          'metadata[becomuna_refund_id]': input.refundId,
+          ...(input.refundId
+            ? { 'metadata[becomuna_refund_id]': input.refundId }
+            : { 'metadata[becomuna_dispute_id]': input.disputeId ?? '' }),
         });
         const result = transferReversalSchema.safeParse(
           await call(
             'transfers/' + input.transferReference + '/reversals',
             form,
-            'transfer-reversal/' + input.refundId,
+            input.refundId
+              ? 'transfer-reversal/' + input.refundId
+              : 'transfer-reversal/dispute/' + (input.disputeId ?? ''),
           ),
         );
         if (

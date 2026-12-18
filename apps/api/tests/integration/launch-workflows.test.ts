@@ -1985,6 +1985,44 @@ void test(
         },
       );
       assert.deepEqual(emptied.data?.items, []);
+      // Calendar subscription feed: created for the session's own person,
+      // read anonymously by its secret path, unknown once turned off.
+      const createdFeed = await client.POST('/api/v1/me/calendar/feed', {});
+      assert.equal(
+        createdFeed.response.status,
+        200,
+        JSON.stringify(createdFeed.error),
+      );
+      const feedPath = text(createdFeed.data, 'path');
+      assert.match(
+        feedPath,
+        /^\/api\/v1\/public\/calendar-feeds\/[A-Za-z0-9_-]{43}\.ics$/,
+      );
+      const feedStatus = await client.GET('/api/v1/me/calendar/feed');
+      assert.equal(feedStatus.data?.active, true);
+      const feedResponse = await fetch(
+        `http://127.0.0.1:${bound.port}${feedPath}`,
+      );
+      assert.equal(feedResponse.status, 200);
+      assert.match(
+        feedResponse.headers.get('content-type') ?? '',
+        /^text\/calendar/,
+      );
+      assert.match(await feedResponse.text(), /^BEGIN:VCALENDAR\r\n/);
+      const guessed = await fetch(
+        `http://127.0.0.1:${bound.port}/api/v1/public/calendar-feeds/${'A'.repeat(43)}.ics`,
+      );
+      assert.equal(guessed.status, 404);
+      const replacedFeed = await client.POST('/api/v1/me/calendar/feed', {});
+      assert.equal(replacedFeed.response.status, 200);
+      const replaced = await fetch(`http://127.0.0.1:${bound.port}${feedPath}`);
+      assert.equal(replaced.status, 404);
+      const revokedFeed = await client.DELETE('/api/v1/me/calendar/feed', {});
+      assert.equal(revokedFeed.response.status, 200);
+      const revoked = await fetch(
+        `http://127.0.0.1:${bound.port}${text(replacedFeed.data, 'path')}`,
+      );
+      assert.equal(revoked.status, 404);
       const anonymousClient = createBecomunaClient({
         baseUrl: `http://127.0.0.1:${bound.port}`,
       });

@@ -72,10 +72,18 @@ Implemented in migration `0122-notification-channel-policy`, December 17, 2026 (
 - the email decisions, including the activity wait and skipping email for notifications already read;
 - the preference screen by class.
 
+Quiet hours are implemented in migration `0126-notification-quiet-hours`, December 18, 2026 ([log](../development/log/2026-12/2026-12-18-notification-quiet-hours.md)):
+
+- each person can save one daily window with a start, an end and an IANA time zone; a window may cross midnight;
+- the email worker does not claim notification email for that person during the window, except `security` and `emergency`; the email is sent once the window ends;
+- the setting is on the notification settings screen (`getMyNotificationQuietHours`, `setMyNotificationQuietHours`, `clearMyNotificationQuietHours`).
+
+Campaign email is scheduled by staff and is not yet held by quiet hours.
+
 Not yet built:
 
 - push delivery;
-- quiet hours;
+- quiet hours for campaign email;
 - digests;
 - escalation from push to email for unread action-required items;
 - `List-Unsubscribe` on optional notification email;

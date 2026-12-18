@@ -15,8 +15,12 @@ void test('workspace and account calendars name different facts', () => {
   assert.doesNotMatch(workspaceCalendarSummary, /room/i);
   assert.match(accountCalendarSummary, /your account/);
   assert.match(accountCalendarSummary, /personal appointments/);
-  assert.doesNotMatch(accountCalendarSummary, /conference/i);
-  assert.doesNotMatch(accountCalendarSummary, /supervision/i);
+  // My Calendar now carries the person's own conferences, teaching and
+  // supervision duties; facilitation stays on the workspace calendar.
+  assert.match(accountCalendarSummary, /conferences/i);
+  assert.match(accountCalendarSummary, /supervision/i);
+  assert.doesNotMatch(accountCalendarSummary, /facilitation/i);
+  assert.match(accountCalendarOmission, /Facilitation/);
   assert.match(workspaceCalendarOmission, /My Calendar/);
   assert.match(accountCalendarOmission, /workspace calendar/);
   assert.equal(workspaceCalendarSourceLabel('learning'), 'Class session');

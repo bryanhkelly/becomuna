@@ -43,16 +43,23 @@ export function ScopeRecordLink({
 export function PersonRecordLinks({
   personId,
   classId,
+  organizationId,
   label,
 }: {
   personId: string;
   classId?: string;
+  /** From `useDirectoryOrganization`; adds the person record when present. */
+  organizationId?: string | undefined;
   label: string;
 }) {
   return (
     <RecordLinks
       label={label}
-      links={personRecordLinks(classId ? { personId, classId } : { personId })}
+      links={personRecordLinks({
+        personId,
+        ...(classId ? { classId } : {}),
+        ...(organizationId ? { organizationId } : {}),
+      })}
     />
   );
 }

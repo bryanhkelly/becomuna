@@ -50,6 +50,29 @@ const outcomeSchema = {
     state: { type: 'string', enum: ['unread', 'read', 'archived'] },
   },
 } as const;
+const clockTime = {
+  type: 'string',
+  pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+} as const;
+const quietHoursSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['quietHours'],
+  properties: {
+    quietHours: {
+      type: 'object',
+      nullable: true,
+      additionalProperties: false,
+      required: ['startsAt', 'endsAt', 'timeZone', 'updatedAt'],
+      properties: {
+        startsAt: clockTime,
+        endsAt: clockTime,
+        timeZone: { type: 'string' },
+        updatedAt: { type: 'string', format: 'date-time' },
+      },
+    },
+  },
+} as const;
 const params = {
   type: 'object',
   additionalProperties: false,
@@ -283,6 +306,65 @@ export function registerCommunicationsRoutes(
         bearerCredential(request.headers.authorization),
         (request.body ?? {}) as { through?: string },
       ),
+  );
+
+  // Quiet hours hold notification email (not security or emergency email)
+  // during one daily period in the person's own time zone.
+  const quietHoursPath = '/api/v1/me/notification-quiet-hours';
+  app.get(
+    quietHoursPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'getMyNotificationQuietHours',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: quietHoursSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.quietHours(bearerCredential(request.headers.authorization)),
+  );
+  app.put(
+    quietHoursPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'setMyNotificationQuietHours',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['startsAt', 'endsAt', 'timeZone'],
+          properties: {
+            startsAt: clockTime,
+            endsAt: clockTime,
+            timeZone: { type: 'string', minLength: 1, maxLength: 64 },
+          },
+        },
+        response: { 200: quietHoursSchema, 400: errorSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.setQuietHours(
+        bearerCredential(request.headers.authorization),
+        request.body as { startsAt: string; endsAt: string; timeZone: string },
+      ),
+  );
+  app.delete(
+    quietHoursPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'clearMyNotificationQuietHours',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: quietHoursSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.clearQuietHours(bearerCredential(request.headers.authorization)),
   );
 
   app.post(

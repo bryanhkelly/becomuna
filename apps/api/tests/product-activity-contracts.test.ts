@@ -77,7 +77,7 @@ void test('the personal activity allowlist equals the database identifier regist
   const source = readFileSync(
     fileURLToPath(
       new URL(
-        '../../../packages/database/schema/forward/0126-session-security.sql',
+        '../../../packages/database/schema/forward/0128-session-security.sql',
         import.meta.url,
       ),
     ),

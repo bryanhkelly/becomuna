@@ -76,6 +76,128 @@ INSERT INTO class_enrollments(
   '10000000-0000-4000-8000-000000003001'
 );
 
+-- A synthetic minor in the same Class, released only to a verified collector.
+-- Ruth Guardian holds instruction care authority and a pickup authorization.
+INSERT INTO persons(id, given_name, family_name, status)
+VALUES (
+  '1000000d-0000-4000-8000-000000000070',
+  'Theo',
+  'Minor',
+  'active'
+);
+
+INSERT INTO person_operation_profiles(
+  id, person_id, operation_id, display_name, birth_date
+) VALUES (
+  '1000000d-0000-4000-8000-000000000071',
+  '1000000d-0000-4000-8000-000000000070',
+  '10000000-0000-4000-8000-000000003001',
+  'Theo Minor',
+  (now() - interval '10 years')::date
+);
+
+INSERT INTO enrollments(id, person_id, deployment_id, state, starts_at)
+VALUES (
+  '1000000d-0000-4000-8000-000000000072',
+  '1000000d-0000-4000-8000-000000000070',
+  '1000000b-0000-4000-8000-000000000005',
+  'active',
+  now() - interval '1 hour'
+);
+
+INSERT INTO class_enrollments(
+  id, class_id, enrollment_id, person_id, state, credit_mode, starts_at,
+  deployment_id, operation_id
+) VALUES (
+  '1000000d-0000-4000-8000-000000000073',
+  '1000000d-0000-4000-8000-000000000001',
+  '1000000d-0000-4000-8000-000000000072',
+  '1000000d-0000-4000-8000-000000000070',
+  'active',
+  'noncredit',
+  now() - interval '1 hour',
+  '1000000b-0000-4000-8000-000000000005',
+  '10000000-0000-4000-8000-000000003001'
+);
+
+INSERT INTO guardian_authorities(
+  id, guardian_id, dependent_id, scope, verified_by, valid_from
+) VALUES (
+  '1000000d-0000-4000-8000-000000000074',
+  '10000000-0000-4000-8000-000000001005',
+  '1000000d-0000-4000-8000-000000000070',
+  '{"kind":"care","instruction":true}',
+  '10000000-0000-4000-8000-000000001003',
+  now() - interval '1 day'
+);
+
+INSERT INTO pickup_authorizations(
+  id, dependent_id, collector_id, guardian_authority_id, valid_from
+) VALUES (
+  '1000000d-0000-4000-8000-000000000075',
+  '1000000d-0000-4000-8000-000000000070',
+  '10000000-0000-4000-8000-000000001005',
+  '1000000d-0000-4000-8000-000000000074',
+  now() - interval '1 day'
+);
+
+-- The room roster lists learners the supervising teacher may record presence
+-- for under an explicit, consented, operation-scoped write_presence grant.
+-- Ruth Guardian records Theo's instruction consent; Ada's is already current.
+INSERT INTO consents(
+  id, subject_id, actor_id, purpose, policy_revision, decision, recorded_at,
+  is_current, consent_scope_id
+) VALUES (
+  '1000000d-0000-4000-8000-000000000076',
+  '1000000d-0000-4000-8000-000000000070',
+  '10000000-0000-4000-8000-000000001005',
+  'instruction',
+  '2026-01',
+  'granted',
+  now() - interval '1 hour',
+  true,
+  '1000000b-0000-4000-8000-00000000000e'
+);
+
+SELECT becomuna_auth.ensure_role_permission(ra.role_id, 'write_presence')
+FROM role_assignments ra
+WHERE ra.id = '10000006-0000-4000-8000-000000001003';
+
+INSERT INTO individual_access_grants(
+  id, subject_id, grantee_id, scope_id, role_assignment_id, permission_id,
+  granted_by, purpose, basis, consent_id, valid_from, valid_to
+)
+SELECT
+  grant_row.id,
+  grant_row.subject_id,
+  ra.person_id,
+  ra.scope_id,
+  ra.id,
+  p.id,
+  grant_row.granted_by,
+  'instruction',
+  'consent',
+  grant_row.consent_id,
+  now() - interval '1 hour',
+  now() + interval '30 days'
+FROM (VALUES
+  (
+    '1000000d-0000-4000-8000-000000000077'::uuid,
+    '10000000-0000-4000-8000-000000001001'::uuid,
+    '10000000-0000-4000-8000-000000001001'::uuid,
+    '1000000b-0000-4000-8000-00000000000f'::uuid
+  ),
+  (
+    '1000000d-0000-4000-8000-000000000078'::uuid,
+    '1000000d-0000-4000-8000-000000000070'::uuid,
+    '10000000-0000-4000-8000-000000001005'::uuid,
+    '1000000d-0000-4000-8000-000000000076'::uuid
+  )
+) AS grant_row(id, subject_id, granted_by, consent_id)
+JOIN role_assignments ra
+  ON ra.id = '10000006-0000-4000-8000-000000001003'
+JOIN permissions p ON p.code = 'write_presence';
+
 INSERT INTO courses(id, publisher_id, title)
 VALUES (
   '1000000d-0000-4000-8000-000000000020',

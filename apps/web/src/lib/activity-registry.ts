@@ -1,7 +1,7 @@
 /**
  * Personal activity the browser may report, with the label My Activity shows.
  * It must equal the API allowlist and the database identifier registry
- * (forward 0126), and every action must be tagged by exactly the control it
+ * (forward 0128), and every action must be tagged by exactly the control it
  * names with `data-activity-action`; tests/activity-registry.test.ts checks
  * all three. Add an entry in all of them, never only here.
  */

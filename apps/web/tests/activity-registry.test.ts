@@ -17,7 +17,7 @@ const root = (relative: string) =>
 
 function registryRows(): string[] {
   const source = readFileSync(
-    root('../../../packages/database/schema/forward/0126-session-security.sql'),
+    root('../../../packages/database/schema/forward/0128-session-security.sql'),
     'utf8',
   );
   const seed = source.slice(

@@ -2,11 +2,11 @@
 
 Date: 2026-12-18. Product-owner directed ("implement all of your recommendations") after the session management closeout ([log](2026-12-17-session-management-closeout.md)). Work record: `WS-SESSION-SECURITY` in STATE.json.
 
-Status: **implemented on branch `claude/dazzling-mayer-slye76`, not on main.** The product owner placed it at migration `0126`. The migration runner requires contiguous ids, so the work cannot merge until `0125` is on main (`0124-organization-person-record` landed during this work). Before merging, the wrapper's predecessor guard must be changed to the `0125` ledger row, and the manifest and schema recompiled.
+Status: **on main as migration `0128-session-security`, not applied to primary.** The owner placed it at `0126` and directed waiting for `0124` and `0125`. While it waited, main allocated `0126-notification-quiet-hours` and `0127-calendar-sources-and-feeds`, so it landed at the next contiguous id, guarding the `0127` ledger row.
 
 ## Meaningful changes
 
-- **Migration `0126-session-security`**: the forward artifact plus a wrapper. It is verified on disposable PostgreSQL 16 on top of a database migrated through 0123.
+- **Migration `0128-session-security`**: the forward artifact plus a wrapper. It is verified on disposable PostgreSQL 16 through the full migration chain.
   - **Activity identifier registry.** `product_activity_identifiers` replaces the table check on `product_activity_events`. The trigger `require_registered_product_activity` refuses identifiers that are not registered.
   - **Daily retention.** A NOLOGIN role, `becomuna_activity_maintenance`, may only call `prune_expired_product_activity` and the new `prune_stale_sign_in_devices`, which removes devices unseen for 365 days.
   - **New-device alerts.**
@@ -55,8 +55,8 @@ Status: **implemented on branch `claude/dazzling-mayer-slye76`, not on main.** T
 
 All checks ran on local disposable PostgreSQL 16 with `BECOMUNA_DISPOSABLE=1`.
 
-- `db:migrate` runs through 0123. The 0126 wrapper applies on that database and records its ledger row.
-- `compile_schema.py --check` and `verify_schema.py` pass: 453 tables, 148 triggers.
+- `db:migrate` on a fresh database applies the whole chain through `0128-session-security`.
+- `compile_schema.py --check` passes. `verify_schema.py` and `db:migration-equivalence` fail on main itself before this work: the compiled schema creates the `calendar_feeds_one_active` index before 0127 creates `calendar_feeds`. The new integration test was therefore also run against a database built from the full migration chain, and passed.
 - The unit tests pass: API 334, web 221, SDK 71.
 - Lint, format and typecheck pass.
 - The new integration test, `apps/api/tests/integration/session-security.test.ts`, checks the following under the restricted application role:
@@ -72,11 +72,11 @@ All checks ran on local disposable PostgreSQL 16 with `BECOMUNA_DISPOSABLE=1`.
 
 ## Remaining work
 
-- Not run, because the runner refuses the gap at 0126: the full `db:migrate` chain and `db:migration-equivalence`.
+- Compiled-schema apply and the equivalence check are blocked by the 0127 `calendar_feeds` ordering defect on main (WS-CALENDAR). Once it is fixed, rerun them and the restricted-role integration tests from the compiled schema.
 - The browser regression was not run, at the owner's direction.
 - The integration test does not cover administrator sign-out or setting the organization policy. Both need a resolved organization workspace fixture.
 - Neither the migration nor the maintenance schedule is applied anywhere outside disposable databases:
-  - Primary application of 0126 needs separate owner authorization.
+  - Primary application of 0128 needs separate owner authorization.
   - The daily job needs an operator-created `becomuna_activity_maintenance_runtime` login and a scheduler, and the deployed API release is pending.
 
 ## References

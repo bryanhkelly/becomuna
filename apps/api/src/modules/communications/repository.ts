@@ -212,3 +212,34 @@ export function prepareCampaignDelivery(
     ],
   );
 }
+
+export interface QuietHoursRow {
+  starts_at: string;
+  ends_at: string;
+  time_zone: string;
+  updated_at: Date;
+}
+
+export function myQuietHours(sql: Sql) {
+  return sql.query<QuietHoursRow>(
+    'SELECT * FROM becomuna_auth.my_notification_quiet_hours()',
+  );
+}
+
+export function setQuietHours(
+  sql: Sql,
+  startsAt: string,
+  endsAt: string,
+  timeZone: string,
+) {
+  return sql.query<{ id: string | null }>(
+    'SELECT becomuna_auth.set_my_notification_quiet_hours($1::time, $2::time, $3) AS id',
+    [startsAt, endsAt, timeZone],
+  );
+}
+
+export function clearQuietHours(sql: Sql) {
+  return sql.query<{ cleared: boolean }>(
+    'SELECT becomuna_auth.clear_my_notification_quiet_hours() AS cleared',
+  );
+}

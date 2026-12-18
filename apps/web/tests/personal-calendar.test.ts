@@ -37,6 +37,30 @@ void test('account calendar keeps personal appointments off community events', (
   );
 });
 
+void test('teaching, conferences and supervision open their workspace screens', () => {
+  assert.deepEqual(
+    accountCalendarDestination({
+      source: 'teaching',
+      id: 'occurrence',
+      sourceId: 'class-1',
+    }),
+    { href: '/teaching/classes/class-1', label: 'Open class' },
+  );
+  assert.equal(
+    accountCalendarDestination({ source: 'teaching', id: 'occurrence' }).href,
+    '/teaching',
+  );
+  assert.equal(
+    accountCalendarDestination({ source: 'conference', id: 'slot' }).href,
+    '/conferences',
+  );
+  assert.equal(
+    accountCalendarDestination({ source: 'supervision', id: 'block' }).href,
+    '/teaching',
+  );
+  assert.equal(accountCalendarSourceLabel('supervision'), 'Supervision duty');
+});
+
 void test('calendar orders all collected pages chronologically', () => {
   const entries = [
     { id: 'b', startsAt: '2026-12-03T00:00:00Z' },

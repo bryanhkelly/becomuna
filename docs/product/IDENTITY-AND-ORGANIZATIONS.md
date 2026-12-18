@@ -12,7 +12,7 @@ Platform and organization administrators, staff, learners and guardians.
 
 ## Capabilities
 
-Identity invitations, verified identity binding, role assignments, scoped organizations/operations/sites, guardian authority and networks.
+Identity invitations, verified identity binding, role assignments, scoped organizations/operations/sites, guardian authority and networks. Each person is one identity with many roles: the People directory lists a person once with every role and where it applies, and a person record (`getOrganizationPerson`) gathers roles, program profiles, account access, teaching, learning, guardianship and derived activity for directory readers.
 
 ## Business rules
 
@@ -20,7 +20,7 @@ The authenticated actor never changes when a represented person is selected. Sco
 
 ## Lifecycle
 
-Invite, verify and activate identities; assign or revoke scoped authority; select workspace independently of identity.
+Invite, verify and activate identities; assign or revoke scoped authority; select workspace independently of identity. An invitation to an email already held by an established member of the organization is refused (`person_exists`) so another role is added to the existing person instead of creating a duplicate. Program profiles can be corrected in place, with an audit event.
 
 ## Authorization
 

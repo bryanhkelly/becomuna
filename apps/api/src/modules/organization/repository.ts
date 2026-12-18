@@ -633,6 +633,93 @@ export function listPeople(
   );
 }
 
+export type PersonDirectoryRow = {
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  preferred_name: string | null;
+  roles: {
+    assignmentId: string;
+    roleCode: string;
+    scopeKind: string;
+    scopeId: string;
+    state: 'pending' | 'active' | 'scheduled';
+  }[];
+};
+
+export function personDirectory(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+  roleCode: string | null,
+  name: string | null,
+) {
+  return sql.query<PersonDirectoryRow>(
+    `SELECT person_id, given_name, family_name, preferred_name, roles
+     FROM becomuna_auth.organization_person_directory($1, $2, $3, $4, $5)`,
+    [organizationId, limit, after, roleCode, name],
+  );
+}
+
+export type OrganizationPersonRow = {
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  preferred_name: string | null;
+  person_status: string;
+  person_created_at: Date;
+  can_manage: boolean;
+  email: string | null;
+  account_id: string | null;
+  account_status: string | null;
+  account_disabled_at: Date | null;
+  roles: Record<string, unknown>[];
+  guardians: Record<string, unknown>[];
+  dependents: Record<string, unknown>[];
+  operation_staff: Record<string, unknown>[];
+  class_staff: Record<string, unknown>[];
+  program_enrollments: Record<string, unknown>[];
+  class_enrollments: Record<string, unknown>[];
+  academic_records: Record<string, unknown>[];
+  operation_profiles: Record<string, unknown>[];
+};
+
+/** One person's records inside an organization, narrowed to what the actor reads. */
+export function organizationPerson(
+  sql: Sql,
+  organizationId: string,
+  personId: string,
+) {
+  return sql.query<OrganizationPersonRow>(
+    `SELECT person_id, given_name, family_name, preferred_name, person_status,
+            person_created_at, can_manage, email, account_id, account_status,
+            account_disabled_at, roles, guardians, dependents, operation_staff,
+            class_staff, program_enrollments, class_enrollments, academic_records,
+            operation_profiles
+     FROM becomuna_auth.organization_person($1, $2)`,
+    [organizationId, personId],
+  );
+}
+
+/** People already in this organization under an email address the actor manages. */
+export function organizationPersonByEmail(
+  sql: Sql,
+  organizationId: string,
+  email: string,
+) {
+  return sql.query<{
+    person_id: string;
+    given_name: string;
+    family_name: string;
+    established: boolean;
+  }>(
+    `SELECT person_id, given_name, family_name, established
+     FROM becomuna_auth.organization_person_by_email($1, $2)`,
+    [organizationId, email],
+  );
+}
+
 export function listRoleAssignments(
   sql: Sql,
   organizationId: string,

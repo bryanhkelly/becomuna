@@ -2,7 +2,7 @@ import { ApiError } from '../../foundation/errors.js';
 import { uuidPattern, uuidSchema } from '../../foundation/http.js';
 
 /** Personal-page allowlist. It must equal the product_activity_identifiers
- * registry (forward 0126); a test compares them. No dynamic paths, labels, search
+ * registry (forward 0128); a test compares them. No dynamic paths, labels, search
  * terms, entity IDs or sensitive student support pages are collected. */
 export const personalActivityDefinitions = {
   'me.activity': [
