@@ -21,6 +21,7 @@ Owner clarification, 2026-12-16: support 18+, under 18 and all ages as explicit 
 
 - Safe pickup (migration `0116-classroom-safe-pickup`; see the [development log](../log/2026-12/2026-12-17-classroom-connect-safe-pickup.md)): the roster states each learner's departure rule, room check-out is refused for anyone who may not leave alone, and supervising staff release a learner only to a verified collector.
 - Class age designation (migration `0119-class-age-policy`; see the [development log](../log/2026-12/2026-12-17-classroom-connect-class-age-policy.md)): `getClassAgePolicy` and `setClassAgePolicy` on the Class, enrollment eligibility enforced by a trigger on every enrollment path, and room departure resolved from the learner's Classes on the session. The class detail page shows the designation and lets a Class manager set it.
+- Room roster departures (migration `0130-classroom-roster-departures`; see the [development log](../log/2026-12/2026-12-18-classroom-connect-roster-departures.md)): the roster keeps each learner's latest presence, so a learner who left reads as departed and the departed count is real.
 - Next: organization and Program defaults at Class creation, explicit reconciliation of existing Classes before a designation is required, and an escalation path for a custody hold. `supervisionRequired` is still derived from delivery mode.
 
 ## Traceability
@@ -85,7 +86,7 @@ Database → domain service → API → OpenAPI → SDK → UI → acceptance. A
 
 1. Browser regression: facilitator plan sync, pairing, activity release, unauthenticated presentation display, learner connect/response, room check-in, adult check-out, minor release to a verified collector and the Class age designation (refusal, change, and departure following the Class) are covered; staff duty check-in/out, handoff and remaining UI rows are not.
 2. Run controls now pre-check the facilitated-run precondition (checked-in primary on the session's block) from the same shared supervision reads the room supervision panel uses; the server remains authoritative. Not yet browser-exercised.
-3. Site device registration. The room roster returns only open presence, so a departed learner reads as expected and the departed count is always zero; return each learner's latest presence so departure is visible.
+3. Site device registration.
 4. HTTP assertions for attendance verification/history readback, device pairing by code and media downloads.
 5. Teacher effectiveness, student experience and classroom intelligence enhancements per the execution brief, after the gaps above.
 

@@ -93,6 +93,20 @@ DO $$ BEGIN
  THEN RAISE EXCEPTION 'a learner leaving alone listed release collectors'; END IF;
 END $$;
 SELECT becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000002c16','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000002c26',true);
+-- 0130: the roster keeps the learner's latest presence after departure, so a
+-- departure is visible; a new check-in becomes the latest, open presence.
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.instruction_supervision_block_roster('00000000-0000-4000-8000-000000002c16',100,NULL)
+   WHERE person_id='00000000-0000-4000-8000-00000000000b' AND presence_id='00000000-0000-4000-8000-000000002c26' AND NOT on_site AND arrived_at IS NOT NULL)
+ THEN RAISE EXCEPTION 'roster lost the departed presence'; END IF;
+END $$;
+SELECT becomuna_auth.record_room_presence('00000000-0000-4000-8000-00000000170e','synthetic-command-3','00000000-0000-4000-8000-000000002c16','00000000-0000-4000-8000-000000001502','00000000-0000-4000-8000-000000002c28',false);
+DO $$ BEGIN
+ IF (SELECT count(*) FROM becomuna_auth.instruction_supervision_block_roster('00000000-0000-4000-8000-000000002c16',100,NULL) WHERE person_id='00000000-0000-4000-8000-00000000000b')<>1
+  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.instruction_supervision_block_roster('00000000-0000-4000-8000-000000002c16',100,NULL)
+   WHERE person_id='00000000-0000-4000-8000-00000000000b' AND presence_id='00000000-0000-4000-8000-000000002c28' AND on_site)
+ THEN RAISE EXCEPTION 'roster did not return the latest open presence once'; END IF;
+END $$;
 RESET ROLE;
 DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM physical_presence WHERE id='00000000-0000-4000-8000-000000002c26' AND departed_at IS NOT NULL)

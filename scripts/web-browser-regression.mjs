@@ -184,9 +184,7 @@ async function recordRoomPresence(page, learnerName, action) {
   }
   assert.equal(response.status(), 200, await response.text());
   await row
-    // The roster returns only open presence, so a departed learner reads as
-    // expected again (eligible for a new check-in).
-    .getByText(action === 'Check in' ? 'Here' : 'Expected', { exact: true })
+    .getByText(action === 'Check in' ? 'Here' : 'Departed', { exact: true })
     .waitFor();
   return row;
 }
@@ -1143,7 +1141,7 @@ try {
           200,
           await releaseResponse.text(),
         );
-        await minorRow.getByText('Expected', { exact: true }).waitFor();
+        await minorRow.getByText('Departed', { exact: true }).waitFor();
         const adultEntry = await rosterEntry(opened, 'Ada');
         assert.equal(adultEntry.departure, 'self');
         assert.equal(adultEntry.onSite, false);
