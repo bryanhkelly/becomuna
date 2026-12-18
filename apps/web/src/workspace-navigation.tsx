@@ -262,7 +262,7 @@ function registeredNavigation(
               },
             ]
           : []),
-        ...(session.workspace.organizationId
+        ...(session.workspace.organizationId || canLearn || canUseFamily
           ? [
               {
                 id: 'discover',
