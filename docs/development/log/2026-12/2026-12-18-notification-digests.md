@@ -51,10 +51,11 @@ All of the following ran on local disposable PostgreSQL 16 at this revision:
 
 ## Remaining work
 
-- Apply `0134` to primary (owner authorization; release the API first).
+- Apply `0135` to primary (owner authorization; release the API first).
 - Schedule the dispatch worker in the deployed runtime, which digests depend on.
-- Campaign email is not held by quiet hours.
-- Push, escalation and `List-Unsubscribe` on optional notification email are not built.
+- Campaign quiet hours and one-click unsubscribe followed in `0136` ([log](2026-12-18-notification-delivery-controls.md)); push and escalation are `0138`.
+
+The verification above ran when this work was numbered `0134`, on `c66cc14` (both canonical CI jobs passed there). It was then renumbered `0135` after main took `0134` for curriculum supplier payouts, rebuilt on main `c5263c6`, and checked again with `migrations:check`, `db:verify`, `db:scenarios` and the affected integration tests before landing.
 
 ## References
 

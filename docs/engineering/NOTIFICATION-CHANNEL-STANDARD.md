@@ -15,11 +15,11 @@ Every notification type has exactly one class. An event can override its type's 
 
 | Class             | Meaning                                                                                                   | Current types                                                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `security`        | Sign-in and account changes the person must know about.                                                   | None produced yet                                                                                                                                               |
-| `emergency`       | Closures and safety alerts from an organization.                                                          | None produced yet                                                                                                                                               |
+| `security`        | Sign-in and account changes the person must know about.                                                   | Sign-in on a new device, sign-out by an administrator                                                                                                           |
+| `emergency`       | Closures and safety alerts from an organization.                                                          | Organization alerts                                                                                                                                             |
 | `transactional`   | A record of something that happened to the person's own account, enrollment, purchase or official record. | Purchase complete, refund issued, enrollment changes, absence excuse decisions, absence notice acknowledgements, report cards, credentials, conference bookings |
 | `action_required` | Something the person should act on or attend soon.                                                        | Absence recorded, missing work, calendar changes, calendar reminders                                                                                            |
-| `activity`        | Updates the person may want to follow.                                                                    | Grades, feedback, private Class messages                                                                                                                        |
+| `activity`        | Updates the person may want to follow.                                                                    | Grades, feedback, private Class messages, class announcements                                                                                                   |
 
 Marketing is not a notification class. Campaigns use their own explicit, recorded consent and never appear in the feed.
 
@@ -85,13 +85,12 @@ Digests are implemented in migration `0138-notification-digests`, December 18, 2
 - at each scheduled time the worker gathers the held updates into one summary email, skipping any already read in the app; quiet hours, consent, suppression, retries and provider receipts follow the notification email contract;
 - the setting is on the notification settings screen (`getMyNotificationDigest`, `setMyNotificationDigest`, `clearMyNotificationDigest`). Clearing it releases held email to the normal path.
 
-Campaign email is scheduled by staff and is not yet held by quiet hours.
+Delivery controls are implemented in migration `0136-notification-delivery-controls` ([log](../development/log/2026-12/2026-12-18-notification-delivery-controls.md)):
 
-Not yet built:
+- campaign email to a known person waits for the end of their quiet hours;
+- optional notification email (`action_required` and `activity`), summaries and campaign email carry RFC 8058 one-click `List-Unsubscribe`. The link turns off only the choice that sent the message. Security, emergency and transactional email carry none;
+- security, emergency and transactional email can be sent from a separate transactional sender on its own sending subdomain, so optional mail cannot damage the reputation of mandatory mail.
 
-- push delivery;
-- quiet hours for campaign email;
-- escalation from push to email for unread action-required items;
-- `List-Unsubscribe` on optional notification email;
-- separate sending subdomains;
-- security and emergency producers.
+Security notices are produced for a sign-in on a new device and for sign-out by an administrator. Emergency notices are produced by organization alerts, and class announcements are activity, in migration `0137-class-announcements-and-alerts` ([log](../development/log/2026-12/2026-12-18-class-announcements-and-alerts.md)).
+
+Not yet built: push delivery and escalation from push to email for unread action-required items (`0138-notification-web-push`).

@@ -55,9 +55,13 @@ Every campaign email ends with an unsubscribe link and carries a
 `List-Unsubscribe` header pointing at `<BECOMUNA_WEB_ORIGIN>/unsubscribe/<token>`,
 so the dispatch command refuses to start without `BECOMUNA_WEB_ORIGIN`. The
 token is the delivery's first attempt id, so retries send identical content.
-The page records the choice only when the person presses Unsubscribe; one-click
-`List-Unsubscribe-Post` is not offered yet. Migration
-`0110-notification-actions` must be applied to the target first.
+The page records the choice only when the person presses Unsubscribe. When
+`BECOMUNA_API_ORIGIN` (the https origin of this API) is also set, the header
+points at the API's public one-click endpoint instead and adds
+`List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), so mail
+clients unsubscribe without opening the page. Migration
+`0110-notification-actions` must be applied to the target first, and
+`0136-notification-delivery-controls` before relying on one-click.
 
 Notification email is a second pass in the same command, with the same role,
 provider and batch size. It runs only when both
@@ -67,6 +71,18 @@ used for links) are set; setting only one is a configuration error. It is
 skipped when the campaign pass stops. With both set, provider receipts are
 matched against notification deliveries as well as campaign deliveries.
 Migration `0106-notification-feed` must be applied to the target first.
+
+Optional notification settings, read by the same pass:
+
+- `COMMUNICATIONS_TRANSACTIONAL_SENDER` sends security, emergency and
+  transactional email (sign-in notices, urgent alerts, receipts) from a
+  separate verified address, so mandatory mail keeps its reputation when
+  optional mail is marked as spam. Use a separate sending subdomain for each
+  sender, each with its own SPF, DKIM and DMARC records at the provider. When
+  unset, `COMMUNICATIONS_NOTIFICATION_SENDER` sends everything.
+- `BECOMUNA_API_ORIGIN` adds one-click `List-Unsubscribe` and
+  `List-Unsubscribe-Post` headers to optional notification email (activity,
+  needs-attention) and to summaries. Mandatory email never carries them.
 
 ## Private storage provider
 
