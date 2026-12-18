@@ -171,7 +171,7 @@ export function registerCommerceRoutes(
   paymentProvider?: PaymentProvider,
 ): void {
   const service = createCommerceService(database, paymentProvider);
-  registerCurriculumCommerceRoutes(app, database);
+  registerCurriculumCommerceRoutes(app, database, paymentProvider);
 
   app.post(
     '/api/v1/purchases',
@@ -1035,7 +1035,7 @@ export function registerCommerceRoutes(
         tags: ['Commerce'],
         summary: 'Seller payout statement',
         description:
-          "Transfers of the organization's net share of each online sale, newest first: gross sale after earlier refunds, platform fee, net transferred and the part reversed for later refunds. Visible only with finance authority.",
+          "Transfers of the organization's net share of each online sale, newest first: gross sale after earlier refunds, platform fee, the curriculum supplier's share Becomuna paid directly, net transferred and the part reversed for later refunds. Visible only with finance authority.",
         security: [{ bearerAuth: [] }],
         params: {
           type: 'object',
@@ -1063,6 +1063,7 @@ export function registerCommerceRoutes(
                     'fee',
                     'net',
                     'reversed',
+                    'supplierShare',
                     'currency',
                     'createdAt',
                   ],
@@ -1075,6 +1076,7 @@ export function registerCommerceRoutes(
                     fee: decimalText,
                     net: decimalText,
                     reversed: decimalText,
+                    supplierShare: decimalText,
                     currency: { type: 'string' },
                     createdAt: nullableInstant,
                   },
@@ -1089,6 +1091,76 @@ export function registerCommerceRoutes(
     async (request) => {
       const params = request.params as { organizationId: string };
       return service.organizationSellerTransfers(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/supplier-transfers',
+    {
+      schema: {
+        operationId: 'listOrganizationSupplierTransfers',
+        tags: ['Commerce'],
+        summary: 'Curriculum supplier payout statement',
+        description:
+          "What Becomuna paid the organization as a curriculum supplier, newest first: its accepted share of each distributor's sale and the part taken back for later refunds and lost disputes. Visible only with finance authority.",
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'transferId',
+                    'orderId',
+                    'payableId',
+                    'distributorId',
+                    'courseVersionId',
+                    'title',
+                    'transferReference',
+                    'amount',
+                    'reversed',
+                    'currency',
+                    'createdAt',
+                  ],
+                  properties: {
+                    transferId: uuidSchema,
+                    orderId: uuidSchema,
+                    payableId: uuidSchema,
+                    distributorId: uuidSchema,
+                    courseVersionId: uuidSchema,
+                    title: { type: 'string' },
+                    transferReference: { type: 'string' },
+                    amount: decimalText,
+                    reversed: decimalText,
+                    currency: { type: 'string' },
+                    createdAt: nullableInstant,
+                  },
+                },
+              },
+            },
+          },
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { organizationId: string };
+      return service.organizationSupplierTransfers(
         bearerCredential(request.headers.authorization),
         params.organizationId,
       );

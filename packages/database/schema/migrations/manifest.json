@@ -1330,14 +1330,24 @@
       "skippedMessage": "skipped 0133-site-device-administration; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0134-account-security-devices",
-      "sql": "0134-account-security-devices.sql",
-      "modelSha256": "8aeb831ef751688eaa0e15687df53d93a02b3e89566de388819fa8810f835a21",
-      "schemaSha256": "f4ca91d79c822a0158135ee2573e941d241b2acf4378fb6364a66fe20906cd7a",
-      "artifact": "../forward/0134-account-security-devices.sql",
+      "version": "0134-curriculum-supplier-payouts",
+      "sql": "0134-curriculum-supplier-payouts.sql",
+      "modelSha256": "53ba743982c2238381447383ee4ca9a879101854751ee9c96062df4e8a64dd7f",
+      "schemaSha256": "e3bdc474b044fbb9756b0900fd93a9ef681954015ba3a1a49feb34ce4351b432",
+      "artifact": "../forward/0134-curriculum-supplier-payouts.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0134-account-security-devices and recorded its artifact checksum",
-      "skippedMessage": "skipped 0134-account-security-devices; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0134-curriculum-supplier-payouts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0134-curriculum-supplier-payouts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0135-account-security-devices",
+      "sql": "0135-account-security-devices.sql",
+      "modelSha256": "f567ff59571716c97c594a3c724efe2acfe0c86d58d0a2bba15a78282b7cd142",
+      "schemaSha256": "f4ca91d79c822a0158135ee2573e941d241b2acf4378fb6364a66fe20906cd7a",
+      "artifact": "../forward/0135-account-security-devices.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0135-account-security-devices and recorded its artifact checksum",
+      "skippedMessage": "skipped 0135-account-security-devices; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -245,7 +245,7 @@ EXPECTED_TRIGGERS = {
     # erasure of an anonymized person's activity.
     ("product_activity_events", "require_registered_product_activity"),
     ("persons", "erase_anonymized_person_activity"),
-    # Forward 0134 account security: a removed device takes its session links.
+    # Forward 0135 account security: a removed device takes its session links.
     ("account_sign_in_devices", "remove_sign_in_device_links"),
     ("funding_allocations", "funding_allocations_award_total"),
     ("session_participants", "session_participants_context"),

@@ -2,11 +2,11 @@
 
 Date: 2026-12-18. Product-owner directed ("do 1,2,3,7" of the session security recommendations). Work record: `WS-SESSION-SECURITY` in STATE.json; capability `CAP-018`.
 
-Status: **implemented and verified on disposable databases as migration `0134-account-security-devices`. Not yet allocated on main, not on primary.** The id is provisional: main's next manifest id is `0134`, which two earlier workstreams have queued claims for. The migration takes the next free id once those land.
+Status: **implemented and verified on disposable databases as migration `0135-account-security-devices`. Not yet allocated on main, not on primary.** The id is provisional: earlier workstreams have queued claims for the next ids, so it takes the next free id once those land. It was written as `0134` and renumbered when main allocated `0134` to curriculum supplier payouts.
 
 ## Meaningful changes
 
-- **Migration `0134-account-security-devices`**:
+- **Migration `0135-account-security-devices`**:
   - **Session-to-device links.** `auth_session_devices` links each sign-in to the device it came from. `record_sign_in_device` now writes the link and an `account.sign_in.new_device` audit row for each alert. A trigger, `remove_sign_in_device_links`, removes a device's links whenever the device is removed (forgotten, reported, pruned or anonymized).
   - **Device names.** `account_sign_in_devices.label` is the person's own name for a device, 1–60 characters, and is never derived from the browser.
   - **Device commands.**
@@ -36,7 +36,7 @@ All checks ran on local disposable PostgreSQL 16 with `BECOMUNA_DISPOSABLE=1`.
 
 - `compile_schema.py --check` passes.
 - `verify_schema.py` passes: 461 tables, 92 partial uniques, 149 triggers.
-- `db:migration-equivalence` passes: the fresh installation, the historical upgrade through `0134` and the compiled catalog match.
+- `db:migration-equivalence` passes: the fresh installation, the historical upgrade through `0135` and the compiled catalog match.
 - The new integration test `apps/api/tests/integration/account-security-devices.test.ts` checks the following under the restricted application role:
   - device links and listing;
   - naming, and refusing another person's device;
@@ -54,7 +54,7 @@ All checks ran on local disposable PostgreSQL 16 with `BECOMUNA_DISPOSABLE=1`.
 
 ## Remaining work
 
-- Allocate the migration id on main after the queued `0134` claims, renumbering if needed, then land it through a `verify/` branch.
+- Allocate the migration id on main after the queued claims, renumbering if needed, then land it through a `verify/` branch.
 - The browser regression was not run, at the owner's direction.
 - Applying it to primary needs separate owner authorization. The API release must come first, because `sign_out_organization_person` and `record_sign_in_device` change behavior; they only add rows.
 - Workspace actions (beyond page views) are not registered yet; each needs a registry row and a tagged control.

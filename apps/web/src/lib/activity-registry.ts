@@ -2,7 +2,7 @@
  * Activity the browser may report in the person's own self context, with the
  * label My Activity shows: personal pages with their actions, and workspace
  * page views. It must equal the API allowlist and the database identifier
- * registry (forwards 0128 and 0134), and every action must be tagged by exactly the control it
+ * registry (forwards 0128 and 0135), and every action must be tagged by exactly the control it
  * names with `data-activity-action`; tests/activity-registry.test.ts checks
  * all three. Add an entry in all of them, never only here.
  */
