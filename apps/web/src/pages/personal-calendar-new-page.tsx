@@ -10,6 +10,18 @@ import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSession } from '../lib/session.js';
 
+const repeatChoices = [
+  { value: 'none', label: 'Does not repeat' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+] as const;
+
+function wholeBetween(value: unknown, min: number, max: number) {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min && number <= max;
+}
+
 export function PersonalCalendarNewPage() {
   const { client } = useScopedSdk();
   const { session } = useSession();
@@ -65,26 +77,78 @@ export function PersonalCalendarNewPage() {
                 type: 'datetime-local',
                 required: true,
               },
+              {
+                name: 'repeat',
+                label: 'Repeats',
+                type: 'select',
+                initialValue: 'none',
+                options: repeatChoices,
+              },
+              {
+                name: 'interval',
+                label: 'Every',
+                description:
+                  'Days, weeks or months between appointments, from 1 to 12.',
+                type: 'number',
+                initialValue: 1,
+                validate: (value, values) =>
+                  values['repeat'] === 'none' || wholeBetween(value, 1, 12)
+                    ? undefined
+                    : 'Enter a whole number from 1 to 12.',
+              },
+              {
+                name: 'count',
+                label: 'Number of appointments',
+                description:
+                  'Each appointment is a separate dated entry, up to 52 within two years.',
+                type: 'number',
+                initialValue: 10,
+                validate: (value, values) =>
+                  values['repeat'] === 'none' || wholeBetween(value, 2, 52)
+                    ? undefined
+                    : 'Enter a whole number from 2 to 52.',
+              },
             ]}
             submitLabel="Add appointment"
             successLabel="Appointment added."
-            onSubmit={async (values) =>
-              unwrap(
-                await client.PUT('/api/v1/me/calendar/events/{eventId}', {
-                  params: {
-                    path: { eventId: formText(values.idempotencyKey) },
-                  },
+            onSubmit={async (values) => {
+              const body = {
+                operationId,
+                title: formText(values.title),
+                startsAt: localDateTimeInstant(values.start),
+                endsAt: localDateTimeInstant(values.end),
+                timezone,
+                inviteePersonIds: invitees.map((person) => person.personId),
+              };
+              const key = formText(values.idempotencyKey);
+              const repeat = formText(values.repeat);
+              if (
+                repeat !== 'daily' &&
+                repeat !== 'weekly' &&
+                repeat !== 'monthly'
+              ) {
+                return unwrap(
+                  await client.PUT('/api/v1/me/calendar/events/{eventId}', {
+                    params: { path: { eventId: key } },
+                    body,
+                  }),
+                );
+              }
+              const series = unwrap(
+                await client.PUT('/api/v1/me/calendar/series/{seriesId}', {
+                  params: { path: { seriesId: key } },
                   body: {
-                    operationId,
-                    title: formText(values.title),
-                    startsAt: localDateTimeInstant(values.start),
-                    endsAt: localDateTimeInstant(values.end),
-                    timezone,
-                    inviteePersonIds: invitees.map((person) => person.personId),
+                    ...body,
+                    frequency: repeat,
+                    interval: Number(values.interval),
+                    count: Number(values.count),
                   },
                 }),
-              )
-            }
+              );
+              const first = series.occurrences[0];
+              if (!first) throw new Error('The series has no appointments.');
+              return { id: first.eventId };
+            }}
             onSuccess={(event) =>
               void navigate(
                 `/me/calendar/events/${encodeURIComponent(event.id)}`,
