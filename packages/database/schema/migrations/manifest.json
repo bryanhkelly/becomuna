@@ -1298,6 +1298,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0130-classroom-roster-departures and recorded its artifact checksum",
       "skippedMessage": "skipped 0130-classroom-roster-departures; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0131-curriculum-purchase-readback",
+      "sql": "0131-curriculum-purchase-readback.sql",
+      "modelSha256": "9e8590383003b6b8fc966a6e18a33ccec6efe6f39d41b015af1f4615662b6d65",
+      "schemaSha256": "2b62602a7c842fabd8af9ad03343c2a7b44147cf01fcf97e2b5bab9a4e4b29a1",
+      "artifact": "../forward/0131-curriculum-purchase-readback.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0131-curriculum-purchase-readback and recorded its artifact checksum",
+      "skippedMessage": "skipped 0131-curriculum-purchase-readback; recorded checksum matches the forward artifact"
     }
   ]
 }
