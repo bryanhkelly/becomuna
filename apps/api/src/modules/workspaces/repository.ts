@@ -93,7 +93,13 @@ export interface PersonalCalendarRow extends QueryResultRow {
   source_id: string | null;
   calendar_id: string;
   title: string;
-  source_kind: 'learning' | 'event' | 'personal';
+  source_kind:
+    | 'learning'
+    | 'teaching'
+    | 'event'
+    | 'conference'
+    | 'supervision'
+    | 'personal';
   event_state: string;
   organization_id: string;
   organization_name: string;
@@ -255,5 +261,51 @@ export function respondPersonalCalendarInvitation(
     `SELECT ${personalEventColumns}
      FROM becomuna_auth.respond_my_calendar_invitation($1, $2, $3, $4)`,
     [input.sessionId, input.digest, input.eventId, input.response],
+  );
+}
+
+export function myCalendarFeed(sql: Sql) {
+  return sql.query<{ feed_id: string; created_at: Date }>(
+    'SELECT feed_id, created_at FROM becomuna_auth.my_calendar_feed()',
+  );
+}
+
+export function replaceMyCalendarFeed(
+  sql: Sql,
+  input: { sessionId: string; digest: string; tokenSha256: string },
+) {
+  return sql.query<{ feed_id: string; created_at: Date }>(
+    `SELECT feed_id, created_at
+     FROM becomuna_auth.replace_my_calendar_feed($1, $2, $3)`,
+    [input.sessionId, input.digest, input.tokenSha256],
+  );
+}
+
+export function revokeMyCalendarFeed(
+  sql: Sql,
+  input: { sessionId: string; digest: string },
+) {
+  return sql.query<{ revoked: boolean }>(
+    'SELECT becomuna_auth.revoke_my_calendar_feed($1, $2) AS revoked',
+    [input.sessionId, input.digest],
+  );
+}
+
+export interface CalendarFeedRow extends QueryResultRow {
+  event_id: string;
+  title: string;
+  source_kind: string;
+  event_state: string;
+  organization_name: string;
+  starts_at: Date;
+  ends_at: Date;
+}
+
+export function calendarFeedEvents(sql: Sql, tokenSha256: string) {
+  return sql.query<CalendarFeedRow>(
+    `SELECT event_id, title, source_kind, event_state, organization_name,
+            starts_at, ends_at
+     FROM becomuna_auth.calendar_feed_events($1)`,
+    [tokenSha256],
   );
 }

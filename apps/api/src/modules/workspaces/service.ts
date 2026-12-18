@@ -11,6 +11,11 @@ import {
   requireVisibleResult as one,
 } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
+import {
+  calendarFeedDigest,
+  calendarFeedDocument,
+  newCalendarFeedToken,
+} from './calendar-feed.js';
 import * as repository from './repository.js';
 
 export function requirePersonalParticipation(
@@ -338,6 +343,79 @@ export function createWorkspaceService(database: Database) {
           return mapPersonalCalendarEvent(one(rows.rows));
         },
       );
+    },
+    myCalendarFeed(credential: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const row = (await repository.myCalendarFeed(sql)).rows[0];
+          return {
+            active: Boolean(row),
+            createdAt: row ? row.created_at.toISOString() : null,
+          };
+        },
+      );
+    },
+    replaceMyCalendarFeed(credential: string) {
+      const secret = newCalendarFeedToken();
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const row = one(
+            (
+              await repository.replaceMyCalendarFeed(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                tokenSha256: secret.sha256,
+              })
+            ).rows,
+          );
+          return {
+            createdAt: row.created_at.toISOString(),
+            path: `/api/v1/public/calendar-feeds/${secret.token}.ics`,
+          };
+        },
+      );
+    },
+    revokeMyCalendarFeed(credential: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          await repository.revokeMyCalendarFeed(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+          });
+          return { active: false, createdAt: null };
+        },
+      );
+    },
+    /** Anonymous subscription read; the secret token is the only credential. */
+    calendarFeed(token: string) {
+      const digest = calendarFeedDigest(token.replace(/\.ics$/, ''));
+      return database.run({ readOnly: true }, async (sql) => {
+        const rows = (await repository.calendarFeedEvents(sql, digest)).rows;
+        return calendarFeedDocument(
+          rows.map((row) => ({
+            id: row.event_id,
+            title: row.title,
+            sourceKind: row.source_kind,
+            state: row.event_state,
+            organizationName: row.organization_name,
+            startsAt: row.starts_at,
+            endsAt: row.ends_at,
+          })),
+          new Date(),
+        );
+      });
     },
     workspace(credential: string, operationId?: string) {
       return withWorkspacePrincipal(

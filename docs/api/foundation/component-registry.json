@@ -592,7 +592,8 @@
       "consumers": ["apps/api/src/modules/instruction/routes.ts"],
       "test_refs": [
         "apps/api/tests/integration/reference-workflows.test.ts",
-        "apps/api/tests/integration/instruction-delivery.test.ts"
+        "apps/api/tests/integration/instruction-delivery.test.ts",
+        "apps/api/tests/integration/launch-workflows.test.ts"
       ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
@@ -624,6 +625,17 @@
           "test_ref": "apps/api/tests/integration/instruction-delivery.test.ts",
           "positive": "assert.equal(presentationMedia.response.status, 200)",
           "negative": "assert.equal(deniedPresentationMedia.response.status, 404)"
+        },
+        {
+          "operation_id": "readCalendarFeed",
+          "method": "get",
+          "path": "/api/v1/public/calendar-feeds/{token}",
+          "mode": "public",
+          "workstream": "WS-03",
+          "policy": "The feed resolves only an active, unrevoked 256-bit secret stored as its SHA-256 digest, for an active person; it discloses titles, times, state and organization names of that person's own calendar only. Unknown, replaced and revoked feeds are concealed as not found.",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.equal(feedResponse.status, 200)",
+          "negative": "assert.equal(revoked.status, 404)"
         }
       ]
     },

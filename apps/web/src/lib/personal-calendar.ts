@@ -1,22 +1,41 @@
 import { formatMonth } from './format.js';
 
-export type AccountCalendarSource = 'learning' | 'event' | 'personal';
+export type AccountCalendarSource =
+  'learning' | 'teaching' | 'event' | 'conference' | 'supervision' | 'personal';
 
 export function accountCalendarSourceLabel(
   source: AccountCalendarSource,
 ): string {
   if (source === 'learning') return 'Class session';
+  if (source === 'teaching') return 'Teaching';
   if (source === 'event') return 'Community event';
+  if (source === 'conference') return 'Conference';
+  if (source === 'supervision') return 'Supervision duty';
   return 'Personal appointment';
 }
 
 export function accountCalendarDestination(item: {
   source: AccountCalendarSource;
   id: string;
+  sourceId?: string | null;
   participantId?: string | null;
 }): { href: string; label: string } {
   if (item.source === 'learning') {
     return { href: '/me/activity', label: 'My Activity' };
+  }
+  if (item.source === 'teaching') {
+    return item.sourceId
+      ? {
+          href: `/teaching/classes/${encodeURIComponent(item.sourceId)}`,
+          label: 'Open class',
+        }
+      : { href: '/teaching', label: 'Teaching' };
+  }
+  if (item.source === 'conference') {
+    return { href: '/conferences', label: 'Conferences' };
+  }
+  if (item.source === 'supervision') {
+    return { href: '/teaching', label: 'Supervision duties' };
   }
   // An event the person was invited to opens like an appointment, where they
   // can answer the invitation; registered events stay with My Events.
@@ -115,13 +134,19 @@ export function monthCalendarGrid(
 
 const sourceActivity = {
   learning: 'class-session',
+  teaching: 'class-session',
   event: 'community-event',
+  conference: 'conference',
+  supervision: 'appointment',
   personal: 'appointment',
 } as const;
 
 const sourceKind = {
   learning: 'session',
+  teaching: 'session',
   event: 'event',
+  conference: 'conference',
+  supervision: 'event',
   personal: 'appointment',
 } as const;
 
@@ -134,6 +159,7 @@ export function accountCalendarEntry(item: {
   startsAt: string;
   endsAt: string;
   organizationName?: string | null;
+  sourceId?: string | null;
   participantId?: string | null;
 }) {
   const start = new Date(item.startsAt);
