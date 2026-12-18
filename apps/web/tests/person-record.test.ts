@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   authorityAreas,
+  auditSummary,
+  daysUntil,
+  guardianFeaturesApply,
   personRecordHref,
+  personTimeline,
+  toCsv,
+  type PersonDetails,
   personRecordTabs,
   personRoleSummary,
   personStatus,
@@ -63,6 +69,7 @@ void test('one person with several roles shows every applicable section once', (
     'access',
     'teaching',
     'learning',
+    'schedule',
     'relationships',
     'activity',
   ]);
@@ -75,6 +82,7 @@ void test('revoked roles do not open teaching or learning sections', () => {
   });
   assert.deepEqual(personRecordTabs(person), [
     'access',
+    'schedule',
     'relationships',
     'activity',
   ]);
@@ -155,5 +163,108 @@ void test('rosters open the person record only for directory readers', () => {
       (link) => link.label === 'Person record',
     ),
     false,
+  );
+});
+
+function details(overrides: Partial<PersonDetails> = {}): PersonDetails {
+  return {
+    adult: null,
+    teachingLoad: [],
+    classAge: [],
+    collectors: null,
+    custodyHold: null,
+    communication: null,
+    audit: null,
+    admissions: null,
+    purchases: null,
+    invoices: null,
+    credentials: null,
+    qualifications: null,
+    canOffboard: false,
+    canRecordQualifications: false,
+    ...overrides,
+  };
+}
+
+void test('the timeline merges record history and audited changes, newest first', () => {
+  const timeline = personTimeline(
+    [
+      {
+        occurredAt: '2026-12-01T00:00:00.000Z',
+        kind: 'role',
+        recordId: 'role-1',
+        summary: 'Teacher role assigned',
+      },
+    ],
+    [
+      {
+        auditId: 'audit-1',
+        occurredAt: '2026-12-03T00:00:00.000Z',
+        action: 'role_assignment_end_set',
+        objectType: 'role_assignment',
+        objectId: 'role-1',
+        actorId: 'person-2',
+        actorName: 'Rae Admin',
+      },
+      {
+        auditId: 'audit-2',
+        occurredAt: '2026-11-30T00:00:00.000Z',
+        action: 'something_new',
+        objectType: 'person',
+        objectId: 'person-1',
+        actorId: null,
+        actorName: null,
+      },
+    ],
+  );
+  assert.deepEqual(
+    timeline.map((entry) => [entry.summary, entry.audited]),
+    [
+      ['Role end date changed by Rae Admin', true],
+      ['Teacher role assigned', false],
+      ['Something new', true],
+    ],
+  );
+  assert.deepEqual(personTimeline([], null), []);
+});
+
+void test('audit summaries name the change and who made it', () => {
+  assert.equal(
+    auditSummary({
+      auditId: 'a',
+      occurredAt: instant,
+      action: 'person_offboarded',
+      objectType: 'person',
+      objectId: 'p',
+      actorId: 'x',
+      actorName: 'Rae Admin',
+    }),
+    'Offboarded from the organization by Rae Admin',
+  );
+});
+
+void test('guardian features stay available unless the record shows an adult', () => {
+  assert.equal(guardianFeaturesApply(undefined), true);
+  assert.equal(guardianFeaturesApply(details()), true);
+  assert.equal(guardianFeaturesApply(details({ adult: false })), true);
+  assert.equal(guardianFeaturesApply(details({ adult: true })), false);
+});
+
+void test('days until counts whole days and goes negative once passed', () => {
+  const now = Date.parse('2026-12-10T12:00:00.000Z');
+  assert.equal(daysUntil('2026-12-20T12:00:00.000Z', now), 10);
+  assert.equal(daysUntil('2026-12-10T18:00:00.000Z', now), 0);
+  assert.equal(daysUntil('2026-12-09T12:00:00.000Z', now), -1);
+});
+
+void test('CSV output quotes separators and neutralizes spreadsheet formulas', () => {
+  assert.equal(
+    toCsv([
+      ['Name', 'Note'],
+      ['Lee, Ada', 'said "hi"'],
+      ['=HYPERLINK("x")', '@cmd'],
+      ['-1', 'plain'],
+    ]),
+    'Name,Note\r\n"Lee, Ada","said ""hi"""\r\n"\'=HYPERLINK(""x"")",\'@cmd\r\n\'-1,plain\r\n',
   );
 });

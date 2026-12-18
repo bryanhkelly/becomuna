@@ -53,7 +53,12 @@ function current(role: PersonRole) {
 }
 
 export type PersonRecordTab =
-  'access' | 'teaching' | 'learning' | 'relationships' | 'activity';
+  | 'access'
+  | 'teaching'
+  | 'learning'
+  | 'schedule'
+  | 'relationships'
+  | 'activity';
 
 /**
  * Which sections of the record apply. A section appears when the person holds
@@ -76,7 +81,7 @@ export function personRecordTabs(record: PersonRecord): PersonRecordTab[] {
     record.academicRecords.length
   )
     tabs.push('learning');
-  tabs.push('relationships', 'activity');
+  tabs.push('schedule', 'relationships', 'activity');
   return tabs;
 }
 
@@ -142,4 +147,89 @@ export function authorityAreas(scope: Record<string, unknown>) {
     .filter(([, granted]) => granted === true)
     .map(([key]) => authorityLabels[key] ?? readableCode(key));
   return areas.length ? areas.join(', ') : 'No areas';
+}
+
+/** The record's deeper sections. A null section is one the viewer may not read. */
+export type PersonDetails =
+  paths['/api/v1/organizations/{organizationId}/people/{personId}/details']['get']['responses'][200]['content']['application/json'];
+export type PersonScheduleEntry =
+  paths['/api/v1/organizations/{organizationId}/people/{personId}/schedule']['get']['responses'][200]['content']['application/json']['items'][number];
+export type PersonQualification = NonNullable<
+  PersonDetails['qualifications']
+>[number];
+export type PersonAuditEvent = NonNullable<PersonDetails['audit']>[number];
+
+const auditPhrases: Record<string, string> = {
+  person_operation_profile_created: 'Program profile created',
+  person_operation_profile_updated: 'Program profile corrected',
+  role_assignment_end_set: 'Role end date changed',
+  person_offboarded: 'Offboarded from the organization',
+  professional_qualification_recorded: 'Professional record added',
+  professional_qualification_verified: 'Professional record verified',
+  professional_qualification_revoked: 'Professional record revoked',
+};
+
+/** A plain-language line for one audited change. */
+export function auditSummary(event: PersonAuditEvent) {
+  const what = auditPhrases[event.action] ?? readableCode(event.action);
+  return event.actorName ? `${what} by ${event.actorName}` : what;
+}
+
+export type PersonTimelineEntry = {
+  key: string;
+  occurredAt: string;
+  summary: string;
+  audited: boolean;
+};
+
+/**
+ * Record history and audited changes in one newest-first timeline. Audit
+ * entries say who made each change; record entries say when it took effect.
+ */
+export function personTimeline(
+  activity: PersonRecord['activity'],
+  audit: readonly PersonAuditEvent[] | null | undefined,
+): PersonTimelineEntry[] {
+  return [
+    ...activity.map((event) => ({
+      key: `record:${event.kind}:${event.recordId}:${event.occurredAt}`,
+      occurredAt: event.occurredAt,
+      summary: event.summary,
+      audited: false,
+    })),
+    ...(audit ?? []).map((event) => ({
+      key: `audit:${event.auditId}`,
+      occurredAt: event.occurredAt,
+      summary: auditSummary(event),
+      audited: true,
+    })),
+  ].sort(
+    (a, b) =>
+      Date.parse(b.occurredAt) - Date.parse(a.occurredAt) ||
+      a.key.localeCompare(b.key),
+  );
+}
+
+/**
+ * Guardian features apply unless the recorded birth date shows an adult.
+ * With no birth date recorded the record cannot tell, so they stay available.
+ */
+export function guardianFeaturesApply(details: PersonDetails | undefined) {
+  return details?.adult !== true;
+}
+
+/** Days until an instant, rounded down; negative once it has passed. */
+export function daysUntil(value: string, now = Date.now()) {
+  return Math.floor((Date.parse(value) - now) / 86_400_000);
+}
+
+function csvCell(value: string) {
+  // A leading formula character would run as a formula in a spreadsheet.
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+}
+
+/** RFC 4180 text for a header row and data rows, safe to open in a spreadsheet. */
+export function toCsv(rows: readonly (readonly string[])[]) {
+  return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }

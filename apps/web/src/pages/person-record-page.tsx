@@ -1,10 +1,11 @@
 import { PersonProfilePage, type ContentTab } from '@becomuna/brentwood';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { PersonAccessTab } from '../components/person-record/person-access-tab.js';
 import { PersonActivityTab } from '../components/person-record/person-activity-tab.js';
 import { PersonLearningTab } from '../components/person-record/person-learning-tab.js';
 import { PersonRelationshipsTab } from '../components/person-record/person-relationships-tab.js';
+import { PersonScheduleTab } from '../components/person-record/person-schedule-tab.js';
 import { PersonTeachingTab } from '../components/person-record/person-teaching-tab.js';
 import { useScopeRecords } from '../components/record-selectors.js';
 import { unwrap } from '../lib/api.js';
@@ -32,6 +33,7 @@ const tabLabels: Record<PersonRecordTab, string> = {
   access: 'Roles and access',
   teaching: 'Teaching',
   learning: 'Learning',
+  schedule: 'Schedule',
   relationships: 'Relationships',
   activity: 'Activity',
 };
@@ -66,6 +68,17 @@ export function PersonRecordPage() {
         ),
       ),
   );
+  const detailsQuery = useSdkQuery(
+    `${scopeKey}:organization:${organizationId}:person:${personId}:details`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/details',
+          { signal, headers, params: { path: { organizationId, personId } } },
+        ),
+      ),
+  );
+  const details = detailsQuery.data;
   const scopeRecords = useScopeRecords(organizationId);
   const scopeNames = useMemo(
     () =>
@@ -92,7 +105,11 @@ export function PersonRecordPage() {
         }
       : null,
   );
-  const refresh = record.refetch;
+  const refreshRecord = record.refetch;
+  const refreshDetails = detailsQuery.refetch;
+  const refresh = useCallback(async () => {
+    await Promise.all([refreshRecord(), refreshDetails()]);
+  }, [refreshRecord, refreshDetails]);
   const organizationName =
     scopeRecords.data?.organization[0]?.label ?? 'Organization';
   const breadcrumbs = (
@@ -123,17 +140,32 @@ export function PersonRecordPage() {
           id === 'access' ? (
             <PersonAccessTab
               record={data}
+              details={details}
               scopeNames={scopeNames}
               refresh={refresh}
             />
           ) : id === 'teaching' ? (
-            <PersonTeachingTab record={data} refresh={refresh} />
+            <PersonTeachingTab
+              record={data}
+              details={details}
+              refresh={refresh}
+            />
           ) : id === 'learning' ? (
-            <PersonLearningTab record={data} />
+            <PersonLearningTab
+              record={data}
+              details={details}
+              refresh={refresh}
+            />
+          ) : id === 'schedule' ? (
+            <PersonScheduleTab record={data} details={details} />
           ) : id === 'relationships' ? (
-            <PersonRelationshipsTab record={data} refresh={refresh} />
+            <PersonRelationshipsTab
+              record={data}
+              details={details}
+              refresh={refresh}
+            />
           ) : (
-            <PersonActivityTab record={data} />
+            <PersonActivityTab record={data} details={details} />
           ),
       }))
     : [];
@@ -193,6 +225,17 @@ export function PersonRecordPage() {
                     id: 'legal-name',
                     label: 'Legal name',
                     value: `${data.givenName} ${data.familyName}`,
+                  },
+                ]
+              : []),
+            ...(details && details.adult !== null
+              ? [
+                  {
+                    id: 'age-designation',
+                    label: 'Age designation',
+                    value: details.adult
+                      ? 'Adult (18 or older)'
+                      : 'Minor (under 18)',
                   },
                 ]
               : []),

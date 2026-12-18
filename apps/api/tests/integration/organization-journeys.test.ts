@@ -1875,6 +1875,20 @@ void test(
           { params: { path: { organizationId: IDS.org } } },
         );
         assert.equal(crossTenantDirectory.response.status, 404);
+        const crossTenantDetails = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/details',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.learner },
+            },
+          },
+        );
+        assert.equal(crossTenantDetails.response.status, 404);
+        const crossTenantExpiring = await client.GET(
+          '/api/v1/organizations/{organizationId}/expiring-qualifications',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(crossTenantExpiring.response.status, 404);
         await signIn('staff-a');
         const profile = await client.PUT(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
@@ -1979,6 +1993,359 @@ void test(
           'NORTH-014',
         );
         assert.equal(registrarProfiles.data?.items?.[0]?.['birthDate'], null);
+
+        // The deeper record: registrars see workload and safety sections, never
+        // the audit trail, finance or professional records.
+        const registrarDetails = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/details',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: northTeacher },
+            },
+          },
+        );
+        assert.equal(registrarDetails.response.status, 200);
+        assert.equal(registrarDetails.data?.adult, false);
+        assert.deepEqual(registrarDetails.data?.teachingLoad, []);
+        assert.equal(registrarDetails.data?.audit, null);
+        assert.equal(registrarDetails.data?.purchases, null);
+        assert.equal(registrarDetails.data?.qualifications, null);
+        assert.equal(registrarDetails.data?.communication, null);
+        assert.equal(registrarDetails.data?.canOffboard, false);
+        const registrarOffboard = await client.POST(
+          '/api/v1/organizations/{organizationId}/people/{personId}/offboarding',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: northTeacher },
+            },
+            body: { reason: 'Not permitted' },
+          },
+        );
+        assert.equal(registrarOffboard.response.status, 404);
+
+        await signIn('staff-a', IDS.org);
+        const scheduleStart = new Date();
+        const schedule = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/schedule',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: northTeacher },
+              query: {
+                start: scheduleStart.toISOString(),
+                end: new Date(
+                  scheduleStart.getTime() + 7 * 86_400_000,
+                ).toISOString(),
+              },
+            },
+          },
+        );
+        assert.equal(schedule.response.status, 200);
+        assert.ok(Array.isArray(schedule.data?.items));
+        const longSchedule = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/schedule',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: northTeacher },
+              query: {
+                start: scheduleStart.toISOString(),
+                end: new Date(
+                  scheduleStart.getTime() + 120 * 86_400_000,
+                ).toISOString(),
+              },
+            },
+          },
+        );
+        assert.equal(longSchedule.response.status, 422);
+
+        const qualificationId = randomUUID();
+        const inTenDays = new Date(Date.now() + 10 * 86_400_000).toISOString();
+        const qualificationBody = {
+          kind: 'clearance' as const,
+          title: 'Background check',
+          issuer: 'State registry',
+          identifier: 'BC-1001',
+          validFrom: new Date(Date.now() - 86_400_000).toISOString(),
+          validTo: inTenDays,
+          verified: true,
+        };
+        const recordQualification = (body: typeof qualificationBody) =>
+          client.PUT(
+            '/api/v1/organizations/{organizationId}/people/{personId}/qualifications/{qualificationId}',
+            {
+              params: {
+                path: {
+                  organizationId: IDS.org,
+                  personId: northTeacher,
+                  qualificationId,
+                },
+              },
+              body,
+              headers: { 'Idempotency-Key': qualificationId },
+            },
+          );
+        const recorded = await recordQualification(qualificationBody);
+        assert.equal(recorded.response.status, 200);
+        assert.equal(recorded.data?.state, 'verified');
+        assert.equal(
+          (await recordQualification(qualificationBody)).response.status,
+          200,
+        );
+        assert.equal(
+          (
+            await recordQualification({
+              ...qualificationBody,
+              issuer: 'Other registry',
+            })
+          ).response.status,
+          409,
+        );
+        const expiring = await client.GET(
+          '/api/v1/organizations/{organizationId}/expiring-qualifications',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { withinDays: 30 },
+            },
+          },
+        );
+        assert.deepEqual(
+          expiring.data?.items.map((item) => [
+            item.qualificationId,
+            item.personId,
+            item.expired,
+          ]),
+          [[qualificationId, northTeacher, false]],
+        );
+
+        const teacherAssignment = 'f2000000-0000-4000-8000-000000000070';
+        const setEnd = (validTo: string | null) =>
+          client.PUT(
+            '/api/v1/organizations/{organizationId}/role-assignments/{assignmentId}/end',
+            {
+              params: {
+                path: {
+                  organizationId: IDS.org,
+                  assignmentId: teacherAssignment,
+                },
+              },
+              body: { validTo },
+            },
+          );
+        const roleEndsAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
+        const ended = await setEnd(roleEndsAt);
+        assert.equal(ended.response.status, 200);
+        assert.equal(
+          new Date(ended.data?.validTo ?? '').toISOString(),
+          roleEndsAt,
+        );
+        assert.equal(
+          (await setEnd(new Date(Date.now() - 86_400_000).toISOString()))
+            .response.status,
+          422,
+        );
+        const wrongOrganizationEnd = await client.PUT(
+          '/api/v1/organizations/{organizationId}/role-assignments/{assignmentId}/end',
+          {
+            params: {
+              path: {
+                organizationId: IDS.harbor,
+                assignmentId: teacherAssignment,
+              },
+            },
+            headers: { 'X-Becomuna-Organization': IDS.harbor },
+            body: { validTo: null },
+          },
+        );
+        assert.equal(wrongOrganizationEnd.response.status, 404);
+        assert.equal((await setEnd(null)).response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) || '|' || bool_and(ra.valid_to IS NULL) FROM audit_events ae JOIN role_assignments ra ON ra.id = ae.object_id WHERE ae.object_id='${teacherAssignment}' AND ae.action='role_assignment_end_set'`,
+          ).trim(),
+          '2|true',
+        );
+
+        const managerDetails = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/details',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: northTeacher },
+            },
+          },
+        );
+        assert.equal(managerDetails.response.status, 200);
+        assert.equal(managerDetails.data?.canOffboard, true);
+        assert.equal(managerDetails.data?.canRecordQualifications, true);
+        assert.deepEqual(managerDetails.data?.purchases, []);
+        assert.ok(managerDetails.data?.communication);
+        assert.deepEqual(
+          managerDetails.data?.qualifications?.map((item) => [
+            item.qualificationId,
+            item.state,
+            item.expiringSoon,
+            item.identifier,
+          ]),
+          [[qualificationId, 'verified', true, 'BC-1001']],
+        );
+        const auditActions = new Set(
+          managerDetails.data?.audit?.map((event) => event.action),
+        );
+        for (const action of [
+          'person_operation_profile_updated',
+          'professional_qualification_recorded',
+          'role_assignment_end_set',
+        ]) {
+          assert.ok(auditActions.has(action), action);
+        }
+        assert.ok(
+          managerDetails.data?.audit?.every(
+            (event) => event.actorName !== null,
+          ),
+        );
+
+        const decide = (body: {
+          decision: 'verify' | 'revoke';
+          reason?: string;
+        }) =>
+          client.POST(
+            '/api/v1/organizations/{organizationId}/qualifications/{qualificationId}/decision',
+            {
+              params: {
+                path: { organizationId: IDS.org, qualificationId },
+              },
+              body,
+            },
+          );
+        assert.equal(
+          (await decide({ decision: 'revoke' })).response.status,
+          422,
+        );
+        const revokedQualification = await decide({
+          decision: 'revoke',
+          reason: 'Superseded by renewal',
+        });
+        assert.equal(revokedQualification.data?.state, 'revoked');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT state || '|' || revocation_reason FROM professional_qualifications WHERE id='${qualificationId}'`,
+          ).trim(),
+          'revoked|Superseded by renewal',
+        );
+
+        const byLocalIdentifier = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-directory',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { name: 'north-014' },
+            },
+          },
+        );
+        assert.deepEqual(
+          byLocalIdentifier.data?.items.map((item) => item.personId),
+          [northTeacher],
+        );
+        const byEmail = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-directory',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { name: 'Tess.North@example.test' },
+            },
+          },
+        );
+        assert.deepEqual(
+          byEmail.data?.items.map((item) => item.personId),
+          [northTeacher],
+        );
+        const pendingDirectory = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-directory',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { state: 'pending', limit: 99 },
+            },
+          },
+        );
+        assert.equal(pendingDirectory.response.status, 200);
+        assert.ok(
+          pendingDirectory.data?.items.every((item) =>
+            item.roles.some((role) => role.state === 'pending'),
+          ),
+        );
+        assert.equal(
+          pendingDirectory.data?.items.some(
+            (item) => item.personId === northTeacher,
+          ),
+          false,
+        );
+        const unknownSite = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-directory',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { siteId: randomUUID() },
+            },
+          },
+        );
+        assert.deepEqual(unknownSite.data?.items, []);
+
+        // Offboarding ends roles with a recorded reason, never for oneself.
+        const leaver = randomUUID();
+        const leaverAssignment = randomUUID();
+        assert.equal(
+          (
+            await invite({
+              assignmentId: leaverAssignment,
+              personId: leaver,
+              accountId: randomUUID(),
+              grantId: randomUUID(),
+              contactId: randomUUID(),
+              givenName: 'Lee',
+              familyName: 'Leaver',
+              email: 'lee.leaver@example.test',
+              roleCode: 'teacher',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            })
+          ).response.status,
+          201,
+        );
+        const offboard = (personId: string, reason: string) =>
+          client.POST(
+            '/api/v1/organizations/{organizationId}/people/{personId}/offboarding',
+            {
+              params: { path: { organizationId: IDS.org, personId } },
+              body: { reason },
+            },
+          );
+        const staffPerson = psql(
+          DATABASE,
+          `SELECT g.person_id FROM auth_identities i JOIN account_person_grants g ON g.account_id = i.account_id AND g.grant_kind = 'self' WHERE i.subject = 'staff-a' LIMIT 1`,
+        ).trim();
+        assert.equal(
+          (await offboard(staffPerson, 'Leaving')).response.status,
+          422,
+        );
+        const offboarded = await offboard(leaver, 'Contract ended');
+        assert.equal(offboarded.response.status, 200);
+        assert.equal(offboarded.data?.revokedRoles, 1);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT (revoked_at IS NOT NULL)::text FROM role_assignments WHERE id='${leaverAssignment}'`,
+          ).trim(),
+          'true',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT details->>'reason' FROM audit_events WHERE object_id='${leaver}' AND action='person_offboarded'`,
+          ).trim(),
+          'Contract ended',
+        );
 
         await signIn('staff-a');
         assert.equal(

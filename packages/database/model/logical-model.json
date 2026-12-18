@@ -11198,15 +11198,59 @@
             "expired",
             "revoked"
           ]
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "identifier",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "verified_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revocation_reason",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [
-        "valid_to > valid_from when both non-null."
+        "valid_to > valid_from when both non-null.",
+        "An organization records, verifies and revokes a staff qualification; verified rows name the verifier and time, revoked rows keep their reason. Expiry is valid_to."
       ],
       "index_candidates": [
         "person_id"
       ],
-      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "verbs": "Record, verify and revoke within the recording organization; read on the person record.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
       "security": "Owner and resource scope; deny by default; no implicit relationship access",
       "structured_constraints": [
@@ -11224,6 +11268,16 @@
           "name": "professional_qualifications_positive_validity",
           "kind": "check",
           "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "professional_qualifications_title_length",
+          "kind": "check",
+          "expression": "title IS NULL OR char_length(title) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "professional_qualifications_verification",
+          "kind": "check",
+          "expression": "(state <> 'verified' OR organization_id IS NULL OR (verified_by IS NOT NULL AND verified_at IS NOT NULL)) AND (state <> 'revoked' OR organization_id IS NULL OR revoked_at IS NOT NULL)"
         }
       ]
     },
@@ -18796,7 +18850,8 @@
       ],
       "index_candidates": [
         "actor_id",
-        "scope_id"
+        "scope_id",
+        "object_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",

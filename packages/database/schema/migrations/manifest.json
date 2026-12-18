@@ -1328,6 +1328,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0133-site-device-administration and recorded its artifact checksum",
       "skippedMessage": "skipped 0133-site-device-administration; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0134-person-record-depth",
+      "sql": "0134-person-record-depth.sql",
+      "modelSha256": "a7d629dab8c30d3dcbc4717cd43bf41071e32a20c2eeda5689048c1257146c9f",
+      "schemaSha256": "c26ba317336c8ce63a2fb681779e691131e6b5cfb48ae1ca1f2aa4ce862fe7b4",
+      "artifact": "../forward/0134-person-record-depth.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0134-person-record-depth and recorded its artifact checksum",
+      "skippedMessage": "skipped 0134-person-record-depth; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -14,6 +14,15 @@ The product owner dispatched one end-to-end integration agent on December 17 for
 - Existing records can be corrected and their lifecycle managed in place: assign or revoke roles, correct program profiles, enable or disable access, place or end staff placements, and grant or revoke guardian authority.
 - Navigation runs between people, classes, programs, sites and the organization. Records are chosen by name instead of by typed id.
 - Directory access, record-level reads and tenant isolation are enforced in the database, not in the browser.
+- The record goes deeper (December 18 slice; [log](../log/2026-12/2026-12-18-person-record-depth.md)):
+  - a Schedule tab with the next two weeks and the teaching load;
+  - role end dates, offboarding with a reason, and class withdrawal and transfer;
+  - safety and release details, with guardian features limited to minors;
+  - read-only communication preferences;
+  - the audit trail in Activity;
+  - admissions, purchases, invoices and credentials;
+  - teacher professional records with expiry;
+  - directory filters by site and status, search by local ID or email, and CSV export.
 
 ## Acceptance
 
@@ -26,5 +35,6 @@ The product owner dispatched one end-to-end integration agent on December 17 for
   - multiple roles on one person, without duplicates
   - cross-tenant denial
 - `0124-organization-person-record` is applied to primary. Live HTTP acceptance against primary remains.
+- The person-record-depth migration is verified on disposable databases and is not applied to primary. Applying it needs separate owner authorization.
 
 [Current evidence, delivered slices and owned gaps](../log/2026-12/2026-12-17-people-lifecycle-360.md)

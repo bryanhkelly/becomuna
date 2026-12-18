@@ -1,13 +1,31 @@
 import { Panel, RecordList, RecordRow } from '@becomuna/brentwood';
 import { formatDateTime } from '../../lib/format.js';
-import type { PersonRecord } from '../../lib/person-record.js';
+import {
+  personTimeline,
+  type PersonDetails,
+  type PersonRecord,
+} from '../../lib/person-record.js';
 
-/** Lifecycle history drawn from the person's persisted records, newest first. */
-export function PersonActivityTab({ record }: { record: PersonRecord }) {
+/**
+ * Lifecycle history drawn from the person's persisted records and, for people
+ * who manage this person, the audited changes and who made them. Newest first.
+ */
+export function PersonActivityTab({
+  record,
+  details,
+}: {
+  record: PersonRecord;
+  details: PersonDetails | undefined;
+}) {
+  const audited = Array.isArray(details?.audit);
   return (
     <Panel
       title="Activity"
-      description="Changes to roles, relationships, staffing and enrollment, from the records themselves."
+      description={
+        audited
+          ? 'Changes to roles, relationships, staffing and enrollment, with the audited changes and who made them.'
+          : 'Changes to roles, relationships, staffing and enrollment, from the records themselves.'
+      }
     >
       <RecordList
         label={`Activity for ${record.givenName} ${record.familyName}`}
@@ -15,11 +33,12 @@ export function PersonActivityTab({ record }: { record: PersonRecord }) {
         ordered
         empty="No recorded activity you can see."
       >
-        {record.activity.map((event) => (
+        {personTimeline(record.activity, details?.audit).map((event) => (
           <RecordRow
-            key={`${event.kind}:${event.recordId}:${event.occurredAt}`}
+            key={event.key}
             title={event.summary}
             lead={formatDateTime(event.occurredAt)}
+            {...(event.audited ? { context: 'Audit' } : {})}
           />
         ))}
       </RecordList>
