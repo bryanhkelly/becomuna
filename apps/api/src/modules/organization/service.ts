@@ -30,6 +30,188 @@ function assertOrganization(
   }
 }
 
+type PersonRecordItem = Record<string, unknown>;
+
+const personRecordInstants = new Set([
+  'createdAt',
+  'validFrom',
+  'validTo',
+  'revokedAt',
+  'startsAt',
+  'endsAt',
+  'classStartsAt',
+  'classEndsAt',
+]);
+
+/** Normalize jsonb timestamps to the canonical ISO instant format. */
+function personRecordItems(items: PersonRecordItem[] | null | undefined) {
+  return (items ?? []).map((item) =>
+    Object.fromEntries(
+      Object.entries(item).map(([key, value]) => [
+        key,
+        personRecordInstants.has(key) ? instant(value) : (value ?? null),
+      ]),
+    ),
+  );
+}
+
+type PersonActivity = {
+  occurredAt: string;
+  kind: string;
+  recordId: string;
+  summary: string;
+};
+
+function readable(code: unknown) {
+  return (typeof code === 'string' ? code : '').replaceAll('_', ' ');
+}
+
+/**
+ * The person's lifecycle history, derived only from the persisted timestamps of
+ * the records this read already returns. Newest first.
+ */
+function personActivity(record: {
+  personCreatedAt: string | null;
+  accountDisabledAt: string | null;
+  accountId: string | null;
+  personId: string;
+  roles: PersonRecordItem[];
+  guardians: PersonRecordItem[];
+  dependents: PersonRecordItem[];
+  operationStaff: PersonRecordItem[];
+  classStaff: PersonRecordItem[];
+  programEnrollments: PersonRecordItem[];
+  classEnrollments: PersonRecordItem[];
+}): PersonActivity[] {
+  const events: PersonActivity[] = [];
+  const add = (
+    occurredAt: unknown,
+    kind: string,
+    recordId: unknown,
+    summary: string,
+  ) => {
+    if (typeof occurredAt === 'string' && typeof recordId === 'string')
+      events.push({ occurredAt, kind, recordId, summary });
+  };
+  const now = Date.now();
+  const past = (value: unknown) =>
+    typeof value === 'string' && Date.parse(value) <= now ? value : null;
+  add(
+    record.personCreatedAt,
+    'person_created',
+    record.personId,
+    'Person record created',
+  );
+  if (record.accountId)
+    add(
+      record.accountDisabledAt,
+      'account_disabled',
+      record.accountId,
+      'Account disabled',
+    );
+  for (const role of record.roles) {
+    const name = readable(role['roleCode']);
+    add(
+      role['createdAt'],
+      'role_assigned',
+      role['assignmentId'],
+      `Assigned ${name} role`,
+    );
+    if (role['validFrom'] && role['validFrom'] !== role['createdAt'])
+      add(
+        past(role['validFrom']),
+        'role_accepted',
+        role['assignmentId'],
+        `${name} role became effective`,
+      );
+    add(
+      role['revokedAt'],
+      'role_revoked',
+      role['assignmentId'],
+      `${name} role revoked`,
+    );
+  }
+  for (const authority of record.guardians) {
+    const name = `${String(authority['givenName'])} ${String(authority['familyName'])}`;
+    add(
+      authority['validFrom'],
+      'guardian_established',
+      authority['authorityId'],
+      `Guardian authority established for ${name}`,
+    );
+    add(
+      authority['revokedAt'],
+      'guardian_revoked',
+      authority['authorityId'],
+      `Guardian authority revoked for ${name}`,
+    );
+  }
+  for (const authority of record.dependents) {
+    const name = `${String(authority['givenName'])} ${String(authority['familyName'])}`;
+    add(
+      authority['validFrom'],
+      'dependent_established',
+      authority['authorityId'],
+      `Became guardian of ${name}`,
+    );
+    add(
+      authority['revokedAt'],
+      'dependent_revoked',
+      authority['authorityId'],
+      `Guardian authority for ${name} revoked`,
+    );
+  }
+  for (const staff of record.operationStaff) {
+    add(
+      staff['validFrom'],
+      'operation_placed',
+      staff['assignmentId'],
+      `Placed as ${readable(staff['role'])} in ${String(staff['operationName'])}`,
+    );
+    add(
+      past(staff['validTo']),
+      'operation_placement_ended',
+      staff['assignmentId'],
+      `Placement in ${String(staff['operationName'])} ended`,
+    );
+  }
+  for (const staff of record.classStaff) {
+    add(
+      staff['validFrom'],
+      'class_staffed',
+      staff['assignmentId'],
+      `Assigned as ${readable(staff['role'])} for ${String(staff['classTitle'])}`,
+    );
+    add(
+      past(staff['validTo']),
+      'class_staffing_ended',
+      staff['assignmentId'],
+      `Stopped teaching ${String(staff['classTitle'])}`,
+    );
+  }
+  for (const enrollment of record.programEnrollments) {
+    add(
+      enrollment['createdAt'],
+      'program_enrolled',
+      enrollment['enrollmentId'],
+      `Enrolled in ${String(enrollment['deploymentName'])}`,
+    );
+  }
+  for (const placement of record.classEnrollments) {
+    add(
+      placement['createdAt'],
+      'class_enrolled',
+      placement['classEnrollmentId'],
+      `Placed in ${String(placement['classTitle'])}`,
+    );
+  }
+  return events.sort((a, b) =>
+    a.occurredAt === b.occurredAt
+      ? a.recordId.localeCompare(b.recordId)
+      : b.occurredAt.localeCompare(a.occurredAt),
+  );
+}
+
 export function createOrganizationService(
   database: Database,
   verifier: IdentityVerifier | undefined,
@@ -677,6 +859,25 @@ export function createOrganizationService(
         credential,
         false,
         async (sql, principal) => {
+          // One person, one identity: someone already in this organization under
+          // this email gets the role on their existing record, not a new person.
+          const existing = await repository.organizationPersonByEmail(
+            sql,
+            organizationId,
+            body.email,
+          );
+          if (
+            existing.rows.some(
+              (row) => row.established && row.person_id !== body.personId,
+            )
+          ) {
+            throw new ApiError(
+              409,
+              'person_exists',
+              'A person with this email is already in this organization. Assign the role on their record instead.',
+              { fields: { email: ['already belongs to a person here'] } },
+            );
+          }
           const created = await repository.inviteStaff(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1010,6 +1211,47 @@ export function createOrganizationService(
               scopeId: row.scope_id,
               validFrom: instant(row.valid_from),
               validTo: instant(row.valid_to),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    personDirectory(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: {
+        limit?: number;
+        cursor?: string;
+        roleCode?: string;
+        name?: string;
+      },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.personDirectory(
+            sql,
+            organizationId,
+            paging.fetchLimit,
+            paging.after,
+            query.roleCode ?? null,
+            query.name ?? null,
+          );
+          const page = pageOf(rows.rows, paging.limit, (row) => row.person_id);
+          return {
+            items: page.items.map((row) => ({
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              preferredName: row.preferred_name,
+              roles: row.roles,
             })),
             nextCursor: page.nextCursor,
           };
@@ -1370,6 +1612,94 @@ export function createOrganizationService(
               state: row.state,
             })),
             nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    person(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const row = one(
+            (await repository.organizationPerson(sql, organizationId, personId))
+              .rows,
+          );
+          const sections = {
+            roles: personRecordItems(row.roles),
+            guardians: personRecordItems(row.guardians),
+            dependents: personRecordItems(row.dependents),
+            operationStaff: personRecordItems(row.operation_staff),
+            classStaff: personRecordItems(row.class_staff),
+            programEnrollments: personRecordItems(row.program_enrollments),
+            classEnrollments: personRecordItems(row.class_enrollments),
+            academicRecords: personRecordItems(row.academic_records),
+            operationProfiles: personRecordItems(row.operation_profiles),
+          };
+          const personCreatedAt = instant(row.person_created_at);
+          const accountDisabledAt = instant(row.account_disabled_at);
+          return {
+            personId: row.person_id,
+            organizationId,
+            givenName: row.given_name,
+            familyName: row.family_name,
+            preferredName: row.preferred_name,
+            status: row.person_status,
+            createdAt: personCreatedAt,
+            canManage: row.can_manage,
+            email: row.email,
+            account: row.account_id
+              ? {
+                  accountId: row.account_id,
+                  status: row.account_status,
+                  disabledAt: accountDisabledAt,
+                }
+              : null,
+            ...sections,
+            activity: personActivity({
+              personId: row.person_id,
+              personCreatedAt,
+              accountId: row.account_id,
+              accountDisabledAt,
+              ...sections,
+            }),
+          };
+        },
+      );
+    },
+
+    personMatches(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      email: string,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.organizationPersonByEmail(
+            sql,
+            organizationId,
+            email,
+          );
+          return {
+            items: rows.rows.map((row) => ({
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              established: row.established,
+            })),
           };
         },
       );

@@ -96,11 +96,15 @@ export interface SellerTransferRequest {
   currency: string;
 }
 
-export interface TransferReversalRequest {
-  refundId: string;
+/** The seller share of a refund, or of a dispute lost after the transfer,
+ * is taken back. Exactly one of `refundId` and `disputeId`. */
+export type TransferReversalRequest = (
+  | { refundId: string; disputeId?: never }
+  | { disputeId: string; refundId?: never }
+) & {
   transferReference: string;
   amountMinor: number;
-}
+};
 
 /** Merchant-of-record seller payouts through connected provider accounts
  * ("separate charges and transfers"). Present only when configured. */

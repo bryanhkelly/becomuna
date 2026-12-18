@@ -17,6 +17,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { matchingLearner } from '../lib/person-record-links.js';
 import { PersonRecordLinks } from '../components/person-record-links.js';
+import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { AttendanceOperationsPanel } from '../components/attendance-operations-panel.js';
 import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
@@ -47,6 +48,7 @@ export function AttendancePage() {
 }
 
 function AttendanceWorkspace({ operationId }: { operationId: string }) {
+  const directoryOrganization = useDirectoryOrganization();
   const { client, headers, scopeKey, session } = useScopedSdk();
   const [correctionId, setCorrectionId] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
@@ -121,6 +123,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
             <span>{item.learnerId}</span>
             <PersonRecordLinks
               personId={item.learnerId}
+              organizationId={directoryOrganization}
               label={`Records for learner ${item.learnerId}`}
             />
           </div>
@@ -146,7 +149,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         render: (item) => (item.isCurrent ? 'Current' : 'Superseded'),
       },
     ],
-    [canWrite],
+    [canWrite, directoryOrganization],
   );
 
   return (

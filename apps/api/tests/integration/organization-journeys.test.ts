@@ -1615,6 +1615,267 @@ void test(
           ),
           { learning: true },
         );
+        // One person record: roles, guardian relationships and account in one
+        // permission-aware read, without duplicating the person.
+        const learnerRecord = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.learner },
+            },
+          },
+        );
+        assert.equal(learnerRecord.response.status, 200);
+        assert.equal(learnerRecord.data?.givenName, 'Len');
+        assert.equal(learnerRecord.data?.canManage, true);
+        assert.equal(learnerRecord.data?.email, 'len.learner@example.test');
+        assert.deepEqual(
+          learnerRecord.data?.roles.map((role) => [
+            role.roleCode,
+            role.state,
+            role.scopeKind,
+            role.scopeId,
+          ]),
+          [['learner', 'pending', 'site', IDS.siteB]],
+        );
+        assert.deepEqual(
+          learnerRecord.data?.guardians.map((guardian) => [
+            guardian.personId,
+            guardian.state,
+            guardian.revocable,
+            guardian.scope,
+          ]),
+          [[IDS.guardian, 'active', true, { learning: true }]],
+        );
+        assert.equal(learnerRecord.data?.account?.status, 'pending');
+        assert.ok(
+          learnerRecord.data?.activity.some(
+            (event) =>
+              event.kind === 'guardian_established' &&
+              event.recordId === IDS.guardianAuthority,
+          ),
+        );
+        const guardianRecord = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.guardian },
+            },
+          },
+        );
+        assert.equal(guardianRecord.response.status, 200);
+        assert.deepEqual(
+          guardianRecord.data?.dependents.map((dependent) => [
+            dependent.personId,
+            dependent.givenName,
+          ]),
+          [[IDS.learner, 'Len']],
+        );
+        const secondRole = randomUUID();
+        const assignedSecond = await client.POST(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: secondRole,
+              personId: IDS.learner,
+              roleCode: 'guardian',
+              scopeKind: 'organization',
+              scopeId: IDS.org,
+            },
+            headers: { 'Idempotency-Key': secondRole },
+          },
+        );
+        assert.equal(assignedSecond.response.status, 201);
+        const learnerMatches = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-matches',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { email: ' LEN.learner@example.test ' },
+            },
+          },
+        );
+        assert.equal(learnerMatches.response.status, 200);
+        assert.deepEqual(
+          learnerMatches.data?.items.map((item) => [
+            item.personId,
+            item.established,
+          ]),
+          [[IDS.learner, true]],
+        );
+        const duplicatePerson = randomUUID();
+        const duplicateAssignment = randomUUID();
+        const duplicate = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: duplicateAssignment,
+              personId: duplicatePerson,
+              accountId: randomUUID(),
+              grantId: randomUUID(),
+              contactId: randomUUID(),
+              givenName: 'Len',
+              familyName: 'Learner',
+              email: 'len.learner@example.test',
+              roleCode: 'guardian',
+              scopeKind: 'organization',
+              scopeId: IDS.org,
+            },
+            headers: { 'Idempotency-Key': duplicateAssignment },
+          },
+        );
+        assert.equal(duplicate.response.status, 409);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM persons WHERE id='${duplicatePerson}'`,
+          ).trim(),
+          '0',
+        );
+        const multiRole = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.learner },
+            },
+          },
+        );
+        assert.deepEqual(
+          multiRole.data?.roles.map((role) => [role.roleCode, role.state]),
+          [
+            ['learner', 'pending'],
+            ['guardian', 'active'],
+          ],
+        );
+        const lenDirectory = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-directory',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { name: 'Len' },
+            },
+          },
+        );
+        assert.equal(lenDirectory.response.status, 200);
+        assert.deepEqual(
+          lenDirectory.data?.items.map((item) => [
+            item.personId,
+            item.roles.map((role) => [role.roleCode, role.state]),
+          ]),
+          [
+            [
+              IDS.learner,
+              [
+                ['guardian', 'active'],
+                ['learner', 'pending'],
+              ],
+            ],
+          ],
+        );
+        const guardianDirectory = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-directory',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { roleCode: 'guardian', name: 'Len' },
+            },
+          },
+        );
+        assert.deepEqual(
+          guardianDirectory.data?.items.map((item) => item.personId),
+          [IDS.learner],
+        );
+        const directoryPages: {
+          personId: string;
+          familyName: string;
+          givenName: string;
+        }[] = [];
+        let directoryCursor: string | undefined;
+        for (let page = 0; page < 50; page += 1) {
+          const result = await client.GET(
+            '/api/v1/organizations/{organizationId}/person-directory',
+            {
+              params: {
+                path: { organizationId: IDS.org },
+                query: {
+                  limit: 2,
+                  ...(directoryCursor ? { cursor: directoryCursor } : {}),
+                },
+              },
+            },
+          );
+          assert.equal(result.response.status, 200);
+          directoryPages.push(...(result.data?.items ?? []));
+          directoryCursor = result.data?.nextCursor ?? undefined;
+          if (!directoryCursor) break;
+        }
+        assert.equal(directoryCursor, undefined);
+        assert.equal(
+          new Set(directoryPages.map((item) => item.personId)).size,
+          directoryPages.length,
+        );
+        const directoryIds = directoryPages.map((item) => item.personId);
+        assert.deepEqual(
+          directoryIds,
+          psql(
+            DATABASE,
+            `SELECT id FROM persons WHERE id IN (${directoryIds
+              .map((id) => `'${id}'`)
+              .join(',')}) ORDER BY lower(family_name), lower(given_name), id`,
+          )
+            .trim()
+            .split('\n'),
+        );
+        assert.ok(directoryPages.some((item) => item.personId === IDS.learner));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM person_contacts WHERE lower(value)='len.learner@example.test'`,
+          ).trim(),
+          '1',
+        );
+        const revokedSecond = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          { params: { path: { assignmentId: secondRole } } },
+        );
+        assert.equal(revokedSecond.response.status, 200);
+        const unknownPerson = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.ada },
+            },
+          },
+        );
+        assert.equal(unknownPerson.response.status, 404);
+        await signIn('outsider');
+        const crossTenant = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.learner },
+            },
+          },
+        );
+        assert.equal(crossTenant.response.status, 404);
+        const crossTenantMatches = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-matches',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { email: 'len.learner@example.test' },
+            },
+          },
+        );
+        assert.equal(crossTenantMatches.response.status, 404);
+        const crossTenantDirectory = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-directory',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(crossTenantDirectory.response.status, 404);
+        await signIn('staff-a');
         const profile = await client.PUT(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
           {
@@ -1648,6 +1909,61 @@ void test(
           text(managerProfiles.data?.items?.[0], 'birthDate'),
           '2014-04-02',
         );
+        // An existing profile can be corrected for the same person and operation.
+        const putProfile = (body: {
+          personId: string;
+          displayName: string;
+          birthDate: string;
+          localIdentifier: string;
+        }) =>
+          client.PUT(
+            '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+            {
+              params: {
+                path: {
+                  organizationId: IDS.org,
+                  operationId: IDS.operation,
+                  profileId: IDS.profile,
+                },
+              },
+              body,
+            },
+          );
+        const corrected = await putProfile({
+          personId: northTeacher,
+          displayName: 'Tess T. Teacher',
+          birthDate: '2014-04-02',
+          localIdentifier: 'NORTH-015',
+        });
+        assert.equal(corrected.response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT display_name || '|' || local_identifier FROM person_operation_profiles WHERE id='${IDS.profile}'`,
+          ).trim(),
+          'Tess T. Teacher|NORTH-015',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events WHERE object_id='${IDS.profile}' AND action='person_operation_profile_updated'`,
+          ).trim(),
+          '1',
+        );
+        const otherPerson = await putProfile({
+          personId: IDS.learner,
+          displayName: 'Tess Teacher',
+          birthDate: '2014-04-02',
+          localIdentifier: 'NORTH-014',
+        });
+        assert.equal(otherPerson.response.status, 409);
+        const restored = await putProfile({
+          personId: northTeacher,
+          displayName: 'Tess Teacher',
+          birthDate: '2014-04-02',
+          localIdentifier: 'NORTH-014',
+        });
+        assert.equal(restored.response.status, 200);
         await signIn('north-registrar', IDS.org);
         const registrarProfiles = await client.GET(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles',
@@ -3759,6 +4075,62 @@ void test(
             (SELECT count(*) FROM audit_events WHERE object_id='${temporaryPlacement.assignmentId}'
               AND action='staff_placement_ended' AND actor_id='${admin}')`),
           '1|1|1|1',
+        );
+        // Teacher 360 and Student 360 read from the same person record.
+        const teacherRecord = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}',
+          {
+            params: { path: { organizationId: harbor, personId: teacherId } },
+            headers,
+          },
+        );
+        assert.equal(
+          teacherRecord.response.status,
+          200,
+          JSON.stringify(teacherRecord.error),
+        );
+        assert.deepEqual(
+          teacherRecord.data?.classStaff.map((item) => [
+            item.assignmentId,
+            item.classId,
+            item.role,
+          ]),
+          [[classStaffBody.assignmentId, classId, 'teacher']],
+        );
+        assert.ok(
+          teacherRecord.data?.operationStaff.some(
+            (item) => item.assignmentId === placement.assignmentId,
+          ),
+        );
+        assert.ok(
+          teacherRecord.data?.activity.some(
+            (event) =>
+              event.kind === 'class_staffed' &&
+              event.recordId === classStaffBody.assignmentId,
+          ),
+        );
+        const learnerRecord = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}',
+          {
+            params: { path: { organizationId: harbor, personId: learnerId } },
+            headers,
+          },
+        );
+        assert.equal(
+          learnerRecord.response.status,
+          200,
+          JSON.stringify(learnerRecord.error),
+        );
+        assert.deepEqual(
+          learnerRecord.data?.classEnrollments
+            .filter((item) => item.classEnrollmentId === enrollmentId)
+            .map((item) => [item.classId, item.state, item.creditMode]),
+          [[classId, 'active', 'noncredit']],
+        );
+        assert.ok(
+          learnerRecord.data?.programEnrollments.some(
+            (item) => item.deploymentId === deploymentId,
+          ),
         );
         await signIn('permanent-teacher', harbor);
         const authored = await client.POST(

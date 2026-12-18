@@ -16,6 +16,7 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PersonRecordLinks } from '../components/person-record-links.js';
+import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import {
   deploymentRecordLink,
   matchingLearner,
@@ -46,6 +47,7 @@ type AcademicStudent =
   paths['/api/v1/academic-students']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function RegistrarPage() {
+  const directoryOrganization = useDirectoryOrganization();
   const { client, headers, scopeKey, operationId, session } = useScopedSdk();
   const organizationId = session?.workspace.organizationId || '';
   const [searchParams] = useSearchParams();
@@ -119,6 +121,7 @@ export function RegistrarPage() {
             <span>{item.personId}</span>
             <PersonRecordLinks
               personId={item.personId}
+              organizationId={directoryOrganization}
               label={`Records for student ${item.studentNumber}`}
             />
           </div>
@@ -126,7 +129,7 @@ export function RegistrarPage() {
       },
       { id: 'status', title: 'Status', render: (item) => item.status },
     ],
-    [],
+    [directoryOrganization],
   );
   const superseded = useMemo(
     () => returnedSupersededTranscripts(transcripts.data?.items ?? []),

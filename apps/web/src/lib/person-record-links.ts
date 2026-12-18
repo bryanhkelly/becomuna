@@ -6,6 +6,8 @@ export type PersonRecordLink = {
 export function personRecordLinks(input: {
   personId: string;
   classId?: string;
+  /** Present when the viewer reads this organization's people directory. */
+  organizationId?: string;
 }): PersonRecordLink[] {
   const personId = encodeURIComponent(input.personId);
   const links: PersonRecordLink[] = [
@@ -14,6 +16,11 @@ export function personRecordLinks(input: {
       label: 'Attendance',
     },
   ];
+  if (input.organizationId)
+    links.unshift({
+      href: `/organizations/${encodeURIComponent(input.organizationId)}/people/${personId}`,
+      label: 'Person record',
+    });
   if (input.classId) {
     const classId = encodeURIComponent(input.classId);
     links.unshift({

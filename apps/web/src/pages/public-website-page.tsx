@@ -13,6 +13,10 @@ import { publicApi, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDate } from '../lib/format.js';
 import { formatPrice } from '../lib/learner-purchase.js';
+import {
+  offeringStructuredData,
+  structuredDataJson,
+} from '../lib/offering-structured-data.js';
 import { organizationEventEntry } from '../lib/organization-events.js';
 import {
   normalizePublicHostname,
@@ -62,6 +66,7 @@ function PublicWebsite({ hostname }: { hostname: string }) {
             {renderedSiteEmbedsOfferings(website.data.content) ? null : (
               <PublicOfferings client={client} hostname={hostname} />
             )}
+            <OfferingStructuredData client={client} hostname={hostname} />
           </>
         ) : null}
       </QueryState>
@@ -121,6 +126,39 @@ function PublicEvents({
   );
 }
 
+function usePublicOfferings(
+  client: ReturnType<typeof publicApi>,
+  hostname: string,
+) {
+  return useSdkQuery(`public-website-offerings:${hostname}`, async (signal) =>
+    unwrap(
+      await client.GET('/api/v1/public/websites/{hostname}/offerings', {
+        params: { path: { hostname } },
+        signal,
+        cache: 'no-store',
+      }),
+    ),
+  );
+}
+
+/** schema.org data for search engines, for embedded and listed offerings
+ * alike. Not visible on the page. */
+function OfferingStructuredData({
+  client,
+  hostname,
+}: {
+  client: ReturnType<typeof publicApi>;
+  hostname: string;
+}) {
+  const offerings = usePublicOfferings(client, hostname);
+  const data = offerings.data
+    ? offeringStructuredData(offerings.data.items, window.location.origin)
+    : undefined;
+  return data ? (
+    <script type="application/ld+json">{structuredDataJson(data)}</script>
+  ) : null;
+}
+
 /** Offerings the website's organization has opened to the public. Buying or
  * registering happens in Becomuna after sign-in; Becomuna is the merchant of
  * record. Rendered outside the sandboxed partner document so actions work
@@ -132,17 +170,7 @@ function PublicOfferings({
   client: ReturnType<typeof publicApi>;
   hostname: string;
 }) {
-  const offerings = useSdkQuery(
-    `public-website-offerings:${hostname}`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/public/websites/{hostname}/offerings', {
-          params: { path: { hostname } },
-          signal,
-          cache: 'no-store',
-        }),
-      ),
-  );
+  const offerings = usePublicOfferings(client, hostname);
   const items = offerings.data?.items ?? [];
   const timeZone = offerings.data?.timeZone ?? 'UTC';
   if (!offerings.loading && !offerings.error && items.length === 0) return null;

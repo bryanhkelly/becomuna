@@ -207,6 +207,11 @@ export const FamilyPage = lazy(() =>
     default: module.FamilyPage,
   })),
 );
+export const PersonRecordPage = lazy(() =>
+  import('./pages/person-record-page.js').then((module) => ({
+    default: module.PersonRecordPage,
+  })),
+);
 export const InstitutionalPeoplePage = lazy(() =>
   import('./pages/institutional-people-page.js').then((module) => ({
     default: module.InstitutionalPeoplePage,

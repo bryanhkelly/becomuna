@@ -33,11 +33,11 @@ Milestones 2 and 3 are done on main; milestones 4 and 5 are in progress. See the
   - action-required email is on unless the person turns it off;
   - activity email is per category, off until turned on, waits ten minutes and is skipped once read in the app.
 
-  The preference screen shows one row per class ([log](../log/2026-12/2026-12-17-notification-channel-policy.md)). Push, quiet hours, digests and escalation come next.
+  The preference screen shows one row per class ([log](../log/2026-12/2026-12-17-notification-channel-policy.md)). Quiet hours followed in `0126-notification-quiet-hours` ([log](../log/2026-12/2026-12-18-notification-quiet-hours.md)): during a person's daily window, notification email other than security and emergency waits. Push, digests and escalation come next.
 
 - **Delivery (milestone 5).** People choose notification email in account settings ([preferences log](../log/2026-12/2026-12-17-notification-preferences.md)). Notification email goes through the existing communications worker ([email log](../log/2026-12/2026-12-17-notification-email-delivery.md)). Campaign email carries an unsubscribe link and a `List-Unsubscribe` header. The public unsubscribe page records an organization-scoped suppression, which campaign eligibility already refuses, and it does not turn off notification email. Remaining for milestone 5:
   - one-click `List-Unsubscribe-Post`, and `List-Unsubscribe` on optional notification email;
-  - quiet hours, digests and push;
+  - digests and push, and quiet hours for campaign email;
   - scheduling both dispatch paths in the deployed runtime;
   - a sender-verified Resend send and receipt.
-- **Migrations.** The feed, producers, guardian grade read and email are migration [`0106-notification-feed`](../../../packages/database/schema/closure/notification-feed-migration-allocation.md); the owner authorized its application, and it is applied to primary. The feed actions, missing work and unsubscribe are `0110-notification-actions`, on main and applied to primary ([log](../log/2026-12/2026-12-17-primary-0109-0111.md)). The channel policy is `0122-notification-channel-policy`, on main and not applied to primary.
+- **Migrations.** The feed, producers, guardian grade read and email are migration [`0106-notification-feed`](../../../packages/database/schema/closure/notification-feed-migration-allocation.md); the owner authorized its application, and it is applied to primary. The feed actions, missing work and unsubscribe are `0110-notification-actions`, on main and applied to primary ([log](../log/2026-12/2026-12-17-primary-0109-0111.md)). The channel policy is `0122-notification-channel-policy` and quiet hours are `0126-notification-quiet-hours`; both are on main and not applied to primary.

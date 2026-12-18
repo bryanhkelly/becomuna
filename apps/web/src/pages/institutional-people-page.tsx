@@ -11,6 +11,7 @@ import {
   Notice,
   Panel,
   Select,
+  Stack,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
@@ -25,9 +26,7 @@ import { GuardianAuthorityGrant } from '../components/guardian-authority-grant.j
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import {
-  loadedRecordField,
   personField,
-  recordField,
   scopeField,
   useScopeRecords,
 } from '../components/record-selectors.js';
@@ -41,6 +40,7 @@ import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
+import { personRecordHref, readableCode } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 
 type PersonRow = {
@@ -52,6 +52,20 @@ type PersonRow = {
   scopeId: string;
   validFrom: string | null;
   validTo: string | null;
+};
+
+type DirectoryPerson = {
+  personId: string;
+  givenName: string;
+  familyName: string;
+  preferredName: string | null;
+  roles: readonly {
+    assignmentId: string;
+    roleCode: string;
+    scopeKind: string;
+    scopeId: string;
+    state: string;
+  }[];
 };
 
 type RoleRow = PersonRow & {
@@ -82,17 +96,6 @@ const scopeOptions = [
   { value: 'network', label: 'Network' },
   { value: 'class', label: 'Class' },
 ];
-
-function readableCode(value: string) {
-  const text = value.replaceAll('_', ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function isoDateTime(value: unknown): string {
-  const text = formText(value);
-  if (!text) return text;
-  return new Date(text).toISOString();
-}
 
 const scopeKindLabel: Record<string, string> = {
   organization: 'Organization',
@@ -132,6 +135,10 @@ export function InstitutionalPeoplePage() {
     personId: string;
     name: string;
   }>();
+  // People already in the organization under an invited email address.
+  const [existingPeople, setExistingPeople] = useState<
+    readonly { personId: string; givenName: string; familyName: string }[]
+  >([]);
   const [nameDraft, setNameDraft] = useState(params.get('name') || '');
   const [roleDraft, setRoleDraft] = useState(params.get('roleCode') || '');
   const name = params.get('name') || '';
@@ -179,10 +186,10 @@ export function InstitutionalPeoplePage() {
         : null,
   );
   const people = useSdkQuery(
-    `${scopeKey}:organization:${organizationId}:people:${name}:${roleCode}:${cursor || 'first'}`,
+    `${scopeKey}:organization:${organizationId}:person-directory:${name}:${roleCode}:${cursor || 'first'}`,
     async (signal) => {
       const response = await client.GET(
-        '/api/v1/organizations/{organizationId}/people',
+        '/api/v1/organizations/{organizationId}/person-directory',
         {
           headers,
           signal,
@@ -250,7 +257,11 @@ export function InstitutionalPeoplePage() {
       ?.scrollIntoView({ block: 'start' });
   }, [canManage, location.hash]);
 
-  function startAssignment(item: PersonRow) {
+  function startAssignment(item: {
+    personId: string;
+    givenName: string;
+    familyName: string;
+  }) {
     setAssignTarget({
       personId: item.personId,
       name: `${item.givenName} ${item.familyName}`,
@@ -260,29 +271,41 @@ export function InstitutionalPeoplePage() {
     form?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
   }
 
-  const peopleColumns = useMemo<DirectoryColumn<PersonRow>[]>(
+  const peopleColumns = useMemo<DirectoryColumn<DirectoryPerson>[]>(
     () => [
       {
         id: 'name',
         title: 'Person',
-        render: (item) => `${item.givenName} ${item.familyName}`,
+        render: (item) => (
+          <Link to={personRecordHref(organizationId, item.personId)}>
+            {`${item.givenName} ${item.familyName}`}
+          </Link>
+        ),
       },
       {
-        id: 'role',
-        title: 'Role',
-        render: (item) => readableCode(item.roleCode),
-      },
-      {
-        id: 'scope',
-        title: 'Applies to',
-        render: (item) => scopeRecord(organizationId, item, scopeNames),
+        id: 'roles',
+        title: 'Roles and where they apply',
+        render: (item) => (
+          <Stack>
+            {item.roles.map((role) => (
+              <span key={role.assignmentId}>
+                {readableCode(role.roleCode)}
+                {' · '}
+                {scopeRecord(organizationId, role, scopeNames)}
+                {role.state === 'active'
+                  ? null
+                  : ` (${role.state === 'pending' ? 'invited' : readableCode(role.state).toLowerCase()})`}
+              </span>
+            ))}
+          </Stack>
+        ),
       },
       ...(canManage
         ? [
             {
               id: 'actions',
               title: 'Actions',
-              render: (item: PersonRow) => (
+              render: (item: DirectoryPerson) => (
                 <Button
                   type="button"
                   variant="ghost"
@@ -303,7 +326,11 @@ export function InstitutionalPeoplePage() {
       {
         id: 'name',
         title: 'Recipient',
-        render: (item) => `${item.givenName} ${item.familyName}`,
+        render: (item) => (
+          <Link to={personRecordHref(organizationId, item.personId)}>
+            {`${item.givenName} ${item.familyName}`}
+          </Link>
+        ),
       },
       {
         id: 'role',
@@ -362,7 +389,7 @@ export function InstitutionalPeoplePage() {
       </Notice>
       <Panel
         title="People directory"
-        description="People with a role in this organization. Two people can share a name; check the role and where it applies."
+        description="Each person appears once, with every role they hold or have been invited to. Open a person to see their full record."
       >
         <div className="directory-filters">
           <Field label="Search by name">
@@ -393,9 +420,7 @@ export function InstitutionalPeoplePage() {
           caption="People visible only within the current organization scope."
           rows={people.data?.items || []}
           columns={peopleColumns}
-          rowKey={(item) =>
-            `${item.personId}:${item.scopeKind}:${item.scopeId}`
-          }
+          rowKey={(item) => item.personId}
           loading={people.loading ? 'Loading people.' : false}
           {...(people.error instanceof Error
             ? { error: people.error.message }
@@ -467,7 +492,10 @@ export function InstitutionalPeoplePage() {
                 title: 'Recipient',
                 render: (row) => (
                   <>
-                    {row.givenName} {row.familyName} · {row.email}
+                    <Link to={personRecordHref(organizationId, row.personId)}>
+                      {row.givenName} {row.familyName}
+                    </Link>{' '}
+                    · {row.email}
                   </>
                 ),
               },
@@ -476,8 +504,8 @@ export function InstitutionalPeoplePage() {
                 title: 'Access',
                 render: (row) => (
                   <>
-                    {row.roleCode.replaceAll('_', ' ')} · {row.scopeKind}{' '}
-                    {row.scopeKind === 'organization' ? null : row.scopeId}
+                    {readableCode(row.roleCode)} ·{' '}
+                    {scopeRecord(organizationId, row, scopeNames)}
                   </>
                 ),
               },
@@ -555,7 +583,28 @@ export function InstitutionalPeoplePage() {
       ) : null}
       {canManage ? (
         <div className="operations-grid">
-          <Panel id="invite-staff" title="Invite staff">
+          <Panel
+            id="invite-staff"
+            title="Add and invite a person"
+            description="Creates the person and emails them an invitation. Someone already here keeps one record: open it and assign the new role there."
+          >
+            {existingPeople.length ? (
+              <Notice tone="attention">
+                Already in this organization:{' '}
+                {existingPeople.map((person, index) => (
+                  <span key={person.personId}>
+                    {index ? ', ' : null}
+                    <Link
+                      to={`${personRecordHref(organizationId, person.personId)}?section=access`}
+                    >
+                      {person.givenName} {person.familyName}
+                    </Link>
+                  </span>
+                ))}
+                . Assign the role on their record instead of inviting them
+                again.
+              </Notice>
+            ) : null}
             <OperationForm
               fields={[
                 { name: 'givenName', label: 'Given name', required: true },
@@ -595,6 +644,27 @@ export function InstitutionalPeoplePage() {
               submitLabel="Create invitation"
               refresh={[roles.refetch, invitations.refetch]}
               onSubmit={async (values) => {
+                const matches = unwrap(
+                  await client.GET(
+                    '/api/v1/organizations/{organizationId}/person-matches',
+                    {
+                      headers,
+                      params: {
+                        path: { organizationId },
+                        query: { email: formText(values['email']) },
+                      },
+                    },
+                  ),
+                ).items.filter(
+                  (person) =>
+                    person.established &&
+                    person.personId !== draftIds.current?.personId,
+                );
+                setExistingPeople(matches);
+                if (matches.length)
+                  throw new Error(
+                    'This email already belongs to a person in this organization.',
+                  );
                 if (draftIds.current?.assignmentId !== values.idempotencyKey)
                   draftIds.current = {
                     assignmentId: values.idempotencyKey,
@@ -759,320 +829,6 @@ export function InstitutionalPeoplePage() {
             <Link to="/me/role-invitation">
               Review and accept my invitations
             </Link>
-          </Panel>
-          <Panel title="Revoke role assignment">
-            <OperationForm
-              fields={[
-                loadedRecordField(
-                  {
-                    name: 'assignmentId',
-                    label: 'Role assignment',
-                    required: true,
-                  },
-                  (roles.data?.items ?? [])
-                    .filter((item) => !item.revokedAt)
-                    .map((item) => ({
-                      value: item.assignmentId,
-                      label: `${item.givenName} ${item.familyName}`,
-                      description: `${readableCode(item.roleCode)} · ${readableCode(item.state)}`,
-                    })),
-                  'No current role assignments are listed.',
-                ),
-              ]}
-              draftKey={`revoke:${roles.data?.items.length ?? 0}`}
-              submitLabel="Revoke assignment"
-              successLabel="Role assignment revoked."
-              submitTone="danger"
-              onSubmit={async (values) => {
-                const response = await client.POST(
-                  '/api/v1/role-assignments/{assignmentId}/revocation',
-                  {
-                    headers,
-                    params: {
-                      path: { assignmentId: formText(values['assignmentId']) },
-                    },
-                  },
-                );
-                const result = unwrap(response);
-                await roles.refetch();
-                return result;
-              }}
-            />
-          </Panel>
-          <Panel title="Operation profile">
-            <OperationForm
-              fields={[
-                recordField(
-                  {
-                    name: 'operationId',
-                    label: 'Program operation',
-                    required: true,
-                  },
-                  organizationId,
-                  'operation',
-                ),
-                personField(
-                  { name: 'personId', label: 'Person', required: true },
-                  organizationId,
-                ),
-                { name: 'displayName', label: 'Display name', required: true },
-                { name: 'localIdentifier', label: 'Local identifier' },
-                { name: 'birthDate', label: 'Birth date (YYYY-MM-DD)' },
-              ]}
-              submitLabel="Save operation profile"
-              onSubmit={async (values) => {
-                const operationId = formText(values['operationId']);
-                const profileId = crypto.randomUUID();
-                const response = await client.PUT(
-                  '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
-                  {
-                    headers,
-                    params: {
-                      path: { organizationId, operationId, profileId },
-                    },
-                    body: {
-                      personId: formText(values['personId']),
-                      displayName: formText(values['displayName']),
-                      ...(formText(values['localIdentifier'])
-                        ? {
-                            localIdentifier: formText(
-                              values['localIdentifier'],
-                            ),
-                          }
-                        : {}),
-                      ...(formText(values['birthDate'])
-                        ? { birthDate: formText(values['birthDate']) }
-                        : {}),
-                    },
-                  },
-                );
-                return unwrap(response);
-              }}
-            />
-          </Panel>
-          <Panel title="List operation profiles">
-            <OperationForm
-              fields={[
-                recordField(
-                  {
-                    name: 'operationId',
-                    label: 'Program operation',
-                    required: true,
-                  },
-                  organizationId,
-                  'operation',
-                ),
-              ]}
-              submitLabel="Read profiles"
-              onSubmit={async (values) => {
-                const response = await client.GET(
-                  '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles',
-                  {
-                    headers,
-                    params: {
-                      path: {
-                        organizationId,
-                        operationId: formText(values['operationId']),
-                      },
-                      query: { limit: 25 },
-                    },
-                  },
-                );
-                return unwrap(response);
-              }}
-            />
-          </Panel>
-          <Panel title="Place operation staff">
-            <OperationForm
-              fields={[
-                recordField(
-                  {
-                    name: 'operationId',
-                    label: 'Program operation',
-                    required: true,
-                  },
-                  organizationId,
-                  'operation',
-                ),
-                personField(
-                  { name: 'personId', label: 'Person', required: true },
-                  organizationId,
-                ),
-                {
-                  name: 'role',
-                  label: 'Staff role',
-                  type: 'select',
-                  options: [
-                    'teacher',
-                    'instructor',
-                    'facilitator',
-                    'tutor',
-                    'assistant',
-                    'grader',
-                  ].map((value) => ({ value, label: value })),
-                  required: true,
-                },
-                {
-                  name: 'validFrom',
-                  label: 'Valid from',
-                  type: 'datetime-local',
-                  required: true,
-                },
-                { name: 'validTo', label: 'Valid to', type: 'datetime-local' },
-              ]}
-              submitLabel="Place staff"
-              onSubmit={async (values) => {
-                const response = await client.POST(
-                  '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments',
-                  {
-                    headers,
-                    params: {
-                      path: {
-                        organizationId,
-                        operationId: formText(values['operationId']),
-                      },
-                    },
-                    body: {
-                      assignmentId: crypto.randomUUID(),
-                      personId: formText(values['personId']),
-                      role: formText(values['role']) as
-                        | 'teacher'
-                        | 'instructor'
-                        | 'facilitator'
-                        | 'tutor'
-                        | 'assistant'
-                        | 'grader',
-                      validFrom: isoDateTime(values['validFrom']),
-                      ...(formText(values['validTo'])
-                        ? { validTo: isoDateTime(values['validTo']) }
-                        : {}),
-                    },
-                  },
-                );
-                return unwrap(response);
-              }}
-            />
-          </Panel>
-          <Panel title="End operation staff placement">
-            <OperationForm
-              fields={[
-                recordField(
-                  {
-                    name: 'operationId',
-                    label: 'Program operation',
-                    required: true,
-                  },
-                  organizationId,
-                  'operation',
-                ),
-                {
-                  name: 'assignmentId',
-                  label: 'Staff placement reference',
-                  description: 'Shown on the placement confirmation.',
-                  required: true,
-                },
-                {
-                  name: 'validTo',
-                  label: 'Ends at',
-                  type: 'datetime-local',
-                  required: true,
-                },
-              ]}
-              submitLabel="End placement"
-              submitTone="danger"
-              onSubmit={async (values) => {
-                const response = await client.POST(
-                  '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments/{assignmentId}/end',
-                  {
-                    headers,
-                    params: {
-                      path: {
-                        organizationId,
-                        operationId: formText(values['operationId']),
-                        assignmentId: formText(values['assignmentId']),
-                      },
-                    },
-                    body: { validTo: isoDateTime(values['validTo']) },
-                  },
-                );
-                return unwrap(response);
-              }}
-            />
-          </Panel>
-          <Panel title="Organization account">
-            <OperationForm
-              fields={[
-                personField(
-                  { name: 'personId', label: 'Person', required: true },
-                  organizationId,
-                ),
-              ]}
-              submitLabel="Read account status"
-              onSubmit={async (values) => {
-                const response = await client.GET(
-                  '/api/v1/organizations/{organizationId}/accounts/{personId}',
-                  {
-                    headers,
-                    params: {
-                      path: {
-                        organizationId,
-                        personId: formText(values['personId']),
-                      },
-                    },
-                  },
-                );
-                return unwrap(response);
-              }}
-            />
-            <OperationForm
-              fields={[
-                personField(
-                  { name: 'personId', label: 'Person', required: true },
-                  organizationId,
-                ),
-              ]}
-              submitLabel="Disable organization access"
-              submitTone="danger"
-              onSubmit={async (values) => {
-                const response = await client.POST(
-                  '/api/v1/organizations/{organizationId}/accounts/{personId}/disable',
-                  {
-                    headers,
-                    params: {
-                      path: {
-                        organizationId,
-                        personId: formText(values['personId']),
-                      },
-                    },
-                  },
-                );
-                return unwrap(response);
-              }}
-            />
-            <OperationForm
-              fields={[
-                personField(
-                  { name: 'personId', label: 'Person', required: true },
-                  organizationId,
-                ),
-              ]}
-              submitLabel="Enable organization access"
-              onSubmit={async (values) => {
-                const response = await client.POST(
-                  '/api/v1/organizations/{organizationId}/accounts/{personId}/enable',
-                  {
-                    headers,
-                    params: {
-                      path: {
-                        organizationId,
-                        personId: formText(values['personId']),
-                      },
-                    },
-                  },
-                );
-                return unwrap(response);
-              }}
-            />
           </Panel>
         </div>
       ) : null}

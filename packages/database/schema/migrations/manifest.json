@@ -1230,14 +1230,44 @@
       "skippedMessage": "skipped 0123-learning-workspace-reads; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0125-calendar-sources-and-feeds",
-      "sql": "0125-calendar-sources-and-feeds.sql",
-      "modelSha256": "52007b9c1abb6c33ac7f8255e81da0afa3e753d6f48da50e9372e048dddbb01a",
-      "schemaSha256": "73bfe44e6e8a2091f50f9736d0932b8a94af8de2e767efa7e5601e0cae0716fa",
-      "artifact": "../forward/0125-calendar-sources-and-feeds.sql",
+      "version": "0124-organization-person-record",
+      "sql": "0124-organization-person-record.sql",
+      "modelSha256": "b4dc99cb2a4d0f6bfae73505c2897c2dbe95a48940c4ae79a94c84b68e3cbd5c",
+      "schemaSha256": "f264fcb4f3d90fce8efcc989fac9e26417483aff7bdf645ab4b0a6420d7a4ef0",
+      "artifact": "../forward/0124-organization-person-record.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0125-calendar-sources-and-feeds and recorded its artifact checksum",
-      "skippedMessage": "skipped 0125-calendar-sources-and-feeds; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0124-organization-person-record and recorded its artifact checksum",
+      "skippedMessage": "skipped 0124-organization-person-record; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0125-commerce-dispute-aware-payouts",
+      "sql": "0125-commerce-dispute-aware-payouts.sql",
+      "modelSha256": "a93918cbb2057cfb21bd9aefbdc69ae8cbde571f1848de51132620ae83fa11d4",
+      "schemaSha256": "e92badeed6fcc74c928f809e45aec798648b4c6fdf2ea9033e8259838700fde6",
+      "artifact": "../forward/0125-commerce-dispute-aware-payouts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0125-commerce-dispute-aware-payouts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0125-commerce-dispute-aware-payouts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0126-notification-quiet-hours",
+      "sql": "0126-notification-quiet-hours.sql",
+      "modelSha256": "d1abcf81c1e3edced3d12c2f08430065b0e1044e024be1a6909023270ee39ff9",
+      "schemaSha256": "6f0248f2f73b036f93685113b49d41ab2d57583bd96bc3a7c7730c313e57e760",
+      "artifact": "../forward/0126-notification-quiet-hours.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0126-notification-quiet-hours and recorded its artifact checksum",
+      "skippedMessage": "skipped 0126-notification-quiet-hours; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0127-calendar-sources-and-feeds",
+      "sql": "0127-calendar-sources-and-feeds.sql",
+      "modelSha256": "7df00df74f683d7d83dedcdfe43f2ba952ca591391e43a344125d8ef02df4369",
+      "schemaSha256": "73bfe44e6e8a2091f50f9736d0932b8a94af8de2e767efa7e5601e0cae0716fa",
+      "artifact": "../forward/0127-calendar-sources-and-feeds.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0127-calendar-sources-and-feeds and recorded its artifact checksum",
+      "skippedMessage": "skipped 0127-calendar-sources-and-feeds; recorded checksum matches the forward artifact"
     }
   ]
 }
