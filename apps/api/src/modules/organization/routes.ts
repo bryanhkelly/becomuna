@@ -1888,7 +1888,10 @@ export function registerOrganizationRoutes(
           required: ['id', 'channel', 'purpose', 'state'],
           properties: {
             id: uuidSchema,
-            channel: { type: 'string', enum: ['email', 'phone', 'mail', 'push'] },
+            channel: {
+              type: 'string',
+              enum: ['email', 'phone', 'mail', 'push'],
+            },
             purpose: { type: 'string', minLength: 1, maxLength: 80 },
             state: { type: 'string', enum: ['opted_in', 'opted_out'] },
           },
