@@ -94,7 +94,13 @@ export function MyLearningPage() {
                     </Inline>
                     <p>{item.dates}</p>
                     <Button asChild>
-                      <RouterLink to={item.href}>
+                      <RouterLink
+                        to={
+                          item.status.category === 'active'
+                            ? `${item.href}?view=curriculum`
+                            : item.href
+                        }
+                      >
                         {item.status.category === 'active'
                           ? 'Continue learning'
                           : 'Open class'}

@@ -1,6 +1,11 @@
 import { PersonProfilePage, type ContentTab } from '@becomuna/brentwood';
 import { useMemo } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { PersonAccessTab } from '../components/person-record/person-access-tab.js';
 import { PersonActivityTab } from '../components/person-record/person-activity-tab.js';
 import { PersonLearningTab } from '../components/person-record/person-learning-tab.js';
@@ -52,6 +57,15 @@ export function PersonRecordPage() {
   const { organizationId = '', personId = '' } = useParams();
   const { client, scopeKey } = useScopedSdk();
   const [search, setSearch] = useSearchParams();
+  const navigationState: unknown = useLocation().state;
+  const peopleSearch =
+    typeof navigationState === 'object' &&
+    navigationState !== null &&
+    'peopleSearch' in navigationState &&
+    typeof navigationState.peopleSearch === 'string'
+      ? new URLSearchParams(navigationState.peopleSearch).toString()
+      : '';
+
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
@@ -101,7 +115,9 @@ export function PersonRecordPage() {
       <span aria-hidden="true"> / </span>
       <Link to={`/organizations/${organizationId}`}>{organizationName}</Link>
       <span aria-hidden="true"> / </span>
-      <Link to={`/organizations/${organizationId}/people`}>
+      <Link
+        to={`/organizations/${organizationId}/people${peopleSearch ? `?${peopleSearch}` : ''}`}
+      >
         People and access
       </Link>
       <span aria-hidden="true"> / </span>
@@ -254,7 +270,7 @@ export function PersonRecordPage() {
         const next = new URLSearchParams(search);
         if (id === 'overview') next.delete('section');
         else next.set('section', id);
-        setSearch(next, { replace: true });
+        setSearch(next, { replace: true, state: navigationState });
       }}
       breadcrumbs={breadcrumbs}
       onRetry={() => void record.refetch()}

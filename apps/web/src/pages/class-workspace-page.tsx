@@ -11,7 +11,12 @@ import {
 } from '@becomuna/brentwood';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { loadClassWorkspace, loadRegistration } from '../lib/learner-data.js';
+import {
+  loadClassLearningProgress,
+  loadClassCurriculum,
+  loadClassSchedule,
+  loadRegistration,
+} from '../lib/learner-data.js';
 import { nextIncompleteActivity } from '../lib/learner-rules.js';
 import { ClassConnections } from '../components/class-connections.js';
 import { ReportingLinks } from '../components/reporting-links.js';
@@ -25,7 +30,7 @@ import {
   TracksPanel,
   EnrollmentAccessPanel,
 } from '../components/class-participation-panels.js';
-import { useSdkQuery } from '../lib/query.js';
+import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
@@ -34,6 +39,21 @@ export function ClassWorkspacePage() {
   const { classId = '' } = useParams();
   const { client, context, session, scopeKey } = useScopedSdk();
   const [searchParams, setSearchParams] = useSearchParams();
+  const requestedView = searchParams.get('view');
+  const view =
+    requestedView &&
+    [
+      'curriculum',
+      'assignments',
+      'assessment',
+      'grades',
+      'schedule',
+      'messages',
+      'study-groups',
+      'tracks',
+    ].includes(requestedView)
+      ? requestedView
+      : 'overview';
   function setTab(view: string, activityId?: string) {
     confirmLeave(() =>
       setSearchParams((current) => {
@@ -53,22 +73,33 @@ export function ClassWorkspacePage() {
     async (signal) => {
       if (!session)
         throw new Error('Sign in before opening a Class workspace.');
-      const [data, registration] = await Promise.all([
-        loadClassWorkspace(
-          { api: context, client },
-          classId,
-          session.context.representedPersonId,
-          signal,
-        ),
+      const [progress, registration] = await Promise.all([
+        loadClassLearningProgress({ api: context, client }, classId, signal),
         loadRegistration({ api: context, client }, classId, signal),
       ]);
-      return { ...data, registration };
+      return { progress, registration };
     },
   );
 
-  const nextActivity = workspace.data
-    ? nextIncompleteActivity(workspace.data.activities)
+  const curriculum = useOptionalSdkQuery(
+    Boolean(workspace.data) && (view === 'overview' || view === 'curriculum'),
+    `${scopeKey}:class:${classId}:curriculum`,
+    (signal) => loadClassCurriculum({ api: context, client }, classId, signal),
+  );
+  const schedule = useOptionalSdkQuery(
+    Boolean(workspace.data) && view === 'schedule',
+    `${scopeKey}:class:${classId}:schedule`,
+    (signal) => loadClassSchedule({ api: context, client }, classId, signal),
+  );
+  const nextActivity = curriculum.data
+    ? nextIncompleteActivity(curriculum.data.activities)
     : undefined;
+  const curriculumState = {
+    loading: curriculum.loading ? 'Loading curriculum.' : undefined,
+    error:
+      curriculum.error instanceof Error ? curriculum.error.message : undefined,
+    onRetry: () => void curriculum.refetch().catch(() => undefined),
+  };
   const tabs = workspace.data
     ? [
         {
@@ -76,68 +107,80 @@ export function ClassWorkspacePage() {
           label: 'Overview',
           content: (
             <div className="page-stack">
-              <Notice tone="info">
-                This class serves both credit and noncredit learners. Official
-                credit and certificates are issued separately.
-              </Notice>
-              <RecordFacts
-                columns={3}
-                items={[
-                  {
-                    label: 'Curriculum',
-                    value:
-                      workspace.data.curriculum?.courseTitle || 'Not adopted',
-                  },
-                  {
-                    label: 'Pinned',
-                    value: workspace.data.curriculum?.pinned ? 'Yes' : 'No',
-                  },
-                  {
-                    label: 'Withdrawn',
-                    value: workspace.data.curriculum?.withdrawn ? 'Yes' : 'No',
-                  },
-                  {
-                    label: 'Completed activities',
-                    value: `${workspace.data.progress.completedActivityCount} of ${workspace.data.progress.activityCount}`,
-                  },
-                  {
-                    label: 'Verified learning minutes',
-                    value: workspace.data.progress.verifiedLearningMinutes,
-                  },
-                  {
-                    label: 'Active study seconds',
-                    value: workspace.data.progress.activeStudySeconds,
-                  },
-                ]}
-              />
-              <Panel
-                title="Resume"
-                description={
-                  nextActivity
-                    ? 'The next curriculum activity with no authoritative completion evidence.'
-                    : !workspace.data.activitiesComplete
-                      ? 'The activity read is incomplete. More activities may remain.'
-                      : workspace.data.activities.length
-                        ? 'All returned activities have completion evidence.'
-                        : 'No learner-visible activities are currently returned.'
-                }
-              >
-                <p>
-                  {nextActivity
-                    ? `${nextActivity.unitTitle} / ${nextActivity.lessonTitle}: ${nextActivity.title}`
-                    : 'No incomplete activity is currently returned.'}
-                </p>
-                {nextActivity ? (
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      setTab('curriculum', nextActivity.activityId)
-                    }
-                  >
-                    Open next activity
-                  </Button>
+              <QueryState {...curriculumState}>
+                {curriculum.data ? (
+                  <>
+                    <Notice tone="info">
+                      This class serves both credit and noncredit learners.
+                      Official credit and certificates are issued separately.
+                    </Notice>
+                    <RecordFacts
+                      columns={3}
+                      items={[
+                        {
+                          label: 'Curriculum',
+                          value:
+                            curriculum.data.curriculum?.courseTitle ||
+                            'Not adopted',
+                        },
+                        {
+                          label: 'Pinned',
+                          value: curriculum.data.curriculum?.pinned
+                            ? 'Yes'
+                            : 'No',
+                        },
+                        {
+                          label: 'Withdrawn',
+                          value: curriculum.data.curriculum?.withdrawn
+                            ? 'Yes'
+                            : 'No',
+                        },
+                        {
+                          label: 'Completed activities',
+                          value: `${workspace.data.progress.completedActivityCount} of ${workspace.data.progress.activityCount}`,
+                        },
+                        {
+                          label: 'Verified learning minutes',
+                          value:
+                            workspace.data.progress.verifiedLearningMinutes,
+                        },
+                        {
+                          label: 'Active study seconds',
+                          value: workspace.data.progress.activeStudySeconds,
+                        },
+                      ]}
+                    />
+                    <Panel
+                      title="Resume"
+                      description={
+                        nextActivity
+                          ? 'The next curriculum activity with no authoritative completion evidence.'
+                          : !curriculum.data.activitiesComplete
+                            ? 'The activity read is incomplete. More activities may remain.'
+                            : curriculum.data.activities.length
+                              ? 'All returned activities have completion evidence.'
+                              : 'No learner-visible activities are currently returned.'
+                      }
+                    >
+                      <p>
+                        {nextActivity
+                          ? `${nextActivity.unitTitle} / ${nextActivity.lessonTitle}: ${nextActivity.title}`
+                          : 'No incomplete activity is currently returned.'}
+                      </p>
+                      {nextActivity ? (
+                        <Button
+                          type="button"
+                          onClick={() =>
+                            setTab('curriculum', nextActivity.activityId)
+                          }
+                        >
+                          Open next activity
+                        </Button>
+                      ) : null}
+                    </Panel>
+                  </>
                 ) : null}
-              </Panel>
+              </QueryState>
               <EnrollmentAccessPanel
                 enrollmentId={workspace.data.progress.classEnrollmentId}
               />
@@ -148,16 +191,25 @@ export function ClassWorkspacePage() {
           id: 'curriculum',
           label: 'Curriculum',
           content: (
-            <CurriculumPanel
-              classId={classId}
-              enrollmentId={workspace.data.progress.classEnrollmentId}
-              key={`${scopeKey}:${classId}`}
-              activities={workspace.data.activities}
-              complete={workspace.data.activitiesComplete}
-              requestedActivityId={searchParams.get('activity')}
-              onSelect={(id) => setTab('curriculum', id)}
-              reload={workspace.refetch}
-            />
+            <QueryState {...curriculumState}>
+              {curriculum.data ? (
+                <CurriculumPanel
+                  classId={classId}
+                  enrollmentId={workspace.data.progress.classEnrollmentId}
+                  key={`${scopeKey}:${classId}`}
+                  activities={curriculum.data.activities}
+                  complete={curriculum.data.activitiesComplete}
+                  requestedActivityId={searchParams.get('activity')}
+                  onSelect={(id) => setTab('curriculum', id)}
+                  reload={async () => {
+                    await Promise.all([
+                      workspace.refetch(),
+                      curriculum.refetch(),
+                    ]);
+                  }}
+                />
+              ) : null}
+            </QueryState>
           ),
         },
         {
@@ -188,10 +240,22 @@ export function ClassWorkspacePage() {
           id: 'schedule',
           label: 'Schedule',
           content: (
-            <SchedulePanel
-              sessions={workspace.data.schedule}
-              complete={workspace.data.scheduleComplete}
-            />
+            <QueryState
+              loading={schedule.loading ? 'Loading schedule.' : undefined}
+              error={
+                schedule.error instanceof Error
+                  ? schedule.error.message
+                  : undefined
+              }
+              onRetry={() => void schedule.refetch().catch(() => undefined)}
+            >
+              {schedule.data ? (
+                <SchedulePanel
+                  sessions={schedule.data.items}
+                  complete={schedule.data.complete}
+                />
+              ) : null}
+            </QueryState>
           ),
         },
         {

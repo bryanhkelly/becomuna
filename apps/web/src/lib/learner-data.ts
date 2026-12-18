@@ -161,51 +161,43 @@ export function loadRegistration(
     .then(unwrap);
 }
 
-export async function loadClassWorkspace(
+export async function loadClassLearningProgress(
   context: ReadContext,
   classId: string,
-  _learnerId: string,
+  signal?: AbortSignal,
+): Promise<LearningProgress> {
+  return unwrap(
+    await context.client.GET('/api/v1/classes/{classId}/learning-progress', {
+      ...(signal ? { signal } : {}),
+      params: { header: apiHeaders(context.api), path: { classId } },
+    }),
+  );
+}
+
+export async function loadClassCurriculum(
+  context: ReadContext,
+  classId: string,
   signal?: AbortSignal,
 ) {
-  const options = (path: { classId: string }) => ({
+  const options = {
     ...(signal ? { signal } : {}),
-    params: { header: apiHeaders(context.api), path },
-  });
-  const [curriculum, activities, progress, schedule] = await Promise.all([
-    context.client.GET(
-      '/api/v1/classes/{classId}/curriculum',
-      options({ classId }),
-    ),
+    params: { header: apiHeaders(context.api), path: { classId } },
+  };
+  const [curriculum, activities] = await Promise.all([
+    context.client.GET('/api/v1/classes/{classId}/curriculum', options),
     iterateCollection<CurriculumActivity>(
       async (cursor) =>
         unwrap(
           await context.client.GET(
             '/api/v1/classes/{classId}/curriculum/activities',
             {
-              ...options({ classId }),
+              ...options,
               params: {
-                ...options({ classId }).params,
+                ...options.params,
                 query: { limit: 50, ...(cursor ? { cursor } : {}) },
               },
             },
           ),
-        ),
-      { maxPages: 20, ...(signal ? { signal } : {}) },
-    ),
-    context.client.GET(
-      '/api/v1/classes/{classId}/learning-progress',
-      options({ classId }),
-    ),
-    iterateCollection<ScheduleSession>(
-      async (cursor) =>
-        unwrap(
-          await context.client.GET('/api/v1/classes/{classId}/schedule', {
-            ...options({ classId }),
-            params: {
-              ...options({ classId }).params,
-              query: { limit: 50, ...(cursor ? { cursor } : {}) },
-            },
-          }),
         ),
       { maxPages: 20, ...(signal ? { signal } : {}) },
     ),
@@ -214,10 +206,28 @@ export async function loadClassWorkspace(
     curriculum: unwrapOptional(curriculum),
     activities: activities.items,
     activitiesComplete: activities.complete,
-    progress: unwrap(progress),
-    schedule: schedule.items,
-    scheduleComplete: schedule.complete,
   };
+}
+
+export function loadClassSchedule(
+  context: ReadContext,
+  classId: string,
+  signal?: AbortSignal,
+) {
+  return iterateCollection<ScheduleSession>(
+    async (cursor) =>
+      unwrap(
+        await context.client.GET('/api/v1/classes/{classId}/schedule', {
+          ...(signal ? { signal } : {}),
+          params: {
+            header: apiHeaders(context.api),
+            path: { classId },
+            query: { limit: 50, ...(cursor ? { cursor } : {}) },
+          },
+        }),
+      ),
+    { maxPages: 20, ...(signal ? { signal } : {}) },
+  );
 }
 
 export function listPrivateNotes(
