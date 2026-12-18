@@ -1264,6 +1264,34 @@ export function createCommerceService(
             fee: money(row.fee),
             net: money(row.net),
             reversed: money(row.reversed),
+            supplierShare: money(row.supplier_share),
+            currency: row.currency,
+            createdAt: instant(row.created_at),
+          })),
+        };
+      });
+    },
+    /** What Becomuna paid the organization as a curriculum supplier: its
+     * accepted share of each distributor's sale, and the part taken back for
+     * later refunds and lost disputes. Finance authority only. */
+    organizationSupplierTransfers(credential: string, organizationId: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const result = await repository.organizationSupplierTransfers(
+          sql,
+          organizationId,
+          200,
+        );
+        return {
+          items: result.rows.map((row) => ({
+            transferId: row.transfer_id,
+            orderId: row.order_id,
+            payableId: row.payable_id,
+            distributorId: row.distributor_id,
+            courseVersionId: row.course_version_id,
+            title: row.title,
+            transferReference: row.transfer_reference,
+            amount: money(row.amount),
+            reversed: money(row.reversed),
             currency: row.currency,
             createdAt: instant(row.created_at),
           })),

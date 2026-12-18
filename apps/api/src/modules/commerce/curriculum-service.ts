@@ -14,7 +14,22 @@ import {
   pageInput,
   pageOf,
 } from '../../foundation/http.js';
+import { ApiError } from '../../foundation/errors.js';
 import * as repository from './curriculum-repository.js';
+import {
+  type PaymentProvider,
+  PaymentProviderError,
+} from './payment-provider.js';
+import { minorUnits } from './payment-worker.js';
+
+/** Currencies the hosted checkout is configured for, as personal purchases. */
+const curriculumCheckoutCurrencies = new Set([
+  'USD',
+  'CAD',
+  'EUR',
+  'GBP',
+  'AUD',
+]);
 
 type PageQuery = { limit?: number; cursor?: string };
 type MarketplaceQuery = PageQuery & { search?: string };
@@ -289,7 +304,10 @@ function projectSupplierPayable(row: repository.SupplierPayableRow) {
   };
 }
 
-export function createCurriculumCommerceService(database: Database) {
+export function createCurriculumCommerceService(
+  database: Database,
+  paymentProvider?: PaymentProvider,
+) {
   const inOrganization = <T>(
     credential: string,
     organizationId: string,
@@ -305,6 +323,70 @@ export function createCurriculumCommerceService(database: Database) {
     );
 
   return {
+    /** Buyer finance opens hosted checkout for the seller's issued invoice.
+     * Payment is recorded only from a verified provider event; the seller
+     * still fulfills. This response is not payment or license success. */
+    async startCurriculumCheckout(
+      credential: string,
+      organizationId: string,
+      orderId: string,
+    ) {
+      if (!paymentProvider) {
+        throw new ApiError(
+          503,
+          'unavailable',
+          'Online payment is unavailable.',
+        );
+      }
+      const terms = await inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const result = await repository.startCurriculumCheckout(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            orderId,
+          ]);
+          return requireMutationResult(result.rows);
+        },
+      );
+      if (!curriculumCheckoutCurrencies.has(terms.currency)) {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'Online payment is not available in this currency.',
+        );
+      }
+      try {
+        const receipt = await paymentProvider.createCheckout({
+          orderId: terms.order_id,
+          amountMinor: minorUnits(terms.total, Number(terms.minor_units)),
+          currency: terms.currency.toLowerCase(),
+          description: 'Becomuna curriculum license',
+          invoiceId: terms.invoice_id,
+          idempotencyKey: `checkout/${terms.order_id}/${terms.invoice_id}`,
+        });
+        return {
+          orderId: terms.order_id,
+          invoiceId: terms.invoice_id,
+          currency: terms.currency,
+          total: numericText(terms.total),
+          provider: receipt.provider,
+          checkoutUrl: receipt.url,
+        };
+      } catch (error) {
+        if (error instanceof PaymentProviderError) {
+          throw new ApiError(
+            503,
+            'unavailable',
+            'Online payment is temporarily unavailable.',
+          );
+        }
+        throw error;
+      }
+    },
     listCurriculumPurchases(
       credential: string,
       organizationId: string,

@@ -4,7 +4,7 @@
 
 WS-CALENDAR follow-up, committed directly to main by the product owner's direction ("make all of the recommended changes"). Academic years, terms and grading periods already existed in the SIS module; the recommendation to add them was corrected to adding a read, a screen and closure days.
 
-- **Migration `0134-calendar-closures-and-due-dates`.** Its wrapper guards the `0133-site-device-administration` ledger row.
+- **Migration `0135-calendar-closures-and-due-dates`.** Its wrapper guards the `0134-curriculum-supplier-payouts` ledger row (renumbered from 0134 when main registered the supplier payouts migration).
   - `operation_closures` (forward-owned, closed to `becomuna_app`): name, reason (holiday, weather, staff day, other), first and last day (at most 31 days), the declaring person, the number of sessions cancelled and the withdrawal time.
   - `declare_operation_closure` requires `write_catalog` in the operation. It adds an all-day entry on the operation's "School calendar" and cancels each class session that starts in the closure and has not begun, with no delivery run or supervision block, exactly as `instruction_change_occurrence` cancels one: reservations released, staff and participants cleared. The 0114 change trigger sends the cancellation notices. Replays return the first result; a different request under the same id is refused. Audited.
   - `withdraw_operation_closure` marks it withdrawn and cancels its entry; cancelled sessions stay cancelled. Audited.
@@ -18,13 +18,13 @@ WS-CALENDAR follow-up, committed directly to main by the product owner's directi
 
 ## Verification
 
-- The schema compiles and matches the model. The numbered chain applied through 0134 on a fresh disposable database (PostgreSQL 16).
+- The schema compiles and matches the model. The numbered chain applied through 0135 on a fresh disposable database (PostgreSQL 16).
 - `organization-journeys.test.ts` passed with new checks. A registrar declares a closure on the first session day of a scheduled class: the response counts the sessions cancelled on that day, and the persisted sessions and calendar entries are cancelled. A replay matches, a changed reason is refused (409), the school calendar read returns the closure, the learner cannot declare one, the closure appears on the learner's My Calendar, and withdrawal cancels its entry. A published assignment due in 22 hours appears on the learner's My Calendar as `due`, and two reminder passes issue exactly one reminder.
 - Unit tests: web 236, API 335 and SDK 71 pass. `typecheck`, `lint`, `contracts:check`, `sdk:check` and `foundation:check` pass.
 
 ## Remaining work
 
-- 0134 is not applied to primary.
+- 0135 is not applied to primary.
 - Withdrawing a closure does not restore the sessions it cancelled.
 - Guardians do not yet see their children's due dates; that is the family view in the next slice.
 - No browser regression was run for the School calendar page.

@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../foundation/database.js';
-import type { SellerPayoutProvider } from './payment-provider.js';
+import type {
+  SellerPayoutProvider,
+  TransferRecipient,
+} from './payment-provider.js';
 import { minorUnits } from './payment-worker.js';
 
 export interface PendingSellerTransfer {
@@ -15,9 +18,19 @@ export interface PendingSellerTransfer {
   minorUnits: number;
 }
 
+/** A curriculum sale: the seller's net and the supplier's accepted share
+ * are transferred together and recorded in one step. */
+export interface PendingCurriculumPayout extends PendingSellerTransfer {
+  supplierPayoutAccountId: string;
+  supplierDestination: string;
+  supplierShare: string;
+}
+
 export interface PendingTransferReversal {
   /** A settled refund, or a dispute lost after the transfer. */
   source: 'refund' | 'dispute';
+  /** Whose transfer is taken back; the seller's unless stated. */
+  recipient?: TransferRecipient;
   sourceId: string;
   transferId: string;
   transferReference: string;
@@ -39,6 +52,16 @@ export interface SellerPayoutRepository {
     limit: number,
   ): Promise<PendingSellerTransfer[]>;
   recordTransfer(item: PendingSellerTransfer, reference: string): Promise<void>;
+  pendingCurriculumPayouts(
+    holdHours: number,
+    limit: number,
+  ): Promise<PendingCurriculumPayout[]>;
+  recordCurriculumPayout(
+    item: PendingCurriculumPayout,
+    reference: string,
+    supplierReference: string,
+  ): Promise<void>;
+  /** Seller and supplier reversals; supplier ones carry `recipient`. */
   pendingReversals(limit: number): Promise<PendingTransferReversal[]>;
   recordReversal(
     item: PendingTransferReversal,
@@ -126,6 +149,70 @@ export function createSellerPayoutRepository(
         );
       });
     },
+    pendingCurriculumPayouts(holdHours, limit) {
+      return database.run({ readOnly: true }, async (sql) => {
+        const result = await sql.query<{
+          payment_id: string;
+          payment_reference: string;
+          payout_account_id: string;
+          destination: string;
+          supplier_payout_account_id: string;
+          supplier_destination: string;
+          gross: string;
+          fee: string;
+          supplier_share: string;
+          net: string;
+          currency: string;
+          minor_units: number;
+        }>(
+          `SELECT payment_id, payment_reference, payout_account_id, destination,
+                  supplier_payout_account_id, supplier_destination,
+                  gross::text, fee::text, supplier_share::text, net::text,
+                  currency, minor_units
+           FROM becomuna_auth.pending_curriculum_payouts($1,$2,$3,$4)`,
+          [scope.provider, scope.account, holdHours, limit],
+        );
+        return result.rows.map((row) => ({
+          paymentId: row.payment_id,
+          paymentReference: row.payment_reference,
+          payoutAccountId: row.payout_account_id,
+          destination: row.destination,
+          supplierPayoutAccountId: row.supplier_payout_account_id,
+          supplierDestination: row.supplier_destination,
+          gross: row.gross,
+          fee: row.fee,
+          supplierShare: row.supplier_share,
+          net: row.net,
+          currency: row.currency,
+          minorUnits: row.minor_units,
+        }));
+      });
+    },
+    recordCurriculumPayout(item, reference, supplierReference) {
+      return database.run({ readOnly: false }, async (sql) => {
+        await sql.query(
+          `SELECT transfer_id FROM becomuna_auth.record_curriculum_payout(
+             $1,$2,$3,$4,$5,$6,$7,$8::numeric,$9::numeric,$10::numeric,
+             $11::numeric,$12,$13,$14)`,
+          [
+            scope.provider,
+            scope.account,
+            item.paymentId,
+            item.payoutAccountId,
+            reference,
+            item.supplierPayoutAccountId,
+            supplierReference,
+            item.gross,
+            item.fee,
+            item.supplierShare,
+            item.net,
+            randomUUID(),
+            randomUUID(),
+            randomUUID(),
+          ],
+        );
+      });
+    },
     pendingReversals(limit) {
       return database.run({ readOnly: true }, async (sql) => {
         type Row = {
@@ -156,14 +243,39 @@ export function createSellerPayoutRepository(
           currency: row.currency,
           minorUnits: row.minor_units,
         });
+        const supplier = await sql.query<Row & { source: string }>(
+          `SELECT source, source_id, ${columns}
+           FROM becomuna_auth.pending_supplier_reversals($1,$2,$3)`,
+          [scope.provider, scope.account, limit],
+        );
         return [
           ...refunds.rows.map(item('refund')),
           ...disputes.rows.map(item('dispute')),
+          ...supplier.rows.map((row) => ({
+            ...item(row.source === 'dispute' ? 'dispute' : 'refund')(row),
+            recipient: 'supplier' as const,
+          })),
         ];
       });
     },
     recordReversal(item, reference) {
       return database.run({ readOnly: false }, async (sql) => {
+        if (item.recipient === 'supplier') {
+          await sql.query(
+            `SELECT reversal_id FROM becomuna_auth.record_supplier_reversal(
+               $1,$2,$3,$4,$5,$6::numeric,$7)`,
+            [
+              scope.provider,
+              scope.account,
+              item.source,
+              item.sourceId,
+              reference,
+              item.amount,
+              randomUUID(),
+            ],
+          );
+          return;
+        }
         await sql.query(
           item.source === 'refund'
             ? `SELECT reversal_id FROM becomuna_auth.record_transfer_reversal(
@@ -195,8 +307,9 @@ function isZero(amount: string): boolean {
   return /^0(?:\.0+)?$/.test(amount);
 }
 
-/** One payout pass: read back seller accounts, transfer each due sale's net
- * share and reverse the seller share of later refunds and lost disputes. Provider calls carry
+/** One payout pass: read back payout accounts, transfer each due sale's net
+ * share (and a curriculum supplier's share) and reverse each party's share of
+ * later refunds and lost disputes. Provider calls carry
  * idempotency keys derived from the payment or refund, so a pass that fails
  * between the provider call and the record is completed by the next pass. */
 export async function runSellerPayouts(
@@ -242,6 +355,39 @@ export async function runSellerPayouts(
       report.transfers.failed.push(item.paymentId);
     }
   }
+  // Curriculum sales: the seller's net and the supplier's share. Both
+  // provider calls are idempotent per payment, so a pass that fails after the
+  // first is completed by the next one.
+  for (const item of await repository.pendingCurriculumPayouts(
+    options.holdHours,
+    limit,
+  )) {
+    try {
+      const transfer = await payouts.createTransfer({
+        paymentId: item.paymentId,
+        paymentReference: item.paymentReference,
+        destination: item.destination,
+        amountMinor: minorUnits(item.net, item.minorUnits),
+        currency: item.currency.toLowerCase(),
+      });
+      const supplierTransfer = await payouts.createTransfer({
+        paymentId: item.paymentId,
+        paymentReference: item.paymentReference,
+        destination: item.supplierDestination,
+        amountMinor: minorUnits(item.supplierShare, item.minorUnits),
+        currency: item.currency.toLowerCase(),
+        recipient: 'supplier',
+      });
+      await repository.recordCurriculumPayout(
+        item,
+        transfer.reference,
+        supplierTransfer.reference,
+      );
+      report.transfers.sent.push(item.paymentId);
+    } catch {
+      report.transfers.failed.push(item.paymentId);
+    }
+  }
   for (const item of await repository.pendingReversals(limit)) {
     try {
       if (isZero(item.amount)) {
@@ -254,6 +400,7 @@ export async function runSellerPayouts(
           : { disputeId: item.sourceId }),
         transferReference: item.transferReference,
         amountMinor: minorUnits(item.amount, item.minorUnits),
+        ...(item.recipient ? { recipient: item.recipient } : {}),
       });
       await repository.recordReversal(item, reversal.reference);
       report.reversals.sent.push(item.sourceId);
