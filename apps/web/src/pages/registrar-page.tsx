@@ -32,6 +32,8 @@ import { personField } from '../components/record-selectors.js';
 import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
 import { unwrap } from '../lib/api.js';
 import { returnedSupersededTranscripts } from '../lib/learner-records.js';
+import { usePersonNames } from '../lib/person-names.js';
+import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 
 type EnrollmentPlacement = {
@@ -48,6 +50,7 @@ type AcademicStudent =
 
 export function RegistrarPage() {
   const directoryOrganization = useDirectoryOrganization();
+  const personNames = usePersonNames(directoryOrganization);
   const { client, headers, scopeKey, operationId, session } = useScopedSdk();
   const organizationId = session?.workspace.organizationId || '';
   const [searchParams] = useSearchParams();
@@ -118,7 +121,7 @@ export function RegistrarPage() {
         title: 'Person',
         render: (item) => (
           <div className="page-stack">
-            <span>{item.personId}</span>
+            <span>{personLabel(personNames, item.personId)}</span>
             <PersonRecordLinks
               personId={item.personId}
               organizationId={directoryOrganization}
@@ -129,7 +132,7 @@ export function RegistrarPage() {
       },
       { id: 'status', title: 'Status', render: (item) => item.status },
     ],
-    [directoryOrganization],
+    [directoryOrganization, personNames],
   );
   const superseded = useMemo(
     () => returnedSupersededTranscripts(transcripts.data?.items ?? []),
