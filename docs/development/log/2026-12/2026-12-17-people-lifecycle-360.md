@@ -15,7 +15,7 @@ The review also found one backend gap: an existing program profile could not be 
 
 ### Database: `0124-organization-person-record`
 
-The migration is function-only. It is registered and verified on disposable databases, and it is not applied to primary. It was written as `0109` and renumbered to `0124` because main allocated `0109` to `0123` first.
+The migration is function-only. It is registered, verified on disposable databases and applied to primary (see Primary application below). It was written as `0109` and renumbered to `0124` because main allocated `0109` to `0123` first.
 
 - **`organization_person(org, person)`**
   - Requires directory access (`read_directory` or `manage_organization`). It is denied, and concealed as 404, unless the person holds a role in the organization within a scope the actor reads.
@@ -114,11 +114,22 @@ New assertions on persisted readback cover:
   3. Confirms the Access tab lists Registrar as Active.
   4. Reloads.
 
+## Primary application
+
+`0124-organization-person-record` was applied to primary `becomuna_v1` at 04:12:41 UTC on December 18. That application is outside this log.
+
+A read-only check followed:
+
+- The ledger row carries schema digest `f264fcb4f3d9…`, which matches the manifest, and follows `0123-learning-workspace-reads`, as the wrapper guard requires.
+- All five functions are definition-identical (`pg_get_functiondef` MD5) to a runner-built reference database: `organization_person`, `organization_person_directory`, `organization_person_by_email`, `person_record_reads` and `upsert_person_operation_profile`.
+- `becomuna_app` can execute the four public functions. PUBLIC can execute none of the five. `person_record_reads` has no app grant.
+
+This is migration and privilege evidence, not live HTTP acceptance.
+
 ## Remaining work
 
 These gaps are owned by this workstream.
 
-- **Primary:** `0124-organization-person-record` is not applied to primary. It needs separate owner authorization. Until then the person record, directory and profile correction return errors against primary.
 - **Teacher 360:**
   - Qualifications, a professional profile, workload and performance have no canonical records, so they are not shown.
   - Class staffing still requires the registrar's operation-scoped `write_catalog`, through the class page.
