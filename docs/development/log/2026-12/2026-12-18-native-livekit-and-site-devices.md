@@ -22,7 +22,7 @@ The migration is additive and adds three forward-owned tables to the logical mod
   - `POST .../native-media` and `POST .../native-media/detach`
   - `GET`, `PUT /api/v1/organizations/{organizationId}/native-media` and `POST .../native-media/revoke`
   - The existing join route.
-  - The LiveKit receipt webhook `POST /api/v1/provider-callbacks/livekit`.
+  - The LiveKit receipt webhook `POST /api/v1/provider-callbacks/livekit`. It is authenticated by the dedicated `livekitWebhookSignature` scheme and registered as a purpose-token access exception under BIZ-01.
 - **Hosting binding.** The hosting binding is one LiveKit project bound to one organization and provider connection (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_OWNER_ORGANIZATION_ID`, `LIVEKIT_PROVIDER_CONNECTION_ID`).
   - Receipts additionally need `BECOMUNA_LIVEKIT_RECEIPTS_ENABLED=1`, `LIVEKIT_RECEIPT_DATABASE_URL`, `LIVEKIT_RECEIPT_DATABASE_NAME` and a `becomuna_realtime_worker_runtime` login role.
   - Join tokens are never stored or logged.
@@ -69,11 +69,14 @@ All checks ran against local disposable PostgreSQL 18.
     - provisioning replay;
     - the learner's status and join credential, using a synthetic binding;
     - that the token is absent from audit;
+    - a signed participant-joined callback recorded by the restricted worker login (204), and a tampered body refused (401);
     - detach, and revocation closing every connection.
 - **Unit tests and static checks.**
   - API unit tests passed 335/335; web tests passed 236/236.
   - API and web typecheck, eslint, `architecture:check` and `brentwood:check` passed.
   - OpenAPI and SDK were regenerated and are current.
+  - `foundation:accept` and `smoke` passed. The first CI `verify` run failed at `foundation:accept` because the receipt webhook was not declared as an access exception; this revision fixes that.
+- **Browser regression.** `npm run test:browser` passed locally on the production build, with migrations through 0133 and the synthetic ecosystem: 10 personas, 51 destinations and 167 persona-route checks. It does not yet exercise the new screens.
 
 ## Remaining work
 

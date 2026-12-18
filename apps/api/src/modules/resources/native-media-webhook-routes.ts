@@ -70,6 +70,7 @@ export async function registerNativeMediaWebhookRoute(
         schema: {
           operationId: 'receiveNativeMediaObservation',
           tags: ['Resources'],
+          security: [{ livekitWebhookSignature: [] }],
           summary: 'Receive a signed LiveKit room or participant event',
           description:
             'The exact request bytes and the LiveKit Authorization JWT authenticate the provider callback. Not an end-user operation.',

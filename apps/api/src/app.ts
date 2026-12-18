@@ -336,6 +336,13 @@ export async function createApp(
             in: 'header',
             name: 'stripe-signature',
           },
+          livekitWebhookSignature: {
+            type: 'apiKey',
+            in: 'header',
+            name: 'authorization',
+            description:
+              'LiveKit webhook JWT signed with the hosted project secret over the SHA-256 of the exact body.',
+          },
           websitePreviewToken: {
             type: 'apiKey',
             in: 'header',

@@ -17,11 +17,14 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
+import { createNativeMediaReceiptRepository } from '../../src/modules/resources/native-media-receipts.js';
 
 const DATABASE = 'becomuna_test_api';
 const ISSUER = 'https://identity.test.becomuna.local';
 const AUDIENCE = 'becomuna-api';
 const PASSWORD = 'foundation-test';
+const LIVEKIT_SECRET = 'synthetic-livekit-secret-0123456789abcdef';
+const LIVEKIT_CONNECTION = 'f3200000-0000-4000-8000-000000000299';
 const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
 const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
 const runtimeUrl = suppliedRuntimeUrl
@@ -235,6 +238,28 @@ void test(
       poolMax: 2,
       allowOidcReadiness: true,
     });
+    // The restricted LiveKit receipt worker has its own login.
+    psql(
+      DATABASE,
+      `DO $$ BEGIN
+         CREATE ROLE becomuna_realtime_worker_runtime LOGIN PASSWORD '${PASSWORD}'
+           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+       EXCEPTION WHEN duplicate_object THEN
+         ALTER ROLE becomuna_realtime_worker_runtime PASSWORD '${PASSWORD}';
+       END $$;
+       GRANT becomuna_realtime_worker TO becomuna_realtime_worker_runtime;
+       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_realtime_worker_runtime;`,
+    );
+    const mediaWorkerUrl = new URL(runtimeUrl);
+    mediaWorkerUrl.username = 'becomuna_realtime_worker_runtime';
+    mediaWorkerUrl.password = PASSWORD;
+    const mediaWorker = createDatabase({
+      connectionString: mediaWorkerUrl.toString(),
+      runtimeRole: 'becomuna_realtime_worker_runtime',
+      appRole: 'becomuna_realtime_worker',
+      databaseName: DATABASE,
+      poolMax: 1,
+    });
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -253,12 +278,24 @@ void test(
         resourceAccessKeys,
         nativeLiveKitBinding: {
           ownerOrganizationId: IDS.fields,
-          providerConnectionId: 'f3200000-0000-4000-8000-000000000299',
+          providerConnectionId: LIVEKIT_CONNECTION,
           configuration: {
             serverUrl: 'wss://media.test.invalid/',
             apiKey: 'synthetic-livekit-key',
-            apiSecret: 'synthetic-livekit-secret-0123456789abcdef',
+            apiSecret: LIVEKIT_SECRET,
           },
+        },
+        nativeMediaWebhookTarget: {
+          account: {
+            ownerOrganizationId: IDS.fields,
+            providerConnectionId: LIVEKIT_CONNECTION,
+            signingKey: {
+              apiKey: 'synthetic-livekit-key',
+              apiSecret: LIVEKIT_SECRET,
+            },
+          },
+          repository: createNativeMediaReceiptRepository(mediaWorker),
+          close: () => mediaWorker.close(),
         },
       },
     );
@@ -3746,6 +3783,63 @@ void test(
                WHERE a::text LIKE '%${joined.data?.participantToken ?? 'none'}%'`,
           ).trim(),
           '0',
+        );
+        // The signed LiveKit callback records a provider observation through
+        // the restricted worker; a tampered body is refused.
+        const [identity, roomName] = psql(
+          DATABASE,
+          `SELECT mc.provider_identity,
+                  becomuna_auth.native_media_room_name('${IDS.fields}', mc.room_instance_id)
+             FROM native_meeting_connections mc
+            WHERE mc.revoked_at IS NULL
+            ORDER BY mc.authorized_at DESC LIMIT 1`,
+        )
+          .trim()
+          .split('|');
+        const receiptBody = Buffer.from(
+          JSON.stringify({
+            id: 'EV_ref_participant_joined',
+            event: 'participant_joined',
+            createdAt: String(Math.floor(Date.now() / 1000)),
+            room: { name: roomName, sid: 'RM_reference' },
+            participant: { identity, sid: 'PA_reference' },
+          }),
+        );
+        const receiptToken = await new SignJWT({
+          sha256: createHash('sha256').update(receiptBody).digest('base64'),
+        })
+          .setProtectedHeader({ alg: 'HS256' })
+          .setIssuer('synthetic-livekit-key')
+          .setIssuedAt()
+          .setExpirationTime('1m')
+          .sign(Buffer.from(LIVEKIT_SECRET));
+        const callback = (body: Buffer) =>
+          globalThis.fetch(
+            `${sdkOptions.baseUrl}/api/v1/provider-callbacks/livekit`,
+            {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/webhook+json',
+                authorization: receiptToken,
+              },
+              body,
+            },
+          );
+        const tamperedReceipt = await callback(
+          Buffer.from(
+            receiptBody.toString().replace('PA_reference', 'PA_other'),
+          ),
+        );
+        assert.equal(tamperedReceipt.status, 401);
+        const receipt = await callback(receiptBody);
+        assert.equal(receipt.status, 204);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_media_observations
+               WHERE provider_event_id='EV_ref_participant_joined'`,
+          ).trim(),
+          '1',
         );
         assert.equal(
           (
