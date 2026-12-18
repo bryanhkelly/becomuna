@@ -1,7 +1,7 @@
 import pg from 'pg';
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { ApiError, translateDatabaseError } from './errors.js';
-import { migrationCatalog } from './migration-state.js';
+import { migrationCatalog, type MigrationPin } from './migration-state.js';
 
 const { Pool: PgPool } = pg;
 
@@ -32,8 +32,61 @@ export interface Database {
     options: TransactionOptions,
     work: (sql: Sql) => Promise<T>,
   ): Promise<T>;
-  readiness(): Promise<{ ok: true } | { ok: false; reason: string }>;
+  readiness(): Promise<Readiness>;
   close(): Promise<void>;
+}
+
+/**
+ * Why the API cannot serve yet. For the log only, never a response: it names
+ * migration versions and error codes, never connection details or messages.
+ */
+export type Readiness =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: string;
+      /** Catalog versions absent from, or differing in, the migration ledger. */
+      pendingMigrations?: string[];
+      /** SQLSTATE or Node network code of the failure. */
+      errorCode?: string;
+    };
+
+const PENDING_MIGRATIONS_REPORTED = 20;
+
+function failureCode(error: unknown): { errorCode?: string } {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? error.code
+      : undefined;
+  return typeof code === 'string' &&
+    /^(?:[0-9A-Z]{5}|E[A-Z_]{2,30})$/.test(code)
+    ? { errorCode: code }
+    : {};
+}
+
+/** Catalog versions the ledger lacks or records with different checksums. */
+export function pendingMigrationVersions(
+  catalog: readonly MigrationPin[],
+  ledger: readonly {
+    version: string;
+    model_sha256: string;
+    schema_sha256: string;
+  }[],
+): string[] {
+  const recorded = new Set(
+    ledger.map(
+      (row) => `${row.version}|${row.model_sha256}|${row.schema_sha256}`,
+    ),
+  );
+  return catalog
+    .filter(
+      (migration) =>
+        !recorded.has(
+          `${migration.version}|${migration.modelSha256}|${migration.schemaSha256}`,
+        ),
+    )
+    .map((migration) => migration.version)
+    .slice(0, PENDING_MIGRATIONS_REPORTED);
 }
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
@@ -184,12 +237,12 @@ export function createDatabase(target: DatabaseTarget): Database {
 
   return {
     run,
-    async readiness() {
+    async readiness(): Promise<Readiness> {
       let client: PoolClient;
       try {
         client = await pool.connect();
-      } catch {
-        return { ok: false, reason: 'database' };
+      } catch (error) {
+        return { ok: false, reason: 'database', ...failureCode(error) };
       }
       let released = false;
       const releaseHealthy = () => {
@@ -242,16 +295,29 @@ export function createDatabase(target: DatabaseTarget): Database {
             target.appRole,
           ],
         );
+        const ready = probe.rows[0]?.ready === true;
+        let pendingMigrations: string[] = [];
+        if (!ready) {
+          const ledger = await client.query<{
+            version: string;
+            model_sha256: string;
+            schema_sha256: string;
+          }>(
+            'SELECT version, model_sha256, schema_sha256 FROM becomuna_migration_history',
+          );
+          pendingMigrations = pendingMigrationVersions(catalog, ledger.rows);
+        }
         await client.query('ROLLBACK');
         if (!(await pooledClean(client))) {
           discardNow(new Error('readiness cleanup failed'));
           return { ok: false, reason: 'database' };
         }
         releaseHealthy();
-        return probe.rows[0]?.ready
-          ? { ok: true }
-          : { ok: false, reason: 'schema' };
-      } catch {
+        if (ready) return { ok: true };
+        // An empty list means every migration is recorded and the runtime
+        // role or its privileges are what fail the probe.
+        return { ok: false, reason: 'schema', pendingMigrations };
+      } catch (error) {
         try {
           await client.query('ROLLBACK');
           if (await pooledClean(client)) {
@@ -262,7 +328,7 @@ export function createDatabase(target: DatabaseTarget): Database {
         } catch (error) {
           discardNow(error);
         }
-        return { ok: false, reason: 'database' };
+        return { ok: false, reason: 'database', ...failureCode(error) };
       } finally {
         if (!released) {
           discardNow(new Error('readiness connection was not cleaned'));

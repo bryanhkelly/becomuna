@@ -1833,6 +1833,24 @@ void test(
             ),
           );
         }
+        // RFC 8058 one-click: a mail provider POSTs the form body to the
+        // List-Unsubscribe URL. It is accepted, and stays idempotent.
+        for (const contentType of [
+          'application/x-www-form-urlencoded',
+          'multipart/form-data; boundary=oneclick',
+        ]) {
+          const oneClick = await fetch(
+            `http://127.0.0.1:${bound.port}/api/v1/public/campaign-unsubscribes/${unsubscribeToken}`,
+            {
+              method: 'POST',
+              headers: { 'content-type': contentType },
+              body: contentType.startsWith('multipart')
+                ? '--oneclick\r\nContent-Disposition: form-data; name="List-Unsubscribe"\r\n\r\nOne-Click\r\n--oneclick--\r\n'
+                : 'List-Unsubscribe=One-Click',
+            },
+          );
+          assert.equal(oneClick.status, 200, contentType);
+        }
         assert.equal(
           scalar(
             `SELECT count(*) FROM contact_suppressions

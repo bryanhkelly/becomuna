@@ -24,6 +24,14 @@ export function personName(person: {
   return `${given} ${person.familyName}`.trim();
 }
 
+/** The person's directory name when known, otherwise their identifier. */
+export function personLabel(
+  names: ReadonlyMap<string, string>,
+  personId: string,
+): string {
+  return names.get(personId) || personId;
+}
+
 export function readableCode(value: string) {
   const text = value.replaceAll('_', ' ');
   return text.charAt(0).toUpperCase() + text.slice(1);

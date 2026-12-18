@@ -15,7 +15,8 @@ import { useState } from 'react';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
-import { createApi, requestId, unwrap } from '../lib/api.js';
+import { createApi, unwrap } from '../lib/api.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { apiHeaders } from '../lib/api.js';
@@ -48,17 +49,34 @@ function AssignmentFiles({
         ),
       ),
   );
+  const [downloadError, setDownloadError] = useState<string>();
+  const [downloadLink, setDownloadLink] = useState<{
+    assetId: string;
+    url: string;
+  }>();
+  const [downloading, setDownloading] = useState(false);
   async function download(assetId: string) {
-    const result = unwrap(
-      await client.POST(
-        '/api/v1/classes/{classId}/assignments/{assignmentId}/files/{assetId}/download',
-        {
-          headers,
-          params: { path: { classId, assignmentId, assetId } },
-        },
-      ),
-    );
-    window.open(result.url, '_blank', 'noopener,noreferrer');
+    setDownloading(true);
+    setDownloadError(undefined);
+    setDownloadLink(undefined);
+    try {
+      const result = unwrap(
+        await client.POST(
+          '/api/v1/classes/{classId}/assignments/{assignmentId}/files/{assetId}/download',
+          {
+            headers,
+            params: { path: { classId, assignmentId, assetId } },
+          },
+        ),
+      );
+      setDownloadLink({ assetId, url: result.url });
+    } catch (cause) {
+      setDownloadError(
+        messageOf(cause, 'The resource could not be opened. Try again.'),
+      );
+    } finally {
+      setDownloading(false);
+    }
   }
   return (
     <QueryState
@@ -73,14 +91,24 @@ function AssignmentFiles({
             type="button"
             variant="outline"
             onClick={() => void download(file.assetId)}
+            disabled={downloading}
           >
-            Open resource ({file.contentType})
+            Prepare resource ({file.contentType})
           </Button>
         ))}
         {!files.data?.items.length ? (
           <span>No authorized assignment files.</span>
         ) : null}
       </div>
+      {downloadError ? <Notice tone="danger">{downloadError}</Notice> : null}
+      {downloadLink &&
+      files.data?.items.some(
+        (file) => file.assetId === downloadLink.assetId,
+      ) ? (
+        <a href={downloadLink.url} target="_blank" rel="noopener noreferrer">
+          Open prepared resource
+        </a>
+      ) : null}
     </QueryState>
   );
 }
@@ -91,6 +119,7 @@ async function uploadAttachment(
   operationId: string,
   assignmentRevisionId: string,
   file: File,
+  idempotencyKey: string,
 ): Promise<string> {
   const digest = Array.from(
     new Uint8Array(
@@ -109,7 +138,7 @@ async function uploadAttachment(
             contentType: file.type || 'application/octet-stream',
             size: file.size,
             sha256: digest,
-            idempotencyKey: requestId(),
+            idempotencyKey,
             assignmentRevisionId,
           },
         ],
@@ -117,6 +146,7 @@ async function uploadAttachment(
     }),
   );
   const upload = begin.items[0];
+  if (upload?.state === 'verified') return upload.uploadId;
   if (!upload?.upload)
     throw new Error('No authorized upload target was returned.');
   const response = await fetch(upload.upload.url, {
@@ -155,53 +185,52 @@ function AssignmentSubmission({
   const [file, setFile] = useState<File>();
   const [owner] = useState(() => Symbol('assignment-response'));
   useUnsavedChangesRegistration(owner, Boolean(response.trim() || file));
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<string>();
-  const [error, setError] = useState<string>();
+  const mutation = useSdkMutation<unknown>();
+  const [fileSelection, setFileSelection] = useState(0);
   const own = submissions.filter(
     (item) => item.assignmentId === assignment.assignmentId,
   );
 
   async function submit() {
-    setPending(true);
-    setError(undefined);
-    try {
-      const uploadIds = file
-        ? [
-            await uploadAttachment(
-              client,
-              headers,
-              context.operationId,
-              assignment.revisionId,
-              file,
-            ),
-          ]
-        : [];
-      unwrap(
-        await client.POST('/api/v1/assignments/{assignmentId}/submissions', {
-          headers,
-          params: { path: { assignmentId: assignment.assignmentId } },
-          body: {
-            response: { text: response },
-            ...(uploadIds.length ? { uploadIds } : {}),
-            idempotencyKey: requestId(),
-          },
-        }),
-      );
-      setResponse('');
-      setFile(undefined);
-      setNotice('Assignment submitted.');
-      await refresh();
-    } catch (cause) {
-      setError(
-        messageOf(
-          cause,
-          'The submission could not be created. Your draft is retained.',
-        ),
-      );
-    } finally {
-      setPending(false);
-    }
+    await mutation.execute(
+      async (idempotencyKey) => {
+        const uploadIds = file
+          ? [
+              await uploadAttachment(
+                client,
+                headers,
+                context.operationId,
+                assignment.revisionId,
+                file,
+                idempotencyKey,
+              ),
+            ]
+          : [];
+        return unwrap(
+          await client.POST('/api/v1/assignments/{assignmentId}/submissions', {
+            headers,
+            params: { path: { assignmentId: assignment.assignmentId } },
+            body: {
+              response: { text: response },
+              ...(uploadIds.length ? { uploadIds } : {}),
+              idempotencyKey,
+            },
+          }),
+        );
+      },
+      {
+        intent: JSON.stringify([
+          assignment.revisionId,
+          response,
+          fileSelection,
+        ]),
+        onAccepted: () => {
+          setResponse('');
+          setFile(undefined);
+        },
+        refresh: [refresh],
+      },
+    );
   }
 
   return (
@@ -246,28 +275,47 @@ function AssignmentSubmission({
           <Textarea
             value={response}
             onChange={(event) => setResponse(event.target.value)}
+            disabled={mutation.pending}
           />
         </Field>
         <FileSelectionField
           label="Attachment"
           file={file ?? null}
-          onChange={(selected) => setFile(selected ?? undefined)}
-          disabled={!context.operationId}
+          onChange={(selected) => {
+            setFile(selected ?? undefined);
+            setFileSelection((current) => current + 1);
+          }}
+          disabled={!context.operationId || mutation.pending}
         />
         <div>
           <Button
             type="button"
             onClick={() => void submit()}
-            loading={pending}
-            disabled={!response.trim() && !file}
+            loading={mutation.pending}
+            disabled={
+              mutation.pending ||
+              Boolean(mutation.refreshError) ||
+              (!response.trim() && !file)
+            }
           >
             Submit assignment
           </Button>
         </div>
-        {notice ? <Notice tone="success">{notice}</Notice> : null}
-        {error ? (
+        {mutation.accepted ? (
+          <Notice tone="success">Assignment submitted.</Notice>
+        ) : null}
+        {mutation.error ? (
           <Notice tone="danger" announcement="assertive">
-            {error}
+            {messageOf(
+              mutation.error,
+              'The submission could not be confirmed. Retry the unchanged draft.',
+            )}
+          </Notice>
+        ) : null}
+        {mutation.refreshError ? (
+          <Notice tone="attention">
+            The submission was accepted, but history could not refresh. Reload
+            before submitting again.
           </Notice>
         ) : null}
       </div>
@@ -358,7 +406,7 @@ export function AssignmentsPanel({
         ) : null}
         {visible?.map((assignment) => (
           <AssignmentSubmission
-            key={assignment.assignmentId}
+            key={`${scopeKey}:${assignment.assignmentId}:${assignment.revisionId}`}
             classId={classId}
             assignment={assignment}
             submissions={data.data?.submissions || []}

@@ -3,6 +3,7 @@ import { loadEmailProvider } from './modules/communications/configuration.js';
 import { createCampaignDispatchRepository } from './modules/communications/dispatch-repository.js';
 import { dispatchCampaignEmails } from './modules/communications/dispatch-worker.js';
 import {
+  apiOriginSetting,
   createNotificationDispatchRepository,
   notificationEmailSettings,
   webOriginSetting,
@@ -26,6 +27,8 @@ async function run() {
   // Campaign email always carries an unsubscribe link, so it needs the origin.
   const origin = webOriginSetting(process.env);
   if (!origin) throw new Error('Campaign email requires BECOMUNA_WEB_ORIGIN');
+  // With the API's public origin, campaign email offers one-click unsubscribe.
+  const apiOrigin = apiOriginSetting(process.env);
   const database = createDatabase(target.database);
   try {
     // In-app calendar reminders are issued first, so an opted-in reminder's
@@ -43,7 +46,10 @@ async function run() {
       return (result.rows[0]?.issued ?? 0) + (due.rows[0]?.issued ?? 0);
     });
     const campaigns = await dispatchCampaignEmails(
-      createCampaignDispatchRepository(database, { origin }),
+      createCampaignDispatchRepository(database, {
+        origin,
+        ...(apiOrigin ? { apiOrigin } : {}),
+      }),
       provider,
       target.limit,
     );

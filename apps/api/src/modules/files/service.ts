@@ -716,7 +716,10 @@ export function createFileUploadService(
               )
             ).rows,
           );
-          requireResourceInWorkspace(principal, scope);
+          // A connected learner without any workspace is authorized by the
+          // database through the open device connection and active
+          // enrollment; staff keep the workspace boundary.
+          requireResourceInWorkspace(principal, scope, { participants: true });
           const result = await sql.query<{
             asset_id: string;
             upload_id: string;
