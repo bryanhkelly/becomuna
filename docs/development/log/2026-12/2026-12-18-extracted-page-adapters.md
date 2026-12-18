@@ -1,13 +1,29 @@
 # Becomuna pages rendered by extracted Brentwood page exports
 
-Date: 2026-12-18. Product-owner directed: the 26 page files that had no Brentwood page now render page exports extracted from their own presentation (Brentwood `9308bca`). Branch `claude/sharp-mendel-z3v1ke`.
+Date: 2026-12-18. Product-owner directed: the 26 page files without a Brentwood page now render page exports extracted from their own presentation. Work record: `WS-PRODUCT-COHESION`.
 
-- **Adapters:** 22 page files keep their queries, commands, idempotency, scope keys, navigation and authorization, and render one or more Brentwood page exports through aliased imports and `lib/page-state.ts`. Shared SDK-owning components (`InternalMessagesPanel`, `MeetingLinkPanel`, `InviteePicker`, `ReportingLinks`, `NotificationsPanel`, conference `OperationForm`s, `LearnerDailyAgenda`, `SiteDeviceAdministration`) are passed through named slots.
-- **Inventory:** `apps/web/page-compositions.json` has no `needs-brentwood-page` entries left, and the migration ceiling falls from 72 to 50. Three files are still pending:
-  - `award-records-page.tsx` is waiting on a `verifiedMinutes` contract fix in the next pin.
-  - The two credential administration routes render `CredentialAdministrationPage` through the shared `components/credential-administration.tsx` adapter.
-- **Fix:** online sales and offering prices now render their confirmation dialogs, so "Reconcile refund" and "Retire" complete again.
-- **New helpers:** `usePageForm` (`lib/page-form.ts`), `usePageDraft` (`lib/page-draft.ts`) and `useAdministrationForm` (`lib/administration-form.ts`) carry the draft lifecycle `OperationForm` provided. They overlap and are candidates to merge.
-- **Not deleted:** components that no longer have callers are kept by direction. These are `classroom-evidence-report`, `recent-destinations-panel`, `calendar-feed-panel`, `purchase-receipt`, `seller-payouts-panel`, `credential-definition-controls`, `credential-issuance-panel`, `purchase-panel` and `admission-application-panel`.
+## Meaningful changes
 
-Evidence: typecheck, lint, format, `brentwood:check`, `brentwood:test`, `architecture:check`, `docs:check`, the web and workspace tests, and the build pass. The browser regression runs in the `verify` workflow.
+- **Adapters.** 23 page files now render one or more Brentwood page exports through aliased imports and `lib/page-state.ts`. They keep their queries, commands, idempotency, scope keys, navigation and authorization unchanged.
+  - Shared SDK-owning components are passed through named slots: `InternalMessagesPanel`, `MeetingLinkPanel`, `InviteePicker`, `ReportingLinks`, `NotificationsPanel`, the conference `OperationForm`s, `LearnerDailyAgenda` and `SiteDeviceAdministration`.
+  - The pinned Brentwood is `c794753`. It also routes every catalog page in the Brentwood reference application.
+- **Inventory.** [`apps/web/page-compositions.json`](../../../../apps/web/page-compositions.json) has no `needs-brentwood-page` entries left, and `migrationCeiling` falls from 72 to 49. The two credential administration routes stay pending because they render `CredentialAdministrationPage` through the shared `components/credential-administration.tsx` adapter.
+- **Fixed confirmations.** Online sales and offering prices now render their confirmation dialogs, so "Reconcile refund" and "Retire" complete.
+- **Field errors.** `useAdministrationForm` places server field messages beside their fields through Brentwood `serverErrors`; messages for other fields stay in the failure notice. Award records pass `verifiedMinutes` as the server's string.
+- **Draft helpers.** `usePageForm` (`lib/page-form.ts`), `usePageDraft` (`lib/page-draft.ts`) and `useAdministrationForm` (`lib/administration-form.ts`) carry the draft lifecycle that `OperationForm` provided.
+- **Kept components.** Some components no longer have callers but are kept by direction: `classroom-evidence-report`, `recent-destinations-panel`, `calendar-feed-panel`, `purchase-receipt`, `seller-payouts-panel`, `credential-definition-controls`, `credential-issuance-panel`, `purchase-panel` and `admission-application-panel`.
+
+## Verification
+
+All of these passed: typecheck, lint, format, `brentwood:check`, `brentwood:test`, `architecture:check`, `docs:check`, the web and workspace tests, and the web production build. The browser regression runs in the `verify` workflow; it was not run locally.
+
+## Remaining work
+
+- Merge the three draft helpers into one.
+- Give the credential administration routes a direct page composition.
+- The Brentwood contract gaps found while routing are listed in the Brentwood log entry `2026-12-18-reference-page-coverage`. Examples are missing success messages, the organization events location and capacity, and the report center catalog slot.
+
+## References
+
+- [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md)
+- [Web application composition](../../../engineering/WEB-APPLICATION-COMPOSITION.md)

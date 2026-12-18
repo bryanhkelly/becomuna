@@ -1,6 +1,6 @@
 {
   "$comment": "Every authenticated route page renders one canonical Brentwood page export. canonical: the page imports and renders that export. pending: a Brentwood page export exists and this page has not adopted it yet (its contract may need extending in Brentwood first). needs-brentwood-page: no Brentwood page export exists yet; design and export it in Brentwood before changing this page further. exempt: an unauthenticated or partner-branded surface outside the product design system. migrationCeiling counts pending and needs-brentwood-page entries and may only go down. Checked by scripts/page-compositions.mjs.",
-  "migrationCeiling": 50,
+  "migrationCeiling": 49,
   "pages": {
     "account-settings-page.tsx": {
       "status": "canonical",
@@ -19,7 +19,7 @@
       "reason": "Sign-in redirect handler without a product page."
     },
     "award-records-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": ["LearnerReportCardsPage", "CredentialWalletPage"]
     },
     "calendar-page.tsx": {

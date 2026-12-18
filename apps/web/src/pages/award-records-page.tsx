@@ -1,22 +1,15 @@
-import { CollectionState } from '../components/collection-state.js';
 import { downloadVerifiedArtifact } from '../lib/artifact-download.js';
 import { formatDate } from '../lib/format.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  Button,
-  DirectoryTable,
-  Stack,
-  PageFrame,
-  PageHeader,
-  StatusBadge,
-  Notice,
-  Panel,
-  type DirectoryColumn,
+  CredentialWalletPage as CredentialWalletView,
+  LearnerReportCardsPage as ReportCardsView,
+  type LearnerReportCardPeriod,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { queryView } from '../lib/page-state.js';
 import { classExperienceLink } from '../lib/person-record-links.js';
 import {
   isQueryEpochCurrent,
@@ -41,48 +34,48 @@ function gradeLabel(result: Grade['result']) {
     : 'Not recorded';
 }
 
-function gradeColumns(family: boolean): DirectoryColumn<Grade>[] {
-  return [
-    {
-      id: 'class',
-      title: 'Class',
-      render: (row) => (
-        <Link to={classExperienceLink(row.classId, family).href}>
-          {row.classTitle}
-        </Link>
-      ),
-    },
-    {
-      id: 'checkpoint',
-      title: 'Checkpoint',
-      render: (row) => row.checkpointTitle,
-    },
-    { id: 'grade', title: 'Grade', render: (row) => gradeLabel(row.result) },
-    { id: 'kind', title: 'Type', render: (row) => row.checkpointKind },
-    {
-      id: 'issued',
-      title: 'Finalized',
-      render: (row) => dateLabel(row.finalizedAt),
-    },
-    {
-      id: 'revision',
-      title: 'Record',
-      render: (row) => (row.supersedesId ? 'Corrected' : 'Original'),
-    },
-  ];
+function reportCardPeriods(
+  items: readonly Grade[],
+  family: boolean,
+): LearnerReportCardPeriod[] {
+  const groups = new Map<string, Grade[]>();
+  for (const item of items) {
+    const key = [
+      item.issuerId,
+      item.yearId,
+      item.termId,
+      item.gradingPeriodId,
+    ].join(':');
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  return [...groups.entries()].map(([key, rows]) => {
+    const first = rows[0]!;
+    return {
+      id: key,
+      title:
+        [first.yearName, first.termName, first.gradingPeriodTitle]
+          .filter(Boolean)
+          .join(' · ') || 'Academic records without a mapped period',
+      issuerName: first.issuerName,
+      grades: rows.map((row) => ({
+        id: row.id,
+        classTitle: row.classTitle,
+        classHref: classExperienceLink(row.classId, family).href,
+        checkpointTitle: row.checkpointTitle,
+        grade: gradeLabel(row.result),
+        checkpointKind: row.checkpointKind,
+        finalized: dateLabel(row.finalizedAt),
+        corrected: Boolean(row.supersedesId),
+      })),
+    };
+  });
 }
 
-function ReportCardResults({
-  operationId,
-  learnerId,
-  family,
-}: {
-  operationId: string;
-  learnerId: string;
-  family: boolean;
-}) {
+function useReportCardGrades(operationId: string, learnerId: string) {
   const { client, headers, scopeKey } = useScopedSdk();
-  const records = useSdkQuery(
+  return useSdkQuery(
     `${scopeKey}:report-card:${operationId}:${learnerId}`,
     (signal) =>
       iterateCollection<Grade>(
@@ -103,50 +96,38 @@ function ReportCardResults({
         { maxPages: 20, signal },
       ),
   );
+}
+
+function ReportCardResults({
+  operationId,
+  learnerId,
+  family,
+  learnerName,
+}: {
+  operationId: string;
+  learnerId: string;
+  family: boolean;
+  learnerName: string | undefined;
+}) {
+  const records = useReportCardGrades(operationId, learnerId);
   const items = (records.data?.items ?? []).filter(
     (item) => item.learnerId === learnerId,
   );
-  const groups = new Map<string, Grade[]>();
-  for (const item of items) {
-    const key = [
-      item.issuerId,
-      item.yearId,
-      item.termId,
-      item.gradingPeriodId,
-    ].join(':');
-    const group = groups.get(key) ?? [];
-    group.push(item);
-    groups.set(key, group);
-  }
   return (
-    <CollectionState
-      query={records}
-      itemCount={items.length}
-      loadingLabel="Loading finalized report card grades."
-      emptyLabel="No finalized academic grades"
-      incompleteLabel="Additional finalized records may exist. This view is not exhaustive."
-    >
-      <Stack>
-        {[...groups.entries()].map(([key, rows]) => {
-          const first = rows[0]!;
-          const title =
-            [first.yearName, first.termName, first.gradingPeriodTitle]
-              .filter(Boolean)
-              .join(' · ') || 'Academic records without a mapped period';
-          return (
-            <Panel key={key} title={title} description={first.issuerName}>
-              <DirectoryTable
-                label={title}
-                caption="Current officially adopted grades"
-                rows={rows}
-                columns={gradeColumns(family)}
-                rowKey={(row) => row.id}
-              />
-            </Panel>
-          );
-        })}
-      </Stack>
-    </CollectionState>
+    <ReportCardsView
+      frameId="main-content"
+      {...(learnerName ? { learnerName } : {})}
+      workspaceHref={family ? '/family' : '/learning'}
+      contextSelected
+      grades={queryView(
+        records,
+        'Loading finalized report card grades.',
+        'The collection could not be loaded.',
+      )}
+      periods={reportCardPeriods(items, family)}
+      onRetry={() => void records.refetch().catch(() => undefined)}
+      incomplete={records.data?.complete === false}
+    />
   );
 }
 
@@ -154,36 +135,38 @@ export function ReportCardsPage({ family = false }: { family?: boolean }) {
   const { session, operationId, scopeKey } = useSession();
   const learnerId = session?.context.representedPersonId;
   const isDependent = learnerId !== session?.actor.personId;
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow={family ? 'Family' : 'My Learning'}
-        title="Report cards"
-        subtitle={
-          session
-            ? `${session.context.givenName} ${session.context.familyName}`
-            : 'Selected learner'
-        }
+  const learnerName = session
+    ? `${session.context.givenName} ${session.context.familyName}`
+    : undefined;
+  if (!operationId || !learnerId || (family && !isDependent))
+    return (
+      <ReportCardsView
+        frameId="main-content"
+        {...(learnerName ? { learnerName } : {})}
+        workspaceHref={family ? '/family' : '/learning'}
+        contextSelected={false}
+        grades={{ kind: 'ready' }}
+        periods={[]}
       />
-      <Link to={family ? '/family' : '/learning'}>Back to workspace</Link>
-      <Notice tone="info">
-        Only current, officially adopted academic grades are shown. Released
-        assignment grades and completion certificates are separate records.
-      </Notice>
-      {!operationId || !learnerId || (family && !isDependent) ? (
-        <Notice tone="info">
-          Select an authorized operation and learner context.
-        </Notice>
-      ) : (
-        <ReportCardResults
-          key={scopeKey}
-          operationId={operationId}
-          learnerId={learnerId}
-          family={family}
-        />
-      )}
-    </PageFrame>
+    );
+  return (
+    <ReportCardResults
+      key={scopeKey}
+      operationId={operationId}
+      learnerId={learnerId}
+      family={family}
+      learnerName={learnerName}
+    />
   );
+}
+
+function credentialKind(
+  item: Credential,
+): 'digital_badge' | 'participation_certificate' | 'completion_certificate' {
+  if (item.kind === 'digital_badge') return 'digital_badge';
+  return item.source === 'verified_activity_time'
+    ? 'participation_certificate'
+    : 'completion_certificate';
 }
 
 function CredentialResults({
@@ -259,71 +242,52 @@ function CredentialResults({
     }
   }
   return (
-    <CollectionState
-      query={records}
-      itemCount={items.length}
-      loadingLabel="Loading your certificates and badges."
-      emptyLabel="No certificates or badges from this issuer"
-      incompleteLabel="Additional credential records may exist."
-    >
-      {downloadError ? <Notice tone="danger">{downloadError}</Notice> : null}
-      <Stack>
-        {items.map((item) => (
-          <Panel
-            key={item.id}
-            title={item.title ?? 'Credential record'}
-            description={
-              item.kind === 'digital_badge'
-                ? 'Digital badge'
-                : item.source === 'verified_activity_time'
-                  ? 'Certificate of participation'
-                  : 'Certificate of completion'
-            }
-          >
-            <StatusBadge>{item.status.replaceAll('_', ' ')}</StatusBadge>
-            <p>{item.issuerName ?? 'Issuer name unavailable'}</p>
-            <p>
-              {item.classId ? (
-                <Link to={classExperienceLink(item.classId, family).href}>
-                  {item.classTitle ?? 'Class'}
-                </Link>
-              ) : (
-                (item.classTitle ?? 'Learning experience unavailable')
-              )}
-            </p>
-            {item.verifiedMinutes ? (
-              <p>Verified learning minutes: {item.verifiedMinutes}</p>
-            ) : null}
-            <p>Issued: {dateLabel(item.issuedAt)}</p>
-            {item.expiresAt ? (
-              <p>Expires: {dateLabel(item.expiresAt)}</p>
-            ) : null}
-            {item.revokedAt ? (
-              <p>Revoked: {dateLabel(item.revokedAt)}</p>
-            ) : null}
-            {item.supersedesId ? <p>Replacement issuance</p> : null}
-            {item.status === 'current' ? (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={Boolean(downloadingId)}
-                loading={downloadingId === item.id}
-                onClick={() => void download(item)}
-              >
-                {item.kind === 'digital_badge'
-                  ? 'Download badge (SVG)'
-                  : 'Download certificate (PDF)'}
-              </Button>
-            ) : null}
-            {item.status !== 'current' ? (
-              <Notice tone="attention">
-                Historical record. This credential is not currently valid.
-              </Notice>
-            ) : null}
-          </Panel>
-        ))}
-      </Stack>
-    </CollectionState>
+    <CredentialWalletView
+      frameId="main-content"
+      family={family}
+      workspaceHref={family ? '/family' : '/learning'}
+      contextSelected
+      credentials={queryView(
+        records,
+        'Loading your certificates and badges.',
+        'The collection could not be loaded.',
+      )}
+      items={items.map((item) => ({
+        id: item.id,
+        title: item.title ?? 'Credential record',
+        kind: credentialKind(item),
+        statusLabel: item.status.replaceAll('_', ' '),
+        current: item.status === 'current',
+        issuerName: item.issuerName ?? 'Issuer name unavailable',
+        classTitle: item.classId
+          ? (item.classTitle ?? 'Class')
+          : (item.classTitle ?? 'Learning experience unavailable'),
+        ...(item.classId
+          ? { classHref: classExperienceLink(item.classId, family).href }
+          : {}),
+        ...(item.verifiedMinutes
+          ? { verifiedMinutes: item.verifiedMinutes }
+          : {}),
+        issued: dateLabel(item.issuedAt),
+        ...(item.expiresAt ? { expires: dateLabel(item.expiresAt) } : {}),
+        ...(item.revokedAt ? { revoked: dateLabel(item.revokedAt) } : {}),
+        replacement: Boolean(item.supersedesId),
+      }))}
+      onRetry={() => void records.refetch().catch(() => undefined)}
+      incomplete={records.data?.complete === false}
+      download={
+        downloadError
+          ? { kind: 'failed', detail: downloadError }
+          : downloadingId
+            ? { kind: 'pending' }
+            : { kind: 'idle' }
+      }
+      {...(downloadingId ? { downloadingId } : {})}
+      onDownload={(id) => {
+        const item = items.find((candidate) => candidate.id === id);
+        if (item) void download(item);
+      }}
+    />
   );
 }
 
@@ -332,35 +296,25 @@ export function CredentialWalletPage({ family = false }: { family?: boolean }) {
   const issuerId = session?.workspace.organizationId;
   const self =
     session && session.actor.personId === session.context.representedPersonId;
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow={family ? 'Family' : 'My Learning'}
-        title="Certificates and badges"
-        subtitle={
-          family
-            ? 'Authorized dependent achievement history.'
-            : 'Your private issuer-scoped achievement history.'
-        }
+  if (!issuerId || (family ? self || !operationId : !self))
+    return (
+      <CredentialWalletView
+        frameId="main-content"
+        family={family}
+        workspaceHref={family ? '/family' : '/learning'}
+        contextSelected={false}
+        credentials={{ kind: 'ready' }}
+        items={[]}
+        download={{ kind: 'idle' }}
+        onDownload={() => undefined}
       />
-      <Link to={family ? '/family' : '/learning'}>Back to workspace</Link>
-      <Notice tone="info">
-        Certificates and badges recognize verified learning outcomes. They do
-        not by themselves award academic credit.
-      </Notice>
-      {!issuerId || (family ? self || !operationId : !self) ? (
-        <Notice tone="info">
-          Select an authorized issuer and learner context. Family access also
-          requires explicit credential authority.
-        </Notice>
-      ) : (
-        <CredentialResults
-          key={scopeKey}
-          issuerId={issuerId}
-          family={family}
-          {...(operationId ? { operationId } : {})}
-        />
-      )}
-    </PageFrame>
+    );
+  return (
+    <CredentialResults
+      key={scopeKey}
+      issuerId={issuerId}
+      family={family}
+      {...(operationId ? { operationId } : {})}
+    />
   );
 }

@@ -25,14 +25,20 @@ function changed<D>(initial: D, draft: D) {
 }
 
 /** Server field messages from a rejected command, keyed by field. */
-function serverFields(error: unknown): string {
-  if (!(error instanceof ApiRequestError)) return '';
+function serverFields(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiRequestError)) return {};
   const fields = error.body?.details?.fields;
-  if (!fields || typeof fields !== 'object') return '';
-  return Object.values(fields as Record<string, unknown>)
-    .flatMap((value): unknown[] => (Array.isArray(value) ? value : [value]))
-    .filter((value): value is string => typeof value === 'string')
-    .join(' ');
+  if (!fields || typeof fields !== 'object') return {};
+  const messages: Record<string, string> = {};
+  for (const [name, value] of Object.entries(
+    fields as Record<string, unknown>,
+  )) {
+    const text = (Array.isArray(value) ? value : [value])
+      .filter((item): item is string => typeof item === 'string')
+      .join(' ');
+    if (text) messages[name] = text;
+  }
+  return messages;
 }
 
 /**
@@ -60,7 +66,18 @@ export function useAdministrationForm<D, R = unknown>({
   const dirty = !mutation.accepted && changed(initial, draft);
   useUnsavedChangesRegistration(owner, dirty);
   const command = commandState(mutation, accepted);
-  const fieldMessages = serverFields(mutation.error);
+  // Messages for fields this form shows go beside them; any others stay in the notice.
+  const fields = serverFields(mutation.error);
+  const shown = new Set(
+    initial && typeof initial === 'object' ? Object.keys(initial) : [],
+  );
+  const serverErrors: Errors<D> = {};
+  const unplaced: string[] = [];
+  for (const [name, message] of Object.entries(fields)) {
+    if (shown.has(name)) serverErrors[name as keyof D & string] = message;
+    else unplaced.push(message);
+  }
+  const fieldMessages = unplaced.join(' ');
   return {
     draft,
     onDraftChange: (next) => {
@@ -69,6 +86,7 @@ export function useAdministrationForm<D, R = unknown>({
       mutation.reset();
     },
     errors: validate(draft),
+    serverErrors,
     dirty,
     command:
       command.kind === 'failed' && fieldMessages
