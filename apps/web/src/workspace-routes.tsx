@@ -66,6 +66,7 @@ import {
   InstitutionalPeoplePage,
   PersonRecordPage,
   InstitutionalRelationshipsPage,
+  GoLinksPage,
   InstitutionalSettingsPage,
   SiteSettingsPage,
   InstitutionalTagsPage,
@@ -599,6 +600,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   {
     path: '/organizations/:organizationId/settings',
     element: <InstitutionalSettingsPage />,
+  },
+  {
+    path: '/organizations/:organizationId/go-links',
+    element: <GoLinksPage />,
   },
   { path: '*', element: <NotFoundPage /> },
 ];

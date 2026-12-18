@@ -1419,6 +1419,91 @@ try {
             destination: siteDestination,
             check: 'facility-create-read-reload',
           });
+          // The manager creates a managed Go Link for the site, then pauses
+          // it, through the production UI; the API reads both back.
+          const goLinksDestination = `/organizations/${scope.organizationId}/go-links`;
+          const siteRecord = await manager.client.GET(
+            '/api/v1/organizations/{organizationId}/sites/{siteId}',
+            {
+              headers,
+              params: {
+                path: {
+                  organizationId: scope.organizationId,
+                  siteId: scope.siteId,
+                },
+              },
+            },
+          );
+          assert.equal(siteRecord.response.status, 200);
+          const goLinkCode = 'browser-site-link';
+          const goLinkTitle = 'Browser site Go Link';
+          await managerPage.goto(
+            new URL(goLinksDestination, webUrl).toString(),
+          );
+          await assertWorkspace(managerPage);
+          const goLinkForm = managerPage.locator('form').filter({
+            has: managerPage.getByRole('button', {
+              name: 'Create Go Link',
+              exact: true,
+            }),
+          });
+          await goLinkForm.getByLabel(/^Code/).fill(goLinkCode);
+          await goLinkForm.getByLabel(/^Title/).fill(goLinkTitle);
+          const siteChoice = goLinkForm.getByRole('combobox', {
+            name: /^Site \(when it opens a site\)/,
+          });
+          await siteChoice.click();
+          await siteChoice.fill(siteRecord.data.name);
+          await managerPage
+            .getByRole('option')
+            .filter({ hasText: siteRecord.data.name })
+            .first()
+            .click();
+          const goLinkCreated = managerPage.waitForResponse(
+            (r) =>
+              r.request().method() === 'POST' && r.url().endsWith('/go-links'),
+          );
+          await goLinkForm
+            .getByRole('button', { name: 'Create Go Link', exact: true })
+            .click();
+          assert.equal((await goLinkCreated).status(), 200);
+          const goLinkRow = managerPage
+            .getByRole('row')
+            .filter({ hasText: goLinkTitle });
+          await goLinkRow.waitFor();
+          const readGoLink = async () => {
+            const listed = await manager.client.GET(
+              '/api/v1/organizations/{organizationId}/go-links',
+              {
+                headers,
+                params: {
+                  path: { organizationId: scope.organizationId },
+                  query: { limit: 10, search: goLinkCode },
+                },
+              },
+            );
+            assert.equal(listed.response.status, 200);
+            const matches = listed.data?.items.filter(
+              (item) => item.code === goLinkCode,
+            );
+            assert.equal(matches?.length, 1);
+            return matches[0];
+          };
+          const createdLink = await readGoLink();
+          assert.equal(createdLink.kind, 'site');
+          assert.equal(createdLink.siteId, scope.siteId);
+          assert.equal(createdLink.state, 'active');
+          await goLinkRow
+            .getByRole('button', { name: `Pause ${goLinkTitle}`, exact: true })
+            .click();
+          await goLinkRow.getByText('Paused', { exact: true }).waitFor();
+          assert.equal((await readGoLink()).state, 'paused');
+          await inspect(managerPage, 'platform-administrator Go Links', 1440);
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: goLinksDestination,
+            check: 'go-link-create-pause-readback',
+          });
           const peopleUrl =
             '/organizations/' + scope.organizationId + '/people';
           await managerPage.goto(new URL(peopleUrl, webUrl).toString());
