@@ -316,7 +316,16 @@ void test('every produced category has an email preference purpose', () => {
 
 void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   // The latest definitions of the email purpose and title functions.
-  const source = definitions('notification_email_purpose').at(-1) ?? '';
+  // Only the purpose function's body: a migration may also redefine other
+  // notification functions that name security events.
+  const purposeFile = definitions('notification_email_purpose').at(-1) ?? '';
+  const purposeStart = purposeFile.lastIndexOf(
+    'FUNCTION becomuna_auth.notification_email_purpose(',
+  );
+  const source = purposeFile.slice(
+    purposeStart,
+    purposeFile.indexOf('$$;', purposeStart),
+  );
   const titleSources = definitions('notification_email_title');
   const latestTitles = titleSources.at(-1) ?? '';
   const titles = latestTitles.slice(
@@ -367,6 +376,7 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
         family: false,
       }),
     ),
+    { type: 'assignment_due', assignmentId: id, classId: id, dueAt: startsAt },
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'approved' },
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'denied' },
     { type: 'attendance_notice_acknowledged', noticeId: id },

@@ -12,6 +12,7 @@ import { createSisService } from './service.js';
 import { registerSafeguardingIntakeRoutes } from './safeguarding-intake-routes.js';
 import { registerAttendanceRecordingRoutes } from './attendance-recording-routes.js';
 import { registerStudentSupportLifecycleRoutes } from './student-support-lifecycle-routes.js';
+import { registerSchoolCalendarRoutes } from './school-calendar-routes.js';
 
 const decimal = {
   type: 'string',
@@ -33,6 +34,7 @@ export function registerSisRoutes(
   registerSafeguardingIntakeRoutes(app, database);
   registerAttendanceRecordingRoutes(app, database);
   registerStudentSupportLifecycleRoutes(app, database);
+  registerSchoolCalendarRoutes(app, database);
   const service = createSisService(database);
   app.post(
     '/api/v1/academic-years',

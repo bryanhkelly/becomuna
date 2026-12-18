@@ -91,7 +91,7 @@ export function personalEvents(sql: Sql, limit: number, after: string | null) {
 export interface PersonalCalendarRow extends QueryResultRow {
   event_id: string;
   source_id: string | null;
-  calendar_id: string;
+  calendar_id: string | null;
   title: string;
   source_kind:
     | 'learning'
@@ -99,7 +99,9 @@ export interface PersonalCalendarRow extends QueryResultRow {
     | 'event'
     | 'conference'
     | 'supervision'
-    | 'personal';
+    | 'personal'
+    | 'closure'
+    | 'due';
   event_state: string;
   organization_id: string;
   organization_name: string;
@@ -386,9 +388,15 @@ export function cancelPersonalCalendarSeriesFrom(
 export interface WorkspaceCalendarRow {
   row_key: string;
   record_id: string;
-  event_id: string;
+  event_id: string | null;
   source_kind:
-    'learning' | 'teaching' | 'facilitation' | 'conference' | 'supervision';
+    | 'learning'
+    | 'teaching'
+    | 'facilitation'
+    | 'conference'
+    | 'supervision'
+    | 'closure'
+    | 'due';
   class_id: string | null;
   delivery_mode: string | null;
   title: string;

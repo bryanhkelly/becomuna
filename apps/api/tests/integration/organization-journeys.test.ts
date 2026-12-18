@@ -3589,6 +3589,119 @@ void test(
             AND c.operation_id='${body.operationId}'
             AND c.timezone='America/Los_Angeles'`);
         assert.equal(sessions, '4');
+        // A closure day cancels the class sessions that start in it.
+        const closureDay =
+          read(`SELECT (min(e.starts_at) AT TIME ZONE 'America/Los_Angeles')::date
+          FROM class_sessions cs JOIN calendar_events e ON e.id=cs.event_id
+          WHERE cs.class_id='${scheduledId}'`);
+        const sessionsOnDay = read(`SELECT count(*) FROM class_sessions cs
+          JOIN calendar_events e ON e.id=cs.event_id
+          WHERE cs.class_id='${scheduledId}' AND e.starts_at>now()
+            AND (e.starts_at AT TIME ZONE 'America/Los_Angeles')::date='${closureDay}'`);
+        const closureId = '1000000c-0000-4000-8000-000000001120';
+        const closureBody = {
+          operationId: body.operationId,
+          name: 'Synthetic snow day',
+          kind: 'weather' as const,
+          startsOn: closureDay,
+          endsOn: closureDay,
+          timezone: 'America/Los_Angeles',
+        };
+        const closurePath = { params: { path: { closureId } } };
+        const declared = await client.PUT(
+          '/api/v1/school-closures/{closureId}',
+          {
+            ...closurePath,
+            body: closureBody,
+          },
+        );
+        assert.equal(
+          declared.response.status,
+          200,
+          JSON.stringify(declared.error),
+        );
+        assert.equal(declared.data?.cancelledSessions, Number(sessionsOnDay));
+        assert.ok(Number(sessionsOnDay) >= 1);
+        const declaredReplay = await client.PUT(
+          '/api/v1/school-closures/{closureId}',
+          { ...closurePath, body: closureBody },
+        );
+        assert.deepEqual(declaredReplay.data, declared.data);
+        const declaredConflict = await client.PUT(
+          '/api/v1/school-closures/{closureId}',
+          {
+            ...closurePath,
+            body: { ...closureBody, kind: 'holiday' as const },
+          },
+        );
+        assert.equal(declaredConflict.response.status, 409);
+        assert.equal(
+          read(`SELECT count(*) FROM class_sessions cs
+            JOIN calendar_events e ON e.id=cs.event_id
+            WHERE cs.class_id='${scheduledId}' AND cs.state='cancelled'
+              AND e.state='cancelled'`),
+          sessionsOnDay,
+        );
+        const schoolCalendar = await client.GET('/api/v1/school-calendar', {
+          params: {
+            query: {
+              operationId: body.operationId,
+              from: closureDay,
+              to: closureDay,
+            },
+          },
+        });
+        assert.equal(schoolCalendar.response.status, 200);
+        assert.ok(
+          schoolCalendar.data?.items.some(
+            (item) => item.id === closureId && item.kind === 'closure',
+          ),
+        );
+        await signIn('permanent-learner', harbor);
+        const learnerClosure = await client.PUT(
+          '/api/v1/school-closures/{closureId}',
+          {
+            params: {
+              path: { closureId: '1000000c-0000-4000-8000-000000001121' },
+            },
+            body: closureBody,
+          },
+        );
+        assert.ok([403, 404].includes(learnerClosure.response.status));
+        const closureDayStart = new Date(`${closureDay}T00:00:00Z`);
+        const learnerCalendar = await client.GET('/api/v1/me/calendar', {
+          params: {
+            query: {
+              startsAt: new Date(
+                closureDayStart.getTime() - 86400000,
+              ).toISOString(),
+              endsAt: new Date(
+                closureDayStart.getTime() + 3 * 86400000,
+              ).toISOString(),
+              limit: 99,
+            },
+          },
+        });
+        assert.equal(learnerCalendar.response.status, 200);
+        assert.equal(
+          learnerCalendar.data?.items.find((item) => item.id === closureId)
+            ?.source,
+          'closure',
+        );
+        await signIn('permanent-registrar', harbor);
+        const withdrawn = await client.POST(
+          '/api/v1/school-closures/{closureId}/withdrawal',
+          closurePath,
+        );
+        assert.equal(
+          withdrawn.response.status,
+          200,
+          JSON.stringify(withdrawn.error),
+        );
+        assert.equal(
+          read(`SELECT state FROM calendar_events WHERE id='${closureId}'`),
+          'cancelled',
+        );
         await signIn('permanent-learner', harbor);
         const repeated = await client.POST('/api/v1/class-enrollments', {
           body: enrollmentBody,
@@ -4079,6 +4192,10 @@ void test(
         const assignmentBody = {
           title: 'Synthetic evidence exercise',
           instructions: 'Explain the evidence for a claim.',
+          // Due in 22 hours, inside the one-day reminder window.
+          dueAt: new Date(
+            Math.floor((Date.now() + 22 * 3600000) / 60000) * 60000,
+          ).toISOString(),
           idempotencyKey: 'ecosystem-teacher-assignment',
         };
         await signIn('permanent-teacher', harbor);
@@ -4281,6 +4398,32 @@ void test(
         assert.equal(publishedAssignment.response.status, 200);
         assert.equal(publishedAssignment.data?.recipientCount, 1);
         await signIn('permanent-learner', harbor);
+        // The due date is on the learner's calendar and reminded a day ahead.
+        const dueCalendar = await client.GET('/api/v1/me/calendar', {
+          params: {
+            query: {
+              startsAt: new Date().toISOString(),
+              endsAt: new Date(Date.now() + 2 * 86400000).toISOString(),
+              limit: 99,
+            },
+          },
+        });
+        assert.equal(dueCalendar.response.status, 200);
+        const dueEntry = dueCalendar.data?.items.find(
+          (item) => item.id === assignmentId,
+        );
+        assert.equal(dueEntry?.source, 'due');
+        assert.equal(dueEntry?.sourceId, classId);
+        assert.equal(dueEntry?.startsAt, assignmentBody.dueAt);
+        read('SELECT becomuna_auth.issue_assignment_due_reminders(100)');
+        read('SELECT becomuna_auth.issue_assignment_due_reminders(100)');
+        assert.equal(
+          read(`SELECT count(*) FROM notifications
+            WHERE person_id='${learnerId}' AND kind='reminder'
+              AND payload->>'source'='assignment_due'
+              AND payload->>'assignmentId'='${assignmentId}'`),
+          '1',
+        );
         const submittedAssignment = await client.POST(
           '/api/v1/assignments/{assignmentId}/submissions',
           {

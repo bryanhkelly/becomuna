@@ -27,6 +27,12 @@ export function calendarEventDestination(event: PersonalCalendarEvent): {
   if (event.source === 'conference') {
     return { href: '/conferences', label: 'Open conferences' };
   }
+  if (event.source === 'closure') {
+    return { href: '/school-calendar', label: 'Open school calendar' };
+  }
+  if (event.source === 'due') {
+    return { href: '/learning/assignments', label: 'Open assignments' };
+  }
   if (event.classId) {
     return { href: '/classes/' + event.classId, label: 'Open Class' };
   }
@@ -41,6 +47,8 @@ const workspaceActivity = {
   facilitation: 'class-session',
   supervision: 'class-session',
   conference: 'conference',
+  closure: 'observance',
+  due: 'assignment',
 } as const;
 
 /** A workspace calendar occurrence as a Brentwood schedule entry, in viewer-local time. */
@@ -59,10 +67,22 @@ export function workspaceCalendarEntry(
     id: `${event.source}:${event.id}`,
     date: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
     title: event.title,
-    timeLabel: `${time.format(start)} – ${time.format(end)}`,
+    timeLabel:
+      event.source === 'due'
+        ? `Due ${time.format(start)}`
+        : event.source === 'closure'
+          ? 'All day'
+          : `${time.format(start)} – ${time.format(end)}`,
     sourceLabel,
     record: {
-      kind: event.source === 'conference' ? 'conference' : 'session',
+      kind:
+        event.source === 'conference'
+          ? 'conference'
+          : event.source === 'closure'
+            ? 'observance'
+            : event.source === 'due'
+              ? 'assignment'
+              : 'session',
       id: event.id,
       occurrenceId: event.id,
     },

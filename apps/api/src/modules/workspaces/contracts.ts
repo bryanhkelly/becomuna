@@ -122,7 +122,7 @@ export const personalCalendarProjection = collectionSchemaOf(
   recordSchemaOf({
     id: uuidSchema,
     sourceId: nullableUuid,
-    calendarId: uuidSchema,
+    calendarId: nullableUuid,
     title: text,
     source: {
       type: 'string',
@@ -133,6 +133,8 @@ export const personalCalendarProjection = collectionSchemaOf(
         'conference',
         'supervision',
         'personal',
+        'closure',
+        'due',
       ],
     },
     state: text,
@@ -231,7 +233,7 @@ export const workspaceCalendarProjection = collectionSchemaOf(
   recordSchemaOf({
     id: uuidSchema,
     recordId: uuidSchema,
-    eventId: uuidSchema,
+    eventId: nullableUuid,
     source: {
       type: 'string',
       enum: [
@@ -240,6 +242,8 @@ export const workspaceCalendarProjection = collectionSchemaOf(
         'facilitation',
         'conference',
         'supervision',
+        'closure',
+        'due',
       ],
     },
     classId: nullableUuid,

@@ -1,7 +1,14 @@
 import { formatMonth } from './format.js';
 
 export type AccountCalendarSource =
-  'learning' | 'teaching' | 'event' | 'conference' | 'supervision' | 'personal';
+  | 'learning'
+  | 'teaching'
+  | 'event'
+  | 'conference'
+  | 'supervision'
+  | 'personal'
+  | 'closure'
+  | 'due';
 
 export function accountCalendarSourceLabel(
   source: AccountCalendarSource,
@@ -11,6 +18,8 @@ export function accountCalendarSourceLabel(
   if (source === 'event') return 'Community event';
   if (source === 'conference') return 'Conference';
   if (source === 'supervision') return 'Supervision duty';
+  if (source === 'closure') return 'No classes';
+  if (source === 'due') return 'Due date';
   return 'Personal appointment';
 }
 
@@ -36,6 +45,12 @@ export function accountCalendarDestination(item: {
   }
   if (item.source === 'supervision') {
     return { href: '/teaching', label: 'Supervision duties' };
+  }
+  if (item.source === 'closure') {
+    return { href: '/school-calendar', label: 'School calendar' };
+  }
+  if (item.source === 'due') {
+    return { href: '/learning/assignments', label: 'Assignments' };
   }
   // An event the person was invited to opens like an appointment, where they
   // can answer the invitation; registered events stay with My Events.
@@ -139,6 +154,8 @@ const sourceActivity = {
   conference: 'conference',
   supervision: 'appointment',
   personal: 'appointment',
+  closure: 'observance',
+  due: 'assignment',
 } as const;
 
 const sourceKind = {
@@ -148,6 +165,8 @@ const sourceKind = {
   conference: 'conference',
   supervision: 'event',
   personal: 'appointment',
+  closure: 'observance',
+  due: 'assignment',
 } as const;
 
 /** A My Calendar occurrence as a Brentwood schedule entry, in viewer-local time. */
@@ -173,7 +192,12 @@ export function accountCalendarEntry(item: {
     id: item.id,
     date: localDateKey(start),
     title: item.title,
-    timeLabel: `${time.format(start)} – ${time.format(end)}`,
+    timeLabel:
+      item.source === 'due'
+        ? `Due ${time.format(start)}`
+        : item.source === 'closure'
+          ? 'All day'
+          : `${time.format(start)} – ${time.format(end)}`,
     sourceLabel: accountCalendarSourceLabel(item.source),
     ...(item.organizationName ? { description: item.organizationName } : {}),
     record: {
@@ -183,7 +207,7 @@ export function accountCalendarEntry(item: {
     },
     recordHref: accountCalendarDestination(item).href,
     activity: sourceActivity[item.source],
-    ...(sameDay
+    ...(sameDay && end > start
       ? {
           startMinute: start.getHours() * 60 + start.getMinutes(),
           endMinute: end.getHours() * 60 + end.getMinutes(),

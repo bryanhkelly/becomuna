@@ -1328,6 +1328,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0133-site-device-administration and recorded its artifact checksum",
       "skippedMessage": "skipped 0133-site-device-administration; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0134-calendar-closures-and-due-dates",
+      "sql": "0134-calendar-closures-and-due-dates.sql",
+      "modelSha256": "52ae5f4eb8ebe46b38d201f3aea2d5d3def7bda14926b743028287494494b40a",
+      "schemaSha256": "9cb992d186d31ad677430558342666826478bf9c698c3f117d4855e2f26598a0",
+      "artifact": "../forward/0134-calendar-closures-and-due-dates.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0134-calendar-closures-and-due-dates and recorded its artifact checksum",
+      "skippedMessage": "skipped 0134-calendar-closures-and-due-dates; recorded checksum matches the forward artifact"
     }
   ]
 }

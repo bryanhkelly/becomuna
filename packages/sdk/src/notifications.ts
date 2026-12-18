@@ -56,6 +56,12 @@ export type NotificationSubject =
       family: boolean;
     }
   | {
+      type: 'assignment_due';
+      assignmentId: string;
+      classId: string;
+      dueAt: string;
+    }
+  | {
       type: 'attendance_excuse_reviewed';
       requestId: string;
       decision: 'approved' | 'denied';
@@ -250,6 +256,12 @@ export const notificationTypes: Readonly<
     kind: 'reminder',
     producerKey: { field: 'source', value: 'calendar_reminder' },
     category: 'Schedule',
+    messageClass: 'action_required',
+  },
+  assignment_due: {
+    kind: 'reminder',
+    producerKey: { field: 'source', value: 'assignment_due' },
+    category: 'Learning',
     messageClass: 'action_required',
   },
   attendance_excuse_reviewed: {
@@ -455,6 +467,14 @@ export function classifyNotification(notification: {
   const { kind, payload } = notification;
   const source = text(payload['source']);
   const event = text(payload['event']);
+  if (kind === 'reminder' && source === 'assignment_due') {
+    const assignmentId = text(payload['assignmentId']);
+    const classId = text(payload['classId']);
+    const dueAt = text(payload['dueAt']);
+    return assignmentId && classId && dueAt
+      ? { type: 'assignment_due', assignmentId, classId, dueAt }
+      : undefined;
+  }
   if (kind === 'reminder' && source === 'conference_booking') {
     const bookingId = text(payload['bookingId']);
     return bookingId ? { type: 'conference_booking', bookingId } : undefined;
@@ -645,6 +665,8 @@ export function notificationTitle(subject: NotificationSubject): string {
       return `${calendarSubjectNames[subject.context]} ${subject.change}`;
     case 'calendar_reminder':
       return `Upcoming ${calendarSubjectNames[subject.context].toLowerCase()}`;
+    case 'assignment_due':
+      return 'Assignment due tomorrow';
     case 'attendance_excuse_reviewed':
       return subject.decision === 'approved'
         ? 'Absence excuse approved'

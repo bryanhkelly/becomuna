@@ -53,6 +53,8 @@ const sourceOptions: readonly {
   { value: 'supervision', label: 'Supervision duties' },
   { value: 'event', label: 'Community events' },
   { value: 'personal', label: 'Personal appointments' },
+  { value: 'due', label: 'Due dates' },
+  { value: 'closure', label: 'No-class days' },
 ];
 
 function PersonalCalendarAgenda() {
