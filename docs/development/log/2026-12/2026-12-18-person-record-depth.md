@@ -51,13 +51,34 @@ Every response schema is closed and typed. Money totals are decimal text.
 - **Professional records** on the Teaching tab: add, verify and revoke, with records expiring within 30 days flagged. People and access lists expiring and expired records for the next 60 days.
 - **Directory:** site and status filters, search by name, local ID or the full email of someone you manage, and a CSV export of the filtered list. Cells that a spreadsheet would run as a formula are neutralized.
 
-## Evidence
+## Verification
 
-EVIDENCE
+Verified locally on disposable PostgreSQL 16 databases, on the merge of this work with main `e8f1419b`:
 
-## Limitations
+- `db:verify`, `migrations:check`, `db:apply` and `db:scenarios` pass.
+- A fresh `db:migrate` through `0138-person-record-depth` applies, and `db:migration-equivalence` reports that the fresh installation, the historical upgrade and the compiled catalog match.
+- `organization-journeys` integration (16 tests) passes. New assertions, under the restricted runtime role:
+  - An operation-scoped registrar reads workload and age designation but gets `null` audit, finance and professional-record sections, and cannot offboard (404).
+  - An organization administrator reads every section, including audit entries with the actor's name.
+  - The schedule read refuses a range longer than 93 days.
+  - A professional record replays idempotently, refuses a changed payload (409), appears in the expiring list, and needs a reason to revoke (422).
+  - A role end date persists, is audited twice, refuses a past date (422), is concealed from another organization (404), and clears.
+  - The directory finds a person by local identifier and by email, filters by status and site, and conceals the new reads across tenants (404).
+  - Offboarding refuses the actor themself (422), revokes the leaver's role, and audits the reason.
+- Web unit tests cover the merged timeline, audit wording, the adult rule, CSV quoting and formula neutralization, and the directory export.
+- The authenticated browser regression passed with 168 persona-route checks on the production build. A new check sets a role end date from the record, reloads, finds the audited change with its author in Activity, and opens the Schedule tab. The directory filter check now waits for the filtered read instead of matching the unfiltered page.
+
+## Remaining work
 
 - Expiring professional records are listed on People and access and flagged on the record. No notification is sent yet when a record nears expiry.
 - Offboarding refuses rather than reassigning supervision duty and room coverage. Those are reassigned from the class and the room first.
 - Withdrawal and transfer use the existing class enrollment commands. A program enrollment has no withdrawal command yet.
 - Professional records recorded before this migration have no organization and do not appear on any record.
+- Applying `0138-person-record-depth` to primary needs separate owner authorization. Live acceptance on primary and duplicate detection, merge and bulk import were excluded by the product owner.
+
+## References
+
+- [Work specification](../../work/PEOPLE-LIFECYCLE-360.md)
+- [Unified person record](2026-12-17-people-lifecycle-360.md)
+- [Identity and organizations](../../../product/IDENTITY-AND-ORGANIZATIONS.md)
+- [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
