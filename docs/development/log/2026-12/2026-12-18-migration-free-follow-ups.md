@@ -24,6 +24,9 @@ The product owner asked for a batch of follow-ups that need no database modifica
   - pauses, resumes and revokes links through the existing transitions operation;
   - creates a link to a site or a class, with code validation matching the API's rule.
   - The browser regression adds `go-link-create-pause-readback`: create, read back through the API, pause, read back again.
+- **Merge repairs from main** (main `02b31581`):
+  - `organization-journeys.test.ts` (0136 family calendar): the adult case updated `person_operation_profiles` for a learner who has no profile row in that operation, so nothing changed and the guardian still saw the due date (expected 0, got 1). The test now inserts or updates the profile for the learner's class operation. The product rule is unchanged.
+  - The state check now also counts an `**Allocated:**` register entry that states "Applied to primary" as applied, and 0135 to 0137 are relabelled "Allocated and applied" to match the register's convention and main's state.
 - **Development environment.** The cloud environment now allows `apt.postgresql.org`, so sessions can run PostgreSQL 18 locally, matching CI.
 
 ## Verification

@@ -24,6 +24,8 @@ export function notificationDestination(
   switch (subject.type) {
     case 'conference_booking':
       return '/conferences';
+    case 'assignment_due':
+      return '/learning/assignments';
     case 'calendar_change':
     case 'calendar_reminder':
       if (
@@ -106,6 +108,8 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         ? `${what} was cancelled.`
         : `${what} moved to ${calendarStart(subject.startsAt)}.`;
     }
+    case 'assignment_due':
+      return `An assignment is due ${calendarStart(subject.dueAt)}.`;
     case 'calendar_reminder':
       return subject.lead === 'PT1H'
         ? `${calendarSubject(subject)} starts in about an hour.`
@@ -165,6 +169,8 @@ function actionLabel(subject: NotificationSubject): string {
   switch (subject.type) {
     case 'conference_booking':
       return 'View conferences';
+    case 'assignment_due':
+      return 'View assignments';
     case 'calendar_change':
     case 'calendar_reminder':
       return subject.context === 'appointment'

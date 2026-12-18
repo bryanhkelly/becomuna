@@ -38,7 +38,12 @@ async function run() {
         'SELECT becomuna_auth.issue_calendar_reminders($1) AS issued',
         [calendarReminderBatch],
       );
-      return result.rows[0]?.issued ?? 0;
+      // Assignment due-date reminders run in the same pass (0134).
+      const due = await sql.query<{ issued: number }>(
+        'SELECT becomuna_auth.issue_assignment_due_reminders($1) AS issued',
+        [calendarReminderBatch],
+      );
+      return (result.rows[0]?.issued ?? 0) + (due.rows[0]?.issued ?? 0);
     });
     const campaigns = await dispatchCampaignEmails(
       createCampaignDispatchRepository(database, {

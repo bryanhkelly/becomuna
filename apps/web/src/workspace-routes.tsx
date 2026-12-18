@@ -25,6 +25,7 @@ import { NotFoundPage } from './pages/not-found-page.js';
 import { isPersonalContext } from './lib/personal-context.js';
 import {
   CalendarPage,
+  SchoolCalendarPage,
   CalendarEventPage,
   DashboardPage,
   IntelligencePage,
@@ -429,6 +430,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <Navigate to="/teaching/gradebook" replace />,
   },
   { path: '/calendar', element: <CalendarPage /> },
+  { path: '/school-calendar', element: <SchoolCalendarPage /> },
   { path: '/events', element: <OrganizationEventsPage /> },
   { path: '/events/:eventId', element: <OrganizationEventPage /> },
   { path: '/calendar/:source/:eventId', element: <CalendarEventPage /> },

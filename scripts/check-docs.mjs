@@ -100,9 +100,15 @@ export function validateStateMigrations(state, read, known) {
   const lastRegistered = Math.max(...registered);
   const nextId = lastRegistered + 1;
   const sequence = read(sequencePath);
+  // An entry counts as applied when its label says so, or when an
+  // "Allocated" entry states "Applied to primary" (without "not").
   const appliedIds = [
-    ...sequence.matchAll(/^\*\*Allocated and applied:\*\* `(\d{4})-/gm),
-  ].map((match) => Number(match[1]));
+    ...sequence.matchAll(/^\*\*Allocated( and applied)?:\*\* `(\d{4})-(.*)$/gm),
+  ]
+    .filter(
+      (match) => match[1] || /(?<!not )\bApplied to primary\b/i.test(match[3]),
+    )
+    .map((match) => Number(match[2]));
   const lastApplied = appliedIds.length ? Math.max(...appliedIds) : 0;
   const sequenceNext = sequence.match(/^\*\*Next manifest id:\*\* `(\d{4})`/m);
   if (sequenceNext && Number(sequenceNext[1]) !== nextId)

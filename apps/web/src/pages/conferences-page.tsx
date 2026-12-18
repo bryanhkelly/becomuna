@@ -13,6 +13,7 @@ import { useMemo } from 'react';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -396,6 +397,86 @@ export function ConferencesPage() {
                       title: formText(values['title']).trim(),
                       startsAt: formText(values['startsAt']).trim(),
                       endsAt: formText(values['endsAt']).trim(),
+                      capacity: Number(values['capacity']),
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
+                  },
+                ),
+              )
+            }
+            onSuccess={series.refetch}
+          />
+        </Panel>
+        <Panel
+          title="Office hours"
+          description="Back-to-back bookable slots at the same local time every week, in the calendar's time zone."
+        >
+          <OperationForm
+            compact
+            fields={[
+              { name: 'seriesId', label: 'Series ID', required: true },
+              { name: 'calendarId', label: 'Calendar ID', required: true },
+              {
+                name: 'title',
+                label: 'Slot title',
+                required: true,
+                initialValue: 'Office hours',
+              },
+              {
+                name: 'firstStart',
+                label: 'First slot starts (local time)',
+                type: 'datetime-local',
+                required: true,
+              },
+              {
+                name: 'slotMinutes',
+                label: 'Minutes per slot',
+                type: 'number',
+                required: true,
+                initialValue: 15,
+              },
+              {
+                name: 'slotsPerDay',
+                label: 'Slots each week',
+                description: 'From 1 to 12, one after another.',
+                type: 'number',
+                required: true,
+                initialValue: 4,
+              },
+              {
+                name: 'weeks',
+                label: 'Weeks',
+                description: 'From 1 to 26.',
+                type: 'number',
+                required: true,
+                initialValue: 10,
+              },
+              {
+                name: 'capacity',
+                label: 'People per slot',
+                type: 'number',
+                required: true,
+                initialValue: 1,
+              },
+            ]}
+            submitLabel="Create office hours"
+            successLabel="Office hours created."
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST(
+                  '/api/v1/conference-series/{seriesId}/slot-runs',
+                  {
+                    headers,
+                    params: {
+                      path: { seriesId: formText(values['seriesId']).trim() },
+                    },
+                    body: {
+                      calendarId: formText(values['calendarId']).trim(),
+                      title: formText(values['title']).trim(),
+                      firstStartsAt: localDateTimeInstant(values['firstStart']),
+                      slotMinutes: Number(values['slotMinutes']),
+                      slotsPerDay: Number(values['slotsPerDay']),
+                      weeks: Number(values['weeks']),
                       capacity: Number(values['capacity']),
                       idempotencyKey: formText(values['idempotencyKey']),
                     },

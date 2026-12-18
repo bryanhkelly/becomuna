@@ -284,7 +284,13 @@ export async function loadMyLearning(
 }
 
 export type PersonalCalendarSource =
-  'learning' | 'teaching' | 'conference' | 'supervision' | 'facilitation';
+  | 'learning'
+  | 'teaching'
+  | 'conference'
+  | 'supervision'
+  | 'facilitation'
+  | 'closure'
+  | 'due';
 
 export interface PersonalCalendarEvent {
   id: string;

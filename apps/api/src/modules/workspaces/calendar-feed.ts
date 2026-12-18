@@ -66,7 +66,14 @@ const sourceCategory: Record<string, string> = {
   conference: 'Conference',
   supervision: 'Supervision',
   personal: 'Appointment',
+  closure: 'No classes',
+  due: 'Due date',
+  family: 'Family',
 };
+
+/** Deadlines, closures and a dependent's schedule inform; they do not make
+ * the person busy. */
+const freeSources = new Set(['due', 'closure', 'family']);
 
 /** Subscription calendar: titles, times, state and organization only. No
  * attendees, descriptions, rooms, meeting links or invitation semantics. */
@@ -87,18 +94,22 @@ export function calendarFeedDocument(
     'X-PUBLISHED-TTL:PT1H',
   ];
   for (const item of occurrences) {
-    if (item.endsAt <= item.startsAt) continue;
+    // A due date is an instant: DTSTART alone (RFC 5545 3.6.1).
+    const instantOnly =
+      (item.sourceKind === 'due' || item.sourceKind === 'family') &&
+      item.endsAt.getTime() === item.startsAt.getTime();
+    if (item.endsAt <= item.startsAt && !instantOnly) continue;
     lines.push(
       'BEGIN:VEVENT',
       `UID:${item.id.toLowerCase()}@becomuna`,
       `DTSTAMP:${now}`,
       `DTSTART:${stamp(item.startsAt)}`,
-      `DTEND:${stamp(item.endsAt)}`,
+      ...(instantOnly ? [] : [`DTEND:${stamp(item.endsAt)}`]),
       `SUMMARY:${textValue(item.title.trim() || 'Busy')}`,
       `CATEGORIES:${textValue(sourceCategory[item.sourceKind] ?? 'Event')}`,
       `DESCRIPTION:${textValue(item.organizationName)}`,
       `STATUS:${item.state === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`,
-      'TRANSP:OPAQUE',
+      freeSources.has(item.sourceKind) ? 'TRANSP:TRANSPARENT' : 'TRANSP:OPAQUE',
       'END:VEVENT',
     );
   }

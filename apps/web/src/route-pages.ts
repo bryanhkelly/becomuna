@@ -435,3 +435,9 @@ export const MyPurchaseReceiptPage = lazy(() =>
     default: module.MyPurchaseReceiptPage,
   })),
 );
+
+export const SchoolCalendarPage = lazy(() =>
+  import('./pages/school-calendar-page.js').then((module) => ({
+    default: module.SchoolCalendarPage,
+  })),
+);

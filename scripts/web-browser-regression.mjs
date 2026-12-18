@@ -2037,6 +2037,87 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
       }
+      if (persona.key === 'learner-harbor') {
+        // My Calendar filters by source, including guardians' Family view,
+        // and the new appointment form offers repetition.
+        await page.goto(new URL('/me/calendar', webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', { level: 1, name: 'My Calendar', exact: true })
+          .waitFor();
+        const activityType = page.getByLabel('Activity type', { exact: true });
+        await activityType.selectOption('family');
+        await activityType.selectOption('all');
+        await page.goto(new URL('/me/calendar/events/new', webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', {
+            level: 1,
+            name: 'New appointment',
+            exact: true,
+          })
+          .waitFor();
+        await page.getByLabel(/^Repeats/).waitFor();
+        await inspect(page, persona.key + ' new appointment', 1440);
+        coverage.push({
+          persona: persona.key,
+          destination: '/me/calendar',
+          check: 'calendar-filters-and-new-appointment',
+        });
+      }
+      if (persona.key === 'registrar') {
+        // Catalog managers add days with no classes on the School calendar.
+        await page.goto(new URL('/school-calendar', webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', {
+            level: 1,
+            name: 'School calendar',
+            exact: true,
+          })
+          .waitFor();
+        const addDays = page.getByRole('button', {
+          name: 'Add days',
+          exact: true,
+        });
+        if (await addDays.count()) {
+          const closureDay = new Date(Date.now() + 200 * 86400000)
+            .toISOString()
+            .slice(0, 10);
+          await page.getByLabel(/^Name/).first().fill('Browser closure day');
+          await page
+            .getByLabel(/^First day/)
+            .first()
+            .fill(closureDay);
+          await page
+            .getByLabel(/^Last day/)
+            .first()
+            .fill(closureDay);
+          const declared = page.waitForResponse(
+            (response) =>
+              response.request().method() === 'PUT' &&
+              new URL(response.url()).pathname.startsWith(
+                '/api/v1/school-closures/',
+              ),
+          );
+          await addDays.click();
+          const declaredResponse = await declared;
+          assert.equal(
+            declaredResponse.status(),
+            200,
+            await declaredResponse.text(),
+          );
+          await page
+            .getByText('Browser closure day', { exact: true })
+            .waitFor();
+          coverage.push({
+            persona: persona.key,
+            destination: '/school-calendar',
+            check: 'school-closure-declared',
+          });
+        }
+        await inspect(page, persona.key + ' school calendar', 1440);
+      }
       const destinations = await page
         .locator('nav[aria-label="Primary navigation"] a[href]')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
