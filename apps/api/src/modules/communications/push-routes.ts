@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  requireCommandAttribution,
-  withSessionPrincipal,
+  withCommandAttributionBoundary,
   withSessionSql,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
@@ -167,12 +166,11 @@ export function registerPushRoutes(
         );
       }
       const body = request.body as SaveInput;
-      return withSessionPrincipal(
+      return withCommandAttributionBoundary(
         database,
         bearerCredential(request.headers.authorization),
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const subscriptionId = deterministicId([
             'push-subscription',
             principal.actorPersonId,
@@ -225,12 +223,11 @@ export function registerPushRoutes(
       },
     },
     async (request) =>
-      withSessionPrincipal(
+      withCommandAttributionBoundary(
         database,
         bearerCredential(request.headers.authorization),
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
           const removed = await sql.query<{ removed: boolean }>(
             'SELECT becomuna_auth.remove_my_push_subscription($1,$2,$3) AS removed',
             [

@@ -284,6 +284,7 @@ function fakeDatabase(options: { failOutcome?: boolean } = {}) {
     run: async (_options: unknown, work: (sql: unknown) => Promise<unknown>) =>
       work({
         query: async (text: string, values: unknown[]) => {
+          await Promise.resolve();
           if (text.includes('claim_notification_push')) {
             const delivery = queue.shift();
             return {
@@ -347,6 +348,7 @@ void test('the push pass sends to every browser and records each answer', async 
     settings,
     10,
     async (request) => {
+      await Promise.resolve();
       sent.push(request.endpoint);
       if (request.endpoint.endsWith('/gone')) return 410;
       assert.equal(
