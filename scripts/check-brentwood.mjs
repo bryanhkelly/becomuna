@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { pageCompositionFailures } from './page-compositions.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root));
@@ -159,6 +160,22 @@ function archiveEntry(entry) {
 }
 const packaged = JSON.parse(archiveEntry('package/package.json'));
 const catalog = JSON.parse(archiveEntry('package/dist/catalog.json'));
+const pageExports = new Set(
+  catalog.exports
+    .filter((item) => item.kind === 'value' && /Page$/.test(item.name))
+    .map((item) => item.name),
+);
+const pagesDirectory = 'apps/web/src/pages/';
+for (const failure of pageCompositionFailures(
+  json('apps/web/page-compositions.json'),
+  new Map(
+    readdirSync(new URL(pagesDirectory, root))
+      .filter((name) => name.endsWith('.tsx'))
+      .map((name) => [name, read(pagesDirectory + name).toString()]),
+  ),
+  pageExports,
+))
+  fail(failure);
 const locked = lock.packages['node_modules/@becomuna/brentwood'];
 if (
   packaged.name !== '@becomuna/brentwood' ||
@@ -280,6 +297,6 @@ if (failures.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    'Brentwood approved artifact, package lock and zero visual override checks passed.',
+    'Brentwood approved artifact, package lock, canonical page composition and zero visual override checks passed.',
   );
 }

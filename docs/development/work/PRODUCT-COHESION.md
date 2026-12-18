@@ -8,7 +8,7 @@ Make the existing product discoverable and consistent, starting with settings. S
 
 ## Acceptance
 
-- Personal settings at `/me/settings` use Brentwood `AccountSettingsDirectory`, `AccountPageNavigation`, `AccountIdentityCard` and `AccountAppearancePreview`. Overview is the directory. Profile, sign-in and security, appearance and notifications are detail sections. Sign-out stays in the account menu. Personal settings are not copied into workspace navigation.
+- Personal settings at `/me/settings` render Brentwood `AccountSettingsPage`, with `AccountIdentityCard` and `AccountAppearancePreview` in its detail sections. The account menu is Brentwood `ProductAccountMenu`. Overview is the directory. Profile, sign-in and security, appearance and notifications are detail sections. Sign-out stays in the account menu. Personal settings are not copied into workspace navigation.
 - Organization settings use Brentwood `InstitutionalSettingsPage`. An organization manager can save the contact email and time zone. The page also lists the organization's sites. The page does not repeat the workspace directory.
 - Site settings keep website and Launch Studio entry for an authorized site, and keep organization-only commands off the delegated site leader view.
 - Learner, teaching and administrative class views link to the other existing class journeys.

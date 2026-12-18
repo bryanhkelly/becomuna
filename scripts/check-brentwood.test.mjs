@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,6 +47,16 @@ test('Brentwood gate accepts layout composition and rejects override regressions
     mkdirSync(join(fixture, 'scripts'), { recursive: true });
     mkdirSync(src, { recursive: true });
     copyFileSync(join(repo, 'scripts/check-brentwood.mjs'), script);
+    copyFileSync(
+      join(repo, 'scripts/page-compositions.mjs'),
+      join(fixture, 'scripts/page-compositions.mjs'),
+    );
+    symlinkSync(join(repo, 'node_modules'), join(fixture, 'node_modules'));
+    mkdirSync(join(src, 'pages'), { recursive: true });
+    writeFileSync(
+      join(fixture, 'apps/web/page-compositions.json'),
+      JSON.stringify({ migrationCeiling: 0, pages: {} }),
+    );
     copyFileSync(
       join(repo, 'package-lock.json'),
       join(fixture, 'package-lock.json'),

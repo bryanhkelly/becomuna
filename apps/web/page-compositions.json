@@ -1,0 +1,312 @@
+{
+  "$comment": "Every authenticated route page renders one canonical Brentwood page export. canonical: the page imports and renders that export. pending: a Brentwood page export exists and this page has not adopted it yet (its contract may need extending in Brentwood first). needs-brentwood-page: no Brentwood page export exists yet; design and export it in Brentwood before changing this page further. exempt: an unauthenticated or partner-branded surface outside the product design system. migrationCeiling counts pending and needs-brentwood-page entries and may only go down. Checked by scripts/page-compositions.mjs.",
+  "migrationCeiling": 73,
+  "pages": {
+    "account-settings-page.tsx": {
+      "status": "canonical",
+      "brentwood": "AccountSettingsPage"
+    },
+    "assessment-scoring-page.tsx": {
+      "status": "pending",
+      "brentwood": "AssessmentScoringPage"
+    },
+    "attendance-page.tsx": {
+      "status": "pending",
+      "brentwood": "AttendancePage"
+    },
+    "auth-callback-page.tsx": {
+      "status": "exempt",
+      "reason": "Sign-in redirect handler without a product page."
+    },
+    "award-records-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "calendar-page.tsx": {
+      "status": "pending",
+      "brentwood": "CalendarPage"
+    },
+    "campaign-unsubscribe-page.tsx": {
+      "status": "exempt",
+      "reason": "Anonymous unsubscribe surface."
+    },
+    "campaigns-page.tsx": {
+      "status": "pending",
+      "brentwood": "CampaignDetailPage"
+    },
+    "catalog.tsx": {
+      "status": "pending",
+      "brentwood": "CatalogPage"
+    },
+    "class-announcements-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "class-credential-administration-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "class-detail.tsx": {
+      "status": "pending",
+      "brentwood": "ClassAdministrationPage"
+    },
+    "class-workspace-page.tsx": {
+      "status": "pending",
+      "brentwood": "LearnerClassPage"
+    },
+    "classes.tsx": {
+      "status": "pending",
+      "brentwood": "ClassDirectoryPage"
+    },
+    "classroom-connect-page.tsx": {
+      "status": "pending",
+      "brentwood": "ClassroomConnectPage"
+    },
+    "classroom-display-page.tsx": {
+      "status": "canonical",
+      "brentwood": "ClassroomDisplayPage"
+    },
+    "completion.tsx": {
+      "status": "pending",
+      "brentwood": "CompletionPage"
+    },
+    "conferences-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "curriculum.tsx": {
+      "status": "pending",
+      "brentwood": "CurriculumPage"
+    },
+    "dashboard-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "deployment-credential-administration-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "deployment-detail.tsx": {
+      "status": "pending",
+      "brentwood": "DeploymentRecordPage"
+    },
+    "deployments.tsx": {
+      "status": "pending",
+      "brentwood": "DeploymentDirectoryPage"
+    },
+    "discovery-detail-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "discovery-page.tsx": {
+      "status": "pending",
+      "brentwood": "DiscoveryPage"
+    },
+    "enrollments.tsx": {
+      "status": "pending",
+      "brentwood": "EnrollmentOperationsPage"
+    },
+    "executive-scorecard.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "facilitator-session-page.tsx": {
+      "status": "pending",
+      "brentwood": "FacilitatorSessionPage"
+    },
+    "family-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "funding-workspace-page.tsx": {
+      "status": "pending",
+      "brentwood": "FundingWorkspacePage"
+    },
+    "go-link-page.tsx": {
+      "status": "exempt",
+      "reason": "Anonymous short-link redirect."
+    },
+    "go-links-page.tsx": {
+      "status": "pending",
+      "brentwood": "ManagedGoLinksPage"
+    },
+    "institutional-people-page.tsx": {
+      "status": "pending",
+      "brentwood": "PeopleDirectoryPage"
+    },
+    "institutional-purchasing-page.tsx": {
+      "status": "pending",
+      "brentwood": "InstitutionalPurchasingPage"
+    },
+    "institutional-relationships-page.tsx": {
+      "status": "pending",
+      "brentwood": "InstitutionalRelationshipsPage"
+    },
+    "institutional-settings-page.tsx": {
+      "status": "canonical",
+      "brentwood": "InstitutionalSettingsPage"
+    },
+    "institutional-tags-page.tsx": {
+      "status": "pending",
+      "brentwood": "InstitutionalTagsPage"
+    },
+    "instruction-reports.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "intelligence-page.tsx": {
+      "status": "pending",
+      "brentwood": "IntelligencePage"
+    },
+    "internal-messages-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "launch-page.tsx": {
+      "status": "pending",
+      "brentwood": "LaunchWorkspacePage"
+    },
+    "learner-records-page.tsx": {
+      "status": "pending",
+      "brentwood": "LearnerRecordsPage"
+    },
+    "learner-work-page.tsx": {
+      "status": "pending",
+      "brentwood": "LearnerWorkPage"
+    },
+    "my-learning-page.tsx": {
+      "status": "pending",
+      "brentwood": "MyLearningPage"
+    },
+    "my-purchases-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "not-found-page.tsx": {
+      "status": "pending",
+      "brentwood": "NotFoundPage"
+    },
+    "notifications-page.tsx": {
+      "status": "pending",
+      "brentwood": "NotificationsPage"
+    },
+    "offering-prices-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "organization-alerts-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "organization-billing-page.tsx": {
+      "status": "pending",
+      "brentwood": "OrganizationInvoicePage"
+    },
+    "organization-event-page.tsx": {
+      "status": "canonical",
+      "brentwood": "EventProfilePage"
+    },
+    "organization-events-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "organization-online-sales-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "organization-page.tsx": {
+      "status": "pending",
+      "brentwood": "OrganizationRecordPage"
+    },
+    "organizations-page.tsx": {
+      "status": "pending",
+      "brentwood": "OrganizationDirectoryPage"
+    },
+    "overview.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "person-record-page.tsx": {
+      "status": "canonical",
+      "brentwood": "PersonProfilePage"
+    },
+    "personal-activity-page.tsx": {
+      "status": "pending",
+      "brentwood": "PersonalActivityPage"
+    },
+    "personal-calendar-event-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "personal-calendar-new-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "personal-calendar-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "personal-events-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "personal-period-report.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "platform-accounts-page.tsx": {
+      "status": "pending",
+      "brentwood": "PlatformAccountsPage"
+    },
+    "professional-profile-page.tsx": {
+      "status": "pending",
+      "brentwood": "ProfessionalProfilePage"
+    },
+    "professional-services-page.tsx": {
+      "status": "pending",
+      "brentwood": "ProfessionalServicesPage"
+    },
+    "public-event-page.tsx": {
+      "status": "exempt",
+      "reason": "Public partner-branded website surface."
+    },
+    "public-website-page.tsx": {
+      "status": "exempt",
+      "reason": "Public partner-branded website surface."
+    },
+    "purchase-return-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "registrar-page.tsx": {
+      "status": "pending",
+      "brentwood": "RegistrarDashboardPage"
+    },
+    "registration-page.tsx": {
+      "status": "pending",
+      "brentwood": "ClassRegistrationPage"
+    },
+    "safeguarding-workspace-page.tsx": {
+      "status": "pending",
+      "brentwood": "SafeguardingWorkspacePage"
+    },
+    "school-calendar-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "site-settings-page.tsx": {
+      "status": "needs-brentwood-page"
+    },
+    "staff-class-workspace-page.tsx": {
+      "status": "pending",
+      "brentwood": "StaffClassWorkspacePage"
+    },
+    "student-care-page.tsx": {
+      "status": "pending",
+      "brentwood": "PersonalStudentCarePage"
+    },
+    "student-services-page.tsx": {
+      "status": "pending",
+      "brentwood": "StudentServicesPage"
+    },
+    "study-group-guardian-page.tsx": {
+      "status": "pending",
+      "brentwood": "StudyGroupGuardianPage"
+    },
+    "survey-administration-page.tsx": {
+      "status": "pending",
+      "brentwood": "SurveyAdministrationPage"
+    },
+    "survey-invitation-page.tsx": {
+      "status": "pending",
+      "brentwood": "SurveyInvitationPage"
+    },
+    "teaching-dashboard-page.tsx": {
+      "status": "pending",
+      "brentwood": "TeachingDashboardPage"
+    },
+    "website-brand-page.tsx": {
+      "status": "pending",
+      "brentwood": "WebsiteBrandPage"
+    },
+    "website-templates-page.tsx": {
+      "status": "needs-brentwood-page"
+    }
+  }
+}
