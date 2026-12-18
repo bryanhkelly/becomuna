@@ -61,7 +61,11 @@ points at the API's public one-click endpoint instead and adds
 `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), so mail
 clients unsubscribe without opening the page. Migration
 `0110-notification-actions` must be applied to the target first, and
-`0139-notification-delivery-controls` before relying on one-click.
+`0139-notification-delivery-controls` before relying on one-click. Without
+`BECOMUNA_API_ORIGIN`, optional notification email and summaries name
+`<BECOMUNA_WEB_ORIGIN>/me/settings/notifications` in `List-Unsubscribe`,
+which needs the signed-in person, and send no one-click header. Security,
+emergency and transactional email has no unsubscribe header.
 
 Notification email is a second pass in the same command, with the same role,
 provider and batch size. It runs only when both

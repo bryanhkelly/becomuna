@@ -74,7 +74,7 @@ Verified locally on disposable PostgreSQL 16 databases, on the merge of this wor
 - Offboarding refuses rather than reassigning supervision duty and room coverage. Those are reassigned from the class and the room first.
 - Withdrawal and transfer use the existing class enrollment commands. A program enrollment has no withdrawal command yet.
 - Professional records recorded before this migration have no organization and do not appear on any record.
-- Applying `0142-person-record-depth` to primary needs separate owner authorization. Live acceptance on primary and duplicate detection, merge and bulk import were excluded by the product owner.
+- `0142-person-record-depth` is applied to primary (2026-12-18 10:25 UTC); its ledger checksums match the manifest (model `650dd66523a2`, schema `c26ba317336c`), read back read-only the same day. Live acceptance on primary and duplicate detection, merge and bulk import were excluded by the product owner.
 
 ## References
 

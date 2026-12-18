@@ -36,6 +36,21 @@ export function oneClickUnsubscribeHeaders(
   };
 }
 
+/** Where a person turns notification email on or off. */
+export function notificationPreferencesUrl(origin: string): string {
+  return `${origin}/me/settings/notifications`;
+}
+
+/**
+ * Without the API origin there is no one-click link, so optional email names
+ * the preferences page, which needs a visit, and sends no one-click header.
+ */
+export function preferencesUnsubscribeHeader(
+  origin: string,
+): Record<string, string> {
+  return { 'List-Unsubscribe': `<${notificationPreferencesUrl(origin)}>` };
+}
+
 /** The https public API origin for one-click links; undefined when unset. */
 export function apiOriginSetting(
   environment: NodeJS.ProcessEnv,
@@ -261,15 +276,14 @@ export function createNotificationDigestRepository(
               provider: row.provider,
               message: {
                 from: settings.sender,
-                ...(token && settings.unsubscribeOrigin
-                  ? {
-                      headers: oneClickUnsubscribeHeaders(
+                headers:
+                  token && settings.unsubscribeOrigin
+                    ? oneClickUnsubscribeHeaders(
                         settings.unsubscribeOrigin,
                         '/api/v1/public/notification-unsubscribes',
                         token,
-                      ),
-                    }
-                  : {}),
+                      )
+                    : preferencesUnsubscribeHeader(settings.origin),
                 to: row.destination,
                 subject: notificationDigestSubject(
                   row.cadence,
@@ -391,7 +405,11 @@ export function createNotificationDispatchRepository(
                         token,
                       ),
                     }
-                  : {}),
+                  : mandatory
+                    ? {}
+                    : {
+                        headers: preferencesUnsubscribeHeader(settings.origin),
+                      }),
                 to: row.destination,
                 subject: row.subject,
                 text: notificationEmailText(

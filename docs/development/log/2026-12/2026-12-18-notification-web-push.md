@@ -2,7 +2,7 @@
 
 WS-COMMUNICATIONS added standard web push, as the product owner directed on December 18 ("Standard web push": VAPID keys, no third-party push service), and escalation from push to email for things that need attention. It follows the [notification channel standard](../../../engineering/NOTIFICATION-CHANNEL-STANDARD.md).
 
-The work is migration `0141-notification-web-push`; its wrapper guards the `0140-class-announcements-and-alerts` ledger row. It was built on main `e8f1419` with the `0138`–`0141` allocations. It is **not applied to primary**. Email waits only behind a queued push, and a push needs a browser saved through the new API, so it may be applied before the API release.
+The work is migration `0141-notification-web-push`; its wrapper guards the `0140-class-announcements-and-alerts` ledger row. It was built on main `e8f1419` with the `0138`–`0141` allocations. It was later applied to primary on December 18 ([primary application log](2026-12-18-primary-0138-0143.md)). Email waits only behind a queued push, and a push needs a browser saved through the new API, so it may be applied before the API release.
 
 ## Meaningful changes
 
@@ -44,7 +44,7 @@ The work is migration `0141-notification-web-push`; its wrapper guards the `0140
 
 - Generate a VAPID key pair for each deployed environment and set the three settings; until then push stays off and the panel says so.
 - Scheduling the dispatch command in the deployed runtime remains with the runtime owner.
-- Apply `0141` to primary (owner authorization).
+- Applied to primary on December 18 on the product owner's authorization ([primary application log](2026-12-18-primary-0138-0143.md)). Release the API to use it.
 - Native mobile push (APNs, FCM) is not built; web push covers installed web apps on current mobile browsers.
 
 ## References
