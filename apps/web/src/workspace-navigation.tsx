@@ -136,13 +136,6 @@ function registeredNavigation(
             ]
           : []),
         {
-          id: 'notifications',
-          label: 'Notifications',
-          icon: <ProductIcon name="overview" />,
-          href: '/notifications',
-          current: pathname === '/notifications',
-        },
-        {
           id: 'intelligence',
           label: 'My intelligence',
           icon: <ProductIcon name="evidence" />,
@@ -165,22 +158,6 @@ function registeredNavigation(
         },
         ...(canViewPersonalActivity
           ? [
-              {
-                id: 'personal-activity',
-                label: 'My Activity',
-                icon: <ProductIcon name="evidence" />,
-                href: '/me/activity',
-                current: pathname === '/me/activity',
-              },
-              {
-                id: 'personal-purchases',
-                label: 'My Purchases',
-                icon: <ProductIcon name="evidence" />,
-                href: '/me/purchases',
-                current:
-                  pathname === '/me/purchases' ||
-                  pathname.startsWith('/me/purchases/'),
-              },
               {
                 id: 'personal-events',
                 label: 'My Events',
@@ -292,7 +269,7 @@ function registeredNavigation(
               },
             ]
           : []),
-        ...(session.workspace.organizationId
+        ...(session.workspace.organizationId || canLearn || canUseFamily
           ? [
               {
                 id: 'discover',
