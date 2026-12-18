@@ -321,7 +321,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/SESSION-SECURITY.md",
-      "note": "0128-session-security is on main and applied to primary (2026-12-18). The owner placed it at 0126; main allocated 0126 and 0127 to other work while it waited for 0125, so it landed at the next contiguous id. Remaining: integration coverage of administrator sign-out and the organization policy through a resolved workspace, a browser regression for the step-up dialog, then owner-authorized primary application, the daily retention schedule and the API release.",
+      "note": "0128-session-security is on main and applied to primary (2026-12-18, ledger checksums match). The owner placed it at 0126; main allocated 0126 and 0127 to other work while it waited for 0125, so it landed at the next contiguous id. Remaining: integration coverage of administrator sign-out and the organization policy through a resolved workspace, a browser regression for the step-up dialog, then the daily retention schedule and the API release, which need owner action.",
       "evidence": "log/2026-12/2026-12-18-session-security-follow-ups.md"
     }
   ],
