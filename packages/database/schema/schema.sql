@@ -72166,24 +72166,28 @@ CREATE FUNCTION becomuna_auth.issue_two_step_sign_in_challenge(
   p_email text, p_verified_hash text, p_id uuid, p_mac text
 ) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE target record;
+DECLARE target record; v_account uuid;
 BEGIN
   IF p_id IS NULL OR p_mac IS NULL OR p_mac !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'two-step challenge is not valid' USING ERRCODE='invalid_parameter_value';
   END IF;
-  PERFORM 1 FROM public.native_access_credentials n
+  SELECT n.account_id INTO v_account FROM public.native_access_credentials n
     WHERE n.email = p_email AND n.disabled_at IS NULL AND n.credential_hash = p_verified_hash
       AND (n.expires_at IS NULL OR n.expires_at > clock_timestamp())
     FOR UPDATE;
   IF NOT FOUND THEN
     RETURN 'invalid';
   END IF;
-  SELECT * INTO target FROM becomuna_auth.native_email_target(p_email);
-  IF NOT FOUND THEN
-    RETURN 'invalid';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.account_two_step_settings t WHERE t.account_id = target.account_id) THEN
+  -- Only an account that turned two-step on needs the second step. Accounts
+  -- without a self email contact (such as platform operators) cannot turn it
+  -- on, so they sign in with the password as before.
+  IF NOT EXISTS (SELECT 1 FROM public.account_two_step_settings t WHERE t.account_id = v_account) THEN
     RETURN 'not_required';
+  END IF;
+  SELECT * INTO target FROM becomuna_auth.native_email_target(p_email);
+  IF NOT FOUND OR target.account_id IS DISTINCT FROM v_account THEN
+    -- Two-step is on but the code has nowhere to go: refuse, never fall back to the password alone.
+    RETURN 'invalid';
   END IF;
   UPDATE public.auth_challenges SET revoked_at = clock_timestamp()
     WHERE account_id = target.account_id AND purpose = 'step_up'

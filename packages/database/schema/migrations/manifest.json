@@ -1453,7 +1453,7 @@
       "version": "0146-account-self-service",
       "sql": "0146-account-self-service.sql",
       "modelSha256": "41f8a88900561b38bc06db92c031d2e98572bfe074fea4fb7f9d6593f0c14519",
-      "schemaSha256": "567d98581fc75a3dbe08d85c8c3671a458e28584ecc70bedd7efd921055fca82",
+      "schemaSha256": "f80996726655b49f64b737b03b1d750bea1a32c1f77f77ad60bc3defc10c86a3",
       "artifact": "../forward/0146-account-self-service.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0146-account-self-service and recorded its artifact checksum",
