@@ -2,7 +2,7 @@
 
 Date: 2026-12-18. Product-owner directed ("implement all of your recommendations") after the session management closeout ([log](2026-12-17-session-management-closeout.md)). Work record: `WS-SESSION-SECURITY` in STATE.json.
 
-Status: **on main as migration `0128-session-security`, not applied to primary.** The owner placed it at `0126` and directed waiting for `0124` and `0125`. While it waited, main allocated `0126-notification-quiet-hours` and `0127-calendar-sources-and-feeds`, so it landed at the next contiguous id, guarding the `0127` ledger row.
+Status: **on main as migration `0128-session-security`, applied to primary at 2026-12-18 05:19 UTC by another session; its ledger checksums match the manifest.** The owner placed it at `0126` and directed waiting for `0124` and `0125`. While it waited, main allocated `0126-notification-quiet-hours` and `0127-calendar-sources-and-feeds`, so it landed at the next contiguous id, guarding the `0127` ledger row.
 
 ## Meaningful changes
 
@@ -56,6 +56,7 @@ Status: **on main as migration `0128-session-security`, not applied to primary.*
 All checks ran on local disposable PostgreSQL 16 with `BECOMUNA_DISPOSABLE=1`.
 
 - `db:migrate` on a fresh database applies the whole chain through `0128-session-security`.
+- Primary `becomuna_v1` (read-only check, 2026-12-18): the ledger records 128 versions through `0128-session-security`, with model `c68ef7a9f11e` and schema `3a61bafe847c` checksums matching the manifest. The four new tables, both triggers, the seven new functions, the `becomuna_activity_maintenance` role and 18 activity identifiers are present, and `notification_class` returns `security` for new-device alerts.
 - `compile_schema.py --check` passes. `verify_schema.py` and `db:migration-equivalence` fail on main itself before this work: the compiled schema creates the `calendar_feeds_one_active` index before 0127 creates `calendar_feeds`. The new integration test was therefore also run against a database built from the full migration chain, and passed.
 - The unit tests pass: API 334, web 221, SDK 71.
 - Lint, format and typecheck pass.
@@ -76,7 +77,6 @@ All checks ran on local disposable PostgreSQL 16 with `BECOMUNA_DISPOSABLE=1`.
 - The browser regression was not run, at the owner's direction.
 - The integration test does not cover administrator sign-out or setting the organization policy. Both need a resolved organization workspace fixture.
 - Neither the migration nor the maintenance schedule is applied anywhere outside disposable databases:
-  - Primary application of 0128 needs separate owner authorization.
   - The daily job needs an operator-created `becomuna_activity_maintenance_runtime` login and a scheduler, and the deployed API release is pending.
 
 ## References
