@@ -1,6 +1,6 @@
 # Notification quiet hours (0126)
 
-WS-COMMUNICATIONS added quiet hours from the owner-approved [notification channel standard](../../../engineering/NOTIFICATION-CHANNEL-STANDARD.md), whose channel matrix already said which classes respect them. The work is migration `0126-notification-quiet-hours` on main. It was written as `0124` and renumbered twice after main allocated `0124-organization-person-record` and `0125-commerce-dispute-aware-payouts`. Base revision: `bb563ff`. Its wrapper guards the `0125-commerce-dispute-aware-payouts` ledger row. It is not applied to primary.
+WS-COMMUNICATIONS added quiet hours from the owner-approved [notification channel standard](../../../engineering/NOTIFICATION-CHANNEL-STANDARD.md), whose channel matrix already said which classes respect them. The work is migration `0126-notification-quiet-hours` on main. It was written as `0124` and renumbered twice after main allocated `0124-organization-person-record` and `0125-commerce-dispute-aware-payouts`. Base revision: `bb563ff`. Its wrapper guards the `0125-commerce-dispute-aware-payouts` ledger row. It was later applied to primary (see Primary state).
 
 ## Meaningful changes
 
@@ -35,11 +35,22 @@ All of the following ran on local disposable PostgreSQL 16:
 - `lint`, `typecheck`, `contracts:check`, `sdk:check`, `foundation:check` and `brentwood:check` passed.
 - The production web build, `release:artifact:check` and the browser regression (`npm run test:browser`) passed on a freshly migrated and seeded database: 10 personas, 51 destinations, 167 persona-route checks. The saved quiet hours were read back from `notification_quiet_hours` afterwards.
 
+## Primary state
+
+A read-only check of `becomuna_v1` on December 18, after this commit was on main (`108e1a6`), found:
+
+- `0126-notification-quiet-hours` recorded at 05:07:24 UTC by another session. This session did not apply it. Its ledger model and schema digests (`d1abcf81c1e3…`, `6f0248f2f73b…`) equal the manifest.
+- Every ledger row from `0112` to `0128` equal to the manifest's `schemaSha256`.
+- The `notification_quiet_hours` table present and empty, and not readable by `becomuna_app`.
+- The read, save and clear functions executable by `becomuna_app`. `in_quiet_hours`, `claim_notification_delivery` and `begin_notification_delivery` not executable by it.
+- `claim_notification_delivery` calling `in_quiet_hours`.
+- No notifications, notification deliveries or email choices yet, so the email path has not run on primary with real data.
+- No invalid indexes, unvalidated constraints, idle transactions or waiting locks.
+
 ## Remaining work
 
 - Campaign email is not held by quiet hours.
 - Push, digests, escalation and `List-Unsubscribe` on optional notification email are not built.
-- Applying `0126` (with `0112` to `0125`) to primary needs separate owner authorization.
 
 ## References
 
