@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-jUN3kat0kozBCeN94s1A8r8fQFULK9hatGPxsciCMKc8/gFkuiNKGJhq3obv9lgHqOrknpckxiGelzqQt2bBwA==",
-  "sha256": "6f9f001913580b54f36a43116265aad0f043b66b3b3c248e980bdb439fd8cadc",
-  "sourceRevision": "fb2def6b03034fbf578b8e152b9d3dcf385aea26",
+  "integrity": "sha512-biDIPBCg1tlcoqYaqNlRuzXoA/2TGWEePdxpqhnA8GSxUzeZ17TAREGpg4skzbn6boyrdq8WC4QiuLc0pauyvw==",
+  "sha256": "fbc28704d450f6b61f4b2d5f240b57f13c9f03a7b779d350d0e3860e282c3b88",
+  "sourceRevision": "9f27f6e14aaf4f5334aa656401c0e5cef054752f",
   "sourceClean": true,
   "node": "v22.23.5",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local library build of Brentwood fb2def6 (branch claude/cool-pasteur-ojz4se: the 1d90230 baseline plus MyPurchasesContent and accessibility preference attributes) on Node v22.23.5: installed package, typed production consumer and browser workflow at 320/1280. Built from the pinned baseline because Brentwood main removed calendar exports Becomuna still uses; ciRunId is null."
+  "verification": "local library build of Brentwood 9f27f6e (branch claude/cool-pasteur-ojz4se: 60f212d, which Becomuna main pins, merged with MyPurchasesContent and accessibility preference attributes) on Node v22.23.5: installed package, typed production consumer and browser workflow at 320/1280. ciRunId is null."
 }

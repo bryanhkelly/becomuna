@@ -399,6 +399,10 @@ export const shellOwnedRoutes: readonly string[] = [
   '/guardian/*',
   '/teacher/gradebook',
   '/class/:classId',
+  // Public documents, linked from account access and readable signed out.
+  '/privacy',
+  '/terms',
+  '/help',
 ];
 
 export function navigationContext(session: SessionData): NavigationContext {

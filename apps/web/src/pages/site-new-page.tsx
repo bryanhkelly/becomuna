@@ -5,6 +5,7 @@ import {
   type SiteFoundingDraft,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { publicDocumentLinks } from '../content/public-documents.js';
 import { useNavigate } from 'react-router-dom';
 import { ApiRequestError, unwrap } from '../lib/api.js';
 import { useAuthentication, useSession } from '../lib/session.js';
@@ -147,6 +148,7 @@ function SiteSignupForm() {
 
   return (
     <AccountAccessPage
+      footerLinks={publicDocumentLinks}
       frameId="main-content"
       eyebrow="Becomuna"
       title="Create your site"

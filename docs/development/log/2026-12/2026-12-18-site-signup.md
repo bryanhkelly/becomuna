@@ -2,7 +2,7 @@
 
 Date: 2026-12-18. Product-owner directed: a new user can sign up and create a site, and any signed-in user can create one, following the CAN OS `/site/new` approach (CAN OS `6d76c493`, November 20, refined through `3a2550e0`, November 28: `src/routes/site.new.tsx`, `src/modules/identity/school-setup-signup.server.ts`). Capability `CAP-002`.
 
-Status: **implemented and verified on disposable databases, merged to main from PR 256 with migration `0144-site-signup` allocated there (product owner directed); not applied to primary.**
+Status: **implemented and verified on disposable databases, merged to main from PR 256 with migration `0144-site-signup` allocated there (product owner directed); applied to primary on December 18 ([log](2026-12-18-primary-0144.md)).**
 
 ## Meaningful changes
 
@@ -50,14 +50,14 @@ All on local disposable PostgreSQL 18 (`postgres:18`) with `BECOMUNA_DISPOSABLE=
 
 ## Remaining work
 
-- `0144` is allocated on main; primary application needs separate owner authorization.
+- `0144` is allocated on main and was applied to primary on December 18 ([log](2026-12-18-primary-0144.md)).
 - With the Brentwood pin, `brentwood:check`, `brentwood:test`, `brentwood:pages` and `brentwood:audit` pass, along with `typecheck`, `lint`, `format`, `npm test`, `architecture:check`, `foundation:accept`, `docs:check` and `contracts:check`. The production web build passes `release:artifact:check`.
   - The full browser regression passes locally: 10 personas, 186 persona-route checks.
   - Its sign-in steps now use the new labels.
   - A new anonymous check opens **Create a site** from the sign-in page, chooses Online and checks the layout at 390 px.
 - On PR 256's first revision, `browser-regression` passed and `verify` failed at `foundation:accept` because the two public operations were undeclared. The fix is above, and `foundation:accept`, `architecture:check`, `smoke` and `release:artifact:check` now pass locally. The second revision's `browser-regression` failed at the invited-registrar directory check, which also fails intermittently on main (`ce942dcb`). The check could match the person in the unfiltered rows before the filtered read started, so it now waits for the filtered `person-directory` response. The full browser regression passes locally (10 personas, 185 persona-route checks). The Netlify and Cloudflare preview checks fail on every recent PR, not only this one. The walk-through above used the dev server, not the production build. The browser regression opens the sign-up page but does not complete a sign-up.
-- The sign-in page has no privacy, terms or help links yet. `AccountAccessPage` takes `footerLinks` once those pages exist.
-- Production use needs account email delivery configured. Abuse limits are per email, per address and 10 organizations per person a day; there is no CAPTCHA or review queue.
+- Privacy, terms and help pages were added afterwards ([log](2026-12-18-public-documents.md)).
+- Sign-up codes use the same account email delivery as sign-in codes, which the product owner confirmed works in production. Abuse limits are per email, per address and 10 organizations per person a day; there is no CAPTCHA or review queue.
 - Becomuna's Launch Studio entry page is the handoff. The CAN OS five-step journey (delivery, network, programs, readiness) is not part of this change, and the site's in-person or online choice cannot yet be changed after creation.
 - The new person is not added to the organization's People directory beyond their administrator role, which matches `establish_organization`.
 
