@@ -218,6 +218,17 @@ function registeredNavigation(
               },
             ]
           : []),
+        ...(session.workspace.operationId
+          ? [
+              {
+                id: 'school-calendar',
+                label: 'School calendar',
+                icon: <ProductIcon name="calendar" />,
+                href: '/school-calendar',
+                current: pathname === '/school-calendar',
+              },
+            ]
+          : []),
         ...(canLearn
           ? [
               {

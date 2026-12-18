@@ -2597,6 +2597,114 @@ export function createOrganizationEventService(database: Database) {
       );
     },
 
+    createSeries(
+      credential: string,
+      seriesId: string,
+      body: OrganizationEventCommand & {
+        frequency: 'daily' | 'weekly' | 'monthly';
+        interval: number;
+        count: number;
+      },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireOperationWorkspace(principal, body.operationId);
+          const rows = await repository.createOrganizationEventSeries(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            eventId: seriesId,
+            seriesId,
+            purpose: body.purpose,
+            visibility: body.visibility,
+            title: body.title,
+            description: body.description ?? null,
+            startsAt: body.startsAt,
+            endsAt: body.endsAt,
+            timezone: body.timezone,
+            siteId: body.siteId ?? null,
+            spaceId: body.spaceId ?? null,
+            frequency: body.frequency,
+            interval: body.interval,
+            count: body.count,
+          });
+          return {
+            seriesId,
+            occurrences: rows.rows.map((row) => ({
+              sequence: row.sequence,
+              eventId: row.event_id,
+              startsAt: row.starts_at.toISOString(),
+              endsAt: row.ends_at.toISOString(),
+            })),
+          };
+        },
+      );
+    },
+
+    series(credential: string, eventId: string) {
+      return withWorkspacePrincipal(database, credential, true, async (sql) => {
+        const row = one(
+          (await repository.organizationEventSeries(sql, eventId)).rows,
+        );
+        return {
+          seriesId: row.series_id,
+          frequency: row.frequency,
+          interval: row.interval_count,
+          count: row.occurrence_count,
+          sequence: row.sequence,
+          scheduledFollowing: row.scheduled_following,
+        };
+      });
+    },
+
+    cancelSeriesFrom(credential: string, eventId: string) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const rows = await repository.cancelOrganizationEventSeriesFrom(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+          });
+          return { cancelled: one(rows.rows).cancelled };
+        },
+      );
+    },
+
+    changeSeriesFrom(
+      credential: string,
+      eventId: string,
+      body: {
+        title: string;
+        description?: string | null;
+        startsAt: string;
+        endsAt: string;
+      },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const rows = await repository.changeOrganizationEventSeriesFrom(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            title: body.title,
+            description: body.description ?? null,
+            startsAt: body.startsAt,
+            endsAt: body.endsAt,
+          });
+          return { changed: one(rows.rows).changed };
+        },
+      );
+    },
+
     transition(
       credential: string,
       eventId: string,

@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: a7d629dab8c30d3dcbc4717cd43bf41071e32a20c2eeda5689048c1257146c9f
+-- SHA256: 04a461a020e486c9610b597d330f960a6263b7ad7bed0161cc50bd84e5995968
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -66199,7 +66199,1844 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.list_site_devices(uuid,text,uuid,uuid,uu
   becomuna_auth.set_site_device_policy(uuid,text,uuid,uuid,uuid,uuid,integer,boolean,boolean,integer,jsonb),
   becomuna_auth.instruction_pair_registered_device(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text) TO becomuna_app;
 
--- forward/0134-person-record-depth.sql
+-- forward/0134-curriculum-supplier-payouts.sql
+-- Curriculum supplier payouts (WS-CURRICULUM-MARKETPLACE). Becomuna is the
+-- merchant of record and pays curriculum suppliers directly.
+--
+-- 1. Checkout. The buyer organization's finance staff pay the seller's issued
+--    curriculum invoice through the platform's hosted checkout. Starting the
+--    checkout records who started it; that person is the allocating actor when
+--    the verified provider payment is applied. The seller still fulfills.
+-- 2. Payout. After the hold, the payment worker transfers each fulfilled,
+--    settled, undisputed curriculum sale in one step: the seller receives the
+--    sale less the platform fee and the supplier's accepted share, and the
+--    supplier receives its share in its own connected account. The supplier
+--    payable is marked paid with the transfer. A payable that finance changed
+--    to another amount holds the sale for review.
+-- 3. Recovery. A later settled refund or lost dispute takes back each party's
+--    proportional share (amount times share over gross, rounded down, never
+--    more than remains of that transfer). The original paid payable is kept.
+-- Existing personal-purchase payouts and their functions are unchanged.
+
+CREATE TABLE public.curriculum_checkouts (
+  order_id uuid PRIMARY KEY REFERENCES public.purchase_orders(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  invoice_id uuid NOT NULL REFERENCES public.invoices(id),
+  started_by uuid NOT NULL REFERENCES public.persons(id),
+  started_at timestamptz NOT NULL DEFAULT now()
+);
+REVOKE ALL ON public.curriculum_checkouts FROM PUBLIC, becomuna_app;
+
+ALTER TABLE public.seller_transfers
+  ADD COLUMN supplier_share numeric(18,6) NOT NULL DEFAULT 0,
+  DROP CONSTRAINT seller_transfers_amounts_check,
+  ADD CONSTRAINT seller_transfers_amounts_check
+    CHECK (gross > 0 AND fee >= 0 AND net > 0 AND supplier_share >= 0
+      AND gross = fee + net + supplier_share);
+
+CREATE TABLE public.supplier_transfers (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  seller_transfer_id uuid NOT NULL UNIQUE REFERENCES public.seller_transfers(id),
+  payment_id uuid NOT NULL UNIQUE REFERENCES public.payments(id),
+  payout_account_id uuid NOT NULL REFERENCES public.seller_payout_accounts(id),
+  payable_id uuid NOT NULL UNIQUE REFERENCES public.partner_payables(id),
+  external_id text NOT NULL,
+  amount numeric(18,6) NOT NULL,
+  reversed numeric(18,6) NOT NULL DEFAULT 0,
+  currency text NOT NULL REFERENCES public.currencies(code),
+  CONSTRAINT supplier_transfers_amount_check CHECK (amount > 0),
+  CONSTRAINT supplier_transfers_reversed_check CHECK (reversed >= 0 AND reversed <= amount)
+);
+CREATE INDEX supplier_transfers_payout_account ON public.supplier_transfers(payout_account_id);
+REVOKE ALL ON public.supplier_transfers FROM PUBLIC, becomuna_app;
+
+CREATE TABLE public.supplier_transfer_reversals (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  transfer_id uuid NOT NULL REFERENCES public.supplier_transfers(id),
+  refund_id uuid UNIQUE REFERENCES public.refunds(id),
+  dispute_id uuid UNIQUE REFERENCES public.payment_disputes(id),
+  external_id text,
+  amount numeric(18,6) NOT NULL,
+  CONSTRAINT supplier_transfer_reversals_amount_check
+    CHECK (amount >= 0 AND (amount = 0) = (external_id IS NULL)),
+  CONSTRAINT supplier_transfer_reversals_source_check
+    CHECK (num_nonnulls(refund_id, dispute_id) = 1)
+);
+CREATE INDEX supplier_transfer_reversals_transfer ON public.supplier_transfer_reversals(transfer_id);
+REVOKE ALL ON public.supplier_transfer_reversals FROM PUBLIC, becomuna_app;
+
+-- Buyer finance: open (or reopen) checkout for an issued, unpaid curriculum
+-- invoice. Returns what the hosted checkout must charge.
+CREATE FUNCTION becomuna_auth.start_curriculum_checkout(
+  p_session uuid, p_digest text, p_organization uuid, p_order uuid)
+RETURNS TABLE(order_id uuid, invoice_id uuid, total numeric, currency text, minor_units smallint)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE actor uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+  inv invoices%ROWTYPE; il invoice_lines%ROWTYPE; minor smallint;
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session, p_digest);
+  PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_organization, 'write_finance') THEN
+    RAISE EXCEPTION 'checkout not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO po FROM purchase_orders x WHERE x.id=p_order FOR UPDATE;
+  IF NOT FOUND OR po.buyer_organization_id IS DISTINCT FROM p_organization
+     OR po.buyer_person_id IS NOT NULL THEN
+    RAISE EXCEPTION 'checkout not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF (SELECT count(*) FROM purchase_order_lines x WHERE x.order_id=po.id)<>1 THEN
+    RAISE EXCEPTION 'single-line purchase required' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO pl FROM purchase_order_lines x WHERE x.order_id=po.id;
+  IF po.state<>'accepted' OR pl.state<>'open' OR pl.curriculum_course_version_id IS NULL
+     OR pl.unit_amount<=0 THEN
+    RAISE EXCEPTION 'purchase is not awaiting payment' USING ERRCODE='check_violation';
+  END IF;
+  SELECT i.* INTO inv FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id
+   JOIN financial_obligations o ON o.id=l.obligation_id
+   WHERE o.issuer_id=po.seller_organization_id AND o.reference='purchase-line:'||pl.id::text
+     AND o.payer_organization_id=po.buyer_organization_id AND i.state='issued'
+     AND i.payer_id=po.buyer_organization_id
+   FOR UPDATE OF i;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'issued invoice required' USING ERRCODE='check_violation';
+  END IF;
+  SELECT l.* INTO il FROM invoice_lines l WHERE l.invoice_id=inv.id;
+  IF (SELECT count(*) FROM invoice_lines x WHERE x.invoice_id=inv.id)<>1
+     OR il.amount<>pl.unit_amount OR il.currency<>po.currency
+     OR EXISTS(SELECT 1 FROM payments p WHERE p.invoice_id=inv.id)
+     OR EXISTS(SELECT 1 FROM payment_line_allocations a WHERE a.invoice_id=inv.id) THEN
+    RAISE EXCEPTION 'invoice already has payments' USING ERRCODE='check_violation';
+  END IF;
+  SELECT c.minor_units INTO minor FROM currencies c WHERE c.code=po.currency;
+  INSERT INTO curriculum_checkouts(order_id, invoice_id, started_by)
+  VALUES(po.id, inv.id, actor)
+  ON CONFLICT ON CONSTRAINT curriculum_checkouts_pkey
+  DO UPDATE SET invoice_id=EXCLUDED.invoice_id, started_by=EXCLUDED.started_by, started_at=now();
+  RETURN QUERY SELECT po.id, inv.id, il.amount, po.currency, minor;
+END $$;
+
+-- The worker's terms now cover a curriculum order whose checkout was started.
+-- buyer_kind tells the worker that the seller, not the worker, fulfills it.
+DROP FUNCTION becomuna_auth.provider_purchase_terms(uuid);
+CREATE FUNCTION becomuna_auth.provider_purchase_terms(p_order uuid)
+RETURNS TABLE(order_id uuid,invoice_id uuid,amount numeric,currency text,minor_units smallint,
+ order_state text,fulfilled boolean,buyer_kind text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT po.id,i.id,l.amount,po.currency,c.minor_units,po.state,
+   EXISTS(SELECT 1 FROM purchase_fulfillments f WHERE f.line_id=pl.id),
+   CASE WHEN po.buyer_person_id IS NOT NULL THEN 'person' ELSE 'organization' END
+ FROM purchase_orders po
+ JOIN purchase_order_lines pl ON pl.order_id=po.id
+ JOIN financial_obligations o ON o.issuer_id=po.seller_organization_id
+   AND o.reference='purchase-line:'||pl.id::text
+   AND (o.payer_person_id=po.buyer_person_id
+     OR (po.buyer_person_id IS NULL AND o.payer_person_id IS NULL
+       AND o.payer_organization_id=po.buyer_organization_id))
+ JOIN invoice_lines l ON l.obligation_id=o.id
+ JOIN invoices i ON i.id=l.invoice_id AND i.state='issued'
+ JOIN currencies c ON c.code=po.currency
+ WHERE po.id=p_order
+   AND (po.buyer_person_id IS NOT NULL OR EXISTS(SELECT 1 FROM curriculum_checkouts k
+     WHERE k.order_id=po.id AND k.invoice_id=i.id))
+   AND (SELECT count(*) FROM purchase_order_lines x WHERE x.order_id=po.id)=1
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.provider_purchase_terms(uuid) FROM PUBLIC,becomuna_app;
+DO $acl$ BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.provider_purchase_terms(uuid) FROM becomuna_api_runtime;
+  END IF;
+END $acl$;
+GRANT EXECUTE ON FUNCTION becomuna_auth.provider_purchase_terms(uuid) TO becomuna_payment_worker;
+
+-- As 0098, with a curriculum order paid by its buyer organization: the
+-- invoice is the organization's, and the person who started the checkout is
+-- the allocating actor.
+CREATE OR REPLACE FUNCTION becomuna_auth.record_provider_payment(
+ p_provider text,p_account text,p_event_id text,p_payload_digest text,
+ p_order uuid,p_payment_reference text,p_amount numeric,p_currency text,
+ p_event uuid,p_payment uuid,p_allocation uuid
+) RETURNS TABLE(payment_id uuid,allocation_id uuid,outstanding numeric,replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+ po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+ inv invoices%ROWTYPE; il invoice_lines%ROWTYPE; pay payments%ROWTYPE;
+ ev payment_provider_events%ROWTYPE; alloc payment_line_allocations%ROWTYPE;
+ due numeric; applied numeric; allocator uuid;
+BEGIN
+ IF coalesce(p_provider,'')!~'^[a-z][a-z0-9_]{1,31}$' OR coalesce(p_account,'')='' OR length(p_account)>255
+    OR coalesce(p_event_id,'')='' OR length(p_event_id)>255
+    OR coalesce(p_payload_digest,'')!~'^[a-f0-9]{64}$'
+    OR coalesce(p_payment_reference,'')='' OR length(p_payment_reference)>255
+    OR p_amount IS NULL OR p_amount<=0 OR p_currency IS NULL THEN
+  RAISE EXCEPTION 'invalid provider payment' USING ERRCODE='check_violation';
+ END IF;
+ -- Serialize all deliveries for one provider payment, then for one event.
+ PERFORM pg_advisory_xact_lock(hashtextextended('provider-payment:'||p_provider||':'||p_account||':'||p_payment_reference,0));
+ SELECT * INTO ev FROM payment_provider_events
+  WHERE provider=p_provider AND provider_account=p_account AND external_event_id=p_event_id;
+ IF FOUND THEN
+  IF ev.payload_digest IS DISTINCT FROM p_payload_digest THEN
+   RAISE EXCEPTION 'provider event conflict' USING ERRCODE='unique_violation';
+  END IF;
+  SELECT * INTO alloc FROM payment_line_allocations x WHERE x.payment_id=ev.payment_id AND x.refund_id IS NULL
+   ORDER BY x.allocated_at LIMIT 1;
+  RETURN QUERY SELECT ev.payment_id,alloc.id,
+    (SELECT b.outstanding FROM invoice_line_balance(alloc.invoice_line_id) b),true;
+  RETURN;
+ END IF;
+ SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+ IF NOT FOUND OR (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order)<>1 THEN
+  RAISE EXCEPTION 'provider payment order not found' USING ERRCODE='no_data_found';
+ END IF;
+ IF po.buyer_person_id IS NOT NULL THEN
+  allocator := po.buyer_person_id;
+ ELSE
+  SELECT k.started_by INTO allocator FROM curriculum_checkouts k WHERE k.order_id=po.id;
+  IF allocator IS NULL THEN
+   RAISE EXCEPTION 'provider payment order not found' USING ERRCODE='no_data_found';
+  END IF;
+ END IF;
+ SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
+ SELECT i.* INTO inv FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id
+  JOIN financial_obligations o ON o.id=l.obligation_id
+  WHERE o.issuer_id=po.seller_organization_id AND o.reference='purchase-line:'||pl.id::text
+    AND (o.payer_person_id=po.buyer_person_id
+      OR (po.buyer_person_id IS NULL AND o.payer_person_id IS NULL
+        AND o.payer_organization_id=po.buyer_organization_id))
+    AND i.state='issued' FOR UPDATE OF i;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'provider payment invoice not found' USING ERRCODE='no_data_found';
+ END IF;
+ SELECT l.* INTO il FROM invoice_lines l JOIN financial_obligations o ON o.id=l.obligation_id
+  WHERE l.invoice_id=inv.id AND o.reference='purchase-line:'||pl.id::text FOR UPDATE OF l;
+ IF upper(p_currency) IS DISTINCT FROM po.currency OR p_amount IS DISTINCT FROM il.amount
+    OR (SELECT count(*) FROM invoice_lines WHERE invoice_id=inv.id)<>1 THEN
+  RAISE EXCEPTION 'provider payment terms mismatch' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO pay FROM payments p
+  WHERE p.provider=p_provider AND p.provider_account=p_account AND p.external_id=p_payment_reference FOR UPDATE;
+ IF FOUND THEN
+  IF pay.invoice_id IS DISTINCT FROM inv.id OR pay.amount IS DISTINCT FROM p_amount
+     OR pay.currency IS DISTINCT FROM po.currency OR pay.state<>'settled' THEN
+   RAISE EXCEPTION 'provider payment conflict' USING ERRCODE='unique_violation';
+  END IF;
+  INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,
+    verified_at,event_kind,payload_digest,state)
+  VALUES(p_event,p_provider,p_account,p_event_id,pay.id,now(),'payment.settled',p_payload_digest,'applied');
+  SELECT * INTO alloc FROM payment_line_allocations x WHERE x.payment_id=pay.id AND x.refund_id IS NULL
+   ORDER BY x.allocated_at LIMIT 1;
+  RETURN QUERY SELECT pay.id,alloc.id,(SELECT b.outstanding FROM invoice_line_balance(il.id) b),true;
+  RETURN;
+ END IF;
+ INSERT INTO payments(id,invoice_id,provider,external_id,amount,currency,state,settled_at,provider_account,request_key)
+ VALUES(p_payment,inv.id,p_provider,p_payment_reference,p_amount,po.currency,'settled',now(),p_account,p_payment);
+ INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,
+   verified_at,event_kind,payload_digest,state)
+ VALUES(p_event,p_provider,p_account,p_event_id,p_payment,now(),'payment.settled',p_payload_digest,'applied');
+ SELECT b.outstanding INTO due FROM invoice_line_balance(il.id) b;
+ -- Allocate only to an open, unreversed order. Otherwise keep the settled money
+ -- unallocated for finance review (overpayment, cancelled order, refund in flight).
+ IF po.state='accepted' AND pl.state='open' AND il.invoice_state='issued' AND due>0
+    AND NOT EXISTS(SELECT 1 FROM refunds f JOIN payments p ON p.id=f.payment_id
+                   WHERE p.invoice_id=inv.id AND f.state IN ('pending','settled')) THEN
+  applied:=least(due,p_amount);
+  -- The payer's own settled payment is applied to their own invoice; the
+  -- provider event above is the authority for the allocation.
+  INSERT INTO payment_line_allocations(id,payment_id,invoice_id,invoice_line_id,currency,amount,allocated_at,allocated_by,request_key)
+  VALUES(p_allocation,p_payment,inv.id,il.id,po.currency,applied,now(),allocator,p_allocation);
+  RETURN QUERY SELECT p_payment,p_allocation,(SELECT b.outstanding FROM invoice_line_balance(il.id) b),false;
+  RETURN;
+ END IF;
+ RETURN QUERY SELECT p_payment,NULL::uuid,due,false;
+END $$;
+
+-- Internal: untransferred settled, fulfilled, undisputed curriculum sales
+-- with the amounts each party is paid. Granted to no role.
+CREATE FUNCTION becomuna_auth.curriculum_payout_terms(p_provider text, p_account text)
+RETURNS TABLE(payment_id uuid, payment_reference text, settled_at timestamptz,
+ payout_account_id uuid, destination text, supplier_id uuid, agreement_id uuid,
+ supplier_payout_account_id uuid, supplier_destination text, payable_id uuid,
+ gross numeric, fee numeric, supplier_share numeric, net numeric,
+ currency text, minor_units smallint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ WITH sales AS (
+  SELECT p.id, p.external_id, p.settled_at, p.currency,
+    p.amount - coalesce((SELECT sum(r.amount) FROM refunds r
+      WHERE r.payment_id=p.id AND r.state='settled'),0)
+      - coalesce((SELECT sum(d.amount) FROM payment_disputes d
+      WHERE d.payment_id=p.id AND d.state='lost'),0) AS gross,
+    po.seller_organization_id AS seller_id,
+    (da.terms->>'supplierId')::uuid AS supplier_id,
+    (da.terms->>'revenueShareAgreementId')::uuid AS agreement_id,
+    (da.terms->>'supplierShareBps')::integer AS share_bps
+  FROM payments p
+  JOIN invoice_lines l ON l.invoice_id=p.invoice_id
+  JOIN financial_obligations o ON o.id=l.obligation_id
+  JOIN purchase_order_lines pl ON o.reference='purchase-line:'||pl.id::text
+  JOIN purchase_orders po ON po.id=pl.order_id
+    AND o.issuer_id=po.seller_organization_id AND po.buyer_person_id IS NULL
+    AND o.payer_organization_id=po.buyer_organization_id
+  JOIN distribution_agreements da ON da.id=pl.curriculum_distribution_agreement_id
+    AND da.distributor_id=po.seller_organization_id
+  WHERE p.provider=p_provider AND p.provider_account=p_account AND p.state='settled'
+    AND pl.state='fulfilled' AND pl.curriculum_course_version_id IS NOT NULL
+    AND (SELECT count(*) FROM invoice_lines x WHERE x.invoice_id=p.invoice_id)=1
+    AND EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.payment_id=p.id
+      AND e.state='applied' AND e.event_kind='payment.settled')
+    AND NOT EXISTS(SELECT 1 FROM seller_transfers t WHERE t.payment_id=p.id)
+    AND NOT EXISTS(SELECT 1 FROM refunds r WHERE r.payment_id=p.id AND r.state='pending')
+    AND NOT EXISTS(SELECT 1 FROM payment_disputes d WHERE d.payment_id=p.id AND d.closed_at IS NULL)
+ ), priced AS (
+  SELECT s.*, a.id AS payout_account_id, a.external_id AS destination, c.minor_units,
+    trunc(s.gross*a.fee_basis_points/10000, c.minor_units) AS fee,
+    round(s.gross*s.share_bps/10000::numeric, c.minor_units) AS supplier_share
+  FROM sales s
+  JOIN seller_payout_accounts a ON a.organization_id=s.seller_id
+    AND a.provider=p_provider AND a.provider_account=p_account AND a.state='active'
+  JOIN currencies c ON c.code=s.currency
+  WHERE s.share_bps BETWEEN 1 AND 10000 AND s.supplier_id IS NOT NULL
+    AND s.supplier_id<>s.seller_id
+    AND EXISTS(SELECT 1 FROM revenue_share_agreements r
+      JOIN relationships rel ON rel.id=r.relationship_id
+      JOIN entity_refs src ON src.id=rel.source_id AND src.organization_id=s.supplier_id
+      JOIN entity_refs dst ON dst.id=rel.target_id AND dst.organization_id=s.seller_id
+      WHERE r.id=s.agreement_id AND r.curriculum_decision='accepted'
+        AND (r.terms->>'supplierShareBps')::integer=s.share_bps)
+ )
+ SELECT x.id, x.external_id, x.settled_at, x.payout_account_id, x.destination,
+   x.supplier_id, x.agreement_id, sa.id, sa.external_id, pp.id,
+   x.gross, x.fee, x.supplier_share, x.gross - x.fee - x.supplier_share,
+   x.currency, x.minor_units
+ FROM priced x
+ JOIN seller_payout_accounts sa ON sa.organization_id=x.supplier_id
+   AND sa.provider=p_provider AND sa.provider_account=p_account AND sa.state='active'
+ LEFT JOIN partner_payables pp ON pp.payment_id=x.id AND pp.agreement_id=x.agreement_id
+   AND pp.payee_id=x.supplier_id
+ WHERE x.supplier_share > 0 AND x.gross - x.fee - x.supplier_share > 0
+   AND (SELECT count(*) FROM partner_payables q WHERE q.payment_id=x.id
+     AND q.agreement_id=x.agreement_id AND q.payee_id=x.supplier_id) <= 1
+   AND (pp.id IS NULL OR (pp.state IN ('pending','approved')
+     AND pp.amount=x.supplier_share AND pp.currency=x.currency))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_payout_terms(text,text) FROM PUBLIC;
+
+-- Worker: curriculum payouts due after the hold, oldest sale first.
+CREATE FUNCTION becomuna_auth.pending_curriculum_payouts(
+  p_provider text, p_account text, p_hold_hours integer, p_limit integer)
+RETURNS TABLE(payment_id uuid, payment_reference text, payout_account_id uuid,
+ destination text, supplier_payout_account_id uuid, supplier_destination text,
+ gross numeric, fee numeric, supplier_share numeric, net numeric,
+ currency text, minor_units smallint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT t.payment_id, t.payment_reference, t.payout_account_id, t.destination,
+   t.supplier_payout_account_id, t.supplier_destination,
+   t.gross, t.fee, t.supplier_share, t.net, t.currency, t.minor_units
+ FROM becomuna_auth.curriculum_payout_terms(p_provider, p_account) t
+ WHERE t.settled_at <= now() - make_interval(hours => greatest(coalesce(p_hold_hours,0),0))
+ ORDER BY t.settled_at, t.payment_id
+ LIMIT least(greatest(coalesce(p_limit,50),1),500)
+$$;
+
+-- Worker: record both provider transfers of one curriculum sale. The amounts
+-- must equal the terms read under the payment lock; a refund or dispute that
+-- arrived since the list was read refuses the record, and the provider
+-- transfers are then reversed by hand.
+CREATE FUNCTION becomuna_auth.record_curriculum_payout(
+  p_provider text, p_account text, p_payment uuid,
+  p_payout_account uuid, p_reference text,
+  p_supplier_payout_account uuid, p_supplier_reference text,
+  p_gross numeric, p_fee numeric, p_supplier_share numeric, p_net numeric,
+  p_transfer uuid, p_supplier_transfer uuid, p_payable uuid)
+RETURNS TABLE(transfer_id uuid, supplier_transfer_id uuid, replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE t seller_transfers%ROWTYPE; st supplier_transfers%ROWTYPE; terms record;
+  payable partner_payables%ROWTYPE;
+BEGIN
+  IF p_payment IS NULL OR p_payout_account IS NULL OR p_supplier_payout_account IS NULL
+     OR p_transfer IS NULL OR p_supplier_transfer IS NULL OR p_payable IS NULL
+     OR coalesce(p_reference,'')!~'^[A-Za-z0-9_]{1,255}$'
+     OR coalesce(p_supplier_reference,'')!~'^[A-Za-z0-9_]{1,255}$'
+     OR p_reference=p_supplier_reference THEN
+    RAISE EXCEPTION 'invalid curriculum payout' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM 1 FROM payments p WHERE p.id=p_payment
+    AND p.provider=p_provider AND p.provider_account=p_account FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'curriculum payout payment not found' USING ERRCODE='no_data_found';
+  END IF;
+  SELECT * INTO t FROM seller_transfers x WHERE x.payment_id=p_payment;
+  IF FOUND THEN
+    SELECT * INTO st FROM supplier_transfers x WHERE x.seller_transfer_id=t.id;
+    IF t.external_id IS DISTINCT FROM p_reference OR t.payout_account_id IS DISTINCT FROM p_payout_account
+       OR st.external_id IS DISTINCT FROM p_supplier_reference
+       OR st.payout_account_id IS DISTINCT FROM p_supplier_payout_account THEN
+      RAISE EXCEPTION 'curriculum payout conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT t.id, st.id, true;
+    RETURN;
+  END IF;
+  SELECT * INTO terms FROM becomuna_auth.curriculum_payout_terms(p_provider, p_account) x
+   WHERE x.payment_id=p_payment;
+  IF NOT FOUND OR terms.payout_account_id IS DISTINCT FROM p_payout_account
+     OR terms.supplier_payout_account_id IS DISTINCT FROM p_supplier_payout_account
+     OR terms.gross<>p_gross OR terms.fee<>p_fee OR terms.supplier_share<>p_supplier_share
+     OR terms.net<>p_net THEN
+    RAISE EXCEPTION 'curriculum payout terms mismatch' USING ERRCODE='check_violation';
+  END IF;
+  IF terms.payable_id IS NOT NULL THEN
+    UPDATE partner_payables x SET state='paid' WHERE x.id=terms.payable_id
+      AND x.state IN ('pending','approved') AND x.amount=p_supplier_share
+    RETURNING * INTO payable;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'curriculum payout terms mismatch' USING ERRCODE='check_violation';
+    END IF;
+  ELSE
+    INSERT INTO partner_payables(id,agreement_id,payment_id,payee_id,amount,currency,state)
+    VALUES(p_payable,terms.agreement_id,p_payment,terms.supplier_id,p_supplier_share,terms.currency,'paid')
+    RETURNING * INTO payable;
+  END IF;
+  INSERT INTO seller_transfers(id,payment_id,payout_account_id,external_id,gross,fee,net,
+    supplier_share,currency)
+  VALUES(p_transfer,p_payment,p_payout_account,p_reference,p_gross,p_fee,p_net,
+    p_supplier_share,terms.currency)
+  RETURNING * INTO t;
+  INSERT INTO supplier_transfers(id,seller_transfer_id,payment_id,payout_account_id,payable_id,
+    external_id,amount,currency)
+  VALUES(p_supplier_transfer,t.id,p_payment,p_supplier_payout_account,payable.id,
+    p_supplier_reference,p_supplier_share,terms.currency)
+  RETURNING * INTO st;
+  -- Refunds and lost disputes before the transfer are already netted out.
+  INSERT INTO seller_transfer_reversals(id,transfer_id,refund_id,external_id,amount)
+  SELECT gen_random_uuid(), t.id, r.id, NULL, 0 FROM refunds r WHERE r.payment_id=p_payment;
+  INSERT INTO seller_transfer_reversals(id,transfer_id,dispute_id,external_id,amount)
+  SELECT gen_random_uuid(), t.id, d.id, NULL, 0 FROM payment_disputes d
+   WHERE d.payment_id=p_payment AND d.state='lost';
+  INSERT INTO supplier_transfer_reversals(id,transfer_id,refund_id,external_id,amount)
+  SELECT gen_random_uuid(), st.id, r.id, NULL, 0 FROM refunds r WHERE r.payment_id=p_payment;
+  INSERT INTO supplier_transfer_reversals(id,transfer_id,dispute_id,external_id,amount)
+  SELECT gen_random_uuid(), st.id, d.id, NULL, 0 FROM payment_disputes d
+   WHERE d.payment_id=p_payment AND d.state='lost';
+  RETURN QUERY SELECT t.id, st.id, false;
+END $$;
+
+-- Worker: the supplier's share of settled refunds and lost disputes of
+-- transferred sales, not yet taken back. The seller's share is taken back by
+-- the existing seller reversal functions.
+CREATE FUNCTION becomuna_auth.pending_supplier_reversals(
+  p_provider text, p_account text, p_limit integer)
+RETURNS TABLE(source text, source_id uuid, transfer_id uuid, transfer_reference text,
+ amount numeric, currency text, minor_units smallint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT x.source, x.source_id, st.id, st.external_id,
+   least(trunc(x.amount*st.amount/t.gross, c.minor_units), st.amount - st.reversed),
+   st.currency, c.minor_units
+ FROM (
+   SELECT 'refund'::text AS source, r.id AS source_id, r.payment_id, r.amount,
+     r.occurred_at AS at
+   FROM refunds r WHERE r.state='settled'
+     AND NOT EXISTS(SELECT 1 FROM supplier_transfer_reversals v WHERE v.refund_id=r.id)
+   UNION ALL
+   SELECT 'dispute', d.id, d.payment_id, d.amount, d.closed_at
+   FROM payment_disputes d WHERE d.state='lost'
+     AND NOT EXISTS(SELECT 1 FROM supplier_transfer_reversals v WHERE v.dispute_id=d.id)
+ ) x
+ JOIN supplier_transfers st ON st.payment_id=x.payment_id
+ JOIN seller_transfers t ON t.id=st.seller_transfer_id
+ JOIN seller_payout_accounts a ON a.id=st.payout_account_id
+   AND a.provider=p_provider AND a.provider_account=p_account
+ JOIN currencies c ON c.code=st.currency
+ ORDER BY x.at, x.source_id
+ LIMIT least(greatest(coalesce(p_limit,50),1),500)
+$$;
+
+CREATE FUNCTION becomuna_auth.record_supplier_reversal(
+  p_provider text, p_account text, p_source text, p_source_id uuid, p_reference text,
+  p_amount numeric, p_reversal uuid)
+RETURNS TABLE(reversal_id uuid, replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE st supplier_transfers%ROWTYPE; t seller_transfers%ROWTYPE;
+  v supplier_transfer_reversals%ROWTYPE; payment uuid; taken numeric;
+  minor smallint; expected numeric;
+BEGIN
+  IF p_source NOT IN ('refund','dispute') OR p_source_id IS NULL OR p_reversal IS NULL
+     OR p_amount IS NULL OR p_amount<0 OR (p_amount=0) <> (p_reference IS NULL)
+     OR (p_reference IS NOT NULL AND p_reference!~'^[A-Za-z0-9_]{1,255}$') THEN
+    RAISE EXCEPTION 'invalid supplier reversal' USING ERRCODE='check_violation';
+  END IF;
+  IF p_source='refund' THEN
+    SELECT r.payment_id, r.amount INTO payment, taken FROM refunds r
+     WHERE r.id=p_source_id AND r.state='settled';
+  ELSE
+    SELECT d.payment_id, d.amount INTO payment, taken FROM payment_disputes d
+     WHERE d.id=p_source_id AND d.state='lost';
+  END IF;
+  IF payment IS NULL THEN
+    RAISE EXCEPTION 'supplier reversal source not found' USING ERRCODE='no_data_found';
+  END IF;
+  SELECT x.* INTO st FROM supplier_transfers x
+   JOIN seller_payout_accounts a ON a.id=x.payout_account_id
+     AND a.provider=p_provider AND a.provider_account=p_account
+   WHERE x.payment_id=payment FOR UPDATE OF x;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'supplier reversal transfer not found' USING ERRCODE='no_data_found';
+  END IF;
+  SELECT * INTO v FROM supplier_transfer_reversals x
+   WHERE (p_source='refund' AND x.refund_id=p_source_id)
+      OR (p_source='dispute' AND x.dispute_id=p_source_id);
+  IF FOUND THEN
+    IF v.external_id IS DISTINCT FROM p_reference OR v.amount<>p_amount THEN
+      RAISE EXCEPTION 'supplier reversal conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT v.id, true;
+    RETURN;
+  END IF;
+  SELECT * INTO t FROM seller_transfers x WHERE x.id=st.seller_transfer_id;
+  SELECT c.minor_units INTO minor FROM currencies c WHERE c.code=st.currency;
+  expected := least(trunc(taken*st.amount/t.gross, minor), st.amount - st.reversed);
+  IF expected<>p_amount THEN
+    RAISE EXCEPTION 'supplier reversal terms mismatch' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO supplier_transfer_reversals(id,transfer_id,refund_id,dispute_id,external_id,amount)
+  VALUES(p_reversal,st.id,
+    CASE WHEN p_source='refund' THEN p_source_id END,
+    CASE WHEN p_source='dispute' THEN p_source_id END,
+    p_reference,p_amount) RETURNING * INTO v;
+  UPDATE supplier_transfers x SET reversed=x.reversed+p_amount WHERE x.id=st.id;
+  RETURN QUERY SELECT v.id, false;
+END $$;
+
+-- Finance reads. The seller statement adds the supplier's share of each sale;
+-- the supplier statement lists what Becomuna paid the organization.
+DROP FUNCTION becomuna_auth.organization_seller_transfers(uuid,integer);
+CREATE FUNCTION becomuna_auth.organization_seller_transfers(p_organization uuid, p_limit integer)
+RETURNS TABLE(transfer_id uuid, order_id uuid, payment_reference text, transfer_reference text,
+ gross numeric, fee numeric, net numeric, reversed numeric, currency text, created_at timestamptz,
+ supplier_share numeric)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT t.id, po.id, p.external_id, t.external_id, t.gross, t.fee, t.net, t.reversed,
+   t.currency, t.created_at, t.supplier_share
+ FROM seller_transfers t
+ JOIN seller_payout_accounts a ON a.id=t.payout_account_id
+ JOIN payments p ON p.id=t.payment_id
+ JOIN LATERAL (
+   SELECT po.id FROM invoice_lines l
+   JOIN financial_obligations o ON o.id=l.obligation_id
+   JOIN purchase_order_lines pl ON o.reference='purchase-line:'||pl.id::text
+   JOIN purchase_orders po ON po.id=pl.order_id AND o.issuer_id=po.seller_organization_id
+   WHERE l.invoice_id=p.invoice_id ORDER BY po.id LIMIT 1
+ ) po ON true
+ WHERE a.organization_id=p_organization
+   AND (becomuna_auth.actor_has_seller_finance(p_organization,'read_finance')
+     OR becomuna_auth.actor_has_seller_finance(p_organization,'write_finance'))
+ ORDER BY t.created_at DESC, t.id
+ LIMIT least(greatest(coalesce(p_limit,50),1),200)
+$$;
+
+CREATE FUNCTION becomuna_auth.organization_supplier_transfers(p_organization uuid, p_limit integer)
+RETURNS TABLE(transfer_id uuid, order_id uuid, payable_id uuid, distributor_id uuid,
+ course_version_id uuid, title text, transfer_reference text, amount numeric,
+ reversed numeric, currency text, created_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT st.id, po.id, st.payable_id, po.seller_organization_id, cv.id, cv.title,
+   st.external_id, st.amount, st.reversed, st.currency, st.created_at
+ FROM supplier_transfers st
+ JOIN seller_payout_accounts a ON a.id=st.payout_account_id
+ JOIN payments p ON p.id=st.payment_id
+ JOIN invoice_lines l ON l.invoice_id=p.invoice_id
+ JOIN financial_obligations o ON o.id=l.obligation_id
+ JOIN purchase_order_lines pl ON o.reference='purchase-line:'||pl.id::text
+ JOIN purchase_orders po ON po.id=pl.order_id AND o.issuer_id=po.seller_organization_id
+ JOIN course_versions cv ON cv.id=pl.curriculum_course_version_id
+ WHERE a.organization_id=p_organization
+   AND (becomuna_auth.actor_has_seller_finance(p_organization,'read_finance')
+     OR becomuna_auth.actor_has_seller_finance(p_organization,'write_finance'))
+ ORDER BY st.created_at DESC, st.id
+ LIMIT least(greatest(coalesce(p_limit,50),1),200)
+$$;
+
+REVOKE ALL ON FUNCTION
+  becomuna_auth.start_curriculum_checkout(uuid,text,uuid,uuid),
+  becomuna_auth.pending_curriculum_payouts(text,text,integer,integer),
+  becomuna_auth.record_curriculum_payout(text,text,uuid,uuid,text,uuid,text,numeric,numeric,numeric,numeric,uuid,uuid,uuid),
+  becomuna_auth.pending_supplier_reversals(text,text,integer),
+  becomuna_auth.record_supplier_reversal(text,text,text,uuid,text,numeric,uuid),
+  becomuna_auth.organization_seller_transfers(uuid,integer),
+  becomuna_auth.organization_supplier_transfers(uuid,integer)
+FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.pending_curriculum_payouts(text,text,integer,integer),
+  becomuna_auth.record_curriculum_payout(text,text,uuid,uuid,text,uuid,text,numeric,numeric,numeric,numeric,uuid,uuid,uuid),
+  becomuna_auth.pending_supplier_reversals(text,text,integer),
+  becomuna_auth.record_supplier_reversal(text,text,text,uuid,text,numeric,uuid)
+TO becomuna_payment_worker;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.start_curriculum_checkout(uuid,text,uuid,uuid),
+  becomuna_auth.organization_seller_transfers(uuid,integer),
+  becomuna_auth.organization_supplier_transfers(uuid,integer)
+TO becomuna_app;
+
+-- forward/0135-calendar-closures-and-due-dates.sql
+-- WS-CALENDAR: school closure days and assignment due dates on calendars.
+--
+-- 1. operation_closures: a named day or run of days on which the operation
+--    holds no classes (holiday, weather, staff day). Declaring one adds an
+--    all-day entry to the operation's "School calendar" and cancels every
+--    class session that starts in it and has not begun, through the same
+--    state changes as a single cancellation, so learners and guardians get the
+--    existing cancellation notices and rooms are released. Withdrawing a
+--    closure removes the entry; cancelled sessions stay cancelled.
+-- 2. operation_school_calendar: years, terms, grading periods and closures of
+--    one operation, for the school calendar screen.
+-- 3. my_calendar_range adds two sources:
+--    - closure: closures of operations the person takes part in;
+--    - due: published assignments with a due date that were issued to the
+--      person's current class enrollment. The row id is the assignment and
+--      the source id is the class; start and end are both the due time.
+-- 4. workspace_calendar_range adds the same two sources for one operation.
+-- 5. issue_assignment_due_reminders: one reminder per learner and due time, a
+--    day before, run by the communications worker with calendar reminders.
+-- 6. The notification class, email title and email purpose functions add the
+--    due-date reminder: action required, so email follows the alerts choice.
+
+CREATE TABLE public.operation_closures (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  event_id uuid NOT NULL UNIQUE REFERENCES public.calendar_events(id),
+  name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 120),
+  kind text NOT NULL CHECK (kind IN ('holiday','weather','staff_day','other')),
+  starts_on date NOT NULL,
+  ends_on date NOT NULL,
+  declared_by uuid NOT NULL REFERENCES public.persons(id),
+  cancelled_sessions integer NOT NULL CHECK (cancelled_sessions>=0),
+  withdrawn_at timestamptz,
+  CHECK (ends_on>=starts_on AND ends_on-starts_on<=30)
+);
+CREATE INDEX operation_closures_operation ON public.operation_closures(operation_id,starts_on);
+COMMENT ON TABLE public.operation_closures
+  IS 'Day or run of days with no classes in an operation';
+REVOKE ALL ON public.operation_closures FROM PUBLIC, becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 1. Declare and withdraw
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.declare_operation_closure(
+  p_session uuid,p_digest text,p_operation uuid,p_closure uuid,
+  p_name text,p_kind text,p_starts date,p_ends date,p_timezone text
+) RETURNS TABLE(closure_id uuid,event_id uuid,cancelled_sessions integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; existing public.operation_closures%ROWTYPE;
+  v_calendar uuid; v_start timestamptz; v_end timestamptz; v_cancelled integer:=0; r record;
+BEGIN
+  actor_id:=becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  IF p_closure IS NULL OR length(btrim(coalesce(p_name,''))) NOT BETWEEN 1 AND 120
+    OR p_kind IS NULL OR p_kind NOT IN ('holiday','weather','staff_day','other')
+    OR p_starts IS NULL OR p_ends IS NULL OR p_ends<p_starts OR p_ends-p_starts>30
+    OR p_timezone IS NULL OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=p_timezone) THEN
+    RAISE EXCEPTION 'invalid closure' USING ERRCODE='23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(174,hashtext('operation-closure:'||p_closure::text));
+  SELECT * INTO existing FROM public.operation_closures c WHERE c.id=p_closure;
+  IF existing.id IS NOT NULL THEN
+    IF existing.operation_id<>p_operation OR existing.name<>btrim(p_name) OR existing.kind<>p_kind
+      OR existing.starts_on<>p_starts OR existing.ends_on<>p_ends THEN
+      RAISE EXCEPTION 'closure idempotency conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN QUERY SELECT existing.id,existing.event_id,existing.cancelled_sessions;
+    RETURN;
+  END IF;
+  v_start:=p_starts::timestamp AT TIME ZONE p_timezone;
+  v_end:=(p_ends+1)::timestamp AT TIME ZONE p_timezone;
+  IF v_end<=now() THEN
+    RAISE EXCEPTION 'closure has passed' USING ERRCODE='23514';
+  END IF;
+  v_calendar:=md5('school-calendar:'||p_operation::text||':'||p_timezone)::uuid;
+  INSERT INTO public.calendars(id,operation_id,name,timezone,owner_person_id)
+  VALUES(v_calendar,p_operation,'School calendar',p_timezone,NULL)
+  ON CONFLICT DO NOTHING;
+  IF NOT EXISTS(SELECT 1 FROM public.calendars c WHERE c.id=v_calendar
+      AND c.operation_id=p_operation AND c.timezone=p_timezone AND c.owner_person_id IS NULL) THEN
+    RAISE EXCEPTION 'school calendar conflict' USING ERRCODE='23505';
+  END IF;
+  INSERT INTO public.calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+  VALUES(p_closure,v_calendar,btrim(p_name),'other',v_start,v_end,'scheduled');
+  -- Cancel class sessions that start in the closure and have not begun, as
+  -- instruction_change_occurrence does for one session.
+  FOR r IN
+    SELECT s.id AS session_id,e.id AS event_id
+    FROM public.class_sessions s
+    JOIN public.calendar_events e ON e.id=s.event_id
+    JOIN public.classes cls ON cls.id=s.class_id
+    JOIN public.deployments d ON d.id=cls.deployment_id
+    WHERE d.operation_id=p_operation AND s.state='scheduled' AND e.state='scheduled'
+      AND s.actual_start IS NULL AND e.starts_at>=v_start AND e.starts_at<v_end
+      AND e.starts_at>now()
+      AND NOT EXISTS(SELECT 1 FROM public.session_delivery_runs dr WHERE dr.session_id=s.id)
+      AND NOT EXISTS(SELECT 1 FROM public.supervision_blocks b WHERE b.event_id=e.id)
+    ORDER BY e.starts_at,s.id
+    FOR UPDATE OF s,e
+  LOOP
+    UPDATE public.resource_reservations SET state='cancelled'
+      WHERE resource_reservations.event_id=r.event_id AND state IN ('held','confirmed');
+    UPDATE public.calendar_events SET state='cancelled' WHERE id=r.event_id;
+    UPDATE public.class_sessions SET state='cancelled' WHERE id=r.session_id;
+    DELETE FROM public.session_staff WHERE session_id=r.session_id;
+    DELETE FROM public.session_participants WHERE session_id=r.session_id;
+    v_cancelled:=v_cancelled+1;
+  END LOOP;
+  INSERT INTO public.operation_closures(id,operation_id,event_id,name,kind,starts_on,ends_on,
+    declared_by,cancelled_sessions)
+  VALUES(p_closure,p_operation,p_closure,btrim(p_name),p_kind,p_starts,p_ends,actor_id,v_cancelled);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),actor_id,p_session,'school_calendar.closure_declared','operation_closure',
+    p_closure,clock_timestamp(),jsonb_build_object('operationId',p_operation,'kind',p_kind,
+      'startsOn',p_starts,'endsOn',p_ends,'cancelledSessions',v_cancelled));
+  RETURN QUERY SELECT p_closure,p_closure,v_cancelled;
+END $$;
+
+CREATE FUNCTION becomuna_auth.withdraw_operation_closure(
+  p_session uuid,p_digest text,p_closure uuid
+) RETURNS timestamptz
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; v_closure public.operation_closures%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO v_closure FROM public.operation_closures c WHERE c.id=p_closure FOR UPDATE;
+  IF v_closure.id IS NULL THEN
+    RAISE EXCEPTION 'closure not found' USING ERRCODE='02000';
+  END IF;
+  PERFORM becomuna_auth.require_operation_actor(
+    p_session,p_digest,v_closure.operation_id,NULL,NULL,'write_catalog');
+  IF v_closure.withdrawn_at IS NOT NULL THEN
+    RETURN v_closure.withdrawn_at;
+  END IF;
+  UPDATE public.operation_closures SET withdrawn_at=clock_timestamp() WHERE id=p_closure
+  RETURNING withdrawn_at INTO v_closure.withdrawn_at;
+  UPDATE public.calendar_events SET state='cancelled' WHERE id=v_closure.event_id AND state='scheduled';
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),actor_id,p_session,'school_calendar.closure_withdrawn','operation_closure',
+    p_closure,clock_timestamp(),jsonb_build_object('operationId',v_closure.operation_id));
+  RETURN v_closure.withdrawn_at;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. School calendar read
+-- ---------------------------------------------------------------------------
+
+-- Periods overlapping the date range, parents before children by start date.
+CREATE FUNCTION becomuna_auth.operation_school_calendar(
+  p_operation uuid,p_from date,p_to date
+) RETURNS TABLE(
+  record_id uuid,parent_id uuid,record_kind text,name text,closure_kind text,
+  starts_on date,ends_on date,cancelled_sessions integer,withdrawn_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF becomuna_auth.actor() IS NULL OR p_from IS NULL OR p_to IS NULL
+    OR p_to<p_from OR p_to-p_from>800 THEN
+    RAISE EXCEPTION 'invalid school calendar range' USING ERRCODE='23514';
+  END IF;
+  RETURN QUERY
+  SELECT x.record_id,x.parent_id,x.record_kind,x.name,x.closure_kind,x.starts_on,x.ends_on,
+    x.cancelled_sessions,x.withdrawn_at
+  FROM (
+    SELECT y.id AS record_id,NULL::uuid AS parent_id,'year'::text AS record_kind,y.name,
+      NULL::text AS closure_kind,y.starts_on,y.ends_on,NULL::integer AS cancelled_sessions,
+      NULL::timestamptz AS withdrawn_at,1 AS rank
+    FROM public.academic_years y
+    WHERE y.operation_id=p_operation AND y.starts_on<=p_to AND y.ends_on>=p_from
+    UNION ALL
+    SELECT t.id,t.year_id,'term',t.name,NULL,t.starts_on,t.ends_on,NULL,NULL,2
+    FROM public.academic_terms t JOIN public.academic_years y ON y.id=t.year_id
+    WHERE y.operation_id=p_operation AND t.starts_on<=p_to AND t.ends_on>=p_from
+    UNION ALL
+    SELECT g.id,g.term_id,'grading_period',g.title,NULL,g.starts_on,g.ends_on,NULL,NULL,3
+    FROM public.grading_periods g
+    JOIN public.academic_terms t ON t.id=g.term_id
+    JOIN public.academic_years y ON y.id=t.year_id
+    WHERE y.operation_id=p_operation AND g.starts_on<=p_to AND g.ends_on>=p_from
+    UNION ALL
+    SELECT c.id,NULL,'closure',c.name,c.kind,c.starts_on,c.ends_on,c.cancelled_sessions,c.withdrawn_at,4
+    FROM public.operation_closures c
+    WHERE c.operation_id=p_operation AND c.starts_on<=p_to AND c.ends_on>=p_from
+  ) x
+  ORDER BY x.starts_on,x.rank,x.name,x.record_id
+  LIMIT 500;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. My Calendar: closures and due dates
+-- ---------------------------------------------------------------------------
+
+-- Published assignments with a due date issued to the person's current class
+-- enrollments, at the latest revision issued to them.
+CREATE FUNCTION becomuna_auth.person_assignment_due_dates(
+  p_person uuid,p_start timestamptz,p_end timestamptz
+) RETURNS TABLE(
+  assignment_id uuid,class_id uuid,title text,due_at timestamptz,
+  operation_id uuid,class_enrollment_id uuid
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT DISTINCT ON (a.id) a.id,a.class_id,a.title,rev.due_at,ce.operation_id,ce.id
+  FROM public.class_enrollments ce
+  JOIN public.assignment_recipients ar ON ar.class_enrollment_id=ce.id
+  JOIN public.assignment_revisions rev ON rev.id=ar.assignment_revision_id
+  JOIN public.assignments a ON a.id=rev.assignment_id AND a.class_id=ce.class_id
+  WHERE ce.person_id=p_person AND ce.state='active'
+    AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+    AND a.state='published' AND rev.published_at IS NOT NULL
+    AND rev.due_at IS NOT NULL AND rev.due_at>=p_start AND rev.due_at<p_end
+    AND rev.revision=(
+      SELECT max(r2.revision) FROM public.assignment_revisions r2
+      JOIN public.assignment_recipients ar2 ON ar2.assignment_revision_id=r2.id
+      WHERE r2.assignment_id=a.id AND ar2.class_enrollment_id=ce.id AND r2.published_at IS NOT NULL)
+  ORDER BY a.id,ce.starts_at DESC
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.my_calendar_range(
+  p_start timestamptz,p_end timestamptz,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL::uuid
+) RETURNS TABLE(
+  event_id uuid,source_id uuid,calendar_id uuid,title text,source_kind text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,starts_at timestamptz,
+  ends_at timestamptz,timezone text,organizer_person_id uuid,participant_id uuid,
+  response_state text,responded_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT * FROM (
+  SELECT e.id,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN e.id
+           WHEN closure.id IS NOT NULL THEN closure.id
+           WHEN e.kind='community_event' THEN (
+             SELECT i.id FROM public.interest_events i
+             WHERE i.event_id=e.id ORDER BY i.id LIMIT 1)
+           WHEN e.kind='tutoring' THEN (
+             SELECT sg.id FROM public.study_group_sessions sg
+             WHERE sg.event_id=e.id ORDER BY sg.id LIMIT 1)
+           WHEN e.kind='conference' THEN (
+             SELECT cs.series_id FROM public.conference_slots cs
+             WHERE cs.event_id=e.id ORDER BY cs.id LIMIT 1)
+           WHEN e.kind='supervision' THEN (
+             SELECT b.id FROM public.supervision_blocks b
+             WHERE b.event_id=e.id ORDER BY b.id LIMIT 1)
+           WHEN teaching.class_id IS NOT NULL THEN teaching.class_id
+           ELSE (
+             SELECT s.id FROM public.class_sessions s
+             WHERE s.event_id=e.id ORDER BY s.id LIMIT 1) END,
+         c.id,e.title,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN 'personal'
+           WHEN closure.id IS NOT NULL THEN 'closure'
+           WHEN e.kind='community_event' THEN 'event'
+           WHEN e.kind='conference' THEN 'conference'
+           WHEN e.kind='supervision' THEN 'supervision'
+           WHEN teaching.class_id IS NOT NULL THEN 'teaching'
+           ELSE 'learning' END,
+         e.state,o.id,o.name,op.id,e.starts_at,e.ends_at,c.timezone,c.owner_person_id,
+         (SELECT cp.id FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.response_state FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.responded_at FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1)
+  FROM public.calendar_events e
+  JOIN public.calendars c ON c.id=e.calendar_id
+  JOIN public.operations op ON op.id=c.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  LEFT JOIN public.operation_closures closure
+    ON closure.event_id=e.id AND closure.withdrawn_at IS NULL AND c.owner_person_id IS NULL
+  LEFT JOIN LATERAL (
+    SELECT s.class_id FROM public.class_sessions s
+    JOIN public.class_staff_assignments a ON a.class_id=s.class_id
+    WHERE c.owner_person_id IS NULL AND e.kind IN ('instruction','field_trip','meeting','other')
+      AND s.event_id=e.id AND a.person_id=becomuna_auth.actor()
+      AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at)
+    ORDER BY s.class_id LIMIT 1
+  ) teaching ON true
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+    AND (p_after IS NULL OR e.id>p_after)
+    AND (
+      (closure.id IS NOT NULL
+        AND becomuna_auth.personal_calendar_operation_person(op.id,becomuna_auth.actor()) IS TRUE) OR
+      (c.owner_person_id IS NULL AND e.kind<>'community_event' AND EXISTS(
+        SELECT 1 FROM public.class_sessions s
+        JOIN public.class_enrollments ce ON ce.class_id=s.class_id
+        WHERE s.event_id=e.id AND ce.person_id=becomuna_auth.actor()
+          AND ce.operation_id=op.id AND ce.starts_at<=e.starts_at
+          AND (ce.ends_at IS NULL OR e.starts_at<ce.ends_at)
+          AND ((ce.state IN ('active','pending') AND ce.starts_at<=now()
+              AND (ce.ends_at IS NULL OR ce.ends_at>now()))
+            OR (ce.state IN ('completed','withdrawn','transferred')
+              AND ce.ends_at IS NOT NULL AND e.ends_at<=now())))) OR
+      (c.owner_person_id IS NULL AND e.kind='tutoring' AND op.status='active' AND EXISTS(
+        SELECT 1 FROM public.study_group_sessions sg_session
+        JOIN public.study_groups sg ON sg.id=sg_session.group_id
+        JOIN public.classes cls ON cls.id=sg.class_id
+        JOIN public.deployments dep ON dep.id=cls.deployment_id
+        WHERE sg_session.event_id=e.id AND dep.operation_id=op.id
+          AND sg.state='active'
+          AND (
+            EXISTS(
+              SELECT 1 FROM public.study_group_members m
+              JOIN public.class_enrollments ce ON ce.id=m.class_enrollment_id
+              JOIN public.enrollments en ON en.id=ce.enrollment_id
+              WHERE m.group_id=sg.id AND m.class_id=cls.id AND m.state='active'
+                AND ce.class_id=cls.id AND ce.operation_id=op.id
+                AND ce.person_id=becomuna_auth.actor() AND ce.state='active'
+                AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+                AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+                AND en.state='active' AND en.starts_at<=now() AND (en.ends_at IS NULL OR en.ends_at>now())
+                AND becomuna_auth.study_group_participation_allowed(sg.id,ce.id)
+            ) OR (
+              becomuna_auth.has_role_permission(op.id,dep.id,cls.id,'manage_delivery')
+              AND EXISTS(
+                SELECT 1 FROM public.class_staff_assignments a
+                WHERE a.class_id=cls.id AND a.person_id=becomuna_auth.actor()
+                  AND a.role IN ('teacher','instructor','facilitator')
+                  AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())
+              )
+            )
+          ))) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.interest_events i
+        JOIN public.interest_event_registrations r ON r.event_id=i.id
+        JOIN public.prospects p ON p.id=r.prospect_id
+        WHERE i.event_id=e.id AND p.person_id=becomuna_auth.actor()
+          AND p.owner_id=o.id AND r.state IN ('registered','attended','no_show'))) OR
+      (c.owner_person_id IS NOT NULL AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor())) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        JOIN public.interest_events i ON i.event_id=e.id AND i.publication_state='published'
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() AND cp.role='invitee')) OR
+      teaching.class_id IS NOT NULL OR
+      (c.owner_person_id IS NULL AND e.kind='conference' AND EXISTS(
+        SELECT 1 FROM public.conference_slots cs
+        JOIN public.conference_series sr ON sr.id=cs.series_id
+        JOIN public.conference_bookings b ON b.slot_id=cs.id
+        WHERE cs.event_id=e.id AND sr.operation_id=op.id
+          AND b.state IN ('booked','completed','no_show')
+          AND (sr.organizer_id=becomuna_auth.actor() OR b.booker_id=becomuna_auth.actor()
+            OR b.learner_id=becomuna_auth.actor()))) OR
+      (c.owner_person_id IS NULL AND e.kind='supervision' AND EXISTS(
+        SELECT 1 FROM public.supervision_blocks b
+        JOIN public.supervision_staff st ON st.block_id=b.id
+        WHERE b.event_id=e.id AND b.operation_id=op.id
+          AND st.person_id=becomuna_auth.actor() AND st.released_at IS NULL))
+    )
+  UNION ALL
+  SELECT d.assignment_id,d.class_id,NULL::uuid,d.title,'due','scheduled',o.id,o.name,op.id,
+    d.due_at,d.due_at,
+    coalesce((SELECT c.timezone FROM public.calendars c
+      WHERE c.operation_id=op.id AND c.owner_person_id IS NULL
+      ORDER BY c.created_at,c.id LIMIT 1),'UTC'),
+    NULL::uuid,NULL::uuid,NULL::text,NULL::timestamptz
+  FROM becomuna_auth.person_assignment_due_dates(becomuna_auth.actor(),p_start,p_end) d
+  JOIN public.operations op ON op.id=d.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND (p_after IS NULL OR d.assignment_id>p_after)
+  ) entries
+  ORDER BY 1
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Workspace calendar: closures and due dates
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION becomuna_auth.workspace_calendar_range(
+  p_operation uuid,p_start timestamptz,p_end timestamptz,
+  p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(
+  row_key uuid,record_id uuid,event_id uuid,source_kind text,class_id uuid,
+  delivery_mode text,title text,record_state text,starts_at timestamptz,ends_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.actor();
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF v_actor IS NULL OR p_start IS NULL OR p_end IS NULL OR p_end<=p_start
+    OR p_end-p_start>interval '186 days' THEN
+    RAISE EXCEPTION 'invalid workspace calendar range' USING ERRCODE='23514';
+  END IF;
+  RETURN QUERY
+  WITH sessions AS (
+    SELECT s.id AS record_id,e.id AS event_id,s.class_id,s.delivery_mode,e.title,s.state,
+      e.starts_at,e.ends_at,
+      CASE
+        WHEN EXISTS(SELECT 1 FROM public.class_enrollments ce
+          WHERE ce.class_id=s.class_id AND ce.person_id=v_actor AND ce.operation_id=p_operation
+            AND ce.state IN ('active','pending','completed','withdrawn','transferred')
+            AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)) THEN 'learning'
+        WHEN EXISTS(SELECT 1 FROM public.class_staff_assignments a
+          WHERE a.class_id=s.class_id AND a.person_id=v_actor
+            AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at)) THEN 'teaching'
+        WHEN EXISTS(SELECT 1 FROM public.session_staff ss
+          WHERE ss.session_id=s.id AND ss.person_id=v_actor AND ss.role='facilitator') THEN 'facilitation'
+      END AS source_kind
+    FROM public.class_sessions s
+    JOIN public.calendar_events e ON e.id=s.event_id
+    JOIN public.classes cls ON cls.id=s.class_id
+    JOIN public.deployments d ON d.id=cls.deployment_id
+    WHERE d.operation_id=p_operation AND e.starts_at<p_end AND e.ends_at>p_start
+  ), entries AS (
+    SELECT md5('workspace-calendar:session:'||x.record_id::text)::uuid AS row_key,x.record_id,x.event_id,
+      x.source_kind,x.class_id,x.delivery_mode,x.title,x.state AS record_state,x.starts_at,x.ends_at
+    FROM sessions x WHERE x.source_kind IS NOT NULL
+    UNION ALL
+    SELECT md5('workspace-calendar:conference:'||b.id::text)::uuid,b.id,e.id,'conference',NULL::uuid,
+      NULL::text,coalesce(sr.title,e.title),b.state,e.starts_at,e.ends_at
+    FROM public.conference_bookings b
+    JOIN public.conference_slots cs ON cs.id=b.slot_id
+    JOIN public.conference_series sr ON sr.id=cs.series_id
+    JOIN public.calendar_events e ON e.id=cs.event_id
+    WHERE sr.operation_id=p_operation AND e.starts_at<p_end AND e.ends_at>p_start
+      AND (b.booker_id=v_actor OR b.learner_id=v_actor
+        OR (sr.organizer_id=v_actor AND b.state IN ('booked','completed','no_show')))
+    UNION ALL
+    SELECT md5('workspace-calendar:supervision:'||st.id::text)::uuid,st.id,e.id,'supervision',NULL::uuid,
+      NULL::text,coalesce(sp.name,e.title),
+      CASE WHEN st.released_at IS NULL THEN 'assigned' ELSE 'released' END,e.starts_at,e.ends_at
+    FROM public.supervision_staff st
+    JOIN public.supervision_blocks bl ON bl.id=st.block_id
+    JOIN public.calendar_events e ON e.id=bl.event_id
+    LEFT JOIN public.spaces sp ON sp.id=bl.space_id
+    WHERE bl.operation_id=p_operation AND st.person_id=v_actor
+      AND e.starts_at<p_end AND e.ends_at>p_start
+    UNION ALL
+    SELECT md5('workspace-calendar:closure:'||cl.id::text)::uuid,cl.id,e.id,'closure',NULL::uuid,
+      NULL::text,cl.name,cl.kind,e.starts_at,e.ends_at
+    FROM public.operation_closures cl
+    JOIN public.calendar_events e ON e.id=cl.event_id
+    WHERE cl.operation_id=p_operation AND cl.withdrawn_at IS NULL
+      AND e.starts_at<p_end AND e.ends_at>p_start
+    UNION ALL
+    SELECT md5('workspace-calendar:due:'||dd.assignment_id::text)::uuid,dd.assignment_id,NULL::uuid,
+      'due',dd.class_id,NULL::text,dd.title,'published',dd.due_at,dd.due_at
+    FROM becomuna_auth.person_assignment_due_dates(v_actor,p_start,p_end) dd
+    WHERE dd.operation_id=p_operation
+  )
+  SELECT r.row_key,r.record_id,r.event_id,r.source_kind,r.class_id,r.delivery_mode,r.title,
+    r.record_state,r.starts_at,r.ends_at
+  FROM entries r
+  WHERE p_after IS NULL OR r.row_key>p_after
+  ORDER BY r.row_key
+  LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 5. Due-date reminders
+-- ---------------------------------------------------------------------------
+
+-- One in-app reminder per learner, assignment and due time, sent from 24 to 21
+-- hours before the due time; an assignment due sooner when issued is not
+-- reminded late. Returns how many were issued; replays issue nothing.
+CREATE FUNCTION becomuna_auth.issue_assignment_due_reminders(p_limit integer)
+RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_due record; v_count integer:=0;
+BEGIN
+  IF p_limit IS NULL OR p_limit<1 OR p_limit>1000 THEN
+    RAISE EXCEPTION 'Invalid reminder batch' USING ERRCODE='22023';
+  END IF;
+  FOR v_due IN
+    SELECT DISTINCT ON (a.id,ce.person_id) a.id AS assignment_id,a.class_id,ce.person_id,rev.due_at,
+      md5('assignment-due-reminder:'||a.id::text||':'||extract(epoch FROM rev.due_at)::text||':'||
+        ce.person_id::text)::uuid AS reminder_id
+    FROM public.class_enrollments ce
+    JOIN public.assignment_recipients ar ON ar.class_enrollment_id=ce.id
+    JOIN public.assignment_revisions rev ON rev.id=ar.assignment_revision_id
+    JOIN public.assignments a ON a.id=rev.assignment_id AND a.class_id=ce.class_id
+    WHERE ce.state='active' AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+      AND a.state='published' AND rev.published_at IS NOT NULL
+      AND rev.due_at>now()+interval '21 hours' AND rev.due_at<=now()+interval '1 day'
+      AND rev.revision=(
+        SELECT max(r2.revision) FROM public.assignment_revisions r2
+        JOIN public.assignment_recipients ar2 ON ar2.assignment_revision_id=r2.id
+        WHERE r2.assignment_id=a.id AND ar2.class_enrollment_id=ce.id AND r2.published_at IS NOT NULL)
+      AND NOT EXISTS(SELECT 1 FROM public.notifications n
+        WHERE n.id=md5('assignment-due-reminder:'||a.id::text||':'||extract(epoch FROM rev.due_at)::text||':'||
+          ce.person_id::text)::uuid)
+    ORDER BY a.id,ce.person_id,rev.due_at
+    LIMIT p_limit
+  LOOP
+    INSERT INTO public.notifications(id,person_id,kind,payload,state)
+    VALUES(v_due.reminder_id,v_due.person_id,'reminder',jsonb_build_object(
+      'source','assignment_due',
+      'lead','P1D',
+      'assignmentId',v_due.assignment_id::text,
+      'classId',v_due.class_id::text,
+      'dueAt',to_char(v_due.due_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')),'unread')
+    ON CONFLICT(id) DO NOTHING;
+    IF FOUND THEN v_count:=v_count+1; END IF;
+  END LOOP;
+  RETURN v_count;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.declare_operation_closure(uuid,text,uuid,uuid,text,text,date,date,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.withdraw_operation_closure(uuid,text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.operation_school_calendar(uuid,date,date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.person_assignment_due_dates(uuid,timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.issue_assignment_due_reminders(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.declare_operation_closure(uuid,text,uuid,uuid,text,text,date,date,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.withdraw_operation_closure(uuid,text,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.operation_school_calendar(uuid,date,date) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_assignment_due_reminders(integer) TO becomuna_communications_worker;
+
+-- ---------------------------------------------------------------------------
+-- 6. Notification vocabulary for due-date reminders
+-- ---------------------------------------------------------------------------
+
+-- As 0128 with assignment due-date reminders added.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_class(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event' IN (
+      'account.sign_in.new_device','account.sessions.revoked_by_administrator')
+      THEN 'security'
+    WHEN p_kind='academic' AND p_payload->>'source'='grade' THEN
+      CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END
+    WHEN p_kind='academic' AND p_payload->>'source' IN ('report_card','learning_credential')
+      THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'action_required'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'activity'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN 'action_required'
+      WHEN 'attendance.absence.recorded' THEN 'action_required'
+      WHEN 'attendance.excuse.reviewed' THEN 'transactional'
+      WHEN 'attendance.notice.acknowledged' THEN 'transactional'
+      WHEN 'enrollment.changed' THEN 'transactional'
+      WHEN 'purchase.fulfilled' THEN 'transactional'
+      WHEN 'purchase.refunded' THEN 'transactional'
+      END
+  END
+$$;
+
+-- As 0128 with assignment due-date reminders added.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_title(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event'='account.sign_in.new_device' THEN 'New sign-in to your account'
+    WHEN p_kind='other' AND p_payload->>'event'='account.sessions.revoked_by_administrator' THEN 'Signed out by an administrator'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'Conference booked'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN CASE p_payload->>'context'
+      WHEN 'appointment' THEN 'Upcoming appointment'
+      WHEN 'class_session' THEN 'Upcoming class session'
+      WHEN 'organization_event' THEN 'Upcoming event' END
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'Assignment due tomorrow'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'New message'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.fulfilled' THEN 'Purchase complete'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.refunded' THEN 'Refund issued'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN CASE p_payload->>'context'||'.'||(p_payload->>'change')
+        WHEN 'appointment.rescheduled' THEN 'Appointment rescheduled'
+        WHEN 'appointment.cancelled' THEN 'Appointment cancelled'
+        WHEN 'class_session.rescheduled' THEN 'Class session rescheduled'
+        WHEN 'class_session.cancelled' THEN 'Class session cancelled'
+        WHEN 'organization_event.rescheduled' THEN 'Event rescheduled'
+        WHEN 'organization_event.cancelled' THEN 'Event cancelled'
+        WHEN 'organization_event.invited' THEN 'Event invitation' END
+      WHEN 'attendance.excuse.reviewed' THEN CASE p_payload->>'decision'
+        WHEN 'approved' THEN 'Absence excuse approved'
+        WHEN 'denied' THEN 'Absence excuse declined' END
+      WHEN 'attendance.notice.acknowledged' THEN 'Absence notice acknowledged'
+      WHEN 'attendance.absence.recorded' THEN 'Absence recorded'
+      WHEN 'enrollment.changed' THEN CASE p_payload->>'state'
+        WHEN 'active' THEN 'Enrollment confirmed'
+        WHEN 'withdrawn' THEN 'Enrollment withdrawn'
+        WHEN 'transferred' THEN 'Enrollment transferred'
+        WHEN 'completed' THEN 'Enrollment completed'
+        WHEN 'cancelled' THEN 'Enrollment cancelled' END
+      END
+    WHEN p_kind='academic' THEN CASE p_payload->>'source'
+      WHEN 'report_card' THEN CASE p_payload->>'event'
+        WHEN 'published' THEN 'Report card published'
+        WHEN 'corrected' THEN 'Report card corrected' END
+      WHEN 'learning_credential' THEN CASE p_payload->>'event'
+        WHEN 'issued' THEN 'Credential issued'
+        WHEN 'reissued' THEN 'Credential replaced'
+        WHEN 'revoked' THEN 'Credential revoked' END
+      WHEN 'grade' THEN CASE p_payload->>'event'
+        WHEN 'feedback' THEN 'New feedback'
+        WHEN 'missing' THEN 'Missing work'
+        WHEN 'corrected' THEN 'Grade updated'
+        WHEN 'released' THEN CASE WHEN p_payload->>'hasFeedback'='true'
+          THEN 'Grade and feedback released' ELSE 'Grade released' END
+        END
+      END
+  END
+$$;
+
+-- As 0120 with assignment due-date reminders added.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_purpose(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'learning'
+    WHEN p_kind='workflow' AND p_payload->>'event'='calendar.event.changed' THEN 'schedule'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('purchase.fulfilled','purchase.refunded') THEN 'purchases'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN (
+      'attendance.excuse.reviewed','attendance.notice.acknowledged',
+      'attendance.absence.recorded','enrollment.changed') THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source' IN (
+      'report_card','learning_credential','grade') THEN 'learning'
+  END
+$$;
+
+-- forward/0136-calendar-family-office-hours-and-links.sql
+-- WS-CALENDAR: the family view, office hours, busy times and meeting links.
+--
+-- 1. my_calendar_range adds the family source for guardians: the class
+--    sessions and due dates of each learner the guardian holds current
+--    authority over (attendance or enrollment for sessions, gradebook for due
+--    dates) and is a guardian for in the operation, under the 0120 rule that
+--    adult learners' schedules go to the learner alone. Titles carry the
+--    learner's name; the row id is derived from the learner and the record.
+-- 2. create_conference_slot_run: repeating bookable availability (office
+--    hours). Each week for up to 26 weeks it creates back-to-back slots of a
+--    fixed length at the same local time in the calendar's time zone, through
+--    create_conference_slot, so slots stay ordinary and replays are exact.
+-- 3. personal_calendar_busy: which of up to 25 people taking part in an
+--    operation are scheduled in a window of at most 24 hours, without saying
+--    what they are doing.
+-- 4. calendar_event_links: one https meeting link per appointment or
+--    organization event, set by its organizer and shown to its participants.
+
+CREATE TABLE public.calendar_event_links (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  event_id uuid NOT NULL UNIQUE REFERENCES public.calendar_events(id),
+  url text NOT NULL CHECK (url ~ '^https://[^[:space:]]+$' AND length(url)<=500),
+  set_by uuid NOT NULL REFERENCES public.persons(id),
+  set_at timestamptz NOT NULL
+);
+COMMENT ON TABLE public.calendar_event_links
+  IS 'Meeting link of an appointment or organization event';
+REVOKE ALL ON public.calendar_event_links FROM PUBLIC, becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 1. Family view
+-- ---------------------------------------------------------------------------
+
+-- Learners the actor may see the schedule of in an operation, for a purpose.
+CREATE FUNCTION becomuna_auth.calendar_family_dependents(p_purpose text)
+RETURNS TABLE(dependent_id uuid,operation_id uuid,display_name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT DISTINCT ga.dependent_id,ce.operation_id,
+    coalesce(pop.display_name,nullif(btrim(p.preferred_name),''),p.given_name)
+  FROM public.guardian_authorities ga
+  JOIN public.persons p ON p.id=ga.dependent_id AND p.status='active'
+  JOIN public.class_enrollments ce ON ce.person_id=ga.dependent_id AND ce.state='active'
+  LEFT JOIN public.person_operation_profiles pop
+    ON pop.person_id=ga.dependent_id AND pop.operation_id=ce.operation_id
+  WHERE ga.guardian_id=becomuna_auth.actor()
+    AND ga.revoked_at IS NULL AND ga.valid_from<=transaction_timestamp()
+    AND (ga.valid_to IS NULL OR ga.valid_to>transaction_timestamp())
+    AND becomuna_auth.actor() IN (
+      SELECT becomuna_auth.notification_guardians(ga.dependent_id,ce.operation_id,p_purpose))
+$$;
+
+CREATE FUNCTION becomuna_auth.my_family_calendar(p_start timestamptz,p_end timestamptz)
+RETURNS TABLE(
+  row_id uuid,class_id uuid,title text,record_state text,operation_id uuid,
+  starts_at timestamptz,ends_at timestamptz,timezone text
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT md5('family-calendar:'||d.dependent_id::text||':'||e.id::text)::uuid,s.class_id,
+    d.display_name||': '||e.title,e.state,d.operation_id,e.starts_at,e.ends_at,cal.timezone
+  FROM (SELECT * FROM becomuna_auth.calendar_family_dependents('attendance')
+        UNION SELECT * FROM becomuna_auth.calendar_family_dependents('enrollment')) d
+  JOIN public.class_enrollments ce ON ce.person_id=d.dependent_id
+    AND ce.operation_id=d.operation_id AND ce.state='active'
+  JOIN public.class_sessions s ON s.class_id=ce.class_id
+  JOIN public.calendar_events e ON e.id=s.event_id
+  JOIN public.calendars cal ON cal.id=e.calendar_id
+  WHERE e.starts_at<p_end AND e.ends_at>p_start
+    AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+    AND NOT becomuna_auth.calendar_person_is_adult(d.dependent_id,d.operation_id,e.starts_at,cal.timezone)
+  UNION
+  SELECT md5('family-calendar:'||d.dependent_id::text||':'||dd.assignment_id::text)::uuid,dd.class_id,
+    d.display_name||': '||dd.title||' due','scheduled',d.operation_id,dd.due_at,dd.due_at,
+    coalesce((SELECT c.timezone FROM public.calendars c
+      WHERE c.operation_id=d.operation_id AND c.owner_person_id IS NULL
+      ORDER BY c.created_at,c.id LIMIT 1),'UTC')
+  FROM becomuna_auth.calendar_family_dependents('gradebook') d
+  CROSS JOIN LATERAL becomuna_auth.person_assignment_due_dates(d.dependent_id,p_start,p_end) dd
+  WHERE dd.operation_id=d.operation_id
+    AND NOT becomuna_auth.calendar_person_is_adult(d.dependent_id,d.operation_id,dd.due_at,'UTC')
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.my_calendar_range(
+  p_start timestamptz,p_end timestamptz,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL::uuid
+) RETURNS TABLE(
+  event_id uuid,source_id uuid,calendar_id uuid,title text,source_kind text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,starts_at timestamptz,
+  ends_at timestamptz,timezone text,organizer_person_id uuid,participant_id uuid,
+  response_state text,responded_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT * FROM (
+  SELECT e.id,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN e.id
+           WHEN closure.id IS NOT NULL THEN closure.id
+           WHEN e.kind='community_event' THEN (
+             SELECT i.id FROM public.interest_events i
+             WHERE i.event_id=e.id ORDER BY i.id LIMIT 1)
+           WHEN e.kind='tutoring' THEN (
+             SELECT sg.id FROM public.study_group_sessions sg
+             WHERE sg.event_id=e.id ORDER BY sg.id LIMIT 1)
+           WHEN e.kind='conference' THEN (
+             SELECT cs.series_id FROM public.conference_slots cs
+             WHERE cs.event_id=e.id ORDER BY cs.id LIMIT 1)
+           WHEN e.kind='supervision' THEN (
+             SELECT b.id FROM public.supervision_blocks b
+             WHERE b.event_id=e.id ORDER BY b.id LIMIT 1)
+           WHEN teaching.class_id IS NOT NULL THEN teaching.class_id
+           ELSE (
+             SELECT s.id FROM public.class_sessions s
+             WHERE s.event_id=e.id ORDER BY s.id LIMIT 1) END,
+         c.id,e.title,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN 'personal'
+           WHEN closure.id IS NOT NULL THEN 'closure'
+           WHEN e.kind='community_event' THEN 'event'
+           WHEN e.kind='conference' THEN 'conference'
+           WHEN e.kind='supervision' THEN 'supervision'
+           WHEN teaching.class_id IS NOT NULL THEN 'teaching'
+           ELSE 'learning' END,
+         e.state,o.id,o.name,op.id,e.starts_at,e.ends_at,c.timezone,c.owner_person_id,
+         (SELECT cp.id FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.response_state FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.responded_at FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1)
+  FROM public.calendar_events e
+  JOIN public.calendars c ON c.id=e.calendar_id
+  JOIN public.operations op ON op.id=c.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  LEFT JOIN public.operation_closures closure
+    ON closure.event_id=e.id AND closure.withdrawn_at IS NULL AND c.owner_person_id IS NULL
+  LEFT JOIN LATERAL (
+    SELECT s.class_id FROM public.class_sessions s
+    JOIN public.class_staff_assignments a ON a.class_id=s.class_id
+    WHERE c.owner_person_id IS NULL AND e.kind IN ('instruction','field_trip','meeting','other')
+      AND s.event_id=e.id AND a.person_id=becomuna_auth.actor()
+      AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at)
+    ORDER BY s.class_id LIMIT 1
+  ) teaching ON true
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+    AND (p_after IS NULL OR e.id>p_after)
+    AND (
+      (closure.id IS NOT NULL
+        AND becomuna_auth.personal_calendar_operation_person(op.id,becomuna_auth.actor()) IS TRUE) OR
+      (c.owner_person_id IS NULL AND e.kind<>'community_event' AND EXISTS(
+        SELECT 1 FROM public.class_sessions s
+        JOIN public.class_enrollments ce ON ce.class_id=s.class_id
+        WHERE s.event_id=e.id AND ce.person_id=becomuna_auth.actor()
+          AND ce.operation_id=op.id AND ce.starts_at<=e.starts_at
+          AND (ce.ends_at IS NULL OR e.starts_at<ce.ends_at)
+          AND ((ce.state IN ('active','pending') AND ce.starts_at<=now()
+              AND (ce.ends_at IS NULL OR ce.ends_at>now()))
+            OR (ce.state IN ('completed','withdrawn','transferred')
+              AND ce.ends_at IS NOT NULL AND e.ends_at<=now())))) OR
+      (c.owner_person_id IS NULL AND e.kind='tutoring' AND op.status='active' AND EXISTS(
+        SELECT 1 FROM public.study_group_sessions sg_session
+        JOIN public.study_groups sg ON sg.id=sg_session.group_id
+        JOIN public.classes cls ON cls.id=sg.class_id
+        JOIN public.deployments dep ON dep.id=cls.deployment_id
+        WHERE sg_session.event_id=e.id AND dep.operation_id=op.id
+          AND sg.state='active'
+          AND (
+            EXISTS(
+              SELECT 1 FROM public.study_group_members m
+              JOIN public.class_enrollments ce ON ce.id=m.class_enrollment_id
+              JOIN public.enrollments en ON en.id=ce.enrollment_id
+              WHERE m.group_id=sg.id AND m.class_id=cls.id AND m.state='active'
+                AND ce.class_id=cls.id AND ce.operation_id=op.id
+                AND ce.person_id=becomuna_auth.actor() AND ce.state='active'
+                AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+                AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+                AND en.state='active' AND en.starts_at<=now() AND (en.ends_at IS NULL OR en.ends_at>now())
+                AND becomuna_auth.study_group_participation_allowed(sg.id,ce.id)
+            ) OR (
+              becomuna_auth.has_role_permission(op.id,dep.id,cls.id,'manage_delivery')
+              AND EXISTS(
+                SELECT 1 FROM public.class_staff_assignments a
+                WHERE a.class_id=cls.id AND a.person_id=becomuna_auth.actor()
+                  AND a.role IN ('teacher','instructor','facilitator')
+                  AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())
+              )
+            )
+          ))) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.interest_events i
+        JOIN public.interest_event_registrations r ON r.event_id=i.id
+        JOIN public.prospects p ON p.id=r.prospect_id
+        WHERE i.event_id=e.id AND p.person_id=becomuna_auth.actor()
+          AND p.owner_id=o.id AND r.state IN ('registered','attended','no_show'))) OR
+      (c.owner_person_id IS NOT NULL AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor())) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        JOIN public.interest_events i ON i.event_id=e.id AND i.publication_state='published'
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() AND cp.role='invitee')) OR
+      teaching.class_id IS NOT NULL OR
+      (c.owner_person_id IS NULL AND e.kind='conference' AND EXISTS(
+        SELECT 1 FROM public.conference_slots cs
+        JOIN public.conference_series sr ON sr.id=cs.series_id
+        JOIN public.conference_bookings b ON b.slot_id=cs.id
+        WHERE cs.event_id=e.id AND sr.operation_id=op.id
+          AND b.state IN ('booked','completed','no_show')
+          AND (sr.organizer_id=becomuna_auth.actor() OR b.booker_id=becomuna_auth.actor()
+            OR b.learner_id=becomuna_auth.actor()))) OR
+      (c.owner_person_id IS NULL AND e.kind='supervision' AND EXISTS(
+        SELECT 1 FROM public.supervision_blocks b
+        JOIN public.supervision_staff st ON st.block_id=b.id
+        WHERE b.event_id=e.id AND b.operation_id=op.id
+          AND st.person_id=becomuna_auth.actor() AND st.released_at IS NULL))
+    )
+  UNION ALL
+  SELECT d.assignment_id,d.class_id,NULL::uuid,d.title,'due','scheduled',o.id,o.name,op.id,
+    d.due_at,d.due_at,
+    coalesce((SELECT c.timezone FROM public.calendars c
+      WHERE c.operation_id=op.id AND c.owner_person_id IS NULL
+      ORDER BY c.created_at,c.id LIMIT 1),'UTC'),
+    NULL::uuid,NULL::uuid,NULL::text,NULL::timestamptz
+  FROM becomuna_auth.person_assignment_due_dates(becomuna_auth.actor(),p_start,p_end) d
+  JOIN public.operations op ON op.id=d.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND (p_after IS NULL OR d.assignment_id>p_after)
+  UNION ALL
+  SELECT fam.row_id,fam.class_id,NULL::uuid,fam.title,'family',fam.record_state,o.id,o.name,op.id,
+    fam.starts_at,fam.ends_at,fam.timezone,NULL::uuid,NULL::uuid,NULL::text,NULL::timestamptz
+  FROM becomuna_auth.my_family_calendar(p_start,p_end) fam
+  JOIN public.operations op ON op.id=fam.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND (p_after IS NULL OR fam.row_id>p_after)
+  ) entries
+  ORDER BY 1
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Office hours: a weekly run of bookable conference slots
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.create_conference_slot_run(
+  p_session uuid,p_digest text,p_series uuid,p_run uuid,p_calendar uuid,p_title text,
+  p_first_start timestamptz,p_slot_minutes integer,p_slots_per_day integer,p_weeks integer,
+  p_capacity integer
+) RETURNS TABLE(slot_id uuid,event_id uuid,starts_at timestamptz,ends_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_timezone text; v_start timestamptz; v_slot uuid;
+BEGIN
+  IF p_run IS NULL OR p_first_start IS NULL OR date_trunc('minute',p_first_start)<>p_first_start
+    OR p_slot_minutes IS NULL OR p_slot_minutes NOT BETWEEN 5 AND 240
+    OR p_slots_per_day IS NULL OR p_slots_per_day NOT BETWEEN 1 AND 12
+    OR p_weeks IS NULL OR p_weeks NOT BETWEEN 1 AND 26
+    OR p_slot_minutes*p_slots_per_day>720 THEN
+    RAISE EXCEPTION 'office hours are invalid' USING ERRCODE='23514';
+  END IF;
+  SELECT c.timezone INTO v_timezone FROM public.calendars c WHERE c.id=p_calendar;
+  IF v_timezone IS NULL THEN
+    RAISE EXCEPTION 'conference calendar not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  FOR w IN 1..p_weeks LOOP
+    FOR s IN 1..p_slots_per_day LOOP
+      v_start:=becomuna_auth.calendar_series_start(p_first_start,v_timezone,'weekly',1,w)
+        +make_interval(mins=>p_slot_minutes*(s-1));
+      v_slot:=md5('conference-slot-run:'||p_run::text||':'||w::text||':'||s::text)::uuid;
+      -- Checks the organizer, series state, calendar and capacity, and
+      -- replays a slot created by an earlier attempt.
+      PERFORM becomuna_auth.create_conference_slot(p_session,p_digest,p_series,v_slot,
+        md5('conference-slot-run-event:'||p_run::text||':'||w::text||':'||s::text)::uuid,
+        p_calendar,p_title,v_start,v_start+make_interval(mins=>p_slot_minutes),p_capacity);
+    END LOOP;
+  END LOOP;
+  RETURN QUERY
+  SELECT cs.id,e.id,e.starts_at,e.ends_at
+  FROM generate_series(1,p_weeks) w CROSS JOIN generate_series(1,p_slots_per_day) s
+  JOIN public.conference_slots cs
+    ON cs.id=md5('conference-slot-run:'||p_run::text||':'||w::text||':'||s::text)::uuid
+  JOIN public.calendar_events e ON e.id=cs.event_id
+  ORDER BY e.starts_at;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Busy times
+-- ---------------------------------------------------------------------------
+
+-- Whether a person has something scheduled that overlaps the window: their own
+-- or accepted calendar entries, sessions they teach or study in, and booked
+-- conferences.
+CREATE FUNCTION becomuna_auth.calendar_person_busy(
+  p_person uuid,p_start timestamptz,p_end timestamptz
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM public.calendar_events e JOIN public.calendars c ON c.id=e.calendar_id
+    WHERE c.owner_person_id=p_person AND e.state='scheduled'
+      AND e.starts_at<p_end AND e.ends_at>p_start)
+  OR EXISTS(
+    SELECT 1 FROM public.calendar_participants cp JOIN public.calendar_events e ON e.id=cp.event_id
+    WHERE cp.person_id=p_person AND e.state='scheduled'
+      AND coalesce(cp.response_state,'accepted') IN ('accepted','tentative')
+      AND e.starts_at<p_end AND e.ends_at>p_start)
+  OR EXISTS(
+    SELECT 1 FROM public.class_staff_assignments a JOIN public.class_sessions s ON s.class_id=a.class_id
+    JOIN public.calendar_events e ON e.id=s.event_id
+    WHERE a.person_id=p_person AND e.state='scheduled'
+      AND e.starts_at<p_end AND e.ends_at>p_start
+      AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at))
+  OR EXISTS(
+    SELECT 1 FROM public.class_enrollments ce JOIN public.class_sessions s ON s.class_id=ce.class_id
+    JOIN public.calendar_events e ON e.id=s.event_id
+    WHERE ce.person_id=p_person AND ce.state='active' AND e.state='scheduled'
+      AND e.starts_at<p_end AND e.ends_at>p_start
+      AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at))
+  OR EXISTS(
+    SELECT 1 FROM public.conference_series cs JOIN public.conference_slots sl ON sl.series_id=cs.id
+    JOIN public.calendar_events e ON e.id=sl.event_id
+    WHERE cs.organizer_id=p_person AND e.state='scheduled'
+      AND EXISTS(SELECT 1 FROM public.conference_bookings b WHERE b.slot_id=sl.id AND b.state='booked')
+      AND e.starts_at<p_end AND e.ends_at>p_start)
+$$;
+
+-- Which of the named people are busy in the window. The actor and each person
+-- must take part in the operation; nothing about the entries is returned.
+CREATE FUNCTION becomuna_auth.personal_calendar_busy(
+  p_operation uuid,p_persons uuid[],p_start timestamptz,p_end timestamptz
+) RETURNS TABLE(person_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF p_operation IS NULL OR p_persons IS NULL OR cardinality(p_persons) NOT BETWEEN 1 AND 25
+    OR p_start IS NULL OR p_end IS NULL OR p_end<=p_start OR p_end-p_start>interval '24 hours' THEN
+    RAISE EXCEPTION 'busy time request is invalid' USING ERRCODE='23514';
+  END IF;
+  IF NOT becomuna_auth.personal_calendar_operation_person(p_operation,becomuna_auth.actor()) THEN
+    RAISE EXCEPTION 'calendar operation not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  SELECT DISTINCT p.id FROM unnest(p_persons) p(id)
+  WHERE becomuna_auth.personal_calendar_operation_person(p_operation,p.id)
+    AND becomuna_auth.calendar_person_busy(p.id,p_start,p_end)
+  ORDER BY p.id;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Meeting links
+-- ---------------------------------------------------------------------------
+
+-- The organizer of an appointment (the owner of its personal calendar) or of
+-- an organization event.
+CREATE FUNCTION becomuna_auth.calendar_event_link_organizer(p_event uuid)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT coalesce(
+    (SELECT c.owner_person_id FROM public.calendar_events e JOIN public.calendars c ON c.id=e.calendar_id
+      WHERE e.id=p_event AND c.owner_person_id IS NOT NULL),
+    (SELECT i.organizer_person_id FROM public.interest_events i
+      WHERE i.event_id=p_event AND i.organizer_person_id IS NOT NULL ORDER BY i.id LIMIT 1))
+$$;
+
+CREATE FUNCTION becomuna_auth.set_my_calendar_event_link(
+  p_session uuid,p_digest text,p_event uuid,p_url text
+) RETURNS TABLE(event_id uuid,url text,set_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; v_url text:=nullif(btrim(p_url),'');
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_event IS NULL OR becomuna_auth.calendar_event_link_organizer(p_event) IS DISTINCT FROM actor_id THEN
+    RAISE EXCEPTION 'meeting link not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_url IS NOT NULL AND (v_url !~ '^https://[^[:space:]]+$' OR length(v_url)>500) THEN
+    RAISE EXCEPTION 'meeting link must be an https address' USING ERRCODE='23514';
+  END IF;
+  PERFORM 1 FROM public.calendar_events e WHERE e.id=p_event FOR UPDATE;
+  IF v_url IS NULL THEN
+    DELETE FROM public.calendar_event_links l WHERE l.event_id=p_event;
+  ELSE
+    INSERT INTO public.calendar_event_links(id,event_id,url,set_by,set_at)
+    VALUES(p_event,p_event,v_url,actor_id,clock_timestamp())
+    ON CONFLICT ON CONSTRAINT calendar_event_links_event_id_key DO UPDATE
+      SET url=EXCLUDED.url,set_by=EXCLUDED.set_by,set_at=EXCLUDED.set_at
+      WHERE public.calendar_event_links.url<>EXCLUDED.url;
+  END IF;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),actor_id,p_session,
+    CASE WHEN v_url IS NULL THEN 'calendar.meeting_link_removed' ELSE 'calendar.meeting_link_set' END,
+    'calendar_event',p_event,clock_timestamp(),'{}'::jsonb);
+  RETURN QUERY SELECT p_event,l.url,l.set_at FROM (SELECT 1) one
+    LEFT JOIN public.calendar_event_links l ON l.event_id=p_event;
+END $$;
+
+-- The link of an event the actor organizes or takes part in.
+CREATE FUNCTION becomuna_auth.my_calendar_event_link(p_event uuid)
+RETURNS TABLE(event_id uuid,url text,set_at timestamptz,can_edit boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT p_event,l.url,l.set_at,
+    becomuna_auth.calendar_event_link_organizer(p_event)=becomuna_auth.actor()
+  FROM (SELECT 1) one LEFT JOIN public.calendar_event_links l ON l.event_id=p_event
+  WHERE becomuna_auth.calendar_event_link_organizer(p_event)=becomuna_auth.actor()
+    OR EXISTS(SELECT 1 FROM public.calendar_participants cp
+      WHERE cp.event_id=p_event AND cp.person_id=becomuna_auth.actor()
+        AND coalesce(cp.response_state,'accepted')<>'declined')
+    OR EXISTS(SELECT 1 FROM public.interest_events i
+      JOIN public.interest_event_registrations r ON r.event_id=i.id
+      JOIN public.prospects p ON p.id=r.prospect_id
+      WHERE i.event_id=p_event AND p.person_id=becomuna_auth.actor() AND r.state='registered')
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_family_dependents(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.my_family_calendar(timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_person_busy(uuid,timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_event_link_organizer(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.create_conference_slot_run(uuid,text,uuid,uuid,uuid,text,timestamptz,integer,integer,integer,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.personal_calendar_busy(uuid,uuid[],timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.set_my_calendar_event_link(uuid,text,uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.my_calendar_event_link(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_conference_slot_run(uuid,text,uuid,uuid,uuid,text,timestamptz,integer,integer,integer,integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.personal_calendar_busy(uuid,uuid[],timestamptz,timestamptz) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.set_my_calendar_event_link(uuid,text,uuid,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_calendar_event_link(uuid) TO becomuna_app;
+
+-- forward/0137-calendar-event-series-edits.sql
+-- WS-CALENDAR: repeating organization events and "this and following" edits.
+--
+-- 1. Organization event series reuse the 0129 series tables: an organization
+--    event is a calendar event on the operation's "Organization events"
+--    calendar, so a series row names that calendar and each occurrence names
+--    the event. Each occurrence is an ordinary organization event (draft,
+--    published, invited, rescheduled and cancelled on its own).
+-- 2. Appointment series and organization event series can be changed from one
+--    occurrence on: the new time and length apply to it, and each later
+--    scheduled occurrence keeps its place in the pattern at the new local
+--    time. Organization event series can also be cancelled from one on.
+
+COMMENT ON TABLE public.calendar_event_series
+  IS 'Repeating personal appointment or organization event; each occurrence is a calendar event';
+
+-- ---------------------------------------------------------------------------
+-- 1. Organization event series
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.create_organization_event_series(
+  p_session uuid,p_digest text,p_operation uuid,p_series uuid,p_purpose text,p_visibility text,
+  p_title text,p_description text,p_starts timestamptz,p_ends timestamptz,p_timezone text,
+  p_site uuid,p_space uuid,p_frequency text,p_interval integer,p_count integer
+) RETURNS TABLE(series_id uuid,sequence integer,event_id uuid,starts_at timestamptz,ends_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; existing public.calendar_event_series%ROWTYPE; v_start timestamptz; v_event uuid;
+BEGIN
+  actor_id:=becomuna_auth.require_organization_event_actor(p_session,p_digest,p_operation);
+  IF p_series IS NULL OR p_frequency IS NULL OR p_frequency NOT IN ('daily','weekly','monthly')
+    OR p_interval IS NULL OR p_interval NOT BETWEEN 1 AND 12
+    OR p_count IS NULL OR p_count NOT BETWEEN 2 AND 52
+    OR p_starts IS NULL OR p_ends IS NULL OR p_ends<=p_starts
+    OR date_trunc('minute',p_starts)<>p_starts OR date_trunc('minute',p_ends)<>p_ends
+    OR p_timezone IS NULL OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=p_timezone) THEN
+    RAISE EXCEPTION 'invalid organization event series' USING ERRCODE='23514';
+  END IF;
+  IF becomuna_auth.calendar_series_start(p_starts,p_timezone,p_frequency,p_interval,p_count)
+      > p_starts+interval '2 years' THEN
+    RAISE EXCEPTION 'organization event series is longer than two years' USING ERRCODE='23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(173,hashtext('calendar-series:'||p_series::text));
+  SELECT * INTO existing FROM public.calendar_event_series s WHERE s.id=p_series FOR UPDATE;
+  IF existing.id IS NOT NULL AND (existing.organizer_person_id<>actor_id
+      OR existing.title<>btrim(p_title) OR existing.first_starts_at<>p_starts
+      OR existing.duration_minutes*interval '1 minute'<>p_ends-p_starts OR existing.frequency<>p_frequency
+      OR existing.interval_count<>p_interval OR existing.occurrence_count<>p_count
+      OR NOT EXISTS(SELECT 1 FROM public.calendars c WHERE c.id=existing.calendar_id
+        AND c.operation_id=p_operation AND c.owner_person_id IS NULL)) THEN
+    RAISE EXCEPTION 'organization event series idempotency conflict' USING ERRCODE='23505';
+  END IF;
+  FOR i IN 1..p_count LOOP
+    v_start:=becomuna_auth.calendar_series_start(p_starts,p_timezone,p_frequency,p_interval,i);
+    v_event:=md5('organization-event-series-occurrence:'||p_series::text||':'||i::text)::uuid;
+    -- Validates the purpose, visibility, title, site and room, and replays an
+    -- occurrence created by an earlier attempt.
+    PERFORM 1 FROM becomuna_auth.create_organization_event(
+      p_session,p_digest,p_operation,v_event,p_purpose,p_visibility,p_title,p_description,
+      v_start,v_start+(p_ends-p_starts),p_timezone,p_site,p_space);
+    IF i=1 AND existing.id IS NULL THEN
+      INSERT INTO public.calendar_event_series(id,calendar_id,organizer_person_id,title,
+        first_starts_at,duration_minutes,frequency,interval_count,occurrence_count)
+      SELECT p_series,e.calendar_id,actor_id,btrim(p_title),p_starts,
+        (extract(epoch FROM p_ends-p_starts)/60)::integer,p_frequency,p_interval,p_count
+      FROM public.calendar_events e WHERE e.id=v_event;
+      INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),actor_id,p_session,'organization_event.series_created','calendar_event_series',
+        p_series,clock_timestamp(),jsonb_build_object('frequency',p_frequency,'interval',p_interval,'count',p_count));
+    END IF;
+    INSERT INTO public.calendar_series_occurrences(id,series_id,sequence,event_id)
+    VALUES(v_event,p_series,i,v_event) ON CONFLICT DO NOTHING;
+  END LOOP;
+  RETURN QUERY
+  SELECT o.series_id,o.sequence,o.event_id,e.starts_at,e.ends_at
+  FROM public.calendar_series_occurrences o JOIN public.calendar_events e ON e.id=o.event_id
+  WHERE o.series_id=p_series ORDER BY o.sequence;
+END $$;
+
+-- Series facts for an organization event the actor may manage.
+CREATE FUNCTION becomuna_auth.organization_event_series_of(p_event uuid)
+RETURNS TABLE(
+  series_id uuid,frequency text,interval_count integer,occurrence_count integer,
+  sequence integer,scheduled_following integer
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.id,s.frequency,s.interval_count,s.occurrence_count,o.sequence,
+    (SELECT count(*)::integer FROM public.calendar_series_occurrences later
+       JOIN public.calendar_events le ON le.id=later.event_id
+     WHERE later.series_id=s.id AND later.sequence>=o.sequence
+       AND le.state='scheduled' AND le.ends_at>now())
+  FROM public.calendar_series_occurrences o
+  JOIN public.calendar_event_series s ON s.id=o.series_id
+  JOIN public.calendars c ON c.id=s.calendar_id AND c.owner_person_id IS NULL
+  JOIN public.interest_events i ON i.id=o.event_id
+  WHERE o.event_id=p_event AND becomuna_auth.organization_event_authorized(c.operation_id)
+$$;
+
+-- The series and position of an occurrence, for a command. Organization
+-- series need event management in the operation; appointment series need the
+-- organizer.
+CREATE FUNCTION becomuna_auth.calendar_series_position(p_event uuid,p_actor uuid,p_organization boolean)
+RETURNS TABLE(series_id uuid,sequence integer,frequency text,interval_count integer,timezone text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.id,o.sequence,s.frequency,s.interval_count,c.timezone
+  FROM public.calendar_series_occurrences o
+  JOIN public.calendar_event_series s ON s.id=o.series_id
+  JOIN public.calendars c ON c.id=s.calendar_id
+  WHERE o.event_id=p_event
+    AND CASE WHEN p_organization
+      THEN c.owner_person_id IS NULL AND EXISTS(SELECT 1 FROM public.interest_events i WHERE i.id=o.event_id)
+        AND becomuna_auth.organization_event_authorized(c.operation_id)
+      ELSE c.owner_person_id=p_actor AND s.organizer_person_id=p_actor END
+$$;
+
+CREATE FUNCTION becomuna_auth.cancel_organization_event_series_from(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; pos record; v_cancelled integer:=0; r record;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO pos FROM becomuna_auth.calendar_series_position(p_event,actor_id,true);
+  IF pos.series_id IS NULL THEN
+    RAISE EXCEPTION 'organization event series occurrence not found' USING ERRCODE='02000';
+  END IF;
+  PERFORM pg_advisory_xact_lock(173,hashtext('calendar-series:'||pos.series_id::text));
+  FOR r IN
+    SELECT o.event_id,i.revision FROM public.calendar_series_occurrences o
+    JOIN public.calendar_events e ON e.id=o.event_id
+    JOIN public.interest_events i ON i.id=o.event_id
+    WHERE o.series_id=pos.series_id AND o.sequence>=pos.sequence
+      AND e.state='scheduled' AND e.ends_at>clock_timestamp()
+    ORDER BY o.sequence
+  LOOP
+    PERFORM 1 FROM becomuna_auth.cancel_organization_event(p_session,p_digest,r.event_id,r.revision);
+    v_cancelled:=v_cancelled+1;
+  END LOOP;
+  RETURN v_cancelled;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. This and following
+-- ---------------------------------------------------------------------------
+
+-- Moves an occurrence and every later scheduled one that has not ended to the
+-- new local time and length, keeping each in its place in the pattern, and
+-- renames them. Returns the number changed. Replays change nothing more.
+CREATE FUNCTION becomuna_auth.change_calendar_series_from(
+  p_session uuid,p_digest text,p_event uuid,p_organization boolean,
+  p_title text,p_description text,p_starts timestamptz,p_ends timestamptz
+) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; pos record; r record; v_start timestamptz; v_changed integer:=0;
+  ev becomuna_auth.organization_event;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_starts IS NULL OR p_ends IS NULL OR p_ends<=p_starts
+    OR date_trunc('minute',p_starts)<>p_starts OR date_trunc('minute',p_ends)<>p_ends
+    OR btrim(coalesce(p_title,''))='' THEN
+    RAISE EXCEPTION 'invalid series change' USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO pos FROM becomuna_auth.calendar_series_position(p_event,actor_id,p_organization);
+  IF pos.series_id IS NULL THEN
+    RAISE EXCEPTION 'calendar series occurrence not found' USING ERRCODE='02000';
+  END IF;
+  PERFORM pg_advisory_xact_lock(173,hashtext('calendar-series:'||pos.series_id::text));
+  FOR r IN
+    SELECT o.event_id,o.sequence,e.starts_at,e.ends_at FROM public.calendar_series_occurrences o
+    JOIN public.calendar_events e ON e.id=o.event_id
+    WHERE o.series_id=pos.series_id AND o.sequence>=pos.sequence
+      AND e.state='scheduled' AND (e.ends_at>clock_timestamp() OR o.event_id=p_event)
+    ORDER BY o.sequence
+  LOOP
+    v_start:=becomuna_auth.calendar_series_start(p_starts,pos.timezone,pos.frequency,
+      pos.interval_count,r.sequence-pos.sequence+1);
+    IF p_organization THEN
+      SELECT * INTO ev FROM becomuna_auth.organization_event_record(r.event_id);
+      IF ev.title IS DISTINCT FROM btrim(p_title)
+        OR ev.description IS DISTINCT FROM nullif(btrim(coalesce(p_description,'')),'') THEN
+        PERFORM 1 FROM becomuna_auth.revise_organization_event(p_session,p_digest,r.event_id,
+          ev.revision,p_title,p_description,ev.visibility);
+      END IF;
+      IF r.starts_at<>v_start OR r.ends_at<>v_start+(p_ends-p_starts) THEN
+        PERFORM 1 FROM becomuna_auth.reschedule_organization_event(p_session,p_digest,r.event_id,
+          r.starts_at,r.ends_at,v_start,v_start+(p_ends-p_starts),ev.space_id);
+      END IF;
+    ELSE
+      PERFORM 1 FROM becomuna_auth.change_my_calendar_event(p_session,p_digest,r.event_id,
+        r.starts_at,r.ends_at,p_title,v_start,v_start+(p_ends-p_starts));
+    END IF;
+    v_changed:=v_changed+1;
+  END LOOP;
+  IF pos.sequence=1 THEN
+    UPDATE public.calendar_event_series s SET title=btrim(p_title),first_starts_at=p_starts,
+      duration_minutes=(extract(epoch FROM p_ends-p_starts)/60)::integer
+    WHERE s.id=pos.series_id;
+  END IF;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),actor_id,p_session,'calendar.series_changed_from','calendar_event_series',
+    pos.series_id,clock_timestamp(),jsonb_build_object('sequence',pos.sequence,'changed',v_changed));
+  RETURN v_changed;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.create_organization_event_series(uuid,text,uuid,uuid,text,text,text,text,timestamptz,timestamptz,text,uuid,uuid,text,integer,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_event_series_of(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_series_position(uuid,uuid,boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.cancel_organization_event_series_from(uuid,text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.change_calendar_series_from(uuid,text,uuid,boolean,text,text,timestamptz,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_organization_event_series(uuid,text,uuid,uuid,text,text,text,text,timestamptz,timestamptz,text,uuid,uuid,text,integer,integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_event_series_of(uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_organization_event_series_from(uuid,text,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.change_calendar_series_from(uuid,text,uuid,boolean,text,text,timestamptz,timestamptz) TO becomuna_app;
+
+-- forward/0138-person-record-depth.sql
 -- Person record depth and lifecycle (WS-PEOPLE-LIFECYCLE-360).
 --
 -- 0124 gave each organization one person record. This migration fills it in:

@@ -97,6 +97,19 @@ const projections = {
     endsAt: timestamp,
     capacity: integer,
   }),
+  createConferenceSlotRun: recordSchemaOf({
+    runId: uuidSchema,
+    seriesId: uuidSchema,
+    slots: {
+      type: 'array',
+      items: recordSchemaOf({
+        slotId: uuidSchema,
+        eventId: uuidSchema,
+        startsAt: timestamp,
+        endsAt: timestamp,
+      }),
+    },
+  }),
   prepareConference: recordSchemaOf({
     bookingId: uuidSchema,
     noteId: uuidSchema,
@@ -477,6 +490,74 @@ export function registerConferenceRoutes(
           title: string;
           startsAt: string;
           endsAt: string;
+          capacity: number;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/conference-series/:seriesId/slot-runs',
+    {
+      schema: {
+        operationId: 'createConferenceSlotRun',
+        tags: ['Conferences'],
+        summary:
+          'Office hours: back-to-back slots at the same local time each week',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['seriesId'],
+          properties: { seriesId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'calendarId',
+            'title',
+            'firstStartsAt',
+            'slotMinutes',
+            'slotsPerDay',
+            'weeks',
+            'capacity',
+            'idempotencyKey',
+          ],
+          properties: {
+            calendarId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            firstStartsAt: { type: 'string', format: 'date-time' },
+            slotMinutes: { type: 'integer', minimum: 5, maximum: 240 },
+            slotsPerDay: { type: 'integer', minimum: 1, maximum: 12 },
+            weeks: { type: 'integer', minimum: 1, maximum: 26 },
+            capacity: { type: 'integer', minimum: 1, maximum: 99 },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: projections.createConferenceSlotRun,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const result = await service.createSlotRun(
+        bearerCredential(request.headers.authorization),
+        (request.params as { seriesId: string }).seriesId,
+        request.body as {
+          calendarId: string;
+          title: string;
+          firstStartsAt: string;
+          slotMinutes: number;
+          slotsPerDay: number;
+          weeks: number;
           capacity: number;
           idempotencyKey: string;
         },

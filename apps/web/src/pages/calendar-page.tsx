@@ -50,6 +50,8 @@ const calendarSourceChoices: readonly (PersonalCalendarSource | 'all')[] = [
   'conference',
   'supervision',
   'facilitation',
+  'due',
+  'closure',
 ];
 
 export { calendarSources } from '../lib/calendar-sources.js';

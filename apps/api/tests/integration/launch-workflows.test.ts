@@ -1866,6 +1866,107 @@ void test(
       const publishedEventId = await createWebsiteEvent('public', true);
       const draftEventId = await createWebsiteEvent('public', false);
       const membersEventId = await createWebsiteEvent('members', true);
+      // Repeating organization events: each occurrence is its own draft;
+      // changes and cancellation apply from one occurrence on.
+      const eventSeriesId = randomUUID();
+      const eventSeriesStart = new Date(
+        Math.ceil((Date.now() + 72 * 3600000) / 60000) * 60000,
+      );
+      const eventSeriesBody = {
+        operationId: IDS.operation,
+        purpose: 'community' as const,
+        visibility: 'members' as const,
+        title: 'Weekly open house',
+        startsAt: eventSeriesStart.toISOString(),
+        endsAt: new Date(eventSeriesStart.getTime() + 3600000).toISOString(),
+        timezone: 'UTC',
+        frequency: 'weekly' as const,
+        interval: 1,
+        count: 3,
+      };
+      const eventSeries = await client.PUT(
+        '/api/v1/organization-event-series/{seriesId}',
+        {
+          params: { path: { seriesId: eventSeriesId } },
+          headers: harborHeaders,
+          body: eventSeriesBody,
+        },
+      );
+      assert.equal(
+        eventSeries.response.status,
+        200,
+        JSON.stringify(eventSeries.error),
+      );
+      const eventOccurrences = eventSeries.data?.occurrences ?? [];
+      assert.equal(eventOccurrences.length, 3);
+      assert.equal(
+        Date.parse(eventOccurrences[2]?.startsAt ?? '') -
+          eventSeriesStart.getTime(),
+        14 * 86400000,
+      );
+      const eventSeriesReplay = await client.PUT(
+        '/api/v1/organization-event-series/{seriesId}',
+        {
+          params: { path: { seriesId: eventSeriesId } },
+          headers: harborHeaders,
+          body: eventSeriesBody,
+        },
+      );
+      assert.deepEqual(eventSeriesReplay.data, eventSeries.data);
+      const secondEvent = eventOccurrences[1]?.eventId ?? '';
+      const eventFacts = await client.GET(
+        '/api/v1/organization-events/{eventId}/series',
+        { params: { path: { eventId: secondEvent } }, headers: harborHeaders },
+      );
+      assert.equal(eventFacts.data?.sequence, 2);
+      assert.equal(eventFacts.data?.scheduledFollowing, 2);
+      const secondEventStart = Date.parse(eventOccurrences[1]?.startsAt ?? '');
+      const eventChange = await client.POST(
+        '/api/v1/organization-events/{eventId}/series-change',
+        {
+          params: { path: { eventId: secondEvent } },
+          headers: harborHeaders,
+          body: {
+            title: 'Weekly open house (evening)',
+            startsAt: new Date(secondEventStart + 7200000).toISOString(),
+            endsAt: new Date(
+              secondEventStart + 7200000 + 5400000,
+            ).toISOString(),
+          },
+        },
+      );
+      assert.equal(
+        eventChange.response.status,
+        200,
+        JSON.stringify(eventChange.error),
+      );
+      assert.equal(eventChange.data?.changed, 2);
+      const lastEvent = await client.GET(
+        '/api/v1/organization-events/{eventId}',
+        {
+          params: { path: { eventId: eventOccurrences[2]?.eventId ?? '' } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(lastEvent.data?.title, 'Weekly open house (evening)');
+      assert.equal(
+        Date.parse(lastEvent.data?.startsAt ?? '') - eventSeriesStart.getTime(),
+        14 * 86400000 + 7200000,
+      );
+      const eventSeriesCancel = await client.POST(
+        '/api/v1/organization-events/{eventId}/series-cancellation',
+        { params: { path: { eventId: secondEvent } }, headers: harborHeaders },
+      );
+      assert.equal(eventSeriesCancel.data?.cancelled, 2);
+      const firstEventAfter = await client.GET(
+        '/api/v1/organization-events/{eventId}',
+        {
+          params: { path: { eventId: eventOccurrences[0]?.eventId ?? '' } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(firstEventAfter.data?.state, 'scheduled');
+      assert.equal(firstEventAfter.data?.title, 'Weekly open house');
       // Invitees: organizers list, search, invite and remove people taking
       // part in the operation; other people and other actors are refused.
       const ADA = 'f1000000-0000-4000-8000-000000000020';

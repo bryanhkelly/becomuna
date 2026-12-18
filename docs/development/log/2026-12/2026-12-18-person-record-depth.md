@@ -4,7 +4,7 @@
 
 ## Meaningful changes
 
-### Database: `MIGRATION_ID-person-record-depth`
+### Database: `0138-person-record-depth`
 
 The migration adds columns and functions; it changes no existing command except the directory read, which gains optional filters and keeps its 0124 behavior when they are omitted.
 

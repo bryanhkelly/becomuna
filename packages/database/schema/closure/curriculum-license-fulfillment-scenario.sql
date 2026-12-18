@@ -772,6 +772,157 @@ BEGIN
     OR (SELECT count(*) FROM financial_obligations WHERE reference='purchase-line:'||paid_line::text)<>1
     THEN RAISE EXCEPTION 'organizational invoice lineage mismatch'; END IF;
 
+  -- 0134: hosted checkout by buyer finance, verified provider payment, seller
+  -- fulfillment, then the seller and supplier payouts and their reversals.
+  -- Everything rolls back so the remaining lifecycle is unchanged.
+  IF to_regprocedure('becomuna_auth.start_curriculum_checkout(uuid,text,uuid,uuid)') IS NOT NULL THEN
+  BEGIN
+    DECLARE
+      seller_acct uuid:=gen_random_uuid(); supplier_acct uuid:=gen_random_uuid();
+      pay_id uuid; terms record; payout record; rev record; ref_refund uuid:=gen_random_uuid();
+      lost uuid:=gen_random_uuid(); st supplier_transfers%ROWTYPE; t seller_transfers%ROWTYPE;
+    BEGIN
+      SET LOCAL ROLE becomuna_payment_worker;
+      IF EXISTS(SELECT 1 FROM becomuna_auth.provider_purchase_terms(paid_order)) THEN
+        RAISE EXCEPTION 'curriculum order payable before checkout'; END IF;
+      RESET ROLE;
+      -- The seller cannot open the buyer's checkout.
+      PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+      PERFORM set_config('becomuna.workspace_organization_id',paid_buyer::text,true);
+      PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+      SET LOCAL ROLE becomuna_app;
+      BEGIN
+        PERFORM becomuna_auth.start_curriculum_checkout(sess,token,paid_buyer,paid_order);
+        RAISE EXCEPTION 'seller opened buyer checkout';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+      PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+      BEGIN
+        PERFORM becomuna_auth.start_curriculum_checkout(paid_buyer_sess,repeat('e',64),paid_buyer,paid_order);
+        RAISE EXCEPTION 'checkout crossed selected organization';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM set_config('becomuna.workspace_organization_id',paid_buyer::text,true);
+      SELECT * INTO terms FROM becomuna_auth.start_curriculum_checkout(paid_buyer_sess,repeat('e',64),paid_buyer,paid_order);
+      IF terms.invoice_id IS DISTINCT FROM invoice OR terms.total<>100 OR terms.currency<>'USD' THEN
+        RAISE EXCEPTION 'curriculum checkout terms mismatch'; END IF;
+      PERFORM becomuna_auth.start_curriculum_checkout(paid_buyer_sess,repeat('e',64),paid_buyer,paid_order);
+      RESET ROLE;
+      IF (SELECT started_by FROM curriculum_checkouts WHERE order_id=paid_order) IS DISTINCT FROM paid_buyer_actor THEN
+        RAISE EXCEPTION 'checkout starter not recorded'; END IF;
+      -- The payment worker records the verified provider payment.
+      SET LOCAL ROLE becomuna_payment_worker;
+      SELECT * INTO terms FROM becomuna_auth.provider_purchase_terms(paid_order);
+      IF terms.buyer_kind<>'organization' OR terms.amount<>100 OR terms.invoice_id IS DISTINCT FROM invoice THEN
+        RAISE EXCEPTION 'curriculum provider terms mismatch'; END IF;
+      SELECT * INTO terms FROM becomuna_auth.record_provider_payment('stripe','acct_platform','evt_ws08',
+        repeat('a',64),paid_order,'pi_ws08',100,'usd',gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+      IF terms.allocation_id IS NULL OR terms.outstanding<>0 OR terms.replayed THEN
+        RAISE EXCEPTION 'curriculum provider payment not applied'; END IF;
+      pay_id:=terms.payment_id;
+      RESET ROLE;
+      IF (SELECT allocated_by FROM payment_line_allocations WHERE payment_id=pay_id) IS DISTINCT FROM paid_buyer_actor THEN
+        RAISE EXCEPTION 'allocation actor is not the checkout starter'; END IF;
+      PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+      PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+      SET LOCAL ROLE becomuna_app;
+      PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,paid_order,paid_line,gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+      RESET ROLE;
+      -- No payout until both parties' accounts are active.
+      INSERT INTO seller_payout_accounts(id,organization_id,provider,provider_account,external_id,state,payouts_enabled,fee_basis_points)
+      VALUES(seller_acct,distributor,'stripe','acct_platform','acct_seller','active',true,1000),
+            (supplier_acct,supplier,'stripe','acct_platform','acct_supplier','onboarding',false,1000);
+      SET LOCAL ROLE becomuna_payment_worker;
+      IF EXISTS(SELECT 1 FROM becomuna_auth.pending_curriculum_payouts('stripe','acct_platform',0,50)) THEN
+        RAISE EXCEPTION 'payout without supplier account'; END IF;
+      RESET ROLE;
+      UPDATE seller_payout_accounts SET state='active',payouts_enabled=true WHERE id=supplier_acct;
+      SET LOCAL ROLE becomuna_payment_worker;
+      IF EXISTS(SELECT 1 FROM becomuna_auth.pending_seller_transfers('stripe','acct_platform',0,50)) THEN
+        RAISE EXCEPTION 'curriculum sale in personal payouts'; END IF;
+      IF EXISTS(SELECT 1 FROM becomuna_auth.pending_curriculum_payouts('stripe','acct_platform',48,50)) THEN
+        RAISE EXCEPTION 'curriculum payout before hold'; END IF;
+      SELECT * INTO payout FROM becomuna_auth.pending_curriculum_payouts('stripe','acct_platform',0,50);
+      IF payout.payment_id IS DISTINCT FROM pay_id OR payout.gross<>100 OR payout.fee<>10
+        OR payout.supplier_share<>70 OR payout.net<>20 OR payout.destination<>'acct_seller'
+        OR payout.supplier_destination<>'acct_supplier' THEN
+        RAISE EXCEPTION 'curriculum payout terms mismatch: %', row_to_json(payout); END IF;
+      BEGIN
+        PERFORM becomuna_auth.record_curriculum_payout('stripe','acct_platform',pay_id,seller_acct,'tr_seller',
+          supplier_acct,'tr_supplier',100,10,60,30,gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+        RAISE EXCEPTION 'changed payout split recorded';
+      EXCEPTION WHEN check_violation THEN NULL; END;
+      PERFORM becomuna_auth.record_curriculum_payout('stripe','acct_platform',pay_id,seller_acct,'tr_seller',
+        supplier_acct,'tr_supplier',100,10,70,20,gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+      IF NOT (SELECT replayed FROM becomuna_auth.record_curriculum_payout('stripe','acct_platform',pay_id,seller_acct,'tr_seller',
+          supplier_acct,'tr_supplier',100,10,70,20,gen_random_uuid(),gen_random_uuid(),gen_random_uuid())) THEN
+        RAISE EXCEPTION 'payout replay not recognized'; END IF;
+      BEGIN
+        PERFORM becomuna_auth.record_curriculum_payout('stripe','acct_platform',pay_id,seller_acct,'tr_seller',
+          supplier_acct,'tr_other',100,10,70,20,gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+        RAISE EXCEPTION 'conflicting payout replay accepted';
+      EXCEPTION WHEN unique_violation THEN NULL; END;
+      IF EXISTS(SELECT 1 FROM becomuna_auth.pending_curriculum_payouts('stripe','acct_platform',0,50)) THEN
+        RAISE EXCEPTION 'paid sale still pending'; END IF;
+      RESET ROLE;
+      SELECT * INTO t FROM seller_transfers WHERE payment_id=pay_id;
+      SELECT * INTO st FROM supplier_transfers WHERE payment_id=pay_id;
+      IF t.net<>20 OR t.supplier_share<>70 OR t.fee<>10 OR st.amount<>70 OR st.external_id<>'tr_supplier'
+        OR NOT EXISTS(SELECT 1 FROM partner_payables WHERE id=st.payable_id AND state='paid' AND amount=70
+          AND payee_id=supplier AND payment_id=pay_id) THEN
+        RAISE EXCEPTION 'curriculum payout records mismatch'; END IF;
+      -- A refund of 40 then a lost dispute of 60 take back each party's share.
+      INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
+      VALUES(ref_refund,pay_id,'re_ws08',40,'settled',now());
+      SET LOCAL ROLE becomuna_payment_worker;
+      SELECT * INTO rev FROM becomuna_auth.pending_supplier_reversals('stripe','acct_platform',50);
+      IF rev.source<>'refund' OR rev.source_id<>ref_refund OR rev.amount<>28 OR rev.transfer_reference<>'tr_supplier' THEN
+        RAISE EXCEPTION 'supplier refund reversal mismatch: %', row_to_json(rev); END IF;
+      PERFORM becomuna_auth.record_supplier_reversal('stripe','acct_platform','refund',ref_refund,'trr_supplier1',28,gen_random_uuid());
+      IF NOT (SELECT replayed FROM becomuna_auth.record_supplier_reversal('stripe','acct_platform','refund',ref_refund,'trr_supplier1',28,gen_random_uuid())) THEN
+        RAISE EXCEPTION 'supplier reversal replay not recognized'; END IF;
+      SELECT * INTO rev FROM becomuna_auth.pending_transfer_reversals('stripe','acct_platform',50);
+      IF rev.amount<>8 THEN RAISE EXCEPTION 'seller refund reversal mismatch: %', row_to_json(rev); END IF;
+      PERFORM becomuna_auth.record_transfer_reversal('stripe','acct_platform',ref_refund,'trr_seller1',8,gen_random_uuid());
+      RESET ROLE;
+      INSERT INTO payment_disputes(id,payment_id,provider,provider_account,external_id,amount,currency,reason,state,opened_at,closed_at)
+      VALUES(lost,pay_id,'stripe','acct_platform','dp_ws08',60,'USD','fraudulent','lost',now(),now());
+      SET LOCAL ROLE becomuna_payment_worker;
+      SELECT * INTO rev FROM becomuna_auth.pending_supplier_reversals('stripe','acct_platform',50);
+      IF rev.source<>'dispute' OR rev.amount<>42 THEN
+        RAISE EXCEPTION 'supplier dispute reversal mismatch: %', row_to_json(rev); END IF;
+      BEGIN
+        PERFORM becomuna_auth.record_supplier_reversal('stripe','acct_platform','dispute',lost,'trr_supplier2',43,gen_random_uuid());
+        RAISE EXCEPTION 'supplier over-reversal accepted';
+      EXCEPTION WHEN check_violation THEN NULL; END;
+      PERFORM becomuna_auth.record_supplier_reversal('stripe','acct_platform','dispute',lost,'trr_supplier2',42,gen_random_uuid());
+      IF EXISTS(SELECT 1 FROM becomuna_auth.pending_supplier_reversals('stripe','acct_platform',50)) THEN
+        RAISE EXCEPTION 'supplier reversal still pending'; END IF;
+      RESET ROLE;
+      IF (SELECT reversed FROM supplier_transfers WHERE id=st.id)<>70 THEN
+        RAISE EXCEPTION 'supplier transfer not fully reversed'; END IF;
+      -- Statements: supplier finance sees its transfer; the buyer sees none.
+      PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+      PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+      SET LOCAL ROLE becomuna_app;
+      IF NOT EXISTS(SELECT 1 FROM becomuna_auth.organization_supplier_transfers(supplier,50)
+          WHERE transfer_id=st.id AND amount=70 AND reversed=70 AND distributor_id=distributor) THEN
+        RAISE EXCEPTION 'supplier statement mismatch'; END IF;
+      PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+      PERFORM set_config('becomuna.workspace_organization_id',paid_buyer::text,true);
+      IF EXISTS(SELECT 1 FROM becomuna_auth.organization_supplier_transfers(supplier,50)) THEN
+        RAISE EXCEPTION 'supplier statement exposed to buyer'; END IF;
+      PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+      PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+      IF NOT EXISTS(SELECT 1 FROM becomuna_auth.organization_seller_transfers(distributor,50)
+          WHERE transfer_id=t.id AND supplier_share=70 AND net=20) THEN
+        RAISE EXCEPTION 'seller statement mismatch'; END IF;
+      RESET ROLE;
+      PERFORM set_config('becomuna.workspace_organization_id','',true);
+      RAISE EXCEPTION USING ERRCODE='PZ034', MESSAGE='roll back curriculum payout rehearsal';
+    END;
+  EXCEPTION WHEN SQLSTATE 'PZ034' THEN NULL; END;
+  END IF;
+
   BEGIN
     UPDATE purchase_order_lines SET curriculum_distribution_agreement_id=NULL WHERE id=free_line;
     RAISE EXCEPTION 'mutable terms pin accepted';

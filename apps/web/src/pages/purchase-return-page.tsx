@@ -62,6 +62,14 @@ function PurchaseReturn({
       ),
   );
   const status = invoice.data ? paymentStatus(invoice.data) : undefined;
+  // A curriculum license is bought by an organization, not a person.
+  const buyer = invoice.data?.payerOrganizationId ?? null;
+  const purchasesLink = buyer
+    ? {
+        to: `/organizations/${encodeURIComponent(buyer)}/purchasing`,
+        label: 'Curriculum purchases',
+      }
+    : { to: '/me/purchases', label: 'My purchases' };
   const [attempts, setAttempts] = useState(0);
   const refetch = useRef(invoice.refetch);
   refetch.current = invoice.refetch;
@@ -80,11 +88,21 @@ function PurchaseReturn({
   const resume = () =>
     void retry.execute(
       async () => {
-        const checkout = unwrap(
-          await client.POST('/api/v1/purchases/{orderId}/checkout', {
-            params: { path: { orderId } },
-          }),
-        );
+        const checkout = buyer
+          ? unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/checkout',
+                {
+                  headers: { 'x-becomuna-organization': buyer },
+                  params: { path: { organizationId: buyer, orderId } },
+                },
+              ),
+            )
+          : unwrap(
+              await client.POST('/api/v1/purchases/{orderId}/checkout', {
+                params: { path: { orderId } },
+              }),
+            );
         const url = checkoutDestination(checkout.checkoutUrl);
         if (!url) throw new Error('The payment page could not be opened.');
         return url;
@@ -108,7 +126,7 @@ function PurchaseReturn({
         title={title}
         actions={
           <Button asChild variant="secondary">
-            <Link to="/me/purchases">My purchases</Link>
+            <Link to={purchasesLink.to}>{purchasesLink.label}</Link>
           </Button>
         }
       />
@@ -121,7 +139,13 @@ function PurchaseReturn({
         }
         onRetry={() => void invoice.refetch()}
       >
-        {status === 'paid' ? (
+        {status === 'paid' && buyer ? (
+          <Notice tone="success" announcement="polite">
+            Your payment is recorded. The seller fulfills the curriculum license
+            next; follow it in{' '}
+            <Link to={purchasesLink.to}>{purchasesLink.label}</Link>.
+          </Notice>
+        ) : status === 'paid' ? (
           <Notice tone="success" announcement="polite">
             Your payment is recorded. Access is granted once fulfillment
             completes; then register for a Class from{' '}

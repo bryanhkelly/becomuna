@@ -25,6 +25,7 @@ import {
   type AccrueCurriculumSupplierPayableBody,
   type ReviewCurriculumSupplierPayableBody,
 } from './curriculum-service.js';
+import type { PaymentProvider } from './payment-provider.js';
 
 const textSchema = { type: 'string' } as const;
 const integerSchema = { type: 'integer' } as const;
@@ -329,9 +330,51 @@ function registerCurriculumPurchaseReadbackRoutes(
 export function registerCurriculumCommerceRoutes(
   app: FastifyInstance,
   database: Database,
+  paymentProvider?: PaymentProvider,
 ): void {
-  const service = createCurriculumCommerceService(database);
+  const service = createCurriculumCommerceService(database, paymentProvider);
   registerCurriculumPurchaseReadbackRoutes(app, database);
+
+  app.post<{
+    Params: { organizationId: string; orderId: string };
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum-purchases/:orderId/checkout',
+    {
+      schema: {
+        operationId: 'startCurriculumCheckout',
+        tags: ['Commerce'],
+        summary:
+          "Open hosted checkout for the buyer organization's curriculum invoice",
+        description:
+          'Buyer finance pays the issued invoice of an accepted curriculum purchase through the platform hosted checkout. Becomuna records the payment only from a verified provider event; the seller then fulfills the license. Becomuna pays the seller and the supplier their shares after the payout hold.',
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          orderId: uuidSchema,
+        }),
+        response: {
+          200: recordSchemaOf({
+            orderId: uuidSchema,
+            invoiceId: uuidSchema,
+            currency: textSchema,
+            total: decimalText,
+            provider: textSchema,
+            checkoutUrl: { type: 'string', format: 'uri' },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, orderId } = request.params;
+      return service.startCurriculumCheckout(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        orderId.toLowerCase(),
+      );
+    },
+  );
 
   app.get<{
     Params: { organizationId: string };

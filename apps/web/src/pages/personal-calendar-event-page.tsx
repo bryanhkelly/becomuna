@@ -17,6 +17,7 @@ import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form.js';
+import { MeetingLinkPanel } from '../components/meeting-link-panel.js';
 import { unwrap } from '../lib/api.js';
 import {
   calendarFileName,
@@ -199,6 +200,9 @@ export function PersonalCalendarEventPage() {
                   </Button>
                 </div>
               ) : null}
+              {eventId ? (
+                <MeetingLinkPanel eventId={eventId} open={open} />
+              ) : null}
               {canReply ? (
                 <div className="action-row" role="group" aria-label="Reply">
                   {responses.map(([value, label]) => (
@@ -272,26 +276,63 @@ export function PersonalCalendarEventPage() {
                         required: true,
                         initialValue: localDateTimeInput(event.endsAt),
                       },
+                      ...(series.data && series.data.scheduledFollowing > 1
+                        ? [
+                            {
+                              name: 'scope',
+                              label: 'Apply to',
+                              description:
+                                'Later appointments keep their place in the pattern at the new time.',
+                              type: 'select' as const,
+                              initialValue: 'this',
+                              options: [
+                                { value: 'this', label: 'This appointment' },
+                                {
+                                  value: 'following',
+                                  label: `This and following (${series.data.scheduledFollowing})`,
+                                },
+                              ],
+                            },
+                          ]
+                        : []),
                     ]}
                     submitLabel="Save changes"
                     successLabel="Appointment updated."
-                    refresh={[appointment.refetch]}
+                    refresh={[appointment.refetch, series.refetch]}
                     onSubmit={async (values) =>
-                      unwrap(
-                        await client.POST(
-                          '/api/v1/me/calendar/events/{eventId}/change',
-                          {
-                            params: { path: { eventId } },
-                            body: {
-                              expectedStartsAt: event.startsAt,
-                              expectedEndsAt: event.endsAt,
-                              title: formText(values.title),
-                              startsAt: localDateTimeInstant(values.start),
-                              endsAt: localDateTimeInstant(values.end),
-                            },
-                          },
-                        ),
-                      )
+                      values['scope'] === 'following'
+                        ? unwrap(
+                            await client.POST(
+                              '/api/v1/me/calendar/events/{eventId}/series-change',
+                              {
+                                params: { path: { eventId } },
+                                body: {
+                                  title: formText(values['title']),
+                                  startsAt: localDateTimeInstant(
+                                    values['start'],
+                                  ),
+                                  endsAt: localDateTimeInstant(values['end']),
+                                },
+                              },
+                            ),
+                          )
+                        : unwrap(
+                            await client.POST(
+                              '/api/v1/me/calendar/events/{eventId}/change',
+                              {
+                                params: { path: { eventId } },
+                                body: {
+                                  expectedStartsAt: event.startsAt,
+                                  expectedEndsAt: event.endsAt,
+                                  title: formText(values['title']),
+                                  startsAt: localDateTimeInstant(
+                                    values['start'],
+                                  ),
+                                  endsAt: localDateTimeInstant(values['end']),
+                                },
+                              },
+                            ),
+                          )
                     }
                   />
                   <div className="action-row">

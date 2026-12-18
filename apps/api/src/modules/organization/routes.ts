@@ -2826,6 +2826,30 @@ const eventWriteErrors = {
   409: errorSchema,
   422: errorSchema,
 } as const;
+const seriesFrequency = {
+  type: 'string',
+  enum: ['daily', 'weekly', 'monthly'],
+} as const;
+const organizationEventSeriesCreated = recordSchemaOf({
+  seriesId: uuidSchema,
+  occurrences: {
+    type: 'array',
+    items: recordSchemaOf({
+      sequence: { type: 'integer' },
+      eventId: uuidSchema,
+      startsAt: instantSchema,
+      endsAt: instantSchema,
+    }),
+  },
+});
+const organizationEventSeriesRecord = recordSchemaOf({
+  seriesId: uuidSchema,
+  frequency: seriesFrequency,
+  interval: { type: 'integer' },
+  count: { type: 'integer' },
+  sequence: { type: 'integer' },
+  scheduledFollowing: { type: 'integer' },
+});
 const revisionCommand = {
   type: 'object',
   additionalProperties: false,
@@ -3055,6 +3079,147 @@ export function registerOrganizationEventRoutes(
         request.body as OrganizationEventCommand,
       );
     },
+  );
+
+  app.put(
+    '/api/v1/organization-event-series/:seriesId',
+    {
+      schema: {
+        operationId: 'createOrganizationEventSeries',
+        tags: ['Organization'],
+        summary:
+          'Create a repeating organization event; each occurrence is its own event',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['seriesId'],
+          properties: { seriesId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'purpose',
+            'visibility',
+            'title',
+            'startsAt',
+            'endsAt',
+            'timezone',
+            'frequency',
+            'interval',
+            'count',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            purpose: { type: 'string', enum: [...eventPurposes] },
+            visibility: { type: 'string', enum: [...eventVisibilities] },
+            title: eventTitle,
+            description: eventDescription,
+            startsAt: instantSchema,
+            endsAt: instantSchema,
+            timezone: { type: 'string', minLength: 1, maxLength: 100 },
+            siteId: nullableUuid,
+            spaceId: nullableUuid,
+            frequency: seriesFrequency,
+            interval: { type: 'integer', minimum: 1, maximum: 12 },
+            count: { type: 'integer', minimum: 2, maximum: 52 },
+          },
+        },
+        response: {
+          200: organizationEventSeriesCreated,
+          ...eventWriteErrors,
+        },
+      },
+    },
+    async (request) => {
+      const seriesId = (request.params as { seriesId: string }).seriesId;
+      assertIdempotencyKey(request, seriesId);
+      return service.createSeries(
+        credential(request),
+        seriesId,
+        request.body as OrganizationEventCommand & {
+          frequency: 'daily' | 'weekly' | 'monthly';
+          interval: number;
+          count: number;
+        },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organization-events/:eventId/series',
+    {
+      schema: {
+        operationId: 'getOrganizationEventSeries',
+        tags: ['Organization'],
+        summary: 'The repeating series an organization event belongs to',
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        response: { 200: organizationEventSeriesRecord, ...eventReadErrors },
+      },
+    },
+    async (request) => service.series(credential(request), eventId(request)),
+  );
+
+  app.post(
+    '/api/v1/organization-events/:eventId/series-cancellation',
+    {
+      schema: {
+        operationId: 'cancelOrganizationEventSeriesFrom',
+        tags: ['Organization'],
+        summary: 'Cancel this event and every later one in its series',
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        response: {
+          200: recordSchemaOf({ cancelled: { type: 'integer' } }),
+          ...eventWriteErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.cancelSeriesFrom(credential(request), eventId(request)),
+  );
+
+  app.post(
+    '/api/v1/organization-events/:eventId/series-change',
+    {
+      schema: {
+        operationId: 'changeOrganizationEventSeriesFrom',
+        tags: ['Organization'],
+        summary:
+          'Change the title, description, time and length of this event and every later one in its series',
+        security: [{ bearerAuth: [] }],
+        params: eventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'startsAt', 'endsAt'],
+          properties: {
+            title: eventTitle,
+            description: eventDescription,
+            startsAt: instantSchema,
+            endsAt: instantSchema,
+          },
+        },
+        response: {
+          200: recordSchemaOf({ changed: { type: 'integer' } }),
+          ...eventWriteErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.changeSeriesFrom(
+        credential(request),
+        eventId(request),
+        request.body as {
+          title: string;
+          description?: string | null;
+          startsAt: string;
+          endsAt: string;
+        },
+      ),
   );
 
   app.post(

@@ -1771,3 +1771,97 @@ export function setOrganizationSessionPolicy(
     ],
   );
 }
+
+export interface CalendarSeriesRow {
+  series_id: string;
+  frequency: 'daily' | 'weekly' | 'monthly';
+  interval_count: number;
+  occurrence_count: number;
+  sequence: number;
+  scheduled_following: number;
+}
+
+export function createOrganizationEventSeries(
+  sql: Sql,
+  input: OrganizationEventInput & {
+    seriesId: string;
+    frequency: 'daily' | 'weekly' | 'monthly';
+    interval: number;
+    count: number;
+  },
+) {
+  return sql.query<{
+    series_id: string;
+    sequence: number;
+    event_id: string;
+    starts_at: Date;
+    ends_at: Date;
+  }>(
+    `SELECT series_id, sequence, event_id, starts_at, ends_at
+     FROM becomuna_auth.create_organization_event_series(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.operationId,
+      input.seriesId,
+      input.purpose,
+      input.visibility,
+      input.title,
+      input.description,
+      input.startsAt,
+      input.endsAt,
+      input.timezone,
+      input.siteId,
+      input.spaceId,
+      input.frequency,
+      input.interval,
+      input.count,
+    ],
+  );
+}
+
+export function organizationEventSeries(sql: Sql, eventId: string) {
+  return sql.query<CalendarSeriesRow>(
+    `SELECT series_id, frequency, interval_count, occurrence_count, sequence,
+       scheduled_following
+     FROM becomuna_auth.organization_event_series_of($1)`,
+    [eventId],
+  );
+}
+
+export function cancelOrganizationEventSeriesFrom(
+  sql: Sql,
+  input: { sessionId: string; digest: string; eventId: string },
+) {
+  return sql.query<{ cancelled: number }>(
+    `SELECT becomuna_auth.cancel_organization_event_series_from($1,$2,$3)
+       AS cancelled`,
+    [...sessionArgs(input.sessionId, input.digest), input.eventId],
+  );
+}
+
+export function changeOrganizationEventSeriesFrom(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    title: string;
+    description: string | null;
+    startsAt: string;
+    endsAt: string;
+  },
+) {
+  return sql.query<{ changed: number }>(
+    `SELECT becomuna_auth.change_calendar_series_from(
+       $1,$2,$3,true,$4,$5,$6,$7) AS changed`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.eventId,
+      input.title,
+      input.description,
+      input.startsAt,
+      input.endsAt,
+    ],
+  );
+}

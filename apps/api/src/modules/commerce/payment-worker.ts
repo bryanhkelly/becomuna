@@ -36,6 +36,8 @@ export interface ProviderPurchaseTerms {
   minorUnits: number;
   orderState: string;
   fulfilled: boolean;
+  /** An organization's curriculum order is fulfilled by its seller. */
+  buyerKind?: 'person' | 'organization';
 }
 
 export interface ProviderPaymentRecord {
@@ -160,9 +162,10 @@ export function createProviderPaymentRepository(
           minor_units: number;
           order_state: string;
           fulfilled: boolean;
+          buyer_kind: string;
         }>(
           `SELECT order_id, invoice_id, amount::text, currency, minor_units,
-                  order_state, fulfilled
+                  order_state, fulfilled, buyer_kind
            FROM becomuna_auth.provider_purchase_terms($1)`,
           [orderId],
         );
@@ -176,6 +179,8 @@ export function createProviderPaymentRepository(
           minorUnits: Number(row.minor_units),
           orderState: row.order_state,
           fulfilled: row.fulfilled,
+          buyerKind:
+            row.buyer_kind === 'organization' ? 'organization' : 'person',
         };
       });
     },
@@ -472,6 +477,7 @@ export async function applyPaymentEvent(
     throw error;
   }
   if (
+    terms.buyerKind !== 'organization' &&
     recorded.allocationId &&
     /^0(?:\.0+)?$/.test(recorded.outstanding ?? '')
   ) {

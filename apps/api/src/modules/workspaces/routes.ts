@@ -8,9 +8,12 @@ import {
 } from '../../foundation/http.js';
 import { calendarFeedTokenPattern } from './calendar-feed.js';
 import {
+  calendarBusyProjection,
+  calendarEventLinkProjection,
   calendarEventSeriesProjection,
   calendarFeedProjection,
   calendarSeriesCancellationProjection,
+  calendarSeriesChangeProjection,
   createdCalendarSeriesProjection,
   createdCalendarFeedProjection,
   highlightProjection,
@@ -615,6 +618,44 @@ export function registerWorkspaceRoutes(
     },
   );
   app.post(
+    '/api/v1/me/calendar/events/:eventId/series-change',
+    {
+      schema: {
+        operationId: 'changeMyCalendarSeriesFrom',
+        tags: ['Workspaces'],
+        summary:
+          'Change the title, time and length of this appointment and every later one in its series',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'startsAt', 'endsAt'],
+          properties: {
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: calendarSeriesChangeProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.changePersonalCalendarSeriesFrom(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+        request.body as { title: string; startsAt: string; endsAt: string },
+      ),
+  );
+  app.post(
     '/api/v1/me/calendar/events/:eventId/series-cancellation',
     {
       schema: {
@@ -637,6 +678,115 @@ export function registerWorkspaceRoutes(
       service.cancelPersonalCalendarSeriesFrom(
         bearerCredential(request.headers.authorization),
         (request.params as { eventId: string }).eventId,
+      ),
+  );
+  app.get(
+    '/api/v1/me/calendar/busy',
+    {
+      schema: {
+        operationId: 'listMyCalendarBusy',
+        tags: ['Workspaces'],
+        summary:
+          'Which of these people already have something scheduled at a time',
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'personIds', 'startsAt', 'endsAt'],
+          properties: {
+            operationId: uuidSchema,
+            personIds: {
+              type: 'string',
+              description: 'Up to 25 person ids, separated by commas',
+              pattern: '^[0-9a-fA-F-]{36}(,[0-9a-fA-F-]{36}){0,24}$',
+            },
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: calendarBusyProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.personalCalendarBusy(
+        bearerCredential(request.headers.authorization),
+        request.query as {
+          operationId: string;
+          personIds: string;
+          startsAt: string;
+          endsAt: string;
+        },
+      );
+    },
+  );
+  app.get(
+    '/api/v1/me/calendar/events/:eventId/meeting-link',
+    {
+      schema: {
+        operationId: 'getMyCalendarMeetingLink',
+        tags: ['Workspaces'],
+        summary: 'The meeting link of an appointment or event',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        response: {
+          200: calendarEventLinkProjection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.calendarEventLink(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+      );
+    },
+  );
+  app.put(
+    '/api/v1/me/calendar/events/:eventId/meeting-link',
+    {
+      schema: {
+        operationId: 'setMyCalendarMeetingLink',
+        tags: ['Workspaces'],
+        summary: 'Set or remove the meeting link of an event you organize',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['url'],
+          properties: {
+            url: {
+              type: 'string',
+              nullable: true,
+              maxLength: 500,
+              pattern: '^https://\\S+$',
+            },
+          },
+        },
+        response: {
+          200: calendarEventLinkProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.setCalendarEventLink(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+        request.body as { url: string | null },
       ),
   );
   app.get(
