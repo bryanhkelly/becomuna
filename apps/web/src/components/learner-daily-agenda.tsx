@@ -68,7 +68,7 @@ export function LearnerDailyAgenda() {
           <Link to="/learning/classroom-connect">Classroom Connect</Link>
         </Button>
         <Button asChild variant="ghost" size="sm">
-          <Link to="/me/calendar">My Calendar</Link>
+          <Link to="/calendar">Calendar</Link>
         </Button>
       </Inline>
     </Panel>

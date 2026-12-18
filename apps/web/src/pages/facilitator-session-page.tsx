@@ -1,38 +1,21 @@
 import { SessionConversation } from '../components/internal-messages-panel.js';
-import { ClassroomActivityRelease } from '../components/classroom-activity-release.js';
-import { ClassroomParticipantsPanel } from '../components/classroom-participants-panel.js';
-import { ClassroomRunControls } from '../components/classroom-run-controls.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { iterateCollection } from '@becomuna/sdk';
 import {
-  ActionDialog,
   Button,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  RecordFacts,
-  Inline,
-  Notice,
-  PairingCodePanel,
-  Panel,
-  PresentationDisplay,
-  QRCodePanel,
-  Stack,
-  StatusBadge,
-  Typography,
+  FacilitatorSessionPage as FacilitatorSessionView,
   type PairingOffer,
   type PresentationDisplayState,
 } from '@becomuna/brentwood';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
-import { MutationNotice } from '../components/mutation-notice.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
+import { commandState, queryView } from '../lib/page-state.js';
+import { recordWindow } from '../lib/window-state.js';
 import {
   classroomJoinPathForRun,
   classroomJoinUrl,
@@ -84,7 +67,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const { context } = useApiContext();
   const { headers, scopeKey, session: account } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
@@ -132,7 +114,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     eventId: string;
     requestId: string;
   }>();
-  const displayRef = useRef<HTMLDivElement>(null);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const [explanations, setExplanations] = useState<Record<string, string>>({});
   const [attendanceTarget, setAttendanceTarget] = useState<string>();
@@ -326,12 +307,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     return () => window.clearInterval(timer);
   }, [running, sessions.refetch]);
 
-  async function showDisplay() {
+  async function showDisplay(element: HTMLElement | null) {
     try {
-      if (!displayRef.current?.requestFullscreen) {
+      if (!element?.requestFullscreen) {
         throw new Error('Fullscreen is unavailable');
       }
-      await displayRef.current.requestFullscreen();
+      await element.requestFullscreen();
     } catch {
       setError(
         'Fullscreen is not available in this browser. The presentation panel remains available below.',
@@ -405,8 +386,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       );
       return;
     }
-    if (!(await confirmation.ask('Open this scheduled instructional run?')))
-      return;
     const nextRunId = openAttempt ?? requestId();
     setOpenAttempt(nextRunId);
     setPending('open');
@@ -436,13 +415,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
 
   async function finishSession() {
     if (!activeRunId || !running || pending) return;
-    if (
-      !(await confirmation.ask(
-        'Finish this instructional run? This does not mark attendance or grades.',
-      ))
-    ) {
-      return;
-    }
     const attempt =
       finishAttempt?.runId === activeRunId
         ? finishAttempt
@@ -717,173 +689,193 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     }
   }
 
+  const openBlocked = (planEditingEnabled && !planReady) || !runReadiness.ready;
+  const attendanceBusy = attendanceMutation.pending
+    ? attendanceTarget
+    : undefined;
+  const sessionState = queryView(sessions, 'Loading the authorized session.');
+
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Facilitator console"
-        title={session?.title || 'Instructional session'}
-        subtitle="Open and finish a run, release explicit activities, and record distinct participation and attendance evidence."
-        actions={
-          <Button asChild variant="secondary">
-            <Link to="/facilitation">Back to sessions and room duties</Link>
-          </Button>
-        }
-      />
-      <QueryState
-        loading={
-          sessions.loading ? 'Loading the authorized session.' : undefined
-        }
-        error={messageOf(sessions.error, '') || undefined}
-        onRetry={() => void sessions.refetch()}
-        isEmpty={!sessions.loading && !session}
-        empty={
-          <EmptyState
-            title="Session not available"
-            description="No facilitated session with this occurrence is in the current bounded authorization projection."
-          />
-        }
-      >
-        {session ? (
-          <div className="page-stack">
-            <Notice tone="info">
-              Opening or finishing a run does not mark attendance,
-              participation, completion, or a grade. The presentation panel is a
-              read-only view of the current server-recorded prompt.
-            </Notice>
-            <ClassSessionMeeting
-              occurrenceId={occurrenceId}
-              schedule={session}
-            />
-            <RecordFacts
-              columns={3}
-              items={[
-                { label: 'State', value: session.state },
-                { label: 'Starts', value: dateTime(session.startsAt) },
-                { label: 'Ends', value: dateTime(session.endsAt) },
-                { label: 'Operation', value: session.operationId },
-                {
-                  label: 'Class',
-                  value: (
-                    <Link to={classRecordLink(session.classId).href}>
-                      {session.classId}
-                    </Link>
-                  ),
-                },
-                {
-                  label: 'Site',
-                  value: siteLink ? (
-                    <Link to={siteLink.href}>{session.siteId}</Link>
-                  ) : (
-                    session.siteId || 'Not attributed'
-                  ),
-                },
-                { label: 'Run', value: activeRunId || 'Not open' },
-              ]}
-            />
-            <ClassroomSupervisionPanel occurrenceId={occurrenceId} />
-            <ClassroomSessionPlanPanel
-              occurrenceId={occurrenceId}
-              enabled={planEditingEnabled}
-              onPlanUpdated={() => void activityPlan.refetch()}
-            />
-            <ClassroomRehearsalPanel
-              occurrenceId={occurrenceId}
-              enabled={planEditingEnabled && planReady}
-            />
-            <ClassroomRunControls
-              hasRun={Boolean(activeRunId)}
-              running={running}
-              pending={pending}
-              retryOpen={Boolean(openAttempt)}
-              retryFinish={Boolean(finishAttempt)}
-              openBlocked={
-                (planEditingEnabled && !planReady) || !runReadiness.ready
-              }
-              openBlockedReason={
+    <FacilitatorSessionView
+      frameId="main-content"
+      title={session?.title || 'Instructional session'}
+      subtitle="Open and finish a run, release explicit activities, and record distinct participation and attendance evidence."
+      actions={
+        <Button asChild variant="secondary">
+          <Link to="/facilitation">Back to sessions and room duties</Link>
+        </Button>
+      }
+      state={
+        sessionState.kind === 'ready' && !session
+          ? { kind: 'ready', isEmpty: true }
+          : sessionState
+      }
+      onRetry={() => void sessions.refetch()}
+      {...(session
+        ? {
+            meeting: (
+              <ClassSessionMeeting
+                occurrenceId={occurrenceId}
+                schedule={session}
+              />
+            ),
+            facts: [
+              { label: 'State', value: session.state },
+              { label: 'Starts', value: dateTime(session.startsAt) },
+              { label: 'Ends', value: dateTime(session.endsAt) },
+              { label: 'Operation', value: session.operationId },
+              {
+                label: 'Class',
+                value: (
+                  <Link to={classRecordLink(session.classId).href}>
+                    {session.classId}
+                  </Link>
+                ),
+              },
+              {
+                label: 'Site',
+                value: siteLink ? (
+                  <Link to={siteLink.href}>{session.siteId}</Link>
+                ) : (
+                  session.siteId || 'Not attributed'
+                ),
+              },
+              { label: 'Run', value: activeRunId || 'Not open' },
+            ],
+            display: {
+              title: session.title,
+              state: displayState,
+              ...(state
+                ? { content: <ClassroomPresentationContent state={state} /> }
+                : {}),
+              ...(joinCode && groupedPairingToken
+                ? {
+                    join: {
+                      code: groupedPairingToken,
+                      qr: joinQr,
+                      expiresLabel: `${pairingRemaining} seconds`,
+                    },
+                  }
+                : {}),
+              onFullscreen: (element: HTMLElement | null) =>
+                void showDisplay(element),
+              fullscreenDisabled: !running,
+              ...(running && activeRunId && joinCode && pairingExpiry
+                ? {
+                    onCopyLink: () => void copyPresentationLink(),
+                    windowHref: classroomDisplayPath(
+                      activeRunId,
+                      joinCode,
+                      pairingExpiry,
+                    ),
+                  }
+                : {}),
+            },
+          }
+        : {})}
+      supervision={<ClassroomSupervisionPanel occurrenceId={occurrenceId} />}
+      plan={
+        <ClassroomSessionPlanPanel
+          occurrenceId={occurrenceId}
+          enabled={planEditingEnabled}
+          onPlanUpdated={() => void activityPlan.refetch()}
+        />
+      }
+      rehearsal={
+        <ClassroomRehearsalPanel
+          occurrenceId={occurrenceId}
+          enabled={planEditingEnabled && planReady}
+        />
+      }
+      run={{
+        hasRun: Boolean(activeRunId),
+        running,
+        ...(pending === 'open' || pending === 'finish' ? { pending } : {}),
+        busy: Boolean(pending) && pending !== 'open' && pending !== 'finish',
+        retryOpen: Boolean(openAttempt),
+        retryFinish: Boolean(finishAttempt),
+        ...(openBlocked
+          ? {
+              openBlockedReason:
                 planEditingEnabled && !planReady
                   ? 'Sync the session activity plan before opening the live run.'
-                  : runReadiness.reason
-              }
-              onOpen={() => void openSession()}
-              onFinish={() => void finishSession()}
-            />
-            {state && running && (
+                  : (runReadiness.reason ??
+                    'The run cannot open until room readiness is confirmed.'),
+            }
+          : {}),
+        onOpen: () => void openSession(),
+        onFinish: () => void finishSession(),
+      }}
+      confirmRun
+      {...(state && running
+        ? {
+            media: (
               <ClassroomMediaControls
                 key={state.runId}
                 state={state}
                 onAccepted={() => void classroom.refetch()}
               />
-            )}
-            <ClassroomActivityRelease
-              running={running}
-              pending={pending}
-              retryRelease={Boolean(releaseAttempt)}
-              promptKind={promptKind}
-              promptTitle={promptTitle}
-              promptBody={promptBody}
-              pollOptions={pollOptions}
-              pollValid={pollValid}
-              setPromptKind={setPromptKind}
-              setPromptTitle={setPromptTitle}
-              setPromptBody={setPromptBody}
-              setPollOptions={setPollOptions}
-              onRelease={() => void releaseActivity()}
-            />
-            <Panel
-              title="Live classroom"
-              description="Server-recorded connections and responses, not inferred presence or attendance."
-            >
-              {classroom.error ? (
-                <Notice tone="attention">
-                  Classroom state unavailable. Retrying.
-                </Notice>
-              ) : state ? (
-                <>
-                  <p>
-                    Recorded open connections:{' '}
-                    {state.openConnectionCount ?? 'Unavailable'}
-                  </p>
-                  <p>
-                    Recent device contacts:{' '}
-                    {
-                      state.connections.filter((item) => item.recentlySeen)
-                        .length
-                    }
-                  </p>
-                  <ul className="workspace-list">
-                    {state.activities.map((activity) => (
-                      <li key={activity.id}>
-                        <strong>{activity.title}</strong>
-                        <p>
-                          {activity.responseCount ?? 0} learners responded ·{' '}
-                          {activity.closedAt ? 'Closed' : 'Open'}
-                        </p>
-                        {activity.pollResults.length > 0 && (
+            ),
+          }
+        : {})}
+      prompt={{
+        value: {
+          title: promptTitle,
+          prompt: promptBody,
+          kind: promptKind === 'poll' ? 'single' : 'text',
+          choices: pollOptions,
+        },
+        onChange: (draft) => {
+          if (draft.title !== promptTitle) setPromptTitle(draft.title);
+          if (draft.prompt !== promptBody) setPromptBody(draft.prompt);
+          if (draft.choices !== pollOptions) setPollOptions(draft.choices);
+          const kind = draft.kind === 'single' ? 'poll' : 'reflection';
+          if (kind !== promptKind) setPromptKind(kind);
+        },
+        command: pending === 'release' ? { kind: 'pending' } : { kind: 'idle' },
+        onRelease: () => void releaseActivity(),
+        canRelease: running,
+        valid: promptKind !== 'poll' || pollValid,
+        disabled: Boolean(pending) && pending !== 'release',
+        retry: Boolean(releaseAttempt),
+      }}
+      liveClassroom={
+        classroom.error
+          ? { kind: 'unavailable' }
+          : state
+            ? {
+                kind: 'ready',
+                openConnections: String(
+                  state.openConnectionCount ?? 'Unavailable',
+                ),
+                recentContacts: String(
+                  state.connections.filter((item) => item.recentlySeen).length,
+                ),
+                activities: state.activities.map((activity) => ({
+                  id: activity.id,
+                  title: activity.title,
+                  summary: `${activity.responseCount ?? 0} learners responded · ${activity.closedAt ? 'Closed' : 'Open'}`,
+                  open: !activity.closedAt,
+                  closePending: pending === 'close:' + activity.id,
+                  ...(activity.pollResults.length > 0
+                    ? {
+                        results: (
                           <ClassroomPollResults
                             results={activity.pollResults}
                             total={Math.max(1, activity.responseCount ?? 0)}
                           />
-                        )}
-                        {!activity.closedAt && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={!running || Boolean(pending)}
-                            loading={pending === 'close:' + activity.id}
-                            onClick={() => void closeActivity(activity.id)}
-                          >
-                            Close activity
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p>Open the instructional run to monitor classroom activity.</p>
-              )}
-            </Panel>
-            {releasedPrompt && participants.data && (
+                        ),
+                      }
+                    : {}),
+                })),
+                canClose: running && !pending,
+                onClose: (releaseId) => void closeActivity(releaseId),
+              }
+            : { kind: 'idle' }
+      }
+      {...(releasedPrompt && participants.data
+        ? {
+            assistedResponse: (
               <ClassroomAssistedResponse
                 key={releasedPrompt.id}
                 activity={releasedPrompt}
@@ -891,240 +883,171 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 enabled={running && !pending && !participants.error}
                 onAccepted={() => void classroom.refetch()}
               />
-            )}
-            {verification.data?.requiresVerification ? (
-              <Panel
-                title="Independent verification"
-                description="Facilitated attendance requires the exact run and your own explanation while verification is open."
-              >
-                <RecordFacts
-                  columns={2}
-                  items={[
-                    {
-                      label: 'Verification window',
-                      value: verification.data.verificationOpen
-                        ? 'Open'
-                        : 'Closed',
-                    },
-                    {
-                      label: 'Required run',
-                      value: verification.data.runId ?? 'Not assigned',
-                    },
-                    {
-                      label: 'Closes',
-                      value: verification.data.closesAt
-                        ? dateTime(verification.data.closesAt)
-                        : 'No close time',
-                    },
-                  ]}
-                />
-              </Panel>
-            ) : null}
-            {attendanceHistory.data?.items.length ? (
-              <Panel
-                title="Persisted attendance receipts"
-                description="Corrections name the current revision as their expected head."
-              >
-                <ul className="workspace-list">
-                  {attendanceHistory.data.items.map((item) => {
-                    const participant = participants.data?.items.find(
-                      (entry) => entry.id === item.participantId,
-                    );
-                    const name = participant
-                      ? `${participant.givenName} ${participant.familyName}`
-                      : item.participantId;
-                    return (
-                      <li key={item.revisionId}>
-                        <StatusBadge>
-                          {item.isCurrent ? 'Current' : 'Superseded'}
-                        </StatusBadge>
-                        <strong>{name}</strong>
-                        <small>{item.state}</small>
-                        <small>Revision {item.revisionId}</small>
-                        <small>{dateTime(item.observedAt)}</small>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Panel>
-            ) : null}
-            <MutationNotice
-              error={attendanceMutation.error}
-              refreshError={attendanceMutation.refreshError}
-              accepted={
-                attendanceMutation.result
-                  ? `Attendance revision ${attendanceMutation.result.revisionId} recorded as ${attendanceMutation.result.state}.`
-                  : undefined
-              }
-            />
-            {attendanceHistory.error ? (
-              <Notice tone="attention">
-                Current attendance could not be loaded, so corrections are
-                unavailable until it is refreshed.
-              </Notice>
-            ) : null}
-            <ClassroomParticipantsPanel
-              participants={participants}
-              state={state}
-              running={running}
-              pending={pending}
-              hasRun={Boolean(activeRunId)}
-              occurrenceId={occurrenceId}
-              attendance={attendance}
-              currentAttendance={currentAttendance}
-              attendanceReady={Boolean(attendanceHistory.data)}
-              attendancePending={
-                attendanceMutation.pending ? attendanceTarget : undefined
-              }
-              onAttendanceChange={(id, value) =>
-                setAttendance((current) => ({ ...current, [id]: value }))
-              }
-              verification={verification.data}
-              explanations={explanations}
-              onExplanationChange={(id, value) =>
-                setExplanations((current) => ({ ...current, [id]: value }))
-              }
-              onDisconnect={(id) => void disconnectParticipantDevice(id)}
-              onRecordAttendance={(id) => void recordAttendance(id)}
-              onRecordParticipation={(id) => void recordParticipation(id)}
-            />
-            <PairingCodePanel
-              offer={pairingOffer}
-              onGenerate={() => void openPairing()}
-              disabled={!running || Boolean(pending)}
-            />
-            <Panel
-              title="Share Classroom Connect"
-              description="The join code exists only in this page state. Learners open this classroom before entering the pairing code."
-              actions={
-                joinCode ? (
-                  <Inline gap="compact">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => void copyJoinCode()}
-                    >
-                      Copy join code
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => void copyJoinLink()}
-                    >
-                      Copy join link
-                    </Button>
-                    {activeRunId ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => void copyClassroomEntry()}
-                      >
-                        Copy classroom entry link
-                      </Button>
-                    ) : null}
-                  </Inline>
-                ) : undefined
-              }
-            >
-              <Stack gap="compact">
-                <Typography as="p">
-                  Learners scan the QR code or open the full join link. They can
-                  also open the classroom entry page and enter the pairing code.
-                  Sign-in and eligible device selection are still required.
-                </Typography>
-                <Notice tone="attention">
-                  Device policies determine whether personal or registered
-                  devices can join. An open connection is not attendance or a
-                  learning outcome.
-                </Notice>
-              </Stack>
-            </Panel>
-            {state && (state.state === 'running' || state.state === 'ended') ? (
+            ),
+          }
+        : {})}
+      {...(verification.data?.requiresVerification
+        ? {
+            verification: [
+              {
+                label: 'Verification window',
+                value: verification.data.verificationOpen ? 'Open' : 'Closed',
+              },
+              {
+                label: 'Required run',
+                value: verification.data.runId ?? 'Not assigned',
+              },
+              {
+                label: 'Closes',
+                value: verification.data.closesAt
+                  ? dateTime(verification.data.closesAt)
+                  : 'No close time',
+              },
+            ],
+          }
+        : {})}
+      attendanceReceipts={(attendanceHistory.data?.items ?? []).map((item) => {
+        const participant = participants.data?.items.find(
+          (entry) => entry.id === item.participantId,
+        );
+        return {
+          id: item.revisionId,
+          name: participant
+            ? `${participant.givenName} ${participant.familyName}`
+            : item.participantId,
+          state: item.state,
+          revision: `Revision ${item.revisionId}`,
+          observed: dateTime(item.observedAt),
+          current: item.isCurrent,
+        };
+      })}
+      {...(attendanceMutation.error != null ||
+      attendanceMutation.refreshError != null ||
+      attendanceMutation.result
+        ? {
+            attendanceCommand: commandState(
+              attendanceMutation,
+              attendanceMutation.result
+                ? `Attendance revision ${attendanceMutation.result.revisionId} recorded as ${attendanceMutation.result.state}.`
+                : 'Attendance recorded.',
+            ),
+          }
+        : {})}
+      attendanceUnavailable={Boolean(attendanceHistory.error)}
+      participants={{
+        onRetry: () => void participants.refetch(),
+        attendanceOptions: [
+          { value: 'present', label: 'Present' },
+          { value: 'partial', label: 'Partial' },
+          { value: 'late', label: 'Late' },
+          { value: 'absent', label: 'Absent' },
+          { value: 'excused', label: 'Excused' },
+        ],
+        ...(verification.data?.requiresVerification
+          ? { verification: { open: verification.data.verificationOpen } }
+          : {}),
+        onAttendanceChange: (id, value) =>
+          setAttendance((current) => ({ ...current, [id]: value })),
+        onExplanationChange: (id, value) =>
+          setExplanations((current) => ({ ...current, [id]: value })),
+        onRecordAttendance: (id) => void recordAttendance(id),
+        onRecordParticipation: (id) => void recordParticipation(id),
+        onDisconnect: (id) => void disconnectParticipantDevice(id),
+        state: recordWindow(
+          participants,
+          (data) =>
+            data.items.map((participant) => {
+              const connections =
+                state?.connections.filter(
+                  (connection) => connection.participantId === participant.id,
+                ) ?? [];
+              const requiresVerification =
+                verification.data?.requiresVerification === true;
+              return {
+                id: participant.id,
+                name: `${participant.givenName} ${participant.familyName}`,
+                reference: `Participant ${participant.id}`,
+                ...(state
+                  ? {
+                      contact: connections.some(
+                        (connection) => connection.recentlySeen,
+                      )
+                        ? 'Recent device contact'
+                        : connections.length
+                          ? 'Open connection; contact unconfirmed'
+                          : 'No open device connection recorded',
+                    }
+                  : {}),
+                connections: connections.map((connection) => ({
+                  id: connection.id,
+                  label: `${connection.deviceType} device`,
+                  pending: pending === 'disconnect:' + connection.id,
+                })),
+                supportHref: `/sessions/${occurrenceId}/support/${participant.personId}`,
+                attendanceStatus: attendanceHistory.data
+                  ? (currentAttendance.get(participant.id)?.state ?? 'Unmarked')
+                  : 'Attendance not loaded',
+                attendance: attendance[participant.id] ?? '',
+                explanation: explanations[participant.id] ?? '',
+                attendancePending: attendanceBusy === participant.id,
+                participationPending:
+                  pending === `participation:${participant.id}`,
+                canRecordAttendance:
+                  !pending &&
+                  !attendanceBusy &&
+                  Boolean(attendanceHistory.data) &&
+                  Boolean(attendance[participant.id]) &&
+                  !(
+                    requiresVerification &&
+                    (!verification.data?.verificationOpen ||
+                      !verification.data.runId ||
+                      !explanations[participant.id]?.trim())
+                  ),
+                canRecordParticipation: Boolean(activeRunId) && !pending,
+                canDisconnect: running && !pending,
+                locked: Boolean(pending) || Boolean(attendanceBusy),
+              };
+            }),
+          'Session participants could not be loaded.',
+          (data) =>
+            data.complete
+              ? undefined
+              : 'The roster is incomplete. Do not use it to determine total attendance or participation.',
+        ),
+      }}
+      pairing={{
+        offer: pairingOffer,
+        onGenerate: () => void openPairing(),
+        disabled: !running || Boolean(pending),
+      }}
+      share={
+        joinCode
+          ? {
+              onCopyCode: () => void copyJoinCode(),
+              onCopyLink: () => void copyJoinLink(),
+              ...(activeRunId
+                ? { onCopyEntry: () => void copyClassroomEntry() }
+                : {}),
+            }
+          : {}
+      }
+      {...(state && (state.state === 'running' || state.state === 'ended')
+        ? {
+            conversation: (
               <SessionConversation
                 runId={state.runId}
                 live={state.state === 'running'}
               />
-            ) : null}
-            <Panel
-              title="Classroom display"
-              description="Project the accepted prompt and current join code without exposing the roster or staff controls."
-              actions={
-                <div className="action-row">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={!running}
-                    onClick={() => void showDisplay()}
-                  >
-                    Fullscreen display
-                  </Button>
-                  {running && activeRunId && joinCode && pairingExpiry ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => void copyPresentationLink()}
-                      >
-                        Copy presentation link
-                      </Button>
-                      <Button asChild variant="secondary">
-                        <Link
-                          to={classroomDisplayPath(
-                            activeRunId,
-                            joinCode,
-                            pairingExpiry,
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Open presentation window
-                        </Link>
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
-              }
-            >
-              <div ref={displayRef}>
-                <PresentationDisplay title={session.title} state={displayState}>
-                  <Stack gap="relaxed">
-                    {state ? (
-                      <ClassroomPresentationContent state={state} />
-                    ) : null}
-                    {joinCode && groupedPairingToken ? (
-                      <Stack gap="compact">
-                        <Typography as="h3" variant="subheading">
-                          Join Classroom Connect
-                        </Typography>
-                        <QRCodePanel
-                          title="Classroom join link"
-                          state={joinQr}
-                          allowed
-                        />
-                        <Typography as="p" variant="section">
-                          {groupedPairingToken}
-                        </Typography>
-                        <Typography as="p" tone="muted">
-                          Scan the QR code or open the classroom entry link on
-                          your eligible device before entering the code. Code
-                          expires in {pairingRemaining} seconds.
-                        </Typography>
-                      </Stack>
-                    ) : null}
-                  </Stack>
-                </PresentationDisplay>
-              </div>
-            </Panel>
-            {notice ? <Notice tone="success">{notice}</Notice> : null}
-            {error ? (
-              <Notice tone="danger" announcement="assertive">
-                {error}
-              </Notice>
-            ) : null}
-          </div>
-        ) : null}
-      </QueryState>
-      <ActionDialog {...confirmation.dialog} />
-    </PageFrame>
+            ),
+          }
+        : {})}
+      {...(notice || error
+        ? {
+            command: error
+              ? { kind: 'failed' as const, detail: error }
+              : { kind: 'accepted' as const, detail: notice ?? '' },
+          }
+        : {})}
+    />
   );
 }

@@ -1,6 +1,6 @@
 import { PersonalCalendarNewPage as PersonalCalendarNewView } from '@becomuna/brentwood';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
 import { formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
@@ -8,12 +8,14 @@ import { viewerTimeZone } from '../lib/format.js';
 import type { OperationField } from '../lib/operation-draft.js';
 import { usePageForm } from '../lib/page-form.js';
 import { commandState } from '../lib/page-state.js';
-import { localDateTimeInstant } from '../lib/personal-calendar.js';
+import {
+  appointmentSlot,
+  localDateTimeInstant,
+} from '../lib/personal-calendar.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
-import { recordPath } from '../lib/record-routes.js';
 
 const repeatChoices = [
   { value: 'none', label: 'Does not repeat' },
@@ -81,7 +83,21 @@ export function PersonalCalendarNewPage() {
   const [invitees, setInvitees] = useState<Invitee[]>([]);
   const [acknowledgedBusy, setAcknowledgedBusy] = useState('');
   const add = useSdkMutation<{ id: string }>();
-  const form = usePageForm(fields, add);
+  // A time chosen on the calendar's hour grid arrives as `?start=`.
+  const [search] = useSearchParams();
+  const slot = appointmentSlot(search.get('start'));
+  const prefilled = useMemo(
+    () =>
+      slot
+        ? fields.map((field) =>
+            field.name === 'start' || field.name === 'end'
+              ? { ...field, initialValue: slot[field.name] }
+              : field,
+          )
+        : fields,
+    [slot?.start, slot?.end],
+  );
+  const form = usePageForm(prefilled, add, slot?.start ?? '');
   const values = form.values;
   const repeat = formText(values.repeat);
 
@@ -152,7 +168,7 @@ export function PersonalCalendarNewPage() {
       {
         onAccepted: (event) =>
           void navigate(
-            recordPath({ kind: 'personal-event', eventId: event.id }),
+            `/calendar/appointments/${encodeURIComponent(event.id)}`,
           ),
       },
     );
@@ -161,7 +177,7 @@ export function PersonalCalendarNewPage() {
   return (
     <PersonalCalendarNewView
       frameId="main-content"
-      calendarHref="/me/calendar"
+      calendarHref="/calendar"
       timezone={timezone}
       personalContext={isPersonalContext(session)}
       hasOperation={Boolean(operationId)}

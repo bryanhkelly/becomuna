@@ -98,9 +98,9 @@ export function recordPath(ref: RecordRef): string {
     case 'offering':
       return `/discover/${segment(ref.deploymentId)}`;
     case 'event':
-      return `/events/${segment(ref.eventId)}`;
+      return `/calendar/events/${segment(ref.eventId)}`;
     case 'personal-event':
-      return `/me/calendar/events/${segment(ref.eventId)}`;
+      return `/calendar/appointments/${segment(ref.eventId)}`;
     case 'alert':
       return `/alerts/${segment(ref.alertId)}`;
     case 'campaign':

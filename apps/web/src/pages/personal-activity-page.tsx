@@ -1,29 +1,65 @@
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDate, formatDateTime } from '../lib/format.js';
-import { recordedActivityLabel } from '../lib/activity-labels.js';
 import {
-  ActionDialog,
-  Button,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Notice,
-  StatusBadge,
+  PersonalActivityPage as PersonalActivityView,
+  PersonalEventHistory,
+  type PersonalClassHistory,
+  type PersonalEventHistoryProps,
+  type PersonalSessionActivity,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { PersonalEventHistory } from './personal-events-page.js';
+import { useState, type ReactNode } from 'react';
+import { recordedActivityLabel } from '../lib/activity-labels.js';
+import { downloadActivityExport } from '../lib/activity-export.js';
 import { unwrap } from '../lib/api.js';
-import { classRecordLink } from '../lib/person-record-links.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
+import { commandState, queryView } from '../lib/page-state.js';
+import {
+  classRecordLink,
+  organizationRecordLink,
+} from '../lib/person-record-links.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
-import { downloadActivityExport } from '../lib/activity-export.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useIdentityConfirmation } from '../components/identity-confirmation.js';
 
-function PersonalClassHistory() {
+const page = {
+  title: 'My Activity',
+  subtitle: 'Your participation history, independent of institutional roles.',
+};
+
+export function PersonalActivityPage() {
+  const { session } = useSession();
+  return isPersonalContext(session) ? (
+    <PersonalActivity />
+  ) : (
+    <PersonalActivityView
+      frameId="main-content"
+      {...page}
+      restriction="Switch to your own account context to see your personal history."
+    />
+  );
+}
+
+function PersonalActivity() {
+  const classHistory = useClassHistory();
+  const events = useEventHistory();
+  const { sessionActivity, identityDialog } = useSessionActivity();
+  return (
+    <PersonalActivityView
+      frameId="main-content"
+      {...page}
+      classHistory={classHistory}
+      eventHistory={<PersonalEventHistory {...events} />}
+      sessionActivity={{
+        ...sessionActivity,
+        identityConfirmation: identityDialog,
+      }}
+    />
+  );
+}
+
+/** Class placements across organizations, from `/api/v1/me/participation`. */
+function useClassHistory(): PersonalClassHistory {
   const { client, session, scopeKey } = useScopedSdk();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors[cursors.length - 1];
@@ -45,79 +81,100 @@ function PersonalClassHistory() {
       );
     },
   );
-
-  return (
-    <>
-      <Notice tone="info">
-        Class placements and linked community event registrations are shown
-        across organizations. Credentials and other experience sources are not
-        included yet.
-      </Notice>
-      <QueryState
-        loading={history.loading ? 'Loading your Class history.' : undefined}
-        error={
-          history.error instanceof Error ? history.error.message : undefined
+  const items = history.data?.items ?? [];
+  const view = queryView(history, 'Loading your Class history.');
+  return {
+    state:
+      view.kind === 'ready' ? { kind: 'ready', isEmpty: !items.length } : view,
+    items: items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      href: classRecordLink(item.classId).href,
+      stateLabel: item.state,
+      modeLabel: `${item.creditMode} · ${item.deliveryMode}`,
+      ...(item.startsAt
+        ? {
+            startsAt: {
+              dateTime: item.startsAt,
+              label: formatDate(item.startsAt),
+            },
+          }
+        : {}),
+      ...(item.endsAt
+        ? { endsAt: { dateTime: item.endsAt, label: formatDate(item.endsAt) } }
+        : {}),
+    })),
+    onRetry: () => void history.refetch(),
+    supportHref: '/learning/support',
+    paging: {
+      hasPrevious: cursors.length > 1,
+      hasNext: Boolean(history.data?.nextCursor),
+      busy: history.loading,
+      pageLabel: `Page ${cursors.length}`,
+      onPrevious: () => setCursors((current) => current.slice(0, -1)),
+      onNext: () => {
+        const next = history.data?.nextCursor;
+        if (next && !cursors.includes(next)) {
+          setCursors((current) => [...current, next]);
         }
-        onRetry={() => void history.refetch()}
-        isEmpty={!history.loading && history.data?.items.length === 0}
-        empty={<EmptyState title="No Class placements on this page" />}
-      >
-        <ul className="workspace-list">
-          {history.data?.items.map((item) => (
-            <li key={item.id}>
-              <StatusBadge>{item.state}</StatusBadge>
-              <Link to={classRecordLink(item.classId).href}>
-                <strong>{item.title}</strong>
-              </Link>
-              <small>
-                {item.creditMode} · {item.deliveryMode}
-              </small>
-              {item.startsAt ? (
-                <time dateTime={item.startsAt}>
-                  {formatDate(item.startsAt)}
-                </time>
-              ) : null}
-              {item.endsAt ? (
-                <small>
-                  Ends{' '}
-                  <time dateTime={item.endsAt}>{formatDate(item.endsAt)}</time>
-                </small>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </QueryState>
-      <div className="action-row">
-        <Button
-          type="button"
-          variant="outline"
-          data-activity-action="me.activity.previous"
-          disabled={history.loading || cursors.length === 1}
-          onClick={() => setCursors((current) => current.slice(0, -1))}
-        >
-          Previous
-        </Button>
-        <span>Page {cursors.length}</span>
-        <Button
-          type="button"
-          variant="outline"
-          data-activity-action="me.activity.next"
-          disabled={history.loading || !history.data?.nextCursor}
-          onClick={() => {
-            const next = history.data?.nextCursor;
-            if (next && !cursors.includes(next)) {
-              setCursors((current) => [...current, next]);
-            }
-          }}
-        >
-          Next
-        </Button>
-      </div>
-    </>
-  );
+      },
+    },
+  };
 }
 
-function RecordedSessionActivity() {
+/** Linked community event registrations, from `/api/v1/me/events`. */
+function useEventHistory(): PersonalEventHistoryProps {
+  const { client, session, scopeKey } = useScopedSdk();
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const cursor = cursors[cursors.length - 1];
+  const events = useSdkQuery(
+    `${scopeKey}:personal-event-history:${cursor ?? 'first'}`,
+    async (signal) => {
+      if (!isPersonalContext(session)) {
+        throw new Error('Restore your own account context.');
+      }
+      return unwrap(
+        await client.GET('/api/v1/me/events', {
+          signal,
+          params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+        }),
+      );
+    },
+  );
+  const nextCursor = events.data?.nextCursor;
+  return {
+    history: queryView(events, 'Loading your event history.'),
+    items: (events.data?.items ?? []).map((item) => ({
+      id: item.id,
+      title: item.title,
+      organizationName: item.organizationName,
+      organizationHref: organizationRecordLink(item.organizationId).href,
+      registrationLabel: item.registrationState.replaceAll('_', ' '),
+      eventLabel: item.eventState.replaceAll('_', ' '),
+      startsAt: item.startsAt,
+      startsLabel: formatDateTime(item.startsAt, { timeZone: item.timezone }),
+      endsAt: item.endsAt,
+      endsLabel: formatDateTime(item.endsAt, { timeZone: item.timezone }),
+      timezone: item.timezone,
+    })),
+    onRetry: () => void events.refetch(),
+    page: cursors.length,
+    canGoPrevious: !events.loading && cursors.length > 1,
+    canGoNext: !events.loading && Boolean(nextCursor),
+    onPrevious: () => setCursors((current) => current.slice(0, -1)),
+    onNext: () => {
+      if (nextCursor && !cursors.includes(nextCursor)) {
+        setCursors((current) => [...current, nextCursor]);
+      }
+    },
+  };
+}
+
+/** Pages and actions recorded in the personal area, with download and clearing. */
+function useSessionActivity(): {
+  sessionActivity: Omit<PersonalSessionActivity, 'identityConfirmation'>;
+  identityDialog: ReactNode;
+} {
   const { client, session, scopeKey } = useScopedSdk();
   const recorded = useSdkQuery(
     `${scopeKey}:personal-recorded-activity`,
@@ -167,129 +224,45 @@ function RecordedSessionActivity() {
     setConfirming(false);
     await identity.confirmThen(eraseActivity);
   }
-  return (
-    <>
-      <p>
-        Pages you opened and actions you took in your personal area during this
-        sign-in. Only you can see this. It is not an attendance or learning
-        record, and it is deleted automatically after 90 days.
-      </p>
-      {erase.accepted && erase.result ? (
-        <Notice tone="success">
-          {erase.result.erasedCount === 0
+  const erased = erase.result?.erasedCount ?? 0;
+  const items = recorded.data?.items ?? [];
+  const view = queryView(recorded, 'Loading recorded activity.');
+  return {
+    identityDialog: identity.dialog,
+    sessionActivity: {
+      state:
+        view.kind === 'ready'
+          ? { kind: 'ready', isEmpty: !items.length }
+          : view,
+      items: items.map((item) => ({
+        id: item.id,
+        label: recordedActivityLabel(item.pageId, item.actionId),
+        recordedAt: {
+          dateTime: item.receivedAt,
+          label: formatDateTime(item.receivedAt),
+        },
+      })),
+      onRetry: () => void recorded.refetch(),
+      onRefresh: () => void recorded.refetch(),
+      refreshing: recorded.loading,
+      onDownload: () => void exportActivity(),
+      downloading: exporting,
+      ...(exportError ? { downloadError: exportError } : {}),
+      clear: {
+        command: commandState(
+          erase,
+          erased === 0
             ? 'There was no recorded activity to clear.'
-            : `Cleared ${erase.result.erasedCount} recorded ${erase.result.erasedCount === 1 ? 'entry' : 'entries'}.`}
-        </Notice>
-      ) : null}
-      {exportError ? <Notice tone="danger">{exportError}</Notice> : null}
-      {erase.error !== undefined ? (
-        <Notice tone="danger">
-          {erase.error instanceof Error && erase.error.message
-            ? erase.error.message
-            : 'Your activity could not be cleared. Try again.'}
-        </Notice>
-      ) : null}
-      <QueryState
-        loading={recorded.loading ? 'Loading recorded activity.' : undefined}
-        error={
-          recorded.error instanceof Error ? recorded.error.message : undefined
-        }
-        onRetry={() => void recorded.refetch()}
-        isEmpty={!recorded.loading && recorded.data?.items.length === 0}
-        empty={<EmptyState title="Nothing recorded in this session yet" />}
-      >
-        <ul className="workspace-list">
-          {recorded.data?.items.map((item) => (
-            <li key={item.id}>
-              <strong>
-                {recordedActivityLabel(item.pageId, item.actionId)}
-              </strong>
-              <time dateTime={item.receivedAt}>
-                {formatDateTime(item.receivedAt)}
-              </time>
-            </li>
-          ))}
-        </ul>
-      </QueryState>
-      <div className="action-row">
-        <Button
-          type="button"
-          variant="outline"
-          data-activity-action="me.activity.refresh"
-          disabled={recorded.loading}
-          onClick={() => void recorded.refetch()}
-        >
-          Refresh
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          data-activity-action="me.activity.export"
-          disabled={exporting}
-          onClick={() => void exportActivity()}
-        >
-          Download my activity
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          data-activity-action="me.activity.clear"
-          disabled={erase.pending}
-          onClick={() => setConfirming(true)}
-        >
-          Clear my activity
-        </Button>
-      </div>
-      <ActionDialog
-        open={confirming}
-        title="Clear your recorded activity?"
-        description="This permanently deletes the pages and actions recorded for you in every sign-in session. Your classes, events and other records are not affected."
-        confirmLabel="Clear activity"
-        destructive
-        pending={erase.pending}
-        pendingLabel="Clearing"
-        onConfirm={() => void clearActivity()}
-        onClose={() => {
+            : `Cleared ${erased} recorded ${erased === 1 ? 'entry' : 'entries'}.`,
+          'Your activity could not be cleared. Try again.',
+        ),
+        confirming,
+        onRequest: () => setConfirming(true),
+        onConfirm: () => void clearActivity(),
+        onCancel: () => {
           if (!erase.pending) setConfirming(false);
-        }}
-      />
-      {identity.dialog}
-    </>
-  );
-}
-
-export function PersonalActivityPage() {
-  const { session } = useSession();
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Personal account"
-        title="My Activity"
-        subtitle="Your participation history, independent of institutional roles."
-      />
-      {isPersonalContext(session) ? (
-        <div className="page-stack">
-          <section aria-label="Class participation">
-            <h2>Classes</h2>
-            <div className="action-row">
-              <Link to="/learning/support">Support and safety reporting</Link>
-            </div>
-            <PersonalClassHistory />
-          </section>
-          <section aria-label="Event participation">
-            <h2>Events</h2>
-            <PersonalEventHistory />
-          </section>
-          <section aria-label="Recorded activity this session">
-            <h2>This session</h2>
-            <RecordedSessionActivity />
-          </section>
-        </div>
-      ) : (
-        <Notice tone="info">
-          Switch to your own account context to see your personal history.
-        </Notice>
-      )}
-    </PageFrame>
-  );
+        },
+      },
+    },
+  };
 }

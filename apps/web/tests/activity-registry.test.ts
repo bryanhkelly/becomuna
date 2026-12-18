@@ -19,22 +19,26 @@ function registryRows(): string[] {
   const directory = fileURLToPath(
     new URL('../../../packages/database/schema/forward/', import.meta.url),
   );
-  return readdirSync(directory)
-    .filter((name) => name.endsWith('.sql'))
-    .sort()
-    .flatMap((name) => {
-      const source = readFileSync(join(directory, name), 'utf8');
-      return source
-        .split('INSERT INTO public.product_activity_identifiers')
-        .slice(1)
-        .flatMap((seed) =>
-          [
-            ...seed
-              .slice(0, seed.indexOf(';'))
-              .matchAll(/\('(page|action)', '([^']+)', '([^']+)'\)/g),
-          ].map((match) => `${match[1]} ${match[2]} ${match[3]}`),
-        );
-    });
+  const rows = new Set<string>();
+  for (const name of readdirSync(directory)
+    .filter((file) => file.endsWith('.sql'))
+    .sort()) {
+    const source = readFileSync(join(directory, name), 'utf8');
+    // Forwards apply in order: seeds register identifiers and retirements
+    // remove them.
+    for (const statement of source.matchAll(
+      /(INSERT INTO|DELETE FROM) public\.product_activity_identifiers([^;]*);/g,
+    )) {
+      for (const match of statement[2]!.matchAll(
+        /\('(page|action)', '([^']+)', '([^']+)'\)/g,
+      )) {
+        const row = `${match[1]} ${match[2]} ${match[3]}`;
+        if (statement[1] === 'INSERT INTO') rows.add(row);
+        else rows.delete(row);
+      }
+    }
+  }
+  return [...rows];
 }
 
 function sourceFiles(directory: string): string[] {
@@ -81,23 +85,23 @@ void test('every tagged control is registered and every action is tagged', () =>
       tagged.set(match[1]!, [...(tagged.get(match[1]!) ?? []), file]);
     }
   }
-  // Brentwood product pages tag their own controls through `actionId`, which
-  // renders `data-activity-action`; My Calendar is rendered from Brentwood.
-  const calendarAdapter = readFileSync(
-    root('../src/pages/personal-calendar-page.tsx'),
+  // Brentwood's PersonalActivityPage tags its own history and session controls
+  // through `actionId`; the paging ids are built from the `me.activity` prefix.
+  const brentwoodPage = readFileSync(
+    root(
+      '../../../node_modules/@becomuna/brentwood/dist/components/workspace/shared-reference-pages.js',
+    ),
     'utf8',
   );
-  assert.match(
-    calendarAdapter,
-    /PersonalCalendarPage as PersonalCalendarView[\s\S]*<PersonalCalendarView/,
-  );
-  const calendarView = root(
-    '../../../node_modules/@becomuna/brentwood/dist/components/workspace/personal-calendar-page.js',
-  );
-  for (const match of readFileSync(calendarView, 'utf8').matchAll(
-    /actionId: "([^"]+)"/g,
-  )) {
-    tagged.set(match[1]!, [...(tagged.get(match[1]!) ?? []), calendarView]);
+  for (const [actionId, literal] of [
+    ['me.activity.previous', '"me.activity"'],
+    ['me.activity.next', '"me.activity"'],
+    ['me.activity.refresh', '"me.activity.refresh"'],
+    ['me.activity.export', '"me.activity.export"'],
+    ['me.activity.clear', '"me.activity.clear"'],
+  ] as const) {
+    assert.ok(brentwoodPage.includes(literal), actionId);
+    tagged.set(actionId, [...(tagged.get(actionId) ?? []), 'Brentwood']);
   }
   const registered = Object.values(personalActivityActions).flatMap((actions) =>
     Object.keys(actions),

@@ -123,46 +123,13 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       visible: always,
     },
     {
-      id: 'personal-events',
-      group: 'workspace',
-      label: 'My Events',
-      icon: 'calendar',
-      href: fixed('/me/events'),
-      visible: (context) => context.personal,
-    },
-    {
-      id: 'personal-calendar',
-      group: 'workspace',
-      label: 'My Calendar',
-      icon: 'calendar',
-      href: fixed('/me/calendar'),
-      visible: (context) => context.personal,
-    },
-    {
-      id: 'organization-events',
-      group: 'workspace',
-      label: 'Events',
-      icon: 'calendar',
-      href: fixed('/events'),
-      visible: (context) =>
-        Boolean(context.operationId) &&
-        (context.can('manage_organization') || context.can('write_event')),
-    },
-    {
       id: 'calendar',
       group: 'workspace',
-      label: 'Workspace calendar',
+      label: 'Calendar',
       icon: 'calendar',
       href: fixed('/calendar'),
-      visible: (context) => context.calendar,
-    },
-    {
-      id: 'school-calendar',
-      group: 'workspace',
-      label: 'School calendar',
-      icon: 'calendar',
-      href: fixed('/school-calendar'),
-      visible: (context) => Boolean(context.operationId),
+      visible: (context) =>
+        context.personal || context.calendar || Boolean(context.operationId),
     },
     {
       id: 'learning',

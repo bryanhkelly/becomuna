@@ -185,10 +185,10 @@ void test(
            VALUES ('${randomUUID()}','${session.sessionId}','${person}','${session.contextId}','${person}',
              '${randomUUID()}','${randomUUID()}','${kind}','${pageId}',${actionId ? `'${actionId}'` : 'NULL'},now())`,
         );
-      activity(first, 'action', 'me.calendar', 'me.calendar.download');
+      activity(first, 'action', 'me.activity', 'me.activity.export');
       activity(second, 'page_view', 'me.activity', null);
       assert.throws(() =>
-        activity(first, 'action', 'me.calendar', 'me.calendar.unregistered'),
+        activity(first, 'action', 'me.activity', 'me.activity.unregistered'),
       );
       assert.equal(
         asActor(

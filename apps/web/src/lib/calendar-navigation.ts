@@ -1,35 +1,54 @@
 import { decodeUuidPathParam, type PersonalCalendarEvent } from '@becomuna/sdk';
 
-export function calendarEventPath(event: PersonalCalendarEvent): string {
-  return '/calendar/' + event.source + '/' + encodeURIComponent(event.id);
+/**
+ * Calendar entry ids are `source:id`, with `@date` added when one record
+ * appears on several days. The entry's address is the calendar with it open.
+ */
+export function calendarEntryPath(entryId: string): string {
+  const [key = ''] = entryId.split('@');
+  const split = key.indexOf(':');
+  return (
+    '/calendar/' +
+    encodeURIComponent(key.slice(0, split)) +
+    '/' +
+    encodeURIComponent(key.slice(split + 1))
+  );
 }
 
-export function findCalendarEvent(
-  items: readonly PersonalCalendarEvent[],
+/** The entry key an entry address names, or undefined for a malformed id. */
+export function calendarEntryKey(
   source: string | undefined,
   eventId: string | undefined,
-): PersonalCalendarEvent | undefined {
+): string | undefined {
   const id = eventId ? decodeUuidPathParam(eventId) : null;
-  return id
-    ? items.find(
-        (item) => item.source === source && item.id.toLowerCase() === id,
-      )
-    : undefined;
+  return source && id ? `${source}:${id}` : undefined;
 }
 
-export function calendarEventDestination(event: PersonalCalendarEvent): {
-  href: string;
-  label: string;
-} {
+/** The entry an address opens; a record on several days opens on the chosen day. */
+export function findCalendarEntry<T extends { id: string; date: string }>(
+  entries: readonly T[],
+  key: string | undefined,
+  date: string,
+): T | undefined {
+  if (!key) return undefined;
+  const matches = entries.filter(
+    (entry) => entry.id.toLowerCase().split('@')[0] === key,
+  );
+  return matches.find((entry) => entry.date === date) ?? matches[0];
+}
+
+/** The record a workspace calendar occurrence opens, when it has one. */
+export function calendarEventDestination(
+  event: PersonalCalendarEvent,
+): { href: string; label: string } | undefined {
   if (event.source === 'facilitation') {
     return { href: '/sessions/' + event.id, label: 'Open session' };
   }
   if (event.source === 'conference') {
     return { href: '/conferences', label: 'Open conferences' };
   }
-  if (event.source === 'closure') {
-    return { href: '/school-calendar', label: 'Open school calendar' };
-  }
+  // Days with no classes have no record of their own.
+  if (event.source === 'closure') return undefined;
   if (event.source === 'due') {
     return { href: '/learning/assignments', label: 'Open assignments' };
   }
@@ -63,6 +82,7 @@ export function workspaceCalendarEntry(
     minute: '2-digit',
   });
   const pad = (part: number) => String(part).padStart(2, '0');
+  const destination = calendarEventDestination(event);
   return {
     id: `${event.source}:${event.id}`,
     date: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
@@ -86,7 +106,17 @@ export function workspaceCalendarEntry(
       id: event.id,
       occurrenceId: event.id,
     },
-    recordHref: calendarEventPath(event),
+    ...(destination ? { recordHref: destination.href } : {}),
+    // Same-day timed occurrences take their place on the week and day hour grid.
+    ...(event.source !== 'due' &&
+    event.source !== 'closure' &&
+    start.toDateString() === end.toDateString() &&
+    end > start
+      ? {
+          startMinute: start.getHours() * 60 + start.getMinutes(),
+          endMinute: end.getHours() * 60 + end.getMinutes(),
+        }
+      : {}),
     activity: workspaceActivity[event.source],
     ...(event.state === 'scheduled'
       ? {}

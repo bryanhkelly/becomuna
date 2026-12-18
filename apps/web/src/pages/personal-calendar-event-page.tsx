@@ -184,7 +184,7 @@ export function PersonalCalendarEventPage() {
   return (
     <PersonalCalendarEventView
       frameId="main-content"
-      calendarHref="/me/calendar"
+      calendarHref="/calendar"
       personalContext={isPersonalContext(session)}
       appointment={queryView(appointment, 'Loading this appointment.')}
       {...(event

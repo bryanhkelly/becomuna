@@ -1,16 +1,36 @@
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Notice,
-  Panel,
+  ProfessionalProfilePage as ProfessionalProfileView,
+  type ProfessionalProfileDraft,
 } from '@becomuna/brentwood';
-import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
+import { requestErrorMessage } from '../lib/api-error.js';
+import { useAdministrationForm } from '../lib/administration-form.js';
+import { queryView } from '../lib/page-state.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+
+const noTab = () => {};
+
+export function ProfessionalProfilePage() {
+  const { session, scopeKey } = useSession();
+  return isPersonalContext(session) ? (
+    <ProfileEditor key={scopeKey} />
+  ) : (
+    <ProfessionalProfileView
+      frameId="main-content"
+      presentation="editor"
+      state={{
+        kind: 'restricted',
+        message:
+          'Restore your own account context to manage your professional profile.',
+      }}
+      selectedTab="edit"
+      onTabChange={noTab}
+    />
+  );
+}
 
 function ProfileEditor() {
   const { client, scopeKey } = useScopedSdk();
@@ -25,122 +45,90 @@ function ProfileEditor() {
       ),
   );
   const current = profile.data?.profile;
+  const form = useAdministrationForm<ProfessionalProfileDraft>({
+    initial: {
+      displayName: current?.displayName ?? '',
+      title: current?.title ?? '',
+      biography: current?.biography ?? '',
+      expertise: current?.expertise.join('\n') ?? '',
+    },
+    // A saved version starts a new draft from the stored profile.
+    draftKey: current?.id ?? 'new',
+    // The page checks required fields and topic limits before saving.
+    validate: () => ({}),
+    accepted: 'Professional profile saved.',
+    submit: async (draft, idempotencyKey) => {
+      const displayName = draft.displayName.trim();
+      const title = draft.title.trim();
+      const expertise = draft.expertise
+        .split('\n')
+        .map((topic) => topic.trim())
+        .filter(Boolean);
+      if (
+        !displayName ||
+        displayName.length > 200 ||
+        !title ||
+        title.length > 200 ||
+        draft.biography.length > 4000 ||
+        expertise.length > 20 ||
+        expertise.some((topic) => topic.length > 100)
+      ) {
+        throw new Error(
+          'Check the name, title, biography and expertise limits.',
+        );
+      }
+      return unwrap(
+        await client.POST('/api/v1/me/professional-profile/versions', {
+          body: {
+            expectedVersionId: current?.id ?? null,
+            displayName,
+            title,
+            biography: draft.biography,
+            expertise,
+            idempotencyKey,
+          },
+        }),
+      );
+    },
+    refresh: [profile.refetch],
+  });
+  const view = queryView(profile, 'Loading your profile.');
+  const command = form.command;
   return (
-    <Panel
-      title="Professional information"
-      description="Maintain one personal profile across your institutional relationships."
-    >
-      <QueryState
-        loading={profile.loading ? 'Loading your profile.' : undefined}
-        error={
-          profile.error instanceof Error ? profile.error.message : undefined
-        }
-        onRetry={() => void profile.refetch()}
-      >
-        {!profile.loading && !profile.error && profile.data ? (
-          <>
-            <Notice tone="info">
-              {current
-                ? `Current saved version: ${current.revision}.`
-                : 'You have not created a professional profile yet.'}{' '}
-              Saving creates a private version. It does not publish this
-              information or change your teaching assignments.
-            </Notice>
-            <OperationForm
-              key={current?.id ?? 'new'}
-              fields={[
-                {
-                  name: 'displayName',
-                  label: 'Professional name',
-                  initialValue: current?.displayName ?? '',
-                  required: true,
-                },
-                {
-                  name: 'title',
-                  label: 'Professional title',
-                  initialValue: current?.title ?? '',
-                  required: true,
-                },
-                {
-                  name: 'biography',
-                  label: 'Biography',
-                  type: 'textarea',
-                  description: 'Up to 4,000 characters.',
-                  initialValue: current?.biography ?? '',
-                },
-                {
-                  name: 'expertise',
-                  label: 'Areas of expertise',
-                  type: 'textarea',
-                  description: 'One per line, up to 20 topics.',
-                  initialValue: current?.expertise.join('\n') ?? '',
-                },
-              ]}
-              submitLabel="Save profile version"
-              successLabel="Professional profile saved."
-              renderResult={() => null}
-              onSubmit={async (values) => {
-                const displayName = formText(values['displayName']).trim();
-                const title = formText(values['title']).trim();
-                const biography = formText(values['biography']);
-                const expertise = formText(values['expertise'])
-                  .split('\n')
-                  .map((topic) => topic.trim())
-                  .filter(Boolean);
-                if (
-                  !displayName ||
-                  displayName.length > 200 ||
-                  !title ||
-                  title.length > 200 ||
-                  biography.length > 4000 ||
-                  expertise.length > 20 ||
-                  expertise.some((topic) => topic.length > 100)
-                ) {
-                  throw new Error(
-                    'Check the name, title, biography and expertise limits.',
-                  );
-                }
-                return unwrap(
-                  await client.POST(
-                    '/api/v1/me/professional-profile/versions',
-                    {
-                      body: {
-                        expectedVersionId: current?.id ?? null,
-                        displayName,
-                        title,
-                        biography,
-                        expertise,
-                        idempotencyKey: formText(values['idempotencyKey']),
-                      },
-                    },
-                  ),
-                );
-              }}
-              refresh={[profile.refetch]}
-            />
-          </>
-        ) : null}
-      </QueryState>
-    </Panel>
-  );
-}
-
-export function ProfessionalProfilePage() {
-  const { session, scopeKey } = useSession();
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Personal account"
-        title="My professional profile"
-        subtitle="Your reusable professional identity, independent of teaching assignments."
-      />
-      {isPersonalContext(session) ? (
-        <ProfileEditor key={scopeKey} />
-      ) : (
-        <Notice tone="info">
-          Restore your own account context to manage your professional profile.
-        </Notice>
-      )}
-    </PageFrame>
+    <ProfessionalProfileView
+      frameId="main-content"
+      presentation="editor"
+      state={
+        view.kind === 'ready'
+          ? current
+            ? {
+                kind: 'ready',
+                profile: { name: current.displayName, subtitle: current.title },
+              }
+            : { kind: 'ready' }
+          : view.kind === 'loading'
+            ? { kind: 'loading' }
+            : {
+                kind: 'error',
+                message: requestErrorMessage(
+                  profile.error,
+                  'This information could not be loaded.',
+                ),
+              }
+      }
+      onRetry={() => void profile.refetch()}
+      draft={form.draft}
+      onDraftChange={form.onDraftChange}
+      onSave={form.onSubmit}
+      saving={command.kind === 'pending'}
+      dirty={Boolean(form.dirty)}
+      {...(current
+        ? { revisionLabel: `Current saved version: ${current.revision}.` }
+        : {})}
+      {...(command.kind === 'failed' ? { saveError: command.detail } : {})}
+      {...(command.kind === 'accepted' ? { savedMessage: command.detail } : {})}
+      selectedTab="edit"
+      onTabChange={noTab}
+    />
   );
 }

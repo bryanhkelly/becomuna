@@ -24,14 +24,3 @@ export function closureKindLabel(kind: string | null) {
   if (kind === 'staff_day') return 'Staff day';
   return 'No classes';
 }
-
-/** Calendar dates are shown as written, without a time zone shift. */
-export function schoolDateLabel(startsOn: string, endsOn: string) {
-  const format = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  });
-  const first = format.format(new Date(`${startsOn}T00:00:00Z`));
-  if (startsOn === endsOn) return first;
-  return `${first} – ${format.format(new Date(`${endsOn}T00:00:00Z`))}`;
-}

@@ -1,9 +1,7 @@
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import {
   Button,
-  ContentTabs,
-  PageFrame,
-  PageHeader,
+  LearnerClassPage,
   QueryState,
   RecordFacts,
   Notice,
@@ -30,6 +28,7 @@ import {
   TracksPanel,
   EnrollmentAccessPanel,
 } from '../components/class-participation-panels.js';
+import { queryFailure } from '../lib/collection-view.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
@@ -307,65 +306,63 @@ export function ClassWorkspacePage() {
       : null,
   );
 
+  const failure = queryFailure(workspace);
+
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Class"
-        title={workspace.data?.registration.title || 'Class workspace'}
-        subtitle="Details, pinned curriculum, schedule, learner work, and released outcomes in one Class experience."
-        actions={
-          <>
-            <Button asChild variant="secondary">
-              <Link to="/learning">Back to My Learning</Link>
-            </Button>
-            <Button asChild variant="secondary">
-              <Link
-                to={`/classes/${encodeURIComponent(classId)}/announcements`}
-              >
-                Announcements
-              </Link>
-            </Button>
-          </>
-        }
-      />
-      <ClassConnections
-        classId={classId}
-        surface="learner"
-        workspace={session?.workspace}
-      />
-      {!workspace.loading && !workspace.error && workspace.data ? (
-        <ReportingLinks
-          reportKeys={[
-            'learning-progress',
-            'class-assignments',
-            'released-grades',
-          ]}
-          classId={classId}
-        />
-      ) : null}
-      <QueryState
-        loading={
-          workspace.loading
-            ? 'Loading this authorized Class workspace.'
-            : undefined
-        }
-        error={
-          workspace.error instanceof Error ? workspace.error.message : undefined
-        }
-        onRetry={() => void workspace.refetch()}
-      >
-        {tabs.length ? (
-          <ContentTabs
-            tabs={tabs}
-            selected={
-              tabs.find((item) => item.id === searchParams.get('view'))?.id ??
-              'overview'
-            }
-            onChange={(view) => setTab(view)}
-            label="Class workspace views"
-          />
-        ) : null}
-      </QueryState>
-    </PageFrame>
+    <LearnerClassPage
+      frameId="main-content"
+      onRetry={() => void workspace.refetch()}
+      onTabChange={(view) => setTab(view)}
+      state={
+        failure !== undefined
+          ? { kind: 'error', message: failure }
+          : !workspace.data
+            ? { kind: 'loading' }
+            : {
+                kind: 'ready',
+                title: workspace.data.registration.title || 'Class workspace',
+                description:
+                  'Details, pinned curriculum, schedule, learner work, and released outcomes in one Class experience.',
+                instructors: [],
+                activities: [],
+                tabs,
+                selectedTab:
+                  tabs.find((item) => item.id === searchParams.get('view'))
+                    ?.id ?? 'overview',
+                tabsLabel: 'Class workspace views',
+                actions: (
+                  <>
+                    <Button asChild variant="secondary">
+                      <Link to="/learning">Back to My Learning</Link>
+                    </Button>
+                    <Button asChild variant="secondary">
+                      <Link
+                        to={`/classes/${encodeURIComponent(classId)}/announcements`}
+                      >
+                        Announcements
+                      </Link>
+                    </Button>
+                  </>
+                ),
+                related: (
+                  <>
+                    <ClassConnections
+                      classId={classId}
+                      surface="learner"
+                      workspace={session?.workspace}
+                    />
+                    <ReportingLinks
+                      reportKeys={[
+                        'learning-progress',
+                        'class-assignments',
+                        'released-grades',
+                      ]}
+                      classId={classId}
+                    />
+                  </>
+                ),
+              }
+      }
+    />
   );
 }
