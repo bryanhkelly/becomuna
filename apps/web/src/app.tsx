@@ -478,6 +478,7 @@ function ContextControls() {
 
 const accountDestinations: Record<string, string> = {
   profile: '/me/professional-profile',
+  activity: '/me/activity',
   settings: '/me/settings',
   'role-invitation': '/me/role-invitation',
 };
@@ -529,6 +530,11 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                     id: 'profile',
                     label: 'My profile',
                     icon: <ProductIcon name="user" />,
+                  },
+                  {
+                    id: 'activity',
+                    label: 'My activity',
+                    icon: <ProductIcon name="evidence" />,
                   },
                   {
                     id: 'settings',
