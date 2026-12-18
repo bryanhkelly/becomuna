@@ -4563,8 +4563,11 @@ void test(
               '{"attendance":true,"gradebook":true}','10000000-0000-4000-8000-000000001006',now()-interval '1 day');
             ${
               adult
-                ? `UPDATE person_operation_profiles SET birth_date=current_date-interval '30 years'
-              WHERE person_id='${learnerId}';`
+                ? `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
+              SELECT '1000000c-0000-4000-8000-000000001131',ce.person_id,ce.operation_id,'Adult learner',
+                current_date-interval '30 years'
+              FROM class_enrollments ce WHERE ce.person_id='${learnerId}' AND ce.class_id='${classId}'
+              ON CONFLICT (person_id,operation_id) DO UPDATE SET birth_date=EXCLUDED.birth_date;`
                 : ''
             }
             SELECT set_config('becomuna.actor_person_id','10000000-0000-4000-8000-000000001005',true);
