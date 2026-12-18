@@ -21,56 +21,84 @@ import { NotificationPreferences } from '../components/notification-preferences.
 import { NotificationDigest } from '../components/notification-digest.js';
 import { NotificationQuietHours } from '../components/notification-quiet-hours.js';
 import { NotificationPushDevice } from '../components/notification-push-device.js';
-import { AccountChannelChoices } from '../components/account-channel-choices.js';
 import { AccountDevicesPanel } from '../components/account-devices-panel.js';
 import { AccountSessionsPanel } from '../components/account-sessions-panel.js';
 import { UnrecognizedSignInReview } from '../components/unrecognized-sign-in-review.js';
+import { CalendarFeedPanel } from '../components/calendar-feed-panel.js';
+import { MyPurchases } from '../components/my-purchases.js';
+import { PersonalActivity } from '../components/personal-activity.js';
+import { RoleInvitationsPanel } from '../components/role-invitations-panel.js';
 import { useDeviceAppearance } from '../lib/device-appearance-context.js';
 import { formatDateTime } from '../lib/format.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSession } from '../lib/session.js';
 
+/**
+ * Each section's label, description and search keywords. Keywords name the
+ * individual settings inside a section, so searching for one finds it.
+ */
 const sections = {
   profile: {
     label: 'My profile',
     description: 'Manage how your profile appears to others.',
     icon: 'user',
+    keywords: 'name photo professional profile public',
   },
   security: {
     label: 'Sign-in & security',
     description: 'Review how you sign in and manage access to your account.',
     icon: 'security',
+    keywords:
+      'password sessions sign out other devices browsers unrecognized sign-in login',
   },
   appearance: {
     label: 'Appearance',
     description:
       'Personalize the way your workspace looks and uses available space.',
     icon: 'appearance',
+    keywords: 'theme dark light mode density compact comfortable',
   },
   notifications: {
     label: 'Notifications',
     description: 'Choose which updates you receive and how they reach you.',
     icon: 'notifications',
+    keywords:
+      'email push browser digest summary quiet hours do not disturb alerts channels',
+  },
+  calendar: {
+    label: 'Calendar & scheduling',
+    description: 'Show your Becomuna calendar in another calendar app.',
+    icon: 'calendar',
+    keywords:
+      'subscribe subscription feed ics google apple outlook calendar address',
   },
   organizations: {
     label: 'My organizations',
-    description: 'Review your organization relationships and workspace access.',
+    description:
+      'Review your organizations, workspace access and role invitations.',
     icon: 'organization',
+    keywords: 'invitation invitations accept role roles membership workspace',
   },
   family: {
     label: 'Family & dependents',
     description: 'Review family and dependent relationships.',
     icon: 'people',
+    keywords: 'children guardian dependents household',
   },
-  data: {
-    label: 'Data & privacy',
-    description: 'Review your activity and the personal information we keep.',
+  activity: {
+    label: 'My activity',
+    description:
+      'Your class and event history and what was recorded while you used Becomuna.',
     icon: 'security',
+    keywords:
+      'history participation classes events recorded download export clear delete privacy',
   },
-  billing: {
-    label: 'Billing & payments',
-    description: 'Review your purchases, receipts and access.',
+  purchases: {
+    label: 'Purchases & receipts',
+    description:
+      'Your receipts, balances and the access your purchases give you.',
     icon: 'billing',
+    keywords: 'billing payments invoices receipts orders access entitlements',
   },
 } as const;
 
@@ -96,8 +124,11 @@ function isSection(value: string | undefined): value is SectionId {
   return value !== undefined && Object.hasOwn(sections, value);
 }
 
-export function AccountSettingsPage() {
-  const { section: requested } = useParams();
+/** `section` names a section whose route is declared on its own, such as
+ * /me/settings/activity, so it can carry its own activity policy. */
+export function AccountSettingsPage({ section: fixed }: { section?: string }) {
+  const params = useParams();
+  const requested = fixed ?? params['section'];
   // A new sign-in alert links here with the sign-in to review.
   const [search, setSearch] = useSearchParams();
   const reviewing = search.get('review');
@@ -139,7 +170,7 @@ export function AccountSettingsPage() {
       {
         title: 'Communications',
         description: 'Manage updates and availability',
-        ids: ['notifications'],
+        ids: ['notifications', 'calendar'],
       },
       {
         title: 'Relationships',
@@ -149,12 +180,12 @@ export function AccountSettingsPage() {
       {
         title: 'Privacy & data',
         description: 'Your activity and personal information',
-        ids: ['data'],
+        ids: ['activity'],
       },
       {
         title: 'Billing',
         description: 'Your payments and purchases',
-        ids: ['billing'],
+        ids: ['purchases'],
       },
     ];
     const needle = query.trim().toLowerCase();
@@ -168,6 +199,7 @@ export function AccountSettingsPage() {
           group.description,
           item.label,
           item.description,
+          item.keywords,
         ]
           .join(' ')
           .toLowerCase();
@@ -196,7 +228,7 @@ export function AccountSettingsPage() {
         name={`${session.actor.givenName} ${session.actor.familyName}`}
         detail="Your own account"
         profileHref="/me/professional-profile"
-        profileLabel="My profile"
+        profileLabel="Edit professional profile"
       />
     ) : current === sections.security ? (
       <Stack>
@@ -247,44 +279,34 @@ export function AccountSettingsPage() {
         <NotificationPushDevice />
         <NotificationDigest />
         <NotificationQuietHours />
-        <AccountChannelChoices />
       </Stack>
+    ) : current === sections.calendar ? (
+      <CalendarFeedPanel />
     ) : current === sections.organizations ? (
-      <Panel
-        title="My organizations"
-        description="Organization settings are separate from this account."
-      >
-        <Stack>
-          <Button asChild variant="secondary">
-            <Link to="/organizations">Review organizations</Link>
-          </Button>
-          {canManageOrganization && organizationId ? (
+      <Stack>
+        <RoleInvitationsPanel />
+        <Panel
+          title="My organizations"
+          description="Organization settings are separate from this account."
+        >
+          <Stack>
             <Button asChild variant="secondary">
-              <Link to={`/organizations/${organizationId}/settings`}>
-                Organization settings
-              </Link>
+              <Link to="/organizations">Review organizations</Link>
             </Button>
-          ) : null}
-        </Stack>
-      </Panel>
-    ) : current === sections.data ? (
-      <Panel
-        title="My activity"
-        description="Your class and event participation, and what was recorded while you used Becomuna. You can download or clear it."
-      >
-        <Button asChild variant="secondary">
-          <Link to="/me/activity">View my activity</Link>
-        </Button>
-      </Panel>
-    ) : current === sections.billing ? (
-      <Panel
-        title="My purchases"
-        description="Receipts and balances for purchases you made, and the access they give you."
-      >
-        <Button asChild variant="secondary">
-          <Link to="/me/purchases">View my purchases</Link>
-        </Button>
-      </Panel>
+            {canManageOrganization && organizationId ? (
+              <Button asChild variant="secondary">
+                <Link to={`/organizations/${organizationId}/settings`}>
+                  Organization settings
+                </Link>
+              </Button>
+            ) : null}
+          </Stack>
+        </Panel>
+      </Stack>
+    ) : current === sections.activity ? (
+      <PersonalActivity />
+    ) : current === sections.purchases ? (
+      <MyPurchases />
     ) : (
       <Panel
         title="Family & dependents"

@@ -296,6 +296,21 @@ async function chooseAccountMenuItem(page, name) {
     .click();
 }
 
+// Role invitations are listed in Settings, under My organizations.
+async function openRoleInvitations(page) {
+  await chooseAccountMenuItem(page, 'Settings');
+  await page
+    .getByRole('link', { name: /^My organizations/ })
+    .first()
+    .click();
+  await page.getByRole('heading', { name: 'Role invitations' }).waitFor();
+  await page
+    .getByRole('link', {
+      name: /^(Review and accept|Enter an invitation reference)$/,
+    })
+    .click();
+}
+
 async function assertWorkspace(page) {
   await page.locator('[data-product-shell]').waitFor({ state: 'visible' });
   await accountMenuTrigger(page).waitFor();
@@ -460,7 +475,7 @@ try {
     await assertWorkspace(page);
 
     // Role invitations are reachable by the actor, not only administrators.
-    await chooseAccountMenuItem(page, 'Accept role invitation');
+    await openRoleInvitations(page);
     await page
       .getByRole('heading', { name: 'Accept role invitation' })
       .waitFor();
@@ -509,7 +524,9 @@ try {
     });
 
     // The account routes are reached from the actual signed-in shell.
+    // My profile opens Settings > My profile, which links to the editor.
     await chooseAccountMenuItem(page, 'My profile');
+    await page.getByRole('link', { name: 'Edit professional profile' }).click();
     await page
       .getByRole('heading', { name: 'My professional profile' })
       .waitFor();
@@ -1688,7 +1705,7 @@ try {
               { exact: true },
             );
             try {
-              await chooseAccountMenuItem(recipient, 'Accept role invitation');
+              await openRoleInvitations(recipient);
               await recipient.waitForURL(destination);
               await noPending.waitFor();
               await recipient.reload();

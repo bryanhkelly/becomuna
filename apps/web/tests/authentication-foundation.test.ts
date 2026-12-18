@@ -67,7 +67,7 @@ void test('a signed-in actor can accept a pre-issued role without an institution
 
 void test('personal profile and settings are reachable from the account shell', () => {
   assert.match(app, /<ProductAccountMenu/);
-  assert.match(app, /profile: '\/me\/professional-profile'/);
+  assert.match(app, /profile: '\/me\/settings\/profile'/);
   assert.match(app, /settings: '\/me\/settings'/);
   assert.ok(routes.includes("path: '/me/settings'"));
   const settings = pages.find(
@@ -75,11 +75,6 @@ void test('personal profile and settings are reachable from the account shell', 
   );
   assert.ok(settings);
   assert.match(settings.source, /isPersonalContext\(session\)/);
-  const choices = readFileSync(
-    new URL('src/components/account-channel-choices.tsx', root),
-    'utf8',
-  );
-  assert.ok(choices.includes("client.GET('/api/v1/me/channel-choices'"));
   const preferences = readFileSync(
     new URL('src/components/notification-preferences.tsx', root),
     'utf8',
@@ -88,5 +83,5 @@ void test('personal profile and settings are reachable from the account shell', 
   assert.ok(preferences.includes("client.PUT('/api/v1/me/channel-choices'"));
   assert.ok(preferences.includes('existing?.id ?? idempotencyKey'));
   assert.ok(preferences.includes('refresh: [saved.refetch]'));
-  assert.doesNotMatch(preferences + choices, /crypto\.randomUUID/);
+  assert.doesNotMatch(preferences, /crypto\.randomUUID/);
 });

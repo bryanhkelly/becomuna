@@ -57,7 +57,7 @@ export function notificationDestination(
     }
     case 'purchase_fulfilled':
     case 'purchase_refunded':
-      return '/me/purchases';
+      return '/me/settings/purchases';
     case 'report_card':
       return subject.family ? '/family/report-cards' : '/learning/report-cards';
     case 'learning_credential':

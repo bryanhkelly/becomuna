@@ -5,15 +5,13 @@ import {
   ActionDialog,
   Button,
   EmptyState,
-  PageFrame,
-  PageHeader,
   QueryState,
   Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PersonalEventHistory } from './personal-events-page.js';
+import { PersonalEventHistory } from '../pages/personal-events-page.js';
 import { unwrap } from '../lib/api.js';
 import { classRecordLink } from '../lib/person-record-links.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -21,7 +19,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
 import { downloadActivityExport } from '../lib/activity-export.js';
-import { useIdentityConfirmation } from '../components/identity-confirmation.js';
+import { useIdentityConfirmation } from './identity-confirmation.js';
 
 function PersonalClassHistory() {
   const { client, session, scopeKey } = useScopedSdk();
@@ -258,38 +256,33 @@ function RecordedSessionActivity() {
   );
 }
 
-export function PersonalActivityPage() {
+/**
+ * Classes, events and recorded activity for the person's own account. Hosted
+ * in Settings, under Privacy & data.
+ */
+export function PersonalActivity() {
   const { session } = useSession();
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Personal account"
-        title="My Activity"
-        subtitle="Your participation history, independent of institutional roles."
-      />
-      {isPersonalContext(session) ? (
-        <div className="page-stack">
-          <section aria-label="Class participation">
-            <h2>Classes</h2>
-            <div className="action-row">
-              <Link to="/learning/support">Support and safety reporting</Link>
-            </div>
-            <PersonalClassHistory />
-          </section>
-          <section aria-label="Event participation">
-            <h2>Events</h2>
-            <PersonalEventHistory />
-          </section>
-          <section aria-label="Recorded activity this session">
-            <h2>This session</h2>
-            <RecordedSessionActivity />
-          </section>
+  return isPersonalContext(session) ? (
+    <div className="page-stack">
+      <section aria-label="Class participation">
+        <h2>Classes</h2>
+        <div className="action-row">
+          <Link to="/learning/support">Support and safety reporting</Link>
         </div>
-      ) : (
-        <Notice tone="info">
-          Switch to your own account context to see your personal history.
-        </Notice>
-      )}
-    </PageFrame>
+        <PersonalClassHistory />
+      </section>
+      <section aria-label="Event participation">
+        <h2>Events</h2>
+        <PersonalEventHistory />
+      </section>
+      <section aria-label="Recorded activity this session">
+        <h2>This session</h2>
+        <RecordedSessionActivity />
+      </section>
+    </div>
+  ) : (
+    <Notice tone="info">
+      Switch to your own account context to see your personal history.
+    </Notice>
   );
 }

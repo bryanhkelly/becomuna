@@ -135,7 +135,7 @@ export function PurchasePanel({
           <Notice tone="success" announcement="polite">
             Access granted{beneficiary ? ' to the learner' : ''}. Continue with
             registration for a Class, or view{' '}
-            <Link to="/me/purchases">your purchases</Link>.
+            <Link to="/me/settings/purchases">your purchases</Link>.
           </Notice>
         ) : result?.kind === 'redirect' ? (
           <Notice tone="info" announcement="polite">

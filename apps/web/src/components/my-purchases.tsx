@@ -1,0 +1,64 @@
+import { MyPurchasesContent } from '@becomuna/brentwood';
+import { useState } from 'react';
+import { unwrap } from '../lib/api.js';
+import { formatDate } from '../lib/format.js';
+import { formatPrice, isZeroAmount } from '../lib/learner-purchase.js';
+import { queryView } from '../lib/page-state.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+
+/** The signed-in person's own access and receipts, hosted in Settings under Billing. */
+export function MyPurchases() {
+  const { client, scopeKey } = useScopedSdk();
+  const [cursor, setCursor] = useState<string>();
+  const invoices = useSdkQuery(
+    `${scopeKey}:my-purchases:${cursor || 'first'}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/invoices', {
+          signal,
+          params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+        }),
+      ),
+  );
+  const entitlements = useSdkQuery(
+    `${scopeKey}:my-entitlements`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/entitlements', {
+          signal,
+          params: { query: { limit: 100 } },
+        }),
+      ),
+  );
+  return (
+    <MyPurchasesContent
+      access={queryView(entitlements, 'Loading your access.')}
+      accessItems={(entitlements.data?.items ?? []).map((entitlement) => ({
+        id: entitlement.id,
+        title: entitlement.title,
+        state: entitlement.state,
+        active: entitlement.state === 'active',
+        ...(entitlement.validTo
+          ? { validUntil: formatDate(entitlement.validTo) }
+          : {}),
+      }))}
+      onRetryAccess={() => void entitlements.refetch()}
+      receipts={queryView(invoices, 'Loading your purchases.')}
+      receiptItems={(invoices.data?.items ?? []).map((invoice) => ({
+        id: invoice.id,
+        href: `/me/purchases/${invoice.id}`,
+        total: formatPrice(invoice.total, invoice.currency),
+        ...(isZeroAmount(invoice.outstanding)
+          ? {}
+          : { due: formatPrice(invoice.outstanding, invoice.currency) }),
+        ...(invoice.issuedAt ? { issuedAt: formatDate(invoice.issuedAt) } : {}),
+      }))}
+      onRetryReceipts={() => void invoices.refetch()}
+      canGoToFirstPage={Boolean(cursor) && !invoices.loading}
+      canGoToNextPage={Boolean(invoices.data?.nextCursor) && !invoices.loading}
+      onFirstPage={() => setCursor(undefined)}
+      onNextPage={() => setCursor(invoices.data?.nextCursor || undefined)}
+    />
+  );
+}

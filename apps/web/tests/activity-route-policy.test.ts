@@ -111,7 +111,10 @@ void test('route matching never returns concrete IDs or sensitive detail', () =>
     policy: 'public',
     pageId: 'public.go-link',
   });
-  assert.equal(classifyPersonalActivityPage('/me/activity'), 'me.activity');
+  assert.equal(
+    classifyPersonalActivityPage('/me/settings/activity'),
+    'me.activity',
+  );
   assert.equal(
     classifyPersonalActivityPage('/me/settings/security'),
     'me.settings',

@@ -57,7 +57,6 @@ import {
   DeploymentsPage,
   DiscoveryPage,
   DiscoveryDetailPage,
-  MyPurchasesPage,
   OfferingPricesPage,
   MyPurchaseReceiptPage,
   PurchaseReturnPage,
@@ -100,7 +99,6 @@ import {
   PersonalStudentCarePage,
   StaffStudentCarePage,
   TeachingDashboardPage,
-  PersonalActivityPage,
   PersonalEventsPage,
   PersonalCalendarPage,
   PersonalCalendarEventPage,
@@ -309,8 +307,24 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/me/professional-profile', element: <ProfessionalProfilePage /> },
   { path: '/me/settings', element: <AccountSettingsPage /> },
   { path: '/me/settings/:section', element: <AccountSettingsPage /> },
-  { path: '/me/activity', element: <PersonalActivityPage /> },
-  { path: '/me/purchases', element: <MyPurchasesPage /> },
+  // Declared separately so each keeps its own activity policy.
+  {
+    path: '/me/settings/activity',
+    element: <AccountSettingsPage section="activity" />,
+  },
+  {
+    path: '/me/settings/purchases',
+    element: <AccountSettingsPage section="purchases" />,
+  },
+  // My activity and My purchases live in Settings; keep the earlier addresses working.
+  {
+    path: '/me/activity',
+    element: <Navigate to="/me/settings/activity" replace />,
+  },
+  {
+    path: '/me/purchases',
+    element: <Navigate to="/me/settings/purchases" replace />,
+  },
   { path: '/me/purchases/:invoiceId', element: <MyPurchaseReceiptPage /> },
   { path: '/purchases/:outcome', element: <PurchaseReturnPage /> },
   { path: '/me/events', element: <PersonalEventsPage /> },

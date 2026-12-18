@@ -432,9 +432,8 @@ function ContextControls() {
 }
 
 const accountDestinations: Record<string, string> = {
-  profile: '/me/professional-profile',
+  profile: '/me/settings/profile',
   settings: '/me/settings',
-  'role-invitation': '/me/role-invitation',
 };
 
 function AuthenticatedShell({ children }: { children: ReactNode }) {
@@ -489,11 +488,6 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                     id: 'settings',
                     label: 'Settings',
                     icon: <ProductIcon name="settings" />,
-                  },
-                  {
-                    id: 'role-invitation',
-                    label: 'Accept role invitation',
-                    icon: <ProductIcon name="organization" />,
                   },
                 ]
               : []),

@@ -384,11 +384,6 @@ export const TeachingDashboardPage = lazy(() =>
     default: module.TeachingDashboardPage,
   })),
 );
-export const PersonalActivityPage = lazy(() =>
-  import('./pages/personal-activity-page.js').then((module) => ({
-    default: module.PersonalActivityPage,
-  })),
-);
 export const PersonalEventsPage = lazy(() =>
   import('./pages/personal-events-page.js').then((module) => ({
     default: module.PersonalEventsPage,
@@ -438,11 +433,6 @@ export const PurchaseReturnPage = lazy(() =>
 export const OfferingPricesPage = lazy(() =>
   import('./pages/offering-prices-page.js').then((module) => ({
     default: module.OfferingPricesPage,
-  })),
-);
-export const MyPurchasesPage = lazy(() =>
-  import('./pages/my-purchases-page.js').then((module) => ({
-    default: module.MyPurchasesPage,
   })),
 );
 export const MyPurchaseReceiptPage = lazy(() =>

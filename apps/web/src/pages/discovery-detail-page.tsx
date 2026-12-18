@@ -21,7 +21,7 @@ const unloadedPurchase: DiscoveryDetailPurchase = {
   state: { kind: 'idle' },
   soldOut: false,
   policyLinks: [],
-  purchasesHref: '/me/purchases',
+  purchasesHref: '/me/settings/purchases',
   onBuy: () => undefined,
 };
 
