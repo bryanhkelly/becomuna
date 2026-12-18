@@ -90,3 +90,40 @@ test('in-progress assignment requires an identified owner', () => {
   });
   assert.ok(result.errors.some((e) => e.includes('requires assigned owner')));
 });
+
+test('state migration claims must agree with the manifest and the primary sequence', () => {
+  const manifest = JSON.stringify({
+    migrations: [
+      { version: '0129-calendar' },
+      { version: '0130-roster' },
+      { version: '0131-purchases' },
+    ],
+  });
+  const sequence = [
+    '**Allocated and applied:** `0129-calendar` (applied).',
+    '**Allocated and applied:** `0130-roster` (applied).',
+    '**Allocated:** `0131-purchases`. It is **not applied to primary**.',
+    '**Next manifest id:** `0132`.',
+  ].join('\n\n');
+  const withClaims = (text) =>
+    fixture((state, files) => {
+      state.baseline = { migrationAllocation: text };
+      files['packages/database/schema/migrations/manifest.json'] = manifest;
+      files['docs/api/phases/PRIMARY-MIGRATION-SEQUENCE.md'] = sequence;
+    }).errors;
+
+  assert.deepEqual(
+    withClaims(
+      '0129 through 0130 are applied to primary. 0131 is registered, not applied to primary. Next manifest id 0132.',
+    ),
+    [],
+  );
+  const stale = withClaims(
+    '0130 and 0131 are registered, not applied to primary. Next is 0131.',
+  );
+  assert.ok(stale.some((e) => e.includes('says 0130 is not applied')));
+  assert.ok(stale.some((e) => e.includes('says next id 0131')));
+  assert.ok(!stale.some((e) => e.includes('0131 is not applied')));
+  const early = withClaims('0129 to 0131 are applied to primary.');
+  assert.ok(early.some((e) => e.includes('says 0131 is applied')));
+});

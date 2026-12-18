@@ -51,6 +51,109 @@ export function relativeLinks(source) {
     .filter((link) => link && !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(link));
 }
 
+const manifestPath = 'packages/database/schema/migrations/manifest.json';
+const sequencePath = 'docs/api/phases/PRIMARY-MIGRATION-SEQUENCE.md';
+
+function stateStrings(value, out = []) {
+  if (typeof value === 'string') out.push(value);
+  else if (Array.isArray(value))
+    for (const item of value) stateStrings(item, out);
+  else if (value && typeof value === 'object')
+    for (const item of Object.values(value)) stateStrings(item, out);
+  return out;
+}
+
+/** Migration ids a clause names, expanding "0131 to 0133" and "0107 through 0130". */
+function clauseIds(clause) {
+  const ids = new Set();
+  for (const match of clause.matchAll(
+    /\b(\d{4})\b(?:-[a-z0-9-]+)?\s+(?:to|through)\s+\b(\d{4})\b/g,
+  )) {
+    const from = Number(match[1]);
+    const to = Number(match[2]);
+    if (to >= from && to - from < 200)
+      for (let id = from; id <= to; id++) ids.add(id);
+  }
+  for (const match of clause.matchAll(/\b(\d{4})\b/g)) {
+    const id = Number(match[1]);
+    if (id > 0 && id < 9000) ids.add(id);
+  }
+  return [...ids];
+}
+
+/**
+ * STATE.json repeats migration facts in prose that several sessions edit.
+ * Check them against the manifest (registered) and the primary migration
+ * sequence ("Allocated and applied"), which are the authorities.
+ */
+export function validateStateMigrations(state, read, known) {
+  const errors = [];
+  if (!known.has(manifestPath) || !known.has(sequencePath)) return errors;
+  let registered;
+  try {
+    registered = JSON.parse(read(manifestPath)).migrations.map((item) =>
+      Number(String(item.version).slice(0, 4)),
+    );
+  } catch {
+    return [manifestPath + ': invalid manifest'];
+  }
+  const lastRegistered = Math.max(...registered);
+  const nextId = lastRegistered + 1;
+  const sequence = read(sequencePath);
+  const appliedIds = [
+    ...sequence.matchAll(/^\*\*Allocated and applied:\*\* `(\d{4})-/gm),
+  ].map((match) => Number(match[1]));
+  const lastApplied = appliedIds.length ? Math.max(...appliedIds) : 0;
+  const sequenceNext = sequence.match(/^\*\*Next manifest id:\*\* `(\d{4})`/m);
+  if (sequenceNext && Number(sequenceNext[1]) !== nextId)
+    errors.push(
+      sequencePath +
+        ': next manifest id ' +
+        sequenceNext[1] +
+        ' but the manifest ends at ' +
+        String(lastRegistered).padStart(4, '0'),
+    );
+  const pad = (id) => String(id).padStart(4, '0');
+  for (const text of stateStrings(state)) {
+    for (const clause of text.split(/(?<=[.;])\s+/)) {
+      const next = clause.match(
+        /\bnext(?: manifest)? id(?: to allocate)?(?: is)?\s+(\d{4})\b|\bNext is (\d{4})\b/i,
+      );
+      if (next && Number(next[1] ?? next[2]) !== nextId)
+        errors.push(
+          statePath +
+            ': says next id ' +
+            (next[1] ?? next[2]) +
+            '; the manifest ends at ' +
+            pad(lastRegistered) +
+            ', so it is ' +
+            pad(nextId),
+        );
+      if (/not applied to primary/i.test(clause)) {
+        for (const id of clauseIds(clause.split(/not applied/i)[0]))
+          if (id <= lastApplied && registered.includes(id))
+            errors.push(
+              statePath +
+                ': says ' +
+                pad(id) +
+                ' is not applied to primary; the migration sequence records it applied',
+            );
+      } else if (/applied to primary/i.test(clause)) {
+        for (const id of clauseIds(clause.split(/applied to primary/i)[0]))
+          if (id > lastApplied && registered.includes(id))
+            errors.push(
+              statePath +
+                ': says ' +
+                pad(id) +
+                ' is applied to primary; the migration sequence records applications only through ' +
+                pad(lastApplied),
+            );
+      }
+    }
+  }
+  return [...new Set(errors)];
+}
+
 export function validateDocs(files, read) {
   const errors = [];
   const warnings = [];
@@ -246,6 +349,7 @@ export function validateDocs(files, read) {
         warnings.push(file + ': not reachable from documentation index');
     }
   }
+  errors.push(...validateStateMigrations(state, read, known));
   if (read('AGENTS.md').length > 12000)
     warnings.push('AGENTS.md exceeds the 12,000-character context budget');
   return { errors, warnings };

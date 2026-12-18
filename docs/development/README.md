@@ -1,6 +1,6 @@
 # Agent development coordination
 
-Read [AGENTS.md](../../AGENTS.md) first. Use [STATE.json](STATE.json) to discover active initiative, integration target, dependencies and work specifications. Run `npm run docs:status` for the current local projection. Source state is a coordination register, not a live GitHub lock or acceptance certificate.
+Read [AGENTS.md](../../AGENTS.md) first. Use [STATE.json](STATE.json) to discover active initiative, integration target, dependencies and work specifications. Run `npm run docs:status` for the current local projection. Source state is a coordination register, not a live GitHub lock or acceptance certificate. `npm run docs:check` fails when STATE.json's migration prose disagrees with the authorities: a "next id" other than the manifest's next, a migration called not applied to primary that the [primary migration sequence](../api/phases/PRIMARY-MIGRATION-SEQUENCE.md) records as applied, or the reverse.
 
 ## Assignment intake
 
