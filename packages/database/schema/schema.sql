@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: f567ff59571716c97c594a3c724efe2acfe0c86d58d0a2bba15a78282b7cd142
+-- SHA256: d6e8a036d2d3139752cd384f42811d55a88b3a8ed34c12b996bf3032345442b7
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -66768,7 +66768,1261 @@ GRANT EXECUTE ON FUNCTION
   becomuna_auth.organization_supplier_transfers(uuid,integer)
 TO becomuna_app;
 
--- forward/0135-account-security-devices.sql
+-- forward/0135-calendar-closures-and-due-dates.sql
+-- WS-CALENDAR: school closure days and assignment due dates on calendars.
+--
+-- 1. operation_closures: a named day or run of days on which the operation
+--    holds no classes (holiday, weather, staff day). Declaring one adds an
+--    all-day entry to the operation's "School calendar" and cancels every
+--    class session that starts in it and has not begun, through the same
+--    state changes as a single cancellation, so learners and guardians get the
+--    existing cancellation notices and rooms are released. Withdrawing a
+--    closure removes the entry; cancelled sessions stay cancelled.
+-- 2. operation_school_calendar: years, terms, grading periods and closures of
+--    one operation, for the school calendar screen.
+-- 3. my_calendar_range adds two sources:
+--    - closure: closures of operations the person takes part in;
+--    - due: published assignments with a due date that were issued to the
+--      person's current class enrollment. The row id is the assignment and
+--      the source id is the class; start and end are both the due time.
+-- 4. workspace_calendar_range adds the same two sources for one operation.
+-- 5. issue_assignment_due_reminders: one reminder per learner and due time, a
+--    day before, run by the communications worker with calendar reminders.
+-- 6. The notification class, email title and email purpose functions add the
+--    due-date reminder: action required, so email follows the alerts choice.
+
+CREATE TABLE public.operation_closures (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  event_id uuid NOT NULL UNIQUE REFERENCES public.calendar_events(id),
+  name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 120),
+  kind text NOT NULL CHECK (kind IN ('holiday','weather','staff_day','other')),
+  starts_on date NOT NULL,
+  ends_on date NOT NULL,
+  declared_by uuid NOT NULL REFERENCES public.persons(id),
+  cancelled_sessions integer NOT NULL CHECK (cancelled_sessions>=0),
+  withdrawn_at timestamptz,
+  CHECK (ends_on>=starts_on AND ends_on-starts_on<=30)
+);
+CREATE INDEX operation_closures_operation ON public.operation_closures(operation_id,starts_on);
+COMMENT ON TABLE public.operation_closures
+  IS 'Day or run of days with no classes in an operation';
+REVOKE ALL ON public.operation_closures FROM PUBLIC, becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 1. Declare and withdraw
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.declare_operation_closure(
+  p_session uuid,p_digest text,p_operation uuid,p_closure uuid,
+  p_name text,p_kind text,p_starts date,p_ends date,p_timezone text
+) RETURNS TABLE(closure_id uuid,event_id uuid,cancelled_sessions integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; existing public.operation_closures%ROWTYPE;
+  v_calendar uuid; v_start timestamptz; v_end timestamptz; v_cancelled integer:=0; r record;
+BEGIN
+  actor_id:=becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  IF p_closure IS NULL OR length(btrim(coalesce(p_name,''))) NOT BETWEEN 1 AND 120
+    OR p_kind IS NULL OR p_kind NOT IN ('holiday','weather','staff_day','other')
+    OR p_starts IS NULL OR p_ends IS NULL OR p_ends<p_starts OR p_ends-p_starts>30
+    OR p_timezone IS NULL OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=p_timezone) THEN
+    RAISE EXCEPTION 'invalid closure' USING ERRCODE='23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(174,hashtext('operation-closure:'||p_closure::text));
+  SELECT * INTO existing FROM public.operation_closures c WHERE c.id=p_closure;
+  IF existing.id IS NOT NULL THEN
+    IF existing.operation_id<>p_operation OR existing.name<>btrim(p_name) OR existing.kind<>p_kind
+      OR existing.starts_on<>p_starts OR existing.ends_on<>p_ends THEN
+      RAISE EXCEPTION 'closure idempotency conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN QUERY SELECT existing.id,existing.event_id,existing.cancelled_sessions;
+    RETURN;
+  END IF;
+  v_start:=p_starts::timestamp AT TIME ZONE p_timezone;
+  v_end:=(p_ends+1)::timestamp AT TIME ZONE p_timezone;
+  IF v_end<=now() THEN
+    RAISE EXCEPTION 'closure has passed' USING ERRCODE='23514';
+  END IF;
+  v_calendar:=md5('school-calendar:'||p_operation::text||':'||p_timezone)::uuid;
+  INSERT INTO public.calendars(id,operation_id,name,timezone,owner_person_id)
+  VALUES(v_calendar,p_operation,'School calendar',p_timezone,NULL)
+  ON CONFLICT DO NOTHING;
+  IF NOT EXISTS(SELECT 1 FROM public.calendars c WHERE c.id=v_calendar
+      AND c.operation_id=p_operation AND c.timezone=p_timezone AND c.owner_person_id IS NULL) THEN
+    RAISE EXCEPTION 'school calendar conflict' USING ERRCODE='23505';
+  END IF;
+  INSERT INTO public.calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+  VALUES(p_closure,v_calendar,btrim(p_name),'other',v_start,v_end,'scheduled');
+  -- Cancel class sessions that start in the closure and have not begun, as
+  -- instruction_change_occurrence does for one session.
+  FOR r IN
+    SELECT s.id AS session_id,e.id AS event_id
+    FROM public.class_sessions s
+    JOIN public.calendar_events e ON e.id=s.event_id
+    JOIN public.classes cls ON cls.id=s.class_id
+    JOIN public.deployments d ON d.id=cls.deployment_id
+    WHERE d.operation_id=p_operation AND s.state='scheduled' AND e.state='scheduled'
+      AND s.actual_start IS NULL AND e.starts_at>=v_start AND e.starts_at<v_end
+      AND e.starts_at>now()
+      AND NOT EXISTS(SELECT 1 FROM public.session_delivery_runs dr WHERE dr.session_id=s.id)
+      AND NOT EXISTS(SELECT 1 FROM public.supervision_blocks b WHERE b.event_id=e.id)
+    ORDER BY e.starts_at,s.id
+    FOR UPDATE OF s,e
+  LOOP
+    UPDATE public.resource_reservations SET state='cancelled'
+      WHERE resource_reservations.event_id=r.event_id AND state IN ('held','confirmed');
+    UPDATE public.calendar_events SET state='cancelled' WHERE id=r.event_id;
+    UPDATE public.class_sessions SET state='cancelled' WHERE id=r.session_id;
+    DELETE FROM public.session_staff WHERE session_id=r.session_id;
+    DELETE FROM public.session_participants WHERE session_id=r.session_id;
+    v_cancelled:=v_cancelled+1;
+  END LOOP;
+  INSERT INTO public.operation_closures(id,operation_id,event_id,name,kind,starts_on,ends_on,
+    declared_by,cancelled_sessions)
+  VALUES(p_closure,p_operation,p_closure,btrim(p_name),p_kind,p_starts,p_ends,actor_id,v_cancelled);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),actor_id,p_session,'school_calendar.closure_declared','operation_closure',
+    p_closure,clock_timestamp(),jsonb_build_object('operationId',p_operation,'kind',p_kind,
+      'startsOn',p_starts,'endsOn',p_ends,'cancelledSessions',v_cancelled));
+  RETURN QUERY SELECT p_closure,p_closure,v_cancelled;
+END $$;
+
+CREATE FUNCTION becomuna_auth.withdraw_operation_closure(
+  p_session uuid,p_digest text,p_closure uuid
+) RETURNS timestamptz
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; v_closure public.operation_closures%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO v_closure FROM public.operation_closures c WHERE c.id=p_closure FOR UPDATE;
+  IF v_closure.id IS NULL THEN
+    RAISE EXCEPTION 'closure not found' USING ERRCODE='02000';
+  END IF;
+  PERFORM becomuna_auth.require_operation_actor(
+    p_session,p_digest,v_closure.operation_id,NULL,NULL,'write_catalog');
+  IF v_closure.withdrawn_at IS NOT NULL THEN
+    RETURN v_closure.withdrawn_at;
+  END IF;
+  UPDATE public.operation_closures SET withdrawn_at=clock_timestamp() WHERE id=p_closure
+  RETURNING withdrawn_at INTO v_closure.withdrawn_at;
+  UPDATE public.calendar_events SET state='cancelled' WHERE id=v_closure.event_id AND state='scheduled';
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),actor_id,p_session,'school_calendar.closure_withdrawn','operation_closure',
+    p_closure,clock_timestamp(),jsonb_build_object('operationId',v_closure.operation_id));
+  RETURN v_closure.withdrawn_at;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. School calendar read
+-- ---------------------------------------------------------------------------
+
+-- Periods overlapping the date range, parents before children by start date.
+CREATE FUNCTION becomuna_auth.operation_school_calendar(
+  p_operation uuid,p_from date,p_to date
+) RETURNS TABLE(
+  record_id uuid,parent_id uuid,record_kind text,name text,closure_kind text,
+  starts_on date,ends_on date,cancelled_sessions integer,withdrawn_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF becomuna_auth.actor() IS NULL OR p_from IS NULL OR p_to IS NULL
+    OR p_to<p_from OR p_to-p_from>800 THEN
+    RAISE EXCEPTION 'invalid school calendar range' USING ERRCODE='23514';
+  END IF;
+  RETURN QUERY
+  SELECT x.record_id,x.parent_id,x.record_kind,x.name,x.closure_kind,x.starts_on,x.ends_on,
+    x.cancelled_sessions,x.withdrawn_at
+  FROM (
+    SELECT y.id AS record_id,NULL::uuid AS parent_id,'year'::text AS record_kind,y.name,
+      NULL::text AS closure_kind,y.starts_on,y.ends_on,NULL::integer AS cancelled_sessions,
+      NULL::timestamptz AS withdrawn_at,1 AS rank
+    FROM public.academic_years y
+    WHERE y.operation_id=p_operation AND y.starts_on<=p_to AND y.ends_on>=p_from
+    UNION ALL
+    SELECT t.id,t.year_id,'term',t.name,NULL,t.starts_on,t.ends_on,NULL,NULL,2
+    FROM public.academic_terms t JOIN public.academic_years y ON y.id=t.year_id
+    WHERE y.operation_id=p_operation AND t.starts_on<=p_to AND t.ends_on>=p_from
+    UNION ALL
+    SELECT g.id,g.term_id,'grading_period',g.title,NULL,g.starts_on,g.ends_on,NULL,NULL,3
+    FROM public.grading_periods g
+    JOIN public.academic_terms t ON t.id=g.term_id
+    JOIN public.academic_years y ON y.id=t.year_id
+    WHERE y.operation_id=p_operation AND g.starts_on<=p_to AND g.ends_on>=p_from
+    UNION ALL
+    SELECT c.id,NULL,'closure',c.name,c.kind,c.starts_on,c.ends_on,c.cancelled_sessions,c.withdrawn_at,4
+    FROM public.operation_closures c
+    WHERE c.operation_id=p_operation AND c.starts_on<=p_to AND c.ends_on>=p_from
+  ) x
+  ORDER BY x.starts_on,x.rank,x.name,x.record_id
+  LIMIT 500;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. My Calendar: closures and due dates
+-- ---------------------------------------------------------------------------
+
+-- Published assignments with a due date issued to the person's current class
+-- enrollments, at the latest revision issued to them.
+CREATE FUNCTION becomuna_auth.person_assignment_due_dates(
+  p_person uuid,p_start timestamptz,p_end timestamptz
+) RETURNS TABLE(
+  assignment_id uuid,class_id uuid,title text,due_at timestamptz,
+  operation_id uuid,class_enrollment_id uuid
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT DISTINCT ON (a.id) a.id,a.class_id,a.title,rev.due_at,ce.operation_id,ce.id
+  FROM public.class_enrollments ce
+  JOIN public.assignment_recipients ar ON ar.class_enrollment_id=ce.id
+  JOIN public.assignment_revisions rev ON rev.id=ar.assignment_revision_id
+  JOIN public.assignments a ON a.id=rev.assignment_id AND a.class_id=ce.class_id
+  WHERE ce.person_id=p_person AND ce.state='active'
+    AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+    AND a.state='published' AND rev.published_at IS NOT NULL
+    AND rev.due_at IS NOT NULL AND rev.due_at>=p_start AND rev.due_at<p_end
+    AND rev.revision=(
+      SELECT max(r2.revision) FROM public.assignment_revisions r2
+      JOIN public.assignment_recipients ar2 ON ar2.assignment_revision_id=r2.id
+      WHERE r2.assignment_id=a.id AND ar2.class_enrollment_id=ce.id AND r2.published_at IS NOT NULL)
+  ORDER BY a.id,ce.starts_at DESC
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.my_calendar_range(
+  p_start timestamptz,p_end timestamptz,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL::uuid
+) RETURNS TABLE(
+  event_id uuid,source_id uuid,calendar_id uuid,title text,source_kind text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,starts_at timestamptz,
+  ends_at timestamptz,timezone text,organizer_person_id uuid,participant_id uuid,
+  response_state text,responded_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT * FROM (
+  SELECT e.id,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN e.id
+           WHEN closure.id IS NOT NULL THEN closure.id
+           WHEN e.kind='community_event' THEN (
+             SELECT i.id FROM public.interest_events i
+             WHERE i.event_id=e.id ORDER BY i.id LIMIT 1)
+           WHEN e.kind='tutoring' THEN (
+             SELECT sg.id FROM public.study_group_sessions sg
+             WHERE sg.event_id=e.id ORDER BY sg.id LIMIT 1)
+           WHEN e.kind='conference' THEN (
+             SELECT cs.series_id FROM public.conference_slots cs
+             WHERE cs.event_id=e.id ORDER BY cs.id LIMIT 1)
+           WHEN e.kind='supervision' THEN (
+             SELECT b.id FROM public.supervision_blocks b
+             WHERE b.event_id=e.id ORDER BY b.id LIMIT 1)
+           WHEN teaching.class_id IS NOT NULL THEN teaching.class_id
+           ELSE (
+             SELECT s.id FROM public.class_sessions s
+             WHERE s.event_id=e.id ORDER BY s.id LIMIT 1) END,
+         c.id,e.title,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN 'personal'
+           WHEN closure.id IS NOT NULL THEN 'closure'
+           WHEN e.kind='community_event' THEN 'event'
+           WHEN e.kind='conference' THEN 'conference'
+           WHEN e.kind='supervision' THEN 'supervision'
+           WHEN teaching.class_id IS NOT NULL THEN 'teaching'
+           ELSE 'learning' END,
+         e.state,o.id,o.name,op.id,e.starts_at,e.ends_at,c.timezone,c.owner_person_id,
+         (SELECT cp.id FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.response_state FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.responded_at FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1)
+  FROM public.calendar_events e
+  JOIN public.calendars c ON c.id=e.calendar_id
+  JOIN public.operations op ON op.id=c.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  LEFT JOIN public.operation_closures closure
+    ON closure.event_id=e.id AND closure.withdrawn_at IS NULL AND c.owner_person_id IS NULL
+  LEFT JOIN LATERAL (
+    SELECT s.class_id FROM public.class_sessions s
+    JOIN public.class_staff_assignments a ON a.class_id=s.class_id
+    WHERE c.owner_person_id IS NULL AND e.kind IN ('instruction','field_trip','meeting','other')
+      AND s.event_id=e.id AND a.person_id=becomuna_auth.actor()
+      AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at)
+    ORDER BY s.class_id LIMIT 1
+  ) teaching ON true
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+    AND (p_after IS NULL OR e.id>p_after)
+    AND (
+      (closure.id IS NOT NULL
+        AND becomuna_auth.personal_calendar_operation_person(op.id,becomuna_auth.actor()) IS TRUE) OR
+      (c.owner_person_id IS NULL AND e.kind<>'community_event' AND EXISTS(
+        SELECT 1 FROM public.class_sessions s
+        JOIN public.class_enrollments ce ON ce.class_id=s.class_id
+        WHERE s.event_id=e.id AND ce.person_id=becomuna_auth.actor()
+          AND ce.operation_id=op.id AND ce.starts_at<=e.starts_at
+          AND (ce.ends_at IS NULL OR e.starts_at<ce.ends_at)
+          AND ((ce.state IN ('active','pending') AND ce.starts_at<=now()
+              AND (ce.ends_at IS NULL OR ce.ends_at>now()))
+            OR (ce.state IN ('completed','withdrawn','transferred')
+              AND ce.ends_at IS NOT NULL AND e.ends_at<=now())))) OR
+      (c.owner_person_id IS NULL AND e.kind='tutoring' AND op.status='active' AND EXISTS(
+        SELECT 1 FROM public.study_group_sessions sg_session
+        JOIN public.study_groups sg ON sg.id=sg_session.group_id
+        JOIN public.classes cls ON cls.id=sg.class_id
+        JOIN public.deployments dep ON dep.id=cls.deployment_id
+        WHERE sg_session.event_id=e.id AND dep.operation_id=op.id
+          AND sg.state='active'
+          AND (
+            EXISTS(
+              SELECT 1 FROM public.study_group_members m
+              JOIN public.class_enrollments ce ON ce.id=m.class_enrollment_id
+              JOIN public.enrollments en ON en.id=ce.enrollment_id
+              WHERE m.group_id=sg.id AND m.class_id=cls.id AND m.state='active'
+                AND ce.class_id=cls.id AND ce.operation_id=op.id
+                AND ce.person_id=becomuna_auth.actor() AND ce.state='active'
+                AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+                AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+                AND en.state='active' AND en.starts_at<=now() AND (en.ends_at IS NULL OR en.ends_at>now())
+                AND becomuna_auth.study_group_participation_allowed(sg.id,ce.id)
+            ) OR (
+              becomuna_auth.has_role_permission(op.id,dep.id,cls.id,'manage_delivery')
+              AND EXISTS(
+                SELECT 1 FROM public.class_staff_assignments a
+                WHERE a.class_id=cls.id AND a.person_id=becomuna_auth.actor()
+                  AND a.role IN ('teacher','instructor','facilitator')
+                  AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())
+              )
+            )
+          ))) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.interest_events i
+        JOIN public.interest_event_registrations r ON r.event_id=i.id
+        JOIN public.prospects p ON p.id=r.prospect_id
+        WHERE i.event_id=e.id AND p.person_id=becomuna_auth.actor()
+          AND p.owner_id=o.id AND r.state IN ('registered','attended','no_show'))) OR
+      (c.owner_person_id IS NOT NULL AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor())) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        JOIN public.interest_events i ON i.event_id=e.id AND i.publication_state='published'
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() AND cp.role='invitee')) OR
+      teaching.class_id IS NOT NULL OR
+      (c.owner_person_id IS NULL AND e.kind='conference' AND EXISTS(
+        SELECT 1 FROM public.conference_slots cs
+        JOIN public.conference_series sr ON sr.id=cs.series_id
+        JOIN public.conference_bookings b ON b.slot_id=cs.id
+        WHERE cs.event_id=e.id AND sr.operation_id=op.id
+          AND b.state IN ('booked','completed','no_show')
+          AND (sr.organizer_id=becomuna_auth.actor() OR b.booker_id=becomuna_auth.actor()
+            OR b.learner_id=becomuna_auth.actor()))) OR
+      (c.owner_person_id IS NULL AND e.kind='supervision' AND EXISTS(
+        SELECT 1 FROM public.supervision_blocks b
+        JOIN public.supervision_staff st ON st.block_id=b.id
+        WHERE b.event_id=e.id AND b.operation_id=op.id
+          AND st.person_id=becomuna_auth.actor() AND st.released_at IS NULL))
+    )
+  UNION ALL
+  SELECT d.assignment_id,d.class_id,NULL::uuid,d.title,'due','scheduled',o.id,o.name,op.id,
+    d.due_at,d.due_at,
+    coalesce((SELECT c.timezone FROM public.calendars c
+      WHERE c.operation_id=op.id AND c.owner_person_id IS NULL
+      ORDER BY c.created_at,c.id LIMIT 1),'UTC'),
+    NULL::uuid,NULL::uuid,NULL::text,NULL::timestamptz
+  FROM becomuna_auth.person_assignment_due_dates(becomuna_auth.actor(),p_start,p_end) d
+  JOIN public.operations op ON op.id=d.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND (p_after IS NULL OR d.assignment_id>p_after)
+  ) entries
+  ORDER BY 1
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Workspace calendar: closures and due dates
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION becomuna_auth.workspace_calendar_range(
+  p_operation uuid,p_start timestamptz,p_end timestamptz,
+  p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(
+  row_key uuid,record_id uuid,event_id uuid,source_kind text,class_id uuid,
+  delivery_mode text,title text,record_state text,starts_at timestamptz,ends_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.actor();
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF v_actor IS NULL OR p_start IS NULL OR p_end IS NULL OR p_end<=p_start
+    OR p_end-p_start>interval '186 days' THEN
+    RAISE EXCEPTION 'invalid workspace calendar range' USING ERRCODE='23514';
+  END IF;
+  RETURN QUERY
+  WITH sessions AS (
+    SELECT s.id AS record_id,e.id AS event_id,s.class_id,s.delivery_mode,e.title,s.state,
+      e.starts_at,e.ends_at,
+      CASE
+        WHEN EXISTS(SELECT 1 FROM public.class_enrollments ce
+          WHERE ce.class_id=s.class_id AND ce.person_id=v_actor AND ce.operation_id=p_operation
+            AND ce.state IN ('active','pending','completed','withdrawn','transferred')
+            AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)) THEN 'learning'
+        WHEN EXISTS(SELECT 1 FROM public.class_staff_assignments a
+          WHERE a.class_id=s.class_id AND a.person_id=v_actor
+            AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at)) THEN 'teaching'
+        WHEN EXISTS(SELECT 1 FROM public.session_staff ss
+          WHERE ss.session_id=s.id AND ss.person_id=v_actor AND ss.role='facilitator') THEN 'facilitation'
+      END AS source_kind
+    FROM public.class_sessions s
+    JOIN public.calendar_events e ON e.id=s.event_id
+    JOIN public.classes cls ON cls.id=s.class_id
+    JOIN public.deployments d ON d.id=cls.deployment_id
+    WHERE d.operation_id=p_operation AND e.starts_at<p_end AND e.ends_at>p_start
+  ), entries AS (
+    SELECT md5('workspace-calendar:session:'||x.record_id::text)::uuid AS row_key,x.record_id,x.event_id,
+      x.source_kind,x.class_id,x.delivery_mode,x.title,x.state AS record_state,x.starts_at,x.ends_at
+    FROM sessions x WHERE x.source_kind IS NOT NULL
+    UNION ALL
+    SELECT md5('workspace-calendar:conference:'||b.id::text)::uuid,b.id,e.id,'conference',NULL::uuid,
+      NULL::text,coalesce(sr.title,e.title),b.state,e.starts_at,e.ends_at
+    FROM public.conference_bookings b
+    JOIN public.conference_slots cs ON cs.id=b.slot_id
+    JOIN public.conference_series sr ON sr.id=cs.series_id
+    JOIN public.calendar_events e ON e.id=cs.event_id
+    WHERE sr.operation_id=p_operation AND e.starts_at<p_end AND e.ends_at>p_start
+      AND (b.booker_id=v_actor OR b.learner_id=v_actor
+        OR (sr.organizer_id=v_actor AND b.state IN ('booked','completed','no_show')))
+    UNION ALL
+    SELECT md5('workspace-calendar:supervision:'||st.id::text)::uuid,st.id,e.id,'supervision',NULL::uuid,
+      NULL::text,coalesce(sp.name,e.title),
+      CASE WHEN st.released_at IS NULL THEN 'assigned' ELSE 'released' END,e.starts_at,e.ends_at
+    FROM public.supervision_staff st
+    JOIN public.supervision_blocks bl ON bl.id=st.block_id
+    JOIN public.calendar_events e ON e.id=bl.event_id
+    LEFT JOIN public.spaces sp ON sp.id=bl.space_id
+    WHERE bl.operation_id=p_operation AND st.person_id=v_actor
+      AND e.starts_at<p_end AND e.ends_at>p_start
+    UNION ALL
+    SELECT md5('workspace-calendar:closure:'||cl.id::text)::uuid,cl.id,e.id,'closure',NULL::uuid,
+      NULL::text,cl.name,cl.kind,e.starts_at,e.ends_at
+    FROM public.operation_closures cl
+    JOIN public.calendar_events e ON e.id=cl.event_id
+    WHERE cl.operation_id=p_operation AND cl.withdrawn_at IS NULL
+      AND e.starts_at<p_end AND e.ends_at>p_start
+    UNION ALL
+    SELECT md5('workspace-calendar:due:'||dd.assignment_id::text)::uuid,dd.assignment_id,NULL::uuid,
+      'due',dd.class_id,NULL::text,dd.title,'published',dd.due_at,dd.due_at
+    FROM becomuna_auth.person_assignment_due_dates(v_actor,p_start,p_end) dd
+    WHERE dd.operation_id=p_operation
+  )
+  SELECT r.row_key,r.record_id,r.event_id,r.source_kind,r.class_id,r.delivery_mode,r.title,
+    r.record_state,r.starts_at,r.ends_at
+  FROM entries r
+  WHERE p_after IS NULL OR r.row_key>p_after
+  ORDER BY r.row_key
+  LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 5. Due-date reminders
+-- ---------------------------------------------------------------------------
+
+-- One in-app reminder per learner, assignment and due time, sent from 24 to 21
+-- hours before the due time; an assignment due sooner when issued is not
+-- reminded late. Returns how many were issued; replays issue nothing.
+CREATE FUNCTION becomuna_auth.issue_assignment_due_reminders(p_limit integer)
+RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_due record; v_count integer:=0;
+BEGIN
+  IF p_limit IS NULL OR p_limit<1 OR p_limit>1000 THEN
+    RAISE EXCEPTION 'Invalid reminder batch' USING ERRCODE='22023';
+  END IF;
+  FOR v_due IN
+    SELECT DISTINCT ON (a.id,ce.person_id) a.id AS assignment_id,a.class_id,ce.person_id,rev.due_at,
+      md5('assignment-due-reminder:'||a.id::text||':'||extract(epoch FROM rev.due_at)::text||':'||
+        ce.person_id::text)::uuid AS reminder_id
+    FROM public.class_enrollments ce
+    JOIN public.assignment_recipients ar ON ar.class_enrollment_id=ce.id
+    JOIN public.assignment_revisions rev ON rev.id=ar.assignment_revision_id
+    JOIN public.assignments a ON a.id=rev.assignment_id AND a.class_id=ce.class_id
+    WHERE ce.state='active' AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+      AND a.state='published' AND rev.published_at IS NOT NULL
+      AND rev.due_at>now()+interval '21 hours' AND rev.due_at<=now()+interval '1 day'
+      AND rev.revision=(
+        SELECT max(r2.revision) FROM public.assignment_revisions r2
+        JOIN public.assignment_recipients ar2 ON ar2.assignment_revision_id=r2.id
+        WHERE r2.assignment_id=a.id AND ar2.class_enrollment_id=ce.id AND r2.published_at IS NOT NULL)
+      AND NOT EXISTS(SELECT 1 FROM public.notifications n
+        WHERE n.id=md5('assignment-due-reminder:'||a.id::text||':'||extract(epoch FROM rev.due_at)::text||':'||
+          ce.person_id::text)::uuid)
+    ORDER BY a.id,ce.person_id,rev.due_at
+    LIMIT p_limit
+  LOOP
+    INSERT INTO public.notifications(id,person_id,kind,payload,state)
+    VALUES(v_due.reminder_id,v_due.person_id,'reminder',jsonb_build_object(
+      'source','assignment_due',
+      'lead','P1D',
+      'assignmentId',v_due.assignment_id::text,
+      'classId',v_due.class_id::text,
+      'dueAt',to_char(v_due.due_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')),'unread')
+    ON CONFLICT(id) DO NOTHING;
+    IF FOUND THEN v_count:=v_count+1; END IF;
+  END LOOP;
+  RETURN v_count;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.declare_operation_closure(uuid,text,uuid,uuid,text,text,date,date,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.withdraw_operation_closure(uuid,text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.operation_school_calendar(uuid,date,date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.person_assignment_due_dates(uuid,timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.issue_assignment_due_reminders(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.declare_operation_closure(uuid,text,uuid,uuid,text,text,date,date,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.withdraw_operation_closure(uuid,text,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.operation_school_calendar(uuid,date,date) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_assignment_due_reminders(integer) TO becomuna_communications_worker;
+
+-- ---------------------------------------------------------------------------
+-- 6. Notification vocabulary for due-date reminders
+-- ---------------------------------------------------------------------------
+
+-- As 0128 with assignment due-date reminders added.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_class(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event' IN (
+      'account.sign_in.new_device','account.sessions.revoked_by_administrator')
+      THEN 'security'
+    WHEN p_kind='academic' AND p_payload->>'source'='grade' THEN
+      CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END
+    WHEN p_kind='academic' AND p_payload->>'source' IN ('report_card','learning_credential')
+      THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'action_required'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'activity'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN 'action_required'
+      WHEN 'attendance.absence.recorded' THEN 'action_required'
+      WHEN 'attendance.excuse.reviewed' THEN 'transactional'
+      WHEN 'attendance.notice.acknowledged' THEN 'transactional'
+      WHEN 'enrollment.changed' THEN 'transactional'
+      WHEN 'purchase.fulfilled' THEN 'transactional'
+      WHEN 'purchase.refunded' THEN 'transactional'
+      END
+  END
+$$;
+
+-- As 0128 with assignment due-date reminders added.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_title(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event'='account.sign_in.new_device' THEN 'New sign-in to your account'
+    WHEN p_kind='other' AND p_payload->>'event'='account.sessions.revoked_by_administrator' THEN 'Signed out by an administrator'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'Conference booked'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN CASE p_payload->>'context'
+      WHEN 'appointment' THEN 'Upcoming appointment'
+      WHEN 'class_session' THEN 'Upcoming class session'
+      WHEN 'organization_event' THEN 'Upcoming event' END
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'Assignment due tomorrow'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'New message'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.fulfilled' THEN 'Purchase complete'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.refunded' THEN 'Refund issued'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN CASE p_payload->>'context'||'.'||(p_payload->>'change')
+        WHEN 'appointment.rescheduled' THEN 'Appointment rescheduled'
+        WHEN 'appointment.cancelled' THEN 'Appointment cancelled'
+        WHEN 'class_session.rescheduled' THEN 'Class session rescheduled'
+        WHEN 'class_session.cancelled' THEN 'Class session cancelled'
+        WHEN 'organization_event.rescheduled' THEN 'Event rescheduled'
+        WHEN 'organization_event.cancelled' THEN 'Event cancelled'
+        WHEN 'organization_event.invited' THEN 'Event invitation' END
+      WHEN 'attendance.excuse.reviewed' THEN CASE p_payload->>'decision'
+        WHEN 'approved' THEN 'Absence excuse approved'
+        WHEN 'denied' THEN 'Absence excuse declined' END
+      WHEN 'attendance.notice.acknowledged' THEN 'Absence notice acknowledged'
+      WHEN 'attendance.absence.recorded' THEN 'Absence recorded'
+      WHEN 'enrollment.changed' THEN CASE p_payload->>'state'
+        WHEN 'active' THEN 'Enrollment confirmed'
+        WHEN 'withdrawn' THEN 'Enrollment withdrawn'
+        WHEN 'transferred' THEN 'Enrollment transferred'
+        WHEN 'completed' THEN 'Enrollment completed'
+        WHEN 'cancelled' THEN 'Enrollment cancelled' END
+      END
+    WHEN p_kind='academic' THEN CASE p_payload->>'source'
+      WHEN 'report_card' THEN CASE p_payload->>'event'
+        WHEN 'published' THEN 'Report card published'
+        WHEN 'corrected' THEN 'Report card corrected' END
+      WHEN 'learning_credential' THEN CASE p_payload->>'event'
+        WHEN 'issued' THEN 'Credential issued'
+        WHEN 'reissued' THEN 'Credential replaced'
+        WHEN 'revoked' THEN 'Credential revoked' END
+      WHEN 'grade' THEN CASE p_payload->>'event'
+        WHEN 'feedback' THEN 'New feedback'
+        WHEN 'missing' THEN 'Missing work'
+        WHEN 'corrected' THEN 'Grade updated'
+        WHEN 'released' THEN CASE WHEN p_payload->>'hasFeedback'='true'
+          THEN 'Grade and feedback released' ELSE 'Grade released' END
+        END
+      END
+  END
+$$;
+
+-- As 0120 with assignment due-date reminders added.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_purpose(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'learning'
+    WHEN p_kind='workflow' AND p_payload->>'event'='calendar.event.changed' THEN 'schedule'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('purchase.fulfilled','purchase.refunded') THEN 'purchases'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN (
+      'attendance.excuse.reviewed','attendance.notice.acknowledged',
+      'attendance.absence.recorded','enrollment.changed') THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source' IN (
+      'report_card','learning_credential','grade') THEN 'learning'
+  END
+$$;
+
+-- forward/0136-calendar-family-office-hours-and-links.sql
+-- WS-CALENDAR: the family view, office hours, busy times and meeting links.
+--
+-- 1. my_calendar_range adds the family source for guardians: the class
+--    sessions and due dates of each learner the guardian holds current
+--    authority over (attendance or enrollment for sessions, gradebook for due
+--    dates) and is a guardian for in the operation, under the 0120 rule that
+--    adult learners' schedules go to the learner alone. Titles carry the
+--    learner's name; the row id is derived from the learner and the record.
+-- 2. create_conference_slot_run: repeating bookable availability (office
+--    hours). Each week for up to 26 weeks it creates back-to-back slots of a
+--    fixed length at the same local time in the calendar's time zone, through
+--    create_conference_slot, so slots stay ordinary and replays are exact.
+-- 3. personal_calendar_busy: which of up to 25 people taking part in an
+--    operation are scheduled in a window of at most 24 hours, without saying
+--    what they are doing.
+-- 4. calendar_event_links: one https meeting link per appointment or
+--    organization event, set by its organizer and shown to its participants.
+
+CREATE TABLE public.calendar_event_links (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  event_id uuid NOT NULL UNIQUE REFERENCES public.calendar_events(id),
+  url text NOT NULL CHECK (url ~ '^https://[^[:space:]]+$' AND length(url)<=500),
+  set_by uuid NOT NULL REFERENCES public.persons(id),
+  set_at timestamptz NOT NULL
+);
+COMMENT ON TABLE public.calendar_event_links
+  IS 'Meeting link of an appointment or organization event';
+REVOKE ALL ON public.calendar_event_links FROM PUBLIC, becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 1. Family view
+-- ---------------------------------------------------------------------------
+
+-- Learners the actor may see the schedule of in an operation, for a purpose.
+CREATE FUNCTION becomuna_auth.calendar_family_dependents(p_purpose text)
+RETURNS TABLE(dependent_id uuid,operation_id uuid,display_name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT DISTINCT ga.dependent_id,ce.operation_id,
+    coalesce(pop.display_name,nullif(btrim(p.preferred_name),''),p.given_name)
+  FROM public.guardian_authorities ga
+  JOIN public.persons p ON p.id=ga.dependent_id AND p.status='active'
+  JOIN public.class_enrollments ce ON ce.person_id=ga.dependent_id AND ce.state='active'
+  LEFT JOIN public.person_operation_profiles pop
+    ON pop.person_id=ga.dependent_id AND pop.operation_id=ce.operation_id
+  WHERE ga.guardian_id=becomuna_auth.actor()
+    AND ga.revoked_at IS NULL AND ga.valid_from<=transaction_timestamp()
+    AND (ga.valid_to IS NULL OR ga.valid_to>transaction_timestamp())
+    AND becomuna_auth.actor() IN (
+      SELECT becomuna_auth.notification_guardians(ga.dependent_id,ce.operation_id,p_purpose))
+$$;
+
+CREATE FUNCTION becomuna_auth.my_family_calendar(p_start timestamptz,p_end timestamptz)
+RETURNS TABLE(
+  row_id uuid,class_id uuid,title text,record_state text,operation_id uuid,
+  starts_at timestamptz,ends_at timestamptz,timezone text
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT md5('family-calendar:'||d.dependent_id::text||':'||e.id::text)::uuid,s.class_id,
+    d.display_name||': '||e.title,e.state,d.operation_id,e.starts_at,e.ends_at,cal.timezone
+  FROM (SELECT * FROM becomuna_auth.calendar_family_dependents('attendance')
+        UNION SELECT * FROM becomuna_auth.calendar_family_dependents('enrollment')) d
+  JOIN public.class_enrollments ce ON ce.person_id=d.dependent_id
+    AND ce.operation_id=d.operation_id AND ce.state='active'
+  JOIN public.class_sessions s ON s.class_id=ce.class_id
+  JOIN public.calendar_events e ON e.id=s.event_id
+  JOIN public.calendars cal ON cal.id=e.calendar_id
+  WHERE e.starts_at<p_end AND e.ends_at>p_start
+    AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+    AND NOT becomuna_auth.calendar_person_is_adult(d.dependent_id,d.operation_id,e.starts_at,cal.timezone)
+  UNION
+  SELECT md5('family-calendar:'||d.dependent_id::text||':'||dd.assignment_id::text)::uuid,dd.class_id,
+    d.display_name||': '||dd.title||' due','scheduled',d.operation_id,dd.due_at,dd.due_at,
+    coalesce((SELECT c.timezone FROM public.calendars c
+      WHERE c.operation_id=d.operation_id AND c.owner_person_id IS NULL
+      ORDER BY c.created_at,c.id LIMIT 1),'UTC')
+  FROM becomuna_auth.calendar_family_dependents('gradebook') d
+  CROSS JOIN LATERAL becomuna_auth.person_assignment_due_dates(d.dependent_id,p_start,p_end) dd
+  WHERE dd.operation_id=d.operation_id
+    AND NOT becomuna_auth.calendar_person_is_adult(d.dependent_id,d.operation_id,dd.due_at,'UTC')
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.my_calendar_range(
+  p_start timestamptz,p_end timestamptz,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL::uuid
+) RETURNS TABLE(
+  event_id uuid,source_id uuid,calendar_id uuid,title text,source_kind text,event_state text,
+  organization_id uuid,organization_name text,operation_id uuid,starts_at timestamptz,
+  ends_at timestamptz,timezone text,organizer_person_id uuid,participant_id uuid,
+  response_state text,responded_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT * FROM (
+  SELECT e.id,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN e.id
+           WHEN closure.id IS NOT NULL THEN closure.id
+           WHEN e.kind='community_event' THEN (
+             SELECT i.id FROM public.interest_events i
+             WHERE i.event_id=e.id ORDER BY i.id LIMIT 1)
+           WHEN e.kind='tutoring' THEN (
+             SELECT sg.id FROM public.study_group_sessions sg
+             WHERE sg.event_id=e.id ORDER BY sg.id LIMIT 1)
+           WHEN e.kind='conference' THEN (
+             SELECT cs.series_id FROM public.conference_slots cs
+             WHERE cs.event_id=e.id ORDER BY cs.id LIMIT 1)
+           WHEN e.kind='supervision' THEN (
+             SELECT b.id FROM public.supervision_blocks b
+             WHERE b.event_id=e.id ORDER BY b.id LIMIT 1)
+           WHEN teaching.class_id IS NOT NULL THEN teaching.class_id
+           ELSE (
+             SELECT s.id FROM public.class_sessions s
+             WHERE s.event_id=e.id ORDER BY s.id LIMIT 1) END,
+         c.id,e.title,
+         CASE WHEN c.owner_person_id IS NOT NULL THEN 'personal'
+           WHEN closure.id IS NOT NULL THEN 'closure'
+           WHEN e.kind='community_event' THEN 'event'
+           WHEN e.kind='conference' THEN 'conference'
+           WHEN e.kind='supervision' THEN 'supervision'
+           WHEN teaching.class_id IS NOT NULL THEN 'teaching'
+           ELSE 'learning' END,
+         e.state,o.id,o.name,op.id,e.starts_at,e.ends_at,c.timezone,c.owner_person_id,
+         (SELECT cp.id FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.response_state FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1),
+         (SELECT cp.responded_at FROM public.calendar_participants cp
+           WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() LIMIT 1)
+  FROM public.calendar_events e
+  JOIN public.calendars c ON c.id=e.calendar_id
+  JOIN public.operations op ON op.id=c.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  LEFT JOIN public.operation_closures closure
+    ON closure.event_id=e.id AND closure.withdrawn_at IS NULL AND c.owner_person_id IS NULL
+  LEFT JOIN LATERAL (
+    SELECT s.class_id FROM public.class_sessions s
+    JOIN public.class_staff_assignments a ON a.class_id=s.class_id
+    WHERE c.owner_person_id IS NULL AND e.kind IN ('instruction','field_trip','meeting','other')
+      AND s.event_id=e.id AND a.person_id=becomuna_auth.actor()
+      AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at)
+    ORDER BY s.class_id LIMIT 1
+  ) teaching ON true
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+    AND (p_after IS NULL OR e.id>p_after)
+    AND (
+      (closure.id IS NOT NULL
+        AND becomuna_auth.personal_calendar_operation_person(op.id,becomuna_auth.actor()) IS TRUE) OR
+      (c.owner_person_id IS NULL AND e.kind<>'community_event' AND EXISTS(
+        SELECT 1 FROM public.class_sessions s
+        JOIN public.class_enrollments ce ON ce.class_id=s.class_id
+        WHERE s.event_id=e.id AND ce.person_id=becomuna_auth.actor()
+          AND ce.operation_id=op.id AND ce.starts_at<=e.starts_at
+          AND (ce.ends_at IS NULL OR e.starts_at<ce.ends_at)
+          AND ((ce.state IN ('active','pending') AND ce.starts_at<=now()
+              AND (ce.ends_at IS NULL OR ce.ends_at>now()))
+            OR (ce.state IN ('completed','withdrawn','transferred')
+              AND ce.ends_at IS NOT NULL AND e.ends_at<=now())))) OR
+      (c.owner_person_id IS NULL AND e.kind='tutoring' AND op.status='active' AND EXISTS(
+        SELECT 1 FROM public.study_group_sessions sg_session
+        JOIN public.study_groups sg ON sg.id=sg_session.group_id
+        JOIN public.classes cls ON cls.id=sg.class_id
+        JOIN public.deployments dep ON dep.id=cls.deployment_id
+        WHERE sg_session.event_id=e.id AND dep.operation_id=op.id
+          AND sg.state='active'
+          AND (
+            EXISTS(
+              SELECT 1 FROM public.study_group_members m
+              JOIN public.class_enrollments ce ON ce.id=m.class_enrollment_id
+              JOIN public.enrollments en ON en.id=ce.enrollment_id
+              WHERE m.group_id=sg.id AND m.class_id=cls.id AND m.state='active'
+                AND ce.class_id=cls.id AND ce.operation_id=op.id
+                AND ce.person_id=becomuna_auth.actor() AND ce.state='active'
+                AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+                AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+                AND en.state='active' AND en.starts_at<=now() AND (en.ends_at IS NULL OR en.ends_at>now())
+                AND becomuna_auth.study_group_participation_allowed(sg.id,ce.id)
+            ) OR (
+              becomuna_auth.has_role_permission(op.id,dep.id,cls.id,'manage_delivery')
+              AND EXISTS(
+                SELECT 1 FROM public.class_staff_assignments a
+                WHERE a.class_id=cls.id AND a.person_id=becomuna_auth.actor()
+                  AND a.role IN ('teacher','instructor','facilitator')
+                  AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())
+              )
+            )
+          ))) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.interest_events i
+        JOIN public.interest_event_registrations r ON r.event_id=i.id
+        JOIN public.prospects p ON p.id=r.prospect_id
+        WHERE i.event_id=e.id AND p.person_id=becomuna_auth.actor()
+          AND p.owner_id=o.id AND r.state IN ('registered','attended','no_show'))) OR
+      (c.owner_person_id IS NOT NULL AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor())) OR
+      (c.owner_person_id IS NULL AND e.kind='community_event' AND EXISTS(
+        SELECT 1 FROM public.calendar_participants cp
+        JOIN public.interest_events i ON i.event_id=e.id AND i.publication_state='published'
+        WHERE cp.event_id=e.id AND cp.person_id=becomuna_auth.actor() AND cp.role='invitee')) OR
+      teaching.class_id IS NOT NULL OR
+      (c.owner_person_id IS NULL AND e.kind='conference' AND EXISTS(
+        SELECT 1 FROM public.conference_slots cs
+        JOIN public.conference_series sr ON sr.id=cs.series_id
+        JOIN public.conference_bookings b ON b.slot_id=cs.id
+        WHERE cs.event_id=e.id AND sr.operation_id=op.id
+          AND b.state IN ('booked','completed','no_show')
+          AND (sr.organizer_id=becomuna_auth.actor() OR b.booker_id=becomuna_auth.actor()
+            OR b.learner_id=becomuna_auth.actor()))) OR
+      (c.owner_person_id IS NULL AND e.kind='supervision' AND EXISTS(
+        SELECT 1 FROM public.supervision_blocks b
+        JOIN public.supervision_staff st ON st.block_id=b.id
+        WHERE b.event_id=e.id AND b.operation_id=op.id
+          AND st.person_id=becomuna_auth.actor() AND st.released_at IS NULL))
+    )
+  UNION ALL
+  SELECT d.assignment_id,d.class_id,NULL::uuid,d.title,'due','scheduled',o.id,o.name,op.id,
+    d.due_at,d.due_at,
+    coalesce((SELECT c.timezone FROM public.calendars c
+      WHERE c.operation_id=op.id AND c.owner_person_id IS NULL
+      ORDER BY c.created_at,c.id LIMIT 1),'UTC'),
+    NULL::uuid,NULL::uuid,NULL::text,NULL::timestamptz
+  FROM becomuna_auth.person_assignment_due_dates(becomuna_auth.actor(),p_start,p_end) d
+  JOIN public.operations op ON op.id=d.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND (p_after IS NULL OR d.assignment_id>p_after)
+  UNION ALL
+  SELECT fam.row_id,fam.class_id,NULL::uuid,fam.title,'family',fam.record_state,o.id,o.name,op.id,
+    fam.starts_at,fam.ends_at,fam.timezone,NULL::uuid,NULL::uuid,NULL::text,NULL::timestamptz
+  FROM becomuna_auth.my_family_calendar(p_start,p_end) fam
+  JOIN public.operations op ON op.id=fam.operation_id
+  JOIN public.organizations o ON o.id=op.operator_id
+  WHERE p_end>p_start AND p_end-p_start<=interval '93 days'
+    AND (p_after IS NULL OR fam.row_id>p_after)
+  ) entries
+  ORDER BY 1
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Office hours: a weekly run of bookable conference slots
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.create_conference_slot_run(
+  p_session uuid,p_digest text,p_series uuid,p_run uuid,p_calendar uuid,p_title text,
+  p_first_start timestamptz,p_slot_minutes integer,p_slots_per_day integer,p_weeks integer,
+  p_capacity integer
+) RETURNS TABLE(slot_id uuid,event_id uuid,starts_at timestamptz,ends_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_timezone text; v_start timestamptz; v_slot uuid;
+BEGIN
+  IF p_run IS NULL OR p_first_start IS NULL OR date_trunc('minute',p_first_start)<>p_first_start
+    OR p_slot_minutes IS NULL OR p_slot_minutes NOT BETWEEN 5 AND 240
+    OR p_slots_per_day IS NULL OR p_slots_per_day NOT BETWEEN 1 AND 12
+    OR p_weeks IS NULL OR p_weeks NOT BETWEEN 1 AND 26
+    OR p_slot_minutes*p_slots_per_day>720 THEN
+    RAISE EXCEPTION 'office hours are invalid' USING ERRCODE='23514';
+  END IF;
+  SELECT c.timezone INTO v_timezone FROM public.calendars c WHERE c.id=p_calendar;
+  IF v_timezone IS NULL THEN
+    RAISE EXCEPTION 'conference calendar not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  FOR w IN 1..p_weeks LOOP
+    FOR s IN 1..p_slots_per_day LOOP
+      v_start:=becomuna_auth.calendar_series_start(p_first_start,v_timezone,'weekly',1,w)
+        +make_interval(mins=>p_slot_minutes*(s-1));
+      v_slot:=md5('conference-slot-run:'||p_run::text||':'||w::text||':'||s::text)::uuid;
+      -- Checks the organizer, series state, calendar and capacity, and
+      -- replays a slot created by an earlier attempt.
+      PERFORM becomuna_auth.create_conference_slot(p_session,p_digest,p_series,v_slot,
+        md5('conference-slot-run-event:'||p_run::text||':'||w::text||':'||s::text)::uuid,
+        p_calendar,p_title,v_start,v_start+make_interval(mins=>p_slot_minutes),p_capacity);
+    END LOOP;
+  END LOOP;
+  RETURN QUERY
+  SELECT cs.id,e.id,e.starts_at,e.ends_at
+  FROM generate_series(1,p_weeks) w CROSS JOIN generate_series(1,p_slots_per_day) s
+  JOIN public.conference_slots cs
+    ON cs.id=md5('conference-slot-run:'||p_run::text||':'||w::text||':'||s::text)::uuid
+  JOIN public.calendar_events e ON e.id=cs.event_id
+  ORDER BY e.starts_at;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Busy times
+-- ---------------------------------------------------------------------------
+
+-- Whether a person has something scheduled that overlaps the window: their own
+-- or accepted calendar entries, sessions they teach or study in, and booked
+-- conferences.
+CREATE FUNCTION becomuna_auth.calendar_person_busy(
+  p_person uuid,p_start timestamptz,p_end timestamptz
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM public.calendar_events e JOIN public.calendars c ON c.id=e.calendar_id
+    WHERE c.owner_person_id=p_person AND e.state='scheduled'
+      AND e.starts_at<p_end AND e.ends_at>p_start)
+  OR EXISTS(
+    SELECT 1 FROM public.calendar_participants cp JOIN public.calendar_events e ON e.id=cp.event_id
+    WHERE cp.person_id=p_person AND e.state='scheduled'
+      AND coalesce(cp.response_state,'accepted') IN ('accepted','tentative')
+      AND e.starts_at<p_end AND e.ends_at>p_start)
+  OR EXISTS(
+    SELECT 1 FROM public.class_staff_assignments a JOIN public.class_sessions s ON s.class_id=a.class_id
+    JOIN public.calendar_events e ON e.id=s.event_id
+    WHERE a.person_id=p_person AND e.state='scheduled'
+      AND e.starts_at<p_end AND e.ends_at>p_start
+      AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at))
+  OR EXISTS(
+    SELECT 1 FROM public.class_enrollments ce JOIN public.class_sessions s ON s.class_id=ce.class_id
+    JOIN public.calendar_events e ON e.id=s.event_id
+    WHERE ce.person_id=p_person AND ce.state='active' AND e.state='scheduled'
+      AND e.starts_at<p_end AND e.ends_at>p_start
+      AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at))
+  OR EXISTS(
+    SELECT 1 FROM public.conference_series cs JOIN public.conference_slots sl ON sl.series_id=cs.id
+    JOIN public.calendar_events e ON e.id=sl.event_id
+    WHERE cs.organizer_id=p_person AND e.state='scheduled'
+      AND EXISTS(SELECT 1 FROM public.conference_bookings b WHERE b.slot_id=sl.id AND b.state='booked')
+      AND e.starts_at<p_end AND e.ends_at>p_start)
+$$;
+
+-- Which of the named people are busy in the window. The actor and each person
+-- must take part in the operation; nothing about the entries is returned.
+CREATE FUNCTION becomuna_auth.personal_calendar_busy(
+  p_operation uuid,p_persons uuid[],p_start timestamptz,p_end timestamptz
+) RETURNS TABLE(person_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF p_operation IS NULL OR p_persons IS NULL OR cardinality(p_persons) NOT BETWEEN 1 AND 25
+    OR p_start IS NULL OR p_end IS NULL OR p_end<=p_start OR p_end-p_start>interval '24 hours' THEN
+    RAISE EXCEPTION 'busy time request is invalid' USING ERRCODE='23514';
+  END IF;
+  IF NOT becomuna_auth.personal_calendar_operation_person(p_operation,becomuna_auth.actor()) THEN
+    RAISE EXCEPTION 'calendar operation not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  SELECT DISTINCT p.id FROM unnest(p_persons) p(id)
+  WHERE becomuna_auth.personal_calendar_operation_person(p_operation,p.id)
+    AND becomuna_auth.calendar_person_busy(p.id,p_start,p_end)
+  ORDER BY p.id;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Meeting links
+-- ---------------------------------------------------------------------------
+
+-- The organizer of an appointment (the owner of its personal calendar) or of
+-- an organization event.
+CREATE FUNCTION becomuna_auth.calendar_event_link_organizer(p_event uuid)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT coalesce(
+    (SELECT c.owner_person_id FROM public.calendar_events e JOIN public.calendars c ON c.id=e.calendar_id
+      WHERE e.id=p_event AND c.owner_person_id IS NOT NULL),
+    (SELECT i.organizer_person_id FROM public.interest_events i
+      WHERE i.event_id=p_event AND i.organizer_person_id IS NOT NULL ORDER BY i.id LIMIT 1))
+$$;
+
+CREATE FUNCTION becomuna_auth.set_my_calendar_event_link(
+  p_session uuid,p_digest text,p_event uuid,p_url text
+) RETURNS TABLE(event_id uuid,url text,set_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; v_url text:=nullif(btrim(p_url),'');
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_event IS NULL OR becomuna_auth.calendar_event_link_organizer(p_event) IS DISTINCT FROM actor_id THEN
+    RAISE EXCEPTION 'meeting link not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_url IS NOT NULL AND (v_url !~ '^https://[^[:space:]]+$' OR length(v_url)>500) THEN
+    RAISE EXCEPTION 'meeting link must be an https address' USING ERRCODE='23514';
+  END IF;
+  PERFORM 1 FROM public.calendar_events e WHERE e.id=p_event FOR UPDATE;
+  IF v_url IS NULL THEN
+    DELETE FROM public.calendar_event_links l WHERE l.event_id=p_event;
+  ELSE
+    INSERT INTO public.calendar_event_links(id,event_id,url,set_by,set_at)
+    VALUES(p_event,p_event,v_url,actor_id,clock_timestamp())
+    ON CONFLICT ON CONSTRAINT calendar_event_links_event_id_key DO UPDATE
+      SET url=EXCLUDED.url,set_by=EXCLUDED.set_by,set_at=EXCLUDED.set_at
+      WHERE public.calendar_event_links.url<>EXCLUDED.url;
+  END IF;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),actor_id,p_session,
+    CASE WHEN v_url IS NULL THEN 'calendar.meeting_link_removed' ELSE 'calendar.meeting_link_set' END,
+    'calendar_event',p_event,clock_timestamp(),'{}'::jsonb);
+  RETURN QUERY SELECT p_event,l.url,l.set_at FROM (SELECT 1) one
+    LEFT JOIN public.calendar_event_links l ON l.event_id=p_event;
+END $$;
+
+-- The link of an event the actor organizes or takes part in.
+CREATE FUNCTION becomuna_auth.my_calendar_event_link(p_event uuid)
+RETURNS TABLE(event_id uuid,url text,set_at timestamptz,can_edit boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT p_event,l.url,l.set_at,
+    becomuna_auth.calendar_event_link_organizer(p_event)=becomuna_auth.actor()
+  FROM (SELECT 1) one LEFT JOIN public.calendar_event_links l ON l.event_id=p_event
+  WHERE becomuna_auth.calendar_event_link_organizer(p_event)=becomuna_auth.actor()
+    OR EXISTS(SELECT 1 FROM public.calendar_participants cp
+      WHERE cp.event_id=p_event AND cp.person_id=becomuna_auth.actor()
+        AND coalesce(cp.response_state,'accepted')<>'declined')
+    OR EXISTS(SELECT 1 FROM public.interest_events i
+      JOIN public.interest_event_registrations r ON r.event_id=i.id
+      JOIN public.prospects p ON p.id=r.prospect_id
+      WHERE i.event_id=p_event AND p.person_id=becomuna_auth.actor() AND r.state='registered')
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_family_dependents(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.my_family_calendar(timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_person_busy(uuid,timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_event_link_organizer(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.create_conference_slot_run(uuid,text,uuid,uuid,uuid,text,timestamptz,integer,integer,integer,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.personal_calendar_busy(uuid,uuid[],timestamptz,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.set_my_calendar_event_link(uuid,text,uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.my_calendar_event_link(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_conference_slot_run(uuid,text,uuid,uuid,uuid,text,timestamptz,integer,integer,integer,integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.personal_calendar_busy(uuid,uuid[],timestamptz,timestamptz) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.set_my_calendar_event_link(uuid,text,uuid,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_calendar_event_link(uuid) TO becomuna_app;
+
+-- forward/0137-calendar-event-series-edits.sql
+-- WS-CALENDAR: repeating organization events and "this and following" edits.
+--
+-- 1. Organization event series reuse the 0129 series tables: an organization
+--    event is a calendar event on the operation's "Organization events"
+--    calendar, so a series row names that calendar and each occurrence names
+--    the event. Each occurrence is an ordinary organization event (draft,
+--    published, invited, rescheduled and cancelled on its own).
+-- 2. Appointment series and organization event series can be changed from one
+--    occurrence on: the new time and length apply to it, and each later
+--    scheduled occurrence keeps its place in the pattern at the new local
+--    time. Organization event series can also be cancelled from one on.
+
+COMMENT ON TABLE public.calendar_event_series
+  IS 'Repeating personal appointment or organization event; each occurrence is a calendar event';
+
+-- ---------------------------------------------------------------------------
+-- 1. Organization event series
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.create_organization_event_series(
+  p_session uuid,p_digest text,p_operation uuid,p_series uuid,p_purpose text,p_visibility text,
+  p_title text,p_description text,p_starts timestamptz,p_ends timestamptz,p_timezone text,
+  p_site uuid,p_space uuid,p_frequency text,p_interval integer,p_count integer
+) RETURNS TABLE(series_id uuid,sequence integer,event_id uuid,starts_at timestamptz,ends_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; existing public.calendar_event_series%ROWTYPE; v_start timestamptz; v_event uuid;
+BEGIN
+  actor_id:=becomuna_auth.require_organization_event_actor(p_session,p_digest,p_operation);
+  IF p_series IS NULL OR p_frequency IS NULL OR p_frequency NOT IN ('daily','weekly','monthly')
+    OR p_interval IS NULL OR p_interval NOT BETWEEN 1 AND 12
+    OR p_count IS NULL OR p_count NOT BETWEEN 2 AND 52
+    OR p_starts IS NULL OR p_ends IS NULL OR p_ends<=p_starts
+    OR date_trunc('minute',p_starts)<>p_starts OR date_trunc('minute',p_ends)<>p_ends
+    OR p_timezone IS NULL OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=p_timezone) THEN
+    RAISE EXCEPTION 'invalid organization event series' USING ERRCODE='23514';
+  END IF;
+  IF becomuna_auth.calendar_series_start(p_starts,p_timezone,p_frequency,p_interval,p_count)
+      > p_starts+interval '2 years' THEN
+    RAISE EXCEPTION 'organization event series is longer than two years' USING ERRCODE='23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(173,hashtext('calendar-series:'||p_series::text));
+  SELECT * INTO existing FROM public.calendar_event_series s WHERE s.id=p_series FOR UPDATE;
+  IF existing.id IS NOT NULL AND (existing.organizer_person_id<>actor_id
+      OR existing.title<>btrim(p_title) OR existing.first_starts_at<>p_starts
+      OR existing.duration_minutes*interval '1 minute'<>p_ends-p_starts OR existing.frequency<>p_frequency
+      OR existing.interval_count<>p_interval OR existing.occurrence_count<>p_count
+      OR NOT EXISTS(SELECT 1 FROM public.calendars c WHERE c.id=existing.calendar_id
+        AND c.operation_id=p_operation AND c.owner_person_id IS NULL)) THEN
+    RAISE EXCEPTION 'organization event series idempotency conflict' USING ERRCODE='23505';
+  END IF;
+  FOR i IN 1..p_count LOOP
+    v_start:=becomuna_auth.calendar_series_start(p_starts,p_timezone,p_frequency,p_interval,i);
+    v_event:=md5('organization-event-series-occurrence:'||p_series::text||':'||i::text)::uuid;
+    -- Validates the purpose, visibility, title, site and room, and replays an
+    -- occurrence created by an earlier attempt.
+    PERFORM 1 FROM becomuna_auth.create_organization_event(
+      p_session,p_digest,p_operation,v_event,p_purpose,p_visibility,p_title,p_description,
+      v_start,v_start+(p_ends-p_starts),p_timezone,p_site,p_space);
+    IF i=1 AND existing.id IS NULL THEN
+      INSERT INTO public.calendar_event_series(id,calendar_id,organizer_person_id,title,
+        first_starts_at,duration_minutes,frequency,interval_count,occurrence_count)
+      SELECT p_series,e.calendar_id,actor_id,btrim(p_title),p_starts,
+        (extract(epoch FROM p_ends-p_starts)/60)::integer,p_frequency,p_interval,p_count
+      FROM public.calendar_events e WHERE e.id=v_event;
+      INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),actor_id,p_session,'organization_event.series_created','calendar_event_series',
+        p_series,clock_timestamp(),jsonb_build_object('frequency',p_frequency,'interval',p_interval,'count',p_count));
+    END IF;
+    INSERT INTO public.calendar_series_occurrences(id,series_id,sequence,event_id)
+    VALUES(v_event,p_series,i,v_event) ON CONFLICT DO NOTHING;
+  END LOOP;
+  RETURN QUERY
+  SELECT o.series_id,o.sequence,o.event_id,e.starts_at,e.ends_at
+  FROM public.calendar_series_occurrences o JOIN public.calendar_events e ON e.id=o.event_id
+  WHERE o.series_id=p_series ORDER BY o.sequence;
+END $$;
+
+-- Series facts for an organization event the actor may manage.
+CREATE FUNCTION becomuna_auth.organization_event_series_of(p_event uuid)
+RETURNS TABLE(
+  series_id uuid,frequency text,interval_count integer,occurrence_count integer,
+  sequence integer,scheduled_following integer
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.id,s.frequency,s.interval_count,s.occurrence_count,o.sequence,
+    (SELECT count(*)::integer FROM public.calendar_series_occurrences later
+       JOIN public.calendar_events le ON le.id=later.event_id
+     WHERE later.series_id=s.id AND later.sequence>=o.sequence
+       AND le.state='scheduled' AND le.ends_at>now())
+  FROM public.calendar_series_occurrences o
+  JOIN public.calendar_event_series s ON s.id=o.series_id
+  JOIN public.calendars c ON c.id=s.calendar_id AND c.owner_person_id IS NULL
+  JOIN public.interest_events i ON i.id=o.event_id
+  WHERE o.event_id=p_event AND becomuna_auth.organization_event_authorized(c.operation_id)
+$$;
+
+-- The series and position of an occurrence, for a command. Organization
+-- series need event management in the operation; appointment series need the
+-- organizer.
+CREATE FUNCTION becomuna_auth.calendar_series_position(p_event uuid,p_actor uuid,p_organization boolean)
+RETURNS TABLE(series_id uuid,sequence integer,frequency text,interval_count integer,timezone text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.id,o.sequence,s.frequency,s.interval_count,c.timezone
+  FROM public.calendar_series_occurrences o
+  JOIN public.calendar_event_series s ON s.id=o.series_id
+  JOIN public.calendars c ON c.id=s.calendar_id
+  WHERE o.event_id=p_event
+    AND CASE WHEN p_organization
+      THEN c.owner_person_id IS NULL AND EXISTS(SELECT 1 FROM public.interest_events i WHERE i.id=o.event_id)
+        AND becomuna_auth.organization_event_authorized(c.operation_id)
+      ELSE c.owner_person_id=p_actor AND s.organizer_person_id=p_actor END
+$$;
+
+CREATE FUNCTION becomuna_auth.cancel_organization_event_series_from(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; pos record; v_cancelled integer:=0; r record;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO pos FROM becomuna_auth.calendar_series_position(p_event,actor_id,true);
+  IF pos.series_id IS NULL THEN
+    RAISE EXCEPTION 'organization event series occurrence not found' USING ERRCODE='02000';
+  END IF;
+  PERFORM pg_advisory_xact_lock(173,hashtext('calendar-series:'||pos.series_id::text));
+  FOR r IN
+    SELECT o.event_id,i.revision FROM public.calendar_series_occurrences o
+    JOIN public.calendar_events e ON e.id=o.event_id
+    JOIN public.interest_events i ON i.id=o.event_id
+    WHERE o.series_id=pos.series_id AND o.sequence>=pos.sequence
+      AND e.state='scheduled' AND e.ends_at>clock_timestamp()
+    ORDER BY o.sequence
+  LOOP
+    PERFORM 1 FROM becomuna_auth.cancel_organization_event(p_session,p_digest,r.event_id,r.revision);
+    v_cancelled:=v_cancelled+1;
+  END LOOP;
+  RETURN v_cancelled;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. This and following
+-- ---------------------------------------------------------------------------
+
+-- Moves an occurrence and every later scheduled one that has not ended to the
+-- new local time and length, keeping each in its place in the pattern, and
+-- renames them. Returns the number changed. Replays change nothing more.
+CREATE FUNCTION becomuna_auth.change_calendar_series_from(
+  p_session uuid,p_digest text,p_event uuid,p_organization boolean,
+  p_title text,p_description text,p_starts timestamptz,p_ends timestamptz
+) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; pos record; r record; v_start timestamptz; v_changed integer:=0;
+  ev becomuna_auth.organization_event;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_starts IS NULL OR p_ends IS NULL OR p_ends<=p_starts
+    OR date_trunc('minute',p_starts)<>p_starts OR date_trunc('minute',p_ends)<>p_ends
+    OR btrim(coalesce(p_title,''))='' THEN
+    RAISE EXCEPTION 'invalid series change' USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO pos FROM becomuna_auth.calendar_series_position(p_event,actor_id,p_organization);
+  IF pos.series_id IS NULL THEN
+    RAISE EXCEPTION 'calendar series occurrence not found' USING ERRCODE='02000';
+  END IF;
+  PERFORM pg_advisory_xact_lock(173,hashtext('calendar-series:'||pos.series_id::text));
+  FOR r IN
+    SELECT o.event_id,o.sequence,e.starts_at,e.ends_at FROM public.calendar_series_occurrences o
+    JOIN public.calendar_events e ON e.id=o.event_id
+    WHERE o.series_id=pos.series_id AND o.sequence>=pos.sequence
+      AND e.state='scheduled' AND (e.ends_at>clock_timestamp() OR o.event_id=p_event)
+    ORDER BY o.sequence
+  LOOP
+    v_start:=becomuna_auth.calendar_series_start(p_starts,pos.timezone,pos.frequency,
+      pos.interval_count,r.sequence-pos.sequence+1);
+    IF p_organization THEN
+      SELECT * INTO ev FROM becomuna_auth.organization_event_record(r.event_id);
+      IF ev.title IS DISTINCT FROM btrim(p_title)
+        OR ev.description IS DISTINCT FROM nullif(btrim(coalesce(p_description,'')),'') THEN
+        PERFORM 1 FROM becomuna_auth.revise_organization_event(p_session,p_digest,r.event_id,
+          ev.revision,p_title,p_description,ev.visibility);
+      END IF;
+      IF r.starts_at<>v_start OR r.ends_at<>v_start+(p_ends-p_starts) THEN
+        PERFORM 1 FROM becomuna_auth.reschedule_organization_event(p_session,p_digest,r.event_id,
+          r.starts_at,r.ends_at,v_start,v_start+(p_ends-p_starts),ev.space_id);
+      END IF;
+    ELSE
+      PERFORM 1 FROM becomuna_auth.change_my_calendar_event(p_session,p_digest,r.event_id,
+        r.starts_at,r.ends_at,p_title,v_start,v_start+(p_ends-p_starts));
+    END IF;
+    v_changed:=v_changed+1;
+  END LOOP;
+  IF pos.sequence=1 THEN
+    UPDATE public.calendar_event_series s SET title=btrim(p_title),first_starts_at=p_starts,
+      duration_minutes=(extract(epoch FROM p_ends-p_starts)/60)::integer
+    WHERE s.id=pos.series_id;
+  END IF;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),actor_id,p_session,'calendar.series_changed_from','calendar_event_series',
+    pos.series_id,clock_timestamp(),jsonb_build_object('sequence',pos.sequence,'changed',v_changed));
+  RETURN v_changed;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.create_organization_event_series(uuid,text,uuid,uuid,text,text,text,text,timestamptz,timestamptz,text,uuid,uuid,text,integer,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_event_series_of(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_series_position(uuid,uuid,boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.cancel_organization_event_series_from(uuid,text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.change_calendar_series_from(uuid,text,uuid,boolean,text,text,timestamptz,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_organization_event_series(uuid,text,uuid,uuid,text,text,text,text,timestamptz,timestamptz,text,uuid,uuid,text,integer,integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_event_series_of(uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_organization_event_series_from(uuid,text,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.change_calendar_series_from(uuid,text,uuid,boolean,text,text,timestamptz,timestamptz) TO becomuna_app;
+
+-- forward/0138-account-security-devices.sql
 -- Account security: devices, unrecognized sign-ins, the organization
 -- security view and workspace page activity (WS-SESSION-SECURITY,
 -- product-owner directed).
@@ -67296,6 +68550,7 @@ INSERT INTO public.product_activity_identifiers(kind, page_id, identifier) VALUE
   ('page', 'facilitation', 'facilitation'),
   ('page', 'calendar', 'calendar'),
   ('page', 'calendar.by-source.by-event-id', 'calendar.by-source.by-event-id'),
+  ('page', 'school-calendar', 'school-calendar'),
   ('page', 'website-templates', 'website-templates'),
   ('page', 'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website', 'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website'),
   ('page', 'organizations.by-organization-id.sites.by-site-id.settings', 'organizations.by-organization-id.sites.by-site-id.settings'),

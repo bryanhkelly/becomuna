@@ -14,4 +14,4 @@ People can name and forget their sign-in devices, and answer a new sign-in alert
 2. The restricted-role integration tests pass, including administrator sign-out and setting the organization policy through a resolved organization workspace.
 3. The production-build browser regression covers the step-up dialog before "sign out all others".
 4. Migration `0128` is applied to primary (2026-12-18). Scheduling the daily retention worker and releasing the API are separately authorized by the owner.
-5. Migration `0135-account-security-devices` (id provisional) is allocated on main and lands through CI; its restricted-role integration test passes from the compiled schema. Applying it to primary is separately authorized, after the API release.
+5. Migration `0138-account-security-devices` is allocated on main and lands through CI; its restricted-role integration test passes from the compiled schema. Applying it to primary is separately authorized, after the API release.

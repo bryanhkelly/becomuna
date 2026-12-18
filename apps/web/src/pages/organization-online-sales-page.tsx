@@ -13,7 +13,10 @@ import { Link, useParams } from 'react-router-dom';
 import type { paths } from '@becomuna/sdk';
 import { MutationNotice } from '../components/mutation-notice.js';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { SellerPayoutsPanel } from '../components/seller-payouts-panel.js';
+import {
+  SellerPayoutsPanel,
+  SupplierPayoutsPanel,
+} from '../components/seller-payouts-panel.js';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -282,6 +285,7 @@ function OnlineSales({
         organizationId={organizationId}
         canManage={canRefund}
       />
+      <SupplierPayoutsPanel organizationId={organizationId} />
       {canRefund ? (
         <Panel
           title="Refund a purchase"

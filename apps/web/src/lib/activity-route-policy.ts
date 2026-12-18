@@ -205,6 +205,10 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'calendar.by-source.by-event-id',
   },
+  '/school-calendar': {
+    policy: 'workspace',
+    pageId: 'school-calendar',
+  },
   '/messages': {
     policy: 'restricted',
     pageId: 'restricted.surface',

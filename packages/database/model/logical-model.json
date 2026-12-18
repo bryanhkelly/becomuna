@@ -40630,7 +40630,7 @@
     },
     "calendar_event_series": {
       "domain": "04 SIS and operations",
-      "meaning": "Repeating personal appointment; each occurrence is a calendar event",
+      "meaning": "Repeating personal appointment or organization event; each occurrence is a calendar event",
       "introduced_by_forward": "0129-calendar-series-and-workspace-range.sql",
       "columns": [
         {
@@ -41452,10 +41452,189 @@
       "history": "Append-only",
       "security": "Worker writes only"
     },
+    "operation_closures": {
+      "domain": "04 SIS and operations",
+      "meaning": "Day or run of days with no classes in an operation",
+      "introduced_by_forward": "0135-calendar-closures-and-due-dates.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "holiday",
+            "weather",
+            "staff_day",
+            "other"
+          ]
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "declared_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "cancelled_sessions",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "event_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "operation_closures_name_check",
+          "kind": "check",
+          "expression": "length(btrim(name)) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "operation_closures_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('holiday','weather','staff_day','other')"
+        },
+        {
+          "name": "operation_closures_cancelled_sessions_check",
+          "kind": "check",
+          "expression": "cancelled_sessions>=0"
+        },
+        {
+          "name": "operation_closures_check",
+          "kind": "check",
+          "expression": "ends_on>=starts_on AND ends_on-starts_on<=30"
+        }
+      ],
+      "constraints": [
+        "Declaring a closure cancels the class sessions that start in it and have not begun; withdrawing keeps them cancelled."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "operation_id",
+            "starts_on"
+          ]
+        }
+      ],
+      "verbs": "Declare and withdraw a closure; read the school calendar",
+      "history": "Withdrawn closures keep their withdrawal time; audit events record declaration and withdrawal",
+      "security": "Catalog managers of the operation declare and withdraw; people taking part in the operation see closures on their calendars"
+    },
+    "calendar_event_links": {
+      "domain": "04 SIS and operations",
+      "meaning": "Meeting link of an appointment or organization event, set by its organizer and shown to its participants",
+      "introduced_by_forward": "0136-calendar-family-office-hours-and-links.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "set_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "set_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "event_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "calendar_event_links_url_check",
+          "kind": "check",
+          "expression": "url ~ '^https://[^[:space:]]+$' AND length(url)<=500"
+        }
+      ],
+      "constraints": [
+        "url is an https address of at most 500 characters"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": [
+        "set",
+        "remove"
+      ],
+      "history": "Replaced in place; audit events record each change",
+      "security": "Catalog managers of the operation declare and withdraw; people taking part in the operation see closures on their calendars"
+    },
     "auth_session_devices": {
       "domain": "01 Foundation",
       "meaning": "The sign-in device a session came from",
-      "introduced_by_forward": "0135-account-security-devices.sql",
+      "introduced_by_forward": "0138-account-security-devices.sql",
       "columns": [
         {
           "name": "session_id",

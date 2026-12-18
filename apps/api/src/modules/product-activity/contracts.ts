@@ -2,7 +2,7 @@ import { ApiError } from '../../foundation/errors.js';
 import { uuidPattern, uuidSchema } from '../../foundation/http.js';
 
 /** Page and action allowlist. It must equal the product_activity_identifiers
- * registry (forwards 0128 and 0135); a test compares them. Workspace pages are
+ * registry (forwards 0128 and 0138); a test compares them. Workspace pages are
  * page views by authored route identity only. No dynamic paths, labels,
  * search terms, entity IDs or restricted surfaces (grades, attendance,
  * support, billing, person records) are collected. */
@@ -42,6 +42,7 @@ export const personalActivityDefinitions = {
   facilitation: [],
   calendar: [],
   'calendar.by-source.by-event-id': [],
+  'school-calendar': [],
   'website-templates': [],
   'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website':
     [],

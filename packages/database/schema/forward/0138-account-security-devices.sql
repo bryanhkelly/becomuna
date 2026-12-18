@@ -525,6 +525,7 @@ INSERT INTO public.product_activity_identifiers(kind, page_id, identifier) VALUE
   ('page', 'facilitation', 'facilitation'),
   ('page', 'calendar', 'calendar'),
   ('page', 'calendar.by-source.by-event-id', 'calendar.by-source.by-event-id'),
+  ('page', 'school-calendar', 'school-calendar'),
   ('page', 'website-templates', 'website-templates'),
   ('page', 'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website', 'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website'),
   ('page', 'organizations.by-organization-id.sites.by-site-id.settings', 'organizations.by-organization-id.sites.by-site-id.settings'),

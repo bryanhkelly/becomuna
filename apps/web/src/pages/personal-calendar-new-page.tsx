@@ -29,6 +29,7 @@ export function PersonalCalendarNewPage() {
   const operationId = session?.workspace.operationId;
   const timezone = viewerTimeZone();
   const [invitees, setInvitees] = useState<Invitee[]>([]);
+  const [acknowledgedBusy, setAcknowledgedBusy] = useState('');
 
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
@@ -120,6 +121,34 @@ export function PersonalCalendarNewPage() {
                 timezone,
                 inviteePersonIds: invitees.map((person) => person.personId),
               };
+              if (invitees.length) {
+                const busyKey = [
+                  body.startsAt,
+                  body.endsAt,
+                  ...invitees.map((person) => person.personId),
+                ].join('|');
+                const busy = unwrap(
+                  await client.GET('/api/v1/me/calendar/busy', {
+                    params: {
+                      query: {
+                        operationId,
+                        personIds: body.inviteePersonIds.join(','),
+                        startsAt: body.startsAt,
+                        endsAt: body.endsAt,
+                      },
+                    },
+                  }),
+                ).busyPersonIds;
+                if (busy.length && acknowledgedBusy !== busyKey) {
+                  setAcknowledgedBusy(busyKey);
+                  const names = invitees
+                    .filter((person) => busy.includes(person.personId))
+                    .map((person) => person.displayName);
+                  throw new Error(
+                    `${names.join(', ')} already ${names.length === 1 ? 'has' : 'have'} something scheduled then. Submit again to add the appointment anyway.`,
+                  );
+                }
+              }
               const key = formText(values.idempotencyKey);
               const repeat = formText(values.repeat);
               if (
