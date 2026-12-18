@@ -1,63 +1,19 @@
 import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-import {
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Panel,
-  Notice,
-  StatusBadge,
-} from '@becomuna/brentwood';
+import { TeachingDashboardPage as TeachingDashboardView } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
-import { ReportingLinks } from '../components/reporting-links.js';
+import { useReportLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
 import { CollectionState } from '../components/collection-state.js';
+import { recordWindow } from '../lib/window-state.js';
 import { submissionNeedsReview } from '../lib/work-queues.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
 import { SupervisionDutyActions } from '../components/supervision-duty-actions.js';
 import { recordPath } from '../lib/record-routes.js';
-
-function messageOf(error: unknown): string | undefined {
-  return error instanceof Error ? error.message : undefined;
-}
-
-function SupervisionAssignmentItem({
-  supervisionStaffId,
-  blockId,
-  role,
-  spaceName,
-  startsAt,
-  endsAt,
-  releasedAt,
-}: {
-  supervisionStaffId: string;
-  blockId: string;
-  role: string;
-  spaceName: string;
-  startsAt: string;
-  endsAt: string;
-  releasedAt: string | null;
-}) {
-  return (
-    <li>
-      <StatusBadge>{role}</StatusBadge>
-      <strong>{spaceName}</strong>
-      <span>{dateTime(startsAt)}</span>
-      <small>Through {dateTime(endsAt)}</small>
-      <small>{releasedAt ? 'Released assignment' : 'Active assignment'}</small>
-      <SupervisionDutyActions
-        supervisionStaffId={supervisionStaffId}
-        released={Boolean(releasedAt)}
-      />
-      {!releasedAt ? <SupervisionLearnerPresence blockId={blockId} /> : null}
-    </li>
-  );
-}
 
 function ClassReviewQueue({ classId }: { classId: string }) {
   const { client, headers, scopeKey } = useScopedSdk();
@@ -193,288 +149,229 @@ export function TeachingDashboardPage({
           (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
         );
 
+  const partial = (data: { complete: boolean }) =>
+    data.complete
+      ? undefined
+      : 'Additional records may exist beyond these results.';
+  const teacher = session?.workspace.roles.some((role) =>
+    /teacher|instructor|educator/i.test(role),
+  );
+  const grader = session?.workspace.roles.some((role) =>
+    /teacher|instructor|grader|scorer|assessor/i.test(role),
+  );
+  const relatedReports = useReportLinks([
+    'teaching-assignments',
+    'instructor-review',
+    'facilitated-sessions',
+    'facilitator-period',
+    'supervision-duties',
+  ]);
+  const scope = view === 'home' ? 'today' : 'all';
+
   return (
-    <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Teaching workspace"
-        title={
-          view === 'classes'
-            ? 'Teaching Classes'
-            : view === 'grades'
-              ? 'Gradebook'
-              : view === 'sessions'
-                ? 'Sessions and room duties'
-                : `${session?.actor.givenName || 'Staff'}'s teaching day`
-        }
-        subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
-      />
-      <div className="dashboard-grid">
-        {(view === 'home' || view === 'sessions') && (
-          <Panel
-            title={
-              view === 'home'
-                ? "Today's facilitated sessions"
-                : 'Facilitated sessions'
-            }
-            description={
-              view === 'home'
-                ? 'Sessions assigned to you today, in local time.'
-                : 'Scheduled and active runs where this actor has facilitation authority.'
-            }
-          >
-            <QueryState
-              loading={
-                facilitated.loading
-                  ? 'Loading facilitated sessions.'
-                  : undefined
-              }
-              error={messageOf(facilitated.error)}
-              onRetry={() => void facilitated.refetch()}
-              isEmpty={
-                !facilitated.loading &&
-                facilitated.data?.complete === true &&
-                sessionItems.length === 0
-              }
-              empty={
-                <EmptyState
-                  title={
-                    view === 'home'
-                      ? 'No facilitated sessions today'
-                      : 'No facilitated sessions'
+    <TeachingDashboardView
+      frameId="main-content"
+      mode="instructor"
+      metrics={[]}
+      title={
+        view === 'classes'
+          ? 'Teaching Classes'
+          : view === 'grades'
+            ? 'Gradebook'
+            : view === 'sessions'
+              ? 'Sessions and room duties'
+              : `${session?.actor.givenName || 'Staff'}'s teaching day`
+      }
+      subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
+      {...(view === 'home' || view === 'sessions'
+        ? {
+            facilitatedSessions: {
+              scope,
+              onRetry: () => void facilitated.refetch(),
+              state: recordWindow(
+                facilitated,
+                () =>
+                  sessionItems.map((item) => ({
+                    id: item.id,
+                    title: item.title,
+                    href: recordPath({
+                      kind: 'session',
+                      occurrenceId: item.id,
+                    }),
+                    status: { label: item.state, tone: 'neutral' as const },
+                    when: `${dateTime(item.startsAt)} – ${dateTime(item.endsAt)}`,
+                    scheduleHref: recordPath({
+                      kind: 'class',
+                      classId: item.classId,
+                      view: { as: 'teaching', tab: 'schedule' },
+                    }),
+                  })),
+                'Facilitated sessions could not be loaded.',
+                partial,
+              ),
+            },
+            supervisionDuties: {
+              scope,
+              onRetry: () => void supervision.refetch(),
+              state: recordWindow(
+                supervision,
+                () =>
+                  dutyItems.map((item) => ({
+                    id: item.id,
+                    role: item.role,
+                    space: item.spaceName,
+                    starts: dateTime(item.startsAt),
+                    through: dateTime(item.endsAt),
+                    assignment: item.releasedAt
+                      ? 'Released assignment'
+                      : 'Active assignment',
+                    actions: (
+                      <SupervisionDutyActions
+                        supervisionStaffId={item.id}
+                        released={Boolean(item.releasedAt)}
+                      />
+                    ),
+                    ...(item.releasedAt
+                      ? {}
+                      : {
+                          presence: (
+                            <SupervisionLearnerPresence
+                              blockId={item.blockId}
+                            />
+                          ),
+                        }),
+                  })),
+                'Supervision assignments could not be loaded.',
+                partial,
+              ),
+            },
+          }
+        : {})}
+      {...((view === 'home' || view === 'grades') && teacher
+        ? {
+            gradingQueue: {
+              onRetry: () => void teaching.refetch(),
+              state: recordWindow(
+                teaching,
+                (data) =>
+                  data.items.slice(0, 10).map((item) => ({
+                    id: item.id,
+                    title: item.title,
+                    queue: <ClassReviewQueue classId={item.id} />,
+                  })),
+                'Teaching Classes could not be loaded.',
+                (data) =>
+                  data.complete
+                    ? undefined
+                    : 'Additional teaching Classes may exist.',
+              ),
+              ...((teaching.data?.items.length ?? 0) > 10
+                ? {
+                    truncated:
+                      'Showing the first 10 Classes. Open other Class assignment workspaces below.',
                   }
-                />
-              }
-            >
-              {facilitated.data?.complete === false ? (
-                <Notice tone="attention">
-                  Additional records may exist beyond these results.
-                </Notice>
-              ) : null}
-              <ul className="workspace-list">
-                {sessionItems.map((item) => (
-                  <li key={item.id}>
-                    <StatusBadge>{item.state}</StatusBadge>
-                    <Link
-                      to={recordPath({
-                        kind: 'session',
-                        occurrenceId: item.id,
-                      })}
-                    >
-                      <strong>{item.title}</strong>
-                    </Link>
-                    <small>
-                      {dateTime(item.startsAt)} – {dateTime(item.endsAt)}
-                    </small>
-                    <Link
-                      to={`/teaching/classes/${item.classId}?view=schedule`}
-                    >
-                      Open Class schedule
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </QueryState>
-          </Panel>
-        )}
-        {(view === 'home' || view === 'sessions') && (
-          <Panel
-            title={
-              view === 'home' ? "Today's room supervision" : 'Room supervision'
-            }
-            description={
-              view === 'home'
-                ? 'Room assignments that overlap today, in local time.'
-                : 'Scheduled room assignments. Duty or handoff acceptance is recorded separately.'
-            }
-          >
-            <QueryState
-              loading={
-                supervision.loading
-                  ? 'Loading supervision assignments.'
-                  : undefined
-              }
-              error={messageOf(supervision.error)}
-              onRetry={() => void supervision.refetch()}
-              isEmpty={
-                !supervision.loading &&
-                supervision.data?.complete === true &&
-                dutyItems.length === 0
-              }
-              empty={
-                <EmptyState
-                  title={
-                    view === 'home'
-                      ? 'No supervision assignments today'
-                      : 'No supervision assignments'
-                  }
-                />
-              }
-            >
-              {supervision.data?.complete === false ? (
-                <Notice tone="attention">
-                  Additional records may exist beyond these results.
-                </Notice>
-              ) : null}
-              <ul className="workspace-list">
-                {dutyItems.map((item) => (
-                  <SupervisionAssignmentItem
-                    key={item.id}
-                    supervisionStaffId={item.id}
-                    blockId={item.blockId}
-                    role={item.role}
-                    spaceName={item.spaceName}
-                    startsAt={item.startsAt}
-                    endsAt={item.endsAt}
-                    releasedAt={item.releasedAt}
-                  />
-                ))}
-              </ul>
-            </QueryState>
-          </Panel>
-        )}
-        {(view === 'home' || view === 'grades') &&
-        session?.workspace.roles.some((role) =>
-          /teacher|instructor|educator/i.test(role),
-        ) ? (
-          <Panel
-            title="Grading queue"
-            description="Submitted work and grades ready to release in your authorized Classes."
-          >
-            <CollectionState
-              query={teaching}
-              itemCount={teaching.data?.items.length ?? 0}
-              loadingLabel="Loading teaching Classes."
-              emptyLabel="No teaching Classes"
-              incompleteLabel="Additional teaching Classes may exist."
-            >
-              {teaching.data?.items.slice(0, 10).map((item) => (
-                <Panel key={item.id} title={item.title}>
-                  <ClassReviewQueue classId={item.id} />
-                </Panel>
-              ))}
-              {(teaching.data?.items.length ?? 0) > 10 ? (
-                <Notice tone="attention">
-                  Showing the first 10 Classes. Open other Class assignment
-                  workspaces below.
-                </Notice>
-              ) : null}
-            </CollectionState>
-          </Panel>
-        ) : null}
-        {view !== 'sessions' && (
-          <Panel
-            title={view === 'grades' ? 'Class gradebooks' : 'Teaching Classes'}
-            description="Classes you teach."
-          >
-            <QueryState
-              loading={
-                teaching.loading ? 'Loading teaching Classes.' : undefined
-              }
-              error={messageOf(teaching.error)}
-              onRetry={() => void teaching.refetch()}
-              isEmpty={
-                !teaching.loading &&
-                teaching.data?.complete === true &&
-                teaching.data.items.length === 0
-              }
-              empty={<EmptyState title="No teaching Classes" />}
-            >
-              {teaching.data?.complete === false ? (
-                <Notice tone="attention">
-                  Additional records may exist beyond these results.
-                </Notice>
-              ) : null}
-              <ul className="workspace-list">
-                {teaching.data?.items.map((item) => (
-                  <li key={item.id}>
-                    <StatusBadge>{item.state}</StatusBadge>
-                    <Link
-                      to={`/teaching/classes/${item.id}${view === 'grades' ? '?view=grades' : ''}`}
-                    >
-                      <strong>{item.title}</strong>
-                    </Link>
-                    <small>{item.deliveryMode}</small>
-                    <div className="action-row">
-                      {session?.workspace.roles.some((role) =>
-                        /teacher|instructor|educator/i.test(role),
-                      ) ? (
-                        <Link
-                          to={`/teaching/classes/${item.id}?view=assignments`}
-                        >
-                          Assignments and submissions
-                        </Link>
-                      ) : null}
-                      {session?.workspace.roles.some((role) =>
-                        /teacher|instructor|grader|scorer|assessor/i.test(role),
-                      ) ? (
-                        <Link to={`/teaching/classes/${item.id}?view=grades`}>
-                          Gradebook
-                        </Link>
-                      ) : null}
-                      <Link to={`/teaching/classes/${item.id}?view=roster`}>
-                        Roster
-                      </Link>
-                      <Link to={`/teaching/classes/${item.id}?view=schedule`}>
-                        Schedule
-                      </Link>
-                    </div>
-                    <small>
-                      {item.startsAt
-                        ? dateTime(item.startsAt)
-                        : 'No start time'}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            </QueryState>
-          </Panel>
-        )}
-        {view === 'home' && (
-          <Panel
-            title="Authorized highlights"
-            description="Real workspace highlights returned for the current staff context."
-          >
-            <QueryState
-              loading={highlights.loading ? 'Loading highlights.' : undefined}
-              error={messageOf(highlights.error)}
-              onRetry={() => void highlights.refetch()}
-              isEmpty={!highlights.loading && !highlights.data?.items.length}
-              empty={<EmptyState title="No current highlights" />}
-            >
-              <ul className="workspace-list">
-                {highlights.data?.items.map((item) => (
-                  <li key={item.id}>
-                    <strong>{item.title}</strong>
-                    {item.link ? <a href={item.link}>Open highlight</a> : null}
-                  </li>
-                ))}
-              </ul>
-            </QueryState>
-          </Panel>
-        )}
-      </div>
-      {view === 'home' ? (
-        <Link to="/facilitation">View all sessions and room duties</Link>
-      ) : null}
-      {isPersonalContext(session) ? (
-        <Panel
-          title="Professional profile"
-          description="Maintain your biography and areas of expertise for approved institutional use."
-        >
-          <Link to="/me/professional-profile">
-            Manage my professional profile
-          </Link>
-        </Panel>
-      ) : null}
-      <ReportingLinks
-        reportKeys={[
-          'teaching-assignments',
-          'instructor-review',
-          'facilitated-sessions',
-          'facilitator-period',
-          'supervision-duties',
-        ]}
-      />
-    </PageFrame>
+                : {}),
+            },
+          }
+        : {})}
+      {...(view !== 'sessions'
+        ? {
+            teachingClasses: {
+              presentation:
+                view === 'grades'
+                  ? ('gradebooks' as const)
+                  : ('classes' as const),
+              onRetry: () => void teaching.refetch(),
+              state: recordWindow(
+                teaching,
+                (data) =>
+                  data.items.map((item) => ({
+                    id: item.id,
+                    title: item.title,
+                    href: recordPath({
+                      kind: 'class',
+                      classId: item.id,
+                      view:
+                        view === 'grades'
+                          ? { as: 'teaching', tab: 'grades' }
+                          : { as: 'teaching' },
+                    }),
+                    status: { label: item.state, tone: 'neutral' as const },
+                    delivery: item.deliveryMode,
+                    starts: item.startsAt
+                      ? dateTime(item.startsAt)
+                      : 'No start time',
+                    links: [
+                      ...(teacher
+                        ? [
+                            {
+                              label: 'Assignments and submissions',
+                              href: recordPath({
+                                kind: 'class',
+                                classId: item.id,
+                                view: { as: 'teaching', tab: 'assignments' },
+                              }),
+                            },
+                          ]
+                        : []),
+                      ...(grader
+                        ? [
+                            {
+                              label: 'Gradebook',
+                              href: recordPath({
+                                kind: 'class',
+                                classId: item.id,
+                                view: { as: 'teaching', tab: 'grades' },
+                              }),
+                            },
+                          ]
+                        : []),
+                      {
+                        label: 'Roster',
+                        href: recordPath({
+                          kind: 'class',
+                          classId: item.id,
+                          view: { as: 'teaching', tab: 'roster' },
+                        }),
+                      },
+                      {
+                        label: 'Schedule',
+                        href: recordPath({
+                          kind: 'class',
+                          classId: item.id,
+                          view: { as: 'teaching', tab: 'schedule' },
+                        }),
+                      },
+                    ],
+                  })),
+                'Teaching Classes could not be loaded.',
+                partial,
+              ),
+            },
+          }
+        : {})}
+      {...(view === 'home'
+        ? {
+            highlights: {
+              onRetry: () => void highlights.refetch(),
+              state: recordWindow(
+                highlights,
+                (data) =>
+                  data.items.map((item) => ({
+                    id: item.id,
+                    title: item.title,
+                    ...(item.link ? { href: item.link } : {}),
+                  })),
+                'Highlights could not be loaded.',
+              ),
+            },
+            allSessionsHref: '/facilitation',
+          }
+        : {})}
+      {...(isPersonalContext(session)
+        ? { professionalProfileHref: '/me/professional-profile' }
+        : {})}
+      relatedReports={relatedReports}
+    />
   );
 }

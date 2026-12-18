@@ -42405,7 +42405,7 @@
     "account_email_changes": {
       "domain": "01 Foundation",
       "meaning": "A signed-in person's pending or redeemed change of their sign-in email, verified by a one-time code sent to the new address",
-      "introduced_by_forward": "0145-account-self-service.sql",
+      "introduced_by_forward": "0146-account-self-service.sql",
       "columns": [
         {
           "name": "id",
@@ -42561,7 +42561,7 @@
     "account_two_step_settings": {
       "domain": "01 Foundation",
       "meaning": "An account that has opted in to two-step verification: password sign-in also needs a one-time code emailed to the sign-in address",
-      "introduced_by_forward": "0145-account-self-service.sql",
+      "introduced_by_forward": "0146-account-self-service.sql",
       "columns": [
         {
           "name": "account_id",
@@ -42629,7 +42629,7 @@
     "account_preferences": {
       "domain": "01 Foundation",
       "meaning": "A person's own display, regional and accessibility preferences",
-      "introduced_by_forward": "0145-account-self-service.sql",
+      "introduced_by_forward": "0146-account-self-service.sql",
       "columns": [
         {
           "name": "person_id",
@@ -42776,7 +42776,7 @@
     "account_closure_requests": {
       "domain": "01 Foundation",
       "meaning": "A person's request to close their own account, scheduled 30 days out and cancellable until then",
-      "introduced_by_forward": "0145-account-self-service.sql",
+      "introduced_by_forward": "0146-account-self-service.sql",
       "columns": [
         {
           "name": "id",

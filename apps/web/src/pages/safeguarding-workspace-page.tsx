@@ -1,21 +1,25 @@
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDateTime } from '../lib/format.js';
 import {
-  Button,
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  QueryState,
-  Notice,
-  Panel,
+  SafeguardingWorkspacePage as SafeguardingWorkspaceView,
+  type SafeguardingCaseView,
+  type SafeguardingIntakeQueue,
+  type SafeguardingObservation,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { OperationForm, formText } from '../components/operation-form.js';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  formErrors,
+  requiredError,
+  useAdministrationForm,
+} from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { formatDateTime } from '../lib/format.js';
+import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
 type IntakeItem =
   paths['/api/v1/safeguarding-intake']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -27,6 +31,11 @@ const nextState: Partial<Record<CaseState, CaseState>> = {
   triaged: 'investigating',
   investigating: 'resolved',
   resolved: 'closed',
+};
+
+const links = {
+  studentServicesHref: '/student-services',
+  intakeHref: '/student-services/safeguarding',
 };
 
 function textField(report: Record<string, unknown>, key: string): string {
@@ -44,31 +53,29 @@ function isCaseState(state: string): state is CaseState {
   );
 }
 
-function Observation({ item }: { item: IntakeItem }) {
+function observation(item: IntakeItem): SafeguardingObservation {
   const report = item.report;
-  return (
-    <dl className="meta-list">
-      <div>
-        <dt>Received</dt>
-        <dd>{formatDateTime(item.receivedAt)}</dd>
-      </div>
-      {[
-        ['category', 'Reported category'],
-        ['source', 'Source'],
-        ['observedAt', 'Observed or reported time'],
-        ['observation', 'Factual account'],
-        ['actionTaken', 'Safety steps already taken'],
-      ].map(([key, label]) => (
-        <div key={key}>
-          <dt>{label}</dt>
-          <dd>{textField(report, key ?? '')}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return {
+    received: formatDateTime(item.receivedAt),
+    category: textField(report, 'category'),
+    source: textField(report, 'source'),
+    observedAt: textField(report, 'observedAt'),
+    observation: textField(report, 'observation'),
+    actionTaken: textField(report, 'actionTaken'),
+  };
 }
 
-function IntakeQueue({ operationId }: { operationId: string }) {
+const reasonRequired = (draft: { reason: string }) =>
+  formErrors<{ reason: string }>({
+    reason: requiredError(draft.reason.trim()),
+  });
+
+/**
+ * Untriaged concerns for the operation. Each concern keeps its own rationale
+ * draft; one triage command runs at a time, and its idempotency key follows
+ * the concern and rationale it was sent for.
+ */
+function useIntakeQueue(operationId: string): SafeguardingIntakeQueue {
   const { client, headers, scopeKey } = useScopedSdk();
   const navigate = useNavigate();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -86,104 +93,101 @@ function IntakeQueue({ operationId }: { operationId: string }) {
         }),
       ),
   );
-  return (
-    <>
-      <QueryState
-        loading={queue.loading ? 'Loading restricted intake.' : undefined}
-        error={queue.error instanceof Error ? queue.error.message : undefined}
-        onRetry={() => void queue.refetch()}
-        isEmpty={!queue.loading && queue.data?.items.length === 0}
-        empty={<EmptyState title="No untriaged reports on this page" />}
-      >
-        {queue.data?.items.map((item) => {
-          const subjectId = decodeUuidPathParam(
-            textField(item.report, 'subjectId'),
-          );
-          return (
-            <Panel key={item.reportId} title="Received concern">
-              <Observation item={item} />
-              {subjectId ? (
-                <OperationForm
-                  fields={[
-                    {
-                      name: 'reason',
-                      label: 'Triage rationale',
-                      type: 'textarea',
-                      required: true,
-                    },
-                  ]}
-                  submitLabel="Accept case for review"
-                  renderResult={() => null}
-                  onSubmit={async (values) => {
-                    const result = unwrap(
-                      await client.POST(
-                        '/api/v1/safeguarding-reports/{reportId}/triage',
-                        {
-                          headers,
-                          params: { path: { reportId: item.reportId } },
-                          body: {
-                            operationId,
-                            reason: formText(values['reason']).trim(),
-                            idempotencyKey: formText(values['idempotencyKey']),
-                          },
-                        },
-                      ),
-                    );
-                    void navigate(
-                      '/student-services/safeguarding/' +
-                        result.caseId +
-                        '/' +
-                        subjectId,
-                    );
-                    return result;
-                  }}
-                />
-              ) : (
-                <Notice tone="attention">
-                  This report has no verified subject reference. Use the
-                  designated restricted review procedure.
-                </Notice>
-              )}
-            </Panel>
-          );
-        })}
-      </QueryState>
-      <div className="action-row">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={queue.loading || cursors.length === 1}
-          onClick={() => setCursors((current) => current.slice(0, -1))}
-        >
-          Previous
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={queue.loading || !queue.data?.nextCursor}
-          onClick={() => {
-            const next = queue.data?.nextCursor;
-            if (next && !cursors.includes(next)) {
-              setCursors((current) => [...current, next]);
-            }
-          }}
-        >
-          Next
-        </Button>
-      </div>
-    </>
+  const triage = useSdkMutation<{ caseId: string }>();
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [active, setActive] = useState<string>();
+  const [owner] = useState(() => Symbol('safeguarding-triage'));
+  useUnsavedChangesRegistration(
+    owner,
+    Object.values(reasons).some((reason) => reason !== '') && !triage.accepted,
   );
+  const items = queue.data?.items ?? [];
+  const view = queryView(queue, 'Loading restricted intake.');
+  return {
+    state:
+      view.kind === 'ready' ? { kind: 'ready', isEmpty: !items.length } : view,
+    items: items.map((item) => {
+      const subjectId = decodeUuidPathParam(
+        textField(item.report, 'subjectId'),
+      );
+      const reason = reasons[item.reportId] ?? '';
+      return {
+        id: item.reportId,
+        observation: observation(item),
+        ...(subjectId
+          ? {
+              triage: {
+                draft: { reason },
+                onDraftChange: (next: { reason: string }) => {
+                  if (triage.pending) return;
+                  setReasons((current) => ({
+                    ...current,
+                    [item.reportId]: next.reason,
+                  }));
+                  if (active === item.reportId) triage.reset();
+                },
+                errors: reasonRequired({ reason }),
+                dirty: reason !== '',
+                command:
+                  active === item.reportId
+                    ? commandState(triage, 'Case accepted for review.')
+                    : { kind: 'idle' as const },
+                onSubmit: () => {
+                  setActive(item.reportId);
+                  void triage.execute(
+                    async (idempotencyKey) =>
+                      unwrap(
+                        await client.POST(
+                          '/api/v1/safeguarding-reports/{reportId}/triage',
+                          {
+                            headers,
+                            params: { path: { reportId: item.reportId } },
+                            body: {
+                              operationId,
+                              reason: reason.trim(),
+                              idempotencyKey,
+                            },
+                          },
+                        ),
+                      ),
+                    {
+                      intent: item.reportId + ':' + reason.trim(),
+                      onAccepted: (result) =>
+                        void navigate(
+                          '/student-services/safeguarding/' +
+                            result.caseId +
+                            '/' +
+                            subjectId,
+                        ),
+                    },
+                  );
+                },
+              },
+            }
+          : {}),
+      };
+    }),
+    onRetry: () => void queue.refetch(),
+    paging: {
+      hasPrevious: cursors.length > 1,
+      hasNext: Boolean(queue.data?.nextCursor),
+      busy: queue.loading,
+      onPrevious: () => setCursors((current) => current.slice(0, -1)),
+      onNext: () => {
+        const next = queue.data?.nextCursor;
+        if (next && !cursors.includes(next)) {
+          setCursors((current) => [...current, next]);
+        }
+      },
+    },
+  };
 }
 
-function CaseWorkspace({
-  operationId,
-  caseId,
-  personId,
-}: {
-  operationId: string;
-  caseId: string;
-  personId: string;
-}) {
+function useCaseWorkspace(
+  operationId: string,
+  caseId: string,
+  personId: string,
+): SafeguardingCaseView {
   const { client, headers, scopeKey } = useScopedSdk();
   const records = useSdkQuery(
     scopeKey + ':safeguarding-case:' + caseId + ':' + personId,
@@ -202,7 +206,8 @@ function CaseWorkspace({
     },
   );
   const state = records.data?.state;
-  const next = state && isCaseState(state) ? nextState[state] : undefined;
+  const current = state && isCaseState(state) ? state : undefined;
+  const next = current ? nextState[current] : undefined;
   const intake = useSdkQuery(
     scopeKey + ':safeguarding-case-intake:' + caseId,
     async (signal) =>
@@ -217,84 +222,80 @@ function CaseWorkspace({
         }),
       ),
   );
+  const transition = useAdministrationForm({
+    initial: { reason: '' },
+    // Each recorded state starts a new decision.
+    draftKey: caseId + ':' + (state ?? ''),
+    validate: reasonRequired,
+    submit: async (draft, idempotencyKey) => {
+      if (!current || !next) throw new Error('This case cannot advance.');
+      return unwrap(
+        await client.POST('/api/v1/safeguarding-cases/{caseId}/transitions', {
+          headers,
+          params: { path: { caseId } },
+          body: {
+            operationId,
+            expectedState: current,
+            nextState: next,
+            reason: draft.reason.trim(),
+            idempotencyKey,
+          },
+        }),
+      );
+    },
+    refresh: [records.refetch],
+  });
+  const view = queryView(records, 'Verifying the current case grant.');
+  const linked = intake.data?.items ?? [];
+  const intakeView = queryView(intake, 'Loading case-linked intake.');
+  return {
+    state:
+      view.kind === 'ready' ? { kind: 'ready', isEmpty: !records.data } : view,
+    onRetry: () => void records.refetch(),
+    ...(state ? { stateLabel: state } : {}),
+    ...(next ? { transition: { nextStateLabel: next, form: transition } } : {}),
+    observations: {
+      state:
+        intakeView.kind === 'ready'
+          ? { kind: 'ready', isEmpty: !linked.length }
+          : intakeView,
+      items: linked.map((item) => ({
+        id: item.reportId,
+        ...observation(item),
+      })),
+      onRetry: () => void intake.refetch(),
+      bounded: Boolean(intake.data?.nextCursor),
+    },
+  };
+}
+
+function IntakeQueue({ operationId }: { operationId: string }) {
   return (
-    <QueryState
-      loading={
-        records.loading ? 'Verifying the current case grant.' : undefined
-      }
-      error={records.error instanceof Error ? records.error.message : undefined}
-      onRetry={() => void records.refetch()}
-      isEmpty={!records.loading && !records.data}
-      empty={<EmptyState title="Case unavailable" />}
-    >
-      {records.data && !records.loading && !records.error ? (
-        <>
-          <Panel title="Case state">
-            <p>{records.data.state}</p>
-            {next && state && isCaseState(state) ? (
-              <OperationForm
-                key={caseId + ':' + state}
-                fields={[
-                  {
-                    name: 'reason',
-                    label: 'Document the decision and follow-up',
-                    type: 'textarea',
-                    required: true,
-                  },
-                ]}
-                submitLabel={'Advance to ' + next}
-                renderResult={() => null}
-                refresh={[records.refetch]}
-                onSubmit={async (values) =>
-                  unwrap(
-                    await client.POST(
-                      '/api/v1/safeguarding-cases/{caseId}/transitions',
-                      {
-                        headers,
-                        params: { path: { caseId } },
-                        body: {
-                          operationId,
-                          expectedState: state,
-                          nextState: next,
-                          reason: formText(values['reason']).trim(),
-                          idempotencyKey: formText(values['idempotencyKey']),
-                        },
-                      },
-                    ),
-                  )
-                }
-              />
-            ) : null}
-            <p>
-              A state change records the case owner's decision. It is not
-              confirmation of a finding or an outside report.
-            </p>
-          </Panel>
-          <Panel title="Restricted original observations">
-            <QueryState
-              loading={
-                intake.loading ? 'Loading case-linked intake.' : undefined
-              }
-              error={
-                intake.error instanceof Error ? intake.error.message : undefined
-              }
-              onRetry={() => void intake.refetch()}
-              isEmpty={!intake.loading && intake.data?.items.length === 0}
-              empty={<EmptyState title="No linked intake returned" />}
-            >
-              {intake.data?.items.map((item) => (
-                <Observation key={item.reportId} item={item} />
-              ))}
-              {intake.data?.nextCursor ? (
-                <Notice tone="attention">
-                  More linked intake exists. This is a bounded view.
-                </Notice>
-              ) : null}
-            </QueryState>
-          </Panel>
-        </>
-      ) : null}
-    </QueryState>
+    <SafeguardingWorkspaceView
+      frameId="main-content"
+      access="authorized"
+      {...links}
+      intake={useIntakeQueue(operationId)}
+    />
+  );
+}
+
+function CaseWorkspace(props: {
+  operationId: string;
+  caseId: string;
+  personId: string;
+}) {
+  return (
+    <SafeguardingWorkspaceView
+      frameId="main-content"
+      access="authorized"
+      {...links}
+      caseRecord={useCaseWorkspace(
+        props.operationId,
+        props.caseId,
+        props.personId,
+      )}
+    />
   );
 }
 
@@ -309,39 +310,30 @@ export function SafeguardingWorkspacePage() {
     session.workspace.capabilities.includes('write_safeguarding') &&
     Boolean(operationId) &&
     !session.workspace.siteScoped;
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader eyebrow="Restricted student services" title="Safeguarding" />
-      <div className="action-row">
-        <Link to="/student-services">Student services</Link>
-        {caseId ? (
-          <Link to="/student-services/safeguarding">Intake queue</Link>
-        ) : null}
-      </div>
-      <Notice tone="attention">
-        Do not delay emergency help or required reporting while using this
-        application. Keep confidential information within the authorized
-        safeguarding process.
-      </Notice>
-      {!authorized ? (
-        <Notice tone="info">
-          An authorized operation-level safeguarding workspace in your own
-          account context is required.
-        </Notice>
-      ) : params['caseId'] ? (
-        caseId && personId ? (
-          <CaseWorkspace
-            key={scopeKey + ':' + caseId + ':' + personId}
-            operationId={operationId}
-            caseId={caseId}
-            personId={personId}
-          />
-        ) : (
-          <EmptyState title="Case unavailable" />
-        )
-      ) : (
-        <IntakeQueue key={scopeKey} operationId={operationId} />
-      )}
-    </PageFrame>
-  );
+  if (!authorized)
+    return (
+      <SafeguardingWorkspaceView
+        frameId="main-content"
+        access="restricted"
+        {...links}
+      />
+    );
+  if (params['caseId']) {
+    return caseId && personId ? (
+      <CaseWorkspace
+        key={scopeKey + ':' + caseId + ':' + personId}
+        operationId={operationId}
+        caseId={caseId}
+        personId={personId}
+      />
+    ) : (
+      <SafeguardingWorkspaceView
+        frameId="main-content"
+        access="authorized"
+        {...links}
+        caseRecord={{ state: { kind: 'ready', isEmpty: true } }}
+      />
+    );
+  }
+  return <IntakeQueue key={scopeKey} operationId={operationId} />;
 }

@@ -2,11 +2,11 @@
 
 Date: 2026-12-18. Product-owner directed: every account setting the web settings pages show must be wired to an API, and the owner asked for the recommended settings to be added as well. This slice is the database and API side. The web settings pages are built separately and are not part of this change. Capability `CAP-018`.
 
-Status: **implemented and verified on a disposable PostgreSQL 18 database, with migration `0145-account-self-service` allocated on the product owner's direction; committed on a local branch for the coordinator to integrate; not applied to primary.**
+Status: **implemented and verified on a disposable PostgreSQL 18 database, with migration `0146-account-self-service` allocated on the product owner's direction; committed on a local branch for the coordinator to integrate; not applied to primary.**
 
 ## Meaningful changes
 
-- **Migration `0145-account-self-service`**. It only adds tables and functions, so it may be applied before the API release. Its wrapper guards the `0144-site-signup` checksums. Every function is a `becomuna_auth` security-definer function that resolves the caller's session. Every function refuses a represented (delegated) context. The application role has no access to the new tables.
+- **Migration `0146-account-self-service`**. It only adds tables and functions, so it may be applied before the API release. Its wrapper guards the `0145-retire-calendar-activity-identifiers` checksums. It was allocated as 0145 and renumbered to 0146 when main registered `0145-retire-calendar-activity-identifiers` first; its forward artifact did not change. Every function is a `becomuna_auth` security-definer function that resolves the caller's session. Every function refuses a represented (delegated) context. The application role has no access to the new tables.
   - `account_email_changes` holds a pending sign-in email change: the new address, an HMAC of the emailed code (never the code), 10 minutes to expire and 5 wrong codes allowed.
     - `request_my_email_change` needs a sign-in or confirmation in the last 10 minutes. It allows 5 requests an hour and refuses an address another account uses.
     - `confirm_my_email_change` moves the password credential and native identity to the new address, marks it verified and unverifies the old one. It also cancels pending recovery and two-step codes.
@@ -90,7 +90,7 @@ Run on local disposable PostgreSQL 18 (`postgres:18`, `BECOMUNA_DISPOSABLE=1`):
 
 ## Remaining work
 
-- `0145` is allocated; applying it to primary needs separate owner authorization. CI has not run on this branch.
+- `0146` is allocated; applying it to primary needs separate owner authorization. CI has not run on this branch.
 - `architecture:check` could not run here: it needs the frontend architecture baseline commit, which is missing from this shallow worktree history. The check covers web files only, and this change touches none.
 - The web settings pages still need to call these operations:
   - On `two_step_required` (401 from `createAuthSession`), the sign-in page has to show a code step and call `createTwoStepSession`.
@@ -106,5 +106,5 @@ Run on local disposable PostgreSQL 18 (`postgres:18`, `BECOMUNA_DISPOSABLE=1`):
 - [Identity and organizations](../../../product/IDENTITY-AND-ORGANIZATIONS.md)
 - [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
 - [Integration test](../../../../apps/api/tests/integration/account-self-service.test.ts)
-- [Migration](../../../../packages/database/schema/forward/0145-account-self-service.sql)
+- [Migration](../../../../packages/database/schema/forward/0146-account-self-service.sql)
 - [API routes](../../../../apps/api/src/modules/identity/account-self-service-routes.ts)

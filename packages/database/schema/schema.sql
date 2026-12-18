@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 76deed2d4e29f592cbc59d351c386ef90a69df9b43ab9140235b2eecdeee6140
+-- SHA256: 41f8a88900561b38bc06db92c031d2e98572bfe074fea4fb7f9d6593f0c14519
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -71603,7 +71603,31 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.request_site_signup(uuid, text, text, te
 GRANT EXECUTE ON FUNCTION becomuna_auth.complete_site_signup(uuid, text, text, uuid, uuid, uuid, uuid, uuid, uuid, text, uuid, uuid, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.establish_own_site(uuid, text, uuid, uuid, uuid, text, text, text, text) TO becomuna_app;
 
--- forward/0145-account-self-service.sql
+-- forward/0145-retire-calendar-activity-identifiers.sql
+-- 0145-retire-calendar-activity-identifiers
+--
+-- One calendar replaced My Calendar, My Events, organization Events and the
+-- School calendar; their pages and the old My Calendar controls are gone. Their
+-- identifiers leave the activity registry, so no new observation can name them.
+-- Stored observations keep their page and action ids: nothing references the
+-- registry by key, the registration trigger checks only inserts and updates,
+-- and stored observations are only ever deleted (retention, clearing and
+-- erasure), never updated.
+
+DELETE FROM public.product_activity_identifiers
+WHERE (kind, page_id, identifier) IN (VALUES
+  ('page', 'me.events', 'me.events'),
+  ('page', 'me.calendar', 'me.calendar'),
+  ('action', 'me.calendar', 'me.calendar.previous'),
+  ('action', 'me.calendar', 'me.calendar.next'),
+  ('action', 'me.calendar', 'me.calendar.today'),
+  ('action', 'me.calendar', 'me.calendar.refresh'),
+  ('action', 'me.calendar', 'me.calendar.download'),
+  ('action', 'me.calendar', 'me.calendar.new-appointment'),
+  ('page', 'events', 'events'),
+  ('page', 'school-calendar', 'school-calendar'));
+
+-- forward/0146-account-self-service.sql
 -- Account self-service settings (product-owner directed, December 18 2026).
 --
 -- Everything here acts on the signed-in person's own account, in their own

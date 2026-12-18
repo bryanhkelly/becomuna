@@ -1,44 +1,25 @@
 import {
-  EmptyState,
-  PageFrame,
-  PageHeader,
-  Notice,
-  Panel,
+  FundingWorkspacePage as BrentwoodFundingWorkspacePage,
+  type FundingApplicationDraft,
+  type FundingAwardDraft,
+  type FundingClaimDraft,
+  type FundingDisbursementDraft,
+  type FundingOpportunityDraft,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import {
-  OperationForm,
-  formText,
-  type OperationField,
-} from '../components/operation-form.js';
+import { useParams } from 'react-router-dom';
+import { formErrors, requiredError } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { useCommandForm } from '../lib/command-form.js';
 import { currencyCode, positiveDecimal } from '../lib/finance-input.js';
 import { useSession } from '../lib/session.js';
 import { recordPath } from '../lib/record-routes.js';
 
-const amountField = { name: 'amount', label: 'Amount', required: true };
-const currencyField = {
-  name: 'currency',
-  label: 'Currency code',
-  initialValue: 'USD',
-  required: true,
-};
-const confirmField: OperationField = {
-  name: 'confirmed',
-  label: 'Confirm authority and agreed terms',
-  type: 'checkbox',
-};
-
-function confirmed(values: Record<string, unknown>) {
-  if (!values['confirmed']) {
+function confirmed(draft: { confirmed: boolean }) {
+  if (!draft.confirmed) {
     throw new Error('Confirm authority and terms first.');
   }
-}
-
-function amount(values: Record<string, unknown>) {
-  return positiveDecimal(formText(values['amount']));
 }
 
 export function FundingWorkspacePage() {
@@ -53,9 +34,11 @@ export function FundingWorkspacePage() {
     (!finance && !manager)
   ) {
     return (
-      <PageFrame id="main-content" tabIndex={-1}>
-        <EmptyState title="Funding workspace unavailable" kind="records" />
-      </PageFrame>
+      <BrentwoodFundingWorkspacePage
+        presentation="ledger"
+        frameId="main-content"
+        unavailable
+      />
     );
   }
   return (
@@ -80,247 +63,173 @@ function FundingCommands({
   const [applicationId, setApplicationId] = useState('');
   const [allocationId, setAllocationId] = useState('');
   const [claimId, setClaimId] = useState('');
-  return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Institutional commerce"
-        title="Funding and sponsorship"
-        subtitle="Publish opportunities, submit applications and record authorized funding decisions."
-      />
-      <Link
-        to={recordPath({
-          kind: 'organization',
-          organizationId: organizationId,
-        })}
-      >
-        Organization overview
-      </Link>
-      <Notice tone="attention">
-        These are canonical funding ledger commands. They do not send money.
-        Existing opportunities, applications and awards require known record
-        references because the API has no funding directories.
-      </Notice>
-      {finance ? (
-        <Panel title="Publish funding opportunity">
-          <OperationForm
-            fields={[
-              {
-                name: 'reference',
-                label: 'Opportunity reference',
-                required: true,
-              },
-              { name: 'title', label: 'Opportunity title', required: true },
-              amountField,
-              currencyField,
-              confirmField,
-            ]}
-            submitLabel="Publish opportunity"
-            onSubmit={async (values) => {
-              confirmed(values);
-              const record = unwrap(
-                await client.POST('/api/v1/funding-opportunities', {
-                  headers,
-                  body: {
-                    sponsorId: organizationId,
-                    reference: formText(values['reference']).trim(),
-                    title: formText(values['title']).trim(),
-                    amount: amount(values),
-                    currency: currencyCode(formText(values['currency'])),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                }),
-              );
-              setOpportunityId(record.opportunityId);
-              return record;
-            }}
-          />
-        </Panel>
-      ) : null}
-      <Panel title="Submit funding application">
-        <OperationForm
-          key={opportunityId}
-          fields={[
-            {
-              name: 'opportunityId',
-              label: 'Funding opportunity reference',
-              initialValue: opportunityId,
-              required: true,
+  const opportunity = useCommandForm<FundingOpportunityDraft>({
+    initial: {
+      reference: '',
+      title: '',
+      amount: '',
+      currency: 'USD',
+      confirmed: false,
+    },
+    validate: (draft) =>
+      formErrors<FundingOpportunityDraft>({
+        reference: requiredError(draft.reference),
+        title: requiredError(draft.title),
+        amount: requiredError(draft.amount),
+        currency: requiredError(draft.currency),
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      confirmed(draft);
+      const record = unwrap(
+        await client.POST('/api/v1/funding-opportunities', {
+          headers,
+          body: {
+            sponsorId: organizationId,
+            reference: draft.reference.trim(),
+            title: draft.title.trim(),
+            amount: positiveDecimal(draft.amount),
+            currency: currencyCode(draft.currency),
+            idempotencyKey,
+          },
+        }),
+      );
+      setOpportunityId(record.opportunityId);
+      return record;
+    },
+  });
+  const application = useCommandForm<FundingApplicationDraft>({
+    initial: { opportunityId, amount: '', currency: 'USD', confirmed: false },
+    draftKey: opportunityId,
+    validate: (draft) =>
+      formErrors<FundingApplicationDraft>({
+        opportunityId: requiredError(draft.opportunityId),
+        amount: requiredError(draft.amount),
+        currency: requiredError(draft.currency),
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      confirmed(draft);
+      const record = unwrap(
+        await client.POST('/api/v1/funding-applications', {
+          headers,
+          body: {
+            opportunityId: draft.opportunityId.trim(),
+            applicantOrganizationId: organizationId,
+            amount: positiveDecimal(draft.amount),
+            currency: currencyCode(draft.currency),
+            idempotencyKey,
+          },
+        }),
+      );
+      setApplicationId(record.applicationId);
+      return record;
+    },
+  });
+  const award = useCommandForm<FundingAwardDraft>({
+    initial: {
+      applicationId,
+      deploymentId: '',
+      learnerId: '',
+      amount: '',
+      quantity: '',
+      unit: '',
+      confirmed: false,
+    },
+    draftKey: applicationId,
+    validate: (draft) =>
+      formErrors<FundingAwardDraft>({
+        applicationId: requiredError(draft.applicationId),
+        deploymentId: requiredError(draft.deploymentId),
+        learnerId: requiredError(draft.learnerId),
+        amount: requiredError(draft.amount),
+        quantity: requiredError(draft.quantity),
+        unit: requiredError(draft.unit),
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      confirmed(draft);
+      const record = unwrap(
+        await client.POST(
+          '/api/v1/funding-applications/{applicationId}/award',
+          {
+            headers,
+            params: { path: { applicationId: draft.applicationId.trim() } },
+            body: {
+              deploymentId: draft.deploymentId.trim(),
+              learnerId: draft.learnerId.trim(),
+              amount: positiveDecimal(draft.amount),
+              quantity: positiveDecimal(draft.quantity),
+              unit: draft.unit.trim(),
+              idempotencyKey,
             },
-            amountField,
-            currencyField,
-            confirmField,
-          ]}
-          submitLabel="Submit application"
-          onSubmit={async (values) => {
-            confirmed(values);
-            const record = unwrap(
-              await client.POST('/api/v1/funding-applications', {
-                headers,
-                body: {
-                  opportunityId: formText(values['opportunityId']).trim(),
-                  applicantOrganizationId: organizationId,
-                  amount: amount(values),
-                  currency: currencyCode(formText(values['currency'])),
-                  idempotencyKey: formText(values['idempotencyKey']),
-                },
-              }),
-            );
-            setApplicationId(record.applicationId);
-            return record;
-          }}
-        />
-      </Panel>
-      {finance ? (
-        <>
-          <Panel
-            title="Award funding"
-            description="Only the authorized sponsor can approve an application and allocate funding to an eligible deployment and beneficiary."
-          >
-            <OperationForm
-              key={applicationId}
-              fields={[
-                {
-                  name: 'applicationId',
-                  label: 'Application reference',
-                  initialValue: applicationId,
-                  required: true,
-                },
-                {
-                  name: 'deploymentId',
-                  label: 'Deployment reference',
-                  required: true,
-                },
-                {
-                  name: 'learnerId',
-                  label: 'Beneficiary reference',
-                  required: true,
-                },
-                amountField,
-                {
-                  name: 'quantity',
-                  label: 'Authorized benefit quantity',
-                  required: true,
-                },
-                {
-                  name: 'unit',
-                  label: 'Benefit unit',
-                  required: true,
-                },
-                confirmField,
-              ]}
-              submitLabel="Approve award"
-              onSubmit={async (values) => {
-                confirmed(values);
-                const record = unwrap(
-                  await client.POST(
-                    '/api/v1/funding-applications/{applicationId}/award',
-                    {
-                      headers,
-                      params: {
-                        path: {
-                          applicationId: formText(
-                            values['applicationId'],
-                          ).trim(),
-                        },
-                      },
-                      body: {
-                        deploymentId: formText(values['deploymentId']).trim(),
-                        learnerId: formText(values['learnerId']).trim(),
-                        amount: amount(values),
-                        quantity: positiveDecimal(formText(values['quantity'])),
-                        unit: formText(values['unit']).trim(),
-                        idempotencyKey: formText(values['idempotencyKey']),
-                      },
-                    },
-                  ),
-                );
-                setAllocationId(record.allocationId);
-                return record;
-              }}
-            />
-          </Panel>
-          <Panel title="Submit funding claim">
-            <OperationForm
-              key={allocationId}
-              fields={[
-                {
-                  name: 'allocationId',
-                  label: 'Allocation reference',
-                  initialValue: allocationId,
-                  required: true,
-                },
-                amountField,
-                confirmField,
-              ]}
-              submitLabel="Submit claim"
-              onSubmit={async (values) => {
-                confirmed(values);
-                const record = unwrap(
-                  await client.POST('/api/v1/funding-claims', {
-                    headers,
-                    body: {
-                      allocationId: formText(values['allocationId']).trim(),
-                      amount: amount(values),
-                      idempotencyKey: formText(values['idempotencyKey']),
-                    },
-                  }),
-                );
-                setClaimId(record.claimId);
-                return record;
-              }}
-            />
-          </Panel>
-          <Panel
-            title="Reconcile received disbursement"
-            description="Record an independently verified receipt. This does not initiate a bank transfer."
-          >
-            <OperationForm
-              key={claimId}
-              fields={[
-                {
-                  name: 'claimId',
-                  label: 'Claim reference',
-                  initialValue: claimId,
-                  required: true,
-                },
-                amountField,
-                {
-                  name: 'reference',
-                  label: 'Verified receipt reference',
-                  required: true,
-                },
-                {
-                  name: 'confirmed',
-                  label: 'Confirm funds were actually received',
-                  type: 'checkbox',
-                },
-              ]}
-              submitLabel="Record disbursement"
-              onSubmit={async (values) => {
-                confirmed(values);
-                return unwrap(
-                  await client.POST(
-                    '/api/v1/funding-claims/{claimId}/disbursements',
-                    {
-                      headers,
-                      params: {
-                        path: {
-                          claimId: formText(values['claimId']).trim(),
-                        },
-                      },
-                      body: {
-                        amount: amount(values),
-                        reference: formText(values['reference']).trim(),
-                        idempotencyKey: formText(values['idempotencyKey']),
-                      },
-                    },
-                  ),
-                );
-              }}
-            />
-          </Panel>
-        </>
-      ) : null}
-    </PageFrame>
+          },
+        ),
+      );
+      setAllocationId(record.allocationId);
+      return record;
+    },
+  });
+  const claim = useCommandForm<FundingClaimDraft>({
+    initial: { allocationId, amount: '', confirmed: false },
+    draftKey: allocationId,
+    validate: (draft) =>
+      formErrors<FundingClaimDraft>({
+        allocationId: requiredError(draft.allocationId),
+        amount: requiredError(draft.amount),
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      confirmed(draft);
+      const record = unwrap(
+        await client.POST('/api/v1/funding-claims', {
+          headers,
+          body: {
+            allocationId: draft.allocationId.trim(),
+            amount: positiveDecimal(draft.amount),
+            idempotencyKey,
+          },
+        }),
+      );
+      setClaimId(record.claimId);
+      return record;
+    },
+  });
+  const disbursement = useCommandForm<FundingDisbursementDraft>({
+    initial: { claimId, amount: '', reference: '', confirmed: false },
+    draftKey: claimId,
+    validate: (draft) =>
+      formErrors<FundingDisbursementDraft>({
+        claimId: requiredError(draft.claimId),
+        amount: requiredError(draft.amount),
+        reference: requiredError(draft.reference),
+        confirmed: undefined,
+      }),
+    submit: async (draft, idempotencyKey) => {
+      confirmed(draft);
+      return unwrap(
+        await client.POST('/api/v1/funding-claims/{claimId}/disbursements', {
+          headers,
+          params: { path: { claimId: draft.claimId.trim() } },
+          body: {
+            amount: positiveDecimal(draft.amount),
+            reference: draft.reference.trim(),
+            idempotencyKey,
+          },
+        }),
+      );
+    },
+  });
+  return (
+    <BrentwoodFundingWorkspacePage
+      presentation="ledger"
+      frameId="main-content"
+      overviewHref={recordPath({
+        kind: 'organization',
+        organizationId: organizationId,
+      })}
+      application={application}
+      {...(finance ? { opportunity, award, claim, disbursement } : {})}
+    />
   );
 }

@@ -36,7 +36,6 @@ import { isAccessRefusal, requestErrorMessage } from '../lib/api-error.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { useUrlChoice } from '../lib/url-state.js';
-import { recordPath } from '../lib/record-routes.js';
 
 const eventTabs = [
   'overview',
@@ -164,7 +163,7 @@ export function OrganizationEventPage() {
     useRecentDestinationScope(),
     event && eventId
       ? {
-          path: recordPath({ kind: 'event', eventId: eventId }),
+          path: `/calendar/events/${eventId}`,
           label: event.title,
           kind: 'event',
         }
@@ -258,7 +257,7 @@ export function OrganizationEventPage() {
   const actions = (
     <>
       <Button asChild variant="outline">
-        <RouterLink to="/events">All events</RouterLink>
+        <RouterLink to="/calendar">Calendar</RouterLink>
       </Button>
       {event && open && event.publicationState === 'draft' ? (
         <Button
@@ -378,7 +377,7 @@ export function OrganizationEventPage() {
               title="Invitees"
               description={
                 event.publicationState === 'published'
-                  ? 'Each new invitee is notified now and sees the event on My Calendar.'
+                  ? 'Each new invitee is notified now and sees the event on their calendar.'
                   : 'Invitees are notified when you publish the event.'
               }
             >

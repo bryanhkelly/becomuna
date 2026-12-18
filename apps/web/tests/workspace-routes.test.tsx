@@ -75,7 +75,9 @@ void test('deep links and legacy redirects remain registered', () => {
     '/organizations/org/settings',
     '/organizations/org/billing/invoice',
     '/calendar/personal/event',
-    '/me/calendar/events/11111111-1111-4111-8111-111111111111',
+    '/calendar/new',
+    '/calendar/appointments/11111111-1111-4111-8111-111111111111',
+    '/calendar/events/11111111-1111-4111-8111-111111111111',
   ]) {
     const match = matchRoutes([...workspaceRoutes], location)?.at(-1);
     assert.ok(match && match.route.path !== '*', location);

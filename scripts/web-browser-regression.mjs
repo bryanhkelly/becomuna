@@ -2260,17 +2260,27 @@ try {
         visited.add(destination);
       }
       if (persona.key === 'learner-harbor') {
-        // My Calendar filters by source, including guardians' Family view,
-        // and the new appointment form offers repetition.
-        await page.goto(new URL('/me/calendar', webUrl).toString());
+        // The one calendar shows and hides its sources, and "Create event"
+        // opens the new appointment form, which offers repetition.
+        await page.goto(new URL('/calendar', webUrl).toString());
         await assertWorkspace(page);
         await page
-          .getByRole('heading', { level: 1, name: 'My Calendar', exact: true })
+          .getByRole('heading', { level: 1, name: 'Calendar', exact: true })
           .waitFor();
-        const activityType = page.getByLabel('Activity type', { exact: true });
-        await activityType.selectOption('family');
-        await activityType.selectOption('all');
-        await page.goto(new URL('/me/calendar/events/new', webUrl).toString());
+        const sources = page.getByRole('complementary', {
+          name: 'Calendar sources',
+        });
+        await sources
+          .getByRole('checkbox', { name: /Classes/ })
+          .first()
+          .uncheck();
+        await sources
+          .getByRole('button', { name: 'Show all', exact: true })
+          .click();
+        await page
+          .getByRole('link', { name: 'Create event', exact: true })
+          .click();
+        await page.waitForURL((url) => url.pathname === '/calendar/new');
         await assertWorkspace(page);
         await page
           .getByRole('heading', {
@@ -2283,62 +2293,76 @@ try {
         await inspect(page, persona.key + ' new appointment', 1440);
         coverage.push({
           persona: persona.key,
-          destination: '/me/calendar',
-          check: 'calendar-filters-and-new-appointment',
+          destination: '/calendar',
+          check: 'calendar-sources-and-new-appointment',
         });
       }
       if (persona.key === 'registrar') {
-        // Catalog managers add days with no classes on the School calendar.
-        await page.goto(new URL('/school-calendar', webUrl).toString());
+        // Catalog managers add days with no classes from "Create event".
+        const closureDay = new Date(Date.now() + 200 * 86400000)
+          .toISOString()
+          .slice(0, 10);
+        await page.goto(
+          new URL('/calendar?date=' + closureDay, webUrl).toString(),
+        );
         await assertWorkspace(page);
         await page
-          .getByRole('heading', {
-            level: 1,
-            name: 'School calendar',
-            exact: true,
-          })
+          .getByRole('heading', { level: 1, name: 'Calendar', exact: true })
           .waitFor();
-        const addDays = page.getByRole('button', {
-          name: 'Add days',
+        const createEvent = page.getByRole('button', {
+          name: 'Create event',
           exact: true,
         });
-        if (await addDays.count()) {
-          const closureDay = new Date(Date.now() + 200 * 86400000)
-            .toISOString()
-            .slice(0, 10);
-          await page.getByLabel(/^Name/).first().fill('Browser closure day');
-          await page
-            .getByLabel(/^First day/)
-            .first()
-            .fill(closureDay);
-          await page
-            .getByLabel(/^Last day/)
-            .first()
-            .fill(closureDay);
-          const declared = page.waitForResponse(
-            (response) =>
-              response.request().method() === 'PUT' &&
-              new URL(response.url()).pathname.startsWith(
-                '/api/v1/school-closures/',
-              ),
-          );
-          await addDays.click();
-          const declaredResponse = await declared;
-          assert.equal(
-            declaredResponse.status(),
-            200,
-            await declaredResponse.text(),
-          );
-          await page
-            .getByText('Browser closure day', { exact: true })
-            .waitFor();
-          coverage.push({
-            persona: persona.key,
-            destination: '/school-calendar',
-            check: 'school-closure-declared',
+        if (await createEvent.count()) {
+          await createEvent.click();
+          const daysOption = page.getByRole('menuitem', {
+            name: 'Days with no classes',
+            exact: true,
           });
+          if (await daysOption.count()) {
+            await daysOption.click();
+            const form = page.getByRole('dialog', {
+              name: 'Add days with no classes',
+            });
+            await form.getByLabel(/^Name/).fill('Browser closure day');
+            await form.getByLabel(/^First day/).fill(closureDay);
+            await form.getByLabel(/^Last day/).fill(closureDay);
+            const declared = page.waitForResponse(
+              (response) =>
+                response.request().method() === 'PUT' &&
+                new URL(response.url()).pathname.startsWith(
+                  '/api/v1/school-closures/',
+                ),
+            );
+            await form
+              .getByRole('button', { name: 'Add days', exact: true })
+              .click();
+            const declaredResponse = await declared;
+            assert.equal(
+              declaredResponse.status(),
+              200,
+              await declaredResponse.text(),
+            );
+            await form
+              .getByRole('button', { name: /^Close/ })
+              .first()
+              .click();
+            await page
+              .getByRole('button', {
+                name: 'Preview Browser closure day',
+                exact: true,
+              })
+              .waitFor();
+            coverage.push({
+              persona: persona.key,
+              destination: '/calendar',
+              check: 'school-closure-declared',
+            });
+          } else {
+            await page.keyboard.press('Escape');
+          }
         }
-        await inspect(page, persona.key + ' school calendar', 1440);
+        await inspect(page, persona.key + ' calendar', 1440);
       }
       const destinations = await page
         .locator('nav[aria-label="Primary navigation"] a[href]')

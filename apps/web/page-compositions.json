@@ -1,17 +1,17 @@
 {
   "$comment": "Every authenticated route page renders one canonical Brentwood page export. canonical: the page imports and renders that export. pending: a Brentwood page export exists and this page has not adopted it yet (its contract may need extending in Brentwood first). needs-brentwood-page: no Brentwood page export exists yet; design and export it in Brentwood before changing this page further. exempt: an unauthenticated or partner-branded surface outside the product design system. migrationCeiling counts pending and needs-brentwood-page entries and may only go down. Checked by scripts/page-compositions.mjs.",
-  "migrationCeiling": 48,
+  "migrationCeiling": 0,
   "pages": {
     "account-settings-page.tsx": {
       "status": "canonical",
       "brentwood": "AccountSettingsPage"
     },
     "assessment-scoring-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "AssessmentScoringPage"
     },
     "attendance-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "AttendancePage"
     },
     "auth-callback-page.tsx": {
@@ -23,7 +23,7 @@
       "brentwood": ["LearnerReportCardsPage", "CredentialWalletPage"]
     },
     "calendar-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "CalendarPage"
     },
     "campaign-unsubscribe-page.tsx": {
@@ -31,35 +31,35 @@
       "reason": "Anonymous unsubscribe surface."
     },
     "campaigns-page.tsx": {
-      "status": "pending",
-      "brentwood": "CampaignDetailPage"
+      "status": "canonical",
+      "brentwood": ["CampaignsPage", "CampaignDetailPage"]
     },
     "catalog.tsx": {
-      "status": "pending",
-      "brentwood": "CatalogPage"
+      "status": "canonical",
+      "brentwood": "OfferingCatalogPage"
     },
     "class-announcements-page.tsx": {
       "status": "canonical",
       "brentwood": "ClassAnnouncementsPage"
     },
     "class-credential-administration-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "CredentialAdministrationPage"
     },
     "class-detail.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "ClassAdministrationPage"
     },
     "class-workspace-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "LearnerClassPage"
     },
     "classes.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "ClassDirectoryPage"
     },
     "classroom-connect-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "ClassroomConnectPage"
     },
     "classroom-display-page.tsx": {
@@ -67,31 +67,31 @@
       "brentwood": "ClassroomDisplayPage"
     },
     "completion.tsx": {
-      "status": "pending",
-      "brentwood": "CompletionPage"
+      "status": "canonical",
+      "brentwood": "CompletionPolicyPage"
     },
     "conferences-page.tsx": {
       "status": "canonical",
       "brentwood": "ConferencesPage"
     },
     "curriculum.tsx": {
-      "status": "pending",
-      "brentwood": "CurriculumPage"
+      "status": "canonical",
+      "brentwood": "CurriculumLibraryPage"
     },
     "dashboard-page.tsx": {
       "status": "canonical",
       "brentwood": "WorkspaceHomePage"
     },
     "deployment-credential-administration-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "CredentialAdministrationPage"
     },
     "deployment-detail.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "DeploymentRecordPage"
     },
     "deployments.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "DeploymentDirectoryPage"
     },
     "discovery-detail-page.tsx": {
@@ -99,11 +99,11 @@
       "brentwood": "DiscoveryDetailPage"
     },
     "discovery-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "DiscoveryPage"
     },
     "enrollments.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "EnrollmentOperationsPage"
     },
     "executive-scorecard.tsx": {
@@ -111,7 +111,7 @@
       "brentwood": "ExecutiveScorecardPage"
     },
     "facilitator-session-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "FacilitatorSessionPage"
     },
     "family-page.tsx": {
@@ -119,7 +119,7 @@
       "brentwood": "FamilyPage"
     },
     "funding-workspace-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "FundingWorkspacePage"
     },
     "go-link-page.tsx": {
@@ -127,19 +127,19 @@
       "reason": "Anonymous short-link redirect."
     },
     "go-links-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "ManagedGoLinksPage"
     },
     "institutional-people-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "PeopleDirectoryPage"
     },
     "institutional-purchasing-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "InstitutionalPurchasingPage"
     },
     "institutional-relationships-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "InstitutionalRelationshipsPage"
     },
     "institutional-settings-page.tsx": {
@@ -147,7 +147,7 @@
       "brentwood": "InstitutionalSettingsPage"
     },
     "institutional-tags-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "InstitutionalTagsPage"
     },
     "instruction-reports.tsx": {
@@ -155,27 +155,27 @@
       "brentwood": ["InstructorReviewPage", "FacilitatorPeriodSummaryPage"]
     },
     "intelligence-page.tsx": {
-      "status": "pending",
-      "brentwood": "IntelligencePage"
+      "status": "canonical",
+      "brentwood": ["IntelligencePage", "ContextualReportPage"]
     },
     "internal-messages-page.tsx": {
       "status": "canonical",
       "brentwood": "InternalMessagesPage"
     },
     "launch-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "LaunchWorkspacePage"
     },
     "learner-records-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "LearnerRecordsPage"
     },
     "learner-work-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "LearnerWorkPage"
     },
     "my-learning-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "MyLearningPage"
     },
     "my-purchases-page.tsx": {
@@ -183,11 +183,11 @@
       "brentwood": "MyPurchaseReceiptPage"
     },
     "not-found-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "NotFoundPage"
     },
     "notifications-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "NotificationsPage"
     },
     "offering-prices-page.tsx": {
@@ -199,27 +199,23 @@
       "brentwood": ["OrganizationAlertsPage", "OrganizationAlertPage"]
     },
     "organization-billing-page.tsx": {
-      "status": "pending",
-      "brentwood": "OrganizationInvoicePage"
+      "status": "canonical",
+      "brentwood": ["OrganizationBillingPage", "OrganizationInvoicePage"]
     },
     "organization-event-page.tsx": {
       "status": "canonical",
       "brentwood": "EventProfilePage"
-    },
-    "organization-events-page.tsx": {
-      "status": "canonical",
-      "brentwood": "OrganizationEventsPage"
     },
     "organization-online-sales-page.tsx": {
       "status": "canonical",
       "brentwood": "OrganizationOnlineSalesPage"
     },
     "organization-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "OrganizationRecordPage"
     },
     "organizations-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "OrganizationDirectoryPage"
     },
     "overview.tsx": {
@@ -238,28 +234,20 @@
       "status": "canonical",
       "brentwood": "PersonalCalendarNewPage"
     },
-    "personal-calendar-page.tsx": {
-      "status": "canonical",
-      "brentwood": "PersonalCalendarPage"
-    },
-    "personal-events-page.tsx": {
-      "status": "canonical",
-      "brentwood": ["PersonalEventsPage", "PersonalEventHistoryPage"]
-    },
     "personal-period-report.tsx": {
       "status": "canonical",
       "brentwood": "PersonalPeriodSummaryPage"
     },
     "platform-accounts-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "PlatformAccountsPage"
     },
     "professional-profile-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "ProfessionalProfilePage"
     },
     "professional-services-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "ProfessionalServicesPage"
     },
     "public-document-page.tsx": {
@@ -279,20 +267,16 @@
       "brentwood": "PurchaseReturnPage"
     },
     "registrar-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "RegistrarDashboardPage"
     },
     "registration-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "ClassRegistrationPage"
     },
     "safeguarding-workspace-page.tsx": {
-      "status": "pending",
-      "brentwood": "SafeguardingWorkspacePage"
-    },
-    "school-calendar-page.tsx": {
       "status": "canonical",
-      "brentwood": "SchoolCalendarPage"
+      "brentwood": "SafeguardingWorkspacePage"
     },
     "site-new-page.tsx": {
       "status": "canonical",
@@ -303,35 +287,35 @@
       "brentwood": "SiteSettingsPage"
     },
     "staff-class-workspace-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "StaffClassWorkspacePage"
     },
     "student-care-page.tsx": {
-      "status": "pending",
-      "brentwood": "PersonalStudentCarePage"
+      "status": "canonical",
+      "brentwood": ["PersonalStudentCarePage", "StaffStudentCarePage"]
     },
     "student-services-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "StudentServicesPage"
     },
     "study-group-guardian-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "StudyGroupGuardianPage"
     },
     "survey-administration-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "SurveyAdministrationPage"
     },
     "survey-invitation-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "SurveyInvitationPage"
     },
     "teaching-dashboard-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "TeachingDashboardPage"
     },
     "website-brand-page.tsx": {
-      "status": "pending",
+      "status": "canonical",
       "brentwood": "WebsiteBrandPage"
     },
     "website-templates-page.tsx": {

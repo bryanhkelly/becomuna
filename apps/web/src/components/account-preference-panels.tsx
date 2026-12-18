@@ -240,7 +240,10 @@ const accessibilityChoices: [
 /** Accessibility choices saved to the account and applied on every device. */
 export function AccessibilityPanel() {
   const { preferences, error, update } = useAccountPreferences();
-  const [pending, setPending] = useState<string>();
+  const [pending, setPending] = useState<{
+    id: keyof AccountPreferences['accessibility'];
+    on: boolean;
+  }>();
   const [feedback, setFeedback] = useState<Feedback>();
 
   async function change(
@@ -248,7 +251,8 @@ export function AccessibilityPanel() {
     on: boolean,
   ) {
     if (!preferences) return;
-    setPending(id);
+    // Show the new position at once; the saved value replaces it, or restores it on failure.
+    setPending({ id, on });
     setFeedback(undefined);
     try {
       await update({
@@ -279,7 +283,11 @@ export function AccessibilityPanel() {
         {accessibilityChoices.map(([id, label, description]) => (
           <Field key={id} label={label} description={description}>
             <Switch
-              checked={preferences?.accessibility[id] ?? false}
+              checked={
+                pending?.id === id
+                  ? pending.on
+                  : (preferences?.accessibility[id] ?? false)
+              }
               disabled={!preferences || pending !== undefined}
               onChange={(event) => void change(id, event.target.checked)}
             />

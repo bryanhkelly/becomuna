@@ -1231,7 +1231,7 @@
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Channel choices, and the signed-in person's own display, regional and accessibility preferences (migration 0145-account-self-service, identity module). Delivery is WS-07 and favorites remain deferred.",
+      "limitations": "Channel choices, and the signed-in person's own display, regional and accessibility preferences (migration 0146-account-self-service, identity module). Delivery is WS-07 and favorites remain deferred.",
       "evidence": {
         "contains": "WS01-05 account status and channel choice keep secrets out of the contract"
       },

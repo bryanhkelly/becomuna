@@ -76,7 +76,7 @@ export function InviteePicker({
         description={
           kind === 'appointment'
             ? 'Search by name. Invitees see the organizer and themselves, not each other.'
-            : 'Search people in this operation by name. Invitees see the event on My Calendar once it is published, and are told about changes.'
+            : 'Search people in this operation by name. Invitees see the event on their calendar once it is published, and are told about changes.'
         }
       >
         <Combobox

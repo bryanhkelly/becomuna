@@ -2,19 +2,10 @@ import { SessionConversation } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
-  Field,
-  Input,
-  PageFrame,
-  PageHeader,
-  Select,
-  Textarea,
-  Notice,
-  Panel,
-  ClassroomConnectionStatus,
-  Inline,
+  ClassroomConnectPage as ClassroomConnectView,
   type ClassroomConnectionState,
 } from '@becomuna/brentwood';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { requestId, unwrap } from '../lib/api.js';
 import { useSession } from '../lib/session.js';
@@ -40,41 +31,42 @@ type PairingAttempt = {
   clientId: string;
 };
 
-function LearnerActivity({
-  activity,
-  participantId,
-  enabled,
-  onAccepted,
-}: {
-  activity: ClassroomState['activities'][number];
-  participantId: string;
-  enabled: boolean;
-  onAccepted: () => void;
-}) {
-  const { client, headers } = useScopedSdk();
-  const answerId = useId();
-  const [answer, setAnswer] = useState('');
-  const [attempt, setAttempt] = useState<{
-    responseId: string;
-    submissionId: string;
-    answer: string;
-  }>();
-  const [accepted, setAccepted] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
+type ActivityResponse = {
+  answer: string;
+  attempt?: { responseId: string; submissionId: string; answer: string };
+  accepted?: boolean;
+  pending?: boolean;
+  error?: string;
+};
 
-  async function submit() {
-    if (!enabled || pending || accepted || activity.responseId) return;
-    const text = answer.trim();
+/** Each released activity's private response: one retry identity per answer. */
+function useActivityResponses(onAccepted: () => void) {
+  const { client, headers } = useScopedSdk();
+  const [responses, setResponses] = useState<Record<string, ActivityResponse>>(
+    {},
+  );
+  const update = (id: string, next: Partial<ActivityResponse>) =>
+    setResponses((current) => ({
+      ...current,
+      [id]: { answer: '', ...current[id], ...next },
+    }));
+
+  async function submit(
+    activity: ClassroomState['activities'][number],
+    participantId: string,
+    enabled: boolean,
+  ) {
+    const current = responses[activity.id] ?? { answer: '' };
+    if (!enabled || current.pending || current.accepted || activity.responseId)
+      return;
+    const text = current.answer.trim();
     if (!text) return;
-    const next = attempt ?? {
+    const next = current.attempt ?? {
       responseId: requestId(),
       submissionId: requestId(),
       answer: text,
     };
-    setAttempt(next);
-    setPending(true);
-    setError('');
+    update(activity.id, { attempt: next, pending: true, error: '' });
     try {
       unwrap(
         await client.POST('/api/v1/activity-releases/{releaseId}/responses', {
@@ -89,81 +81,18 @@ function LearnerActivity({
           },
         }),
       );
-      setAccepted(true);
+      update(activity.id, { accepted: true, pending: false });
       onAccepted();
     } catch {
-      setError('Response not confirmed. Retry the same response while open.');
+      update(activity.id, {
+        pending: false,
+        error: 'Response not confirmed. Retry the same response while open.',
+      });
       onAccepted();
-    } finally {
-      setPending(false);
     }
   }
 
-  return (
-    <Panel title={activity.title}>
-      <p>{activity.body}</p>
-      {activity.responseId || accepted ? (
-        <Notice tone="success">Response recorded.</Notice>
-      ) : activity.closedAt ? (
-        <>
-          <Notice tone="info">This activity has closed.</Notice>
-          {activity.pollResults.length > 0 && activity.options.length > 0 ? (
-            <ClassroomPollResults results={activity.pollResults} />
-          ) : null}
-        </>
-      ) : (
-        <form
-          className="form-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-        >
-          <Field label="Your response" required>
-            {activity.options.length > 0 ? (
-              <Select
-                id={answerId}
-                value={answer}
-                required
-                disabled={Boolean(attempt) || !enabled || pending}
-                onChange={(event) => setAnswer(event.target.value)}
-              >
-                <option value="">Choose one response</option>
-                {activity.options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <Textarea
-                id={answerId}
-                required
-                maxLength={4000}
-                value={answer}
-                readOnly={Boolean(attempt) || !enabled || pending}
-                onChange={(event) => setAnswer(event.target.value)}
-              />
-            )}
-          </Field>
-          <div>
-            <Button
-              type="submit"
-              loading={pending}
-              disabled={!enabled || pending || !answer.trim()}
-            >
-              {attempt ? 'Retry response' : 'Submit response'}
-            </Button>
-          </div>
-        </form>
-      )}
-      {error && !activity.responseId && (
-        <Notice tone="danger" announcement="assertive">
-          {error}
-        </Notice>
-      )}
-    </Panel>
-  );
+  return { responses, update, submit };
 }
 
 export function ClassroomConnectPage() {
@@ -172,7 +101,6 @@ export function ClassroomConnectPage() {
 }
 
 function ClassroomConnect() {
-  const fieldId = useId();
   const { client, headers } = useScopedSdk();
   const location = useLocation();
   const navigate = useNavigate();
@@ -437,194 +365,144 @@ function ClassroomConnect() {
     }
   }
 
+  const activityResponses = useActivityResponses(
+    () => void classroom.refetch(),
+  );
+  const participantId = state?.participantId;
+
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Learner workspace"
-        title="Classroom Connect"
-        subtitle="Join a facilitator-led classroom and participate on your own device."
-        actions={
-          <Button asChild variant="secondary">
-            <Link to="/learning">My Learning</Link>
-          </Button>
-        }
-      />
-      <ClassroomConnectionStatus
-        state={connectionState}
-        onRecheck={() => void classroom.refetch()}
-        disabled={pending}
-      />
-      {connected ? (
-        <Inline gap="compact">
-          <Button
-            type="button"
-            variant="secondary"
-            loading={pending}
-            disabled={pending}
-            onClick={() => void disconnect()}
-          >
-            Leave classroom
-          </Button>
-        </Inline>
-      ) : ended ? null : (
-        <Panel title="Join a classroom">
-          <form
-            className="form-stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void connect();
-            }}
-          >
-            <Field
-              label={
-                runId
-                  ? 'Pairing code or join link'
-                  : 'Classroom join link or code'
-              }
-            >
-              <Input
-                id={fieldId + '-code'}
-                value={code}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={pending}
-                onChange={(event) => setCode(event.target.value)}
+    <ClassroomConnectView
+      frameId="main-content"
+      title="Join a facilitator-led classroom and participate on your own device."
+      actions={
+        <Button asChild variant="secondary">
+          <Link to="/learning">My Learning</Link>
+        </Button>
+      }
+      connection={{
+        code,
+        onCodeChange: setCode,
+        connection: connectionState,
+        command: pending
+          ? { kind: 'pending' }
+          : error
+            ? { kind: 'failed', detail: error }
+            : notice
+              ? { kind: 'accepted', detail: notice }
+              : { kind: 'idle' },
+        onPair: () => void connect(),
+        onLeave: () => void disconnect(),
+        onRecheck: () => void classroom.refetch(),
+        canPair: !ended,
+        canLeave: connected,
+        disabled: pending,
+        ready: ready && !pending,
+        codeLabel: runId
+          ? 'Pairing code or join link'
+          : 'Classroom join link or code',
+        ...(code.trim() && !parsed
+          ? {
+              codeHint:
+                'Open the classroom link before entering a short pairing code, or paste a complete join link from this Becomuna website.',
+            }
+          : {}),
+        pairLabel: 'Join classroom',
+        leaveLabel: 'Leave classroom',
+        device: {
+          mode,
+          onModeChange: setMode,
+          locations: sites ?? [],
+          location: selectedSite?.id ?? '',
+          onLocationChange: (id) => {
+            setSite(id);
+            setCategory('');
+          },
+          categories: selectedSite?.allowedCategories ?? [],
+          category: selectedCategory ?? '',
+          onCategoryChange: setCategory,
+          ...(device ? { registeredDevice: device.label } : {}),
+          personalUnavailable: Boolean(state && !sites?.length),
+        },
+      }}
+      {...(connected &&
+      contactConfirmed &&
+      state?.playback &&
+      classroomMediaInFocus(
+        state.playback,
+        state.activities.find((activity) => !activity.closedAt),
+      )
+        ? {
+            playback: (
+              <ClassroomVideo
+                key={state.playback.assetId}
+                runId={state.runId}
+                playback={state.playback}
               />
-            </Field>
-            {code.trim() && !parsed && (
-              <Notice tone="attention">
-                Open the classroom link before entering a short pairing code, or
-                paste a complete join link from this Becomuna website.
-              </Notice>
-            )}
-            <Field label="Device type">
-              <Select
-                id={fieldId + '-mode'}
-                value={mode}
-                disabled={pending}
-                onChange={(event) =>
-                  setMode(
-                    event.target.value === 'registered'
-                      ? 'registered'
-                      : 'personal',
-                  )
-                }
-              >
-                <option value="personal">My own device</option>
-                <option value="registered">Site-registered device</option>
-              </Select>
-            </Field>
-            {mode === 'personal' ? (
-              <>
-                <Field label="Learning location">
-                  <Select
-                    id={fieldId + '-site'}
-                    value={selectedSite?.id ?? ''}
-                    disabled={pending}
-                    onChange={(event) => {
-                      setSite(event.target.value);
-                      setCategory('');
-                    }}
-                  >
-                    <option value="">Choose a location</option>
-                    {sites?.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Personal device">
-                  <Select
-                    id={fieldId + '-category'}
-                    value={selectedCategory ?? ''}
-                    disabled={pending || !selectedSite}
-                    onChange={(event) => setCategory(event.target.value)}
-                  >
-                    <option value="">Choose a device</option>
-                    {selectedSite?.allowedCategories.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                {state && !sites?.length && (
-                  <Notice tone="attention">
-                    Personal devices are not authorized by the current room
-                    policy. Ask your facilitator for a registered device.
-                  </Notice>
-                )}
-              </>
-            ) : device ? (
-              <Notice tone="info">
-                This is the site-registered device {device.label}.
-              </Notice>
-            ) : (
-              <Notice tone="attention">
-                This browser is not registered as a classroom device. A site
-                device manager registers it in Site settings.
-              </Notice>
-            )}
-            <div>
-              <Button
-                type="submit"
-                loading={pending}
-                disabled={!ready || pending}
-              >
-                Join classroom
-              </Button>
-            </div>
-          </form>
-        </Panel>
-      )}
-      {notice && <Notice tone="success">{notice}</Notice>}
-      {error && (
-        <Notice tone="danger" announcement="assertive">
-          {error}
-        </Notice>
-      )}
-      {connected &&
-        contactConfirmed &&
-        state?.playback &&
-        classroomMediaInFocus(
-          state.playback,
-          state.activities.find((activity) => !activity.closedAt),
-        ) && (
-          <ClassroomVideo
-            key={state.playback.assetId}
-            runId={state.runId}
-            playback={state.playback}
-          />
-        )}
-      {state?.participantId && (
-        <div className="page-stack">
-          {state.activities.map((activity) => (
-            <LearnerActivity
-              key={activity.id}
-              activity={activity}
-              participantId={state.participantId!}
-              enabled={
+            ),
+          }
+        : {})}
+      activities={
+        state && participantId
+          ? state.activities.map((activity) => {
+              const response = activityResponses.responses[activity.id] ?? {
+                answer: '',
+              };
+              const enabled =
                 connected &&
                 contactConfirmed &&
                 !activity.closedAt &&
-                !classroom.error
-              }
-              onAccepted={() => void classroom.refetch()}
-            />
-          ))}
-        </div>
-      )}
-      {state?.participantId && (connected || state.state === 'ended') ? (
-        <SessionConversation
-          runId={state.runId}
-          live={connected && contactConfirmed}
-        />
-      ) : null}
-      <Notice tone="info">
-        Device pairing is not attendance or enrollment. Activity receipts and
-        connection status refresh from the server while this page is open.
-      </Notice>
-    </PageFrame>
+                !classroom.error;
+              return {
+                id: activity.id,
+                title: activity.title,
+                body: activity.body,
+                state:
+                  activity.responseId || response.accepted
+                    ? ('recorded' as const)
+                    : activity.closedAt
+                      ? ('closed' as const)
+                      : ('open' as const),
+                ...(activity.options.length
+                  ? { options: activity.options }
+                  : {}),
+                value: response.answer,
+                onChange: (answer: string) =>
+                  activityResponses.update(activity.id, { answer }),
+                onSubmit: () =>
+                  void activityResponses.submit(
+                    activity,
+                    participantId,
+                    enabled,
+                  ),
+                enabled,
+                pending: Boolean(response.pending),
+                retry: Boolean(response.attempt),
+                ...(response.error && !activity.responseId
+                  ? { error: response.error }
+                  : {}),
+                ...(activity.closedAt &&
+                activity.pollResults.length > 0 &&
+                activity.options.length > 0
+                  ? {
+                      results: (
+                        <ClassroomPollResults results={activity.pollResults} />
+                      ),
+                    }
+                  : {}),
+              };
+            })
+          : []
+      }
+      {...(state && participantId && (connected || state.state === 'ended')
+        ? {
+            conversation: (
+              <SessionConversation
+                runId={state.runId}
+                live={connected && contactConfirmed}
+              />
+            ),
+          }
+        : {})}
+    />
   );
 }

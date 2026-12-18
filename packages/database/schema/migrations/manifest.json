@@ -1440,14 +1440,24 @@
       "skippedMessage": "skipped 0144-site-signup; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0145-account-self-service",
-      "sql": "0145-account-self-service.sql",
-      "modelSha256": "76deed2d4e29f592cbc59d351c386ef90a69df9b43ab9140235b2eecdeee6140",
-      "schemaSha256": "567d98581fc75a3dbe08d85c8c3671a458e28584ecc70bedd7efd921055fca82",
-      "artifact": "../forward/0145-account-self-service.sql",
+      "version": "0145-retire-calendar-activity-identifiers",
+      "sql": "0145-retire-calendar-activity-identifiers.sql",
+      "modelSha256": "75c29fc822c138c25faa1cf738edd5673992e72f10b5e65e953070a21fe14dc5",
+      "schemaSha256": "c5e32f166b143eb085ef431e8591e9b1edd24f64a9b6a625f020d8ce22543ade",
+      "artifact": "../forward/0145-retire-calendar-activity-identifiers.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0145-account-self-service and recorded its artifact checksum",
-      "skippedMessage": "skipped 0145-account-self-service; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0145-retire-calendar-activity-identifiers and recorded its artifact checksum",
+      "skippedMessage": "skipped 0145-retire-calendar-activity-identifiers; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0146-account-self-service",
+      "sql": "0146-account-self-service.sql",
+      "modelSha256": "41f8a88900561b38bc06db92c031d2e98572bfe074fea4fb7f9d6593f0c14519",
+      "schemaSha256": "567d98581fc75a3dbe08d85c8c3671a458e28584ecc70bedd7efd921055fca82",
+      "artifact": "../forward/0146-account-self-service.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0146-account-self-service and recorded its artifact checksum",
+      "skippedMessage": "skipped 0146-account-self-service; recorded checksum matches the forward artifact"
     }
   ]
 }
