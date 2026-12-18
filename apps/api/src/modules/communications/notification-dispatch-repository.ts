@@ -1,28 +1,52 @@
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import { optionalWorkerRow, workerRecorded } from '../../foundation/errors.js';
 import type { CampaignReceiptRepository } from './dispatch-receipts.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
 
-/** Sender and web origin for notification email; both come from deployment. */
+/**
+ * Sender and web origin for notification email; both come from deployment.
+ * `transactionalSender` sends security, emergency and transactional email
+ * from its own address (a separate sending subdomain), so optional email
+ * cannot harm their reputation; it falls back to `sender`. With
+ * `unsubscribeOrigin`, the public API origin, optional email carries a
+ * one-click List-Unsubscribe header.
+ */
 export interface NotificationEmailSettings {
   sender: string;
   origin: string;
+  transactionalSender?: string;
+  unsubscribeOrigin?: string;
 }
 
-const senderPattern =
-  /^(?:[^<>@\r\n]{1,100} <[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63}>|[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63})$/;
+/** Message classes that are always emailed and cannot be unsubscribed. */
+const mandatoryClasses = new Set(['security', 'emergency', 'transactional']);
 
-function httpsOrigin(
-  value: string | undefined,
-  label: string,
+/**
+ * RFC 8058 one-click unsubscribe headers. The URL is the public API route;
+ * mail providers POST to it, and the token is its only authority.
+ */
+export function oneClickUnsubscribeHeaders(
+  apiOrigin: string,
+  path: string,
+  token: string,
+): Record<string, string> {
+  return {
+    'List-Unsubscribe': `<${apiOrigin}${path}/${encodeURIComponent(token)}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+}
+
+/** The https public API origin for one-click links; undefined when unset. */
+export function apiOriginSetting(
+  environment: NodeJS.ProcessEnv,
 ): string | undefined {
-  const origin = value?.trim();
+  const origin = environment['BECOMUNA_API_ORIGIN']?.trim();
   if (!origin) return undefined;
   let url: URL;
   try {
     url = new URL(origin);
   } catch {
-    throw new Error(`${label} configuration is invalid`);
+    throw new Error('API origin configuration is invalid');
   }
   if (
     url.protocol !== 'https:' ||
@@ -30,10 +54,26 @@ function httpsOrigin(
     url.username ||
     url.password
   ) {
-    throw new Error(`${label} configuration is invalid`);
+    throw new Error('API origin configuration is invalid');
   }
   return url.origin;
 }
+
+async function notificationUnsubscribeToken(
+  sql: Sql,
+  aggregateType: 'notification_delivery' | 'notification_digest',
+  aggregateId: string,
+  attemptId: string,
+): Promise<string | undefined> {
+  const result = await sql.query<{ token: string | null }>(
+    'SELECT becomuna_auth.notification_unsubscribe_token($1,$2,$3) AS token',
+    [aggregateType, aggregateId, attemptId],
+  );
+  return result.rows[0]?.token ?? undefined;
+}
+
+const senderPattern =
+  /^(?:[^<>@\r\n]{1,100} <[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63}>|[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,63})$/;
 
 /**
  * The https web origin used for links in email, with no path or credentials,
@@ -42,17 +82,23 @@ function httpsOrigin(
 export function webOriginSetting(
   environment: NodeJS.ProcessEnv,
 ): string | undefined {
-  return httpsOrigin(environment['BECOMUNA_WEB_ORIGIN'], 'Web origin');
-}
-
-/**
- * The public https origin of this API, for one-click unsubscribe links in
- * campaign email. Optional: without it campaign email links the web page.
- */
-export function apiOriginSetting(
-  environment: NodeJS.ProcessEnv,
-): string | undefined {
-  return httpsOrigin(environment['BECOMUNA_API_ORIGIN'], 'API origin');
+  const origin = environment['BECOMUNA_WEB_ORIGIN']?.trim();
+  if (!origin) return undefined;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    throw new Error('Web origin configuration is invalid');
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.origin !== origin.replace(/\/$/, '') ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error('Web origin configuration is invalid');
+  }
+  return url.origin;
 }
 
 /**
@@ -64,12 +110,26 @@ export function notificationEmailSettings(
 ): NotificationEmailSettings | undefined {
   const sender = environment['COMMUNICATIONS_NOTIFICATION_SENDER']?.trim();
   const origin = environment['BECOMUNA_WEB_ORIGIN']?.trim();
+  const transactionalSender =
+    environment['COMMUNICATIONS_TRANSACTIONAL_SENDER']?.trim() || undefined;
   if (!sender && !origin) return undefined;
-  if (!sender || !origin || !senderPattern.test(sender)) {
+  if (
+    !sender ||
+    !origin ||
+    !senderPattern.test(sender) ||
+    (transactionalSender !== undefined &&
+      !senderPattern.test(transactionalSender))
+  ) {
     throw new Error('Notification email configuration is invalid');
   }
   try {
-    return { sender, origin: webOriginSetting(environment) ?? '' };
+    const unsubscribeOrigin = apiOriginSetting(environment);
+    return {
+      sender,
+      origin: webOriginSetting(environment) ?? '',
+      ...(transactionalSender ? { transactionalSender } : {}),
+      ...(unsubscribeOrigin ? { unsubscribeOrigin } : {}),
+    };
   } catch {
     throw new Error('Notification email configuration is invalid');
   }
@@ -93,14 +153,175 @@ export function notificationEmailText(
     `Sign in to Becomuna to see the details: ${origin}/notifications`,
     '',
     preference
-      ? `You receive this email because ${preference} email is on in your notification preferences. Change it at ${notificationPreferencesUrl(origin)}`
-      : `You receive this email because it is about your account, a transaction or an official record. It cannot be turned off. Your notification preferences: ${notificationPreferencesUrl(origin)}`,
+      ? `You receive this email because ${preference} email is on in your notification preferences. Change it at ${origin}/me/settings/notifications`
+      : `You receive this email because it is about your account, a transaction or an official record. It cannot be turned off. Your notification preferences: ${origin}/me/settings/notifications`,
   ].join('\n');
 }
 
-/** Where a person turns notification email on or off. */
-export function notificationPreferencesUrl(origin: string): string {
-  return `${origin}/me/settings/notifications`;
+/**
+ * A summary of activity notifications: the stored titles and fixed links,
+ * nothing from the payloads. `remaining` counts titles left out of the list.
+ */
+export function notificationDigestText(
+  cadence: 'daily' | 'weekly',
+  titles: readonly string[],
+  remaining: number,
+  origin: string,
+): string {
+  return [
+    `Your ${cadence} Becomuna summary`,
+    '',
+    ...titles.map((title) => `- ${title}`),
+    ...(remaining > 0 ? [`- and ${remaining} more`] : []),
+    '',
+    `Sign in to Becomuna to see the details: ${origin}/notifications`,
+    '',
+    `You receive this summary because you chose a ${cadence} summary of update email in your notification preferences. Change it at ${origin}/me/settings/notifications`,
+  ].join('\n');
+}
+
+export function notificationDigestSubject(
+  cadence: 'daily' | 'weekly',
+  count: number,
+): string {
+  return `Your ${cadence} summary: ${count} ${count === 1 ? 'update' : 'updates'}`;
+}
+
+/**
+ * Assembles the summaries whose scheduled time has passed. Runs before the
+ * digest dispatch pass so a summary is sent in the pass that assembles it.
+ */
+export function assembleNotificationDigests(database: Database, limit: number) {
+  return database.run({ readOnly: false }, async (sql) => {
+    const result = await sql.query<{ assembled: number }>(
+      'SELECT becomuna_auth.assemble_notification_digests($1) AS assembled',
+      [limit],
+    );
+    return result.rows[0]?.assembled ?? 0;
+  });
+}
+
+/**
+ * Summary email through the same lease, attempt, outcome and receipt contract
+ * as single notification email, on the same worker connection.
+ */
+export function createNotificationDigestRepository(
+  database: Database,
+  settings: NotificationEmailSettings,
+): CampaignDispatchRepository & CampaignReceiptRepository {
+  return {
+    claimNext(claimId, provider) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{
+          digest_id: string;
+          claim_id: string;
+          expires_at: Date;
+        }>('SELECT * FROM becomuna_auth.claim_notification_digest($1,$2)', [
+          claimId,
+          provider,
+        ]);
+        const row = optionalWorkerRow(result.rows);
+        return row
+          ? {
+              deliveryId: row.digest_id,
+              claimId: row.claim_id,
+              expiresAt: row.expires_at,
+            }
+          : undefined;
+      });
+    },
+    beginAttempt(claim, provider) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{
+          attempt_id: string;
+          provider: string;
+          destination: string;
+          cadence: 'daily' | 'weekly';
+          titles: string[];
+          remaining: number;
+          idempotency_key: string;
+        }>('SELECT * FROM becomuna_auth.begin_notification_digest($1,$2,$3)', [
+          claim.deliveryId,
+          claim.claimId,
+          provider,
+        ]);
+        const row = optionalWorkerRow(result.rows);
+        const token =
+          row && settings.unsubscribeOrigin
+            ? await notificationUnsubscribeToken(
+                sql,
+                'notification_digest',
+                claim.deliveryId,
+                row.attempt_id,
+              )
+            : undefined;
+        return row
+          ? {
+              attemptId: row.attempt_id,
+              provider: row.provider,
+              message: {
+                from: settings.sender,
+                ...(token && settings.unsubscribeOrigin
+                  ? {
+                      headers: oneClickUnsubscribeHeaders(
+                        settings.unsubscribeOrigin,
+                        '/api/v1/public/notification-unsubscribes',
+                        token,
+                      ),
+                    }
+                  : {}),
+                to: row.destination,
+                subject: notificationDigestSubject(
+                  row.cadence,
+                  row.titles.length + row.remaining,
+                ),
+                text: notificationDigestText(
+                  row.cadence,
+                  row.titles,
+                  row.remaining,
+                  settings.origin,
+                ),
+                deliveryId: claim.deliveryId,
+                idempotencyKey: row.idempotency_key,
+              },
+            }
+          : undefined;
+      });
+    },
+    recordOutcome(claim, attemptId, outcome) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{ recorded: boolean }>(
+          'SELECT becomuna_auth.record_notification_digest_outcome($1,$2,$3,$4,$5,$6,$7) AS recorded',
+          [
+            claim.deliveryId,
+            claim.claimId,
+            attemptId,
+            outcome.provider,
+            outcome.state,
+            outcome.state === 'accepted' ? outcome.reference : null,
+            outcome.state === 'rejected' && outcome.retryable,
+          ],
+        );
+        return workerRecorded(result.rows[0]?.recorded);
+      });
+    },
+    recordReceipt(event) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{ recorded: boolean }>(
+          'SELECT becomuna_auth.record_notification_digest_receipt($1,$2,$3,$4,$5,$6) AS recorded',
+          [
+            event.deliveryId,
+            event.provider,
+            event.eventId,
+            event.reference,
+            event.occurredAt,
+            event.state,
+          ],
+        );
+        return workerRecorded(result.rows[0]?.recorded);
+      });
+    },
+  };
 }
 
 /** A dedicated worker connection, never an ordinary application principal. */
@@ -144,12 +365,33 @@ export function createNotificationDispatchRepository(
           [claim.deliveryId, claim.claimId, provider],
         );
         const row = optionalWorkerRow(result.rows);
+        const mandatory = row ? mandatoryClasses.has(row.message_class) : true;
+        const token =
+          row && !mandatory && settings.unsubscribeOrigin
+            ? await notificationUnsubscribeToken(
+                sql,
+                'notification_delivery',
+                claim.deliveryId,
+                row.attempt_id,
+              )
+            : undefined;
         return row
           ? {
               attemptId: row.attempt_id,
               provider: row.provider,
               message: {
-                from: settings.sender,
+                from: mandatory
+                  ? (settings.transactionalSender ?? settings.sender)
+                  : settings.sender,
+                ...(token && settings.unsubscribeOrigin
+                  ? {
+                      headers: oneClickUnsubscribeHeaders(
+                        settings.unsubscribeOrigin,
+                        '/api/v1/public/notification-unsubscribes',
+                        token,
+                      ),
+                    }
+                  : {}),
                 to: row.destination,
                 subject: row.subject,
                 text: notificationEmailText(
@@ -157,15 +399,6 @@ export function createNotificationDispatchRepository(
                   row.category,
                   settings.origin,
                 ),
-                // Optional email names the preferences page. Email that
-                // cannot be turned off carries no unsubscribe header.
-                ...(row.category
-                  ? {
-                      headers: {
-                        'List-Unsubscribe': `<${notificationPreferencesUrl(settings.origin)}>`,
-                      },
-                    }
-                  : {}),
                 deliveryId: claim.deliveryId,
                 idempotencyKey: row.idempotency_key,
               },
@@ -210,8 +443,9 @@ export function createNotificationDispatchRepository(
 }
 
 /**
- * Receipts carry only the delivery id. Campaign and notification deliveries
- * are separate tables with random ids, so each receipt matches at most one.
+ * Receipts carry only the delivery id. Campaign deliveries, notification
+ * deliveries and notification digests are separate tables with random ids,
+ * so each receipt matches at most one.
  */
 export function combinedReceiptRepository(
   ...repositories: CampaignReceiptRepository[]

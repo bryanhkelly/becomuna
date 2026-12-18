@@ -24,6 +24,7 @@ const ISSUER = 'https://identity.test.becomuna.local';
 const AUDIENCE = 'becomuna-api';
 const PASSWORD = 'foundation-test';
 const LIVEKIT_SECRET = 'synthetic-livekit-secret-0123456789abcdef';
+const WEB_PUSH_PUBLIC_KEY = 'B' + 'Q'.repeat(86);
 const LIVEKIT_CONNECTION = 'f3200000-0000-4000-8000-000000000299';
 const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
 const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
@@ -276,6 +277,7 @@ void test(
       {
         database,
         resourceAccessKeys,
+        webPushPublicKey: WEB_PUSH_PUBLIC_KEY,
         nativeLiveKitBinding: {
           ownerOrganizationId: IDS.fields,
           providerConnectionId: LIVEKIT_CONNECTION,
@@ -1770,6 +1772,373 @@ void test(
         assert.equal(evaluationId.length > 0, true);
       });
 
+      await test('REF-04b missing work for past-due assignment work', async () => {
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        // A published assignment already past due, with nothing submitted.
+        const missingIds = {
+          assignment: 'f1350000-0000-4000-8000-000000000001',
+          revision: 'f1350000-0000-4000-8000-000000000002',
+          recipient: 'f1350000-0000-4000-8000-000000000003',
+          item: 'f1350000-0000-4000-8000-000000000004',
+          evaluation: 'f1350000-0000-4000-8000-000000000005',
+        };
+        psql(
+          DATABASE,
+          `WITH ce AS (
+             SELECT id FROM class_enrollments
+             WHERE class_id='${IDS.writing}' AND person_id='${IDS.ada}' AND state='active'
+             LIMIT 1),
+           a AS (INSERT INTO assignments(id,class_id,title,state)
+             VALUES ('${missingIds.assignment}','${IDS.writing}','Reading log','published')),
+           r AS (INSERT INTO assignment_revisions(id,assignment_id,revision,instructions,due_at,published_at)
+             VALUES ('${missingIds.revision}','${missingIds.assignment}',1,'Log your reading.',
+               now()-interval '1 day',now()-interval '3 days')),
+           g AS (INSERT INTO gradebook_items(id,class_id,assignment_id,administration_key,title,category,max_points)
+             VALUES ('${missingIds.item}','${IDS.writing}','${missingIds.assignment}','none','Reading log','assignment',10)),
+           rc AS (INSERT INTO assignment_recipients(id,assignment_revision_id,class_enrollment_id)
+             SELECT '${missingIds.recipient}','${missingIds.revision}',ce.id FROM ce)
+           INSERT INTO evaluations(id,item_id,administration_key,class_enrollment_id,class_id)
+           SELECT '${missingIds.evaluation}','${missingIds.item}','none',ce.id,'${IDS.writing}' FROM ce`,
+        );
+        const outstanding = await client.GET(
+          '/api/v1/classes/{classId}/outstanding-work',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(outstanding.response.status, 200);
+        const due = outstanding.data?.items.find(
+          (item) => item.evaluationId === missingIds.evaluation,
+        );
+        assert.ok(due);
+        assert.equal(due.learnerPersonId, IDS.ada);
+        assert.equal(due.recordedMissing, false);
+        assert.equal(due.expectedHead, 0);
+        assert.ok(
+          !outstanding.data?.items.some(
+            (item) => item.evaluationId === evaluationId,
+          ),
+          'submitted work is not outstanding',
+        );
+        const foreign = await client.GET(
+          '/api/v1/classes/{classId}/outstanding-work',
+          { params: { path: { classId: IDS.composition } } },
+        );
+        assert.equal(foreign.response.status, 404);
+        const submitted = await client.POST(
+          '/api/v1/classes/{classId}/evaluations/{evaluationId}/missing-work',
+          {
+            params: { path: { classId: IDS.writing, evaluationId } },
+            body: { expectedHead: 1, idempotencyKey: 'missing-submitted' },
+          },
+        );
+        assert.equal(submitted.response.status, 422);
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const recorded = await client.POST(
+            '/api/v1/classes/{classId}/evaluations/{evaluationId}/missing-work',
+            {
+              params: {
+                path: {
+                  classId: IDS.writing,
+                  evaluationId: missingIds.evaluation,
+                },
+              },
+              body: { expectedHead: 0, idempotencyKey: 'missing-key-01' },
+            },
+          );
+          assert.equal(recorded.response.status, 200);
+          assert.equal(recorded.data?.disposition, 'missing');
+        }
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) || '|' || bool_and(released_at IS NOT NULL)
+               FROM evaluation_revisions
+              WHERE evaluation_id='${missingIds.evaluation}' AND disposition='missing'`,
+          ).trim(),
+          '1|true',
+        );
+        // The grade producer notified Ada that work is missing.
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notifications
+              WHERE person_id='${IDS.ada}' AND kind='academic'
+                AND payload->>'event'='missing'
+                AND payload->>'evaluationId'='${missingIds.evaluation}'`,
+          ).trim(),
+          '1',
+        );
+        const readback = await client.GET(
+          '/api/v1/classes/{classId}/outstanding-work',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(
+          readback.data?.items.find(
+            (item) => item.evaluationId === missingIds.evaluation,
+          )?.recordedMissing,
+          true,
+        );
+        const stale = await client.POST(
+          '/api/v1/classes/{classId}/evaluations/{evaluationId}/missing-work',
+          {
+            params: {
+              path: {
+                classId: IDS.writing,
+                evaluationId: missingIds.evaluation,
+              },
+            },
+            body: { expectedHead: 0, idempotencyKey: 'missing-key-02' },
+          },
+        );
+        assert.equal(stale.response.status, 409);
+      });
+
+      await test('REF-04c class announcements and organization alerts', async () => {
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const announcementBody = {
+          title: 'Field trip on Friday',
+          body: 'Bring a packed lunch.',
+          idempotencyKey: 'announce-key-01',
+        };
+        let announcementId: string | undefined;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const posted = await client.POST(
+            '/api/v1/classes/{classId}/announcements',
+            {
+              params: { path: { classId: IDS.writing } },
+              body: announcementBody,
+            },
+          );
+          assert.equal(
+            posted.response.status,
+            200,
+            JSON.stringify(posted.error),
+          );
+          announcementId ??= posted.data?.announcementId;
+          assert.equal(posted.data?.announcementId, announcementId);
+        }
+        const conflicting = await client.POST(
+          '/api/v1/classes/{classId}/announcements',
+          {
+            params: { path: { classId: IDS.writing } },
+            body: { ...announcementBody, body: 'Changed.' },
+          },
+        );
+        assert.equal(conflicting.response.status, 409);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notifications
+              WHERE person_id='${IDS.ada}' AND kind='announcement'
+                AND payload->>'announcementId'='${announcementId}'`,
+          ).trim(),
+          '1',
+        );
+        await signIn('learner-a');
+        const visible = await client.GET(
+          '/api/v1/classes/{classId}/announcements',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(visible.response.status, 200);
+        assert.equal(visible.data?.canPost, false);
+        assert.ok(
+          visible.data?.items.some(
+            (item) => item.announcementId === announcementId,
+          ),
+        );
+        const learnerPost = await client.POST(
+          '/api/v1/classes/{classId}/announcements',
+          {
+            params: { path: { classId: IDS.writing } },
+            body: { ...announcementBody, idempotencyKey: 'announce-key-02' },
+          },
+        );
+        assert.equal(learnerPost.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM class_announcements
+              WHERE class_id='${IDS.writing}'`,
+          ).trim(),
+          '1',
+        );
+        await signIn('outsider');
+        const hidden = await client.GET(
+          '/api/v1/classes/{classId}/announcements',
+          { params: { path: { classId: IDS.writing } } },
+        );
+        assert.equal(hidden.response.status, 404);
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const withdrawn = await client.POST(
+          '/api/v1/class-announcements/{announcementId}/withdraw',
+          { params: { path: { announcementId: announcementId ?? '' } } },
+        );
+        assert.equal(withdrawn.response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notifications
+              WHERE payload->>'announcementId'='${announcementId}'
+                AND state <> 'archived'`,
+          ).trim(),
+          '0',
+        );
+
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const teacherAlert = await client.POST(
+          '/api/v1/organizations/{organizationId}/alerts',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            body: {
+              title: 'Not allowed',
+              body: 'Teachers do not send alerts.',
+              idempotencyKey: 'alert-key-00',
+            },
+          },
+        );
+        assert.equal(teacherAlert.response.status, 404);
+        assert.equal(
+          psql(DATABASE, 'SELECT count(*) FROM organization_alerts').trim(),
+          '0',
+        );
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const sent = await client.POST(
+          '/api/v1/organizations/{organizationId}/alerts',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            body: {
+              title: 'Early dismissal',
+              body: 'School closes at noon because of snow.',
+              idempotencyKey: 'alert-key-01',
+            },
+          },
+        );
+        assert.equal(sent.response.status, 200, JSON.stringify(sent.error));
+        const alertId = sent.data?.alertId ?? '';
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT a.recipient_count = count(n.id) AND count(n.id) > 0
+               FROM organization_alerts a
+               JOIN notifications n
+                 ON n.kind='safety' AND n.payload->>'alertId'=a.id::text
+              WHERE a.id='${alertId}'
+              GROUP BY a.recipient_count`,
+          ).trim(),
+          't',
+        );
+        const listed = await client.GET(
+          '/api/v1/organizations/{organizationId}/alerts',
+          { params: { path: { organizationId: IDS.harbor } } },
+        );
+        assert.equal(listed.response.status, 200);
+        assert.ok(listed.data?.items.some((item) => item.alertId === alertId));
+        const read = await client.GET('/api/v1/alerts/{alertId}', {
+          params: { path: { alertId } },
+        });
+        assert.equal(read.response.status, 200);
+        await signIn('outsider');
+        const denied = await client.GET('/api/v1/alerts/{alertId}', {
+          params: { path: { alertId } },
+        });
+        assert.equal(denied.response.status, 404);
+      });
+
+      await test('REF-04d web push subscriptions', async () => {
+        const endpoint = 'https://push.example.test/send/ref-04d';
+        const keys = { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) };
+        await signIn('learner-a');
+        const listed = await client.GET('/api/v1/me/push-subscriptions');
+        assert.equal(listed.response.status, 200);
+        assert.equal(listed.data?.publicKey, WEB_PUSH_PUBLIC_KEY);
+        assert.deepEqual(listed.data?.items, []);
+        let subscriptionId: string | undefined;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const saved = await client.PUT('/api/v1/me/push-subscriptions', {
+            body: {
+              endpoint,
+              keys,
+              userAgent: 'Synthetic browser',
+              idempotencyKey: 'push-key-01',
+            },
+          });
+          assert.equal(saved.response.status, 200, JSON.stringify(saved.error));
+          subscriptionId ??= saved.data?.subscriptionId;
+          assert.equal(saved.data?.subscriptionId, subscriptionId);
+        }
+        const mine = await client.GET('/api/v1/me/push-subscriptions');
+        assert.deepEqual(
+          mine.data?.items.map((item) => item.endpoint),
+          [endpoint],
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_push_subscriptions
+              WHERE person_id='${IDS.ada}' AND revoked_at IS NULL`,
+          ).trim(),
+          '1',
+        );
+        // Another person cannot see the subscription or remove it.
+        await signIn('outsider');
+        const theirs = await client.GET('/api/v1/me/push-subscriptions');
+        assert.deepEqual(theirs.data?.items, []);
+        const notRemoved = await client.POST(
+          '/api/v1/me/push-subscriptions/removal',
+          { body: { endpoint } },
+        );
+        assert.equal(notRemoved.response.status, 200);
+        assert.equal(notRemoved.data?.removed, false);
+        // An urgent alert is queued as a push for the subscribed learner.
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const sent = await client.POST(
+          '/api/v1/organizations/{organizationId}/alerts',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            body: {
+              title: 'Late start',
+              body: 'School opens two hours late.',
+              idempotencyKey: 'alert-key-02',
+            },
+          },
+        );
+        assert.equal(sent.response.status, 200, JSON.stringify(sent.error));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_deliveries d
+              JOIN notifications n ON n.id=d.notification_id
+              WHERE n.person_id='${IDS.ada}' AND d.channel='push'
+                AND n.payload->>'alertId'='${sent.data?.alertId ?? ''}'`,
+          ).trim(),
+          '1',
+        );
+        await signIn('learner-a');
+        const removed = await client.POST(
+          '/api/v1/me/push-subscriptions/removal',
+          { body: { endpoint } },
+        );
+        assert.equal(removed.data?.removed, true);
+        const again = await client.POST(
+          '/api/v1/me/push-subscriptions/removal',
+          { body: { endpoint } },
+        );
+        assert.equal(again.data?.removed, false);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_push_subscriptions
+              WHERE person_id='${IDS.ada}' AND revoked_at IS NULL`,
+          ).trim(),
+          '0',
+        );
+      });
+
       await test('REF-05 guardian conference booking for a named learner', async () => {
         const guardian = await signIn('guardian-a');
         const dependents = await client.GET('/api/v1/dependents');
@@ -2470,6 +2839,76 @@ void test(
           psql(
             DATABASE,
             `SELECT count(*) FROM notification_quiet_hours WHERE person_id='${IDS.ruth}'`,
+          ).trim(),
+          '0',
+        );
+        const noDigest = await client.GET('/api/v1/me/notification-digest');
+        assert.equal(noDigest.response.status, 200);
+        assert.equal(noDigest.data?.digest, null);
+        const weeklyWithoutDay = await client.PUT(
+          '/api/v1/me/notification-digest',
+          { body: { cadence: 'weekly', sendAt: '08:00', timeZone: 'UTC' } },
+        );
+        assert.equal(weeklyWithoutDay.response.status, 400);
+        const digestBadZone = await client.PUT(
+          '/api/v1/me/notification-digest',
+          {
+            body: { cadence: 'daily', sendAt: '08:00', timeZone: 'Mars/Base' },
+          },
+        );
+        assert.equal(digestBadZone.response.status, 400);
+        const weekly = await client.PUT('/api/v1/me/notification-digest', {
+          body: {
+            cadence: 'weekly',
+            sendAt: '17:30',
+            weekday: 5,
+            timeZone: 'Europe/London',
+          },
+        });
+        assert.equal(weekly.response.status, 200);
+        assert.deepEqual(
+          {
+            cadence: weekly.data?.digest?.cadence,
+            sendAt: weekly.data?.digest?.sendAt,
+            weekday: weekly.data?.digest?.weekday,
+            timeZone: weekly.data?.digest?.timeZone,
+          },
+          {
+            cadence: 'weekly',
+            sendAt: '17:30',
+            weekday: 5,
+            timeZone: 'Europe/London',
+          },
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT cadence||'|'||to_char(send_at,'HH24:MI')||'|'||weekday||'|'||time_zone
+               FROM notification_digest_schedules WHERE person_id='${IDS.ruth}'`,
+          ).trim(),
+          'weekly|17:30|5|Europe/London',
+        );
+        const daily = await client.PUT('/api/v1/me/notification-digest', {
+          body: { cadence: 'daily', sendAt: '07:15', timeZone: 'UTC' },
+        });
+        assert.equal(daily.response.status, 200);
+        assert.equal(daily.data?.digest?.weekday, null);
+        const digestRead = await client.GET('/api/v1/me/notification-digest');
+        assert.deepEqual(digestRead.data, daily.data);
+        await signIn('teacher-a');
+        const otherDigest = await client.GET('/api/v1/me/notification-digest');
+        assert.equal(otherDigest.response.status, 200);
+        assert.equal(otherDigest.data?.digest, null);
+        await signIn('guardian-a');
+        const digestCleared = await client.DELETE(
+          '/api/v1/me/notification-digest',
+        );
+        assert.equal(digestCleared.response.status, 200);
+        assert.equal(digestCleared.data?.digest, null);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notification_digest_schedules WHERE person_id='${IDS.ruth}'`,
           ).trim(),
           '0',
         );

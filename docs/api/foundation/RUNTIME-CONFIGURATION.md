@@ -55,21 +55,13 @@ Every campaign email ends with an unsubscribe link and carries a
 `List-Unsubscribe` header pointing at `<BECOMUNA_WEB_ORIGIN>/unsubscribe/<token>`,
 so the dispatch command refuses to start without `BECOMUNA_WEB_ORIGIN`. The
 token is the delivery's first attempt id, so retries send identical content.
-The page records the choice only when the person presses Unsubscribe. Set
-`BECOMUNA_API_ORIGIN` (the bare https origin of this API) on the dispatch
-worker to offer RFC 8058 one-click unsubscribe: the header then names
-`<BECOMUNA_API_ORIGIN>/api/v1/public/campaign-unsubscribes/<token>`, which
-unsubscribes on a POST of `List-Unsubscribe=One-Click`, and
-`List-Unsubscribe-Post: List-Unsubscribe=One-Click` is added. The body link
-still opens the web page. Without it, the header names the web page and no
-one-click header is sent. Migration `0110-notification-actions` must be
-applied to the target first.
-
-Notification email that can be turned off (it carries a preference category)
-has a `List-Unsubscribe` header naming
-`<BECOMUNA_WEB_ORIGIN>/me/settings/notifications`. It is not one-click,
-because turning a category off needs the signed-in person. Security,
-emergency and transactional email has no unsubscribe header.
+The page records the choice only when the person presses Unsubscribe. When
+`BECOMUNA_API_ORIGIN` (the https origin of this API) is also set, the header
+points at the API's public one-click endpoint instead and adds
+`List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), so mail
+clients unsubscribe without opening the page. Migration
+`0110-notification-actions` must be applied to the target first, and
+`0139-notification-delivery-controls` before relying on one-click.
 
 Notification email is a second pass in the same command, with the same role,
 provider and batch size. It runs only when both
@@ -79,6 +71,29 @@ used for links) are set; setting only one is a configuration error. It is
 skipped when the campaign pass stops. With both set, provider receipts are
 matched against notification deliveries as well as campaign deliveries.
 Migration `0106-notification-feed` must be applied to the target first.
+
+Optional notification settings, read by the same pass:
+
+- `COMMUNICATIONS_TRANSACTIONAL_SENDER` sends security, emergency and
+  transactional email (sign-in notices, urgent alerts, receipts) from a
+  separate verified address, so mandatory mail keeps its reputation when
+  optional mail is marked as spam. Use a separate sending subdomain for each
+  sender, each with its own SPF, DKIM and DMARC records at the provider. When
+  unset, `COMMUNICATIONS_NOTIFICATION_SENDER` sends everything.
+- `BECOMUNA_API_ORIGIN` adds one-click `List-Unsubscribe` and
+  `List-Unsubscribe-Post` headers to optional notification email (activity,
+  needs-attention) and to summaries. Mandatory email never carries them.
+
+Web push is a third pass in the same command
+(`0141-notification-web-push`). It runs only when all three of
+`BECOMUNA_VAPID_PUBLIC_KEY`, `BECOMUNA_VAPID_PRIVATE_KEY` (a P-256 key pair,
+URL-safe base64: the 65-byte uncompressed public point and the 32-byte private
+scalar) and `BECOMUNA_VAPID_SUBJECT` (`mailto:` or `https:` contact for push
+services) are set; setting only some is a configuration error. The API reads
+the same public key to give browsers in `GET /api/v1/me/push-subscriptions`;
+without it the routes report push as off and saving a browser returns 503.
+Generate the pair once per environment and keep the private key in the
+secret store: replacing it invalidates every saved browser subscription.
 
 ## Private storage provider
 

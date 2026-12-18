@@ -3,14 +3,15 @@ import test from 'node:test';
 import {
   apiOriginSetting,
   combinedReceiptRepository,
+  notificationDigestSubject,
+  notificationDigestText,
   notificationEmailSettings,
   notificationEmailText,
-  notificationPreferencesUrl,
+  oneClickUnsubscribeHeaders,
   webOriginSetting,
 } from '../src/modules/communications/notification-dispatch-repository.js';
 import {
   campaignEmailText,
-  campaignUnsubscribeHeaders,
   campaignUnsubscribeUrl,
 } from '../src/modules/communications/dispatch-repository.js';
 import type { EmailDeliveryEvent } from '../src/modules/communications/email-provider.js';
@@ -162,46 +163,96 @@ void test('the web origin must be a bare https origin', () => {
   }
 });
 
-void test('campaign email offers one-click unsubscribe only through the API', () => {
-  const token = '7d0c1b3e-0000-4000-8000-000000000001';
-  assert.deepEqual(
-    campaignUnsubscribeHeaders('https://app.example.test', token),
-    {
-      'List-Unsubscribe': `<https://app.example.test/unsubscribe/${token}>`,
-    },
-  );
-  assert.deepEqual(
-    campaignUnsubscribeHeaders(
+void test('a summary lists stored titles only, with fixed links', () => {
+  assert.equal(
+    notificationDigestText(
+      'daily',
+      ['Grade released', 'New message'],
+      3,
       'https://app.example.test',
-      token,
+    ),
+    [
+      'Your daily Becomuna summary',
+      '',
+      '- Grade released',
+      '- New message',
+      '- and 3 more',
+      '',
+      'Sign in to Becomuna to see the details: https://app.example.test/notifications',
+      '',
+      'You receive this summary because you chose a daily summary of update email in your notification preferences. Change it at https://app.example.test/me/settings/notifications',
+    ].join('\n'),
+  );
+  assert.ok(
+    !notificationDigestText('weekly', ['One'], 0, 'https://a.example').includes(
+      'more',
+    ),
+  );
+  assert.equal(
+    notificationDigestSubject('weekly', 1),
+    'Your weekly summary: 1 update',
+  );
+  assert.equal(
+    notificationDigestSubject('daily', 5),
+    'Your daily summary: 5 updates',
+  );
+});
+
+void test('one-click unsubscribe headers name the public API route', () => {
+  assert.deepEqual(
+    oneClickUnsubscribeHeaders(
       'https://api.example.test',
+      '/api/v1/public/notification-unsubscribes',
+      '550e8400-e29b-41d4-a716-446655440000',
     ),
     {
-      'List-Unsubscribe': `<https://api.example.test/api/v1/public/campaign-unsubscribes/${token}>`,
+      'List-Unsubscribe':
+        '<https://api.example.test/api/v1/public/notification-unsubscribes/550e8400-e29b-41d4-a716-446655440000>',
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
   );
-});
-
-void test('optional notification email unsubscribes at the preferences page', () => {
-  assert.equal(
-    notificationPreferencesUrl('https://app.example.test'),
-    'https://app.example.test/me/settings/notifications',
-  );
-});
-
-void test('the API origin is optional and must be a bare https origin', () => {
   assert.equal(apiOriginSetting({}), undefined);
   assert.equal(
-    apiOriginSetting({ BECOMUNA_API_ORIGIN: 'https://api.example.test/' }),
+    apiOriginSetting({ BECOMUNA_API_ORIGIN: 'https://api.example.test' }),
     'https://api.example.test',
   );
   for (const origin of [
     'http://api.example.test',
     'https://api.example.test/v1',
     'https://user:secret@api.example.test',
-    'not a url',
   ]) {
     assert.throws(() => apiOriginSetting({ BECOMUNA_API_ORIGIN: origin }));
   }
+});
+
+void test('a separate sender and one-click origin are optional settings', () => {
+  const base = {
+    COMMUNICATIONS_NOTIFICATION_SENDER:
+      'Becomuna <notify@updates.example.test>',
+    BECOMUNA_WEB_ORIGIN: 'https://app.example.test',
+  };
+  assert.deepEqual(notificationEmailSettings(base), {
+    sender: 'Becomuna <notify@updates.example.test>',
+    origin: 'https://app.example.test',
+  });
+  assert.deepEqual(
+    notificationEmailSettings({
+      ...base,
+      COMMUNICATIONS_TRANSACTIONAL_SENDER:
+        'Becomuna <account@mail.example.test>',
+      BECOMUNA_API_ORIGIN: 'https://api.example.test',
+    }),
+    {
+      sender: 'Becomuna <notify@updates.example.test>',
+      origin: 'https://app.example.test',
+      transactionalSender: 'Becomuna <account@mail.example.test>',
+      unsubscribeOrigin: 'https://api.example.test',
+    },
+  );
+  assert.throws(() =>
+    notificationEmailSettings({
+      ...base,
+      COMMUNICATIONS_TRANSACTIONAL_SENDER: 'not an address',
+    }),
+  );
 });

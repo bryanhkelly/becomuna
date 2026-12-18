@@ -86,6 +86,13 @@ export type NotificationSubject =
       messageId: string;
     }
   | {
+      type: 'class_announcement';
+      classId: string;
+      announcementId: string;
+      family: boolean;
+    }
+  | { type: 'organization_alert'; organizationId: string; alertId: string }
+  | {
       type: 'report_card';
       event: 'published' | 'corrected';
       family: boolean;
@@ -166,7 +173,7 @@ export type ChannelRule = 'always' | 'default_on' | 'opt_in' | 'never';
 export interface ChannelPolicy {
   inApp: 'always';
   email: ChannelRule;
-  /** Mobile and web push. Not delivered yet; the policy is fixed ahead of it. */
+  /** Web push to a person's subscribed browsers (`0141-notification-web-push`). */
   push: ChannelRule;
   /** Whether quiet hours delay push and email for the class. */
   quietHours: 'respect' | 'override';
@@ -182,7 +189,7 @@ export const notificationChannelPolicy: Readonly<
   security: {
     inApp: 'always',
     email: 'always',
-    push: 'default_on',
+    push: 'always',
     quietHours: 'override',
     afterReadInApp: 'send',
     emailGraceMinutes: 0,
@@ -293,6 +300,18 @@ export const notificationTypes: Readonly<
     producerKey: { field: 'source', value: 'private_class_message' },
     category: 'Communications',
     messageClass: 'activity',
+  },
+  class_announcement: {
+    kind: 'announcement',
+    producerKey: { field: 'source', value: 'class_announcement' },
+    category: 'Communications',
+    messageClass: 'activity',
+  },
+  organization_alert: {
+    kind: 'safety',
+    producerKey: { field: 'source', value: 'organization_alert' },
+    category: 'Community',
+    messageClass: 'emergency',
   },
   report_card: {
     kind: 'academic',
@@ -594,6 +613,25 @@ export function classifyNotification(notification: {
       ? { type: 'private_class_message', classId, threadId, messageId }
       : undefined;
   }
+  if (kind === 'announcement' && source === 'class_announcement') {
+    const classId = text(payload['classId']);
+    const announcementId = text(payload['announcementId']);
+    return classId && announcementId
+      ? {
+          type: 'class_announcement',
+          classId,
+          announcementId,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
+  if (kind === 'safety' && source === 'organization_alert') {
+    const organizationId = text(payload['organizationId']);
+    const alertId = text(payload['alertId']);
+    return organizationId && alertId
+      ? { type: 'organization_alert', organizationId, alertId }
+      : undefined;
+  }
   if (kind === 'academic' && source === 'report_card') {
     const reportEvent = oneOf(event, ['published', 'corrected'] as const);
     return reportEvent
@@ -679,6 +717,10 @@ export function notificationTitle(subject: NotificationSubject): string {
       return enrollmentTitles[subject.state];
     case 'private_class_message':
       return 'New message';
+    case 'class_announcement':
+      return 'New class announcement';
+    case 'organization_alert':
+      return 'Urgent notice';
     case 'purchase_fulfilled':
       return 'Purchase complete';
     case 'purchase_refunded':

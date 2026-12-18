@@ -604,6 +604,40 @@ try {
         exact: false,
       })
       .waitFor();
+    // A weekly summary is saved through the canonical command and survives reload.
+    await page
+      .getByLabel('Update email', { exact: true })
+      .selectOption('weekly');
+    await page.getByLabel('Day', { exact: true }).selectOption('5');
+    await page.getByLabel('Time', { exact: true }).fill('17:30');
+    const [digestSaved] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().endsWith('/me/notification-digest'),
+      ),
+      page.getByRole('button', { name: 'Save email summary' }).click(),
+    ]);
+    assert.equal(digestSaved.status(), 200);
+    const [digestReadback] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === '/api/v1/me/notification-digest',
+      ),
+      page.reload(),
+    ]);
+    await assertWorkspace(page);
+    assert.equal(digestReadback.status(), 200);
+    const digest = await digestReadback.json();
+    assert.equal(digest.digest?.cadence, 'weekly');
+    assert.equal(digest.digest?.weekday, 5);
+    assert.equal(digest.digest?.sendAt, '17:30');
+    await page
+      .getByText('Update email arrives as one summary every Friday at 17:30', {
+        exact: false,
+      })
+      .waitFor();
     await page
       .locator('#main-content')
       .getByRole('link', { name: 'Appearance', exact: true })

@@ -217,6 +217,18 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  '/alerts/:alertId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/classes/:classId/announcements': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/organizations/:organizationId/alerts': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/surveys/:invitationId': {
     policy: 'restricted',
     pageId: 'restricted.surface',

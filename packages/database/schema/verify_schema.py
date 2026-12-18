@@ -264,6 +264,7 @@ EXPECTED_TRIGGERS = {
     ("enrollment_lifecycle_events", "notify_enrollment_change"),
     ("evaluation_revisions", "notify_grade_release"),
     ("notifications", "enqueue_notification_email"),
+    ("notifications", "notifications_enqueue_push"),
     ("class_enrollments", "class_enrollments_capacity"),
     ("payment_line_allocations", "payment_line_allocations_balance"),
     ("seat_reservations", "seat_reservations_capacity"),
@@ -655,6 +656,8 @@ WHERE extname = 'btree_gist';
         # Forward 0106 looks up notification delivery leases and attempts the
         # same way 0030 does for campaigns.
         signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'notification_delivery'"),
+        # Forward 0129 looks up notification digest leases and attempts the same way.
+        signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'notification_digest'"),
         signature("on instructional_track_policies course_adoption_id tstzrange(valid_from, valid_to, '[)') where state = 'published'"),
         signature("on resource_reservations space_id tstzrange(starts_at, ends_at, '[)') where state = any (array['held', 'confirmed'])"),
         signature("on generation_runs lane priority desc deadline_at created_at id where work_state = 'queued'"),

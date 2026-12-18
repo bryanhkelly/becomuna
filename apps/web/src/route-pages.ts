@@ -299,6 +299,21 @@ export const InternalMessagesPage = lazy(() =>
     default: module.InternalMessagesPage,
   })),
 );
+export const ClassAnnouncementsPage = lazy(() =>
+  import('./pages/class-announcements-page.js').then((module) => ({
+    default: module.ClassAnnouncementsPage,
+  })),
+);
+export const OrganizationAlertsPage = lazy(() =>
+  import('./pages/organization-alerts-page.js').then((module) => ({
+    default: module.OrganizationAlertsPage,
+  })),
+);
+export const OrganizationAlertPage = lazy(() =>
+  import('./pages/organization-alerts-page.js').then((module) => ({
+    default: module.OrganizationAlertPage,
+  })),
+);
 export const NotificationsPage = lazy(() =>
   import('./pages/notifications-page.js').then((module) => ({
     default: module.NotificationsPage,

@@ -21,6 +21,7 @@ import { unwrap } from '../lib/api.js';
 import { ClassConnections } from '../components/class-connections.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
+import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 import {
@@ -534,59 +535,64 @@ export function StaffClassWorkspacePage() {
             id: 'grades',
             label: 'Gradebook',
             content: (
-              <Panel
-                title="Authorized gradebook"
-                description="Draft, released, corrected, zero, and missing outcomes must remain distinct. This read view does not grant a facilitator scoring authority."
-              >
-                <div className="inline-actions">
-                  <Field label="Search learner or assignment">
-                    <Input
-                      value={gradeSearch}
-                      onChange={(event) => setGradeSearch(event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Release status">
-                    <Select
-                      value={gradeRelease}
-                      onChange={(event) => setGradeRelease(event.target.value)}
-                    >
-                      <option value="all">All statuses</option>
-                      <option value="released">Released</option>
-                      <option value="unreleased">Not released</option>
-                    </Select>
-                  </Field>
-                </div>
-                <CollectionState
-                  query={gradebook}
-                  itemCount={visibleGrades.length}
-                  loadingLabel="Loading Class gradebook."
-                  emptyLabel={
-                    gradeSearch.trim() || gradeRelease !== 'all'
-                      ? 'No matching gradebook revisions'
-                      : 'No gradebook revisions'
-                  }
-                  incompleteLabel="More gradebook revisions may exist beyond this bounded read."
+              <>
+                <OutstandingWork classId={classId} />
+                <Panel
+                  title="Authorized gradebook"
+                  description="Draft, released, corrected, zero, and missing outcomes must remain distinct. This read view does not grant a facilitator scoring authority."
                 >
-                  <ul className="workspace-list">
-                    {visibleGrades.map((item) => (
-                      <li key={item.id}>
-                        <strong>
-                          {item.title} · {item.givenName} {item.familyName}
-                        </strong>
-                        <span>
-                          {item.points ?? 'No points'}
-                          {item.maxPoints ? ` / ${item.maxPoints}` : ''}
-                        </span>
-                        <small>
-                          {item.releasedAt ? 'Released' : 'Not released'} ·{' '}
-                          {item.state} · {item.disposition} · revision{' '}
-                          {item.revision}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                </CollectionState>
-              </Panel>
+                  <div className="inline-actions">
+                    <Field label="Search learner or assignment">
+                      <Input
+                        value={gradeSearch}
+                        onChange={(event) => setGradeSearch(event.target.value)}
+                      />
+                    </Field>
+                    <Field label="Release status">
+                      <Select
+                        value={gradeRelease}
+                        onChange={(event) =>
+                          setGradeRelease(event.target.value)
+                        }
+                      >
+                        <option value="all">All statuses</option>
+                        <option value="released">Released</option>
+                        <option value="unreleased">Not released</option>
+                      </Select>
+                    </Field>
+                  </div>
+                  <CollectionState
+                    query={gradebook}
+                    itemCount={visibleGrades.length}
+                    loadingLabel="Loading Class gradebook."
+                    emptyLabel={
+                      gradeSearch.trim() || gradeRelease !== 'all'
+                        ? 'No matching gradebook revisions'
+                        : 'No gradebook revisions'
+                    }
+                    incompleteLabel="More gradebook revisions may exist beyond this bounded read."
+                  >
+                    <ul className="workspace-list">
+                      {visibleGrades.map((item) => (
+                        <li key={item.id}>
+                          <strong>
+                            {item.title} · {item.givenName} {item.familyName}
+                          </strong>
+                          <span>
+                            {item.points ?? 'No points'}
+                            {item.maxPoints ? ` / ${item.maxPoints}` : ''}
+                          </span>
+                          <small>
+                            {item.releasedAt ? 'Released' : 'Not released'} ·{' '}
+                            {item.state} · {item.disposition} · revision{' '}
+                            {item.revision}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                  </CollectionState>
+                </Panel>
+              </>
             ),
           },
         ]
@@ -605,6 +611,11 @@ export function StaffClassWorkspacePage() {
           <>
             <Button asChild variant="secondary">
               <Link to="/teaching">Back to teaching classes</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to={`/classes/${classId}/announcements`}>
+                Announcements
+              </Link>
             </Button>
             <Button asChild variant="secondary">
               <Link to={`/classes/${classId}/credentials`}>Credentials</Link>

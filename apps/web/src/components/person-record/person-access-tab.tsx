@@ -21,6 +21,7 @@ import {
   type OperationValues,
 } from '../operation-form.js';
 import { ScopeRecordLink } from '../person-record-links.js';
+import { PersonNotificationEmail } from './person-notification-email.js';
 import { recordField, scopeField } from '../record-selectors.js';
 
 const assignableRoles = [
@@ -430,6 +431,12 @@ export function PersonAccessTab({
             </Notice>
           )}
         </Panel>
+      ) : null}
+      {record.canManage ? (
+        <PersonNotificationEmail
+          organizationId={organizationId}
+          personId={personId}
+        />
       ) : null}
     </>
   );

@@ -69,6 +69,10 @@ export function notificationDestination(
     case 'account_new_sign_in':
     case 'account_signed_out_by_administrator':
       return '/me/settings/security';
+    case 'class_announcement':
+      return `/classes/${encodeURIComponent(subject.classId)}/announcements`;
+    case 'organization_alert':
+      return `/alerts/${encodeURIComponent(subject.alertId)}`;
   }
 }
 
@@ -160,6 +164,12 @@ function notificationBody(subject: NotificationSubject | undefined): string {
       return subject.revokedCount === 1
         ? 'An organization administrator signed you out of 1 session.'
         : `An organization administrator signed you out of ${subject.revokedCount} sessions.`;
+    case 'class_announcement':
+      return subject.family
+        ? 'A class a learner you support posted an announcement.'
+        : 'Your class posted an announcement.';
+    case 'organization_alert':
+      return 'Read this urgent notice now.';
     default:
       return 'Open the related workspace for details.';
   }
@@ -200,6 +210,10 @@ function actionLabel(subject: NotificationSubject): string {
     case 'account_new_sign_in':
     case 'account_signed_out_by_administrator':
       return 'Review sign-ins';
+    case 'class_announcement':
+      return 'Read announcement';
+    case 'organization_alert':
+      return 'Read alert';
   }
 }
 

@@ -313,9 +313,18 @@ export function ClassWorkspacePage() {
         title={workspace.data?.registration.title || 'Class workspace'}
         subtitle="Details, pinned curriculum, schedule, learner work, and released outcomes in one Class experience."
         actions={
-          <Button asChild variant="secondary">
-            <Link to="/learning">Back to My Learning</Link>
-          </Button>
+          <>
+            <Button asChild variant="secondary">
+              <Link to="/learning">Back to My Learning</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link
+                to={`/classes/${encodeURIComponent(classId)}/announcements`}
+              >
+                Announcements
+              </Link>
+            </Button>
+          </>
         }
       />
       <ClassConnections

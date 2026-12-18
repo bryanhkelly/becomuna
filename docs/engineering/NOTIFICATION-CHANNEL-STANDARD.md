@@ -15,11 +15,11 @@ Every notification type has exactly one class. An event can override its type's 
 
 | Class             | Meaning                                                                                                   | Current types                                                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `security`        | Sign-in and account changes the person must know about.                                                   | None produced yet                                                                                                                                               |
-| `emergency`       | Closures and safety alerts from an organization.                                                          | None produced yet                                                                                                                                               |
+| `security`        | Sign-in and account changes the person must know about.                                                   | Sign-in on a new device, sign-out by an administrator                                                                                                           |
+| `emergency`       | Closures and safety alerts from an organization.                                                          | Organization alerts                                                                                                                                             |
 | `transactional`   | A record of something that happened to the person's own account, enrollment, purchase or official record. | Purchase complete, refund issued, enrollment changes, absence excuse decisions, absence notice acknowledgements, report cards, credentials, conference bookings |
 | `action_required` | Something the person should act on or attend soon.                                                        | Absence recorded, missing work, calendar changes, calendar reminders                                                                                            |
-| `activity`        | Updates the person may want to follow.                                                                    | Grades, feedback, private Class messages                                                                                                                        |
+| `activity`        | Updates the person may want to follow.                                                                    | Grades, feedback, private Class messages, class announcements                                                                                                   |
 
 Marketing is not a notification class. Campaigns use their own explicit, recorded consent and never appear in the feed.
 
@@ -78,14 +78,26 @@ Quiet hours are implemented in migration `0126-notification-quiet-hours`, Decemb
 - the email worker does not claim notification email for that person during the window, except `security` and `emergency`; the email is sent once the window ends;
 - the setting is on the notification settings screen (`getMyNotificationQuietHours`, `setMyNotificationQuietHours`, `clearMyNotificationQuietHours`).
 
-Campaign email is scheduled by staff and is not yet held by quiet hours.
+Digests are implemented in migration `0138-notification-digests`, December 18, 2026 ([log](../development/log/2026-12/2026-12-18-notification-digests.md)):
 
-Not yet built:
+- each person can choose a daily or weekly summary of update (`activity`) email at a time and, for weekly, a day in their own time zone;
+- while a summary is chosen, activity email is held instead of sent one by one; other classes are not held;
+- at each scheduled time the worker gathers the held updates into one summary email, skipping any already read in the app; quiet hours, consent, suppression, retries and provider receipts follow the notification email contract;
+- the setting is on the notification settings screen (`getMyNotificationDigest`, `setMyNotificationDigest`, `clearMyNotificationDigest`). Clearing it releases held email to the normal path.
 
-- push delivery;
-- quiet hours for campaign email;
-- digests;
-- escalation from push to email for unread action-required items;
-- `List-Unsubscribe` on optional notification email;
-- separate sending subdomains;
-- security and emergency producers.
+Delivery controls are implemented in migration `0139-notification-delivery-controls` ([log](../development/log/2026-12/2026-12-18-notification-delivery-controls.md)):
+
+- campaign email to a known person waits for the end of their quiet hours;
+- optional notification email (`action_required` and `activity`), summaries and campaign email carry RFC 8058 one-click `List-Unsubscribe`. The link turns off only the choice that sent the message. Security, emergency and transactional email carry none;
+- security, emergency and transactional email can be sent from a separate transactional sender on its own sending subdomain, so optional mail cannot damage the reputation of mandatory mail.
+
+Security notices are produced for a sign-in on a new device and for sign-out by an administrator. Emergency notices are produced by organization alerts, and class announcements are activity, in migration `0140-class-announcements-and-alerts` ([log](../development/log/2026-12/2026-12-18-class-announcements-and-alerts.md)).
+
+Web push is implemented in migration `0141-notification-web-push` ([log](../development/log/2026-12/2026-12-18-notification-web-push.md)):
+
+- a person turns push on per browser in account settings; the browser subscribes with the server's VAPID key (RFC 8292) and messages are encrypted for it (RFC 8291, `aes128gcm`); no third-party push service is used;
+- security and emergency are always pushed; needs-attention and activity are pushed unless the person turns push off for the row (`communication_preferences` with channel `push`); transactional messages are never pushed;
+- quiet hours hold every push except security and emergency; a push for something already read in the app is not sent, and activity pushes are limited to three in ten minutes per person;
+- a push carries a title, a generic line and a link into the app, never the details;
+- escalation: needs-attention email waits fifteen minutes behind a queued or sent push, so reading the push first skips the email;
+- a browser that the push service reports gone (404 or 410) is removed.

@@ -8,6 +8,7 @@ import {
 import { createCampaignDispatchRepository } from './dispatch-repository.js';
 import {
   combinedReceiptRepository,
+  createNotificationDigestRepository,
   createNotificationDispatchRepository,
   notificationEmailSettings,
 } from './notification-dispatch-repository.js';
@@ -50,6 +51,7 @@ export function loadResendReceiptTarget(
       ? combinedReceiptRepository(
           campaigns,
           createNotificationDispatchRepository(database, notifications),
+          createNotificationDigestRepository(database, notifications),
         )
       : campaigns,
     close: () => database.close(),

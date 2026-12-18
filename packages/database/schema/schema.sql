@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: b18ef4067c516513ed2d90eb64e67aa9bc194c7c3fcd570fb2feebb2e33e5c5c
+-- SHA256: 7d1e66e9ac2f39471e588e1d504703abe7153a82c489038e8c8cfe7fbb3024bd
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -1974,7 +1974,7 @@ CREATE TABLE "notification_deliveries" (
   "state" text NOT NULL,
   "attempted_at" timestamptz NOT NULL,
   CONSTRAINT "notification_deliveries_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "notification_deliveries_state_allowed" CHECK (state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained')),
+  CONSTRAINT "notification_deliveries_state_allowed" CHECK (state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained', 'digested')),
   CONSTRAINT "notification_deliveries_notification_id_fkey" FOREIGN KEY ("notification_id") REFERENCES "notifications" ("id")
 );
 COMMENT ON TABLE "notification_deliveries" IS 'Notification delivery attempt';
@@ -68021,5 +68021,1699 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.create_organization_event_series(uuid,te
 GRANT EXECUTE ON FUNCTION becomuna_auth.organization_event_series_of(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_organization_event_series_from(uuid,text,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.change_calendar_series_from(uuid,text,uuid,boolean,text,text,timestamptz,timestamptz) TO becomuna_app;
+
+-- forward/0138-notification-digests.sql
+-- WS-COMMUNICATIONS notification digests (migration 0138-notification-digests).
+-- Applied after 0137-calendar-event-series-edits.
+--
+-- A person may receive activity email as one daily or weekly summary instead
+-- of one email per notification (notification channel standard). Only the
+-- activity class is summarized: security, emergency, transactional and
+-- action-required email stays immediate. In-app notifications are unchanged.
+--
+-- While a person has a digest schedule, the per-notification claim leaves
+-- their activity email queued. At each scheduled time the communications
+-- worker assembles the queued activity email into one notification_digests
+-- row, moves each delivery to 'digested', and sends the digest through the
+-- same lease, uncertain-attempt, bounded-retry, outcome and receipt contract
+-- as single notification email (0106). Clearing the schedule releases
+-- unassembled activity email to the per-notification path.
+--
+-- Content is the stored titles only, as for single notification email: no
+-- grades, names or message text.
+
+-- Registration changes the logical model: notification_deliveries state
+-- gains 'digested'.
+ALTER TABLE public.notification_deliveries DROP CONSTRAINT notification_deliveries_state_allowed;
+ALTER TABLE public.notification_deliveries ADD CONSTRAINT notification_deliveries_state_allowed
+  CHECK (state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained', 'digested'));
+
+CREATE TABLE public.notification_digest_schedules (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  person_id uuid NOT NULL UNIQUE REFERENCES public.persons(id),
+  cadence text NOT NULL,
+  send_at time NOT NULL,
+  weekday smallint,
+  time_zone text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT notification_digest_schedules_cadence_check CHECK (
+    (cadence = 'daily' AND weekday IS NULL)
+    OR (cadence = 'weekly' AND weekday BETWEEN 1 AND 7))
+);
+REVOKE ALL ON public.notification_digest_schedules FROM PUBLIC, becomuna_app;
+
+CREATE TABLE public.notification_digests (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  period_ends_at timestamptz NOT NULL,
+  cadence text NOT NULL,
+  state text NOT NULL,
+  provider_ref text,
+  attempted_at timestamptz,
+  UNIQUE (person_id, period_ends_at),
+  CONSTRAINT notification_digests_cadence_check CHECK (cadence IN ('daily', 'weekly')),
+  CONSTRAINT notification_digests_state_check CHECK (state IN ('queued', 'unconfirmed', 'accepted', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'complained'))
+);
+REVOKE ALL ON public.notification_digests FROM PUBLIC, becomuna_app;
+
+CREATE TABLE public.notification_digest_items (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  digest_id uuid NOT NULL REFERENCES public.notification_digests(id),
+  delivery_id uuid NOT NULL UNIQUE REFERENCES public.notification_deliveries(id)
+);
+CREATE INDEX notification_digest_items_digest ON public.notification_digest_items (digest_id);
+REVOKE ALL ON public.notification_digest_items FROM PUBLIC, becomuna_app;
+
+CREATE INDEX IF NOT EXISTS notification_digest_event_lookup
+  ON public.domain_events(aggregate_id,event_kind,occurred_at)
+  WHERE aggregate_type='notification_digest';
+
+-- The most recent scheduled moment at or before p_at, in the schedule's time
+-- zone. Weekdays are ISO: Monday is 1.
+CREATE FUNCTION becomuna_auth.notification_digest_boundary(
+  p_cadence text,p_send_at time,p_weekday smallint,p_time_zone text,p_at timestamptz
+) RETURNS timestamptz LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
+  WITH l AS (SELECT p_at AT TIME ZONE p_time_zone AS local),
+  c AS (
+    SELECT l.local, CASE WHEN p_cadence='daily' THEN l.local::date+p_send_at
+      ELSE (l.local::date-((extract(isodow FROM l.local)::integer-p_weekday+7)%7))+p_send_at
+    END AS candidate FROM l
+  )
+  SELECT (CASE WHEN c.candidate<=c.local THEN c.candidate
+    WHEN p_cadence='daily' THEN c.candidate-interval '1 day'
+    ELSE c.candidate-interval '7 days' END) AT TIME ZONE p_time_zone
+  FROM c
+$$;
+
+-- Whether a queued email belongs to its person's next digest: activity email
+-- for a person with a schedule, that no attempt has begun sending alone.
+CREATE FUNCTION becomuna_auth.notification_delivery_held_for_digest(p_delivery uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.notification_deliveries d
+    JOIN public.notifications n ON n.id=d.notification_id
+    JOIN public.notification_digest_schedules s ON s.person_id=n.person_id
+    WHERE d.id=p_delivery AND d.channel='email'
+      AND becomuna_auth.notification_class(n.kind,n.payload)='activity'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_delivery'
+        AND e.aggregate_id=d.id AND e.event_kind='notification.delivery.attempt_started'))
+$$;
+
+CREATE FUNCTION becomuna_auth.my_notification_digest()
+RETURNS TABLE(cadence text,send_at text,weekday smallint,time_zone text,updated_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT s.cadence,to_char(s.send_at,'HH24:MI'),s.weekday,s.time_zone,s.updated_at
+  FROM public.notification_digest_schedules s
+  WHERE s.person_id=becomuna_auth.actor()
+$$;
+
+CREATE FUNCTION becomuna_auth.set_my_notification_digest(
+  p_cadence text,p_send_at time,p_weekday smallint,p_time_zone text
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.actor(); v_id uuid;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  IF p_cadence IS NULL OR p_send_at IS NULL OR p_time_zone IS NULL
+     OR NOT COALESCE((p_cadence='daily' AND p_weekday IS NULL)
+       OR (p_cadence='weekly' AND p_weekday BETWEEN 1 AND 7),false)
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names z WHERE z.name=p_time_zone) THEN
+    RAISE EXCEPTION 'Invalid digest schedule' USING ERRCODE='22023';
+  END IF;
+  INSERT INTO public.notification_digest_schedules(id,person_id,cadence,send_at,weekday,time_zone)
+  VALUES(gen_random_uuid(),v_actor,p_cadence,date_trunc('minute',p_send_at)::time,p_weekday,p_time_zone)
+  ON CONFLICT (person_id) DO UPDATE SET cadence=EXCLUDED.cadence,send_at=EXCLUDED.send_at,
+    weekday=EXCLUDED.weekday,time_zone=EXCLUDED.time_zone,updated_at=now()
+  RETURNING id INTO v_id;
+  RETURN v_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.clear_my_notification_digest()
+RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.actor();
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  DELETE FROM public.notification_digest_schedules WHERE person_id=v_actor;
+  RETURN true;
+END $$;
+
+-- The 0126 claim, also leaving activity email for people with a digest
+-- schedule to the digest.
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_notification_delivery(p_claim uuid,p_provider text)
+RETURNS TABLE(delivery_id uuid,claim_id uuid,expires_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_delivery uuid; v_expires timestamptz;
+BEGIN
+  IF p_claim IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$' THEN
+    RAISE EXCEPTION 'Invalid dispatch claim' USING ERRCODE='22023';
+  END IF;
+  SELECT d.id INTO v_delivery FROM public.notification_deliveries d
+  WHERE d.state='queued' AND d.channel='email'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_delivery'
+      AND e.aggregate_id=d.id AND (
+        (e.event_kind='notification.delivery.claimed' AND (e.payload->>'expiresAt')::timestamptz>now())
+        OR (e.event_kind='notification.delivery.outcome_recorded' AND (e.payload->>'retryAfter')::timestamptz>now())
+        OR (e.event_kind='notification.delivery.attempt_started' AND e.payload->>'provider'<>p_provider)
+      )
+    )
+    -- Quiet hours hold email for every class except security and emergency.
+    AND NOT EXISTS (
+      SELECT 1 FROM public.notifications n
+      WHERE n.id=d.notification_id
+        AND COALESCE(becomuna_auth.notification_class(n.kind,n.payload),'activity')
+          NOT IN ('security','emergency')
+        AND becomuna_auth.in_quiet_hours(n.person_id,now())
+    )
+    -- Activity email waits ten minutes so reading it in the app first skips it.
+    AND NOT EXISTS (
+      SELECT 1 FROM public.notifications n
+      WHERE n.id=d.notification_id AND d.created_at>now()-interval '10 minutes'
+        AND becomuna_auth.notification_class(n.kind,n.payload)='activity'
+    )
+    AND NOT becomuna_auth.notification_delivery_held_for_digest(d.id)
+  ORDER BY d.created_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED;
+  IF NOT FOUND THEN RETURN; END IF;
+  v_expires:=now()+interval '2 minutes';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(p_claim,'notification.delivery.claimed','notification_delivery',v_delivery,now(),
+    jsonb_build_object('provider',p_provider,'expiresAt',v_expires));
+  RETURN QUERY SELECT v_delivery,p_claim,v_expires;
+END $$;
+
+-- Builds the digests whose scheduled time has passed. The first digest after
+-- a schedule is saved is at its next scheduled time. Each digest takes the
+-- held activity email queued up to that time; later email waits for the next
+-- one. No digest is created when nothing is held.
+CREATE FUNCTION becomuna_auth.assemble_notification_digests(p_limit integer)
+RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_schedule record; v_digest uuid; v_items integer; v_count integer:=0;
+BEGIN
+  IF p_limit IS NULL OR p_limit<1 OR p_limit>1000 THEN
+    RAISE EXCEPTION 'Invalid digest batch size' USING ERRCODE='22023';
+  END IF;
+  FOR v_schedule IN
+    SELECT s.person_id,s.cadence,b.boundary
+    FROM public.notification_digest_schedules s
+    CROSS JOIN LATERAL (SELECT becomuna_auth.notification_digest_boundary(
+      s.cadence,s.send_at,s.weekday,s.time_zone,now()) AS boundary) b
+    WHERE b.boundary>=s.updated_at
+      AND NOT EXISTS (SELECT 1 FROM public.notification_digests g
+        WHERE g.person_id=s.person_id AND g.period_ends_at=b.boundary)
+      AND EXISTS (SELECT 1 FROM public.notification_deliveries d
+        JOIN public.notifications n ON n.id=d.notification_id
+        WHERE n.person_id=s.person_id AND d.state='queued' AND d.created_at<=b.boundary
+          AND becomuna_auth.notification_delivery_held_for_digest(d.id))
+    ORDER BY b.boundary,s.person_id
+    LIMIT p_limit
+    FOR UPDATE OF s SKIP LOCKED
+  LOOP
+    v_digest:=md5('notification-digest:'||v_schedule.person_id::text||':'||v_schedule.boundary::text)::uuid;
+    INSERT INTO public.notification_digests(id,person_id,period_ends_at,cadence,state)
+    VALUES(v_digest,v_schedule.person_id,v_schedule.boundary,v_schedule.cadence,'queued')
+    ON CONFLICT DO NOTHING;
+    IF NOT FOUND THEN CONTINUE; END IF;
+    WITH held AS (
+      SELECT d.id FROM public.notification_deliveries d
+      JOIN public.notifications n ON n.id=d.notification_id
+      WHERE n.person_id=v_schedule.person_id AND d.state='queued'
+        AND d.created_at<=v_schedule.boundary
+        AND becomuna_auth.notification_delivery_held_for_digest(d.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_delivery'
+          AND e.aggregate_id=d.id AND e.event_kind='notification.delivery.claimed'
+          AND (e.payload->>'expiresAt')::timestamptz>now())
+      FOR UPDATE OF d SKIP LOCKED
+    ), moved AS (
+      UPDATE public.notification_deliveries d SET state='digested'
+      FROM held WHERE d.id=held.id RETURNING d.id
+    )
+    INSERT INTO public.notification_digest_items(id,digest_id,delivery_id)
+    SELECT md5('notification-digest-item:'||moved.id::text)::uuid,v_digest,moved.id FROM moved;
+    GET DIAGNOSTICS v_items=ROW_COUNT;
+    IF v_items=0 THEN
+      DELETE FROM public.notification_digests WHERE id=v_digest;
+      CONTINUE;
+    END IF;
+    INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'notification.digest.assembled','notification_digest',v_digest,now(),
+      jsonb_build_object('items',v_items,'periodEndsAt',v_schedule.boundary));
+    v_count:=v_count+1;
+  END LOOP;
+  RETURN v_count;
+END $$;
+
+CREATE FUNCTION becomuna_auth.claim_notification_digest(p_claim uuid,p_provider text)
+RETURNS TABLE(digest_id uuid,claim_id uuid,expires_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_digest uuid; v_expires timestamptz;
+BEGIN
+  IF p_claim IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$' THEN
+    RAISE EXCEPTION 'Invalid dispatch claim' USING ERRCODE='22023';
+  END IF;
+  SELECT g.id INTO v_digest FROM public.notification_digests g
+  WHERE g.state='queued'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_digest'
+      AND e.aggregate_id=g.id AND (
+        (e.event_kind='notification.digest.claimed' AND (e.payload->>'expiresAt')::timestamptz>now())
+        OR (e.event_kind='notification.digest.outcome_recorded' AND (e.payload->>'retryAfter')::timestamptz>now())
+        OR (e.event_kind='notification.digest.attempt_started' AND e.payload->>'provider'<>p_provider)
+      )
+    )
+    AND NOT becomuna_auth.in_quiet_hours(g.person_id,now())
+  ORDER BY g.created_at,g.id LIMIT 1 FOR UPDATE OF g SKIP LOCKED;
+  IF NOT FOUND THEN RETURN; END IF;
+  v_expires:=now()+interval '2 minutes';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(p_claim,'notification.digest.claimed','notification_digest',v_digest,now(),
+    jsonb_build_object('provider',p_provider,'expiresAt',v_expires));
+  RETURN QUERY SELECT v_digest,p_claim,v_expires;
+END $$;
+
+-- The first attempt fixes the digest's items: those still unread, not
+-- dismissed and still wanted by email. Retries send the same items so the
+-- provider's idempotency key covers identical content. Returns at most 20
+-- titles and the number left out.
+CREATE FUNCTION becomuna_auth.begin_notification_digest(p_digest uuid,p_claim uuid,p_provider text)
+RETURNS TABLE(attempt_id uuid,provider text,destination text,cadence text,titles text[],
+  remaining integer,idempotency_key text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_digest public.notification_digests%ROWTYPE;
+  v_items uuid[]; v_titles text[]; v_destination text;
+  v_count integer; v_first timestamptz; v_attempt uuid; v_reason text;
+BEGIN
+  SELECT g.* INTO v_digest FROM public.notification_digests g WHERE g.id=p_digest FOR UPDATE;
+  IF NOT FOUND OR v_digest.state<>'queued' OR NOT EXISTS (
+    SELECT 1 FROM public.domain_events e WHERE e.id=p_claim
+    AND e.aggregate_type='notification_digest' AND e.aggregate_id=p_digest
+    AND e.event_kind='notification.digest.claimed' AND e.payload->>'provider'=p_provider
+    AND (e.payload->>'expiresAt')::timestamptz>=clock_timestamp()+interval '35 seconds'
+  ) THEN RETURN; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_digest'
+    AND e.aggregate_id=p_digest AND e.event_kind='notification.digest.attempt_started'
+    AND (e.payload->>'provider'<>p_provider OR e.payload->>'claimId'=p_claim::text)
+  ) THEN RETURN; END IF;
+  SELECT count(*)::integer,min(e.occurred_at) INTO v_count,v_first
+  FROM public.domain_events e WHERE e.aggregate_type='notification_digest'
+    AND e.aggregate_id=p_digest AND e.event_kind='notification.digest.attempt_started';
+  IF v_count>0 THEN
+    SELECT ARRAY(SELECT jsonb_array_elements_text(e.payload->'items')::uuid)
+      INTO v_items
+    FROM public.domain_events e WHERE e.aggregate_type='notification_digest'
+      AND e.aggregate_id=p_digest AND e.event_kind='notification.digest.attempt_started'
+    ORDER BY e.occurred_at LIMIT 1;
+  ELSE
+    SELECT COALESCE(array_agg(i.delivery_id ORDER BY n.created_at,n.id),'{}') INTO v_items
+    FROM public.notification_digest_items i
+    JOIN public.notification_deliveries d ON d.id=i.delivery_id
+    JOIN public.notifications n ON n.id=d.notification_id
+    WHERE i.digest_id=p_digest AND n.state='unread'
+      AND becomuna_auth.notification_email_title(n.kind,n.payload) IS NOT NULL
+      AND becomuna_auth.notification_email_wanted(n.person_id,n.kind,n.payload);
+  END IF;
+  v_destination:=becomuna_auth.notification_email_destination(v_digest.person_id);
+  v_reason:=CASE
+    WHEN cardinality(v_items)=0 THEN 'nothing_to_send'
+    WHEN v_destination IS NULL THEN 'no_destination'
+  END;
+  IF v_reason IS NOT NULL THEN
+    UPDATE public.notification_digests SET state='suppressed' WHERE id=p_digest;
+    INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'notification.digest.invalidated','notification_digest',p_digest,now(),
+      jsonb_build_object('claimId',p_claim::text,'reason',v_reason));
+    RETURN;
+  END IF;
+  IF v_count>=4 OR v_first<=now()-interval '20 hours' THEN
+    UPDATE public.notification_digests SET state='failed' WHERE id=p_digest;
+    INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'notification.digest.invalidated','notification_digest',p_digest,now(),
+      jsonb_build_object('claimId',p_claim::text,'reason','retry_exhausted'));
+    RETURN;
+  END IF;
+  SELECT ARRAY(
+    SELECT becomuna_auth.notification_email_title(n.kind,n.payload)
+    FROM unnest(v_items) WITH ORDINALITY AS item(delivery_id,position)
+    JOIN public.notification_deliveries d ON d.id=item.delivery_id
+    JOIN public.notifications n ON n.id=d.notification_id
+    ORDER BY item.position LIMIT 20) INTO v_titles;
+  v_attempt:=gen_random_uuid();
+  -- Commit uncertainty BEFORE releasing the content. A crash cannot requeue it.
+  UPDATE public.notification_digests SET state='unconfirmed',attempted_at=now() WHERE id=p_digest;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(v_attempt,'notification.digest.attempt_started','notification_digest',p_digest,now(),
+    jsonb_build_object('claimId',p_claim::text,'provider',p_provider,'attemptNo',v_count+1,
+      'destination',v_destination,'items',to_jsonb(v_items)));
+  RETURN QUERY SELECT v_attempt,p_provider,v_destination,v_digest.cadence,v_titles,
+    greatest(cardinality(v_items)-20,0),'notification-digest/'||p_digest::text;
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_notification_digest_outcome(
+  p_digest uuid,p_claim uuid,p_attempt uuid,p_provider text,p_state text,p_reference text,p_retryable boolean
+) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_current public.notification_digests%ROWTYPE; v_started jsonb; v_prior jsonb;
+  v_payload jsonb; v_retry_after timestamptz; v_first timestamptz;
+BEGIN
+  IF p_state IS NULL OR p_state NOT IN ('accepted','rejected','unconfirmed')
+    OR p_retryable IS NULL OR (p_state='accepted' AND (p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}$'))
+    OR (p_state<>'accepted' AND p_reference IS NOT NULL) THEN
+    RAISE EXCEPTION 'Invalid dispatch outcome' USING ERRCODE='22023';
+  END IF;
+  SELECT g.* INTO v_current FROM public.notification_digests g WHERE g.id=p_digest FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  SELECT e.payload INTO v_started FROM public.domain_events e WHERE e.id=p_attempt
+    AND e.aggregate_type='notification_digest' AND e.aggregate_id=p_digest
+    AND e.event_kind='notification.digest.attempt_started' AND e.payload->>'claimId'=p_claim::text
+    AND e.payload->>'provider'=p_provider;
+  IF NOT FOUND THEN RETURN false; END IF;
+  v_payload:=jsonb_build_object('attemptId',p_attempt::text,'provider',p_provider,
+    'state',p_state,'reference',p_reference,'retryable',p_retryable);
+  SELECT e.payload INTO v_prior FROM public.domain_events e
+  WHERE e.aggregate_type='notification_digest' AND e.aggregate_id=p_digest
+    AND e.event_kind='notification.digest.outcome_recorded' AND e.payload->>'attemptId'=p_attempt::text;
+  IF FOUND THEN RETURN (v_prior-'retryAfter')=v_payload; END IF;
+  IF p_state='accepted' THEN
+    IF v_current.provider_ref IS NOT NULL AND v_current.provider_ref<>p_reference THEN RETURN false; END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('notification-digest-reference/'||p_provider||'/'||p_reference,0));
+    IF EXISTS (
+      SELECT 1 FROM public.notification_digests g
+      WHERE g.id<>p_digest AND g.provider_ref=p_reference
+    ) THEN RETURN false; END IF;
+    UPDATE public.notification_digests SET provider_ref=p_reference,
+      state=CASE WHEN state='unconfirmed' THEN 'accepted' ELSE state END WHERE id=p_digest;
+  ELSIF p_state='rejected' AND v_current.state='unconfirmed' THEN
+    SELECT min(e.occurred_at) INTO v_first FROM public.domain_events e
+      WHERE e.aggregate_type='notification_digest' AND e.aggregate_id=p_digest
+      AND e.event_kind='notification.digest.attempt_started';
+    IF p_retryable AND (v_started->>'attemptNo')::integer<4 AND v_first>now()-interval '20 hours' THEN
+      v_retry_after:=now()+interval '2 minutes';
+      UPDATE public.notification_digests SET state='queued' WHERE id=p_digest;
+    ELSE
+      UPDATE public.notification_digests SET state='failed' WHERE id=p_digest;
+    END IF;
+  END IF;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'notification.digest.outcome_recorded','notification_digest',p_digest,now(),
+    v_payload||jsonb_build_object('retryAfter',v_retry_after));
+  RETURN true;
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_notification_digest_receipt(
+  p_digest uuid,p_provider text,p_event text,p_reference text,p_occurred timestamptz,p_state text
+) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $receipt$
+DECLARE
+  v_digest public.notification_digests%ROWTYPE;
+  v_prior public.domain_events%ROWTYPE;
+  v_first timestamptz; v_destination text; v_payload jsonb; v_next text;
+BEGIN
+  IF p_digest IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$'
+    OR p_event IS NULL OR p_event !~ '^[A-Za-z0-9_-]{1,128}$'
+    OR p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}$'
+    OR p_occurred IS NULL OR NOT isfinite(p_occurred)
+    OR p_occurred>clock_timestamp()+interval '5 minutes'
+    OR p_state IS NULL OR p_state NOT IN ('accepted','sent','delivered','bounced','complained','failed','suppressed') THEN
+    RAISE EXCEPTION 'Invalid notification digest receipt' USING ERRCODE='22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('notification-digest-receipt/'||p_provider||'/'||p_event,0));
+  SELECT g.* INTO v_digest FROM public.notification_digests g WHERE g.id=p_digest FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  SELECT min(e.occurred_at),(array_agg(e.payload->>'destination' ORDER BY e.occurred_at DESC))[1]
+    INTO v_first,v_destination
+  FROM public.domain_events e
+  WHERE e.aggregate_type='notification_digest' AND e.aggregate_id=p_digest
+    AND e.event_kind='notification.digest.attempt_started' AND e.payload->>'provider'=p_provider;
+  v_payload:=jsonb_build_object('provider',p_provider,'eventId',p_event,
+    'reference',p_reference,'state',p_state,'destination',v_destination);
+  SELECT e.* INTO v_prior FROM public.domain_events e
+  WHERE e.aggregate_type='notification_digest' AND e.event_kind='notification.digest.receipt_recorded'
+    AND e.payload->>'provider'=p_provider AND e.payload->>'eventId'=p_event;
+  IF FOUND THEN
+    RETURN v_prior.aggregate_id=p_digest AND v_prior.payload=v_payload
+      AND v_prior.occurred_at=p_occurred;
+  END IF;
+  IF v_first IS NULL OR p_occurred<v_first-interval '5 minutes'
+    OR (v_digest.provider_ref IS NOT NULL AND v_digest.provider_ref<>p_reference)
+    OR (v_digest.provider_ref IS NULL AND v_digest.state<>'unconfirmed') THEN
+    RETURN false;
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('notification-digest-reference/'||p_provider||'/'||p_reference,0));
+  IF EXISTS (
+    SELECT 1 FROM public.notification_digests g
+    WHERE g.id<>p_digest AND g.provider_ref=p_reference
+  ) THEN RETURN false; END IF;
+  v_next:=CASE
+    WHEN v_digest.state='complained' OR p_state='complained' THEN 'complained'
+    WHEN v_digest.state='bounced' OR p_state='bounced' THEN 'bounced'
+    WHEN v_digest.state='delivered' OR p_state='delivered' THEN 'delivered'
+    WHEN v_digest.state='suppressed' OR p_state='suppressed' THEN 'suppressed'
+    WHEN v_digest.state='failed' OR p_state='failed' THEN 'failed'
+    WHEN v_digest.state='sent' OR p_state='sent' THEN 'sent'
+    ELSE 'accepted' END;
+  UPDATE public.notification_digests SET provider_ref=p_reference,state=v_next WHERE id=p_digest;
+  INSERT INTO public.domain_events(id,created_at,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),clock_timestamp(),'notification.digest.receipt_recorded','notification_digest',
+    p_digest,p_occurred,v_payload);
+  RETURN true;
+END $receipt$;
+
+-- A bounce or complaint on a digest refuses the address for later
+-- notification email, as one on a single notification email does. Otherwise
+-- as 0110.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_destination(p_person uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT lower(btrim(pc.value))
+  FROM public.person_contacts pc
+  JOIN public.persons p ON p.id=pc.person_id AND p.status='active'
+  WHERE pc.person_id=p_person AND pc.kind='email' AND pc.verified_at IS NOT NULL
+    AND length(btrim(pc.value))<=254
+    AND btrim(pc.value) ~* '^[^[:space:]@]+@[^[:space:]@]+[.][[:alpha:]]{2,63}$'
+    AND lower(btrim(pc.value)) NOT LIKE '%.demo'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.contact_suppressions s
+      WHERE s.channel='email' AND s.reason<>'unsubscribed'
+        AND lower(btrim(s.address))=lower(btrim(pc.value)))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.domain_events e
+      WHERE ((e.aggregate_type='notification_delivery'
+          AND e.event_kind='notification.delivery.receipt_recorded')
+        OR (e.aggregate_type='notification_digest'
+          AND e.event_kind='notification.digest.receipt_recorded'))
+        AND e.payload->>'state' IN ('bounced','complained')
+        AND e.payload->>'destination'=lower(btrim(pc.value)))
+  ORDER BY pc.verified_at DESC,pc.id
+  LIMIT 1
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.notification_digest_boundary(text,time,smallint,text,timestamptz),
+  becomuna_auth.notification_delivery_held_for_digest(uuid),
+  becomuna_auth.my_notification_digest(),
+  becomuna_auth.set_my_notification_digest(text,time,smallint,text),
+  becomuna_auth.clear_my_notification_digest(),
+  becomuna_auth.assemble_notification_digests(integer),
+  becomuna_auth.claim_notification_digest(uuid,text),
+  becomuna_auth.begin_notification_digest(uuid,uuid,text),
+  becomuna_auth.record_notification_digest_outcome(uuid,uuid,uuid,text,text,text,boolean),
+  becomuna_auth.record_notification_digest_receipt(uuid,text,text,text,timestamptz,text)
+FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_notification_digest(),
+  becomuna_auth.set_my_notification_digest(text,time,smallint,text),
+  becomuna_auth.clear_my_notification_digest()
+TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.assemble_notification_digests(integer),
+  becomuna_auth.claim_notification_digest(uuid,text),
+  becomuna_auth.begin_notification_digest(uuid,uuid,text),
+  becomuna_auth.record_notification_digest_outcome(uuid,uuid,uuid,text,text,text,boolean),
+  becomuna_auth.record_notification_digest_receipt(uuid,text,text,text,timestamptz,text)
+TO becomuna_communications_worker;
+
+-- forward/0139-notification-delivery-controls.sql
+-- WS-COMMUNICATIONS notification delivery controls (migration
+-- 0139-notification-delivery-controls).
+-- Applied after 0138-notification-digests.
+--   1. Missing work: a class teacher records missing work for a learner whose
+--      assignment is past due with nothing submitted. The revision is released
+--      at once, so the 0110 grade producer sends its "Missing work" notice.
+--   2. Campaign email waits during the recipient's quiet hours when the
+--      prospect is a known person.
+--   3. One-click unsubscribe for optional notification email and summaries:
+--      the first attempt of a delivery is its token, as for campaign email.
+--   4. Organization managers read a person's recent notification email
+--      delivery states and whether their address can receive email.
+
+-- ---------------------------------------------------------------------------
+-- 1. Missing work
+-- ---------------------------------------------------------------------------
+
+-- Past-due assignment work with nothing submitted, for the class's teachers.
+-- Work already recorded as missing is listed too, so it can be read back.
+CREATE FUNCTION becomuna_auth.staff_outstanding_work(
+  p_class uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL
+) RETURNS TABLE (
+  evaluation_id uuid, title text, learner_person_id uuid, given_name text,
+  family_name text, due_at timestamptz, expected_head integer,
+  disposition text, released_at timestamptz
+) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT e.id,i.title,ce.person_id,p.given_name,p.family_name,ar.due_at,
+         COALESCE(v.revision,0),v.disposition,v.released_at
+  FROM public.evaluations e
+  JOIN public.gradebook_items i ON i.id=e.item_id AND i.assignment_id IS NOT NULL
+  JOIN public.class_enrollments ce ON ce.id=e.class_enrollment_id AND ce.state='active'
+  JOIN public.persons p ON p.id=ce.person_id
+  JOIN LATERAL (
+    SELECT r.id AS recipient_id,rev.due_at
+    FROM public.assignment_recipients r
+    JOIN public.assignment_revisions rev ON rev.id=r.assignment_revision_id
+    WHERE rev.assignment_id=i.assignment_id AND r.class_enrollment_id=ce.id
+      AND rev.published_at IS NOT NULL
+    ORDER BY rev.revision DESC LIMIT 1
+  ) ar ON true
+  LEFT JOIN LATERAL (
+    SELECT r.revision,r.disposition,r.released_at FROM public.evaluation_revisions r
+    WHERE r.evaluation_id=e.id ORDER BY r.revision DESC LIMIT 1
+  ) v ON true
+  WHERE e.class_id=p_class AND e.administration_key='none'
+    AND (p_after IS NULL OR e.id>p_after)
+    AND ar.due_at IS NOT NULL AND ar.due_at<now()
+    AND (v.disposition IS NULL OR v.disposition='missing')
+    AND NOT EXISTS (
+      SELECT 1 FROM public.submissions s
+      WHERE s.recipient_id=ar.recipient_id
+        AND s.state IN ('submitted','reviewed','returned'))
+    AND EXISTS (
+      SELECT 1 FROM public.class_staff_assignments ca
+      WHERE ca.class_id=p_class AND ca.person_id=becomuna_auth.actor()
+        AND ca.role IN ('teacher','instructor','grader')
+        AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now()))
+  ORDER BY e.id LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+-- Records and releases a "missing" revision. Refused when work was
+-- submitted, before the due time, or when the head moved. Replaying the same
+-- revision id returns it. A later grade of submitted work is a correction,
+-- which archives the missing-work notice (0110).
+CREATE FUNCTION becomuna_auth.record_missing_work(
+  p_session uuid, p_digest text, p_evaluation uuid, p_revision uuid,
+  p_expected_head integer, p_reason text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid; e evaluations%ROWTYPE; item gradebook_items%ROWTYPE;
+  prior evaluation_revisions%ROWTYPE; v_recipient uuid; v_due timestamptz;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_grading_context(p_evaluation,actor_id);
+  SELECT * INTO e FROM evaluations WHERE id=p_evaluation;
+  SELECT * INTO item FROM gradebook_items WHERE id=e.item_id;
+  IF EXISTS (SELECT 1 FROM evaluation_revisions v WHERE v.id=p_revision
+    AND v.evaluation_id=e.id AND v.disposition='missing' AND v.evaluator_id=actor_id) THEN
+    RETURN p_revision;
+  END IF;
+  SELECT r.id,rev.due_at INTO v_recipient,v_due
+  FROM assignment_recipients r
+  JOIN assignment_revisions rev ON rev.id=r.assignment_revision_id
+  WHERE rev.assignment_id=item.assignment_id AND r.class_enrollment_id=e.class_enrollment_id
+    AND rev.published_at IS NOT NULL
+  ORDER BY rev.revision DESC LIMIT 1;
+  IF v_recipient IS NULL OR v_due IS NULL OR v_due>=now() THEN
+    RAISE EXCEPTION 'missing work requires past-due assigned work' USING ERRCODE='check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM submissions s WHERE s.recipient_id=v_recipient
+    AND s.state IN ('submitted','reviewed','returned')) THEN
+    RAISE EXCEPTION 'submitted work cannot be recorded as missing' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO prior FROM evaluation_revisions WHERE evaluation_id=e.id
+  ORDER BY revision DESC LIMIT 1;
+  IF COALESCE(prior.revision,0) IS DISTINCT FROM p_expected_head THEN
+    RAISE EXCEPTION 'grade revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF prior.id IS NOT NULL AND prior.disposition='missing' THEN
+    RAISE EXCEPTION 'work is already recorded as missing' USING ERRCODE='check_violation';
+  END IF;
+  IF prior.id IS NOT NULL AND (p_reason IS NULL OR btrim(p_reason)='') THEN
+    RAISE EXCEPTION 'grade correction requires reason' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO evaluation_revisions(id,evaluation_id,class_enrollment_id,class_id,
+    administration_key,submission_revision_id,revision,points,feedback,state,
+    evaluator_id,recorded_at,disposition,override_reason,released_at)
+  VALUES(p_revision,e.id,e.class_enrollment_id,e.class_id,'none',NULL,
+    COALESCE(prior.revision,0)+1,NULL,NULL,'finalized',actor_id,now(),'missing',
+    NULLIF(btrim(p_reason),''),now());
+  RETURN p_revision;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Campaign email and quiet hours
+-- ---------------------------------------------------------------------------
+
+-- As 0030, and a delivery whose prospect is a person now in quiet hours is
+-- not claimed. It stays queued and is claimed once the window ends.
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_campaign_delivery(p_claim uuid,p_provider text)
+RETURNS TABLE(delivery_id uuid,claim_id uuid,expires_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_delivery uuid; v_expires timestamptz;
+BEGIN
+  IF p_claim IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$' THEN
+    RAISE EXCEPTION 'Invalid dispatch claim' USING ERRCODE='22023';
+  END IF;
+  SELECT d.id INTO v_delivery FROM public.campaign_deliveries d
+  JOIN public.campaign_recipients r ON r.id=d.recipient_id
+  JOIN public.campaigns c ON c.id=r.campaign_id
+  JOIN public.prospects pr ON pr.id=r.prospect_id
+  WHERE d.state='queued' AND c.scheduled_at<=now()
+    AND EXISTS (SELECT 1 FROM public.campaign_message_versions m WHERE m.campaign_id=c.id AND m.published_at IS NOT NULL)
+    AND (pr.person_id IS NULL OR NOT becomuna_auth.in_quiet_hours(pr.person_id,now()))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='campaign_delivery'
+      AND e.aggregate_id=d.id AND (
+        (e.event_kind='campaign.delivery.claimed' AND (e.payload->>'expiresAt')::timestamptz>now())
+        OR (e.event_kind='campaign.delivery.outcome_recorded' AND (e.payload->>'retryAfter')::timestamptz>now())
+        OR (e.event_kind='campaign.delivery.attempt_started' AND e.payload->>'provider'<>p_provider)
+      )
+    )
+  ORDER BY d.created_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED;
+  IF NOT FOUND THEN RETURN; END IF;
+  v_expires:=now()+interval '2 minutes';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(p_claim,'campaign.delivery.claimed','campaign_delivery',v_delivery,now(),
+    jsonb_build_object('provider',p_provider,'expiresAt',v_expires));
+  RETURN QUERY SELECT v_delivery,p_claim,v_expires;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. One-click unsubscribe for optional notification email
+-- ---------------------------------------------------------------------------
+
+-- The worker's token for an attempt: the delivery's first attempt event, so
+-- every retry carries the same link. Only optional email has one: activity
+-- and action-required notification email, and summaries.
+CREATE FUNCTION becomuna_auth.notification_unsubscribe_token(
+  p_aggregate_type text, p_aggregate uuid, p_attempt uuid
+) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT first_attempt.id FROM public.domain_events first_attempt
+  WHERE p_aggregate_type IN ('notification_delivery','notification_digest')
+    AND first_attempt.aggregate_type=p_aggregate_type
+    AND first_attempt.aggregate_id=p_aggregate
+    AND first_attempt.event_kind=CASE p_aggregate_type
+      WHEN 'notification_delivery' THEN 'notification.delivery.attempt_started'
+      ELSE 'notification.digest.attempt_started' END
+    AND EXISTS (
+      SELECT 1 FROM public.domain_events a
+      WHERE a.id=p_attempt AND a.aggregate_type=p_aggregate_type
+        AND a.aggregate_id=p_aggregate AND a.event_kind=first_attempt.event_kind)
+    AND (p_aggregate_type='notification_digest' OR EXISTS (
+      SELECT 1 FROM public.notification_deliveries d
+      JOIN public.notifications n ON n.id=d.notification_id
+      WHERE d.id=p_aggregate
+        AND becomuna_auth.notification_class(n.kind,n.payload) IN ('activity','action_required')))
+  ORDER BY first_attempt.occurred_at,first_attempt.id
+  LIMIT 1
+$$;
+
+-- Public and unauthenticated: the token is the only authority. It turns off
+-- the one email choice that sent the message: the "alerts" choice for
+-- action-required email, the category's choice for activity email, and for
+-- a summary the summary and every activity category. Security, emergency and
+-- transactional email cannot be turned off. Repeating it succeeds; an
+-- unknown token returns no row. Nothing about the person is disclosed.
+CREATE FUNCTION becomuna_auth.unsubscribe_notification_email(p_token uuid)
+RETURNS TABLE(choice text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_event domain_events%ROWTYPE; v_person uuid; v_kind text; v_payload jsonb;
+  v_class text; v_choice text;
+BEGIN
+  IF p_token IS NULL THEN RETURN; END IF;
+  SELECT * INTO v_event FROM domain_events e
+  WHERE e.id=p_token AND (
+    (e.aggregate_type='notification_delivery' AND e.event_kind='notification.delivery.attempt_started')
+    OR (e.aggregate_type='notification_digest' AND e.event_kind='notification.digest.attempt_started'));
+  IF NOT FOUND THEN RETURN; END IF;
+  IF v_event.aggregate_type='notification_digest' THEN
+    SELECT g.person_id INTO v_person FROM notification_digests g WHERE g.id=v_event.aggregate_id;
+    IF v_person IS NULL THEN RETURN; END IF;
+    DELETE FROM notification_digest_schedules s WHERE s.person_id=v_person;
+    UPDATE communication_preferences cp SET state='opted_out'
+    WHERE cp.person_id=v_person AND cp.channel='email'
+      AND cp.purpose IN ('learning','communications','purchases') AND cp.state='opted_in';
+    v_choice:='summary';
+  ELSE
+    SELECT n.person_id,n.kind,n.payload INTO v_person,v_kind,v_payload
+    FROM notification_deliveries d JOIN notifications n ON n.id=d.notification_id
+    WHERE d.id=v_event.aggregate_id;
+    IF v_person IS NULL THEN RETURN; END IF;
+    v_class:=becomuna_auth.notification_class(v_kind,v_payload);
+    v_choice:=CASE v_class
+      WHEN 'action_required' THEN 'alerts'
+      WHEN 'activity' THEN becomuna_auth.notification_email_purpose(v_kind,v_payload)
+    END;
+    IF v_choice IS NULL THEN RETURN; END IF;
+    INSERT INTO communication_preferences(id,person_id,channel,purpose,state)
+    VALUES(gen_random_uuid(),v_person,'email',v_choice,'opted_out')
+    ON CONFLICT (person_id,channel,purpose) DO UPDATE SET state='opted_out';
+  END IF;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(md5('notification-unsubscribe:'||p_token::text)::uuid,'notification.email.unsubscribed',
+    v_event.aggregate_type,v_event.aggregate_id,now(),jsonb_build_object('choice',v_choice))
+  ON CONFLICT (id) DO NOTHING;
+  RETURN QUERY SELECT v_choice;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Delivery readback for organization managers
+-- ---------------------------------------------------------------------------
+
+-- Whether a person's notification email can be sent: 'usable', 'none' (no
+-- verified address) or 'blocked' (bounce, complaint or suppression). The
+-- address itself is not returned.
+CREATE FUNCTION becomuna_auth.notification_email_status(p_person uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE
+    WHEN becomuna_auth.notification_email_destination(p_person) IS NOT NULL THEN 'usable'
+    WHEN EXISTS (SELECT 1 FROM public.person_contacts pc
+      WHERE pc.person_id=p_person AND pc.kind='email' AND pc.verified_at IS NOT NULL) THEN 'blocked'
+    ELSE 'none'
+  END
+$$;
+
+-- A person's 50 most recent notification email deliveries, for an actor who
+-- manages a scope the person holds a role in within the organization (the
+-- organization_person rule for contact details). Only the stored email title,
+-- the message class and the delivery facts are returned, never the payload.
+CREATE FUNCTION becomuna_auth.organization_person_notification_deliveries(
+  p_organization uuid, p_person uuid
+) RETURNS TABLE (
+  delivery_id uuid, created_at timestamptz, title text, message_class text,
+  state text, attempts integer, last_reason text, email_status text
+) LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=public,pg_temp AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id=p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id)=p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id,'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  SELECT d.id,d.created_at,becomuna_auth.notification_email_title(n.kind,n.payload),
+    becomuna_auth.notification_class(n.kind,n.payload),d.state,
+    (SELECT count(*)::integer FROM domain_events e WHERE e.aggregate_type='notification_delivery'
+      AND e.aggregate_id=d.id AND e.event_kind='notification.delivery.attempt_started'),
+    (SELECT e.payload->>'reason' FROM domain_events e WHERE e.aggregate_type='notification_delivery'
+      AND e.aggregate_id=d.id AND e.payload ? 'reason'
+      ORDER BY e.occurred_at DESC,e.id LIMIT 1),
+    becomuna_auth.notification_email_status(p_person)
+  FROM notification_deliveries d JOIN notifications n ON n.id=d.notification_id
+  WHERE n.person_id=p_person AND d.channel='email'
+  ORDER BY d.created_at DESC,d.id LIMIT 50;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.staff_outstanding_work(uuid,integer,uuid),
+  becomuna_auth.record_missing_work(uuid,text,uuid,uuid,integer,text),
+  becomuna_auth.notification_unsubscribe_token(text,uuid,uuid),
+  becomuna_auth.unsubscribe_notification_email(uuid),
+  becomuna_auth.notification_email_status(uuid),
+  becomuna_auth.organization_person_notification_deliveries(uuid,uuid)
+  FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.staff_outstanding_work(uuid,integer,uuid),
+  becomuna_auth.record_missing_work(uuid,text,uuid,uuid,integer,text),
+  becomuna_auth.unsubscribe_notification_email(uuid),
+  becomuna_auth.organization_person_notification_deliveries(uuid,uuid)
+  TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.notification_unsubscribe_token(text,uuid,uuid)
+  TO becomuna_communications_worker;
+
+-- forward/0140-class-announcements-and-alerts.sql
+-- WS-COMMUNICATIONS class announcements and school-family alerts (migration
+-- 0140-class-announcements-and-alerts).
+-- Applied after 0139-notification-delivery-controls.
+-- Product owner decisions, December 18, 2026:
+--   * A class's teachers and organization administrators post class
+--     announcements. Active learners and their guardians with learning
+--     authority are notified; announcements are "activity" (feed, and email
+--     or summary when the person turned on Communications email).
+--   * Only organization administrators send school-family alerts, to one
+--     site or the whole organization. Everyone holding a role there and the
+--     guardians of its learners are notified. Alerts are "emergency": always
+--     emailed, never held by quiet hours or summaries.
+
+CREATE TABLE public.class_announcements (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  class_id uuid NOT NULL REFERENCES public.classes(id),
+  author_person_id uuid NOT NULL REFERENCES public.persons(id),
+  title text NOT NULL,
+  body text NOT NULL,
+  published_at timestamptz NOT NULL,
+  withdrawn_at timestamptz,
+  CONSTRAINT class_announcements_title_length CHECK (char_length(title) BETWEEN 1 AND 160),
+  CONSTRAINT class_announcements_body_length CHECK (char_length(body) BETWEEN 1 AND 5000)
+);
+CREATE INDEX class_announcements_class ON public.class_announcements(class_id,published_at);
+REVOKE ALL ON public.class_announcements FROM PUBLIC,becomuna_app;
+
+CREATE TABLE public.organization_alerts (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  site_id uuid REFERENCES public.sites(id),
+  author_person_id uuid NOT NULL REFERENCES public.persons(id),
+  title text NOT NULL,
+  body text NOT NULL,
+  sent_at timestamptz NOT NULL,
+  recipient_count integer NOT NULL,
+  CONSTRAINT organization_alerts_title_length CHECK (char_length(title) BETWEEN 1 AND 160),
+  CONSTRAINT organization_alerts_body_length CHECK (char_length(body) BETWEEN 1 AND 2000),
+  CONSTRAINT organization_alerts_recipient_count CHECK (recipient_count >= 0)
+);
+CREATE INDEX organization_alerts_organization ON public.organization_alerts(organization_id,sent_at);
+REVOKE ALL ON public.organization_alerts FROM PUBLIC,becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- Class announcements
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.class_ref(p_class uuid)
+RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT er.id FROM public.entity_refs er WHERE er.class_id=p_class AND er.kind='class' LIMIT 1
+$$;
+
+-- A class's active teachers, or an organization administrator over it.
+CREATE FUNCTION becomuna_auth.can_announce_to_class(p_class uuid,p_actor uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT p_actor IS NOT NULL AND (
+    EXISTS (
+      SELECT 1 FROM public.class_staff_assignments ca
+      WHERE ca.class_id=p_class AND ca.person_id=p_actor
+        AND ca.role IN ('teacher','instructor')
+        AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now()))
+    OR COALESCE(becomuna_auth.actor_covers(becomuna_auth.class_ref(p_class),'manage_organization'),false))
+$$;
+
+-- Active learners of the class and their guardians with learning authority.
+CREATE FUNCTION becomuna_auth.class_announcement_audience(p_class uuid)
+RETURNS TABLE(person_id uuid, family boolean) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH learners AS (
+    SELECT DISTINCT ce.person_id,ce.operation_id FROM public.class_enrollments ce
+    WHERE ce.class_id=p_class AND ce.state='active' AND ce.starts_at<=now()
+      AND (ce.ends_at IS NULL OR ce.ends_at>now())
+  )
+  SELECT l.person_id,false FROM learners l
+  UNION
+  SELECT g,true FROM learners l,
+    LATERAL becomuna_auth.notification_guardians(l.person_id,l.operation_id,'learning') g
+    WHERE g NOT IN (SELECT person_id FROM learners)
+$$;
+
+-- Publishes an announcement and notifies its audience once. Replaying the
+-- same id with the same content returns it; a different content is refused.
+CREATE FUNCTION becomuna_auth.post_class_announcement(
+  p_session uuid,p_digest text,p_class uuid,p_announcement uuid,p_title text,p_body text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; prior class_announcements%ROWTYPE; r record;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT becomuna_auth.can_announce_to_class(p_class,actor_id) THEN
+    RAISE EXCEPTION 'announcement not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_announcement IS NULL OR p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 160
+     OR p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND 5000 THEN
+    RAISE EXCEPTION 'invalid announcement' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO prior FROM class_announcements WHERE id=p_announcement;
+  IF prior.id IS NOT NULL THEN
+    IF prior.class_id=p_class AND prior.author_person_id=actor_id
+       AND prior.title=btrim(p_title) AND prior.body=btrim(p_body) THEN
+      RETURN p_announcement;
+    END IF;
+    RAISE EXCEPTION 'announcement replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  INSERT INTO class_announcements(id,class_id,author_person_id,title,body,published_at)
+  VALUES(p_announcement,p_class,actor_id,btrim(p_title),btrim(p_body),now());
+  FOR r IN SELECT * FROM becomuna_auth.class_announcement_audience(p_class) a
+    WHERE a.person_id<>actor_id
+  LOOP
+    INSERT INTO notifications(id,person_id,kind,payload,state)
+    VALUES(md5('class-announcement:'||p_announcement::text||':'||r.person_id::text)::uuid,
+      r.person_id,'announcement',
+      jsonb_build_object('source','class_announcement','classId',p_class,
+        'announcementId',p_announcement,'family',r.family),'unread')
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+  RETURN p_announcement;
+END $$;
+
+-- The author or an announcer of the class withdraws it; its unread and read
+-- notifications are archived.
+CREATE FUNCTION becomuna_auth.withdraw_class_announcement(
+  p_session uuid,p_digest text,p_announcement uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; a class_announcements%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO a FROM class_announcements WHERE id=p_announcement FOR UPDATE;
+  IF a.id IS NULL OR NOT becomuna_auth.can_announce_to_class(a.class_id,actor_id) THEN
+    RAISE EXCEPTION 'announcement not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF a.withdrawn_at IS NULL THEN
+    UPDATE class_announcements SET withdrawn_at=now() WHERE id=a.id;
+    UPDATE notifications n SET state='archived'
+    WHERE n.kind='announcement' AND n.payload->>'source'='class_announcement'
+      AND n.payload->>'announcementId'=a.id::text AND n.state IN ('unread','read');
+  END IF;
+  RETURN a.id;
+END $$;
+
+-- Announcements of a class, newest first: for its announcers, everything;
+-- for anyone else, the published ones they were notified of.
+-- Whether the actor may read a class's announcements: 'manage' for those who
+-- may post, 'read' for the audience or anyone already notified, else NULL.
+CREATE FUNCTION becomuna_auth.class_announcement_access(p_class uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE
+    WHEN becomuna_auth.can_announce_to_class(p_class,becomuna_auth.actor()) THEN 'manage'
+    WHEN EXISTS (SELECT 1 FROM becomuna_auth.class_announcement_audience(p_class) a
+                 WHERE a.person_id=becomuna_auth.actor())
+      OR EXISTS (SELECT 1 FROM public.notifications n
+                 WHERE n.person_id=becomuna_auth.actor() AND n.kind='announcement'
+                   AND n.payload->>'classId'=p_class::text) THEN 'read'
+  END
+$$;
+
+CREATE FUNCTION becomuna_auth.class_announcements_for(
+  p_class uuid,p_limit integer DEFAULT 50,p_before timestamptz DEFAULT NULL
+) RETURNS TABLE(
+  announcement_id uuid,class_id uuid,author_person_id uuid,author_name text,
+  title text,body text,published_at timestamptz,withdrawn_at timestamptz,can_manage boolean
+) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT a.id,a.class_id,a.author_person_id,
+    concat_ws(' ',p.given_name,p.family_name),a.title,a.body,a.published_at,a.withdrawn_at,
+    becomuna_auth.can_announce_to_class(a.class_id,becomuna_auth.actor())
+  FROM public.class_announcements a
+  JOIN public.persons p ON p.id=a.author_person_id
+  WHERE a.class_id=p_class AND (p_before IS NULL OR a.published_at<p_before)
+    AND (becomuna_auth.can_announce_to_class(a.class_id,becomuna_auth.actor())
+      OR (a.withdrawn_at IS NULL AND EXISTS (
+        SELECT 1 FROM public.notifications n
+        WHERE n.person_id=becomuna_auth.actor() AND n.kind='announcement'
+          AND n.payload->>'announcementId'=a.id::text)))
+  ORDER BY a.published_at DESC,a.id LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+-- ---------------------------------------------------------------------------
+-- School-family alerts
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.organization_ref(p_organization uuid)
+RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT er.id FROM public.entity_refs er
+  WHERE er.organization_id=p_organization AND er.kind='organization' LIMIT 1
+$$;
+
+-- Everyone with a current role in the organization, or in the site and the
+-- scopes under it, the learners enrolled in its classes there, and the
+-- guardians of those people.
+CREATE FUNCTION becomuna_auth.organization_alert_audience(p_organization uuid,p_site uuid)
+RETURNS TABLE(person_id uuid) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH members AS (
+    SELECT DISTINCT ra.person_id FROM public.role_assignments ra
+    WHERE ra.revoked_at IS NULL AND ra.valid_from<=now()
+      AND (ra.valid_to IS NULL OR ra.valid_to>now())
+      AND becomuna_auth.organization_of_ref(ra.scope_id)=p_organization
+      AND (p_site IS NULL OR EXISTS (
+        SELECT 1 FROM public.entity_refs site_ref
+        WHERE site_ref.site_id=p_site AND site_ref.kind='site'
+          AND becomuna_auth.scope_covers(site_ref.id,ra.scope_id)))
+    UNION
+    -- Learners enrolled in the organization's classes (under the site).
+    SELECT DISTINCT ce.person_id FROM public.class_enrollments ce
+    JOIN public.entity_refs class_ref ON class_ref.class_id=ce.class_id AND class_ref.kind='class'
+    WHERE ce.state='active' AND ce.starts_at<=now()
+      AND (ce.ends_at IS NULL OR ce.ends_at>now())
+      AND becomuna_auth.organization_of_ref(class_ref.id)=p_organization
+      AND (p_site IS NULL OR EXISTS (
+        SELECT 1 FROM public.entity_refs site_ref
+        WHERE site_ref.site_id=p_site AND site_ref.kind='site'
+          AND becomuna_auth.scope_covers(site_ref.id,class_ref.id)))
+  )
+  SELECT m.person_id FROM members m
+  UNION
+  SELECT ga.guardian_id FROM public.guardian_authorities ga
+  JOIN members m ON m.person_id=ga.dependent_id
+  WHERE ga.revoked_at IS NULL AND ga.valid_from<=now()
+    AND (ga.valid_to IS NULL OR ga.valid_to>now())
+$$;
+
+-- Sends an emergency alert. Only organization administrators; a site must
+-- belong to the organization. Replay with the same content returns it.
+CREATE FUNCTION becomuna_auth.send_organization_alert(
+  p_session uuid,p_digest text,p_organization uuid,p_site uuid,p_alert uuid,p_title text,p_body text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; prior organization_alerts%ROWTYPE; n integer:=0; r record;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT COALESCE(becomuna_auth.actor_covers(becomuna_auth.organization_ref(p_organization),
+       'manage_organization'),false) THEN
+    RAISE EXCEPTION 'alert not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_site IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM sites s WHERE s.id=p_site AND s.owner_id=p_organization) THEN
+    RAISE EXCEPTION 'site is not in the organization' USING ERRCODE='check_violation';
+  END IF;
+  IF p_alert IS NULL OR p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 160
+     OR p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND 2000 THEN
+    RAISE EXCEPTION 'invalid alert' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO prior FROM organization_alerts WHERE id=p_alert;
+  IF prior.id IS NOT NULL THEN
+    IF prior.organization_id=p_organization AND prior.site_id IS NOT DISTINCT FROM p_site
+       AND prior.author_person_id=actor_id AND prior.title=btrim(p_title)
+       AND prior.body=btrim(p_body) THEN
+      RETURN p_alert;
+    END IF;
+    RAISE EXCEPTION 'alert replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  INSERT INTO organization_alerts(id,organization_id,site_id,author_person_id,title,body,sent_at,recipient_count)
+  VALUES(p_alert,p_organization,p_site,actor_id,btrim(p_title),btrim(p_body),now(),0);
+  FOR r IN SELECT * FROM becomuna_auth.organization_alert_audience(p_organization,p_site) LOOP
+    INSERT INTO notifications(id,person_id,kind,payload,state)
+    VALUES(md5('organization-alert:'||p_alert::text||':'||r.person_id::text)::uuid,
+      r.person_id,'safety',
+      jsonb_build_object('source','organization_alert','organizationId',p_organization,
+        'alertId',p_alert),'unread')
+    ON CONFLICT (id) DO NOTHING;
+    n:=n+1;
+  END LOOP;
+  UPDATE organization_alerts SET recipient_count=n WHERE id=p_alert;
+  RETURN p_alert;
+END $$;
+
+-- An alert: for its organization's administrators, or a person notified of it.
+CREATE FUNCTION becomuna_auth.organization_alert(p_alert uuid)
+RETURNS TABLE(
+  alert_id uuid,organization_id uuid,organization_name text,site_id uuid,site_name text,
+  title text,body text,sent_at timestamptz,recipient_count integer
+) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT a.id,a.organization_id,o.name,a.site_id,s.name,a.title,a.body,a.sent_at,
+    CASE WHEN COALESCE(becomuna_auth.actor_covers(becomuna_auth.organization_ref(a.organization_id),
+      'manage_organization'),false) THEN a.recipient_count END
+  FROM public.organization_alerts a
+  JOIN public.organizations o ON o.id=a.organization_id
+  LEFT JOIN public.sites s ON s.id=a.site_id
+  WHERE a.id=p_alert AND (
+    COALESCE(becomuna_auth.actor_covers(becomuna_auth.organization_ref(a.organization_id),
+      'manage_organization'),false)
+    OR EXISTS (SELECT 1 FROM public.notifications n
+      WHERE n.person_id=becomuna_auth.actor() AND n.kind='safety'
+        AND n.payload->>'alertId'=a.id::text))
+$$;
+
+-- An organization's alerts, newest first, for its administrators.
+CREATE FUNCTION becomuna_auth.organization_alerts_for(p_organization uuid,p_limit integer DEFAULT 50)
+RETURNS TABLE(
+  alert_id uuid,site_id uuid,site_name text,title text,body text,sent_at timestamptz,
+  recipient_count integer,author_name text
+) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF NOT COALESCE(becomuna_auth.actor_covers(becomuna_auth.organization_ref(p_organization),
+       'manage_organization'),false) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  SELECT a.id,a.site_id,s.name,a.title,a.body,a.sent_at,a.recipient_count,
+    concat_ws(' ',p.given_name,p.family_name)
+  FROM organization_alerts a
+  LEFT JOIN sites s ON s.id=a.site_id
+  JOIN persons p ON p.id=a.author_person_id
+  WHERE a.organization_id=p_organization
+  ORDER BY a.sent_at DESC,a.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- Message class, email purpose and title (the SDK vocabulary must agree)
+-- ---------------------------------------------------------------------------
+
+-- As 0135-calendar-closures-and-due-dates with the two producers added.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_class(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event' IN (
+      'account.sign_in.new_device','account.sessions.revoked_by_administrator')
+      THEN 'security'
+    WHEN p_kind='academic' AND p_payload->>'source'='grade' THEN
+      CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END
+    WHEN p_kind='academic' AND p_payload->>'source' IN ('report_card','learning_credential')
+      THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'action_required'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'activity'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'activity'
+    WHEN p_kind='safety' AND p_payload->>'source'='organization_alert' THEN 'emergency'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN 'action_required'
+      WHEN 'attendance.absence.recorded' THEN 'action_required'
+      WHEN 'attendance.excuse.reviewed' THEN 'transactional'
+      WHEN 'attendance.notice.acknowledged' THEN 'transactional'
+      WHEN 'enrollment.changed' THEN 'transactional'
+      WHEN 'purchase.fulfilled' THEN 'transactional'
+      WHEN 'purchase.refunded' THEN 'transactional'
+      END
+  END
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_purpose(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'learning'
+    WHEN p_kind='workflow' AND p_payload->>'event'='calendar.event.changed' THEN 'schedule'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'communications'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('purchase.fulfilled','purchase.refunded') THEN 'purchases'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN (
+      'attendance.excuse.reviewed','attendance.notice.acknowledged',
+      'attendance.absence.recorded','enrollment.changed') THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source' IN (
+      'report_card','learning_credential','grade') THEN 'learning'
+  END
+$$;
+
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_title(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event'='account.sign_in.new_device' THEN 'New sign-in to your account'
+    WHEN p_kind='other' AND p_payload->>'event'='account.sessions.revoked_by_administrator' THEN 'Signed out by an administrator'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'Conference booked'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN CASE p_payload->>'context'
+      WHEN 'appointment' THEN 'Upcoming appointment'
+      WHEN 'class_session' THEN 'Upcoming class session'
+      WHEN 'organization_event' THEN 'Upcoming event' END
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'Assignment due tomorrow'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'New message'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'New class announcement'
+    WHEN p_kind='safety' AND p_payload->>'source'='organization_alert' THEN 'Urgent notice'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.fulfilled' THEN 'Purchase complete'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.refunded' THEN 'Refund issued'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN CASE p_payload->>'context'||'.'||(p_payload->>'change')
+        WHEN 'appointment.rescheduled' THEN 'Appointment rescheduled'
+        WHEN 'appointment.cancelled' THEN 'Appointment cancelled'
+        WHEN 'class_session.rescheduled' THEN 'Class session rescheduled'
+        WHEN 'class_session.cancelled' THEN 'Class session cancelled'
+        WHEN 'organization_event.rescheduled' THEN 'Event rescheduled'
+        WHEN 'organization_event.cancelled' THEN 'Event cancelled'
+        WHEN 'organization_event.invited' THEN 'Event invitation' END
+      WHEN 'attendance.excuse.reviewed' THEN CASE p_payload->>'decision'
+        WHEN 'approved' THEN 'Absence excuse approved'
+        WHEN 'denied' THEN 'Absence excuse declined' END
+      WHEN 'attendance.notice.acknowledged' THEN 'Absence notice acknowledged'
+      WHEN 'attendance.absence.recorded' THEN 'Absence recorded'
+      WHEN 'enrollment.changed' THEN CASE p_payload->>'state'
+        WHEN 'active' THEN 'Enrollment confirmed'
+        WHEN 'withdrawn' THEN 'Enrollment withdrawn'
+        WHEN 'transferred' THEN 'Enrollment transferred'
+        WHEN 'completed' THEN 'Enrollment completed'
+        WHEN 'cancelled' THEN 'Enrollment cancelled' END
+      END
+    WHEN p_kind='academic' THEN CASE p_payload->>'source'
+      WHEN 'report_card' THEN CASE p_payload->>'event'
+        WHEN 'published' THEN 'Report card published'
+        WHEN 'corrected' THEN 'Report card corrected' END
+      WHEN 'learning_credential' THEN CASE p_payload->>'event'
+        WHEN 'issued' THEN 'Credential issued'
+        WHEN 'reissued' THEN 'Credential replaced'
+        WHEN 'revoked' THEN 'Credential revoked' END
+      WHEN 'grade' THEN CASE p_payload->>'event'
+        WHEN 'feedback' THEN 'New feedback'
+        WHEN 'missing' THEN 'Missing work'
+        WHEN 'corrected' THEN 'Grade updated'
+        WHEN 'released' THEN CASE WHEN p_payload->>'hasFeedback'='true'
+          THEN 'Grade and feedback released' ELSE 'Grade released' END
+        END
+      END
+  END
+$$;
+
+
+REVOKE ALL ON FUNCTION becomuna_auth.class_ref(uuid),
+  becomuna_auth.can_announce_to_class(uuid,uuid),
+  becomuna_auth.class_announcement_audience(uuid),
+  becomuna_auth.organization_ref(uuid),
+  becomuna_auth.organization_alert_audience(uuid,uuid),
+  becomuna_auth.post_class_announcement(uuid,text,uuid,uuid,text,text),
+  becomuna_auth.withdraw_class_announcement(uuid,text,uuid),
+  becomuna_auth.class_announcements_for(uuid,integer,timestamptz),
+  becomuna_auth.class_announcement_access(uuid),
+  becomuna_auth.send_organization_alert(uuid,text,uuid,uuid,uuid,text,text),
+  becomuna_auth.organization_alert(uuid),
+  becomuna_auth.organization_alerts_for(uuid,integer)
+  FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.post_class_announcement(uuid,text,uuid,uuid,text,text),
+  becomuna_auth.withdraw_class_announcement(uuid,text,uuid),
+  becomuna_auth.class_announcements_for(uuid,integer,timestamptz),
+  becomuna_auth.class_announcement_access(uuid),
+  becomuna_auth.send_organization_alert(uuid,text,uuid,uuid,uuid,text,text),
+  becomuna_auth.organization_alert(uuid),
+  becomuna_auth.organization_alerts_for(uuid,integer)
+  TO becomuna_app;
+
+-- forward/0141-notification-web-push.sql
+-- WS-COMMUNICATIONS web push (migration 0141-notification-web-push).
+-- Applied after 0140-class-announcements-and-alerts.
+--
+-- Standard web push (RFC 8030) with VAPID (RFC 8292): a person's browser
+-- registers a push subscription; the communications worker encrypts each
+-- message for it (RFC 8291) and posts it to the browser's push service.
+-- There is no third-party push service.
+--
+-- Push follows the notification channel standard:
+--   security and emergency: always pushed, never held for quiet hours;
+--   action_required: pushed unless the person turns push off for 'alerts';
+--   activity: pushed unless turned off for its category; at most three in
+--     ten minutes, later ones stay in the app;
+--   transactional: never pushed.
+-- A push carries the stored notification title only and links into the app.
+-- Repeats are collapsed by tagging each push with its notification id.
+--
+-- Escalation: while a push for a needs-attention notification is queued or
+-- was sent, its email waits fifteen minutes; reading it in the app first
+-- skips the email (begin_notification_delivery already skips read
+-- needs-attention email).
+
+CREATE TABLE public.notification_push_subscriptions (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  endpoint text NOT NULL,
+  p256dh text NOT NULL,
+  auth text NOT NULL,
+  user_agent text,
+  last_success_at timestamptz,
+  revoked_at timestamptz,
+  CONSTRAINT notification_push_subscriptions_endpoint_check CHECK (
+    endpoint ~ '^https://[^[:space:]]+$' AND char_length(endpoint) <= 2048),
+  CONSTRAINT notification_push_subscriptions_keys_check CHECK (
+    p256dh ~ '^[A-Za-z0-9_-]{80,100}={0,2}$' AND auth ~ '^[A-Za-z0-9_-]{16,32}={0,2}$'),
+  CONSTRAINT notification_push_subscriptions_user_agent_check CHECK (
+    user_agent IS NULL OR char_length(user_agent) <= 300)
+);
+CREATE UNIQUE INDEX notification_push_subscriptions_active_endpoint
+  ON public.notification_push_subscriptions (endpoint) WHERE (revoked_at IS NULL);
+CREATE INDEX notification_push_subscriptions_person_id_idx
+  ON public.notification_push_subscriptions (person_id);
+REVOKE ALL ON public.notification_push_subscriptions FROM PUBLIC, becomuna_app;
+
+-- Push choices use the existing channel choices with channel 'push'.
+CREATE OR REPLACE FUNCTION becomuna_auth.set_channel_choice(
+  p_session uuid,
+  p_digest text,
+  p_choice uuid,
+  p_channel text,
+  p_purpose text,
+  p_state text
+) RETURNS TABLE (
+  id uuid,
+  channel text,
+  purpose text,
+  state text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  existing communication_preferences%ROWTYPE;
+  cleaned_purpose text;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  cleaned_purpose := btrim(p_purpose);
+  IF p_choice IS NULL OR p_channel NOT IN ('email', 'phone', 'mail', 'push')
+     OR cleaned_purpose IS NULL OR cleaned_purpose = '' OR char_length(cleaned_purpose) > 80
+     OR p_state NOT IN ('opted_in', 'opted_out') THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM communication_preferences WHERE communication_preferences.id = p_choice;
+  IF FOUND THEN
+    IF existing.person_id IS DISTINCT FROM actor_id OR existing.channel IS DISTINCT FROM p_channel
+       OR existing.purpose IS DISTINCT FROM cleaned_purpose THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    UPDATE communication_preferences
+       SET state = p_state
+     WHERE communication_preferences.id = p_choice
+       AND communication_preferences.state IS DISTINCT FROM p_state;
+  ELSE
+    IF EXISTS (
+      SELECT 1 FROM communication_preferences preference
+      WHERE preference.person_id = actor_id
+        AND preference.channel = p_channel
+        AND preference.purpose = cleaned_purpose
+    ) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    INSERT INTO communication_preferences (id, person_id, channel, purpose, state)
+    VALUES (p_choice, actor_id, p_channel, cleaned_purpose, p_state);
+  END IF;
+  id := p_choice;
+  channel := p_channel;
+  purpose := cleaned_purpose;
+  state := p_state;
+  RETURN NEXT;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- The person's own subscriptions
+-- ---------------------------------------------------------------------------
+
+-- Registers this browser for the actor. An endpoint belongs to one active
+-- subscription; re-registering it (for example after another person signed
+-- in on the same browser) moves it to the actor. A person keeps at most ten
+-- browsers; the least recently registered beyond that is removed.
+CREATE FUNCTION becomuna_auth.save_my_push_subscription(
+  p_session uuid,p_digest text,p_subscription uuid,p_endpoint text,
+  p_p256dh text,p_auth text,p_user_agent text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; prior notification_push_subscriptions%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  IF p_subscription IS NULL OR p_endpoint IS NULL OR p_p256dh IS NULL OR p_auth IS NULL THEN
+    RAISE EXCEPTION 'invalid push subscription' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO prior FROM notification_push_subscriptions
+  WHERE endpoint=p_endpoint AND revoked_at IS NULL FOR UPDATE;
+  IF prior.id IS NOT NULL AND prior.person_id=actor_id
+     AND prior.p256dh=p_p256dh AND prior.auth=p_auth THEN
+    RETURN prior.id;
+  END IF;
+  IF prior.id IS NOT NULL THEN
+    UPDATE notification_push_subscriptions SET revoked_at=now() WHERE id=prior.id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM notification_push_subscriptions WHERE id=p_subscription) THEN
+    RAISE EXCEPTION 'push subscription replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  INSERT INTO notification_push_subscriptions(id,person_id,endpoint,p256dh,auth,user_agent)
+  VALUES(p_subscription,actor_id,p_endpoint,p_p256dh,p_auth,
+    NULLIF(left(btrim(p_user_agent),300),''));
+  UPDATE notification_push_subscriptions SET revoked_at=now()
+  WHERE id IN (
+    SELECT s.id FROM notification_push_subscriptions s
+    WHERE s.person_id=actor_id AND s.revoked_at IS NULL
+    ORDER BY s.created_at DESC,s.id OFFSET 10);
+  RETURN p_subscription;
+END $$;
+
+-- Removes this browser for the actor. Removing an unknown or already removed
+-- endpoint changes nothing.
+CREATE FUNCTION becomuna_auth.remove_my_push_subscription(
+  p_session uuid,p_digest text,p_endpoint text
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; n integer;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  UPDATE notification_push_subscriptions SET revoked_at=now()
+  WHERE endpoint=p_endpoint AND person_id=actor_id AND revoked_at IS NULL;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  RETURN n>0;
+END $$;
+
+CREATE FUNCTION becomuna_auth.my_push_subscriptions()
+RETURNS TABLE(subscription_id uuid,endpoint text,user_agent text,created_at timestamptz,last_success_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT s.id,s.endpoint,s.user_agent,s.created_at,s.last_success_at
+  FROM public.notification_push_subscriptions s
+  WHERE s.person_id=becomuna_auth.actor() AND s.revoked_at IS NULL
+  ORDER BY s.created_at DESC,s.id
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Which notifications are pushed
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.notification_push_wanted(p_person uuid,p_kind text,p_payload jsonb)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE becomuna_auth.notification_class(p_kind,p_payload)
+    WHEN 'security' THEN true
+    WHEN 'emergency' THEN true
+    WHEN 'action_required' THEN NOT EXISTS (
+      SELECT 1 FROM public.communication_preferences cp
+      WHERE cp.person_id=p_person AND cp.channel='push'
+        AND cp.purpose='alerts' AND cp.state='opted_out')
+    WHEN 'activity' THEN NOT EXISTS (
+      SELECT 1 FROM public.communication_preferences cp
+      WHERE cp.person_id=p_person AND cp.channel='push'
+        AND cp.purpose=becomuna_auth.notification_email_purpose(p_kind,p_payload)
+        AND cp.state='opted_out')
+    ELSE false
+  END
+$$;
+
+CREATE FUNCTION becomuna_auth.enqueue_notification_push()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF NEW.state<>'unread'
+     OR becomuna_auth.notification_email_title(NEW.kind,NEW.payload) IS NULL
+     OR NOT EXISTS (SELECT 1 FROM public.notification_push_subscriptions s
+       WHERE s.person_id=NEW.person_id AND s.revoked_at IS NULL)
+     OR NOT becomuna_auth.notification_push_wanted(NEW.person_id,NEW.kind,NEW.payload) THEN
+    RETURN NEW;
+  END IF;
+  INSERT INTO public.notification_deliveries(id,notification_id,channel,provider_ref,state,attempted_at)
+  VALUES(md5('notification-push:'||NEW.id::text)::uuid,NEW.id,'push',NULL,'queued',now())
+  ON CONFLICT(id) DO NOTHING;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER notifications_enqueue_push AFTER INSERT ON public.notifications
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.enqueue_notification_push();
+
+-- ---------------------------------------------------------------------------
+-- Worker
+-- ---------------------------------------------------------------------------
+
+-- Leases one queued push for two minutes. Pushes other than security and
+-- emergency wait for the end of the person's quiet hours.
+CREATE FUNCTION becomuna_auth.claim_notification_push(p_claim uuid)
+RETURNS TABLE(delivery_id uuid,claim_id uuid,expires_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_delivery uuid; v_expires timestamptz;
+BEGIN
+  IF p_claim IS NULL THEN
+    RAISE EXCEPTION 'Invalid dispatch claim' USING ERRCODE='22023';
+  END IF;
+  SELECT d.id INTO v_delivery FROM public.notification_deliveries d
+  JOIN public.notifications n ON n.id=d.notification_id
+  WHERE d.state='queued' AND d.channel='push'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_delivery'
+      AND e.aggregate_id=d.id AND (
+        -- A lease ends when it expires or its outcome is recorded.
+        (e.event_kind='notification.push.claimed' AND (e.payload->>'expiresAt')::timestamptz>now()
+          AND NOT EXISTS (SELECT 1 FROM public.domain_events o
+            WHERE o.event_kind='notification.push.outcome_recorded' AND o.aggregate_id=d.id
+              AND o.payload->>'claimId'=e.id::text))
+        OR (e.event_kind='notification.push.outcome_recorded' AND (e.payload->>'retryAfter')::timestamptz>now())))
+    AND (COALESCE(becomuna_auth.notification_class(n.kind,n.payload),'activity') IN ('security','emergency')
+      OR NOT becomuna_auth.in_quiet_hours(n.person_id,now()))
+  ORDER BY d.created_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED;
+  IF NOT FOUND THEN RETURN; END IF;
+  v_expires:=now()+interval '2 minutes';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(p_claim,'notification.push.claimed','notification_delivery',v_delivery,now(),
+    jsonb_build_object('expiresAt',v_expires));
+  RETURN QUERY SELECT v_delivery,p_claim,v_expires;
+END $$;
+
+CREATE FUNCTION becomuna_auth.require_notification_push_claim(p_delivery uuid,p_claim uuid)
+RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM domain_events e
+    WHERE e.id=p_claim AND e.event_kind='notification.push.claimed'
+      AND e.aggregate_type='notification_delivery' AND e.aggregate_id=p_delivery
+      AND (e.payload->>'expiresAt')::timestamptz>now()) THEN
+    RAISE EXCEPTION 'push claim is not current' USING ERRCODE='serialization_failure';
+  END IF;
+END $$;
+
+-- The message for a leased push and the subscriptions to send it to. A push
+-- that is no longer wanted is closed instead and returns no row:
+--   read or archived in the app (security and emergency are still sent);
+--   older than its time to live;
+--   a fourth update push in ten minutes;
+--   no active subscription.
+CREATE FUNCTION becomuna_auth.notification_push_message(p_delivery uuid,p_claim uuid)
+RETURNS TABLE(notification_id uuid,kind text,payload jsonb,message_class text,title text,
+  urgency text,ttl_seconds integer,subscriptions jsonb)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE d notification_deliveries%ROWTYPE; n notifications%ROWTYPE; v_class text;
+  v_ttl integer; v_reason text; v_subs jsonb;
+BEGIN
+  PERFORM becomuna_auth.require_notification_push_claim(p_delivery,p_claim);
+  SELECT * INTO d FROM notification_deliveries WHERE id=p_delivery AND channel='push' FOR UPDATE;
+  IF NOT FOUND OR d.state<>'queued' THEN RETURN; END IF;
+  SELECT * INTO n FROM notifications WHERE id=d.notification_id;
+  v_class:=COALESCE(becomuna_auth.notification_class(n.kind,n.payload),'activity');
+  v_ttl:=CASE WHEN v_class IN ('security','emergency') THEN 86400 ELSE 14400 END;
+  SELECT jsonb_agg(jsonb_build_object('subscriptionId',s.id,'endpoint',s.endpoint,
+      'p256dh',s.p256dh,'auth',s.auth) ORDER BY s.created_at,s.id)
+    INTO v_subs FROM notification_push_subscriptions s
+    WHERE s.person_id=n.person_id AND s.revoked_at IS NULL;
+  v_reason:=CASE
+    WHEN n.state<>'unread' AND v_class NOT IN ('security','emergency') THEN 'read_in_app'
+    WHEN d.created_at<now()-make_interval(secs=>v_ttl) THEN 'expired'
+    WHEN v_class='activity' AND (
+      SELECT count(*) FROM notification_deliveries o
+      JOIN notifications on2 ON on2.id=o.notification_id
+      WHERE o.channel='push' AND o.state='sent' AND on2.person_id=n.person_id
+        AND o.attempted_at>now()-interval '10 minutes')>=3 THEN 'rate_limited'
+    WHEN v_subs IS NULL THEN 'no_subscription'
+  END;
+  IF v_reason IS NOT NULL THEN
+    UPDATE notification_deliveries SET state=CASE WHEN v_reason='expired' THEN 'failed' ELSE 'suppressed' END,
+      attempted_at=now() WHERE id=p_delivery;
+    INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'notification.push.closed','notification_delivery',p_delivery,now(),
+      jsonb_build_object('reason',v_reason));
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT n.id,n.kind,n.payload,v_class,
+    becomuna_auth.notification_email_title(n.kind,n.payload),
+    CASE v_class WHEN 'security' THEN 'high' WHEN 'emergency' THEN 'high'
+      WHEN 'action_required' THEN 'normal' ELSE 'low' END,
+    v_ttl,v_subs;
+END $$;
+
+-- Records what each push service said. A subscription the service reports
+-- gone (404 or 410) is removed. Any accepted push marks the delivery sent;
+-- otherwise it is retried after 1, 4 and 9 minutes and then fails.
+CREATE FUNCTION becomuna_auth.record_notification_push_outcome(
+  p_delivery uuid,p_claim uuid,p_results jsonb
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE d notification_deliveries%ROWTYPE; r jsonb; v_accepted integer:=0; v_attempts integer;
+  v_state text; v_retry timestamptz;
+BEGIN
+  PERFORM becomuna_auth.require_notification_push_claim(p_delivery,p_claim);
+  IF p_results IS NULL OR jsonb_typeof(p_results)<>'array' OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_results) x
+    WHERE jsonb_typeof(x)<>'object' OR x->>'outcome' IS NULL
+      OR x->>'outcome' NOT IN ('accepted','gone','failed')
+      OR x->>'subscriptionId' !~ '^[0-9a-fA-F-]{36}$') THEN
+    RAISE EXCEPTION 'invalid push outcome' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO d FROM notification_deliveries WHERE id=p_delivery AND channel='push' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'unknown push delivery' USING ERRCODE='no_data_found'; END IF;
+  IF EXISTS (SELECT 1 FROM domain_events e WHERE e.event_kind='notification.push.outcome_recorded'
+    AND e.aggregate_id=p_delivery AND e.payload->>'claimId'=p_claim::text) THEN
+    RETURN d.state;
+  END IF;
+  FOR r IN SELECT * FROM jsonb_array_elements(p_results) LOOP
+    IF r->>'outcome'='accepted' THEN
+      v_accepted:=v_accepted+1;
+      UPDATE notification_push_subscriptions SET last_success_at=now()
+      WHERE id=(r->>'subscriptionId')::uuid;
+    ELSIF r->>'outcome'='gone' THEN
+      UPDATE notification_push_subscriptions SET revoked_at=now()
+      WHERE id=(r->>'subscriptionId')::uuid AND revoked_at IS NULL;
+    END IF;
+  END LOOP;
+  SELECT count(*)+1 INTO v_attempts FROM domain_events e
+  WHERE e.event_kind='notification.push.outcome_recorded' AND e.aggregate_id=p_delivery;
+  IF v_accepted>0 THEN
+    v_state:='sent';
+  ELSIF v_attempts>=4 OR NOT EXISTS (
+    SELECT 1 FROM notification_push_subscriptions s JOIN notifications n ON n.person_id=s.person_id
+    WHERE n.id=d.notification_id AND s.revoked_at IS NULL) THEN
+    v_state:='failed';
+  ELSE
+    v_state:='queued';
+    v_retry:=now()+make_interval(mins=>v_attempts*v_attempts);
+  END IF;
+  UPDATE notification_deliveries SET state=v_state,attempted_at=now() WHERE id=p_delivery;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'notification.push.outcome_recorded','notification_delivery',p_delivery,now(),
+    jsonb_build_object('claimId',p_claim,'state',v_state,'accepted',v_accepted,
+      'attempt',v_attempts,'retryAfter',v_retry,'results',(
+        SELECT jsonb_agg(jsonb_build_object('subscriptionId',x->>'subscriptionId',
+          'outcome',x->>'outcome','status',x->'status')) FROM jsonb_array_elements(p_results) x)));
+  RETURN v_state;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- Escalation: needs-attention email waits for the push
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_notification_delivery(p_claim uuid,p_provider text)
+RETURNS TABLE(delivery_id uuid,claim_id uuid,expires_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_delivery uuid; v_expires timestamptz;
+BEGIN
+  IF p_claim IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$' THEN
+    RAISE EXCEPTION 'Invalid dispatch claim' USING ERRCODE='22023';
+  END IF;
+  SELECT d.id INTO v_delivery FROM public.notification_deliveries d
+  WHERE d.state='queued' AND d.channel='email'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.domain_events e WHERE e.aggregate_type='notification_delivery'
+      AND e.aggregate_id=d.id AND (
+        (e.event_kind='notification.delivery.claimed' AND (e.payload->>'expiresAt')::timestamptz>now())
+        OR (e.event_kind='notification.delivery.outcome_recorded' AND (e.payload->>'retryAfter')::timestamptz>now())
+        OR (e.event_kind='notification.delivery.attempt_started' AND e.payload->>'provider'<>p_provider)
+      )
+    )
+    -- Quiet hours hold email for every class except security and emergency.
+    AND NOT EXISTS (
+      SELECT 1 FROM public.notifications n
+      WHERE n.id=d.notification_id
+        AND COALESCE(becomuna_auth.notification_class(n.kind,n.payload),'activity')
+          NOT IN ('security','emergency')
+        AND becomuna_auth.in_quiet_hours(n.person_id,now())
+    )
+    -- Activity email waits ten minutes so reading it in the app first skips it.
+    AND NOT EXISTS (
+      SELECT 1 FROM public.notifications n
+      WHERE n.id=d.notification_id AND d.created_at>now()-interval '10 minutes'
+        AND becomuna_auth.notification_class(n.kind,n.payload)='activity'
+    )
+    -- Needs-attention email waits fifteen minutes behind its push, so
+    -- reading the push first skips the email.
+    AND NOT EXISTS (
+      SELECT 1 FROM public.notifications n
+      JOIN public.notification_deliveries p ON p.notification_id=n.id AND p.channel='push'
+        AND p.state IN ('queued','sent')
+      WHERE n.id=d.notification_id AND d.created_at>now()-interval '15 minutes'
+        AND becomuna_auth.notification_class(n.kind,n.payload)='action_required'
+    )
+    AND NOT becomuna_auth.notification_delivery_held_for_digest(d.id)
+  ORDER BY d.created_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED;
+  IF NOT FOUND THEN RETURN; END IF;
+  v_expires:=now()+interval '2 minutes';
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(p_claim,'notification.delivery.claimed','notification_delivery',v_delivery,now(),
+    jsonb_build_object('provider',p_provider,'expiresAt',v_expires));
+  RETURN QUERY SELECT v_delivery,p_claim,v_expires;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.save_my_push_subscription(uuid,text,uuid,text,text,text,text),
+  becomuna_auth.remove_my_push_subscription(uuid,text,text),
+  becomuna_auth.my_push_subscriptions(),
+  becomuna_auth.notification_push_wanted(uuid,text,jsonb),
+  becomuna_auth.enqueue_notification_push(),
+  becomuna_auth.claim_notification_push(uuid),
+  becomuna_auth.require_notification_push_claim(uuid,uuid),
+  becomuna_auth.notification_push_message(uuid,uuid),
+  becomuna_auth.record_notification_push_outcome(uuid,uuid,jsonb)
+  FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.save_my_push_subscription(uuid,text,uuid,text,text,text,text),
+  becomuna_auth.remove_my_push_subscription(uuid,text,text),
+  becomuna_auth.my_push_subscriptions()
+  TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_notification_push(uuid),
+  becomuna_auth.notification_push_message(uuid,uuid),
+  becomuna_auth.record_notification_push_outcome(uuid,uuid,jsonb)
+  TO becomuna_communications_worker;
 
 COMMIT;

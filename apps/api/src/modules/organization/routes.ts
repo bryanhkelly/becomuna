@@ -1434,6 +1434,75 @@ export function registerOrganizationRoutes(
   );
 
   app.get(
+    '/api/v1/organizations/:organizationId/people/:personId/notification-deliveries',
+    {
+      schema: {
+        operationId: 'listOrganizationPersonNotificationDeliveries',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'personId'],
+          properties: { organizationId: uuidSchema, personId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['emailStatus', 'items'],
+            properties: {
+              emailStatus: {
+                type: 'string',
+                enum: ['usable', 'none', 'blocked'],
+              },
+              items: {
+                type: 'array',
+                maxItems: 50,
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'deliveryId',
+                    'createdAt',
+                    'title',
+                    'messageClass',
+                    'state',
+                    'attempts',
+                    'lastReason',
+                  ],
+                  properties: {
+                    deliveryId: uuidSchema,
+                    createdAt: { type: 'string', format: 'date-time' },
+                    title: { type: ['string', 'null'] },
+                    messageClass: { type: ['string', 'null'] },
+                    state: { type: 'string' },
+                    attempts: { type: 'integer', minimum: 0 },
+                    lastReason: { type: ['string', 'null'] },
+                  },
+                },
+              },
+            },
+          },
+          ...readErrors,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+      };
+      return service.personNotificationDeliveries(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        selectedOrganization(request),
+      );
+    },
+  );
+
+  app.get(
     '/api/v1/organizations/:organizationId/person-matches',
     {
       schema: {
@@ -1819,7 +1888,7 @@ export function registerOrganizationRoutes(
           required: ['id', 'channel', 'purpose', 'state'],
           properties: {
             id: uuidSchema,
-            channel: { type: 'string', enum: ['email', 'phone', 'mail'] },
+            channel: { type: 'string', enum: ['email', 'phone', 'mail', 'push'] },
             purpose: { type: 'string', minLength: 1, maxLength: 80 },
             state: { type: 'string', enum: ['opted_in', 'opted_out'] },
           },

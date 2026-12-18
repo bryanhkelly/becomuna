@@ -12,7 +12,10 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
-import { createCommunicationsService } from './service.js';
+import {
+  createCommunicationsService,
+  type DigestScheduleInput,
+} from './service.js';
 
 const notificationSchema = {
   type: 'object',
@@ -67,6 +70,26 @@ const quietHoursSchema = {
       properties: {
         startsAt: clockTime,
         endsAt: clockTime,
+        timeZone: { type: 'string' },
+        updatedAt: { type: 'string', format: 'date-time' },
+      },
+    },
+  },
+} as const;
+const digestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['digest'],
+  properties: {
+    digest: {
+      type: 'object',
+      nullable: true,
+      additionalProperties: false,
+      required: ['cadence', 'sendAt', 'weekday', 'timeZone', 'updatedAt'],
+      properties: {
+        cadence: { type: 'string', enum: ['daily', 'weekly'] },
+        sendAt: clockTime,
+        weekday: { type: 'integer', minimum: 1, maximum: 7, nullable: true },
         timeZone: { type: 'string' },
         updatedAt: { type: 'string', format: 'date-time' },
       },
@@ -367,16 +390,84 @@ export function registerCommunicationsRoutes(
       service.clearQuietHours(bearerCredential(request.headers.authorization)),
   );
 
-  // RFC 8058 one-click unsubscribe: mail providers POST
-  // "List-Unsubscribe=One-Click" as a form. The token in the path is the
-  // whole authority, so the form body is accepted and ignored. Encapsulated,
-  // so no other route accepts form bodies.
-  void app.register((scope, _options, done) => {
-    scope.addContentTypeParser(
-      ['application/x-www-form-urlencoded', 'multipart/form-data'],
-      { parseAs: 'string', bodyLimit: 1024 },
-      (_request, _body, parsed) => parsed(null, undefined),
-    );
+  // A summary replaces one-at-a-time activity email (grades, feedback and
+  // messages) with one daily or weekly email. Other classes are unaffected.
+  const digestPath = '/api/v1/me/notification-digest';
+  app.get(
+    digestPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'getMyNotificationDigest',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: digestSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.digestSchedule(bearerCredential(request.headers.authorization)),
+  );
+  app.put(
+    digestPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'setMyNotificationDigest',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['cadence', 'sendAt', 'timeZone'],
+          properties: {
+            cadence: { type: 'string', enum: ['daily', 'weekly'] },
+            sendAt: clockTime,
+            // ISO weekday, Monday is 1; required for a weekly summary only.
+            weekday: { type: 'integer', minimum: 1, maximum: 7 },
+            timeZone: { type: 'string', minLength: 1, maxLength: 64 },
+          },
+        },
+        response: { 200: digestSchema, 400: errorSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.setDigestSchedule(
+        bearerCredential(request.headers.authorization),
+        request.body as DigestScheduleInput,
+      ),
+  );
+  app.delete(
+    digestPath,
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'clearMyNotificationDigest',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: digestSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.clearDigestSchedule(
+        bearerCredential(request.headers.authorization),
+      ),
+  );
+
+  // Public unsubscribe, the token in the path being the only authority. Mail
+  // providers send one-click unsubscribe (RFC 8058) as a form POST with the
+  // body "List-Unsubscribe=One-Click", so form bodies are accepted and ignored
+  // here only; elsewhere the API stays JSON.
+  app.register((scope, _options, done) => {
+    for (const type of [
+      'application/x-www-form-urlencoded',
+      'multipart/form-data',
+    ]) {
+      scope.addContentTypeParser(
+        type,
+        { parseAs: 'string', bodyLimit: 4096 },
+        (_request, _body, next) => next(null, undefined),
+      );
+    }
     scope.post(
       '/api/v1/public/campaign-unsubscribes/:token',
       {
@@ -403,6 +494,48 @@ export function registerCommunicationsRoutes(
       },
       async (request) =>
         service.unsubscribe((request.params as { token: string }).token),
+    );
+
+    scope.post(
+      '/api/v1/public/notification-unsubscribes/:token',
+      {
+        schema: {
+          operationId: 'unsubscribeFromNotificationEmail',
+          tags: ['Communications'],
+          security: [],
+          params: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['token'],
+            properties: { token: uuidSchema },
+          },
+          response: {
+            200: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['choice'],
+              properties: {
+                choice: {
+                  type: 'string',
+                  enum: [
+                    'alerts',
+                    'learning',
+                    'communications',
+                    'purchases',
+                    'schedule',
+                    'summary',
+                  ],
+                },
+              },
+            },
+            ...errors,
+          },
+        },
+      },
+      async (request) =>
+        service.unsubscribeNotificationEmail(
+          (request.params as { token: string }).token,
+        ),
     );
     done();
   });

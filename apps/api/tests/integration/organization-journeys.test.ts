@@ -1648,6 +1648,32 @@ void test(
           [[IDS.guardian, 'active', true, { learning: true }]],
         );
         assert.equal(learnerRecord.data?.account?.status, 'pending');
+        // A manager reads why notification email did or did not reach Len:
+        // the address state and delivery facts, never content.
+        const learnerEmail = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/notification-deliveries',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.learner },
+            },
+          },
+        );
+        assert.equal(learnerEmail.response.status, 200);
+        assert.ok(
+          ['usable', 'none', 'blocked'].includes(
+            learnerEmail.data?.emailStatus ?? '',
+          ),
+        );
+        assert.ok(Array.isArray(learnerEmail.data?.items));
+        const foreignEmail = await client.GET(
+          '/api/v1/organizations/{organizationId}/people/{personId}/notification-deliveries',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: randomUUID() },
+            },
+          },
+        );
+        assert.equal(foreignEmail.response.status, 404);
         assert.ok(
           learnerRecord.data?.activity.some(
             (event) =>
@@ -4538,10 +4564,10 @@ void test(
             ${
               adult
                 ? `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
-              SELECT '1000000c-0000-4000-8000-000000001131',ce.person_id,ce.operation_id,
-                'Adult learner',current_date-interval '30 years'
+              SELECT '1000000c-0000-4000-8000-000000001131',ce.person_id,ce.operation_id,'Adult learner',
+                current_date-interval '30 years'
               FROM class_enrollments ce WHERE ce.person_id='${learnerId}' AND ce.class_id='${classId}'
-              ON CONFLICT(person_id,operation_id) DO UPDATE SET birth_date=excluded.birth_date;`
+              ON CONFLICT (person_id,operation_id) DO UPDATE SET birth_date=EXCLUDED.birth_date;`
                 : ''
             }
             SELECT set_config('becomuna.actor_person_id','10000000-0000-4000-8000-000000001005',true);

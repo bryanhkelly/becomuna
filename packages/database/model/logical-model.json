@@ -15099,7 +15099,8 @@
             "bounced",
             "accepted",
             "unconfirmed",
-            "complained"
+            "complained",
+            "digested"
           ]
         },
         {
@@ -15119,7 +15120,7 @@
         {
           "name": "notification_deliveries_state_allowed",
           "kind": "check",
-          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained')"
+          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained', 'digested')"
         }
       ]
     },
@@ -27087,7 +27088,7 @@
         }
       ],
       "constraints": [
-        "ISO weekday 1–7, same-day end after start; overnight activities use separate calendar events."
+        "ISO weekday 1\u20137, same-day end after start; overnight activities use separate calendar events."
       ],
       "index_candidates": [
         "template_id"
@@ -41619,6 +41620,467 @@
       ],
       "history": "Replaced in place; audit events record each change",
       "security": "Catalog managers of the operation declare and withdraw; people taking part in the operation see closures on their calendars"
+    },
+    "notification_digest_schedules": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A person's choice to receive activity email as a daily or weekly summary, in their own time zone",
+      "introduced_by_forward": "0138-notification-digests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "cadence",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "send_at",
+          "type": "time",
+          "nullable": false
+        },
+        {
+          "name": "weekday",
+          "type": "smallint",
+          "nullable": true
+        },
+        {
+          "name": "time_zone",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_digest_schedules_cadence_check",
+          "kind": "check",
+          "expression": "(cadence = 'daily' AND weekday IS NULL) OR (cadence = 'weekly' AND weekday BETWEEN 1 AND 7)"
+        }
+      ],
+      "constraints": [
+        "One row per person; set and cleared only by the person through governed functions; weekday is ISO (Monday is 1) and only for weekly summaries; the time zone is a PostgreSQL time zone name."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Set, read and clear one's own summary schedule; the communications worker assembles summaries from it",
+      "history": "Current setting only",
+      "security": "The person reads and writes their own row through governed functions; no direct table access"
+    },
+    "notification_digests": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "One summary email of a person's activity notifications for a scheduled period",
+      "introduced_by_forward": "0138-notification-digests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "period_ends_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "cadence",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_ref",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "attempted_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "person_id",
+          "period_ends_at"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_digests_cadence_check",
+          "kind": "check",
+          "expression": "cadence IN ('daily', 'weekly')"
+        },
+        {
+          "name": "notification_digests_state_check",
+          "kind": "check",
+          "expression": "state IN ('queued', 'unconfirmed', 'accepted', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'complained')"
+        }
+      ],
+      "constraints": [
+        "One summary per person and scheduled period; delivered through the same lease, attempt, outcome and receipt contract as notification email."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Assembled, claimed, attempted and receipted by the communications worker only",
+      "history": "Delivery evidence is kept in domain_events under the notification_digest aggregate",
+      "security": "Communications worker functions only; no application or direct table access"
+    },
+    "notification_digest_items": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A notification email delivery included in a summary",
+      "introduced_by_forward": "0138-notification-digests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "digest_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "notification_digests.id"
+        },
+        {
+          "name": "delivery_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "notification_deliveries.id"
+        }
+      ],
+      "unique": [
+        [
+          "delivery_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "constraints": [
+        "A delivery belongs to at most one summary; its delivery state becomes digested."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "digest_id"
+          ]
+        }
+      ],
+      "verbs": "Written by summary assembly only",
+      "history": "Append-only",
+      "security": "Communications worker functions only; no application or direct table access"
+    },
+    "class_announcements": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A class teacher's or organization administrator's announcement to a class's learners and their guardians",
+      "introduced_by_forward": "0140-class-announcements-and-alerts.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "author_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "class_announcements_title_length",
+          "kind": "check",
+          "expression": "char_length(title) BETWEEN 1 AND 160"
+        },
+        {
+          "name": "class_announcements_body_length",
+          "kind": "check",
+          "expression": "char_length(body) BETWEEN 1 AND 5000"
+        }
+      ],
+      "constraints": [
+        "Posted and withdrawn only through governed functions by the class's active teachers or an organization administrator; withdrawal archives its notifications."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "class_id",
+            "published_at"
+          ]
+        }
+      ],
+      "verbs": "Post, withdraw and read through governed functions",
+      "history": "Withdrawn announcements are kept with their withdrawal time",
+      "security": "Governed functions only; announcers read all of a class's announcements, notified people read the published ones they were notified of"
+    },
+    "organization_alerts": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "An urgent school-family alert from organization administrators to everyone in an organization or one of its sites, and their guardians",
+      "introduced_by_forward": "0140-class-announcements-and-alerts.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "author_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "sent_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "recipient_count",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "organization_alerts_title_length",
+          "kind": "check",
+          "expression": "char_length(title) BETWEEN 1 AND 160"
+        },
+        {
+          "name": "organization_alerts_body_length",
+          "kind": "check",
+          "expression": "char_length(body) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "organization_alerts_recipient_count",
+          "kind": "check",
+          "expression": "recipient_count >= 0"
+        }
+      ],
+      "constraints": [
+        "Sent only by organization administrators through a governed function; emergency notifications are always emailed and never held."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "organization_id",
+            "sent_at"
+          ]
+        }
+      ],
+      "verbs": "Send and read through governed functions",
+      "history": "Append-only",
+      "security": "Governed functions only; administrators read their organization's alerts, notified people read the alert they received"
+    },
+    "notification_push_subscriptions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A browser a person registered to receive web push notifications",
+      "introduced_by_forward": "0141-notification-web-push.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "endpoint",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "p256dh",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "auth",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "user_agent",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "last_success_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_push_subscriptions_endpoint_check",
+          "kind": "check",
+          "expression": "endpoint ~ '^https://[^[:space:]]+$' AND char_length(endpoint) <= 2048"
+        },
+        {
+          "name": "notification_push_subscriptions_keys_check",
+          "kind": "check",
+          "expression": "p256dh ~ '^[A-Za-z0-9_-]{80,100}={0,2}$' AND auth ~ '^[A-Za-z0-9_-]{16,32}={0,2}$'"
+        },
+        {
+          "name": "notification_push_subscriptions_user_agent_check",
+          "kind": "check",
+          "expression": "user_agent IS NULL OR char_length(user_agent) <= 300"
+        },
+        {
+          "name": "notification_push_subscriptions_active_endpoint",
+          "kind": "partial_unique",
+          "columns": [
+            "endpoint"
+          ],
+          "predicate": "revoked_at IS NULL"
+        }
+      ],
+      "constraints": [
+        "An endpoint belongs to at most one active subscription; a person keeps at most ten active subscriptions; the encryption keys are the browser's public P-256 key and authentication secret, base64url encoded."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "person_id"
+          ]
+        }
+      ],
+      "verbs": "Register, list and remove one's own browsers; the communications worker reads them to send push and removes those the push service reports gone",
+      "history": "Removal is recorded as revoked_at; rows are kept for delivery evidence",
+      "security": "The person reads and writes their own rows through governed functions; the communications worker reads them through governed functions; no direct table access"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

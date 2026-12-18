@@ -1821,6 +1821,81 @@ export function createLearningService(database: Database) {
       );
     },
 
+    staffOutstandingWork(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const rows = await repository.staffOutstandingWork(
+            sql,
+            classId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.evaluation_id);
+          return {
+            items: page.items.map((row) => ({
+              evaluationId: row.evaluation_id,
+              title: row.title,
+              learnerPersonId: row.learner_person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              dueAt: instant(row.due_at),
+              expectedHead: row.expected_head,
+              recordedMissing: row.disposition === 'missing',
+              releasedAt: instant(row.released_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    /** Records and releases missing work; the grade producer notifies. */
+    async recordMissingWork(
+      credential: string,
+      classId: string,
+      evaluationId: string,
+      body: { expectedHead: number; reason?: string; idempotencyKey: string },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const revisionId = deterministicId([
+            'missing-work',
+            principal.actorPersonId,
+            evaluationId,
+            body.idempotencyKey,
+          ]);
+          await repository.recordMissingWork(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            evaluationId,
+            revisionId,
+            expectedHead: body.expectedHead,
+            reason: body.reason ?? null,
+          });
+          return {
+            revisionId,
+            evaluationId,
+            disposition: 'missing',
+            state: 'released',
+            expectedHead: body.expectedHead + 1,
+          };
+        },
+      );
+    },
+
     async release(credential: string, revisionId: string) {
       return withCommandAttributionBoundary(
         database,

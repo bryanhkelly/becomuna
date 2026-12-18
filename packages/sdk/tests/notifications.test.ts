@@ -394,6 +394,13 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       family: false,
     })),
     { type: 'private_class_message', classId: id, threadId: id, messageId: id },
+    {
+      type: 'class_announcement',
+      classId: id,
+      announcementId: id,
+      family: false,
+    },
+    { type: 'organization_alert', organizationId: id, alertId: id },
     { type: 'purchase_fulfilled', orderId: id },
     { type: 'purchase_refunded', orderId: id, refundId: id },
     {
@@ -612,6 +619,7 @@ void test('preference rows cover every class and optional email has a purpose', 
     groups.map((group) => group.id),
     [
       'security',
+      'emergency',
       'action_required',
       'activity:Learning',
       'activity:Communications',

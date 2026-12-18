@@ -1368,6 +1368,46 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0137-calendar-event-series-edits and recorded its artifact checksum",
       "skippedMessage": "skipped 0137-calendar-event-series-edits; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0138-notification-digests",
+      "sql": "0138-notification-digests.sql",
+      "modelSha256": "7937a289edcbe67e07b7d39fb971155be954e0e694172a4ffa6cecadd2a66250",
+      "schemaSha256": "bd72e05505e8f59ac99e92b7ad877d51a982e8cdcaecb71bb0c934ee608c720c",
+      "artifact": "../forward/0138-notification-digests.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0138-notification-digests and recorded its artifact checksum",
+      "skippedMessage": "skipped 0138-notification-digests; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0139-notification-delivery-controls",
+      "sql": "0139-notification-delivery-controls.sql",
+      "modelSha256": "7937a289edcbe67e07b7d39fb971155be954e0e694172a4ffa6cecadd2a66250",
+      "schemaSha256": "0b3600ffb9ab6bbfb433c4f4843a8033c95bd053b3279ec86f22517b68747ee5",
+      "artifact": "../forward/0139-notification-delivery-controls.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0139-notification-delivery-controls and recorded its artifact checksum",
+      "skippedMessage": "skipped 0139-notification-delivery-controls; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0140-class-announcements-and-alerts",
+      "sql": "0140-class-announcements-and-alerts.sql",
+      "modelSha256": "56bced4d8b010dc5f9baf1315c131dfe83dcb5ca4263fa9f85de7821aab30d42",
+      "schemaSha256": "7f1cbedee4fb98c9f56b5cedd598e6dd8e0fcb744dda1b3f311159328d80a1ab",
+      "artifact": "../forward/0140-class-announcements-and-alerts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0140-class-announcements-and-alerts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0140-class-announcements-and-alerts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0141-notification-web-push",
+      "sql": "0141-notification-web-push.sql",
+      "modelSha256": "7d1e66e9ac2f39471e588e1d504703abe7153a82c489038e8c8cfe7fbb3024bd",
+      "schemaSha256": "4a6682f24d840fe2a27b5a0189014337aac09a878642478d27ae4d950a361d70",
+      "artifact": "../forward/0141-notification-web-push.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0141-notification-web-push and recorded its artifact checksum",
+      "skippedMessage": "skipped 0141-notification-web-push; recorded checksum matches the forward artifact"
     }
   ]
 }
