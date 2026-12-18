@@ -55,6 +55,16 @@ export const SESSION_CONFIRMATION_MILLISECONDS = 10 * 60 * 1000;
 export type AuthenticationCredentials =
   { idToken: string } | { email: string; accessCode: string };
 
+export type SiteSignupRequest = {
+  email: string;
+  givenName: string;
+  familyName: string;
+  siteName: string;
+  organizationName?: string;
+  timezone: string;
+  siteKind: 'physical' | 'virtual';
+};
+
 export interface IdentityService {
   requestEmailCode(
     email: string,
@@ -70,6 +80,15 @@ export interface IdentityService {
     input: EmailProof & { accessCode: string },
     address: string,
   ): Promise<{ reset: boolean }>;
+  requestSiteSignup(
+    input: SiteSignupRequest,
+    address: string,
+  ): Promise<{ challengeId: string }>;
+  completeSiteSignup(
+    input: EmailProof & { accessCode: string },
+    address: string,
+    deviceMarker?: string,
+  ): Promise<Record<string, unknown>>;
   professionalProfile(credential: string): Promise<{
     profile: {
       id: string;
@@ -260,7 +279,7 @@ export function createIdentityService(
   }
 
   async function claimAttempts(
-    kind: 'login' | 'registration' | 'send-code' | 'check-code',
+    kind: 'login' | 'registration' | 'send-code' | 'check-code' | 'site-signup',
     email: string,
     clientAddress: string,
   ) {
@@ -407,6 +426,92 @@ export function createIdentityService(
       return verifyEmailCode(input, address, input.accessCode, () =>
         Promise.resolve({ reset: true }),
       );
+    },
+    async requestSiteSignup(input, address) {
+      const sender = requireDelivery(delivery);
+      const email = normalizedEmail(input.email);
+      await claimAttempts('site-signup', email, address);
+      const proof = { email, challengeId: newId(), code: createCode() };
+      const mac = challengeMac(sender.key, 'site-signup', proof);
+      const issued = await database.run({ readOnly: false }, (sql) =>
+        repository.requestSiteSignup(sql, {
+          id: proof.challengeId,
+          email,
+          givenName: input.givenName,
+          familyName: input.familyName,
+          siteName: input.siteName,
+          organizationName: input.organizationName ?? null,
+          timezone: input.timezone,
+          siteKind: input.siteKind,
+          tokenDigest: mac,
+        }),
+      );
+      // The answer is the same whether or not the email can sign up, so it
+      // never reveals that an account exists.
+      if (issued) void deliverCode(sender, 'site-signup', proof);
+      return { challengeId: proof.challengeId };
+    },
+    async completeSiteSignup(input, address, deviceMarker) {
+      const { key } = requireDelivery(delivery);
+      const email = normalizedEmail(input.email);
+      const attempts = await claimAttempts('check-code', email, address);
+      let credentialHash: string;
+      try {
+        credentialHash = await hashAccessCode(input.accessCode);
+      } catch {
+        throw new ApiError(
+          400,
+          'invalid_request',
+          'Use 12–256 characters without leading or trailing spaces.',
+        );
+      }
+      const mac = challengeMac(key, 'site-signup', { ...input, email });
+      const outcome = await database.run({ readOnly: false }, async (sql) => {
+        const created = (
+          await repository.completeSiteSignup(sql, {
+            id: input.challengeId,
+            email,
+            tokenDigest: mac,
+            personId: newId(),
+            accountId: newId(),
+            grantId: newId(),
+            contactId: newId(),
+            credentialId: newId(),
+            identityId: newId(),
+            credentialHash,
+            organizationId: newId(),
+            operationId: newId(),
+            siteId: newId(),
+          })
+        ).rows[0];
+        if (!created) return null;
+        const session = await openSessionOnSql(sql, {
+          issuer: created.issuer,
+          subject: created.subject,
+          expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
+          authenticationMethod: 'password',
+          verifiedHash: credentialHash,
+          organizationId: created.organization_id,
+          deviceMarker,
+        });
+        return {
+          ...session,
+          site: {
+            organizationId: created.organization_id,
+            operationId: created.operation_id,
+            siteId: created.site_id,
+          },
+        };
+      });
+      // A rejected code is counted before it is reported.
+      if (outcome === null)
+        throw new ApiError(
+          401,
+          'unauthenticated',
+          'This code is invalid or expired. Request a new code.',
+        );
+      await releaseAttempts(attempts);
+      return outcome;
     },
     async authenticate(
       credentials,

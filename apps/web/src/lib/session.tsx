@@ -66,7 +66,19 @@ export interface AuthenticationValue {
     invitationCode: string,
     accessCode: string,
   ) => Promise<SessionData>;
+  /** Emails a code to a person creating a site; returns its challenge id. */
+  requestSiteSignup: (input: SiteSignupRequest) => Promise<string>;
+  /** Redeems the code: creates the account and site, and signs in. */
+  completeSiteSignup: (
+    challengeId: string,
+    proof: { email: string; code: string; accessCode: string },
+  ) => Promise<SitePlacement>;
 }
+
+export type SiteSignupRequest =
+  paths['/api/v1/site-signups']['post']['requestBody']['content']['application/json'];
+export type SitePlacement =
+  paths['/api/v1/site-signups/{challengeId}/completion']['post']['responses'][201]['content']['application/json']['site'];
 
 interface ExternalAuthenticationValue {
   completeExternalSignIn: (providerCredential: string) => Promise<SessionData>;
@@ -475,6 +487,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             body: { ...proof, accessCode },
           }),
         );
+      },
+      async requestSiteSignup(input) {
+        setError(undefined);
+        return unwrap(
+          await client.POST('/api/v1/site-signups', { body: input }),
+        ).challengeId;
+      },
+      async completeSiteSignup(challengeId, proof) {
+        setError(undefined);
+        const created = unwrap(
+          await client.POST('/api/v1/site-signups/{challengeId}/completion', {
+            headers: signInHeaders(),
+            params: { path: { challengeId } },
+            body: proof,
+          }),
+        );
+        const { site, ...next } = created;
+        await acceptSession(next);
+        return site;
       },
     }),
     [acceptInvitation, signIn, acceptSession, client],

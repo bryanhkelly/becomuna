@@ -1921,3 +1921,39 @@ export function listOrganizationSecurityEvents(
     ],
   );
 }
+
+export function establishOwnSite(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    operationId: string;
+    siteId: string;
+    siteName: string;
+    organizationName: string | null;
+    timezone: string;
+    siteKind: string;
+  },
+) {
+  return sql.query<{
+    organization_id: string;
+    operation_id: string;
+    site_id: string;
+    site_name: string;
+    organization_name: string;
+  }>(
+    `SELECT organization_id, operation_id, site_id, site_name, organization_name
+     FROM becomuna_auth.establish_own_site($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      input.siteName,
+      input.organizationName,
+      input.timezone,
+      input.siteKind,
+    ],
+  );
+}

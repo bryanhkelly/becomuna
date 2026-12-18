@@ -324,6 +324,84 @@ export function revokeProfessionalProfilePublication(
   );
 }
 
+export async function requestSiteSignup(
+  sql: Sql,
+  input: {
+    id: string;
+    email: string;
+    givenName: string;
+    familyName: string;
+    siteName: string;
+    organizationName: string | null;
+    timezone: string;
+    siteKind: string;
+    tokenDigest: string;
+  },
+) {
+  const result = await sql.query<{ issued: boolean }>(
+    'SELECT becomuna_auth.request_site_signup($1,$2,$3,$4,$5,$6,$7,$8,$9) AS issued',
+    [
+      input.id,
+      input.email,
+      input.givenName,
+      input.familyName,
+      input.siteName,
+      input.organizationName,
+      input.timezone,
+      input.siteKind,
+      input.tokenDigest,
+    ],
+  );
+  return result.rows[0]?.issued === true;
+}
+
+export function completeSiteSignup(
+  sql: Sql,
+  input: {
+    id: string;
+    email: string;
+    tokenDigest: string;
+    personId: string;
+    accountId: string;
+    grantId: string;
+    contactId: string;
+    credentialId: string;
+    identityId: string;
+    credentialHash: string;
+    organizationId: string;
+    operationId: string;
+    siteId: string;
+  },
+) {
+  return sql.query<{
+    account_id: string;
+    person_id: string;
+    organization_id: string;
+    operation_id: string;
+    site_id: string;
+    issuer: string;
+    subject: string;
+  }>(
+    `SELECT account_id, person_id, organization_id, operation_id, site_id, issuer, subject
+     FROM becomuna_auth.complete_site_signup($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [
+      input.id,
+      input.email,
+      input.tokenDigest,
+      input.personId,
+      input.accountId,
+      input.grantId,
+      input.contactId,
+      input.credentialId,
+      input.identityId,
+      input.credentialHash,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+    ],
+  );
+}
+
 export async function issueEmailChallenge(
   sql: Sql,
   email: string,

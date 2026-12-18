@@ -1,7 +1,7 @@
 import { createHmac, randomInt } from 'node:crypto';
 import { ApiError } from '../../foundation/errors.js';
 
-export type EmailPurpose = 'sign-in' | 'reset';
+export type EmailPurpose = 'sign-in' | 'reset' | 'site-signup';
 export type EmailProof = { email: string; challengeId: string; code: string };
 export type DeliveryLog = {
   info(details: object, message: string): void;
@@ -80,7 +80,9 @@ export function deliverCode(
   const action =
     purpose === 'reset'
       ? 'reset your Becomuna password'
-      : 'sign in to Becomuna';
+      : purpose === 'site-signup'
+        ? 'confirm your email and create your Becomuna site'
+        : 'sign in to Becomuna';
   const challengeId = proof.challengeId;
   // Never await the provider on the public request path or log the message.
   const settled = delivery.provider
@@ -92,7 +94,9 @@ export function deliverCode(
       subject:
         purpose === 'reset'
           ? 'Reset your Becomuna password'
-          : 'Your Becomuna sign-in code',
+          : purpose === 'site-signup'
+            ? 'Your code to create your Becomuna site'
+            : 'Your Becomuna sign-in code',
       text:
         'Use ' +
         proof.code +

@@ -1,6 +1,6 @@
 # Record addresses and the navigation model
 
-Date: 2026-12-18. Product-owner directed, following an information-architecture review of Becomuna and Brentwood. Branch `claude/epic-einstein-lp7yg8`; not merged to main. This overlaps link work recorded under [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md), so reconcile it with that owner before integration.
+Date: 2026-12-18. Product-owner directed, following an information-architecture review of Becomuna and Brentwood. Branch `claude/epic-einstein-lp7yg8`, merged to main at the owner's direction. It overlaps link work recorded under [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md).
 
 ## Meaningful changes
 
@@ -18,9 +18,15 @@ Date: 2026-12-18. Product-owner directed, following an information-architecture 
 - `npm test` in `apps/web` passed 268 tests, including the new ones:
   - `tests/navigation-model.test.ts`: every registered route has an owner; shell routes are not destinations; destination ids are unique.
   - `tests/workspace-routes.test.tsx`: every record kind's address opens a registered page, not a redirect or the fallback.
-- Browser regression and canonical CI were not run in this session.
+- Browser regression and canonical CI run on the `verify` branch before main.
 
-## Limitations
+## Remaining work
 
 - The navigation keeps its capability-based destinations. Moving to persona destinations is a separate change to the model data.
 - Org-scoped pages that take their organization from the session (`/classes`, `/registrar`, `/events`) are unchanged.
+
+## References
+
+- [Web application composition](../../../engineering/WEB-APPLICATION-COMPOSITION.md)
+- [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md)
+- [Development coordination](../../README.md)

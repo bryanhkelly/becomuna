@@ -38,7 +38,7 @@ At 320, 390, 768, 1280, and 1440 CSS pixels, the document reported:
 - `scrollWidth === viewport width` (no horizontal overflow)
 - exactly one `<main>` landmark
 - exactly one `<h1>`
-- the expected `Sign in to your workspace` heading
+- the expected `Sign in to Becomuna` heading
 - the native email and private access-code form
 - the invitation-acceptance mode
 - an actionable sign-in command independent of OIDC configuration

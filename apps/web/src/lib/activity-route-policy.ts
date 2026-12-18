@@ -233,6 +233,11 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  // Site creation is reachable signed in or not; neither visit is recorded.
+  '/site/new': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/website-templates': {
     policy: 'workspace',
     pageId: 'website-templates',

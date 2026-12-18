@@ -115,6 +115,14 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       visible: always,
     },
     {
+      id: 'create-site',
+      group: 'workspace',
+      label: 'Create a site',
+      icon: 'site',
+      href: fixed('/site/new'),
+      visible: always,
+    },
+    {
       id: 'personal-events',
       group: 'workspace',
       label: 'My Events',
@@ -211,7 +219,10 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       label: 'Discover',
       icon: 'search',
       href: fixed('/discover'),
-      visible: inOrganization(),
+      visible: (context) =>
+        Boolean(context.organizationId) ||
+        context.experience('learner') ||
+        context.experience('family'),
     },
     {
       id: 'funding',

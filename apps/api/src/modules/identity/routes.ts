@@ -16,7 +16,7 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { EmailProof, EmailPurpose } from './email-challenge.js';
-import type { IdentityService } from './service.js';
+import type { IdentityService, SiteSignupRequest } from './service.js';
 
 const sessionSchema = {
   type: 'object',
@@ -174,6 +174,141 @@ export function registerIdentityRoutes(
             deviceMarker(request),
           ),
         ),
+  );
+  const personName = {
+    type: 'string',
+    minLength: 1,
+    maxLength: 80,
+    pattern: '^\\S(.*\\S)?$',
+  } as const;
+  const siteName = {
+    type: 'string',
+    minLength: 2,
+    maxLength: 160,
+    pattern: '^\\S(.*\\S)?$',
+  } as const;
+  app.post(
+    '/api/v1/site-signups',
+    {
+      schema: {
+        operationId: 'requestSiteSignup',
+        tags: ['Identity'],
+        description:
+          'Starts creating a site for a person without an account. A code is emailed only when the address can sign up; the answer is the same either way. Nothing is created until the code is redeemed.',
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'email',
+            'givenName',
+            'familyName',
+            'siteName',
+            'timezone',
+            'siteKind',
+          ],
+          properties: {
+            email,
+            givenName: personName,
+            familyName: personName,
+            siteName,
+            organizationName: siteName,
+            timezone: { type: 'string', minLength: 1, maxLength: 80 },
+            siteKind: {
+              type: 'string',
+              enum: ['physical', 'virtual'],
+              description:
+                'Whether learning happens in person (physical) or online (virtual).',
+            },
+          },
+        },
+        response: {
+          202: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['challengeId'],
+            properties: { challengeId: uuidSchema },
+          },
+          ...errors,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .status(202)
+        .send(
+          await service.requestSiteSignup(
+            request.body as SiteSignupRequest,
+            request.ip,
+          ),
+        ),
+  );
+  app.post(
+    '/api/v1/site-signups/:challengeId/completion',
+    {
+      schema: {
+        operationId: 'completeSiteSignup',
+        tags: ['Identity'],
+        description:
+          'Redeems the emailed code: creates the person, their account and private access code, a new organization they administer, an operation and the site, and signs them in.',
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['challengeId'],
+          properties: { challengeId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'code', 'accessCode'],
+          properties: {
+            email,
+            code: proof.code,
+            accessCode: { type: 'string', minLength: 12, maxLength: 256 },
+          },
+        },
+        response: {
+          201: {
+            ...sessionSchema,
+            required: [...sessionSchema.required, 'site'],
+            properties: {
+              ...sessionSchema.properties,
+              site: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['organizationId', 'operationId', 'siteId'],
+                properties: {
+                  organizationId: uuidSchema,
+                  operationId: uuidSchema,
+                  siteId: uuidSchema,
+                },
+              },
+            },
+          },
+          ...errors,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { challengeId } = request.params as { challengeId: string };
+      const body = request.body as {
+        email: string;
+        code: string;
+        accessCode: string;
+      };
+      return reply
+        .header('Cache-Control', 'no-store')
+        .status(201)
+        .send(
+          await service.completeSiteSignup(
+            { ...body, challengeId },
+            request.ip,
+            deviceMarker(request),
+          ),
+        );
+    },
   );
   app.post(
     '/api/v1/auth/password-resets',

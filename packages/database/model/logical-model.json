@@ -27143,7 +27143,7 @@
         }
       ],
       "constraints": [
-        "ISO weekday 1\u20137, same-day end after start; overnight activities use separate calendar events."
+        "ISO weekday 1–7, same-day end after start; overnight activities use separate calendar events."
       ],
       "index_candidates": [
         "template_id"
@@ -42200,6 +42200,207 @@
           ]
         }
       ]
+    },
+    "site_signups": {
+      "domain": "01 Foundation",
+      "meaning": "A pending or redeemed request by a new person to create a site, verified by a one-time email code",
+      "introduced_by_forward": "0144-site-signup.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "given_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "family_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "site_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "organization_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "timezone",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "site_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "token_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "failed_attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "consumed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "site_signups_email_check",
+          "kind": "check",
+          "expression": "email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254"
+        },
+        {
+          "name": "site_signups_given_name_check",
+          "kind": "check",
+          "expression": "given_name = btrim(given_name) AND length(given_name) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "site_signups_family_name_check",
+          "kind": "check",
+          "expression": "family_name = btrim(family_name) AND length(family_name) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "site_signups_site_name_check",
+          "kind": "check",
+          "expression": "site_name = btrim(site_name) AND length(site_name) BETWEEN 2 AND 160"
+        },
+        {
+          "name": "site_signups_organization_name_check",
+          "kind": "check",
+          "expression": "organization_name IS NULL OR (organization_name = btrim(organization_name) AND length(organization_name) BETWEEN 2 AND 160)"
+        },
+        {
+          "name": "site_signups_site_kind_check",
+          "kind": "check",
+          "expression": "site_kind IN ('physical', 'virtual')"
+        },
+        {
+          "name": "site_signups_token_digest_check",
+          "kind": "check",
+          "expression": "token_digest ~ '^[0-9a-f]{64}$'"
+        },
+        {
+          "name": "site_signups_failed_attempts_check",
+          "kind": "check",
+          "expression": "failed_attempts BETWEEN 0 AND 5"
+        },
+        {
+          "name": "site_signups_outcome_check",
+          "kind": "check",
+          "expression": "consumed_at IS NULL OR revoked_at IS NULL"
+        },
+        {
+          "name": "site_signups_consumed_check",
+          "kind": "check",
+          "expression": "(consumed_at IS NULL AND account_id IS NULL AND organization_id IS NULL AND site_id IS NULL) OR (consumed_at IS NOT NULL AND account_id IS NOT NULL AND organization_id IS NOT NULL AND site_id IS NOT NULL)"
+        },
+        {
+          "name": "site_signups_account_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "account_id"
+          ],
+          "target_table": "accounts",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "site_signups_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "site_signups_site_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "site_id"
+          ],
+          "target_table": "sites",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Stores only an HMAC of the emailed code, never the code.",
+        "Nothing is created until the code is redeemed; redemption records the account, organization and site it created.",
+        "A request for an email that already has an account is not recorded."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "columns": [
+            "expires_at"
+          ]
+        }
+      ],
+      "verbs": "Request a code, redeem it once to create the person, account, organization and site",
+      "history": "Rows are kept as the record of how an organization was founded; superseded requests are revoked",
+      "security": "No direct table access; written only by governed sign-up functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

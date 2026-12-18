@@ -125,6 +125,10 @@ export function OrganizationsPage() {
         <Notice tone="attention">
           Your current workspace does not authorize organization administration.
         </Notice>
+        <p>
+          You can still <Link to="/site/new">create your own site</Link> in a
+          new organization you administer.
+        </p>
       </PageFrame>
     );
   }
@@ -136,11 +140,14 @@ export function OrganizationsPage() {
         title="Organizations"
         subtitle="Authorized organizations for the current workspace."
         actions={
-          canEstablish ? (
-            <Button type="button" onClick={() => setDialogOpen(true)}>
-              Create organization
-            </Button>
-          ) : undefined
+          <div className="inline-actions">
+            <Link to="/site/new">Create a site</Link>
+            {canEstablish ? (
+              <Button type="button" onClick={() => setDialogOpen(true)}>
+                Create organization
+              </Button>
+            ) : null}
+          </div>
         }
       />
       <DirectoryTable

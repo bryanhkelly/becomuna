@@ -1,0 +1,296 @@
+import {
+  AccountAccessPage,
+  Notice,
+  SiteCreationPage,
+  type SiteFoundingDraft,
+} from '@becomuna/brentwood';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ApiRequestError, unwrap } from '../lib/api.js';
+import { useAuthentication, useSession } from '../lib/session.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+
+type SiteKind = 'physical' | 'virtual';
+
+/** The browser's own time zone; the site's settings can change it later. */
+function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+function launchHref(site: { organizationId: string; siteId: string }) {
+  return `/organizations/${site.organizationId}/sites/${site.siteId}/launch`;
+}
+
+function problemText(cause: unknown, fallback: string): string {
+  if (cause instanceof TypeError) {
+    return 'Could not reach Becomuna. Check your connection and try again.';
+  }
+  if (cause instanceof ApiRequestError && cause.body?.correlationId) {
+    return `${cause.message} Reference: ${cause.body.correlationId}`;
+  }
+  return cause instanceof Error ? cause.message : fallback;
+}
+
+const subtitle =
+  'Start with the basics. Launch Studio guides you through the rest. Creating a site does not publish a website or open enrollment.';
+
+const passwordRequirement =
+  'Use 12–256 characters without leading or trailing spaces.';
+
+function emptyDraft(): SiteFoundingDraft {
+  return {
+    siteName: '',
+    organizationName: '',
+    delivery: 'in-person',
+    timeZone: browserTimeZone(),
+  };
+}
+
+function siteKind(draft: SiteFoundingDraft): SiteKind {
+  return draft.delivery === 'online' ? 'virtual' : 'physical';
+}
+
+function siteNameError(draft: SiteFoundingDraft): string | undefined {
+  return draft.siteName.trim().length < 2
+    ? 'Enter a site name of at least 2 characters.'
+    : undefined;
+}
+
+/** The site details the API takes, with an organization name only when it differs. */
+function siteDetails(draft: SiteFoundingDraft) {
+  const organizationName = draft.organizationName.trim();
+  return {
+    siteName: draft.siteName.trim(),
+    ...(organizationName ? { organizationName } : {}),
+    timezone: draft.timeZone,
+    siteKind: siteKind(draft),
+  };
+}
+
+/**
+ * Create a site. Anyone can: a new person confirms their email with a code
+ * and chooses a password; a signed-in person goes straight to creating it.
+ * Either way they become administrator of a new organization that holds the
+ * site, and continue in its Launch Studio. Creating a site publishes nothing
+ * and opens no enrollment.
+ */
+export function SiteNewPage() {
+  const { session } = useSession();
+  return session ? <SignedInSiteForm /> : <SiteSignupForm />;
+}
+
+function SiteSignupForm() {
+  const navigate = useNavigate();
+  const { requestSiteSignup, completeSiteSignup } = useAuthentication();
+  const [draft, setDraft] = useState(emptyDraft);
+  const [givenName, setGivenName] = useState('');
+  const [familyName, setFamilyName] = useState('');
+  const [email, setEmail] = useState('');
+  const [challengeId, setChallengeId] = useState('');
+  const [code, setCode] = useState('');
+  const [accessCode, setAccessCode] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [nameError, setNameError] = useState<string>();
+  const [confirmationError, setConfirmationError] = useState<string>();
+
+  async function sendCode() {
+    setProblem('');
+    const invalid = siteNameError(draft);
+    setNameError(invalid);
+    if (invalid) return;
+    setPending(true);
+    try {
+      const id = await requestSiteSignup({
+        email: email.trim(),
+        givenName: givenName.trim(),
+        familyName: familyName.trim(),
+        ...siteDetails(draft),
+      });
+      setCode('');
+      setChallengeId(id);
+    } catch (cause) {
+      setProblem(problemText(cause, 'Could not send a code. Try again.'));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function submit() {
+    if (pending) return;
+    if (!challengeId) return sendCode();
+    setConfirmationError(undefined);
+    if (accessCode !== confirmation) {
+      setConfirmationError('The passwords do not match.');
+      return;
+    }
+    setProblem('');
+    setPending(true);
+    try {
+      const site = await completeSiteSignup(challengeId, {
+        email: email.trim(),
+        code,
+        accessCode,
+      });
+      await navigate(launchHref(site), { replace: true });
+    } catch (cause) {
+      setProblem(problemText(cause, 'Your site was not created. Try again.'));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <AccountAccessPage
+      frameId="main-content"
+      eyebrow="Becomuna"
+      title="Create your site"
+      subtitle={subtitle}
+      method="site-registration"
+      site={{
+        draft,
+        onChange: (next) => {
+          setDraft(next);
+          setNameError(undefined);
+        },
+        ...(nameError ? { siteNameError: nameError } : {}),
+      }}
+      registration={{
+        firstName: givenName,
+        lastName: familyName,
+        onFirstNameChange: setGivenName,
+        onLastNameChange: setFamilyName,
+      }}
+      email={email}
+      onEmailChange={setEmail}
+      {...(challengeId
+        ? {
+            oneTimeCode: { value: code, onChange: setCode },
+            newPassword: {
+              value: accessCode,
+              confirmation,
+              onChange: setAccessCode,
+              onConfirmationChange: setConfirmation,
+              requirement: passwordRequirement,
+              ...(confirmationError ? { confirmationError } : {}),
+            },
+          }
+        : {})}
+      onSubmit={() => void submit()}
+      pending={pending}
+      feedback={
+        <>
+          {challengeId && (
+            <Notice tone="info" announcement="polite">
+              If {email.trim()} can be used for a new account, we sent it an
+              8-digit code. Use the newest code within 10 minutes. Already have
+              an account? Sign in, then create your site from there.
+            </Notice>
+          )}
+          {problem && (
+            <Notice tone="danger" announcement="assertive">
+              {problem}
+            </Notice>
+          )}
+        </>
+      }
+      {...(challengeId
+        ? {
+            alternatives: [
+              { label: 'Send a new code', onSelect: () => void sendCode() },
+              {
+                label: 'Change details',
+                onSelect: () => {
+                  setChallengeId('');
+                  setProblem('');
+                },
+              },
+            ],
+          }
+        : {
+            entryPoints: [
+              {
+                id: 'sign-in',
+                prompt: 'Already have an account?',
+                label: 'Sign in',
+                href: '/',
+              },
+            ],
+          })}
+    />
+  );
+}
+
+function SignedInSiteForm() {
+  const navigate = useNavigate();
+  const { client, selectOrganization } = useScopedSdk();
+  const [draft, setDraft] = useState(emptyDraft);
+  // One set of identifiers per intent, so a retried submission cannot
+  // create a second site.
+  const [intent, setIntent] = useState(() => ({
+    organizationId: crypto.randomUUID(),
+    operationId: crypto.randomUUID(),
+    siteId: crypto.randomUUID(),
+  }));
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [nameError, setNameError] = useState<string>();
+
+  async function submit() {
+    if (pending) return;
+    setProblem('');
+    const invalid = siteNameError(draft);
+    setNameError(invalid);
+    if (invalid) return;
+    setPending(true);
+    try {
+      const site = unwrap(
+        await client.POST('/api/v1/me/sites', {
+          headers: { 'Idempotency-Key': intent.siteId },
+          body: { ...intent, ...siteDetails(draft) },
+        }),
+      );
+      // The site exists now; a failed workspace switch must not read as a
+      // failed creation. Its Launch Studio page names the organization.
+      try {
+        await selectOrganization(site.organizationId);
+      } catch {
+        // The person can switch workspace from the shell.
+      }
+      await navigate(launchHref(site));
+    } catch (cause) {
+      setProblem(problemText(cause, 'Your site was not created. Try again.'));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <SiteCreationPage
+      frameId="main-content"
+      title="Create your site"
+      subtitle={subtitle}
+      draft={draft}
+      onChange={(next) => {
+        setDraft(next);
+        setNameError(undefined);
+        setIntent({
+          organizationId: crypto.randomUUID(),
+          operationId: crypto.randomUUID(),
+          siteId: crypto.randomUUID(),
+        });
+      }}
+      {...(nameError ? { siteNameError: nameError } : {})}
+      ownershipNote="You will administer the new organization that holds this site. It is separate from any organization you already belong to."
+      onSubmit={() => void submit()}
+      pending={pending}
+      {...(problem ? { error: problem } : {})}
+      cancel={{ label: 'Back to organizations', href: '/organizations' }}
+    />
+  );
+}

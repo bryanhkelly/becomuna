@@ -1,19 +1,15 @@
 import {
+  AccountAccessPage,
   ActionDialog,
-  Button,
-  Field,
   Inline,
-  Input,
   PageFrame,
   ProductAccountMenu,
   ProductContextSwitcher,
   ProductIcon,
   ProductShell,
   Notice,
-  SegmentedControl,
   Spinner,
   type ProductNavigationItem,
-  Typography,
 } from '@becomuna/brentwood';
 import {
   Suspense,
@@ -50,6 +46,7 @@ import {
   PublicWebsitePage,
   PublicEventPage,
   AuthCallbackPage,
+  SiteNewPage,
 } from './route-pages.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import { buildWorkspaceNavigation } from './workspace-navigation.js';
@@ -77,39 +74,80 @@ function accountAccessError(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback;
 }
 
+type AccessView = 'password' | 'email-code' | 'password-reset' | 'invitation';
+
+const accessTitles: Record<AccessView, string> = {
+  password: 'Sign in to Becomuna',
+  'email-code': 'Sign in with an email code',
+  'password-reset': 'Reset your password',
+  invitation: 'Accept an invitation',
+};
+
+const passwordRequirement =
+  'Use 12–256 characters without leading or trailing spaces.';
+
+/**
+ * Account entry for people who are not signed in. The address they opened
+ * is kept, so signing in lands on it; `?access=invitation` opens invitation
+ * acceptance and is dropped once signed in.
+ */
 function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { error } = useSession();
   const { signIn, acceptInvitation, requestCode, verifyCode, resetPassword } =
     useAuthentication();
-  const [purpose, setPurpose] = useState<'sign-in' | 'reset'>();
+  const params = new URLSearchParams(location.search);
+  const invitationRequested = params.get('access') === 'invitation';
+  params.delete('access');
+  const remaining = params.toString();
+  const returnPath = location.pathname + (remaining ? '?' + remaining : '');
+  const [chosen, setChosen] = useState<AccessView>('password');
+  const view: AccessView = invitationRequested ? 'invitation' : chosen;
+  const [email, setEmail] = useState('');
+  const [accessCode, setAccessCode] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [invitationCode, setInvitationCode] = useState('');
   const [challengeId, setChallengeId] = useState('');
   const [code, setCode] = useState('');
-  const [feedback, setFeedback] = useState('');
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    tone: 'info' | 'success';
+    text: string;
+  }>();
   const [problem, setProblem] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  function changeMethod(next?: 'sign-in' | 'reset') {
-    setPurpose(next);
-    setCode('');
+  const [confirmationError, setConfirmationError] = useState<string>();
+
+  function choose(next: AccessView) {
+    setChosen(next);
     setChallengeId('');
+    setCode('');
     setAccessCode('');
     setConfirmation('');
-    setFeedback('');
-    setProblem('');
     setInvitationCode('');
+    setFeedback(undefined);
+    setProblem('');
+    setConfirmationError(undefined);
+    if (invitationRequested) {
+      void navigate(returnPath + location.hash, { replace: true });
+    }
   }
+
   async function sendCode() {
-    if (!purpose) return;
+    if (view !== 'email-code' && view !== 'password-reset') return;
     setProblem('');
     setPending(true);
     try {
-      const id = await requestCode(email.trim(), purpose);
+      const id = await requestCode(
+        email.trim(),
+        view === 'password-reset' ? 'reset' : 'sign-in',
+      );
       setCode('');
       setChallengeId(id);
-      setFeedback(
-        'If this email is linked to an eligible account, check your inbox for an 8-digit code. Use the newest code within 10 minutes.',
-      );
+      setFeedback({
+        tone: 'info',
+        text: 'If this email is linked to an eligible account, check your inbox for an 8-digit code. Use the newest code within 10 minutes.',
+      });
     } catch (cause) {
       setProblem(
         accountAccessError(cause, 'Could not request a code. Try again.'),
@@ -118,33 +156,32 @@ function SignInPage() {
       setPending(false);
     }
   }
-  const [mode, setMode] = useState<'existing' | 'invitation'>('existing');
-  const [email, setEmail] = useState('');
-  const [accessCode, setAccessCode] = useState('');
-  const [invitationCode, setInvitationCode] = useState('');
-  const [pending, setPending] = useState(false);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit() {
     if (pending) return;
-    if (purpose && !challengeId) return sendCode();
+    const coded = view === 'email-code' || view === 'password-reset';
+    if (coded && !challengeId) return sendCode();
     setProblem('');
+    setConfirmationError(undefined);
+    if (view === 'password-reset' && accessCode !== confirmation) {
+      setConfirmationError('The passwords do not match.');
+      return;
+    }
     setPending(true);
     try {
-      if (purpose) {
+      if (coded) {
         const proof = { email: email.trim(), challengeId, code };
-        if (purpose === 'reset') {
-          if (accessCode !== confirmation) {
-            setProblem('The passwords do not match.');
-            return;
-          }
+        if (view === 'password-reset') {
           await resetPassword(proof, accessCode);
-          changeMethod();
-          setFeedback('Password updated. Sign in with your new password.');
+          choose('password');
+          setFeedback({
+            tone: 'success',
+            text: 'Password updated. Sign in with your new password.',
+          });
           return;
         }
         await verifyCode(proof);
-      } else if (mode === 'invitation') {
+      } else if (view === 'invitation') {
         await acceptInvitation(email, invitationCode, accessCode);
       } else {
         await signIn(email, accessCode);
@@ -153,9 +190,7 @@ function SignInPage() {
         location.pathname,
         location.hash,
       );
-      await navigate(`${location.pathname}${location.search}${fragment}`, {
-        replace: true,
-      });
+      await navigate(returnPath + fragment, { replace: true });
     } catch (cause) {
       setProblem(
         accountAccessError(cause, 'Could not complete sign-in. Try again.'),
@@ -165,183 +200,103 @@ function SignInPage() {
     }
   }
 
+  const message = problem || (!feedback && error?.message);
+  const back = { label: 'Back to sign in', onSelect: () => choose('password') };
   return (
-    <PageFrame id="main-content" width="reading" tabIndex={-1}>
-      <div className="sign-in-panel">
-        <Typography as="p" variant="caption" tone="muted">
-          Becomuna
-        </Typography>
-        <h1 tabIndex={-1}>
-          {purpose === 'reset'
-            ? 'Reset your password'
-            : purpose
-              ? 'Sign in with an email code'
-              : 'Sign in to your workspace'}
-        </h1>
-        <p>Use the email address associated with your account.</p>
-        {!purpose && (
-          <SegmentedControl
-            label="Access method"
-            value={mode}
-            disabled={pending}
-            options={[
-              { value: 'existing', label: 'Sign in' },
-              { value: 'invitation', label: 'Accept invitation' },
-            ]}
-            onValueChange={(value) => {
-              if (value === 'existing' || value === 'invitation') {
-                changeMethod();
-                setMode(value);
-              }
-            }}
-          />
-        )}
-        <form className="form-stack" onSubmit={(event) => void submit(event)}>
-          <Field label="Email" required>
-            <Input
-              autoComplete="email"
-              readOnly={Boolean(challengeId)}
-              disabled={pending}
-              type="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </Field>
-          {mode === 'invitation' ? (
-            <Field label="Invitation code" required>
-              <Input
-                autoComplete="one-time-code"
-                disabled={pending}
-                required
-                minLength={24}
-                maxLength={128}
-                value={invitationCode}
-                onChange={(event) => setInvitationCode(event.target.value)}
-              />
-            </Field>
-          ) : null}
+    <AccountAccessPage
+      frameId="main-content"
+      eyebrow="Becomuna"
+      title={accessTitles[view]}
+      subtitle="Use the email address associated with your account."
+      method={view === 'invitation' ? 'invitation' : view}
+      email={email}
+      onEmailChange={setEmail}
+      credential={accessCode}
+      onCredentialChange={setAccessCode}
+      {...(view === 'invitation'
+        ? {
+            credentialLabel: 'Choose a password',
+            invitation: {
+              code: invitationCode,
+              onCodeChange: setInvitationCode,
+            },
+          }
+        : {})}
+      {...(challengeId
+        ? { oneTimeCode: { value: code, onChange: setCode } }
+        : {})}
+      {...(challengeId && view === 'password-reset'
+        ? {
+            newPassword: {
+              value: accessCode,
+              confirmation,
+              onChange: setAccessCode,
+              onConfirmationChange: setConfirmation,
+              requirement: passwordRequirement,
+              ...(confirmationError ? { confirmationError } : {}),
+            },
+          }
+        : {})}
+      onSubmit={() => void submit()}
+      pending={pending}
+      feedback={
+        <>
           {feedback && (
-            <Notice tone="info" announcement="polite">
-              {feedback}
+            <Notice tone={feedback.tone} announcement="polite">
+              {feedback.text}
             </Notice>
           )}
-          {challengeId && (
-            <Field label="One-time code" required>
-              <Input
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                pattern="[0-9]{8}"
-                maxLength={8}
-                required
-                disabled={pending}
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-              />
-            </Field>
-          )}
-          {(!purpose || (purpose === 'reset' && challengeId)) && (
-            <>
-              <Field
-                label={purpose ? 'New password' : 'Private access code'}
-                required
-              >
-                <Input
-                  autoComplete={
-                    purpose || mode === 'invitation'
-                      ? 'new-password'
-                      : 'current-password'
-                  }
-                  type="password"
-                  disabled={pending}
-                  required
-                  minLength={12}
-                  maxLength={256}
-                  value={accessCode}
-                  onChange={(event) => setAccessCode(event.target.value)}
-                />
-              </Field>
-              {purpose && (
-                <>
-                  <p>
-                    Use 12–256 characters without leading or trailing spaces.
-                  </p>
-                  <Field label="Confirm new password" required>
-                    <Input
-                      type="password"
-                      autoComplete="new-password"
-                      required
-                      minLength={12}
-                      maxLength={256}
-                      disabled={pending}
-                      value={confirmation}
-                      onChange={(event) => setConfirmation(event.target.value)}
-                    />
-                  </Field>
-                </>
-              )}
-            </>
-          )}
-          {(problem || (!purpose && !feedback && error)) && (
+          {message && (
             <Notice tone="danger" announcement="assertive">
-              {problem || error?.message}
+              {message}
             </Notice>
           )}
-          <Button type="submit" loading={pending} disabled={pending}>
-            {purpose && !challengeId
-              ? 'Email me a code'
-              : purpose === 'reset'
-                ? 'Reset password'
-                : mode === 'invitation'
-                  ? 'Accept access invitation'
-                  : 'Sign in'}
-          </Button>
-          {purpose ? (
-            <>
-              {challengeId && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => void sendCode()}
-                >
-                  Send a new code
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={pending}
-                onClick={() => changeMethod()}
-              >
-                Back to sign in
-              </Button>
-            </>
-          ) : (
-            mode === 'existing' && (
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => changeMethod('reset')}
-                >
-                  Forgot password?
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => changeMethod('sign-in')}
-                >
-                  Sign in with an email code
-                </Button>
-              </>
-            )
-          )}
-        </form>
-      </div>
-    </PageFrame>
+        </>
+      }
+      alternatives={
+        view === 'password'
+          ? [
+              {
+                label: 'Email me a code instead',
+                onSelect: () => choose('email-code'),
+              },
+              {
+                label: 'Forgot password?',
+                onSelect: () => choose('password-reset'),
+              },
+            ]
+          : challengeId
+            ? [
+                { label: 'Send a new code', onSelect: () => void sendCode() },
+                back,
+              ]
+            : [back]
+      }
+      {...(view === 'password'
+        ? {
+            entryPoints: [
+              {
+                id: 'invitation',
+                prompt: 'Have an invitation code?',
+                label: 'Accept an invitation',
+                href:
+                  location.pathname +
+                  '?' +
+                  new URLSearchParams([
+                    ...new URLSearchParams(remaining),
+                    ['access', 'invitation'],
+                  ]).toString(),
+              },
+              {
+                id: 'site',
+                prompt: 'New to Becomuna?',
+                label: 'Create a site',
+                href: '/site/new',
+              },
+            ],
+          }
+        : {})}
+    />
   );
 }
 
@@ -478,8 +433,6 @@ function ContextControls() {
 
 const accountDestinations: Record<string, string> = {
   profile: '/me/professional-profile',
-  activity: '/me/activity',
-  purchases: '/me/purchases',
   settings: '/me/settings',
   'role-invitation': '/me/role-invitation',
 };
@@ -531,16 +484,6 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                     id: 'profile',
                     label: 'My profile',
                     icon: <ProductIcon name="user" />,
-                  },
-                  {
-                    id: 'activity',
-                    label: 'My activity',
-                    icon: <ProductIcon name="evidence" />,
-                  },
-                  {
-                    id: 'purchases',
-                    label: 'My purchases',
-                    icon: <ProductIcon name="evidence" />,
                   },
                   {
                     id: 'settings',
@@ -664,6 +607,14 @@ export function App() {
     return (
       <Routes>
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route
+          path="/site/new"
+          element={
+            <Suspense fallback={<Spinner label="Loading…" />}>
+              <SiteNewPage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<SignInPage />} />
       </Routes>
     );

@@ -89,6 +89,7 @@ import {
   SurveyAdministrationPage,
   OrganizationPage,
   OrganizationsPage,
+  SiteNewPage,
   OverviewPage,
   PlatformAccountsPage,
   RegistrationPage,
@@ -573,6 +574,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   { path: '/completion', element: <CompletionPage /> },
   { path: '/organizations', element: <OrganizationsPage /> },
+  { path: '/site/new', element: <SiteNewPage /> },
   { path: '/platform/accounts', element: <PlatformAccountsPage /> },
   {
     path: '/organizations/:organizationId/professional-services',
