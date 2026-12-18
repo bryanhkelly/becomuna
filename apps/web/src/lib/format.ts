@@ -6,6 +6,60 @@ export interface DateDisplayOptions {
   empty?: string;
 }
 
+/** The person's saved display choices; set once their preferences load. */
+export interface DisplayPreferences {
+  locale?: string;
+  timeZone?: string;
+  dateFormat?:
+    'locale' | 'month-day-year' | 'day-month-year' | 'year-month-day';
+  hourCycle?: 'locale' | '12' | '24';
+}
+
+let display: DisplayPreferences = {};
+
+/** Applies the signed-in person's language and region choices to every formatter. */
+export function setDisplayPreferences(next: DisplayPreferences) {
+  display = { ...next };
+}
+
+function hourCycleOption(): Pick<Intl.DateTimeFormatOptions, 'hourCycle'> {
+  return display.hourCycle === '12'
+    ? { hourCycle: 'h12' }
+    : display.hourCycle === '24'
+      ? { hourCycle: 'h23' }
+      : {};
+}
+
+/** A medium date in the chosen field order, such as 18 Dec 2026 or 2026 Dec 18. */
+function orderedDate(
+  date: Date,
+  locale: string | undefined,
+  timeZone?: string,
+) {
+  const parts = new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone,
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? '';
+  const [year, month, day] = [part('year'), part('month'), part('day')];
+  return display.dateFormat === 'day-month-year'
+    ? `${day} ${month} ${year}`
+    : display.dateFormat === 'year-month-day'
+      ? `${year} ${month} ${day}`
+      : `${month} ${day}, ${year}`;
+}
+
+function customOrder(options: DateDisplayOptions) {
+  return (
+    display.dateFormat !== undefined &&
+    display.dateFormat !== 'locale' &&
+    (options.dateStyle ?? 'medium') === 'medium'
+  );
+}
+
 function parsedDate(value: string | Date | null | undefined): Date | null {
   if (value == null || value === '') return null;
   const date = value instanceof Date ? value : new Date(value);
@@ -27,10 +81,13 @@ export function formatDate(
   const date = parsedDate(value);
   if (!date) return options.empty ?? 'Not scheduled';
   const civil = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const locale = options.locale ?? display.locale;
+  const timeZone = civil ? 'UTC' : (options.timeZone ?? display.timeZone);
   try {
-    return new Intl.DateTimeFormat(options.locale, {
+    if (customOrder(options)) return orderedDate(date, locale, timeZone);
+    return new Intl.DateTimeFormat(locale, {
       dateStyle: options.dateStyle ?? 'medium',
-      timeZone: civil ? 'UTC' : options.timeZone,
+      timeZone,
     }).format(date);
   } catch {
     return date.toISOString().slice(0, 10);
@@ -46,11 +103,22 @@ export function formatDateTime(
     return formatDate(value, options);
   const date = parsedDate(value);
   if (!date) return options.empty ?? 'Not scheduled';
+  const locale = options.locale ?? display.locale;
+  const timeZone = options.timeZone ?? display.timeZone;
   try {
-    return new Intl.DateTimeFormat(options.locale, {
+    if (customOrder(options)) {
+      const time = new Intl.DateTimeFormat(locale, {
+        timeStyle: options.timeStyle ?? 'short',
+        timeZone,
+        ...hourCycleOption(),
+      }).format(date);
+      return `${orderedDate(date, locale, timeZone)}, ${time}`;
+    }
+    return new Intl.DateTimeFormat(locale, {
       dateStyle: options.dateStyle ?? 'medium',
       timeStyle: options.timeStyle ?? 'short',
-      timeZone: options.timeZone,
+      timeZone,
+      ...hourCycleOption(),
     }).format(date);
   } catch {
     return date.toISOString();
@@ -58,14 +126,15 @@ export function formatDateTime(
 }
 
 export function formatMonth(value: Date, locale?: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(locale ?? display.locale, {
     month: 'long',
     year: 'numeric',
   }).format(value);
 }
 
+/** The person's chosen time zone, or this device's when they have not chosen one. */
 export function viewerTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return display.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 export function formatPrompt(value: unknown): string {

@@ -823,6 +823,70 @@ try {
         persona: persona.key,
         destination: '/me/settings/security (sign out other sessions)',
       });
+
+      // Account settings saved through the API apply on the next load.
+      const preferencesSaved = () =>
+        here.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            response.url().endsWith('/api/v1/me/preferences'),
+        );
+      await here.goto(webUrl + '/me/settings/accessibility');
+      const largerText = here.getByLabel('Larger text');
+      await largerText.waitFor();
+      const [largerSaved] = await Promise.all([
+        preferencesSaved(),
+        largerText.check(),
+      ]);
+      assert.equal(largerSaved.status(), 200);
+      await here.waitForFunction(
+        () => globalThis.document.documentElement.dataset.textSize === 'large',
+      );
+      await here.reload();
+      await assertWorkspace(here);
+      await here.waitForFunction(
+        () => globalThis.document.documentElement.dataset.textSize === 'large',
+      );
+      await here.screenshot({
+        path: evidence + '/account-accessibility-1440.png',
+        fullPage: true,
+      });
+      const [largerCleared] = await Promise.all([
+        preferencesSaved(),
+        here.getByLabel('Larger text').uncheck(),
+      ]);
+      assert.equal(largerCleared.status(), 200);
+      await here.goto(webUrl + '/me/settings/language');
+      await here.getByLabel('Time zone').selectOption('Asia/Tokyo');
+      const [zoneSaved] = await Promise.all([
+        preferencesSaved(),
+        here.getByRole('button', { name: 'Save language and region' }).click(),
+      ]);
+      assert.equal(zoneSaved.status(), 200);
+      assert.equal((await zoneSaved.json()).timeZone, 'Asia/Tokyo');
+      await here.getByText('Language and region saved.').waitFor();
+      await here.goto(webUrl + '/me/settings/profile');
+      await here
+        .getByRole('heading', { name: 'Personal information' })
+        .waitFor();
+      await here.getByRole('heading', { name: 'Sign-in email' }).waitFor();
+      await here.goto(webUrl + '/me/settings/data');
+      const [exported] = await Promise.all([
+        here.waitForResponse((response) =>
+          response.url().endsWith('/api/v1/me/data-export'),
+        ),
+        here.getByRole('button', { name: 'Download my data' }).click(),
+      ]);
+      assert.equal(exported.status(), 200);
+      await here.getByText(/Your data was downloaded\./).waitFor();
+      await here.screenshot({
+        path: evidence + '/account-data-1440.png',
+        fullPage: true,
+      });
+      coverage.push({
+        persona: persona.key,
+        destination: '/me/settings (preferences, profile and data)',
+      });
     } finally {
       for (const context of contexts) await context.close();
     }

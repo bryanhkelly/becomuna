@@ -14,7 +14,8 @@ const pages = readdirSync(new URL('src/pages', root), { withFileTypes: true })
   }));
 
 void test('the app shell uses the common authentication component', () => {
-  assert.match(app, /useAuthentication, useSession/);
+  assert.match(app, /useAuthentication,\s+useSession/);
+  assert.ok(app.includes('completeTwoStep({'));
   assert.ok(app.includes('signIn(email, accessCode)'));
   assert.ok(
     app.includes('acceptInvitation(email, invitationCode, accessCode)'),

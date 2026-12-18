@@ -25,6 +25,22 @@ import { AccountDevicesPanel } from '../components/account-devices-panel.js';
 import { AccountSessionsPanel } from '../components/account-sessions-panel.js';
 import { UnrecognizedSignInReview } from '../components/unrecognized-sign-in-review.js';
 import { CalendarFeedPanel } from '../components/calendar-feed-panel.js';
+import {
+  AccessibilityPanel,
+  LanguageRegionPanel,
+} from '../components/account-preference-panels.js';
+import {
+  AccountClosurePanel,
+  DataExportPanel,
+} from '../components/account-data-panel.js';
+import {
+  PasswordPanel,
+  TwoStepVerificationPanel,
+} from '../components/account-security-settings.js';
+import {
+  PersonalInformationPanel,
+  SignInEmailPanel,
+} from '../components/personal-information-panel.js';
 import { MyPurchases } from '../components/my-purchases.js';
 import { PersonalActivity } from '../components/personal-activity.js';
 import { RoleInvitationsPanel } from '../components/role-invitations-panel.js';
@@ -40,23 +56,40 @@ import { useSession } from '../lib/session.js';
 const sections = {
   profile: {
     label: 'My profile',
-    description: 'Manage how your profile appears to others.',
+    description:
+      'Your name, contact details, sign-in email and public profile.',
     icon: 'user',
-    keywords: 'name photo professional profile public',
+    keywords:
+      'name first last preferred phone email address change professional profile public',
   },
   security: {
     label: 'Sign-in & security',
     description: 'Review how you sign in and manage access to your account.',
     icon: 'security',
     keywords:
-      'password sessions sign out other devices browsers unrecognized sign-in login',
+      'password change two-step verification 2fa code sessions sign out other devices browsers unrecognized sign-in login',
   },
   appearance: {
     label: 'Appearance',
     description:
       'Personalize the way your workspace looks and uses available space.',
     icon: 'appearance',
-    keywords: 'theme dark light mode density compact comfortable',
+    keywords:
+      'theme dark light mode density compact comfortable sync all devices',
+  },
+  language: {
+    label: 'Language & region',
+    description: 'How dates and times are written, and your time zone.',
+    icon: 'language',
+    keywords:
+      'locale regional format time zone date format clock 12-hour 24-hour',
+  },
+  accessibility: {
+    label: 'Accessibility',
+    description: 'Motion, text size, contrast and links.',
+    icon: 'accessibility',
+    keywords:
+      'reduce motion animation larger text size font high contrast underline links',
   },
   notifications: {
     label: 'Notifications',
@@ -92,6 +125,13 @@ const sections = {
     icon: 'security',
     keywords:
       'history participation classes events recorded download export clear delete privacy',
+  },
+  data: {
+    label: 'Your data',
+    description: 'Download a copy of your data or close your account.',
+    icon: 'security',
+    keywords:
+      'download export copy data portability close delete account deactivate',
   },
   purchases: {
     label: 'Purchases & receipts',
@@ -165,7 +205,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
       {
         title: 'Preferences',
         description: 'Personalize your experience',
-        ids: ['appearance'],
+        ids: ['appearance', 'language', 'accessibility'],
       },
       {
         title: 'Communications',
@@ -180,7 +220,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
       {
         title: 'Privacy & data',
         description: 'Your activity and personal information',
-        ids: ['activity'],
+        ids: ['activity', 'data'],
       },
       {
         title: 'Billing',
@@ -224,12 +264,16 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
   const current = isSection(requested) ? sections[requested] : undefined;
   const detail =
     !session || !personal || !current ? null : current === sections.profile ? (
-      <AccountIdentityCard
-        name={`${session.actor.givenName} ${session.actor.familyName}`}
-        detail="Your own account"
-        profileHref="/me/professional-profile"
-        profileLabel="Edit professional profile"
-      />
+      <Stack>
+        <PersonalInformationPanel />
+        <SignInEmailPanel />
+        <AccountIdentityCard
+          name={`${session.actor.givenName} ${session.actor.familyName}`}
+          detail="Your own account"
+          profileHref="/me/professional-profile"
+          profileLabel="Edit professional profile"
+        />
+      </Stack>
     ) : current === sections.security ? (
       <Stack>
         {reviewSessionId ? (
@@ -262,6 +306,8 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
             />
           </SettingsList>
         </Panel>
+        <PasswordPanel />
+        <TwoStepVerificationPanel />
         <AccountSessionsPanel />
         <AccountDevicesPanel />
       </Stack>
@@ -279,6 +325,15 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
         <NotificationPushDevice />
         <NotificationDigest />
         <NotificationQuietHours />
+      </Stack>
+    ) : current === sections.language ? (
+      <LanguageRegionPanel />
+    ) : current === sections.accessibility ? (
+      <AccessibilityPanel />
+    ) : current === sections.data ? (
+      <Stack>
+        <DataExportPanel />
+        <AccountClosurePanel />
       </Stack>
     ) : current === sections.calendar ? (
       <CalendarFeedPanel />
