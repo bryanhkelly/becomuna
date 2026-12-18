@@ -19,6 +19,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { requestId, unwrap } from '../lib/api.js';
 import { useSession } from '../lib/session.js';
 import { ClassroomPollResults } from '../components/classroom-poll-results.js';
+import { readClassroomDevice } from '../lib/classroom-device.js';
 import { ClassroomVideo } from '../components/classroom-video.js';
 import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 import {
@@ -179,7 +180,8 @@ function ClassroomConnect() {
     classroomCodeFromFragment(location.hash),
   );
   const [mode, setMode] = useState<'personal' | 'registered'>('personal');
-  const [device, setDevice] = useState('');
+  // A site-registered device carries its own registration (id and key).
+  const [device] = useState(readClassroomDevice);
   const [site, setSite] = useState('');
   const [category, setCategory] = useState('');
   const [attempt, setAttempt] = useState<PairingAttempt>();
@@ -318,7 +320,7 @@ function ClassroomConnect() {
     !connected &&
     !classroom.error &&
     (mode === 'registered'
-      ? isClassroomId(device.trim())
+      ? Boolean(device)
       : Boolean(selectedSite && selectedCategory));
 
   useEffect(() => {
@@ -341,7 +343,7 @@ function ClassroomConnect() {
       parsed.pairingToken,
       state.participantId,
       mode,
-      mode === 'registered' ? device.trim() : selectedSite?.id,
+      mode === 'registered' ? device?.deviceId : selectedSite?.id,
       mode === 'personal' ? selectedCategory : '',
     ].join(':');
     const next =
@@ -375,12 +377,16 @@ function ClassroomConnect() {
             },
           ),
         );
-      } else if (mode === 'registered') {
+      } else if (mode === 'registered' && device) {
         unwrap(
           await client.POST('/api/v1/class-runs/{runId}/device-connections', {
             headers,
             params: { path: { runId: parsed.runId } },
-            body: { ...common, deviceId: device.trim() },
+            body: {
+              ...common,
+              deviceId: device.deviceId,
+              deviceKey: device.deviceKey,
+            },
           }),
         );
       } else {
@@ -550,17 +556,15 @@ function ClassroomConnect() {
                   </Notice>
                 )}
               </>
+            ) : device ? (
+              <Notice tone="info">
+                This is the site-registered device {device.label}.
+              </Notice>
             ) : (
-              <Field label="Registered device ID">
-                <Input
-                  id={fieldId + '-device'}
-                  value={device}
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={pending}
-                  onChange={(event) => setDevice(event.target.value)}
-                />
-              </Field>
+              <Notice tone="attention">
+                This browser is not registered as a classroom device. A site
+                device manager registers it in Site settings.
+              </Notice>
             )}
             <div>
               <Button

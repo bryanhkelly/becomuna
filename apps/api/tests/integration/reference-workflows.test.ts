@@ -17,11 +17,14 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
+import { createNativeMediaReceiptRepository } from '../../src/modules/resources/native-media-receipts.js';
 
 const DATABASE = 'becomuna_test_api';
 const ISSUER = 'https://identity.test.becomuna.local';
 const AUDIENCE = 'becomuna-api';
 const PASSWORD = 'foundation-test';
+const LIVEKIT_SECRET = 'synthetic-livekit-secret-0123456789abcdef';
+const LIVEKIT_CONNECTION = 'f3200000-0000-4000-8000-000000000299';
 const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
 const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
 const runtimeUrl = suppliedRuntimeUrl
@@ -235,6 +238,28 @@ void test(
       poolMax: 2,
       allowOidcReadiness: true,
     });
+    // The restricted LiveKit receipt worker has its own login.
+    psql(
+      DATABASE,
+      `DO $$ BEGIN
+         CREATE ROLE becomuna_realtime_worker_runtime LOGIN PASSWORD '${PASSWORD}'
+           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+       EXCEPTION WHEN duplicate_object THEN
+         ALTER ROLE becomuna_realtime_worker_runtime PASSWORD '${PASSWORD}';
+       END $$;
+       GRANT becomuna_realtime_worker TO becomuna_realtime_worker_runtime;
+       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_realtime_worker_runtime;`,
+    );
+    const mediaWorkerUrl = new URL(runtimeUrl);
+    mediaWorkerUrl.username = 'becomuna_realtime_worker_runtime';
+    mediaWorkerUrl.password = PASSWORD;
+    const mediaWorker = createDatabase({
+      connectionString: mediaWorkerUrl.toString(),
+      runtimeRole: 'becomuna_realtime_worker_runtime',
+      appRole: 'becomuna_realtime_worker',
+      databaseName: DATABASE,
+      poolMax: 1,
+    });
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -248,7 +273,31 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
-      { database, resourceAccessKeys },
+      {
+        database,
+        resourceAccessKeys,
+        nativeLiveKitBinding: {
+          ownerOrganizationId: IDS.fields,
+          providerConnectionId: LIVEKIT_CONNECTION,
+          configuration: {
+            serverUrl: 'wss://media.test.invalid/',
+            apiKey: 'synthetic-livekit-key',
+            apiSecret: LIVEKIT_SECRET,
+          },
+        },
+        nativeMediaWebhookTarget: {
+          account: {
+            ownerOrganizationId: IDS.fields,
+            providerConnectionId: LIVEKIT_CONNECTION,
+            signingKey: {
+              apiKey: 'synthetic-livekit-key',
+              apiSecret: LIVEKIT_SECRET,
+            },
+          },
+          repository: createNativeMediaReceiptRepository(mediaWorker),
+          close: () => mediaWorker.close(),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -3604,6 +3653,238 @@ void test(
                WHERE id='${grant.grantId}' AND revoked_at IS NOT NULL`,
           ).trim(),
           '1',
+        );
+      });
+      await test('REF-07N native online video through the generated SDK', async () => {
+        const nativeEvent = 'f3200000-0000-4000-8000-000000000201';
+        const nativeOccurrence = 'f3200000-0000-4000-8000-000000000202';
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('${nativeEvent}','f1000000-0000-4000-8000-000000000041',
+               'Native video','instruction',now()-interval '1 minute',
+               now()+interval '1 hour','scheduled');
+           INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+             VALUES ('${nativeOccurrence}','${IDS.fieldsClass}','online_live',
+               '${nativeEvent}','scheduled');`,
+        );
+        const session = {
+          params: { path: { occurrenceId: nativeOccurrence } },
+        };
+        const account = {
+          params: { path: { organizationId: IDS.fields } },
+        };
+        const accountPath =
+          '/api/v1/organizations/{organizationId}/native-media';
+
+        // Before activation: the learner sees no meeting and cannot join.
+        await signIn('learner-b');
+        const learnerBefore = await client.GET(
+          '/api/v1/class-sessions/{occurrenceId}/meeting',
+          session,
+        );
+        assert.equal(learnerBefore.response.status, 200);
+        assert.equal(learnerBefore.data?.meetingKind, 'none');
+        assert.equal(learnerBefore.data?.canManage, false);
+        assert.equal(
+          (await client.GET(accountPath, account)).response.status,
+          404,
+        );
+
+        // The teacher cannot provision until the organization activates.
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const teacherBefore = await client.GET(
+          '/api/v1/class-sessions/{occurrenceId}/meeting',
+          session,
+        );
+        assert.equal(teacherBefore.response.status, 200);
+        assert.equal(teacherBefore.data?.canManage, true);
+        assert.equal(teacherBefore.data?.nativeAvailable, false);
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/class-sessions/{occurrenceId}/native-media',
+              session,
+            )
+          ).response.status,
+          422,
+        );
+
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const inactive = await client.GET(accountPath, account);
+        assert.equal(inactive.response.status, 200);
+        assert.equal(inactive.data?.configured, true);
+        assert.equal(inactive.data?.state, 'inactive');
+        const activated = await client.PUT(accountPath, account);
+        assert.equal(activated.response.status, 200);
+        assert.equal(activated.data?.state, 'active');
+        assert.equal(
+          (await client.PUT(accountPath, account)).data?.state,
+          'active',
+        );
+
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const provisioned = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/native-media',
+          session,
+        );
+        assert.equal(provisioned.response.status, 200);
+        const replay = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/native-media',
+          session,
+        );
+        assert.equal(
+          replay.data?.associationId,
+          provisioned.data?.associationId,
+        );
+        const teacherStatus = await client.GET(
+          '/api/v1/class-sessions/{occurrenceId}/meeting',
+          session,
+        );
+        assert.equal(teacherStatus.data?.meetingKind, 'native');
+        assert.equal(teacherStatus.data?.canManage, true);
+        assert.equal(
+          teacherStatus.response.headers.get('cache-control'),
+          'private, no-store',
+        );
+
+        // The enrolled learner joins with a short-lived server credential.
+        await signIn('learner-b');
+        const learnerStatus = await client.GET(
+          '/api/v1/class-sessions/{occurrenceId}/meeting',
+          session,
+        );
+        assert.equal(learnerStatus.data?.meetingKind, 'native');
+        assert.equal(learnerStatus.data?.canJoin, true);
+        assert.equal(learnerStatus.data?.canManage, false);
+        const joined = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/native-media-join',
+          { ...session, body: { idempotencyKey: 'native-join-learner-b-01' } },
+        );
+        assert.equal(joined.response.status, 200);
+        assert.equal(joined.data?.participation, 'participant');
+        assert.equal(joined.data?.serverUrl, 'wss://media.test.invalid/');
+        assert.equal(typeof joined.data?.participantToken, 'string');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_meeting_connections
+               WHERE revoked_at IS NULL AND participation='participant'`,
+          ).trim() !== '0',
+          true,
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events a
+               WHERE a::text LIKE '%${joined.data?.participantToken ?? 'none'}%'`,
+          ).trim(),
+          '0',
+        );
+        // The signed LiveKit callback records a provider observation through
+        // the restricted worker; a tampered body is refused.
+        const [identity, roomName] = psql(
+          DATABASE,
+          `SELECT mc.provider_identity,
+                  becomuna_auth.native_media_room_name('${IDS.fields}', mc.room_instance_id)
+             FROM native_meeting_connections mc
+            WHERE mc.revoked_at IS NULL
+            ORDER BY mc.authorized_at DESC LIMIT 1`,
+        )
+          .trim()
+          .split('|');
+        const receiptBody = Buffer.from(
+          JSON.stringify({
+            id: 'EV_ref_participant_joined',
+            event: 'participant_joined',
+            createdAt: String(Math.floor(Date.now() / 1000)),
+            room: { name: roomName, sid: 'RM_reference' },
+            participant: { identity, sid: 'PA_reference' },
+          }),
+        );
+        const receiptToken = await new SignJWT({
+          sha256: createHash('sha256').update(receiptBody).digest('base64'),
+        })
+          .setProtectedHeader({ alg: 'HS256' })
+          .setIssuer('synthetic-livekit-key')
+          .setIssuedAt()
+          .setExpirationTime('1m')
+          .sign(Buffer.from(LIVEKIT_SECRET));
+        const callback = (body: Buffer) =>
+          globalThis.fetch(
+            `${sdkOptions.baseUrl}/api/v1/provider-callbacks/livekit`,
+            {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/webhook+json',
+                authorization: receiptToken,
+              },
+              body,
+            },
+          );
+        const tamperedReceipt = await callback(
+          Buffer.from(
+            receiptBody.toString().replace('PA_reference', 'PA_other'),
+          ),
+        );
+        assert.equal(tamperedReceipt.status, 401);
+        const receipt = await callback(receiptBody);
+        assert.equal(receipt.status, 204);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_media_observations
+               WHERE provider_event_id='EV_ref_participant_joined'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/class-sessions/{occurrenceId}/native-media/detach',
+              session,
+            )
+          ).response.status,
+          404,
+        );
+
+        // Detach closes the room; the learner can no longer join.
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const detached = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/native-media/detach',
+          session,
+        );
+        assert.equal(detached.response.status, 200);
+        await signIn('learner-b');
+        assert.equal(
+          (
+            await client.GET(
+              '/api/v1/class-sessions/{occurrenceId}/meeting',
+              session,
+            )
+          ).data?.meetingKind,
+          'none',
+        );
+
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const revoked = await client.POST(
+          '/api/v1/organizations/{organizationId}/native-media/revoke',
+          account,
+        );
+        assert.equal(revoked.response.status, 200);
+        assert.equal(revoked.data?.state, 'revoked');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_meeting_connections
+               WHERE revoked_at IS NULL`,
+          ).trim(),
+          '0',
         );
       });
       await test('REF-08 personal event history crosses organizers but not people', async () => {

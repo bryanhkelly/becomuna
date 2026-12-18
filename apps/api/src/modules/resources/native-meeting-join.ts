@@ -71,10 +71,11 @@ export async function prepareNativeMeetingJoin(
   }
 }
 
-/** Dormant until the allocated migration and account resolver are accepted. */
+/** Without a hosting binding every join answers 503 and nothing commits. */
 export function createNativeMeetingJoinService(
   database: Database,
-  resolveAccount: NativeLiveKitAccountResolver,
+  resolveAccount: NativeLiveKitAccountResolver = () =>
+    Promise.resolve(undefined),
 ) {
   return {
     join(credential: string, occurrenceId: string, idempotencyKey: string) {

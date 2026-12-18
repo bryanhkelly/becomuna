@@ -256,10 +256,10 @@ function organizationCredential(
 }
 
 /**
- * Unactivated until the order-readback migration is registered and accepted.
- * Reuses the Commerce service and the organization credential boundary.
+ * Curriculum purchase list and detail (migration 0131). Reuses the Commerce
+ * service and the organization credential boundary.
  */
-export function registerCurriculumPurchaseReadbackRoutes(
+function registerCurriculumPurchaseReadbackRoutes(
   app: FastifyInstance,
   database: Database,
 ): void {
@@ -331,6 +331,7 @@ export function registerCurriculumCommerceRoutes(
   database: Database,
 ): void {
   const service = createCurriculumCommerceService(database);
+  registerCurriculumPurchaseReadbackRoutes(app, database);
 
   app.get<{
     Params: { organizationId: string };

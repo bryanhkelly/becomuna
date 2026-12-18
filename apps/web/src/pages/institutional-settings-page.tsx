@@ -17,6 +17,7 @@ import { useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { OrganizationSessionPolicyPanel } from '../components/organization-session-policy-panel.js';
+import { OrganizationNativeMediaPanel } from '../components/organization-native-media-panel.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
@@ -200,6 +201,7 @@ export function InstitutionalSettingsPage() {
           </Notice>
         ) : null}
         <OrganizationSessionPolicyPanel organizationId={organizationId} />
+        <OrganizationNativeMediaPanel organizationId={organizationId} />
         {sitesPanel}
       </OrganizationSettings>
     );

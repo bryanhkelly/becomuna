@@ -1,5 +1,5 @@
--- Unallocated forward candidate for curriculum order recovery (issue #134).
--- Install only in a disposable rehearsal until WS-00 allocates and registers it.
+-- 0131: read-only curriculum purchase list and detail (issue #134).
+-- Promoted from closure/curriculum-purchase-readback-candidate.sql.
 -- No table grants. The current buyer or distributor organization must hold finance
 -- authority. Original supplier identity alone does not authorize buyer orders.
 -- Financial readiness is not fulfillment authorization. A historical invoice

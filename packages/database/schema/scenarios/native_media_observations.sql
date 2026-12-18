@@ -1,7 +1,5 @@
--- Called after canonical native join intents exist and before account
--- revocation. The worker grant is intentionally deferred; owner-only rehearsal
--- proves persistence and app-role denial without fabricating runtime grants.
-\ir native-media-observations.sql
+-- Native media observations (migration 0132). Called after canonical native
+-- join intents exist and before account revocation.
 DO $$
 DECLARE
   v_room public.native_meeting_room_instances%ROWTYPE;
@@ -12,7 +10,7 @@ DECLARE
   v_at timestamptz := clock_timestamp();
 BEGIN
   SELECT * INTO STRICT v_room FROM public.native_meeting_room_instances
-    WHERE association_id='f3200000-0000-4000-8000-000000000073';
+    WHERE association_id=(SELECT association_id FROM native_fixture);
   SELECT * INTO STRICT v_connection FROM public.native_meeting_connections
     WHERE room_instance_id=v_room.id AND request_id='f3200000-0000-4000-8000-000000000075';
 
@@ -68,15 +66,13 @@ BEGIN
     RAISE EXCEPTION 'Application role can forge provider evidence';
   END IF;
 END $$;
--- The role-install seam is rollback-only when running the candidate.
-\ir native-media-worker-authority.sql
 DO $$
 DECLARE v_room public.native_meeting_room_instances%ROWTYPE;
   v_connection public.native_meeting_connections%ROWTYPE;
   v_received record;
 BEGIN
   SELECT * INTO STRICT v_room FROM public.native_meeting_room_instances
-    WHERE association_id='f3200000-0000-4000-8000-000000000073';
+    WHERE association_id=(SELECT association_id FROM native_fixture);
   SELECT * INTO STRICT v_connection FROM public.native_meeting_connections
     WHERE room_instance_id=v_room.id AND request_id='f3200000-0000-4000-8000-000000000075';
   SET LOCAL ROLE becomuna_realtime_worker;

@@ -18,11 +18,11 @@ const record = (properties: Record<string, object>) => ({
   properties,
 });
 
-/** Do not register before migration, provider lifecycle and SDK acceptance. */
+/** Short-lived, no-store participant credential for an authorized join. */
 export function registerClassSessionNativeMediaJoinRoute(
   app: FastifyInstance,
   database: Database,
-  resolveAccount: NativeLiveKitAccountResolver,
+  resolveAccount: NativeLiveKitAccountResolver | undefined,
 ): void {
   const service = createNativeMeetingJoinService(database, resolveAccount);
   app.post<{

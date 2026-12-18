@@ -1980,6 +1980,257 @@ export function registerInstructionDeliveryRoutes(
     },
   );
 
+  const siteParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['siteId'],
+    properties: { siteId: uuidSchema },
+  };
+  const deviceErrors = {
+    400: errorSchema,
+    401: errorSchema,
+    403: errorSchema,
+    404: errorSchema,
+    409: errorSchema,
+    422: errorSchema,
+    503: errorSchema,
+  };
+  const deviceState = {
+    type: 'string',
+    enum: ['active', 'suspended', 'retired'],
+  };
+  const nullableInstant = {
+    type: ['string', 'null'],
+    format: 'date-time',
+  };
+
+  app.get(
+    '/api/v1/sites/:siteId/devices',
+    {
+      schema: {
+        operationId: 'listSiteDevices',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['siteId', 'items'],
+            properties: {
+              siteId: uuidSchema,
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'deviceId',
+                    'label',
+                    'category',
+                    'managed',
+                    'state',
+                    'registeredAt',
+                    'lastSeenAt',
+                    'openConnections',
+                  ],
+                  properties: {
+                    deviceId: uuidSchema,
+                    label: { type: 'string' },
+                    category: { type: 'string' },
+                    managed: { type: 'boolean' },
+                    state: deviceState,
+                    registeredAt: { type: 'string', format: 'date-time' },
+                    lastSeenAt: nullableInstant,
+                    openConnections: { type: 'integer', minimum: 0 },
+                  },
+                },
+              },
+            },
+          },
+          ...deviceErrors,
+        },
+      },
+    },
+    async (request) => {
+      const { siteId } = request.params as { siteId: string };
+      return service.listSiteDevices(
+        bearerCredential(request.headers.authorization),
+        siteId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/sites/:siteId/devices/:deviceId/state',
+    {
+      schema: {
+        operationId: 'setSiteDeviceState',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['siteId', 'deviceId'],
+          properties: { siteId: uuidSchema, deviceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['state'],
+          properties: { state: deviceState },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['siteId', 'deviceId', 'state'],
+            properties: {
+              siteId: uuidSchema,
+              deviceId: uuidSchema,
+              state: deviceState,
+            },
+          },
+          ...deviceErrors,
+        },
+      },
+    },
+    async (request) => {
+      const { siteId, deviceId } = request.params as {
+        siteId: string;
+        deviceId: string;
+      };
+      return service.setSiteDeviceState(
+        bearerCredential(request.headers.authorization),
+        siteId,
+        deviceId,
+        (request.body as { state: 'active' | 'suspended' | 'retired' }).state,
+      );
+    },
+  );
+
+  const policySchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'policyId',
+      'revision',
+      'sharedDeviceRequired',
+      'managedAssessmentsRequired',
+      'idleTimeoutMinutes',
+      'allowedCategories',
+      'approvedBy',
+      'validFrom',
+    ],
+    properties: {
+      policyId: uuidSchema,
+      revision: { type: 'integer', minimum: 1 },
+      sharedDeviceRequired: { type: 'boolean' },
+      managedAssessmentsRequired: { type: 'boolean' },
+      idleTimeoutMinutes: { type: 'integer', minimum: 1 },
+      allowedCategories: { type: 'array', items: { type: 'string' } },
+      approvedBy: uuidSchema,
+      validFrom: { type: 'string', format: 'date-time' },
+    },
+  };
+
+  app.get(
+    '/api/v1/sites/:siteId/device-policy',
+    {
+      schema: {
+        operationId: 'getSiteDevicePolicy',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['siteId', 'policy'],
+            properties: {
+              siteId: uuidSchema,
+              policy: { anyOf: [policySchema, { type: 'null' }] },
+            },
+          },
+          ...deviceErrors,
+        },
+      },
+    },
+    async (request) => {
+      const { siteId } = request.params as { siteId: string };
+      return service.readSiteDevicePolicy(
+        bearerCredential(request.headers.authorization),
+        siteId,
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/sites/:siteId/device-policy',
+    {
+      schema: {
+        operationId: 'setSiteDevicePolicy',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'policyId',
+            'expectedRevision',
+            'sharedDeviceRequired',
+            'managedAssessmentsRequired',
+            'idleTimeoutMinutes',
+            'allowedCategories',
+          ],
+          properties: {
+            policyId: uuidSchema,
+            expectedRevision: { type: 'integer', minimum: 0 },
+            sharedDeviceRequired: { type: 'boolean' },
+            managedAssessmentsRequired: { type: 'boolean' },
+            idleTimeoutMinutes: { type: 'integer', minimum: 1, maximum: 1440 },
+            allowedCategories: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 20,
+              uniqueItems: true,
+              items: { type: 'string', minLength: 1, maxLength: 100 },
+            },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['siteId', 'policyId', 'revision'],
+            properties: {
+              siteId: uuidSchema,
+              policyId: uuidSchema,
+              revision: { type: 'integer', minimum: 1 },
+            },
+          },
+          ...deviceErrors,
+        },
+      },
+    },
+    async (request) => {
+      const { siteId } = request.params as { siteId: string };
+      return service.setSiteDevicePolicy(
+        bearerCredential(request.headers.authorization),
+        siteId,
+        request.body as {
+          policyId: string;
+          expectedRevision: number;
+          sharedDeviceRequired: boolean;
+          managedAssessmentsRequired: boolean;
+          idleTimeoutMinutes: number;
+          allowedCategories: string[];
+        },
+      );
+    },
+  );
+
   app.post(
     '/api/v1/class-runs/:runId/pairing',
     {
@@ -2056,6 +2307,7 @@ export function registerInstructionDeliveryRoutes(
             'connectionId',
             'clientId',
             'deviceId',
+            'deviceKey',
             'pairingToken',
           ],
           properties: {
@@ -2063,6 +2315,7 @@ export function registerInstructionDeliveryRoutes(
             connectionId: uuidSchema,
             clientId: uuidSchema,
             deviceId: uuidSchema,
+            deviceKey: { type: 'string', minLength: 16, maxLength: 1024 },
             pairingToken: { type: 'string', minLength: 16, maxLength: 1024 },
           },
         },
@@ -2098,6 +2351,7 @@ export function registerInstructionDeliveryRoutes(
           connectionId: string;
           clientId: string;
           deviceId: string;
+          deviceKey: string;
           pairingToken: string;
         },
       );

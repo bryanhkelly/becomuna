@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 9e8590383003b6b8fc966a6e18a33ccec6efe6f39d41b015af1f4615662b6d65
+-- SHA256: bce8c884c02ddff1280835bad0f8ab55fe3e39f6be45cb852f6dbf3a3366f90e
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -65107,5 +65107,1082 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   ORDER BY e.id, pp.arrived_at DESC NULLS LAST
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
 $$;
+
+-- forward/0131-curriculum-purchase-readback.sql
+-- 0131: read-only curriculum purchase list and detail (issue #134).
+-- Promoted from closure/curriculum-purchase-readback-candidate.sql.
+-- No table grants. The current buyer or distributor organization must hold finance
+-- authority. Original supplier identity alone does not authorize buyer orders.
+-- Financial readiness is not fulfillment authorization. A historical invoice
+-- balance after refund is not necessarily a payable amount.
+CREATE FUNCTION becomuna_auth.read_curriculum_purchases(
+ p_session uuid,p_digest text,p_organization uuid,p_order uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(
+ order_id uuid,
+ created_at timestamptz,
+ buyer_organization_id uuid,
+ seller_organization_id uuid,
+ order_state text,
+ line_id uuid,
+ line_state text,
+ course_version_id uuid,
+ listing_id uuid,
+ title text,
+ supplier_id uuid,
+ offering_version_id uuid,
+ price_id uuid,
+ currency text,
+ unit_amount numeric,
+ listing_withdrawn_at timestamptz,
+ obligation_id uuid,
+ obligation_state text,
+ invoice_id uuid,
+ invoice_line_id uuid,
+ invoice_state text,
+ invoice_line_state text,
+ gross_allocated numeric,
+ refunded numeric,
+ net_allocated numeric,
+ invoice_outstanding numeric,
+ fulfillment_id uuid,
+ fulfillment_state text,
+ license_id uuid,
+ license_status text,
+ valid_from timestamptz,
+ valid_to timestamptz,
+ license_effective boolean,
+ payment_ready boolean
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE item record;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
+ IF NOT EXISTS(SELECT 1 FROM public.organizations o WHERE o.id=p_organization AND o.status='active')
+   OR NOT (becomuna_auth.actor_has_organization_permission(p_organization,'read_finance')
+     OR becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')) THEN
+  RAISE EXCEPTION 'curriculum purchases not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 101
+   OR (p_order IS NOT NULL AND (p_after IS NOT NULL OR p_limit<>1)) THEN
+  RAISE EXCEPTION 'invalid curriculum purchase page' USING ERRCODE='check_violation';
+ END IF;
+ FOR item IN
+  WITH page AS MATERIALIZED (
+   SELECT po.*
+   FROM public.purchase_orders po
+   WHERE p_organization::uuid IN (po.buyer_organization_id,po.seller_organization_id)
+     AND (p_order::uuid IS NULL OR po.id=p_order::uuid)
+     AND (p_after::uuid IS NULL OR po.id>p_after::uuid)
+     AND EXISTS (SELECT 1 FROM public.purchase_order_lines x
+       WHERE x.order_id=po.id AND (x.curriculum_course_version_id IS NOT NULL
+         OR x.curriculum_distribution_agreement_id IS NOT NULL))
+   ORDER BY po.id LIMIT p_limit::integer
+  ), facts AS (
+   SELECT po.id AS order_id,po.created_at,po.buyer_organization_id,
+    po.seller_organization_id,po.state AS order_state,pl.id AS line_id,
+    pl.state AS line_state,pl.curriculum_course_version_id AS course_version_id,
+    pl.curriculum_distribution_agreement_id AS listing_id,cv.title,
+    c.publisher_id AS supplier_id,pl.offering_version_id,pl.price_id,
+    pl.currency,pl.unit_amount,da.curriculum_listing_withdrawn_at AS listing_withdrawn_at,
+    fo.id AS obligation_id,fo.state AS obligation_state,
+    inv.id AS invoice_id,il.id AS invoice_line_id,inv.state AS invoice_state,
+    il.invoice_state AS invoice_line_state,
+    CASE WHEN il.id IS NOT NULL THEN a.gross END AS gross_allocated,
+    CASE WHEN il.id IS NOT NULL THEN a.refunded END AS refunded,
+    b.allocated AS net_allocated,b.outstanding AS invoice_outstanding,
+    pf.id AS fulfillment_id,pf.state AS fulfillment_state,
+    cl.id AS license_id,cl.status AS license_status,cl.valid_from,cl.valid_to,
+    COALESCE(becomuna_auth.curriculum_marketplace_license_valid(
+      cl.id,pl.curriculum_course_version_id,po.buyer_organization_id),false) AS license_effective,
+    becomuna_auth.curriculum_purchase_payment_ready(po.id,pl.id) AS payment_ready,
+    (po.buyer_person_id IS NULL AND po.buyer_organization_id IS NOT NULL
+     AND lc.n=1 AND pl.id IS NOT NULL AND pl.quantity=1
+     AND pl.beneficiary_person_id IS NULL AND pl.requested_deployment_id IS NULL
+     AND pl.beneficiary_organization_id=po.buyer_organization_id
+     AND pl.currency=po.currency AND pl.unit_amount>=0
+     AND cv.id IS NOT NULL AND c.id IS NOT NULL AND da.id IS NOT NULL
+     AND da.distributor_id=po.seller_organization_id
+     AND da.offering_version_id=pl.offering_version_id
+     AND da.curriculum_accepted_at<=po.created_at AND da.curriculum_accepted_by IS NOT NULL
+     AND da.terms @> jsonb_build_object('kind','curriculum_distribution_v1',
+       'supplierId',c.publisher_id,'courseVersionId',cv.id,
+       'offeringVersionId',pl.offering_version_id,'distributorId',po.seller_organization_id,
+       'priceId',pl.price_id,'unitAmount',pl.unit_amount,'currency',po.currency)
+     AND (oc.n=0 OR (oc.n=1 AND fo.issuer_id=po.seller_organization_id
+        AND fo.payer_organization_id=po.buyer_organization_id AND fo.payer_person_id IS NULL
+        AND fo.amount=pl.unit_amount AND fo.currency=po.currency
+        AND ilc.n=1 AND inv.id IS NOT NULL AND il.price_id=pl.price_id
+        AND il.amount=pl.unit_amount AND il.currency=po.currency
+        AND il.issuer_id=po.seller_organization_id AND inv.issuer_id=po.seller_organization_id
+        AND inv.payer_id=po.buyer_organization_id AND inv.payer_person_id IS NULL
+        AND inv.currency=po.currency AND il.payer_key=fo.payer_key AND inv.payer_key=fo.payer_key
+        AND (SELECT count(*) FROM public.invoice_lines x WHERE x.invoice_id=inv.id)=1
+        AND a.valid AND a.gross>=a.refunded AND b.allocated=a.gross-a.refunded
+        AND b.allocated BETWEEN 0 AND pl.unit_amount))
+     AND (fc.n=0 OR (fc.n=1 AND cl.id IS NOT NULL AND pf.quantity=1
+        AND pf.entitlement_id IS NULL AND pf.subscription_id IS NULL
+        AND cl.course_version_id=cv.id AND cl.licensee_id=po.buyer_organization_id
+        AND cl.terms @> jsonb_build_object('kind','curriculum_distribution_v1',
+          'usage','organization_instruction','orderLineId',pl.id,
+          'distributionAgreementId',da.id,'acceptedTerms',da.terms)))
+     AND ((pl.state='fulfilled' AND po.state='completed' AND fc.n=1 AND pf.state='active')
+        OR (pl.state='refunded' AND po.state='completed' AND fc.n=1 AND pf.state='refunded' AND cl.status='revoked')
+        OR (pl.state IN ('open','cancelled') AND fc.n=0 AND po.state<>'completed'))
+     AND (po.state<>'accepted' OR pl.unit_amount=0 OR oc.n=1)
+     AND (pl.unit_amount=0 OR fc.n=0 OR oc.n=1)) IS TRUE AS integrity_ok
+   FROM page po
+   CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.purchase_order_lines x WHERE x.order_id=po.id) lc
+   LEFT JOIN public.purchase_order_lines pl ON pl.order_id=po.id AND lc.n=1
+   LEFT JOIN public.course_versions cv ON cv.id=pl.curriculum_course_version_id
+   LEFT JOIN public.courses c ON c.id=cv.course_id
+   LEFT JOIN public.distribution_agreements da ON da.id=pl.curriculum_distribution_agreement_id
+   CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.financial_obligations x
+     WHERE x.issuer_id=po.seller_organization_id AND x.reference='purchase-line:'||pl.id::text) oc
+   LEFT JOIN public.financial_obligations fo ON fo.issuer_id=po.seller_organization_id
+    AND fo.reference='purchase-line:'||pl.id::text AND oc.n=1
+   CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.invoice_lines x WHERE x.obligation_id=fo.id) ilc
+   LEFT JOIN public.invoice_lines il ON il.obligation_id=fo.id AND ilc.n=1
+   LEFT JOIN public.invoices inv ON inv.id=il.invoice_id
+   LEFT JOIN LATERAL public.invoice_line_balance(il.id) b ON il.id IS NOT NULL
+   CROSS JOIN LATERAL (
+    SELECT coalesce(sum(x.amount) FILTER (WHERE x.refund_id IS NULL),0) AS gross,
+     coalesce(sum(x.amount) FILTER (WHERE x.refund_id IS NOT NULL),0) AS refunded,
+     coalesce(bool_and((x.invoice_id=inv.id AND x.currency=po.currency
+        AND x.amount>0 AND pay.invoice_id=inv.id AND pay.currency=po.currency
+        AND pay.state='settled' AND pay.settled_at IS NOT NULL
+        AND EXISTS(SELECT 1 FROM public.payment_provider_events e
+          WHERE e.payment_id=pay.id AND e.provider=pay.provider
+            AND e.provider_account=pay.provider_account AND e.state='applied'
+            AND e.verified_at IS NOT NULL AND e.event_kind='payment.settled')
+        AND (x.refund_id IS NULL OR (rf.payment_id=pay.id AND rf.state='settled'
+          AND EXISTS(SELECT 1 FROM public.payment_provider_events e
+            WHERE e.refund_id=rf.id AND e.provider=pay.provider
+              AND e.provider_account=pay.provider_account AND e.state='applied'
+              AND e.verified_at IS NOT NULL AND e.event_kind='refund.settled')))) IS TRUE),true) AS valid
+    FROM public.payment_line_allocations x
+    LEFT JOIN public.payments pay ON pay.id=x.payment_id
+    LEFT JOIN public.refunds rf ON rf.id=x.refund_id
+    WHERE x.invoice_line_id=il.id
+   ) a
+   CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.purchase_fulfillments x WHERE x.line_id=pl.id) fc
+   LEFT JOIN public.purchase_fulfillments pf ON pf.line_id=pl.id AND fc.n=1
+   LEFT JOIN public.content_licenses cl ON cl.id=pf.content_license_id
+  )
+  SELECT * FROM facts ORDER BY order_id
+ LOOP
+  IF item.integrity_ok IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'curriculum purchase requires reconciliation' USING ERRCODE='check_violation';
+  END IF;
+  order_id:=item.order_id;
+  created_at:=item.created_at;
+  buyer_organization_id:=item.buyer_organization_id;
+  seller_organization_id:=item.seller_organization_id;
+  order_state:=item.order_state;
+  line_id:=item.line_id;
+  line_state:=item.line_state;
+  course_version_id:=item.course_version_id;
+  listing_id:=item.listing_id;
+  title:=item.title;
+  supplier_id:=item.supplier_id;
+  offering_version_id:=item.offering_version_id;
+  price_id:=item.price_id;
+  currency:=item.currency;
+  unit_amount:=item.unit_amount;
+  listing_withdrawn_at:=item.listing_withdrawn_at;
+  obligation_id:=item.obligation_id;
+  obligation_state:=item.obligation_state;
+  invoice_id:=item.invoice_id;
+  invoice_line_id:=item.invoice_line_id;
+  invoice_state:=item.invoice_state;
+  invoice_line_state:=item.invoice_line_state;
+  gross_allocated:=item.gross_allocated;
+  refunded:=item.refunded;
+  net_allocated:=item.net_allocated;
+  invoice_outstanding:=item.invoice_outstanding;
+  fulfillment_id:=item.fulfillment_id;
+  fulfillment_state:=item.fulfillment_state;
+  license_id:=item.license_id;
+  license_status:=item.license_status;
+  valid_from:=item.valid_from;
+  valid_to:=item.valid_to;
+  license_effective:=item.license_effective;
+  payment_ready:=item.payment_ready;
+  RETURN NEXT;
+ END LOOP;
+END $fn$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.read_curriculum_purchases(uuid,text,uuid,uuid,integer,uuid) FROM PUBLIC,becomuna_app;
+DO $acl$ BEGIN
+ IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+  REVOKE ALL ON FUNCTION becomuna_auth.read_curriculum_purchases(uuid,text,uuid,uuid,integer,uuid) FROM becomuna_api_runtime;
+ END IF;
+END $acl$;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_curriculum_purchases(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
+
+-- forward/0132-native-livekit-media.sql
+-- 0132-native-livekit-media (WS-REALTIME, #212).
+-- Native media persistence for Class Session meetings: one room per current
+-- meeting association, server-authorized participant connection intents,
+-- signed provider observations and the restricted callback worker role.
+-- Provider names are opaque correlation keys. Join credentials are never
+-- stored, and a provider join or room finish is not attendance or a Class
+-- Session finish. Promoted from the reviewed candidates of PRs #213 and #215.
+
+CREATE TABLE public.native_meeting_room_instances (
+  id uuid PRIMARY KEY,
+  association_id uuid NOT NULL UNIQUE REFERENCES public.event_virtual_meetings(id),
+  owner_id uuid NOT NULL REFERENCES public.organizations(id),
+  provider_connection_id uuid NOT NULL,
+  provider text NOT NULL DEFAULT 'native' CHECK (provider='native'),
+  provider_room_name text NOT NULL UNIQUE CHECK (provider_room_name ~ '^bc-room-[0-9a-f]{64}$'),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  closed_at timestamptz CHECK (closed_at IS NULL OR closed_at>=created_at),
+  FOREIGN KEY (provider_connection_id,owner_id,provider) REFERENCES public.provider_connections(id,owner_id,provider)
+);
+COMMENT ON TABLE public.native_meeting_room_instances IS 'One native media room per version-pinned calendar association; not a second meeting or Class Session.';
+CREATE TABLE public.native_meeting_connections (
+  id uuid PRIMARY KEY,
+  room_instance_id uuid NOT NULL REFERENCES public.native_meeting_room_instances(id),
+  actor_person_id uuid NOT NULL REFERENCES public.persons(id),
+  auth_session_id uuid NOT NULL REFERENCES public.auth_sessions(id),
+  request_id uuid NOT NULL,
+  participation text NOT NULL CHECK (participation IN ('viewer','participant','presenter')),
+  provider_identity text NOT NULL UNIQUE CHECK (provider_identity ~ '^bc-participant-[0-9a-f]{64}$'),
+  authorized_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  revoked_at timestamptz CHECK (revoked_at IS NULL OR revoked_at>=authorized_at),
+  UNIQUE (room_instance_id,actor_person_id,request_id)
+);
+COMMENT ON TABLE public.native_meeting_connections IS 'Server-authorized participant connection intent; provider observations and attendance are separate.';
+CREATE INDEX native_meeting_connections_session_idx ON public.native_meeting_connections(auth_session_id);
+CREATE INDEX native_meeting_rooms_provider_idx ON public.native_meeting_room_instances(provider_connection_id);
+REVOKE ALL ON TABLE public.native_meeting_room_instances,public.native_meeting_connections FROM PUBLIC,becomuna_app;
+
+-- Exactly match the established adapter's canonical lower-case UUID JSON tuple.
+CREATE FUNCTION becomuna_auth.native_media_room_name(p_owner uuid,p_room uuid)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=public,pg_temp AS $$
+  SELECT 'bc-room-'||encode(sha256(convert_to(format('["%s","%s"]',p_owner,p_room),'UTF8')),'hex');
+$$;
+CREATE FUNCTION becomuna_auth.native_media_participant_identity(p_owner uuid,p_room uuid,p_actor uuid,p_connection uuid)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=public,pg_temp AS $$
+  SELECT 'bc-participant-'||encode(sha256(convert_to(format('["%s","%s","%s","%s"]',p_owner,p_room,p_actor,p_connection),'UTF8')),'hex');
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.native_media_room_name(uuid,uuid),becomuna_auth.native_media_participant_identity(uuid,uuid,uuid,uuid)
+  FROM PUBLIC,becomuna_app;
+
+-- Shared existing eligibility for both native and link-only launch.
+CREATE FUNCTION becomuna_auth.resolve_class_session_meeting_eligibility(
+  p_session uuid,p_digest text,p_occurrence uuid,p_organization uuid,
+  p_operation uuid,p_site uuid,p_kind text
+) RETURNS TABLE(association_id uuid,meeting_id uuid,resource_id uuid,
+  version_id uuid,owner_id uuid,provider text,canonical_url text,access_envelope text,
+  connection_id uuid,actor_id uuid,participation text,consumer_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_now timestamptz := clock_timestamp();
+  v_scope record;
+  v_session record;
+  v_launch record;
+  v_is_learner boolean;
+  v_is_staff boolean;
+BEGIN
+  IF p_kind IS NULL OR p_kind NOT IN ('external','native') THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_scope FROM becomuna_auth.instruction_resource_scope('occurrence',p_occurrence);
+  IF NOT FOUND OR v_scope.organization_id IS DISTINCT FROM p_organization
+    OR (p_operation IS NOT NULL AND v_scope.operation_id IS DISTINCT FROM p_operation)
+    OR (p_site IS NOT NULL AND v_scope.site_id IS DISTINCT FROM p_site) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT s.id,s.class_id,s.event_id,s.delivery_mode,d.id AS deployment_id
+    INTO v_session
+    FROM public.class_sessions s
+    JOIN public.classes c ON c.id=s.class_id
+    JOIN public.deployments d ON d.id=c.deployment_id
+    JOIN public.operations o ON o.id=d.operation_id
+    JOIN public.organizations org ON org.id=o.operator_id
+    JOIN public.calendar_events e ON e.id=s.event_id
+    JOIN public.calendars cal ON cal.id=e.calendar_id AND cal.operation_id=o.id
+    WHERE s.id=p_occurrence AND s.state IN ('scheduled','in_progress')
+      AND s.delivery_mode IN ('online_live','blended','facilitated')
+      AND e.state='scheduled' AND e.starts_at<=v_now AND e.ends_at>v_now
+      AND c.state='active' AND (c.ends_at IS NULL OR c.ends_at>v_now)
+      AND d.state='active' AND (d.ends_at IS NULL OR d.ends_at>v_now)
+      AND o.status='active' AND org.status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  -- Only active enrolled learners and assigned instructional staff may launch.
+  -- Facilitated delivery uses the local staff-controlled shared launch.
+  v_is_learner := v_session.delivery_mode IN ('online_live','blended') AND EXISTS(
+    SELECT 1 FROM public.class_enrollments ce JOIN public.enrollments en ON en.id=ce.enrollment_id
+    WHERE ce.class_id=v_session.class_id AND ce.person_id=v_actor
+      AND ce.state='active' AND ce.starts_at<=v_now AND (ce.ends_at IS NULL OR ce.ends_at>v_now)
+      AND en.state='active' AND en.starts_at<=v_now AND (en.ends_at IS NULL OR en.ends_at>v_now)
+  );
+  v_is_staff := EXISTS(
+    SELECT 1 FROM public.session_staff ss
+    WHERE ss.session_id=p_occurrence AND ss.person_id=v_actor
+      AND ss.role IN ('teacher','instructor','facilitator')
+  ) AND becomuna_auth.has_role_permission(v_scope.operation_id,v_session.deployment_id,v_session.class_id,'manage_delivery');
+  IF NOT v_is_staff AND v_session.delivery_mode IN ('online_live','blended') THEN
+    v_is_staff := EXISTS(
+      SELECT 1 FROM public.class_staff_assignments a
+      WHERE a.class_id=v_session.class_id AND a.person_id=v_actor
+        AND a.role IN ('teacher','instructor','facilitator')
+        AND a.valid_from<=v_now AND (a.valid_to IS NULL OR a.valid_to>v_now)
+    );
+  END IF;
+  IF NOT COALESCE(v_is_learner,false) AND NOT COALESCE(v_is_staff,false) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  IF v_session.delivery_mode='facilitated' THEN
+    PERFORM becomuna_auth.require_session_staff(p_occurrence,v_actor);
+  END IF;
+  SELECT a.id AS association_id,m.id AS meeting_id,r.id AS resource_id,
+    v.id AS version_id,r.owner_id,r.provider,v.canonical_url,v.access_envelope,r.connection_id
+    INTO v_launch
+    FROM public.event_virtual_meetings a
+    JOIN public.virtual_meetings m ON m.id=a.meeting_id AND m.resource_id=a.resource_id
+    JOIN public.external_resources r ON r.id=m.resource_id
+    JOIN public.organizations own ON own.id=r.owner_id
+    JOIN public.external_resource_versions v ON v.id=a.resource_version_id AND v.resource_id=r.id
+    LEFT JOIN public.external_resource_grants g ON g.id=a.grant_id
+      AND g.resource_id=r.id AND g.grantee_id=a.consumer_id
+    WHERE a.event_id=v_session.event_id AND a.consumer_id=v_scope.organization_id
+      AND a.detached_at IS NULL AND m.state='active' AND r.state='active'
+      AND own.status='active' AND r.resource_kind='meeting'
+      AND ((p_kind='external' AND r.provider IN ('zoom','teams','google_meet'))
+        OR (p_kind='native' AND r.provider='native' AND EXISTS (
+          SELECT 1 FROM public.provider_connections pc
+          WHERE pc.id=r.connection_id AND pc.owner_id=r.owner_id
+            AND pc.provider='native' AND pc.state='active'
+        )))
+      AND v.resolution_state IN ('recognized','resolved','restricted')
+      AND ((r.owner_id=a.consumer_id AND a.grant_id IS NULL) OR
+        (r.owner_id<>a.consumer_id AND g.purpose='meeting' AND g.revoked_at IS NULL
+          AND g.valid_from<=v_now AND (g.valid_to IS NULL OR g.valid_to>v_now)));
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  RETURN QUERY SELECT v_launch.association_id,v_launch.meeting_id,v_launch.resource_id,
+    v_launch.version_id,v_launch.owner_id,v_launch.provider,v_launch.canonical_url,v_launch.access_envelope,
+    v_launch.connection_id,v_actor,
+    CASE WHEN COALESCE(v_is_staff,false) THEN 'presenter' ELSE 'participant' END,
+    v_scope.organization_id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.resolve_class_session_meeting_eligibility(uuid,text,uuid,uuid,uuid,uuid,text)
+  FROM PUBLIC, becomuna_app;
+
+-- Preserve existing external link-launch contract, audit and provider allowlist.
+CREATE OR REPLACE FUNCTION becomuna_auth.authorize_class_session_meeting_launch(
+  p_session uuid,p_digest text,p_occurrence uuid,p_organization uuid,
+  p_operation uuid,p_site uuid
+) RETURNS TABLE(association_id uuid,meeting_id uuid,resource_id uuid,
+  version_id uuid,owner_id uuid,provider text,canonical_url text,access_envelope text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_launch record;
+BEGIN
+  SELECT * INTO STRICT v_launch FROM becomuna_auth.resolve_class_session_meeting_eligibility(
+    p_session,p_digest,p_occurrence,p_organization,p_operation,p_site,'external');
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_launch.actor_id,p_session,'meeting.launch.authorized','class_session',p_occurrence,clock_timestamp(),
+      jsonb_build_object('associationId',v_launch.association_id,'meetingId',v_launch.meeting_id,
+        'versionId',v_launch.version_id,'consumerId',v_launch.consumer_id));
+  RETURN QUERY SELECT v_launch.association_id,v_launch.meeting_id,v_launch.resource_id,
+    v_launch.version_id,v_launch.owner_id,v_launch.provider,v_launch.canonical_url,v_launch.access_envelope;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.authorize_class_session_meeting_launch(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.authorize_class_session_meeting_launch(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- Only canonical IDs and a retry key enter the command. Eligibility, owner,
+-- account, role, room and provider identity are resolved in the database.
+-- Replays recheck current eligibility, scope and account state before reusing
+-- a connection. Provider revocation/removal remains a separate activation gate.
+CREATE FUNCTION becomuna_auth.authorize_native_class_session_media_join(
+  p_session uuid,p_digest text,p_occurrence uuid,p_organization uuid,
+  p_operation uuid,p_site uuid,p_request uuid
+) RETURNS TABLE(owner_organization_id uuid,room_instance_id uuid,actor_person_id uuid,
+  connection_id uuid,provider_connection_id uuid,participation text,
+  provider_room_name text,provider_identity text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  target record;
+  v_room public.native_meeting_room_instances%ROWTYPE;
+  v_connection public.native_meeting_connections%ROWTYPE;
+  v_room_id uuid := gen_random_uuid();
+  v_connection_id uuid := gen_random_uuid();
+BEGIN
+  IF p_request IS NULL THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO STRICT target FROM becomuna_auth.resolve_class_session_meeting_eligibility(
+    p_session,p_digest,p_occurrence,p_organization,p_operation,p_site,'native');
+
+  -- The native resource owns the account; never create an account from input.
+  -- A room is unique per existing association rather than per reusable meeting.
+  INSERT INTO public.native_meeting_room_instances(id,association_id,owner_id,provider_connection_id,provider_room_name)
+    VALUES(v_room_id,target.association_id,target.owner_id,target.connection_id,
+      becomuna_auth.native_media_room_name(target.owner_id,v_room_id))
+    ON CONFLICT (association_id) DO NOTHING;
+  SELECT * INTO STRICT v_room FROM public.native_meeting_room_instances mr
+    WHERE mr.association_id=target.association_id FOR UPDATE;
+  -- Eligibility may change while waiting on a competing room creation. Recheck
+  -- it after obtaining the room lock, including the actual current association.
+  SELECT * INTO STRICT target FROM becomuna_auth.resolve_class_session_meeting_eligibility(
+    p_session,p_digest,p_occurrence,p_organization,p_operation,p_site,'native');
+  IF v_room.association_id IS DISTINCT FROM target.association_id
+    OR v_room.closed_at IS NOT NULL
+    OR v_room.owner_id IS DISTINCT FROM target.owner_id
+    OR v_room.provider_connection_id IS DISTINCT FROM target.connection_id THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  -- Retry identity is scoped to this authorized actor and room. A caller may
+  -- not renew another login's connection or replay a changed participation role.
+  SELECT * INTO v_connection FROM public.native_meeting_connections mc
+    WHERE mc.room_instance_id=v_room.id AND mc.actor_person_id=target.actor_id AND mc.request_id=p_request;
+  IF FOUND THEN
+    IF v_connection.auth_session_id IS DISTINCT FROM p_session
+      OR v_connection.participation IS DISTINCT FROM target.participation
+      OR v_connection.revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Meeting connection replay conflict' USING ERRCODE='23505';
+    END IF;
+  ELSE
+    INSERT INTO public.native_meeting_connections(id,room_instance_id,actor_person_id,auth_session_id,request_id,participation,provider_identity)
+      VALUES(v_connection_id,v_room.id,target.actor_id,p_session,p_request,target.participation,
+        becomuna_auth.native_media_participant_identity(target.owner_id,v_room.id,target.actor_id,v_connection_id))
+      RETURNING * INTO v_connection;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),target.actor_id,p_session,'meeting.native.join.authorized','class_session',p_occurrence,clock_timestamp(),
+        jsonb_build_object('associationId',target.association_id,'meetingId',target.meeting_id,
+          'roomInstanceId',v_room.id,'connectionId',v_connection.id,'consumerId',target.consumer_id));
+  END IF;
+  RETURN QUERY SELECT v_room.owner_id,v_room.id,target.actor_id,v_connection.id,
+    v_room.provider_connection_id,v_connection.participation,v_room.provider_room_name,v_connection.provider_identity;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.authorize_native_class_session_media_join(uuid,text,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.authorize_native_class_session_media_join(uuid,text,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+CREATE TABLE public.native_media_observations (
+  id uuid PRIMARY KEY,
+  room_instance_id uuid NOT NULL REFERENCES public.native_meeting_room_instances(id),
+  provider_connection_id uuid NOT NULL REFERENCES public.provider_connections(id),
+  connection_id uuid REFERENCES public.native_meeting_connections(id),
+  provider_event_id text NOT NULL CHECK (provider_event_id ~ '^[A-Za-z0-9_-]{1,128}$'),
+  event_kind text NOT NULL CHECK (event_kind IN (
+    'room_started','room_finished','participant_joined','participant_left','participant_connection_aborted'
+  )),
+  provider_room_sid text NOT NULL CHECK (provider_room_sid ~ '^[A-Za-z0-9_-]{1,128}$'),
+  provider_participant_sid text CHECK (provider_participant_sid ~ '^[A-Za-z0-9_-]{1,128}$'),
+  occurred_at timestamptz NOT NULL CHECK (isfinite(occurred_at)),
+  received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  payload_digest text NOT NULL CHECK (payload_digest ~ '^[a-f0-9]{64}$'),
+  signal_hash text NOT NULL CHECK (signal_hash ~ '^[a-f0-9]{64}$'),
+  UNIQUE (provider_connection_id,provider_event_id),
+  CHECK (
+    (event_kind IN ('room_started','room_finished') AND connection_id IS NULL AND provider_participant_sid IS NULL)
+    OR (event_kind IN ('participant_joined','participant_left','participant_connection_aborted')
+      AND connection_id IS NOT NULL AND provider_participant_sid IS NOT NULL)
+  )
+);
+COMMENT ON TABLE public.native_media_observations IS
+  'Append-only authenticated provider evidence. A room finish is not a Class Session finish and a join is not attendance.';
+CREATE INDEX native_media_observations_room_idx ON public.native_media_observations(room_instance_id,occurred_at,id);
+CREATE INDEX native_media_observations_connection_idx ON public.native_media_observations(connection_id,occurred_at,id);
+REVOKE ALL ON TABLE public.native_media_observations FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.record_native_media_observation(
+  p_owner uuid,p_provider_connection uuid,p_event_id text,p_event_kind text,
+  p_occurred_at timestamptz,p_room_name text,p_room_sid text,
+  p_participant_identity text,p_participant_sid text,p_payload_digest text,p_signal_hash text
+) RETURNS TABLE(receipt_id uuid,replayed boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_room uuid;
+  v_connection uuid;
+  v_receipt public.native_media_observations%ROWTYPE;
+  v_id uuid := gen_random_uuid();
+BEGIN
+  -- Scope is supplied only by the trusted authenticated callback worker;
+  -- bind it to the original canonical association, including late deliveries
+  -- for a closed room or a revoked account. No authorization is extended.
+  SELECT mr.id INTO STRICT v_room FROM public.native_meeting_room_instances mr
+   WHERE mr.owner_id=p_owner AND mr.provider_connection_id=p_provider_connection
+     AND mr.provider_room_name=p_room_name;
+  IF p_event_kind IN ('participant_joined','participant_left','participant_connection_aborted') THEN
+    SELECT mc.id INTO STRICT v_connection FROM public.native_meeting_connections mc
+     WHERE mc.room_instance_id=v_room AND mc.provider_identity=p_participant_identity;
+  ELSIF p_event_kind NOT IN ('room_started','room_finished') OR p_event_kind IS NULL
+    OR p_participant_identity IS NOT NULL OR p_participant_sid IS NOT NULL THEN
+    RAISE EXCEPTION 'Invalid native media observation' USING ERRCODE='22023';
+  END IF;
+  INSERT INTO public.native_media_observations(
+    id,room_instance_id,provider_connection_id,connection_id,provider_event_id,
+    event_kind,provider_room_sid,provider_participant_sid,occurred_at,payload_digest,signal_hash
+  ) VALUES (
+    v_id,v_room,p_provider_connection,v_connection,p_event_id,
+    p_event_kind,p_room_sid,p_participant_sid,p_occurred_at,p_payload_digest,p_signal_hash
+  ) ON CONFLICT (provider_connection_id,provider_event_id) DO NOTHING
+  RETURNING * INTO v_receipt;
+  IF FOUND THEN
+    RETURN QUERY SELECT v_receipt.id,false;
+    RETURN;
+  END IF;
+  SELECT * INTO STRICT v_receipt FROM public.native_media_observations mo
+   WHERE mo.provider_connection_id=p_provider_connection AND mo.provider_event_id=p_event_id;
+  IF v_receipt.room_instance_id IS DISTINCT FROM v_room
+    OR v_receipt.connection_id IS DISTINCT FROM v_connection
+    OR v_receipt.event_kind IS DISTINCT FROM p_event_kind
+    OR v_receipt.provider_room_sid IS DISTINCT FROM p_room_sid
+    OR v_receipt.provider_participant_sid IS DISTINCT FROM p_participant_sid
+    OR v_receipt.occurred_at IS DISTINCT FROM p_occurred_at
+    OR v_receipt.signal_hash IS DISTINCT FROM p_signal_hash THEN
+    RAISE EXCEPTION 'Native media event replay conflict' USING ERRCODE='23505';
+  END IF;
+  -- A re-delivery can have a new exact-body digest (transport metadata).
+  -- Keep the first receipt immutable; normalized correlation must match.
+  RETURN QUERY SELECT v_receipt.id,true;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.record_native_media_observation(
+ uuid,uuid,text,text,timestamptz,text,text,text,text,text,text
+) FROM PUBLIC,becomuna_app;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_realtime_worker') THEN
+    CREATE ROLE becomuna_realtime_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE NOREPLICATION;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_realtime_worker'
+    AND (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication OR rolinherit))
+    OR pg_has_role('becomuna_app','becomuna_realtime_worker','MEMBER')
+    OR pg_has_role('becomuna_realtime_worker','becomuna_app','MEMBER')
+    OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime'
+      AND pg_has_role(r.oid,'becomuna_realtime_worker','MEMBER')) THEN
+    RAISE EXCEPTION 'unsafe native media receipt worker role';
+  END IF;
+END $$;
+GRANT USAGE ON SCHEMA becomuna_auth TO becomuna_realtime_worker;
+REVOKE ALL ON TABLE public.native_meeting_room_instances,public.native_meeting_connections,public.native_media_observations FROM becomuna_realtime_worker;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_native_media_observation(
+ uuid,uuid,text,text,timestamptz,text,text,text,text,text,text
+) TO becomuna_realtime_worker;
+
+-- Canonical provisioning. The hosted LiveKit project is bound to one
+-- organization and provider connection id in the API's secret configuration;
+-- the database records only the account reference, never a credential.
+CREATE FUNCTION becomuna_auth.activate_native_media_connection(
+  p_session uuid,p_digest text,p_owner uuid,p_connection uuid
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_existing public.provider_connections%ROWTYPE;
+BEGIN
+  IF p_connection IS NULL OR NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization')
+    OR NOT EXISTS(SELECT 1 FROM public.organizations o WHERE o.id=p_owner AND o.status='active') THEN
+    RAISE EXCEPTION 'Native media unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_existing FROM public.provider_connections pc
+    WHERE pc.owner_id=p_owner AND pc.provider='native' AND pc.account_key='livekit-hosted'
+    FOR UPDATE;
+  IF FOUND THEN
+    IF v_existing.id IS DISTINCT FROM p_connection THEN
+      RAISE EXCEPTION 'Native media account conflict' USING ERRCODE='23505';
+    END IF;
+    IF v_existing.state='active' THEN RETURN v_existing.id; END IF;
+    -- Reactivation keeps the same account reference. Rooms closed by the
+    -- revocation stay closed; sessions get a new room when re-provisioned.
+    UPDATE public.provider_connections SET state='active',revoked_at=NULL,
+      authorized_by=v_actor,authorized_at=clock_timestamp() WHERE id=v_existing.id;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_actor,p_session,'meeting.native.account.activated','provider_connection',p_connection,clock_timestamp(),
+        jsonb_build_object('ownerId',p_owner,'reactivated',true));
+    RETURN v_existing.id;
+  END IF;
+  INSERT INTO public.provider_connections(id,owner_id,provider,account_key,credential_reference,state,scopes,authorized_by,authorized_at)
+    VALUES(p_connection,p_owner,'native','livekit-hosted','hosting:livekit','active','["media"]',v_actor,clock_timestamp());
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'meeting.native.account.activated','provider_connection',p_connection,clock_timestamp(),
+      jsonb_build_object('ownerId',p_owner));
+  RETURN p_connection;
+END $$;
+
+-- Revocation is terminal for the account binding. Open rooms close and
+-- connection intents are revoked so no credential can be renewed.
+CREATE FUNCTION becomuna_auth.revoke_native_media_connection(
+  p_session uuid,p_digest text,p_owner uuid,p_connection uuid
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_existing public.provider_connections%ROWTYPE;
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Native media unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_existing FROM public.provider_connections pc
+    WHERE pc.id=p_connection AND pc.owner_id=p_owner AND pc.provider='native' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Native media unavailable' USING ERRCODE='42501'; END IF;
+  IF v_existing.state='revoked' THEN RETURN v_existing.id; END IF;
+  UPDATE public.provider_connections SET state='revoked',revoked_at=v_now WHERE id=v_existing.id;
+  UPDATE public.native_meeting_connections mc SET revoked_at=v_now
+    FROM public.native_meeting_room_instances mr
+    WHERE mr.id=mc.room_instance_id AND mr.provider_connection_id=v_existing.id AND mc.revoked_at IS NULL;
+  UPDATE public.native_meeting_room_instances SET closed_at=v_now
+    WHERE provider_connection_id=v_existing.id AND closed_at IS NULL;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'meeting.native.account.revoked','provider_connection',v_existing.id,v_now,
+      jsonb_build_object('ownerId',p_owner));
+  RETURN v_existing.id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.read_native_media_connection(
+  p_session uuid,p_digest text,p_owner uuid
+) RETURNS TABLE(connection_id uuid,state text,authorized_at timestamptz,revoked_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Native media unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT pc.id,pc.state,pc.authorized_at,pc.revoked_at
+    FROM public.provider_connections pc
+    WHERE pc.owner_id=p_owner AND pc.provider='native' AND pc.account_key='livekit-hosted';
+END $$;
+
+-- Assigned instructional staff (or a delivery manager) may give a Class
+-- Session native video. It reuses the existing meeting resource, version and
+-- event association contracts; one current meeting per event still holds.
+CREATE FUNCTION becomuna_auth.class_session_native_meeting_manager(
+  p_actor uuid,p_occurrence uuid,p_operation uuid
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+      SELECT 1 FROM public.session_staff ss
+      WHERE ss.session_id=p_occurrence AND ss.person_id=p_actor
+        AND ss.role IN ('teacher','instructor','facilitator'))
+    OR EXISTS(
+      SELECT 1 FROM public.class_sessions s JOIN public.class_staff_assignments a ON a.class_id=s.class_id
+      WHERE s.id=p_occurrence AND a.person_id=p_actor AND a.role IN ('teacher','instructor','facilitator')
+        AND a.valid_from<=clock_timestamp() AND (a.valid_to IS NULL OR a.valid_to>clock_timestamp()))
+    OR EXISTS(
+      SELECT 1 FROM public.class_sessions s JOIN public.classes c ON c.id=s.class_id
+      WHERE s.id=p_occurrence
+        AND becomuna_auth.has_role_permission(p_operation,c.deployment_id,c.id,'manage_delivery'));
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_session_native_meeting_manager(uuid,uuid,uuid) FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.provision_class_session_native_meeting(
+  p_session uuid,p_digest text,p_occurrence uuid,p_organization uuid,
+  p_operation uuid,p_site uuid
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_now timestamptz := clock_timestamp();
+  v_scope record;
+  v_session record;
+  v_connection uuid;
+  v_current record;
+  v_resource uuid;
+  v_version uuid;
+  v_meeting uuid;
+  v_association uuid := gen_random_uuid();
+BEGIN
+  SELECT * INTO v_scope FROM becomuna_auth.instruction_resource_scope('occurrence',p_occurrence);
+  IF NOT FOUND OR v_scope.organization_id IS DISTINCT FROM p_organization
+    OR (p_operation IS NOT NULL AND v_scope.operation_id IS DISTINCT FROM p_operation)
+    OR (p_site IS NOT NULL AND v_scope.site_id IS DISTINCT FROM p_site) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT s.id,s.event_id INTO v_session
+    FROM public.class_sessions s
+    JOIN public.calendar_events e ON e.id=s.event_id
+    WHERE s.id=p_occurrence AND s.state IN ('scheduled','in_progress')
+      AND s.delivery_mode IN ('online_live','blended','facilitated')
+      AND e.state='scheduled' AND e.ends_at>v_now
+    FOR UPDATE OF s;
+  IF NOT FOUND OR NOT becomuna_auth.class_session_native_meeting_manager(v_actor,p_occurrence,v_scope.operation_id) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT pc.id INTO v_connection FROM public.provider_connections pc
+    WHERE pc.owner_id=p_organization AND pc.provider='native' AND pc.state='active';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Native media is not activated' USING ERRCODE='check_violation';
+  END IF;
+  SELECT a.id,r.provider,r.owner_id,mr.closed_at AS room_closed_at INTO v_current
+    FROM public.event_virtual_meetings a JOIN public.external_resources r ON r.id=a.resource_id
+    LEFT JOIN public.native_meeting_room_instances mr ON mr.association_id=a.id
+    WHERE a.event_id=v_session.event_id AND a.detached_at IS NULL
+    FOR UPDATE OF a;
+  IF FOUND THEN
+    IF v_current.provider<>'native' OR v_current.owner_id<>p_organization THEN
+      RAISE EXCEPTION 'Another meeting is attached' USING ERRCODE='23505';
+    END IF;
+    IF v_current.room_closed_at IS NULL THEN
+      RETURN v_current.id;
+    END IF;
+    -- Its room was closed by an account revocation: start a new association
+    -- (and so a new room) for the same meeting resource.
+    UPDATE public.event_virtual_meetings SET detached_at=v_now WHERE id=v_current.id;
+  END IF;
+  -- One native meeting resource per event; reattaching after detachment
+  -- reuses it rather than minting a second external key.
+  SELECT r.id INTO v_resource FROM public.external_resources r
+    WHERE r.owner_id=p_organization AND r.provider='native' AND r.resource_kind='meeting'
+      AND r.external_key='event:'||v_session.event_id;
+  IF NOT FOUND THEN
+    v_resource := gen_random_uuid();
+    INSERT INTO public.external_resources(id,owner_id,provider,resource_kind,external_key,connection_id,created_by,state)
+      VALUES(v_resource,p_organization,'native','meeting','event:'||v_session.event_id,v_connection,v_actor,'active');
+    v_version := gen_random_uuid();
+    -- The URL is a reserved, non-routable reference: native rooms are joined
+    -- only through the authorized media command, never by link.
+    INSERT INTO public.external_resource_versions(id,resource_id,revision,canonical_url,resolution_state,access_kind,resolved_by,resolved_at)
+      VALUES(v_version,v_resource,1,'https://native-media.invalid/meetings/'||v_resource,'resolved','restricted',v_actor,v_now);
+    v_meeting := gen_random_uuid();
+    INSERT INTO public.virtual_meetings(id,owner_id,resource_id,state,created_by)
+      VALUES(v_meeting,p_organization,v_resource,'active',v_actor);
+  ELSE
+    UPDATE public.external_resources SET connection_id=v_connection,state='active' WHERE id=v_resource;
+    SELECT v.id INTO STRICT v_version FROM public.external_resource_versions v
+      WHERE v.resource_id=v_resource ORDER BY v.revision DESC LIMIT 1;
+    SELECT m.id INTO STRICT v_meeting FROM public.virtual_meetings m WHERE m.resource_id=v_resource;
+    UPDATE public.virtual_meetings SET state='active' WHERE id=v_meeting;
+  END IF;
+  INSERT INTO public.event_virtual_meetings(id,event_id,meeting_id,resource_id,resource_version_id,consumer_id,attached_by,attached_at)
+    VALUES(v_association,v_session.event_id,v_meeting,v_resource,v_version,p_organization,v_actor,v_now);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'meeting.native.provisioned','class_session',p_occurrence,v_now,
+      jsonb_build_object('associationId',v_association,'meetingId',v_meeting,'resourceId',v_resource));
+  RETURN v_association;
+END $$;
+
+-- Detaching ends the native room for this association. Provider evidence and
+-- audit are kept; the meeting resource can be reattached later.
+CREATE FUNCTION becomuna_auth.detach_class_session_native_meeting(
+  p_session uuid,p_digest text,p_occurrence uuid,p_organization uuid,
+  p_operation uuid,p_site uuid
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_now timestamptz := clock_timestamp();
+  v_scope record;
+  v_association uuid;
+BEGIN
+  SELECT * INTO v_scope FROM becomuna_auth.instruction_resource_scope('occurrence',p_occurrence);
+  IF NOT FOUND OR v_scope.organization_id IS DISTINCT FROM p_organization
+    OR (p_operation IS NOT NULL AND v_scope.operation_id IS DISTINCT FROM p_operation)
+    OR (p_site IS NOT NULL AND v_scope.site_id IS DISTINCT FROM p_site)
+    OR NOT becomuna_auth.class_session_native_meeting_manager(v_actor,p_occurrence,v_scope.operation_id) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT a.id INTO v_association
+    FROM public.class_sessions s
+    JOIN public.event_virtual_meetings a ON a.event_id=s.event_id AND a.detached_at IS NULL
+    JOIN public.external_resources r ON r.id=a.resource_id AND r.provider='native' AND r.owner_id=p_organization
+    WHERE s.id=p_occurrence
+    FOR UPDATE OF a;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  UPDATE public.event_virtual_meetings SET detached_at=v_now WHERE id=v_association;
+  UPDATE public.native_meeting_connections mc SET revoked_at=v_now
+    FROM public.native_meeting_room_instances mr
+    WHERE mr.id=mc.room_instance_id AND mr.association_id=v_association AND mc.revoked_at IS NULL;
+  UPDATE public.native_meeting_room_instances SET closed_at=v_now
+    WHERE association_id=v_association AND closed_at IS NULL;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'meeting.native.detached','class_session',p_occurrence,v_now,
+      jsonb_build_object('associationId',v_association));
+  RETURN v_association;
+END $$;
+
+-- What the current actor may do with this occurrence's online meeting now.
+-- Concealment: an ineligible actor sees no meeting rather than an error.
+CREATE FUNCTION becomuna_auth.class_session_meeting_status(
+  p_session uuid,p_digest text,p_occurrence uuid,p_organization uuid,
+  p_operation uuid,p_site uuid
+) RETURNS TABLE(meeting_kind text,can_join boolean,can_manage boolean,native_available boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_scope record;
+  v_provider text;
+  v_join boolean := false;
+  v_manage boolean;
+BEGIN
+  SELECT * INTO v_scope FROM becomuna_auth.instruction_resource_scope('occurrence',p_occurrence);
+  IF NOT FOUND OR v_scope.organization_id IS DISTINCT FROM p_organization
+    OR (p_operation IS NOT NULL AND v_scope.operation_id IS DISTINCT FROM p_operation)
+    OR (p_site IS NOT NULL AND v_scope.site_id IS DISTINCT FROM p_site) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  v_manage := becomuna_auth.class_session_native_meeting_manager(v_actor,p_occurrence,v_scope.operation_id);
+  SELECT r.provider INTO v_provider
+    FROM public.class_sessions s
+    JOIN public.event_virtual_meetings a ON a.event_id=s.event_id AND a.detached_at IS NULL
+    JOIN public.external_resources r ON r.id=a.resource_id
+    WHERE s.id=p_occurrence;
+  BEGIN
+    PERFORM 1 FROM becomuna_auth.resolve_class_session_meeting_eligibility(
+      p_session,p_digest,p_occurrence,p_organization,p_operation,p_site,
+      CASE WHEN v_provider='native' THEN 'native' ELSE 'external' END);
+    v_join := FOUND;
+  EXCEPTION WHEN insufficient_privilege THEN v_join := false;
+  END;
+  IF NOT v_manage AND NOT v_join THEN
+    v_provider := NULL;
+  END IF;
+  RETURN QUERY SELECT
+    CASE WHEN v_provider IS NULL THEN 'none' WHEN v_provider='native' THEN 'native' ELSE 'external' END,
+    v_join,v_manage,
+    EXISTS(SELECT 1 FROM public.provider_connections pc
+      WHERE pc.owner_id=p_organization AND pc.provider='native' AND pc.state='active');
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.activate_native_media_connection(uuid,text,uuid,uuid),
+  becomuna_auth.revoke_native_media_connection(uuid,text,uuid,uuid),
+  becomuna_auth.read_native_media_connection(uuid,text,uuid),
+  becomuna_auth.provision_class_session_native_meeting(uuid,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.detach_class_session_native_meeting(uuid,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.class_session_meeting_status(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.activate_native_media_connection(uuid,text,uuid,uuid),
+  becomuna_auth.revoke_native_media_connection(uuid,text,uuid,uuid),
+  becomuna_auth.read_native_media_connection(uuid,text,uuid),
+  becomuna_auth.provision_class_session_native_meeting(uuid,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.detach_class_session_native_meeting(uuid,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.class_session_meeting_status(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- forward/0133-site-device-administration.sql
+-- 0133-site-device-administration (WS-CLASSROOM-CONNECT).
+-- Site device administration for Classroom Connect: who may manage a site's
+-- registered classroom devices, the device list, suspension and retirement,
+-- site device policy revisions, and device key proof when a registered
+-- device pairs with a run. Device keys are never stored, only their SHA-256.
+
+-- Organization administrators manage devices across the organization; site
+-- leaders manage the devices of the sites they lead.
+INSERT INTO public.permissions(id,code)
+VALUES (md5('ws-classroom-connect-permission:manage_devices')::uuid,'manage_devices')
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public.role_permissions(id,role_id,permission_id)
+SELECT md5('ws-classroom-connect-role-permission:'||role.code||':manage_devices')::uuid,role.id,permission.id
+FROM public.roles role
+JOIN public.permissions permission ON permission.code='manage_devices'
+WHERE role.code IN ('organization_administrator','site_leader')
+  AND NOT EXISTS(SELECT 1 FROM public.role_permissions rp WHERE rp.role_id=role.id AND rp.permission_id=permission.id);
+
+-- The acting device manager for one active site of the selected operation.
+CREATE FUNCTION becomuna_auth.require_site_device_manager(
+  p_session uuid,p_digest text,p_site uuid,p_operation uuid,p_organization uuid
+) RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid; v_site_owner uuid;
+BEGIN
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  SELECT s.owner_id INTO v_site_owner
+    FROM public.sites s
+    JOIN public.operation_sites os ON os.site_id=s.id
+    JOIN public.operations o ON o.id=os.operation_id
+    WHERE s.id=p_site AND o.id=p_operation AND o.operator_id=p_organization AND o.status='active'
+      AND s.status='active' AND os.valid_from<=now() AND (os.valid_to IS NULL OR os.valid_to>now());
+  IF NOT FOUND OR NOT (
+    becomuna_auth.actor_covers(becomuna_auth.resolve_scope_ref(v_site_owner,'site',p_site),'manage_devices')
+    OR becomuna_auth.actor_covers(becomuna_auth.resolve_scope_ref(p_organization,'operation',p_operation),'manage_devices')
+    OR becomuna_auth.actor_has_organization_permission(p_organization,'manage_devices')
+    OR becomuna_auth.has_role_permission(p_operation,NULL,NULL,'manage_devices')
+  ) THEN
+    RAISE EXCEPTION 'device administration not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN v_actor;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.require_site_device_manager(uuid,text,uuid,uuid,uuid) FROM PUBLIC,becomuna_app;
+
+-- Registration keeps its contract; site leaders may now register too, and
+-- each registration is audited.
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_register_device(
+ p_session uuid,p_digest text,p_device uuid,p_site uuid,p_operation uuid,
+ p_organization uuid,p_device_digest text,p_label text,p_category text,p_managed boolean
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE prior site_device_registrations%ROWTYPE; v_actor uuid;
+BEGIN
+ v_actor:=becomuna_auth.require_site_device_manager(p_session,p_digest,p_site,p_operation,p_organization);
+ IF p_device_digest IS NULL OR p_device_digest !~ '^[0-9a-f]{64}$' OR p_label IS NULL OR btrim(p_label)=''
+  OR p_category IS NULL OR btrim(p_category)='' OR p_managed IS NULL THEN
+  RAISE EXCEPTION 'device registration not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT * INTO prior FROM site_device_registrations WHERE id=p_device;
+ IF prior.id IS NOT NULL THEN
+  IF prior.site_id=p_site AND prior.device_key_digest=p_device_digest AND prior.label=p_label
+    AND prior.category=p_category AND prior.managed=p_managed AND prior.state='active' THEN RETURN prior.id; END IF;
+  RAISE EXCEPTION 'device registration replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ INSERT INTO site_device_registrations(
+  id,site_id,device_key_digest,label,category,managed,state,registered_at
+ ) VALUES(p_device,p_site,p_device_digest,p_label,p_category,p_managed,'active',clock_timestamp());
+ INSERT INTO audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),v_actor,p_session,'device.registered','site_device',p_device,clock_timestamp(),
+   jsonb_build_object('siteId',p_site,'category',p_category,'managed',p_managed));
+ RETURN p_device;
+END $$;
+
+CREATE FUNCTION becomuna_auth.list_site_devices(
+  p_session uuid,p_digest text,p_site uuid,p_operation uuid,p_organization uuid
+) RETURNS TABLE(device_id uuid,label text,category text,managed boolean,state text,
+  registered_at timestamptz,last_seen_at timestamptz,open_connections integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_site_device_manager(p_session,p_digest,p_site,p_operation,p_organization);
+  RETURN QUERY
+    SELECT d.id,d.label,d.category,d.managed,d.state,d.registered_at,d.last_seen_at,
+      (SELECT count(*)::integer FROM public.session_device_connections c
+        WHERE c.registered_device_id=d.id AND c.disconnected_at IS NULL)
+    FROM public.site_device_registrations d
+    WHERE d.site_id=p_site
+    ORDER BY (d.state='retired'),lower(d.label),d.id
+    LIMIT 500;
+END $$;
+
+-- Suspension pauses a device; retirement is final. Either ends the device's
+-- open run connections so it stops receiving classroom content at once.
+CREATE FUNCTION becomuna_auth.set_site_device_state(
+  p_session uuid,p_digest text,p_device uuid,p_site uuid,p_operation uuid,
+  p_organization uuid,p_state text
+) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid; v_device public.site_device_registrations%ROWTYPE; v_now timestamptz:=clock_timestamp();
+  v_closed integer;
+BEGIN
+  v_actor:=becomuna_auth.require_site_device_manager(p_session,p_digest,p_site,p_operation,p_organization);
+  SELECT * INTO v_device FROM public.site_device_registrations WHERE id=p_device AND site_id=p_site FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'device administration not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_state IS NULL OR p_state NOT IN ('active','suspended','retired') THEN
+    RAISE EXCEPTION 'device state is not valid' USING ERRCODE='check_violation';
+  END IF;
+  IF v_device.state=p_state THEN RETURN p_state; END IF;
+  IF v_device.state='retired' THEN
+    RAISE EXCEPTION 'a retired device cannot change state' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE public.site_device_registrations SET state=p_state WHERE id=p_device;
+  v_closed:=0;
+  IF p_state IN ('suspended','retired') THEN
+    UPDATE public.session_device_connections SET disconnected_at=v_now
+      WHERE registered_device_id=p_device AND disconnected_at IS NULL;
+    GET DIAGNOSTICS v_closed=ROW_COUNT;
+  END IF;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'device.state.changed','site_device',p_device,v_now,
+      jsonb_build_object('siteId',p_site,'from',v_device.state,'to',p_state,'disconnected',v_closed));
+  RETURN p_state;
+END $$;
+
+CREATE FUNCTION becomuna_auth.read_site_device_policy(
+  p_session uuid,p_digest text,p_site uuid,p_operation uuid,p_organization uuid
+) RETURNS TABLE(policy_id uuid,revision integer,shared_device_required boolean,
+  managed_assessments_required boolean,idle_timeout_minutes integer,allowed_categories jsonb,
+  approved_by uuid,valid_from timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_site_device_manager(p_session,p_digest,p_site,p_operation,p_organization);
+  RETURN QUERY
+    SELECT p.id,p.revision,p.shared_device_required,p.managed_assessments_required,
+      p.idle_timeout_minutes,p.allowed_categories,p.approved_by,p.valid_from
+    FROM public.site_device_policies p
+    WHERE p.site_id=p_site AND p.valid_from<=clock_timestamp()
+      AND (p.valid_to IS NULL OR p.valid_to>clock_timestamp())
+    ORDER BY p.revision DESC LIMIT 1;
+END $$;
+
+-- A new revision replaces the current policy from now on. Existing run
+-- connections keep the revision they paired under; new pairings use this one.
+CREATE FUNCTION becomuna_auth.set_site_device_policy(
+  p_session uuid,p_digest text,p_policy uuid,p_site uuid,p_operation uuid,p_organization uuid,
+  p_expected_revision integer,p_shared_device_required boolean,p_managed_assessments_required boolean,
+  p_idle_timeout_minutes integer,p_allowed_categories jsonb
+) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid; v_current public.site_device_policies%ROWTYPE; v_prior public.site_device_policies%ROWTYPE;
+  v_now timestamptz:=clock_timestamp(); v_revision integer;
+BEGIN
+  v_actor:=becomuna_auth.require_site_device_manager(p_session,p_digest,p_site,p_operation,p_organization);
+  IF p_policy IS NULL OR p_shared_device_required IS NULL OR p_managed_assessments_required IS NULL
+    OR p_idle_timeout_minutes IS NULL OR p_idle_timeout_minutes NOT BETWEEN 1 AND 1440
+    OR p_allowed_categories IS NULL OR jsonb_typeof(p_allowed_categories)<>'array'
+    OR jsonb_array_length(p_allowed_categories) NOT BETWEEN 1 AND 20
+    OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_allowed_categories) c
+      WHERE jsonb_typeof(c)<>'string' OR btrim(c #>> '{}')='' OR length(c #>> '{}')>100)
+    OR (SELECT count(DISTINCT c #>> '{}') FROM jsonb_array_elements(p_allowed_categories) c)
+      <>jsonb_array_length(p_allowed_categories) THEN
+    RAISE EXCEPTION 'device policy is not valid' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO v_prior FROM public.site_device_policies WHERE id=p_policy;
+  IF FOUND THEN
+    IF v_prior.site_id=p_site AND v_prior.shared_device_required=p_shared_device_required
+      AND v_prior.managed_assessments_required=p_managed_assessments_required
+      AND v_prior.idle_timeout_minutes=p_idle_timeout_minutes
+      AND v_prior.allowed_categories=p_allowed_categories THEN
+      RETURN v_prior.revision;
+    END IF;
+    RAISE EXCEPTION 'device policy replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM 1 FROM public.sites WHERE id=p_site FOR UPDATE;
+  SELECT * INTO v_current FROM public.site_device_policies
+    WHERE site_id=p_site AND valid_from<=v_now AND (valid_to IS NULL OR valid_to>v_now)
+    ORDER BY revision DESC LIMIT 1;
+  IF COALESCE(v_current.revision,0) IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'device policy changed' USING ERRCODE='serialization_failure';
+  END IF;
+  -- A future-dated revision (not authored here) would overlap; refuse.
+  IF EXISTS(SELECT 1 FROM public.site_device_policies WHERE site_id=p_site AND valid_from>v_now) THEN
+    RAISE EXCEPTION 'device policy changed' USING ERRCODE='serialization_failure';
+  END IF;
+  IF v_current.id IS NOT NULL THEN
+    UPDATE public.site_device_policies SET valid_to=v_now WHERE id=v_current.id;
+  END IF;
+  SELECT COALESCE(max(revision),0)+1 INTO v_revision FROM public.site_device_policies WHERE site_id=p_site;
+  INSERT INTO public.site_device_policies(id,site_id,revision,shared_device_required,managed_assessments_required,
+    idle_timeout_minutes,allowed_categories,approved_by,valid_from)
+  VALUES(p_policy,p_site,v_revision,p_shared_device_required,p_managed_assessments_required,
+    p_idle_timeout_minutes,p_allowed_categories,v_actor,v_now);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'device.policy.revised','site_device_policy',p_policy,v_now,
+      jsonb_build_object('siteId',p_site,'revision',v_revision));
+  RETURN v_revision;
+END $$;
+
+-- A registered device proves its key when it pairs; knowing its id is not
+-- enough. Eligibility, site and policy rules are those of instruction_pair_device.
+CREATE FUNCTION becomuna_auth.instruction_pair_registered_device(
+  p_session uuid,p_digest text,p_run uuid,p_participant uuid,p_connection uuid,
+  p_client uuid,p_device uuid,p_pairing_digest text,p_device_digest text
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF p_device_digest IS NULL OR NOT EXISTS(
+    SELECT 1 FROM public.site_device_registrations d
+    WHERE d.id=p_device AND d.device_key_digest=p_device_digest
+  ) THEN
+    RAISE EXCEPTION 'device pairing not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN becomuna_auth.instruction_pair_device(p_session,p_digest,p_run,p_participant,
+    p_connection,p_client,p_device,p_pairing_digest);
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.list_site_devices(uuid,text,uuid,uuid,uuid),
+  becomuna_auth.set_site_device_state(uuid,text,uuid,uuid,uuid,uuid,text),
+  becomuna_auth.read_site_device_policy(uuid,text,uuid,uuid,uuid),
+  becomuna_auth.set_site_device_policy(uuid,text,uuid,uuid,uuid,uuid,integer,boolean,boolean,integer,jsonb),
+  becomuna_auth.instruction_pair_registered_device(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_site_devices(uuid,text,uuid,uuid,uuid),
+  becomuna_auth.set_site_device_state(uuid,text,uuid,uuid,uuid,uuid,text),
+  becomuna_auth.read_site_device_policy(uuid,text,uuid,uuid,uuid),
+  becomuna_auth.set_site_device_policy(uuid,text,uuid,uuid,uuid,uuid,integer,boolean,boolean,integer,jsonb),
+  becomuna_auth.instruction_pair_registered_device(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text) TO becomuna_app;
 
 COMMIT;

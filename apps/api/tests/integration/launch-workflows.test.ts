@@ -14,7 +14,6 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
-import { registerCurriculumPurchaseReadbackRoutes } from '../../src/modules/commerce/curriculum-routes.js';
 import { createAbandonedUploadRepository } from '../../src/modules/files/maintenance-repository.js';
 import { reconcileAbandonedUploads } from '../../src/modules/files/reconciliation.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
@@ -196,18 +195,6 @@ void test(
   },
   async () => {
     resetDatabase();
-    // Candidate-only installation on the freshly migrated disposable database.
-    // Production route registration and the migration manifest are untouched.
-    psql(
-      DATABASE,
-      '',
-      fileURLToPath(
-        new URL(
-          '../../../../packages/database/schema/closure/curriculum-purchase-readback-candidate.sql',
-          import.meta.url,
-        ),
-      ),
-    );
     const digest = createHash('sha256')
       .update('synthetic launch evidence')
       .digest('hex');
@@ -335,7 +322,6 @@ void test(
         },
       },
     );
-    registerCurriculumPurchaseReadbackRoutes(app, readbackDatabase);
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
     if (!bound || typeof bound === 'string') {

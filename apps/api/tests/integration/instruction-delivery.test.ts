@@ -668,6 +668,94 @@ void test(
         ).response.status,
         200,
       );
+      // Site device administration (0133): list, policy revision, and a
+      // second device suspended, reactivated and retired.
+      const spareDevice = 'f3000000-0000-4000-8000-000000000020';
+      assert.equal(
+        (
+          await client.POST('/api/v1/sites/{siteId}/devices', {
+            params: { path: { siteId: IDS.site } },
+            body: {
+              deviceId: spareDevice,
+              deviceKey: 'spare-tablet-device-key-0002',
+              label: 'Spare tablet',
+              category: 'tablet',
+              managed: false,
+            },
+          })
+        ).response.status,
+        200,
+      );
+      const devices = await client.GET('/api/v1/sites/{siteId}/devices', {
+        params: { path: { siteId: IDS.site } },
+      });
+      assert.equal(devices.response.status, 200);
+      assert.deepEqual(
+        devices.data?.items.map((item) => [item.label, item.state]),
+        [
+          ['Spare tablet', 'active'],
+          ['WS-03 tablet', 'active'],
+        ],
+      );
+      for (const state of ['suspended', 'active', 'retired'] as const) {
+        const changed = await client.POST(
+          '/api/v1/sites/{siteId}/devices/{deviceId}/state',
+          {
+            params: { path: { siteId: IDS.site, deviceId: spareDevice } },
+            body: { state },
+          },
+        );
+        assert.equal(changed.response.status, 200);
+        assert.equal(changed.data?.state, state);
+      }
+      assert.equal(
+        (
+          await client.POST('/api/v1/sites/{siteId}/devices/{deviceId}/state', {
+            params: { path: { siteId: IDS.site, deviceId: spareDevice } },
+            body: { state: 'active' },
+          })
+        ).response.status,
+        422,
+      );
+      const policy = await client.GET('/api/v1/sites/{siteId}/device-policy', {
+        params: { path: { siteId: IDS.site } },
+      });
+      assert.equal(policy.response.status, 200);
+      assert.equal(policy.data?.policy?.revision, 1);
+      const policyBody = {
+        policyId: 'f3000000-0000-4000-8000-000000000021',
+        expectedRevision: 1,
+        sharedDeviceRequired: true,
+        managedAssessmentsRequired: true,
+        idleTimeoutMinutes: 15,
+        allowedCategories: ['tablet'],
+      };
+      const revised = await client.PUT('/api/v1/sites/{siteId}/device-policy', {
+        params: { path: { siteId: IDS.site } },
+        body: policyBody,
+      });
+      assert.equal(revised.response.status, 200);
+      assert.equal(revised.data?.revision, 2);
+      assert.equal(
+        (
+          await client.PUT('/api/v1/sites/{siteId}/device-policy', {
+            params: { path: { siteId: IDS.site } },
+            body: {
+              ...policyBody,
+              policyId: 'f3000000-0000-4000-8000-000000000022',
+            },
+          })
+        ).response.status,
+        409,
+      );
+      assert.equal(
+        (
+          await client.GET('/api/v1/sites/{siteId}/device-policy', {
+            params: { path: { siteId: IDS.site } },
+          })
+        ).data?.policy?.idleTimeoutMinutes,
+        15,
+      );
       const token = 'ABCD2345EFGH6789';
       assert.equal(
         (
@@ -936,6 +1024,7 @@ void test(
             connectionId: 'f3000000-0000-4000-8000-0000000000e1',
             clientId: 'f3000000-0000-4000-8000-0000000000e2',
             deviceId: 'f3000000-0000-4000-8000-000000000010',
+            deviceKey: 'managed-tablet-device-key-0001',
             pairingToken: token,
           },
         },
@@ -952,6 +1041,7 @@ void test(
             connectionId: 'f3000000-0000-4000-8000-0000000000e3',
             clientId: 'f3000000-0000-4000-8000-0000000000e4',
             deviceId: 'f3000000-0000-4000-8000-000000000010',
+            deviceKey: 'managed-tablet-device-key-0001',
             pairingToken: 'INVALIDPAIRING0001',
           },
         },
@@ -969,6 +1059,23 @@ void test(
         ).trim(),
         '0',
       );
+      // A registered device proves its key; its id alone does not pair.
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-runs/{runId}/device-connections', {
+            params: { path: { runId } },
+            body: {
+              participantId,
+              connectionId: 'f3000000-0000-4000-8000-000000000023',
+              clientId: 'f3000000-0000-4000-8000-000000000018',
+              deviceId: 'f3000000-0000-4000-8000-000000000010',
+              deviceKey: 'not-the-registered-device-key',
+              pairingToken: token,
+            },
+          })
+        ).response.status,
+        404,
+      );
       const pairing = await connectClassroomDevice(
         sdkOptions,
         IDS.organization,
@@ -978,6 +1085,7 @@ void test(
           connectionId: 'f3000000-0000-4000-8000-000000000017',
           clientId: 'f3000000-0000-4000-8000-000000000018',
           deviceId: 'f3000000-0000-4000-8000-000000000010',
+          deviceKey: 'managed-tablet-device-key-0001',
           pairingToken: token,
         },
       );
@@ -1078,21 +1186,22 @@ void test(
         },
       );
       assert.equal(leaveRegistered.response.status, 200);
-      // Disposable fixture only: approve a new policy revision permitting BYOD.
-      psql(
-        DATABASE,
-        `WITH expired AS (
-           UPDATE site_device_policies SET valid_to=now()
-           WHERE id='f2000000-0000-4000-8000-000000000080'
-           RETURNING site_id
-         )
-         INSERT INTO site_device_policies(
-           id,site_id,revision,shared_device_required,managed_assessments_required,
-           idle_timeout_minutes,allowed_categories,approved_by,valid_from
-         )
-         SELECT 'f3000000-0000-4000-8000-000000000046',site_id,2,false,false,
-           10,'["tablet"]','${IDS.teacher}',now() FROM expired`,
-      );
+      // The site device manager approves a revision permitting personal devices.
+      await signIn('teacher-a', true);
+      const byod = await client.PUT('/api/v1/sites/{siteId}/device-policy', {
+        params: { path: { siteId: IDS.site } },
+        body: {
+          policyId: 'f3000000-0000-4000-8000-000000000046',
+          expectedRevision: 2,
+          sharedDeviceRequired: false,
+          managedAssessmentsRequired: false,
+          idleTimeoutMinutes: 10,
+          allowedCategories: ['tablet'],
+        },
+      });
+      assert.equal(byod.response.status, 200);
+      assert.equal(byod.data?.revision, 3);
+      await signIn('learner-a');
       const personalBody = {
         participantId,
         connectionId: 'f3000000-0000-4000-8000-000000000047',

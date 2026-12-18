@@ -40776,6 +40776,433 @@
       "verbs": "Link a series to its occurrence events",
       "history": "Append-only",
       "security": "Written by the series command only"
+    },
+    "native_meeting_room_instances": {
+      "domain": "01 Foundation",
+      "meaning": "One native media room per Class Session meeting association; not a second meeting or Class Session",
+      "introduced_by_forward": "0132-native-livekit-media.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "association_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "provider_connection_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false,
+          "default": "'native'"
+        },
+        {
+          "name": "provider_room_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "association_id"
+        ],
+        [
+          "provider_room_name"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "native_meeting_room_instances_association_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "association_id"
+          ],
+          "target_table": "event_virtual_meetings",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_room_instances_check",
+          "kind": "check",
+          "expression": "((closed_at IS NULL) OR (closed_at >= created_at))"
+        },
+        {
+          "name": "native_meeting_room_instances_owner_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "owner_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_room_instances_provider_check",
+          "kind": "check",
+          "expression": "(provider = 'native'::text)"
+        },
+        {
+          "name": "native_meeting_room_instances_provider_connection_id_owner_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "provider_connection_id",
+            "owner_id",
+            "provider"
+          ],
+          "target_table": "provider_connections",
+          "target_columns": [
+            "id",
+            "owner_id",
+            "provider"
+          ]
+        },
+        {
+          "name": "native_meeting_room_instances_provider_room_name_check",
+          "kind": "check",
+          "expression": "(provider_room_name ~ '^bc-room-[0-9a-f]{64}$'::text)"
+        }
+      ],
+      "constraints": [
+        "Provider room names are opaque SHA-256 correlation keys of owner and room; one room per association."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "provider_connection_id"
+          ]
+        }
+      ],
+      "verbs": "Created by the authorized native join command; closed by detachment or account revocation",
+      "history": "Closed rooms are kept; provider observations and audit events reference them",
+      "security": "No application or runtime access; SECURITY DEFINER commands only"
+    },
+    "native_meeting_connections": {
+      "domain": "01 Foundation",
+      "meaning": "Server-authorized participant connection intent for a native room; provider observations and attendance are separate",
+      "introduced_by_forward": "0132-native-livekit-media.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "room_instance_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "actor_person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "auth_session_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "participation",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_identity",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "authorized_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "provider_identity"
+        ],
+        [
+          "room_instance_id",
+          "actor_person_id",
+          "request_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "native_meeting_connections_actor_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "actor_person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_connections_auth_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "auth_session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_connections_check",
+          "kind": "check",
+          "expression": "((revoked_at IS NULL) OR (revoked_at >= authorized_at))"
+        },
+        {
+          "name": "native_meeting_connections_participation_check",
+          "kind": "check",
+          "expression": "(participation = ANY (ARRAY['viewer'::text, 'participant'::text, 'presenter'::text]))"
+        },
+        {
+          "name": "native_meeting_connections_provider_identity_check",
+          "kind": "check",
+          "expression": "(provider_identity ~ '^bc-participant-[0-9a-f]{64}$'::text)"
+        },
+        {
+          "name": "native_meeting_connections_room_instance_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "room_instance_id"
+          ],
+          "target_table": "native_meeting_room_instances",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Retry identity is scoped to actor, room and request; join credentials are never stored."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "auth_session_id"
+          ]
+        }
+      ],
+      "verbs": "Created or replayed by the authorized native join command; revoked by detachment or account revocation",
+      "history": "Revoked intents are kept with their revocation time",
+      "security": "No application or runtime access; SECURITY DEFINER commands only"
+    },
+    "native_media_observations": {
+      "domain": "01 Foundation",
+      "meaning": "Append-only authenticated provider evidence; a room finish is not a Class Session finish and a join is not attendance",
+      "introduced_by_forward": "0132-native-livekit-media.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "room_instance_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "provider_connection_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "provider_event_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_room_sid",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_participant_sid",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "payload_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "signal_hash",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "provider_connection_id",
+          "provider_event_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "native_media_observations_check",
+          "kind": "check",
+          "expression": "(((event_kind = ANY (ARRAY['room_started'::text, 'room_finished'::text])) AND (connection_id IS NULL) AND (provider_participant_sid IS NULL)) OR ((event_kind = ANY (ARRAY['participant_joined'::text, 'participant_left'::text, 'participant_connection_aborted'::text])) AND (connection_id IS NOT NULL) AND (provider_participant_sid IS NOT NULL)))"
+        },
+        {
+          "name": "native_media_observations_connection_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "connection_id"
+          ],
+          "target_table": "native_meeting_connections",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_observations_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['room_started'::text, 'room_finished'::text, 'participant_joined'::text, 'participant_left'::text, 'participant_connection_aborted'::text]))"
+        },
+        {
+          "name": "native_media_observations_occurred_at_check",
+          "kind": "check",
+          "expression": "isfinite(occurred_at)"
+        },
+        {
+          "name": "native_media_observations_payload_digest_check",
+          "kind": "check",
+          "expression": "(payload_digest ~ '^[a-f0-9]{64}$'::text)"
+        },
+        {
+          "name": "native_media_observations_provider_connection_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "provider_connection_id"
+          ],
+          "target_table": "provider_connections",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_observations_provider_event_id_check",
+          "kind": "check",
+          "expression": "(provider_event_id ~ '^[A-Za-z0-9_-]{1,128}$'::text)"
+        },
+        {
+          "name": "native_media_observations_provider_participant_sid_check",
+          "kind": "check",
+          "expression": "(provider_participant_sid ~ '^[A-Za-z0-9_-]{1,128}$'::text)"
+        },
+        {
+          "name": "native_media_observations_provider_room_sid_check",
+          "kind": "check",
+          "expression": "(provider_room_sid ~ '^[A-Za-z0-9_-]{1,128}$'::text)"
+        },
+        {
+          "name": "native_media_observations_room_instance_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "room_instance_id"
+          ],
+          "target_table": "native_meeting_room_instances",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_observations_signal_hash_check",
+          "kind": "check",
+          "expression": "(signal_hash ~ '^[a-f0-9]{64}$'::text)"
+        }
+      ],
+      "constraints": [
+        "Idempotent per provider connection and provider event id; conflicting replays are refused."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "connection_id",
+            "occurred_at",
+            "id"
+          ]
+        },
+        {
+          "columns": [
+            "room_instance_id",
+            "occurred_at",
+            "id"
+          ]
+        }
+      ],
+      "verbs": "Recorded only by the restricted realtime callback worker",
+      "history": "Append-only",
+      "security": "Callback worker executes the record command only; no table access for the application"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
