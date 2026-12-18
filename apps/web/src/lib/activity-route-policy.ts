@@ -238,6 +238,20 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  // Privacy, terms and help are readable signed in or not; public pages are
+  // not collected without their own contract.
+  '/privacy': {
+    policy: 'public',
+    pageId: 'public.privacy',
+  },
+  '/terms': {
+    policy: 'public',
+    pageId: 'public.terms',
+  },
+  '/help': {
+    policy: 'public',
+    pageId: 'public.help',
+  },
   '/website-templates': {
     policy: 'workspace',
     pageId: 'website-templates',
