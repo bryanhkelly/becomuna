@@ -13,6 +13,7 @@ import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 const repeatChoices = [
   { value: 'none', label: 'Does not repeat' },
@@ -150,7 +151,9 @@ export function PersonalCalendarNewPage() {
       },
       {
         onAccepted: (event) =>
-          void navigate(`/me/calendar/events/${encodeURIComponent(event.id)}`),
+          void navigate(
+            recordPath({ kind: 'personal-event', eventId: event.id }),
+          ),
       },
     );
   }

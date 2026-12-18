@@ -17,6 +17,7 @@ import {
 } from '../../lib/person-record.js';
 import { useSdkQuery } from '../../lib/query.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
+import { recordPath } from '../../lib/record-routes.js';
 
 const sourceLabels: Record<string, string> = {
   teaching: 'Teaching',
@@ -101,7 +102,12 @@ export function PersonScheduleTab({
                 lead={formatDateTime(item.startsAt)}
                 context={sourceLabels[item.sourceKind] ?? item.sourceKind}
                 {...(item.classId
-                  ? { href: `/classes/${encodeURIComponent(item.classId)}` }
+                  ? {
+                      href: recordPath({
+                        kind: 'class',
+                        classId: item.classId,
+                      }),
+                    }
                   : {})}
                 status={
                   item.state === 'scheduled' ? undefined : (
@@ -125,7 +131,7 @@ export function PersonScheduleTab({
               <RecordRow
                 key={item.classId}
                 title={item.title}
-                href={`/classes/${encodeURIComponent(item.classId)}`}
+                href={recordPath({ kind: 'class', classId: item.classId })}
                 context={readableCode(item.role)}
                 detail={`${item.activeLearners} active ${item.activeLearners === 1 ? 'learner' : 'learners'} · ${item.sessionsNextWeek} ${item.sessionsNextWeek === 1 ? 'session' : 'sessions'} in the next 7 days`}
               />

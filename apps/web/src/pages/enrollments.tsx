@@ -18,6 +18,7 @@ import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
 import { useSession } from '../lib/session';
+import { recordPath } from '../lib/record-routes.js';
 
 const creditModes = [
   { value: 'noncredit', label: 'Noncredit' },
@@ -125,7 +126,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                   id: 'class',
                   title: 'Class placement',
                   render: (row) => (
-                    <Link to={`/classes/${row.classId}`}>
+                    <Link
+                      to={recordPath({ kind: 'class', classId: row.classId })}
+                    >
                       <code>{row.classEnrollmentId}</code>
                     </Link>
                   ),

@@ -21,6 +21,7 @@ import { OrganizationSessionPolicyPanel } from '../components/organization-sessi
 import { OrganizationNativeMediaPanel } from '../components/organization-native-media-panel.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Site =
   paths['/api/v1/organizations/{organizationId}/sites']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -114,7 +115,14 @@ export function InstitutionalSettingsPage() {
     <nav aria-label="Breadcrumb">
       <Link to="/organizations">Organizations</Link>
       <span aria-hidden="true"> / </span>
-      <Link to={`/organizations/${organizationId}`}>Organization</Link>
+      <Link
+        to={recordPath({
+          kind: 'organization',
+          organizationId: organizationId,
+        })}
+      >
+        Organization
+      </Link>
       <span aria-hidden="true"> / </span>
       <span aria-current="page">Organization settings</span>
     </nav>
@@ -150,7 +158,12 @@ export function InstitutionalSettingsPage() {
         }
       />
       <Button asChild variant="secondary">
-        <Link to={`/organizations/${organizationId}`}>
+        <Link
+          to={recordPath({
+            kind: 'organization',
+            organizationId: organizationId,
+          })}
+        >
           Manage organization and create sites
         </Link>
       </Button>

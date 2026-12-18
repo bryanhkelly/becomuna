@@ -25,6 +25,7 @@ import {
 import { queryView } from '../lib/page-state.js';
 import { personalCalendarMonth } from '../lib/personal-calendar.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type TeachingClass =
   paths['/api/v1/teaching-classes']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -284,7 +285,10 @@ function useClassroomEvidence(
               rows: (data?.rows ?? []).map((row) => ({
                 id: row.session.id,
                 title: row.session.title,
-                href: `/sessions/${row.session.id}`,
+                href: recordPath({
+                  kind: 'session',
+                  occurrenceId: row.session.id,
+                }),
                 scheduledStart: formatDateTime(row.session.startsAt),
                 releases: row.counts?.releases ?? 'Unavailable',
                 closed: row.counts?.closed ?? 'Unavailable',
@@ -426,7 +430,7 @@ export function FacilitatorPeriodReport() {
       rows={(current?.items ?? []).map((row) => ({
         id: row.id,
         title: row.title,
-        href: `/sessions/${row.id}`,
+        href: recordPath({ kind: 'session', occurrenceId: row.id }),
         state: row.state,
         scheduledStart: formatDateTime(row.startsAt),
         evidence: recordedInterval(row),

@@ -109,6 +109,7 @@ import {
   ProfessionalProfilePage,
   AccountSettingsPage,
 } from './route-pages.js';
+import { recordPath } from './lib/record-routes.js';
 
 function RoleInvitationPage() {
   const { client, session, reload, scopeKey } = useScopedSdk();
@@ -272,7 +273,11 @@ function PayoutReturn() {
 function LegacyClassLink() {
   const { classId = '' } = useParams();
   const id = decodeUuidPathParam(classId);
-  return id ? <Navigate to={`/classes/${id}`} replace /> : <NotFoundPage />;
+  return id ? (
+    <Navigate to={recordPath({ kind: 'class', classId: id })} replace />
+  ) : (
+    <NotFoundPage />
+  );
 }
 
 function SharedClassPage() {

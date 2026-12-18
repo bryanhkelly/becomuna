@@ -35,6 +35,7 @@ import { returnedSupersededTranscripts } from '../lib/learner-records.js';
 import { usePersonNames } from '../lib/person-names.js';
 import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type EnrollmentPlacement = {
   enrollmentId: string;
@@ -87,7 +88,9 @@ export function RegistrarPage() {
         id: 'class',
         title: 'Class placement',
         render: (item) => (
-          <Link to={`/classes/${item.classId}`}>{item.classId}</Link>
+          <Link to={recordPath({ kind: 'class', classId: item.classId })}>
+            {item.classId}
+          </Link>
         ),
       },
       {

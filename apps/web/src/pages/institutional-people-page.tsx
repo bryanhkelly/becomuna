@@ -50,6 +50,7 @@ import {
 } from '../lib/person-directory-export.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type PersonRow = {
   personId: string;
@@ -486,7 +487,12 @@ export function InstitutionalPeoplePage() {
           <nav aria-label="Breadcrumb">
             <Link to="/organizations">Organizations</Link>
             <span aria-hidden="true"> / </span>
-            <Link to={`/organizations/${organizationId}`}>
+            <Link
+              to={recordPath({
+                kind: 'organization',
+                organizationId: organizationId,
+              })}
+            >
               {scopeRecords.data?.organization[0]?.label ?? 'Organization'}
             </Link>
             <span aria-hidden="true"> / </span>

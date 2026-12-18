@@ -15,6 +15,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiRequestError, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 
 type Organization = {
   id: string;
@@ -57,7 +58,11 @@ export function OrganizationsPage() {
         id: 'name',
         title: 'Organization',
         render: (item) => (
-          <Link to={`/organizations/${item.id}`}>{item.name}</Link>
+          <Link
+            to={recordPath({ kind: 'organization', organizationId: item.id })}
+          >
+            {item.name}
+          </Link>
         ),
       },
       { id: 'status', title: 'Status', render: (item) => item.status },
@@ -97,7 +102,9 @@ export function OrganizationsPage() {
       setName('');
       setLegalName('');
       setIntentId(crypto.randomUUID());
-      await navigate(`/organizations/${created.id}`);
+      await navigate(
+        recordPath({ kind: 'organization', organizationId: created.id }),
+      );
     } catch (error) {
       setCommandError(
         error instanceof ApiRequestError && error.body

@@ -37,6 +37,7 @@ import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
+import { recordPath } from '../lib/record-routes.js';
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
@@ -86,7 +87,11 @@ export function StaffClassWorkspacePage() {
     useRecentDestinationScope(),
     registration.data?.title
       ? {
-          path: `/teaching/classes/${encodeURIComponent(classId)}`,
+          path: recordPath({
+            kind: 'class',
+            classId: classId,
+            view: { as: 'teaching' },
+          }),
           label: registration.data.title,
           kind: 'class',
         }
@@ -376,7 +381,9 @@ export function StaffClassWorkspacePage() {
               {schedule.data?.items.map((item) => (
                 <li key={item.id}>
                   <StatusBadge>{item.state}</StatusBadge>
-                  <Link to={`/sessions/${item.id}`}>
+                  <Link
+                    to={recordPath({ kind: 'session', occurrenceId: item.id })}
+                  >
                     <strong>{item.title || 'Class session'}</strong>
                   </Link>
                   <span>{dateTime(item.startsAt)}</span>

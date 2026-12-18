@@ -1,3 +1,5 @@
+import { recordPath } from './record-routes.js';
+
 /** A public hostname is a lookup key, never an arbitrary request URL. */
 export function normalizePublicHostname(input: string): string | null {
   const hostname = input.trim().toLowerCase();
@@ -24,7 +26,8 @@ export function publicOfferingDestination(offering: {
   action: { path: string };
 }): string | undefined {
   return discoverPath.test(offering.action.path) &&
-    offering.action.path === `/discover/${offering.deploymentId}`
+    offering.action.path ===
+      recordPath({ kind: 'offering', deploymentId: offering.deploymentId })
     ? offering.action.path
     : undefined;
 }

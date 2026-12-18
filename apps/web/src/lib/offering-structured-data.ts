@@ -1,3 +1,5 @@
+import { recordPath } from './record-routes.js';
+
 /** schema.org structured data for a published website's public offerings, so
  * search engines can show dates and prices. Built only from the public
  * offering contract; links point at the Becomuna page where a signed-in
@@ -37,7 +39,8 @@ export function offeringStructuredData(
   const courses = items.flatMap((offering) => {
     if (
       !discoverPath.test(offering.action.path) ||
-      offering.action.path !== `/discover/${offering.deploymentId}`
+      offering.action.path !==
+        recordPath({ kind: 'offering', deploymentId: offering.deploymentId })
     ) {
       return [];
     }

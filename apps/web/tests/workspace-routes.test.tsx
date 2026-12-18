@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { matchRoutes } from 'react-router-dom';
 import ts from 'typescript';
+import { recordPath, type RecordRef } from '../src/lib/record-routes.js';
 
 // Read the actual literal registry without evaluating its production API
 // configuration or importing lazy page dependencies into this unit test.
@@ -36,7 +37,12 @@ const workspaceRoutes = declaration.initializer.elements.map((entry) => {
     assert.ok(ts.isStringLiteral(experience.initializer));
     guard = experience.initializer.text;
   }
-  return { path: path.initializer.text, experience: guard };
+  const element = fields.find((field) => field.name.getText(ast) === 'element');
+  const elementName =
+    element && ts.isJsxSelfClosingElement(element.initializer)
+      ? element.initializer.tagName.getText(ast)
+      : undefined;
+  return { path: path.initializer.text, experience: guard, elementName };
 });
 
 void test('authenticated route catalog has unique paths and a final fallback', () => {
@@ -73,5 +79,36 @@ void test('deep links and legacy redirects remain registered', () => {
   ]) {
     const match = matchRoutes([...workspaceRoutes], location)?.at(-1);
     assert.ok(match && match.route.path !== '*', location);
+  }
+});
+
+void test('every record address opens a registered page, not a redirect or the fallback', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const refs: RecordRef[] = [
+    { kind: 'organization', organizationId: id },
+    { kind: 'site', organizationId: id, siteId: id },
+    { kind: 'person', organizationId: id, personId: id },
+    { kind: 'class', classId: id },
+    { kind: 'class', classId: id, view: { as: 'record' } },
+    { kind: 'class', classId: id, view: { as: 'learner' } },
+    { kind: 'class', classId: id, view: { as: 'teaching', tab: 'curriculum' } },
+    { kind: 'class', classId: id, view: { as: 'family-grades' } },
+    { kind: 'session', occurrenceId: id },
+    { kind: 'deployment', deploymentId: id },
+    { kind: 'offering', deploymentId: id },
+    { kind: 'event', eventId: id },
+    { kind: 'personal-event', eventId: id },
+    { kind: 'alert', alertId: id },
+    { kind: 'campaign', organizationId: id, campaignId: id },
+    { kind: 'invoice', organizationId: id, invoiceId: id },
+    { kind: 'purchase', invoiceId: id },
+  ];
+  const kinds = new Set(refs.map((ref) => ref.kind));
+  assert.equal(kinds.size, 13, 'every record kind is covered');
+  for (const ref of refs) {
+    const location = recordPath(ref).split('?')[0] ?? '';
+    const match = matchRoutes([...workspaceRoutes], location)?.at(-1);
+    assert.ok(match && match.route.path !== '*', `${ref.kind}: ${location}`);
+    assert.notEqual(match.route.elementName, 'Navigate', location);
   }
 });

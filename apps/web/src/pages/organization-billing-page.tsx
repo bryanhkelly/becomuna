@@ -14,6 +14,7 @@ import { unwrap } from '../lib/api.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { recordPath } from '../lib/record-routes.js';
 
 function FinanceUnavailable() {
   return (
@@ -65,7 +66,12 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
         subtitle="Authorized invoice records, payments allocated and outstanding balances."
       />
       <nav aria-label="Finance navigation" className="action-row">
-        <Link to={`/organizations/${organizationId}`}>
+        <Link
+          to={recordPath({
+            kind: 'organization',
+            organizationId: organizationId,
+          })}
+        >
           Organization overview
         </Link>
         <Link to={`/organizations/${organizationId}/online-sales`}>
@@ -91,7 +97,11 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
             {invoices.data?.items.map((invoice) => (
               <li key={invoice.id}>
                 <Link
-                  to={`/organizations/${organizationId}/billing/${invoice.id}`}
+                  to={recordPath({
+                    kind: 'invoice',
+                    organizationId: organizationId,
+                    invoiceId: invoice.id,
+                  })}
                 >
                   {invoice.state}
                 </Link>
