@@ -24,3 +24,17 @@ Launch Studio returns to the form-based site setup of CAN OS (`6d76c493`, Novemb
 - **`/site/new` still lands on Launch Studio.**
 - **Migration `0148-launch-studio-site-setup`** holds the site facts both modes save. It is on main and was applied to primary on December 19 ([register](../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md), [implementation log](../log/2026-12/2026-12-19-launch-studio-site-setup.md)).
 - Sections are Brentwood page exports, extended there first and adopted here.
+
+## Follow-ups, December 19
+
+The product owner asked for every follow-up recommendation, and for site settings to change any Launch Studio item.
+
+- **Shared facts:** accepted assistant answers in Your site and Delivery save to the site's records. The brief shows saved site values for unanswered questions.
+- **Progress:** each forms section shows real progress from the site's records.
+- **Return links:** website, people and programs offer a link back to Launch Studio.
+- **In person or online:** online is guarded while in-person learning spaces exist.
+- **Smaller fixes:** a country list; the mode saved in account preferences; forms when the assistant is unavailable.
+- **Go-live check:** missing site details block go-live.
+- **Site settings:** a Set up and launch panel lists every Launch Studio item with where it is changed.
+
+Migration `0150-launch-studio-shared-facts` is registered and verified on disposable databases. It is **not applied to primary**. Brentwood `baa5869f`. [Implementation log](../log/2026-12/2026-12-19-launch-studio-shared-facts.md).

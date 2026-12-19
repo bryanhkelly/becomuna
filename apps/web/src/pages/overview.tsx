@@ -1,4 +1,6 @@
 import { ProgramsOverviewPage as ProgramsOverviewView } from '@becomuna/brentwood';
+import { useSearchParams } from 'react-router-dom';
+import { launchReturnHref } from '../lib/launch-setup.js';
 
 /** Program administration destinations, in the order the work usually happens. */
 const destinations = [
@@ -39,7 +41,13 @@ const destinations = [
 ] as const;
 
 export function OverviewPage() {
+  const [search] = useSearchParams();
+  const returnToLaunchHref = launchReturnHref(search);
   return (
-    <ProgramsOverviewView frameId="main-content" destinations={destinations} />
+    <ProgramsOverviewView
+      frameId="main-content"
+      destinations={destinations}
+      {...(returnToLaunchHref ? { returnToLaunchHref } : {})}
+    />
   );
 }

@@ -22,6 +22,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
+import { launchSetupProgressPath, setupStatus } from '../lib/launch-setup.js';
 
 type Space =
   paths['/api/v1/organizations/{organizationId}/spaces']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -123,6 +124,31 @@ export function SiteSettingsPage() {
   const profile = setup.profile;
   const saved = profile.data;
   const data = site.data;
+  // Every Launch Studio item is listed here with where it is changed; its
+  // progress comes from the site's open launch, when it has one.
+  const operationId = data?.operationId ?? '';
+  const launch = useSdkQuery(
+    `${scopeKey}:site-settings-launch:${organizationId}:${operationId}:${siteId}`,
+    async (signal) => {
+      if (!canManageSite || !operationId) return null;
+      const scope = { organizationId, operationId, siteId };
+      const { launchId } = unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/current',
+          { headers, signal, params: { path: scope } },
+        ),
+      );
+      if (!launchId) return { launchId: null, progress: undefined };
+      const progress = unwrap(
+        await client.GET(launchSetupProgressPath, {
+          headers,
+          signal,
+          params: { path: { ...scope, launchId } },
+        }),
+      );
+      return { launchId, progress };
+    },
+  );
   const closed = data?.status === 'closed';
   const [created, setCreated] = useState<SiteLearningSpace>();
 
@@ -288,6 +314,59 @@ export function SiteSettingsPage() {
         .join(', ') || 'Not specified'
     : '';
 
+  const status = setupStatus(launch.data?.progress);
+  const launchOverview =
+    launch.data?.launchId && operationId
+      ? `/organizations/${organizationId}/operations/${operationId}/sites/${siteId}/launches/${launch.data.launchId}`
+      : undefined;
+  const setupItems =
+    canManageSite && data && !closed
+      ? [
+          ...(operationId
+            ? [
+                {
+                  id: 'website',
+                  title: 'Website and brand',
+                  description:
+                    "Your site's look, its public pages and when they are published.",
+                  ...(status ? { summary: status.website.summary } : {}),
+                  action: {
+                    label: 'Edit website and brand',
+                    href: `/organizations/${organizationId}/operations/${operationId}/sites/${siteId}/website${launch.data?.launchId ? `?launchId=${launch.data.launchId}` : ''}`,
+                  },
+                },
+              ]
+            : []),
+          {
+            id: 'team',
+            title: 'Your team',
+            description:
+              'Invite teachers, administrators, families and learners.',
+            ...(status ? { summary: status.team.summary } : {}),
+            action: {
+              label: 'Manage people',
+              href: `/organizations/${organizationId}/people`,
+            },
+          },
+          {
+            id: 'programs',
+            title: 'Programs and classes',
+            description: 'The programs, courses and classes you offer.',
+            ...(status ? { summary: status.programs.summary } : {}),
+            action: { label: 'Open programs', href: '/programs' },
+          },
+          {
+            id: 'answers',
+            title: 'Launch answers and readiness',
+            description:
+              'Your answers in each launch section, and what is still needed before the site goes live.',
+            action: launchOverview
+              ? { label: 'Review launch answers', href: launchOverview }
+              : { label: 'Start Launch Studio', href: `${sitePath}/launch` },
+          },
+        ]
+      : undefined;
+
   return (
     <SiteSettingsView
       frameId="main-content"
@@ -318,6 +397,9 @@ export function SiteSettingsPage() {
             },
             profileLockedStatus: saved.status,
             ...(setup.form ? { setupDetailsForm: setup.form } : {}),
+            ...(setup.onlineBlocked
+              ? { setupDetailsOnlineBlocked: setup.onlineBlocked }
+              : {}),
             ...(['active', 'draft'].includes(saved.status)
               ? { profileForm }
               : {}),
@@ -353,6 +435,7 @@ export function SiteSettingsPage() {
           }
         : {})}
       launchStudioHref={`${sitePath}/launch`}
+      {...(setupItems ? { setupItems } : {})}
       peopleHref={`/organizations/${organizationId}/people`}
       organizationHref={recordPath({
         kind: 'organization',

@@ -119,9 +119,111 @@ export function openWorkspace(sql: Sql, input: WorkspaceCommand) {
   );
 }
 
-export function readWorkspace(sql: Sql, scope: LaunchTarget) {
-  return sql.query<WorkstreamRow>(
+/** The site's saved facts behind the "Your site" and "Delivery" briefs. */
+export interface SiteFacts {
+  name: string;
+  kind: 'physical' | 'virtual';
+  address: Record<string, string> | null;
+  description: string | null;
+  communityServed: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  websiteUrl: string | null;
+}
+
+export async function readSiteFacts(sql: Sql, scope: LaunchTarget) {
+  const { rows } = await sql.query<{ facts: SiteFacts }>(
+    'SELECT becomuna_auth.launch_site_facts($1,$2,$3,$4) AS facts',
+    target(scope),
+  );
+  return rows[0]?.facts ?? null;
+}
+
+/**
+ * Brief paths whose value is the site's own record. A person who saves the
+ * site details in a form sees the same values in the assistant's brief, and
+ * the assistant works from them. Decided paths keep their approved value.
+ */
+export function siteFactFields(
+  key: WorkstreamKey,
+  facts: SiteFacts,
+): Record<string, string | null> {
+  if (key === 'site_identity') {
+    return {
+      'site.name': facts.name,
+      'site.description': facts.description,
+      'community.served': facts.communityServed,
+      'contact.email': facts.contactEmail,
+      'contact.phone': facts.contactPhone,
+    };
+  }
+  if (key === 'delivery') {
+    return { 'delivery.mode': facts.kind === 'virtual' ? 'digital' : null };
+  }
+  return {};
+}
+
+function withSiteFacts(row: WorkstreamRow, facts: SiteFacts | null) {
+  if (!facts) return row;
+  const fields = { ...row.fields };
+  for (const [path, value] of Object.entries(siteFactFields(row.key, facts))) {
+    if (row.decided_paths.includes(path)) continue;
+    const current = fields[path];
+    if (path === 'delivery.mode') {
+      // An in-person site may be delivered in person or both ways.
+      const mode = current?.state === 'known' ? current.value : undefined;
+      const inPerson = mode === 'physical' || mode === 'both';
+      const next =
+        facts.kind === 'virtual' ? 'digital' : inPerson ? mode : 'physical';
+      if (mode !== next) {
+        fields[path] = { state: 'known', value: next, basis: 'user_confirmed' };
+      }
+      continue;
+    }
+    if (value === null) continue;
+    if (current?.state === 'known' && current.value === value) continue;
+    fields[path] = { state: 'known', value, basis: 'user_confirmed' };
+  }
+  return { ...row, fields };
+}
+
+export async function readWorkspace(sql: Sql, scope: LaunchTarget) {
+  const { rows } = await sql.query<WorkstreamRow>(
     'SELECT * FROM becomuna_auth.launch_read_workspace($1,$2,$3,$4)',
+    target(scope),
+  );
+  const facts = rows.some(
+    (row) => row.key === 'site_identity' || row.key === 'delivery',
+  )
+    ? await readSiteFacts(sql, scope)
+    : null;
+  return { rows: rows.map((row) => withSiteFacts(row, facts)) };
+}
+
+/**
+ * What the site still needs before it opens: a description and a public
+ * contact. Empty when the site details are complete.
+ */
+export function siteDetailsMissing(facts: SiteFacts | null) {
+  if (!facts) return [];
+  return [
+    ...(facts.description ? [] : ['description']),
+    ...(facts.contactEmail || facts.contactPhone ? [] : ['contact']),
+  ];
+}
+
+export function setupProgress(sql: Sql, scope: LaunchTarget) {
+  return sql.query<{
+    progress: {
+      websites: number;
+      publishedWebsites: number;
+      invitationsSent: number;
+      invitationsAccepted: number;
+      programs: number;
+      classes: number;
+    };
+  }>(
+    'SELECT becomuna_auth.launch_setup_progress($1,$2,$3,$4) AS progress',
     target(scope),
   );
 }

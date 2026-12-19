@@ -1215,6 +1215,7 @@ export function registerOrganizationRoutes(
     organizationSlug: nullableText,
     siteSlug: nullableText,
     address: { type: 'object', additionalProperties: true, nullable: true },
+    inPersonSpaces: { type: 'integer', minimum: 0 },
     details: recordSchemaOf({
       description: nullableText,
       communityServed: nullableText,

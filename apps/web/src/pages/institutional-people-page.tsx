@@ -64,6 +64,7 @@ import { requestErrorMessage } from '../lib/api-error.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { recordPath } from '../lib/record-routes.js';
+import { launchReturnHref } from '../lib/launch-setup.js';
 
 type PersonRow = {
   personId: string;
@@ -183,6 +184,7 @@ export function InstitutionalPeoplePage() {
     [organizationId],
   );
   const [params, setParams] = useSearchParams();
+  const returnToLaunch = launchReturnHref(params);
   const location = useLocation();
   // A person chosen from the directory prefills the role assignment form.
   const [assignTarget, setAssignTarget] = useState<{
@@ -829,6 +831,12 @@ export function InstitutionalPeoplePage() {
             </Link>
             <span aria-hidden="true"> / </span>
             <span aria-current="page">People and access</span>
+            {returnToLaunch ? (
+              <>
+                <span aria-hidden="true"> · </span>
+                <Link to={returnToLaunch}>Return to Launch Studio</Link>
+              </>
+            ) : null}
           </>
         }
         query={nameDraft}
