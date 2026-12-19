@@ -2367,7 +2367,7 @@ try {
         const siteDescription = 'An evening academy for working adults.';
         await page.getByLabel(/^Address line 1/).fill('12 Harbor Way');
         await page.getByLabel(/^City or locality/).fill('Oakland');
-        await page.getByLabel(/^Country \(two-letter code\)/).fill('US');
+        await page.getByLabel(/^Country/).selectOption('US');
         await page.getByLabel(/^What the site is/).fill(siteDescription);
         await page.getByLabel(/^Community served/).fill('Harbor families');
         const savedDetails = page.waitForResponse(
@@ -2409,10 +2409,43 @@ try {
           await page.getByLabel(/^What the site is/).inputValue(),
           siteDescription,
         );
-        await page.goto(new URL(studioDestination, webUrl).toString());
-        await studioMode.getByText('Assistant', { exact: true }).click();
+        await page
+          .getByRole('heading', { name: 'Set up and launch', exact: true })
+          .waitFor();
+        await page.getByText(/^(No programs yet|\d+ programs?, .+)$/).waitFor();
+        await page
+          .getByRole('link', { name: 'Review launch answers', exact: true })
+          .waitFor();
+
+        // Sections show progress from the site's records, and the page a
+        // section opens leads back to Launch Studio.
+        await page.goto(
+          new URL(
+            studioDestination + '?mode=forms&section=programs',
+            webUrl,
+          ).toString(),
+        );
+        await page.getByText(/^(No programs yet|\d+ programs?, .+)$/).waitFor();
+        await page
+          .getByRole('link', { name: 'Open programs', exact: true })
+          .click();
+        await page.waitForURL((url) => url.pathname === '/programs');
+        await page
+          .getByRole('link', { name: 'Return to Launch Studio', exact: true })
+          .click();
         await page.waitForURL(
-          (url) => url.searchParams.get('mode') === 'assistant',
+          (url) =>
+            url.pathname === studioDestination &&
+            url.searchParams.get('section') === 'programs',
+        );
+        // CI configures no assistant, so Launch Studio stays on forms and
+        // says why.
+        await page.getByText(/so Launch Studio uses forms/).waitFor();
+        assert.equal(
+          await studioMode
+            .getByRole('radio', { name: 'Assistant', exact: true })
+            .isDisabled(),
+          true,
         );
 
         // In the assistant: CI configures no assistant, so each section
@@ -2431,7 +2464,7 @@ try {
           .getByRole('heading', { name: 'Your site', exact: true })
           .waitFor();
         await page
-          .getByText(/The assistant isn't available right now/)
+          .getByText(/available right now\. Answer with the form/)
           .waitFor();
         assert.equal(await page.getByRole('textbox').count(), 0);
         const studioBrief = page.getByRole('complementary', {

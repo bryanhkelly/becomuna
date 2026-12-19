@@ -162,6 +162,24 @@ export function myPreferences(sql: Sql, principal: Principal) {
   );
 }
 
+export function myLaunchStudioMode(sql: Sql, principal: Principal) {
+  return sql.query<{ mode: 'forms' | 'assistant' }>(
+    'SELECT becomuna_auth.my_launch_studio_mode($1,$2) AS mode',
+    [principal.sessionId, principal.digest],
+  );
+}
+
+export function setMyLaunchStudioMode(
+  sql: Sql,
+  principal: Principal,
+  mode: 'forms' | 'assistant',
+) {
+  return sql.query<{ mode: 'forms' | 'assistant' }>(
+    'SELECT becomuna_auth.set_my_launch_studio_mode($1,$2,$3) AS mode',
+    [principal.sessionId, principal.digest, mode],
+  );
+}
+
 export function setMyPreferences(
   sql: Sql,
   principal: Principal,

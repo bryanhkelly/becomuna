@@ -1498,6 +1498,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0150-my-people and recorded its artifact checksum",
       "skippedMessage": "skipped 0150-my-people; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0151-launch-studio-shared-facts",
+      "sql": "0151-launch-studio-shared-facts.sql",
+      "modelSha256": "705c5adad78236fdec8b183120bbfd108bd622fada0900cd649213ee47d64572",
+      "schemaSha256": "2249d285bd7b2ab9212a8de437c4577aacab30715409ea332eb07b3d108059c3",
+      "artifact": "../forward/0151-launch-studio-shared-facts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0151-launch-studio-shared-facts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0151-launch-studio-shared-facts; recorded checksum matches the forward artifact"
     }
   ]
 }

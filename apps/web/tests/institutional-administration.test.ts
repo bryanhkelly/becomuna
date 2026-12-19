@@ -159,7 +159,7 @@ void test('reviewed administration and registration contracts have explicit fiel
       getSiteProfile: {
         output: {
           visible:
-            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces',
           internal: 'organizationId siteId profileRevision',
         },
       },
@@ -171,7 +171,7 @@ void test('reviewed administration and registration contracts have explicit fiel
         },
         output: {
           visible:
-            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces',
           internal: 'organizationId siteId profileRevision',
         },
       },
@@ -184,7 +184,7 @@ void test('reviewed administration and registration contracts have explicit fiel
         },
         output: {
           visible:
-            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces',
           internal: 'organizationId siteId profileRevision',
         },
       },

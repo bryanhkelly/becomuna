@@ -33,6 +33,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { launchReturnHref } from '../lib/launch-setup.js';
 
 type SiteScope = {
   organizationId: string;
@@ -70,6 +71,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
   const { client, scopeKey } = useScopedSdk();
   const [searchParams] = useSearchParams();
   const launchId = searchParams.get('launchId') ?? '';
+  const returnToLaunchHref = launchReturnHref(searchParams);
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const launchStreamPath =
     '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/workstreams/{workstream}' as const;
@@ -245,7 +247,13 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
     templateCount: templates.data?.length ?? 0,
     onRetryTemplates: () => void templates.refetch(),
   };
-  return <WebsiteBrandView frameId="main-content" workspace={workspace} />;
+  return (
+    <WebsiteBrandView
+      frameId="main-content"
+      workspace={workspace}
+      {...(returnToLaunchHref ? { returnToLaunchHref } : {})}
+    />
+  );
 }
 
 /**

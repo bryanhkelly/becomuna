@@ -491,11 +491,20 @@ export function createLaunchService(
           const row = onePublic(
             (await repository.launchOverview(sql, scope, launchId)).rows,
           );
+          const siteMissing = workspaceRepository.siteDetailsMissing(
+            await workspaceRepository.readSiteFacts(sql, {
+              ...scope,
+              launchId,
+            }),
+          );
           return {
             id: row.id,
             state: row.state,
             stages: row.stages,
-            blockers: row.blockers,
+            blockers: [
+              ...row.blockers,
+              ...(siteMissing.length > 0 ? ['site_details_incomplete'] : []),
+            ],
             nextTaskId: row.next_task_id,
           };
         },

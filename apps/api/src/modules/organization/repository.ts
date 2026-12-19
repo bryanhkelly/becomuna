@@ -1443,6 +1443,8 @@ type SiteProfile = ProfileChange['expected'] & {
   organizationSlug: string | null;
   siteSlug: string | null;
   address: Record<string, unknown> | null;
+  /** In-person spaces that are not retired; while any remain, the site stays in person. */
+  inPersonSpaces: number;
   details: {
     description: string | null;
     communityServed: string | null;

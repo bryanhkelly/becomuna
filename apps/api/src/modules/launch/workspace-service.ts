@@ -202,6 +202,13 @@ async function workspaceView(sql: Sql, scope: LaunchTarget) {
     .map(streamView)
     .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   const website = workstreams.find((item) => item.key === 'website_brand');
+  const siteMissing = repository.siteDetailsMissing(
+    await repository.readSiteFacts(sql, scope),
+  );
+  const operateBlockers = [
+    ...overview.blockers,
+    ...(siteMissing.length > 0 ? ['site_details_incomplete'] : []),
+  ];
   const publishBlockers = [
     ...(website?.state === 'approved' ? [] : ['website_brief_not_approved']),
     ...overview.blockers.filter((code) => code === 'website_not_published'),
@@ -227,8 +234,8 @@ async function workspaceView(sql: Sql, scope: LaunchTarget) {
         blockers: publishBlockers,
       },
       operate: {
-        ready: overview.stages.open.ready && overview.blockers.length === 0,
-        blockers: overview.blockers,
+        ready: overview.stages.open.ready && operateBlockers.length === 0,
+        blockers: operateBlockers,
       },
     },
   };
@@ -328,6 +335,22 @@ export function createLaunchWorkspaceService(database: Database) {
     },
     workspace(credential: string, scope: LaunchTarget) {
       return read(credential, scope, (sql) => workspaceView(sql, scope));
+    },
+    /** What the site has set up for each Launch Studio section. */
+    progress(credential: string, scope: LaunchTarget) {
+      return read(credential, scope, async (sql) => {
+        const progress = requireVisibleResult(
+          (await repository.setupProgress(sql, scope)).rows,
+        ).progress;
+        return {
+          ...progress,
+          siteDetails: {
+            missing: repository.siteDetailsMissing(
+              await repository.readSiteFacts(sql, scope),
+            ),
+          },
+        };
+      });
     },
     workstream(credential: string, scope: StreamTarget) {
       return read(credential, scope, (sql) => streamDetail(sql, scope));

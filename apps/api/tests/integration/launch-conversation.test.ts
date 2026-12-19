@@ -344,7 +344,12 @@ void test(
       assert.equal(proposal.state, 'submitted');
       assert.equal(proposal.generator?.provider, 'gloo');
       assert.equal(proposal.generator?.task, 'launch.conversation/v1');
-      assert.equal(first.data?.workstream.fields['site.name'], undefined);
+      // The brief shows the site's saved name until a different answer is
+      // accepted; the proposal alone changes nothing.
+      assert.equal(
+        first.data?.workstream.fields['site.name']?.value,
+        'Harbor Hall',
+      );
 
       // A retried request is answered from the record, not the provider.
       const replayed = await say('We are Harbor Learning.', 'message-1');

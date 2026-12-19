@@ -104,7 +104,7 @@ export function useSiteSetupDetails(
             : !address.line1.trim() || !address.locality.trim()
               ? 'Enter the street address and city.'
               : !/^[A-Za-z]{2}$/.test(address.country.trim())
-                ? 'Enter the two-letter country code, such as US.'
+                ? 'Choose a country.'
                 : undefined,
         description: undefined,
         communityServed: undefined,
@@ -155,8 +155,21 @@ export function useSiteSetupDetails(
     refresh,
   });
   const editable = saved ? ['active', 'draft'].includes(saved.status) : false;
+  // A site with in-person learning spaces can't be online only; the save
+  // would be refused, so the form says why before the person tries.
+  const onlineBlocked =
+    saved && saved.kind !== 'virtual' && saved.inPersonSpaces > 0
+      ? {
+          message: `This site has ${saved.inPersonSpaces === 1 ? 'an in-person learning space' : `${saved.inPersonSpaces} in-person learning spaces`}, so it can't be online only. Retire them first.`,
+          action: {
+            label: 'Learning spaces',
+            href: `/organizations/${organizationId}/sites/${siteId}/settings`,
+          },
+        }
+      : undefined;
   return {
     profile,
+    onlineBlocked,
     /** Present while the details can be changed. */
     form: editable ? form : undefined,
     locked:

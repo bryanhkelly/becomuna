@@ -567,6 +567,23 @@ export function createAccountSelfServiceService(
       });
     },
 
+    /** How the person prefers to work in Launch Studio: forms or assistant. */
+    launchStudioMode(credential: string) {
+      return self(credential, true, async (sql, principal) => ({
+        mode:
+          (await repository.myLaunchStudioMode(sql, principal)).rows[0]?.mode ??
+          'forms',
+      }));
+    },
+
+    setLaunchStudioMode(credential: string, mode: 'forms' | 'assistant') {
+      return self(credential, false, async (sql, principal) => ({
+        mode:
+          (await repository.setMyLaunchStudioMode(sql, principal, mode)).rows[0]
+            ?.mode ?? mode,
+      }));
+    },
+
     /** Changes only the preferences named; the others keep their stored or
      * default value. */
     updatePreferences(credential: string, input: PreferencesUpdate) {

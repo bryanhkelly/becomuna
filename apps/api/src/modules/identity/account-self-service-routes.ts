@@ -523,6 +523,42 @@ export function registerAccountSelfServiceRoutes(
     (request) => service.updatePreferences(credential(request), request.body),
   );
 
+  const launchStudioMode = recordSchemaOf({
+    mode: { type: 'string', enum: ['forms', 'assistant'] },
+  });
+  app.get(
+    '/api/v1/me/launch-studio-mode',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'getMyLaunchStudioMode',
+        tags,
+        security,
+        description:
+          'How the person prefers to work in Launch Studio. Forms until they choose the assistant.',
+        response: { 200: launchStudioMode, ...errors },
+      },
+    },
+    (request) => service.launchStudioMode(credential(request)),
+  );
+
+  app.put<{ Body: { mode: 'forms' | 'assistant' } }>(
+    '/api/v1/me/launch-studio-mode',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'setMyLaunchStudioMode',
+        tags,
+        security,
+        description: 'Saves how the person prefers to work in Launch Studio.',
+        body: launchStudioMode,
+        response: { 200: launchStudioMode, ...errors },
+      },
+    },
+    (request) =>
+      service.setLaunchStudioMode(credential(request), request.body.mode),
+  );
+
   app.get(
     '/api/v1/me/data-export',
     {

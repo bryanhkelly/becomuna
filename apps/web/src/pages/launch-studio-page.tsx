@@ -16,6 +16,11 @@ import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
+import {
+  launchSetupProgressPath,
+  setupStatus,
+  withLaunchReturn,
+} from '../lib/launch-setup.js';
 
 const launchPath =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
@@ -119,7 +124,7 @@ const formSections = [
 
 const modeKey = 'becomuna.launch-studio.mode';
 
-/** The person's last choice on this device; forms until they choose. */
+/** The choice last made on this device, used until the account's is read. */
 function storedMode(): LaunchStudioMode {
   try {
     return window.localStorage.getItem(modeKey) === 'assistant'
@@ -223,11 +228,24 @@ function LaunchStudio({ target }: { target: Target }) {
     );
   });
 
+  // The mode follows the person's account preference; a mode in the address
+  // (a link or the toggle) wins for this visit.
+  const preference = useSdkQuery(
+    `${scopeKey}:launch-studio-mode`,
+    async (signal) =>
+      unwrap(await client.GET('/api/v1/me/launch-studio-mode', { signal }))
+        .mode,
+  );
   const requestedMode = search.get('mode');
-  const mode: LaunchStudioMode =
+  const assistantAvailable = studio.data?.assistant.available !== false;
+  const chosenMode: LaunchStudioMode =
     requestedMode === 'assistant' || requestedMode === 'forms'
       ? requestedMode
-      : storedMode();
+      : (preference.data ?? storedMode());
+  // Without the assistant, Launch Studio uses forms unless the address asks
+  // for the assistant, which then explains that it is unavailable.
+  const mode: LaunchStudioMode =
+    !assistantAvailable && requestedMode !== 'assistant' ? 'forms' : chosenMode;
   const setup = useSiteSetupDetails(
     target.organizationId,
     target.siteId,
@@ -235,6 +253,18 @@ function LaunchStudio({ target }: { target: Target }) {
     [site.refetch],
   );
 
+  // What each form section has so far, from the site's own records.
+  const progress = useSdkQuery(`${key}:progress:${mode}`, async (signal) =>
+    mode === 'forms'
+      ? unwrap(
+          await client.GET(launchSetupProgressPath, {
+            headers,
+            params,
+            signal,
+          }),
+        )
+      : undefined,
+  );
   const sections = studio.data?.sections ?? [];
   const requested = search.get('section');
   const current =
@@ -298,6 +328,11 @@ function LaunchStudio({ target }: { target: Target }) {
   const section = sections.find((item) => item.key === current);
   const onModeChange = (next: LaunchStudioMode) => {
     rememberMode(next);
+    preference.setData(next);
+    // The choice is saved for next time; if saving fails it still applies now.
+    void client
+      .PUT('/api/v1/me/launch-studio-mode', { body: { mode: next } })
+      .catch(() => undefined);
     send.reset();
     decide.reset();
     setSearch({ mode: next }, { replace: true });
@@ -306,10 +341,16 @@ function LaunchStudio({ target }: { target: Target }) {
   if (mode === 'forms') {
     const formCurrent =
       formSections.find((item) => item.id === requested)?.id ?? 'site_details';
-    const details = setup.profile.data?.details;
-    const detailsDone = Boolean(
-      details?.description && details.communityServed,
-    );
+    const status = setupStatus(progress.data);
+    const studioHref = `${overviewHref}/studio?mode=forms&section=${formCurrent}`;
+    const back = (href: string) => withLaunchReturn(href, studioHref);
+    const done: Record<(typeof formSections)[number]['id'], boolean> = {
+      site_details: status?.siteDetails.done ?? false,
+      website_brand: status?.website.done ?? false,
+      team: status?.team.done ?? false,
+      programs: status?.programs.done ?? false,
+      readiness: workspace.data?.readiness.operate.ready ?? false,
+    };
     const destinations = {
       website_brand: {
         purpose: 'Choose a look for your site and shape its public pages.',
@@ -317,8 +358,11 @@ function LaunchStudio({ target }: { target: Target }) {
           'Your brand and website are built in the website studio and published when you are ready.',
         action: {
           label: 'Open website and brand',
-          href: `/organizations/${target.organizationId}/operations/${target.operationId}/sites/${target.siteId}/website`,
+          href: back(
+            `/organizations/${target.organizationId}/operations/${target.operationId}/sites/${target.siteId}/website?launchId=${target.launchId}`,
+          ),
         },
+        ...(status ? { summary: status.website.summary } : {}),
       },
       team: {
         purpose: 'Bring in the people who will run and use the site.',
@@ -326,18 +370,27 @@ function LaunchStudio({ target }: { target: Target }) {
           'Invite teachers, administrators, families and learners from People.',
         action: {
           label: 'Invite people',
-          href: `/organizations/${target.organizationId}/people`,
+          href: back(`/organizations/${target.organizationId}/people`),
         },
+        ...(status ? { summary: status.team.summary } : {}),
       },
       programs: {
         purpose: 'Add the programs, courses and classes you will offer.',
         description: 'Programs and classes are set up in Programs.',
-        action: { label: 'Open programs', href: '/programs' },
+        action: { label: 'Open programs', href: back('/programs') },
+        ...(status ? { summary: status.programs.summary } : {}),
       },
       readiness: {
         purpose: 'Review what is ready before the site goes live.',
         description: 'Opening readiness is reviewed in the launch overview.',
         action: { label: 'Open the launch overview', href: overviewHref },
+        ...(workspace.data
+          ? {
+              summary: workspace.data.readiness.operate.ready
+                ? 'Ready to go live'
+                : 'Not ready yet',
+            }
+          : {}),
       },
     } as const;
     const destination =
@@ -347,6 +400,7 @@ function LaunchStudio({ target }: { target: Target }) {
         frameId="main-content"
         mode="forms"
         onModeChange={onModeChange}
+        assistantAvailable={assistantAvailable}
         siteName={site.data?.name ?? ''}
         sections={formSections.map((item) => ({
           id: item.id,
@@ -354,7 +408,7 @@ function LaunchStudio({ target }: { target: Target }) {
           status:
             item.id === formCurrent
               ? 'current'
-              : item.id === 'site_details' && detailsDone
+              : done[item.id]
                 ? 'complete'
                 : 'upcoming',
         }))}
@@ -374,9 +428,15 @@ function LaunchStudio({ target }: { target: Target }) {
                 kind: 'destination',
                 description: destination.description,
                 action: destination.action,
+                ...('summary' in destination && destination.summary
+                  ? { summary: destination.summary }
+                  : {}),
               }
             : {
                 kind: 'siteDetails',
+                ...(setup.onlineBlocked
+                  ? { onlineBlocked: setup.onlineBlocked }
+                  : {}),
                 ...(setup.form ? { form: setup.form } : {}),
                 ...(setup.locked
                   ? { locked: setup.locked }
@@ -402,6 +462,7 @@ function LaunchStudio({ target }: { target: Target }) {
       frameId="main-content"
       mode="assistant"
       onModeChange={onModeChange}
+      assistantAvailable={assistantAvailable}
       siteName={site.data?.name ?? ''}
       sections={sectionRows}
       onSectionChange={(id) => {

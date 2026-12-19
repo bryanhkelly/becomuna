@@ -55,6 +55,7 @@ const list = (items: object, maxItems?: number) => ({
 });
 const text = { type: 'string' };
 const flag = { type: 'boolean' };
+const count = { type: 'integer', minimum: 0 };
 const time = { type: 'string', format: 'date-time' };
 const revision = { type: 'integer', minimum: 0, maximum: 2147483646 };
 const path = { type: 'string', maxLength: 122 };
@@ -333,6 +334,25 @@ export function registerLaunchWorkspaceRoutes(
     `${launch}/workspace`,
     route('getLaunchWorkspace', launchParams, workspace),
     (request) => service.workspace(credential(request), request.params),
+  );
+  app.get<{ Params: LaunchTarget }>(
+    `${launch}/setup-progress`,
+    route(
+      'getLaunchSetupProgress',
+      launchParams,
+      record({
+        websites: count,
+        publishedWebsites: count,
+        invitationsSent: count,
+        invitationsAccepted: count,
+        programs: count,
+        classes: count,
+        siteDetails: record({
+          missing: list(choice(['description', 'contact'])),
+        }),
+      }),
+    ),
+    (request) => service.progress(credential(request), request.params),
   );
 
   app.post<{ Params: LaunchTarget; Body: InputBody }>(

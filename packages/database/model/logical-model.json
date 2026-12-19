@@ -42733,6 +42733,12 @@
           "type": "boolean",
           "nullable": false,
           "default": "true"
+        },
+        {
+          "name": "launch_studio_mode",
+          "type": "text",
+          "nullable": false,
+          "default": "'forms'"
         }
       ],
       "structured_constraints": [
@@ -42781,6 +42787,11 @@
           "target_columns": [
             "id"
           ]
+        },
+        {
+          "name": "account_preferences_launch_studio_mode_check",
+          "kind": "check",
+          "expression": "launch_studio_mode IN ('forms', 'assistant')"
         }
       ],
       "constraints": [
