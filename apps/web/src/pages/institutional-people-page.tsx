@@ -2,6 +2,9 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Drawer,
   EmptyState,
+  EntityPicker,
+  Stack,
+  TagPicker,
   Inline,
   PeopleDirectoryPage as PeopleDirectoryView,
   PersonInspector,
@@ -24,6 +27,11 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { GuardianAuthorityGrant } from '../components/guardian-authority-grant.js';
+import {
+  CirclesCommandNotice,
+  NewNameForm,
+  usePeopleCircles,
+} from '../components/people-circles.js';
 import { useOrganizationAccountSignOutState } from '../components/organization-account-sign-out.js';
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { ExpiringQualificationsPanel } from '../components/expiring-qualifications-panel.js';
@@ -89,6 +97,9 @@ type DirectoryPerson = {
     scopeId: string;
     state: string;
   }[];
+  /** Present when the people view answered; absent from the plain directory. */
+  tags?: readonly { id: string; label: string; audience: string }[];
+  favorite?: boolean;
 };
 
 type RoleRow = PersonRow & {
@@ -208,10 +219,24 @@ export function InstitutionalPeoplePage() {
   const roleCode = params.get('roleCode') || '';
   const siteId = params.get('siteId') || '';
   const personState = directoryState(params.get('state'));
+  const tagFilter = params.get('tag') || '';
+  const listFilter = params.get('list') || '';
+  const favoritesOnly = params.get('favorites') === '1';
   const cursor = params.get('cursor');
   // The person open beside the directory, kept in the address so Back closes it.
   const openPersonId = params.get('person') || '';
-  const currentView = roleCode ? 'role:' + roleCode : (personState ?? 'all');
+  const currentView = tagFilter
+    ? 'tag:' + tagFilter
+    : listFilter
+      ? 'list:' + listFilter
+      : favoritesOnly
+        ? 'favorites'
+        : roleCode
+          ? 'role:' + roleCode
+          : (personState ?? 'all');
+  const [editingTags, setEditingTags] = useState(false);
+  const [tagQuery, setTagQuery] = useState('');
+  const [listQuery, setListQuery] = useState('');
   const workspace = session?.workspace;
   const canManage =
     workspace?.state === 'resolved' &&
@@ -267,27 +292,52 @@ export function InstitutionalPeoplePage() {
     ...(siteId ? { siteId } : {}),
     ...(personState ? { state: personState } : {}),
   };
+  const circleFilters: {
+    tagId?: string;
+    listId?: string;
+    favorites?: boolean;
+  } = {
+    ...(tagFilter ? { tagId: tagFilter } : {}),
+    ...(listFilter ? { listId: listFilter } : {}),
+    ...(favoritesOnly ? { favorites: true } : {}),
+  };
+  const inCircle = !!(tagFilter || listFilter || favoritesOnly);
   const people = useSdkQuery(
-    `${scopeKey}:organization:${organizationId}:person-directory:${name}:${roleCode}:${siteId}:${personState ?? ''}:${cursor || 'first'}`,
+    `${scopeKey}:organization:${organizationId}:people-view:${name}:${roleCode}:${siteId}:${personState ?? ''}:${tagFilter}:${listFilter}:${favoritesOnly}:${cursor || 'first'}`,
     async (signal) => {
-      const response = await client.GET(
-        '/api/v1/organizations/{organizationId}/person-directory',
+      const query = {
+        limit: 25,
+        ...directoryFilters,
+        ...(cursor ? { cursor } : {}),
+      };
+      const view = await client.GET(
+        '/api/v1/organizations/{organizationId}/people-view',
         {
           headers,
           signal,
           params: {
             path: { organizationId },
-            query: {
-              limit: 25,
-              ...directoryFilters,
-              ...(cursor ? { cursor } : {}),
-            },
+            query: { ...query, ...circleFilters },
           },
         },
       );
-      return unwrap(response);
+      // An API without the people view still serves the plain directory;
+      // circle views need the people view and report its failure.
+      if (view.response.ok || inCircle) return unwrap(view);
+      return unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/person-directory',
+          { headers, signal, params: { path: { organizationId }, query } },
+        ),
+      );
     },
   );
+  const circles = usePeopleCircles({
+    client,
+    scopeKey,
+    organizationId,
+    headers,
+  });
   // Record the page only once the organization's people read has succeeded,
   // so a denied or failed visit never enters the account's recent list.
   useRecordRecentDestination(
@@ -375,15 +425,21 @@ export function InstitutionalPeoplePage() {
     if (roleCode) next.set('roleCode', roleCode);
     if (siteDraft) next.set('siteId', siteDraft);
     if (personState) next.set('state', personState);
+    if (tagFilter) next.set('tag', tagFilter);
+    if (listFilter) next.set('list', listFilter);
+    if (favoritesOnly) next.set('favorites', '1');
     setParams(next);
   }
 
-  /** A rail view replaces the role or state view and keeps the search and site. */
+  /** A rail view replaces the current view and keeps the search and site. */
   function selectView(view: string) {
     const next = new URLSearchParams();
     if (name) next.set('name', name);
     if (siteId) next.set('siteId', siteId);
     if (view.startsWith('role:')) next.set('roleCode', view.slice(5));
+    else if (view.startsWith('tag:')) next.set('tag', view.slice(4));
+    else if (view.startsWith('list:')) next.set('list', view.slice(5));
+    else if (view === 'favorites') next.set('favorites', '1');
     else if (view !== 'all') next.set('state', view);
     setParams(next);
   }
@@ -392,6 +448,7 @@ export function InstitutionalPeoplePage() {
     const next = new URLSearchParams(params);
     if (personId) next.set('person', personId);
     else next.delete('person');
+    setEditingTags(false);
     setParams(next, { replace: !!personId === !!openPersonId });
   }
 
@@ -642,6 +699,9 @@ export function InstitutionalPeoplePage() {
     profileHref:
       personRecordHref(organizationId, item.personId) +
       (directorySearch ? `?people=${encodeURIComponent(directorySearch)}` : ''),
+    ...(item.tags
+      ? { tags: item.tags.map((tag) => ({ id: tag.id, label: tag.label })) }
+      : {}),
     roles: item.roles.map((role) => {
       const scope = scopeRecord(organizationId, role, scopeNames);
       return {
@@ -741,9 +801,32 @@ export function InstitutionalPeoplePage() {
   const profileHref =
     personRecordHref(organizationId, openPersonId) +
     (directorySearch ? `?people=${encodeURIComponent(directorySearch)}` : '');
-  const views = [
+  const counted = (item: { id: string; label: string }) => {
+    const count = circles.counts.get(item.id);
+    return count === undefined ? item : { ...item, count };
+  };
+  const everydayViews = [
     ...stateViews,
+    ...(circles.counts.has('favorites')
+      ? [{ id: 'favorites', label: 'Favorites' }]
+      : []),
+  ].map(counted);
+  const activeTags = circles.tags.filter((tag) => !tag.archivedAt);
+  const tagViews = activeTags.map((tag) => ({
+    id: 'tag:' + tag.id,
+    label: tag.label,
+    count: tag.personCount,
+  }));
+  const listViews = circles.lists.map((list) => ({
+    id: 'list:' + list.id,
+    label: list.name,
+    count: list.memberCount,
+  }));
+  const views = [
+    ...everydayViews,
     ...roleOptions.map((option) => ({ id: 'role:' + option.value, ...option })),
+    ...tagViews,
+    ...listViews,
   ];
   const navigation = (
     <RailNavigation
@@ -751,18 +834,88 @@ export function InstitutionalPeoplePage() {
       current={currentView}
       onSelect={selectView}
       groups={[
-        { id: 'everyday', items: stateViews },
+        { id: 'everyday', items: everydayViews },
         {
           id: 'roles',
           title: 'By role',
-          items: roleOptions.map((option) => ({
-            id: 'role:' + option.value,
-            label: option.label,
-          })),
+          items: roleOptions
+            .map((option) => ({
+              id: 'role:' + option.value,
+              label: option.label,
+            }))
+            .map(counted),
         },
+        ...(circles.tagsAvailable
+          ? [
+              {
+                id: 'tags',
+                title: 'Tags',
+                items: tagViews,
+                empty: 'No tags yet.',
+                ...(canManage
+                  ? {
+                      action: (
+                        <NewNameForm
+                          label="Tag name"
+                          buttonLabel="New tag"
+                          disabled={circles.command.pending}
+                          onSave={circles.createTag}
+                        />
+                      ),
+                    }
+                  : {}),
+              },
+            ]
+          : []),
+        ...(circles.listsAvailable
+          ? [
+              {
+                id: 'lists',
+                title: 'My lists',
+                items: listViews,
+                empty: 'No saved lists yet.',
+                action: (
+                  <NewNameForm
+                    label="List name"
+                    buttonLabel="New list"
+                    disabled={circles.command.pending}
+                    onSave={circles.createList}
+                  />
+                ),
+              },
+            ]
+          : []),
       ]}
     />
   );
+  const refreshPeople = [people.refetch];
+  const openPersonRow = directoryPeople.find(
+    (item) => item.personId === openPersonId,
+  );
+  const openTags = openPersonRow?.tags;
+  const openFavorite = openPersonRow?.favorite;
+  const tagOptions = activeTags
+    .filter((tag) =>
+      tag.label.toLowerCase().includes(tagQuery.trim().toLowerCase()),
+    )
+    .map((tag) => ({
+      id: tag.id,
+      label: tag.label,
+      ...(tag.audience === 'admin' ? { detail: 'Administrators only' } : {}),
+    }));
+  const listOptions = circles.lists
+    .filter((list) =>
+      list.name.toLowerCase().includes(listQuery.trim().toLowerCase()),
+    )
+    .map((list) => ({ id: list.id, label: list.name }));
+  function changeTags(ids: readonly string[]) {
+    const before = new Set((openTags ?? []).map((tag) => tag.id));
+    const after = new Set(ids);
+    const added = ids.find((id) => !before.has(id));
+    const removed = [...before].find((id) => !after.has(id));
+    const tagId = added ?? removed;
+    if (tagId) void circles.setTag(openPersonId, tagId, !!added, refreshPeople);
+  }
   const personDrawer = (
     <Drawer
       title="Person summary"
@@ -786,18 +939,78 @@ export function InstitutionalPeoplePage() {
                     }
                   : { label: 'No account', tone: 'neutral' }
               }
-              actions={
-                record.email
+              actions={[
+                ...(record.email
                   ? [
                       {
                         id: 'email',
                         label: 'Email',
-                        icon: 'communication',
+                        icon: 'communication' as const,
                         href: 'mailto:' + record.email,
                       },
                     ]
-                  : []
-              }
+                  : []),
+                ...(openFavorite !== undefined && openPersonId !== ownPersonId
+                  ? [
+                      {
+                        id: 'favorite',
+                        label: openFavorite
+                          ? 'Remove from favorites'
+                          : 'Add to favorites',
+                        pressed: openFavorite,
+                        onClick: () =>
+                          void circles.setFavorite(
+                            openPersonId,
+                            !openFavorite,
+                            refreshPeople,
+                          ),
+                      },
+                    ]
+                  : []),
+                ...(listFilter
+                  ? [
+                      {
+                        id: 'remove-from-list',
+                        label: 'Remove from this list',
+                        onClick: () =>
+                          void circles.setListMember(
+                            listFilter,
+                            openPersonId,
+                            false,
+                            refreshPeople,
+                          ),
+                      },
+                    ]
+                  : []),
+              ]}
+              {...(openTags
+                ? {
+                    tags: openTags.map((tag) => ({
+                      id: tag.id,
+                      label: tag.label,
+                    })),
+                  }
+                : {})}
+              {...(openTags && canManage && circles.tagsAvailable
+                ? {
+                    onEditTags: () => setEditingTags((editing) => !editing),
+                    ...(editingTags
+                      ? {
+                          tagEditor: (
+                            <TagPicker
+                              label="Choose tags"
+                              options={tagOptions}
+                              query={tagQuery}
+                              onQueryChange={setTagQuery}
+                              selected={openTags.map((tag) => tag.id)}
+                              onChange={changeTags}
+                              disabled={circles.command.pending}
+                            />
+                          ),
+                        }
+                      : {}),
+                  }
+                : {})}
               contact={
                 record.email ? [{ label: 'Email', value: record.email }] : []
               }
@@ -805,6 +1018,29 @@ export function InstitutionalPeoplePage() {
               profileHref={profileHref}
             />
           )}
+          {record && circles.listsAvailable && circles.lists.length > 0 && (
+            <Stack gap="compact">
+              <EntityPicker
+                label="Add to a list"
+                options={listOptions}
+                query={listQuery}
+                onQueryChange={setListQuery}
+                selected={[]}
+                disabled={circles.command.pending}
+                onChange={(ids) => {
+                  const listId = ids[0];
+                  if (listId)
+                    void circles.setListMember(
+                      listId,
+                      openPersonId,
+                      true,
+                      refreshPeople,
+                    );
+                }}
+              />
+            </Stack>
+          )}
+          <CirclesCommandNotice circles={circles} />
         </QueryState>
       )}
     </Drawer>
@@ -844,6 +1080,7 @@ export function InstitutionalPeoplePage() {
         searchLabel="Search"
         searchPlaceholder="Name, local ID, or the full email address of someone you manage."
         rolePresentation="assignments"
+        {...(circles.tagsAvailable ? { detailColumns: ['tags'] as const } : {})}
         navigation={navigation}
         navigationSummary={
           views.find((view) => view.id === currentView)?.label ?? 'All people'

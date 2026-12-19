@@ -1,0 +1,76 @@
+import type { Sql } from '../../foundation/database.js';
+
+export type SharedContacts = {
+  sharedBy: 'self' | 'guardian';
+  name: string;
+  contacts: { kind: 'email' | 'phone'; value: string }[];
+};
+
+export type MyPersonRow = {
+  circle_kind: 'class' | 'study_group' | 'teaching' | 'dependent';
+  circle_id: string;
+  circle_label: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  preferred_name: string | null;
+  relationship: string;
+  context: string | null;
+  message_class_id: string | null;
+  shared: SharedContacts | null;
+};
+
+/** The signed-in person's circles, one row per person in each circle. */
+export function myPeople(sql: Sql, limit: number) {
+  return sql.query<MyPersonRow>(
+    `SELECT circle_kind, circle_id, circle_label, person_id, given_name, family_name,
+       preferred_name, relationship, context, message_class_id, shared
+     FROM becomuna_auth.my_people($1)`,
+    [limit],
+  );
+}
+
+export type ContactSharingRow = {
+  class_id: string;
+  class_title: string;
+  subject_id: string;
+  given_name: string;
+  family_name: string;
+  preferred_name: string | null;
+  is_self: boolean;
+  can_decide: boolean;
+  shared: boolean;
+  shared_by: string | null;
+  decided_at: Date | null;
+};
+
+/** The contact sharing choices the signed-in person makes. */
+export function myContactSharing(sql: Sql) {
+  return sql.query<ContactSharingRow>(
+    `SELECT class_id, class_title, subject_id, given_name, family_name, preferred_name,
+       is_self, can_decide, shared, shared_by, decided_at
+     FROM becomuna_auth.my_contact_sharing()`,
+  );
+}
+
+export function setContactSharing(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    classId: string;
+    personId: string;
+    shared: boolean;
+  },
+) {
+  return sql.query<{ shared: boolean }>(
+    'SELECT becomuna_auth.set_contact_sharing($1, $2, $3, $4, $5) AS shared',
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.personId,
+      input.shared,
+    ],
+  );
+}

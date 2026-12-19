@@ -190,6 +190,10 @@
       "status": "canonical",
       "brentwood": "NotFoundPage"
     },
+    "my-people-page.tsx": {
+      "status": "canonical",
+      "brentwood": "PeopleDirectoryPage"
+    },
     "notifications-page.tsx": {
       "status": "canonical",
       "brentwood": "NotificationsPage"

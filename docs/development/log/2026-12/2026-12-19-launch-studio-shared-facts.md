@@ -32,7 +32,7 @@ Status: **implemented and verified on disposable databases, on branch `claude/da
 - **Integration:**
   - The new `launch-studio-shared-facts` scenario covers the mode preference, progress, the blocker, the brief overlay, saves from revisions and accepted suggestions, refused values, the online change and audit.
   - Also passing: `launch-conversation` (its brief now shows the saved site name), `launch-workflows`, `launch-workspace`, `site-setup-details`, `account-self-service`, `organization-journeys` and `site-signup`.
-- **Browser:** `test:browser` passed with 10 personas, 48 destinations and 142 checks. The site leader journey:
+- **Browser:** `test:browser` passed with 10 personas, 49 destinations and 149 checks, after merging main. The site leader journey:
   - picks the country from the list;
   - sees the Set up and launch panel in site settings;
   - opens Programs from Launch Studio and returns through the link;

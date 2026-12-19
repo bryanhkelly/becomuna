@@ -1,0 +1,121 @@
+import { withCommandAttributionBoundary } from '../../foundation/context.js';
+import type { Database } from '../../foundation/database.js';
+import { instant } from '../../foundation/http.js';
+import * as repository from './repository.js';
+
+/** The most rows the circles read returns; more are reported as truncated. */
+const PEOPLE_LIMIT = 1000;
+
+type Circle = {
+  kind: repository.MyPersonRow['circle_kind'];
+  id: string;
+  label: string;
+  people: {
+    personId: string;
+    givenName: string;
+    familyName: string;
+    preferredName: string | null;
+    relationship: string;
+    context: string | null;
+    messageClassId: string | null;
+    shared: repository.SharedContacts | null;
+  }[];
+};
+
+/** People for everyone who is not reading a staff directory: the people a
+ * class, a study group or guardianship connects them to, and the choice to
+ * share contact details with a class. The database derives every circle
+ * from the signed-in person's own records. */
+export function createPeopleService(database: Database) {
+  return {
+    myPeople(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.myPeople(sql, PEOPLE_LIMIT);
+          const circles: Circle[] = [];
+          const byKey = new Map<string, Circle>();
+          for (const row of result.rows) {
+            const key = `${row.circle_kind}:${row.circle_id}`;
+            let circle = byKey.get(key);
+            if (!circle) {
+              circle = {
+                kind: row.circle_kind,
+                id: row.circle_id,
+                label: row.circle_label,
+                people: [],
+              };
+              byKey.set(key, circle);
+              circles.push(circle);
+            }
+            circle.people.push({
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              preferredName: row.preferred_name,
+              relationship: row.relationship,
+              context: row.context,
+              messageClassId: row.message_class_id,
+              shared: row.shared,
+            });
+          }
+          return {
+            circles,
+            truncated: result.rows.length >= PEOPLE_LIMIT,
+          };
+        },
+      );
+    },
+
+    myContactSharing(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.myContactSharing(sql);
+          return {
+            items: result.rows.map((row) => ({
+              classId: row.class_id,
+              classTitle: row.class_title,
+              personId: row.subject_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              preferredName: row.preferred_name,
+              isSelf: row.is_self,
+              canDecide: row.can_decide,
+              shared: row.shared,
+              sharedBy: row.shared_by,
+              decidedAt: instant(row.decided_at),
+            })),
+          };
+        },
+      );
+    },
+
+    setContactSharing(
+      credential: string,
+      classId: string,
+      personId: string,
+      shared: boolean,
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.setContactSharing(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classId,
+            personId,
+            shared,
+          });
+          return { classId, personId, shared: result.rows[0]?.shared ?? false };
+        },
+      );
+    },
+  };
+}

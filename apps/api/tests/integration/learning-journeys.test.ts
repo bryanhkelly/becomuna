@@ -729,6 +729,131 @@ void test(
         0,
       );
 
+      // People circles and contact sharing (0150).
+      await signIn('learner-a');
+      const learnerPeople = await client.GET('/api/v1/me/people');
+      assert.equal(learnerPeople.response.status, 200);
+      const learnerClass = learnerPeople.data?.circles.find(
+        (circle) => circle.kind === 'class' && circle.id === IDS.classId,
+      );
+      assert.ok(learnerClass, JSON.stringify(learnerPeople.data));
+      assert.deepEqual(
+        learnerClass.people.map((person) => [
+          person.personId,
+          person.relationship,
+        ]),
+        [[IDS.grace, 'teacher']],
+      );
+      const sharingPath = {
+        params: { path: { classId: IDS.classId, personId: IDS.ada } },
+      };
+      const choiceFor = async () => {
+        const choices = await client.GET('/api/v1/me/contact-sharing');
+        assert.equal(choices.response.status, 200);
+        return choices.data?.items.find(
+          (choice) => choice.classId === IDS.classId,
+        );
+      };
+      const minorChoice = await choiceFor();
+      assert.deepEqual(
+        [minorChoice?.isSelf, minorChoice?.canDecide, minorChoice?.shared],
+        [true, false, false],
+      );
+      // Without a birth date the learner counts as under 18.
+      const minorShare = await client.PUT(
+        '/api/v1/me/contact-sharing/{classId}/{personId}',
+        sharingPath,
+      );
+      assert.equal(minorShare.response.status, 422);
+      const profileId = 'd4000000-0000-4000-8000-0000000000a1';
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM person_operation_profiles
+           WHERE person_id='${IDS.ada}' AND operation_id='${IDS.operation}'`,
+        ).trim(),
+        '0',
+      );
+      psql(
+        DATABASE,
+        `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
+           VALUES('${profileId}','${IDS.ada}','${IDS.operation}','Ada','1990-01-01');
+         INSERT INTO person_contacts(id,person_id,kind,value)
+           VALUES('d4000000-0000-4000-8000-0000000000a2','${IDS.ada}','email',
+                  'ada-people@example.invalid')
+           ON CONFLICT DO NOTHING;`,
+      );
+      for (const attempt of [1, 2]) {
+        const shared = await client.PUT(
+          '/api/v1/me/contact-sharing/{classId}/{personId}',
+          sharingPath,
+        );
+        assert.equal(shared.response.status, 200, `share ${attempt}`);
+        assert.equal(shared.data?.shared, true);
+      }
+      const adultChoice = await choiceFor();
+      assert.equal(adultChoice?.canDecide, true);
+      assert.equal(adultChoice?.shared, true);
+      assert.ok(adultChoice?.sharedBy);
+      assert.ok(adultChoice?.decidedAt);
+
+      await signIn('teacher-a', IDS.harbor);
+      const teacherPeople = await client.GET('/api/v1/me/people');
+      assert.equal(teacherPeople.response.status, 200);
+      const teaching = teacherPeople.data?.circles.find(
+        (circle) => circle.kind === 'teaching' && circle.id === IDS.classId,
+      );
+      const taught = teaching?.people.find(
+        (person) => person.personId === IDS.ada,
+      );
+      assert.equal(taught?.relationship, 'learner');
+      // Staff read their directory for contact details; circles share them
+      // only between learners.
+      assert.equal(taught?.shared, null);
+      const teacherShare = await client.PUT(
+        '/api/v1/me/contact-sharing/{classId}/{personId}',
+        sharingPath,
+      );
+      assert.equal(teacherShare.response.status, 404);
+
+      // A gradebook-only guardian authority does not open a child's circle.
+      await signIn('guardian-a');
+      const guardianPeople = await client.GET('/api/v1/me/people');
+      assert.equal(guardianPeople.response.status, 200);
+      assert.equal(
+        guardianPeople.data?.circles.some(
+          (circle) => circle.kind === 'dependent',
+        ),
+        false,
+      );
+      const guardianShare = await client.DELETE(
+        '/api/v1/me/contact-sharing/{classId}/{personId}',
+        sharingPath,
+      );
+      assert.equal(guardianShare.response.status, 404);
+
+      await signIn('learner-a');
+      for (const attempt of [1, 2]) {
+        const withdrawn = await client.DELETE(
+          '/api/v1/me/contact-sharing/{classId}/{personId}',
+          sharingPath,
+        );
+        assert.equal(withdrawn.response.status, 200, `withdraw ${attempt}`);
+        assert.equal(withdrawn.data?.shared, false);
+      }
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT string_agg(decision || ':' || is_current, ',' ORDER BY recorded_at, is_current)
+           FROM consents WHERE subject_id='${IDS.ada}' AND purpose='contact_sharing'`,
+        ).trim(),
+        'granted:false,revoked:true',
+      );
+      psql(
+        DATABASE,
+        `DELETE FROM person_operation_profiles WHERE id='${profileId}'`,
+      );
+
       await signIn('teacher-a', IDS.harbor);
       const item = await client.POST(
         '/api/v1/assessment-item-banks/{bankId}/items',
