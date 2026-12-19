@@ -1868,7 +1868,16 @@ try {
               name: 'Pending Registrar',
               exact: true,
             });
-            await personLink.waitFor();
+            // The table can re-render while its read settles; wait until the
+            // person is listed, then require exactly one link to them.
+            await personLink.first().waitFor();
+            for (
+              let attempt = 0;
+              attempt < 50 && (await personLink.count()) !== 1;
+              attempt += 1
+            ) {
+              await delay(100);
+            }
             assert.equal(await personLink.count(), 1);
             await personLink.click();
             const recordUrl = peopleUrl + '/' + invitation.personId;
