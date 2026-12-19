@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-EHdrnvmltz4Ch0qXGzdWK82rt4VK3GoN8NFYjL4rnu4H1dcMIj6Z8NvjhKDzG0g5zGCa7/bsbmLdZvV2iJfdDw==",
-  "sha256": "7aa387e30bd8bf29a75ad7358497c783bb76f9ed3038ab1869e3dd20d9df615f",
-  "sourceRevision": "f3d0c298a250b74a5fe48db6f3fead726e7a1ee1",
+  "integrity": "sha512-u6yxEAcC5h6V2D+g+9TTGyAgVAreBI5Zw2Vs2DlFtJUcNOsvms2ob2SMRFuL++bB7Yj85hKEC1aQ5enlWZpf8Q==",
+  "sha256": "1d3ad3989c2b489c98482f9219bb3abb315df140a907091c4a9c93f8905f8aa8",
+  "sourceRevision": "7e3732828b250b6f8199efdbaae9c0eceabecd19",
   "sourceClean": true,
   "node": "v24.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local library build of Brentwood f3d0c29 on Node v24.24.0: installed package, typed production consumer and browser workflow at 320/1280. Brentwood main CI cannot upload candidate-staging while its size and visual gates fail, so ciRunId is null."
+  "verification": "local library build of Brentwood 7e37328 on Node v24.24.0 from a clean clone; Brentwood's typecheck, lint, unit, foundations, package smoke and full Storybook suite passed on this source. Brentwood main CI cannot upload candidate-staging while its size gate fails, so ciRunId is null."
 }
