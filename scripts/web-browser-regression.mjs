@@ -2267,6 +2267,57 @@ try {
         assert.equal(readiness.data?.readiness.operate.ready, false);
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
+
+        // The guided studio. CI configures no assistant, so each section
+        // shows its brief from the canonical API and points to its form.
+        const studioDestination = destination + '/studio';
+        await page.goto(
+          new URL(
+            studioDestination + '?section=site_identity',
+            webUrl,
+          ).toString(),
+        );
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', { name: 'Launch Studio', exact: true })
+          .waitFor();
+        await page
+          .getByRole('heading', { name: 'Your site', exact: true })
+          .waitFor();
+        await page
+          .getByText(/The assistant isn't available right now/)
+          .waitFor();
+        assert.equal(await page.getByRole('textbox').count(), 0);
+        const studioBrief = page.getByRole('complementary', {
+          name: 'Your brief',
+        });
+        await studioBrief.getByText('Site name', { exact: true }).waitFor();
+        // Sections keep their own briefs: the confirmed website answer shows.
+        await page.getByRole('button', { name: /^Website and brand/ }).click();
+        await studioBrief
+          .getByText('Harbor evening academy', { exact: true })
+          .waitFor();
+        for (const width of [390, 1440]) {
+          await inspect(page, 'Launch Studio guided setup', width);
+          await page.screenshot({
+            path: evidence + '/site-leader-launch-studio-' + width + '.png',
+            fullPage: true,
+          });
+        }
+        await page
+          .getByRole('link', { name: 'Answer with the form instead' })
+          .first()
+          .click();
+        await page.waitForURL(
+          (url) =>
+            url.pathname === destination &&
+            url.searchParams.get('section') === 'website_brand',
+        );
+        await name
+          .getByText('Harbor evening academy', { exact: true })
+          .waitFor();
+        coverage.push({ persona: persona.key, destination: studioDestination });
+        visited.add(studioDestination);
       }
       if (persona.key === 'learner-harbor') {
         // The one calendar shows and hides its sources, and "Create event"

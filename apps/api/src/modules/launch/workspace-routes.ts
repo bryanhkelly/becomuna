@@ -17,7 +17,11 @@ import {
   type BriefChanges,
   type WorkstreamState,
 } from './workspace-contracts.js';
-import type { LaunchTarget } from './contracts.js';
+import type { LaunchScope, LaunchTarget } from './contracts.js';
+import {
+  createLaunchConversationService,
+  type LaunchConversationAssistant,
+} from './conversation-service.js';
 import {
   createLaunchWorkspaceService,
   type InputBody,
@@ -217,26 +221,108 @@ const route = (
   operationId: string,
   params: Record<string, object>,
   response: object,
-  extra: { body?: object; querystring?: object } = {},
-) => ({
-  schema: {
-    operationId,
-    tags: ['Launch'],
-    security: [{ bearerAuth: [] }],
-    params: record(params),
-    ...extra,
-    response: { 200: response, ...errors },
-  },
-});
+  extra: { body?: object; querystring?: object; statuses?: number[] } = {},
+) => {
+  const { statuses = [], ...rest } = extra;
+  return {
+    schema: {
+      operationId,
+      tags: ['Launch'],
+      security: [{ bearerAuth: [] }],
+      params: record(params),
+      ...rest,
+      response: {
+        200: response,
+        ...errors,
+        ...Object.fromEntries(statuses.map((status) => [status, errorSchema])),
+      },
+    },
+  };
+};
 const page = { querystring: pageQuerySchema };
 const credential = (request: FastifyRequest) =>
   bearerCredential(request.headers.authorization);
 
+const section = record({
+  key: choice(workstreamKeys),
+  title: text,
+  purpose: text,
+  opening: text,
+});
+const assistantState = record({ available: flag });
+const turn = record({
+  id: uuidSchema,
+  sequence: revision,
+  author: choice(['person', 'assistant']),
+  state: choice(['pending', 'submitted', 'completed', 'failed', 'uncertain']),
+  body: nullable(text),
+  replyTo: nullable(uuidSchema),
+  failure: nullable(text),
+  proposal: nullable(proposal),
+  createdBy: uuidSchema,
+  createdAt: time,
+  settledAt: nullable(time),
+});
+const conversation = record({
+  section,
+  assistant: assistantState,
+  workstream: stream,
+  turns: list(turn),
+});
+
 export function registerLaunchWorkspaceRoutes(
   app: FastifyInstance,
   database: Database,
+  assistant?: LaunchConversationAssistant | null,
 ) {
   const service = createLaunchWorkspaceService(database);
+  const conversations = createLaunchConversationService(database, assistant);
+  const site =
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId';
+
+  app.get<{ Params: LaunchScope }>(
+    `${site}/launches/current`,
+    route(
+      'getCurrentSiteLaunch',
+      {
+        organizationId: uuidSchema,
+        operationId: uuidSchema,
+        siteId: uuidSchema,
+      },
+      record({ launchId: nullable(uuidSchema) }),
+    ),
+    (request) => conversations.current(credential(request), request.params),
+  );
+  app.get<{ Params: LaunchTarget }>(
+    `${launch}/studio`,
+    route(
+      'getLaunchStudio',
+      launchParams,
+      record({ assistant: assistantState, sections: list(section) }),
+    ),
+    (request) => conversations.sections(credential(request), request.params),
+  );
+  app.get<{ Params: StreamTarget }>(
+    `${workstream}/conversation`,
+    route('getLaunchConversation', streamParams, conversation),
+    (request) =>
+      conversations.conversation(credential(request), request.params),
+  );
+  app.post<{
+    Params: StreamTarget;
+    Body: { body: string; idempotencyKey: string };
+  }>(
+    `${workstream}/conversation/messages`,
+    route('postLaunchConversationMessage', streamParams, conversation, {
+      body: record({
+        body: { ...words(4000), minLength: 1 },
+        idempotencyKey: idempotencyKeySchema,
+      }),
+      statuses: [429],
+    }),
+    (request) =>
+      conversations.post(credential(request), request.params, request.body),
+  );
 
   app.post<{ Params: LaunchTarget }>(
     `${launch}/workspace`,

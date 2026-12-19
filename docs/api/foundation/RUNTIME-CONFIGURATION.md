@@ -109,14 +109,24 @@ Changing providers requires an implemented adapter, verified object access and
 a migration or routing strategy for existing assets; changing configuration alone
 must not orphan stored objects.
 
-## AI provider (not activated)
+## AI provider
 
 `AI_PROVIDER=gloo`, `GLOO_API_KEY` and `GLOO_MODEL` select the guarded Gloo
 transport. Missing configuration does not fall back to another service.
 The consuming domain must authorize and minimize input, validate generated
 output against its own contract, and record provenance before publishing or
-applying any result. Configuration alone does not activate a user-facing route,
-send tenant data, or certify live provider acceptance.
+applying any result.
+
+Launch Studio's section conversations are the one consumer activated by this
+configuration. With `GLOO_API_KEY` and `GLOO_MODEL` set, the API sends a
+section's brief, its definitions, the site's name and delivery and the
+section's recent conversation to Gloo from the server, never from the browser,
+and records each reply's model, request digest and artifact digest on the
+conversation turn. A suggested answer becomes an assistant proposal that a
+person must add to the brief. Each organization is limited to 200 replies in
+any 24 hours, enforced by the database. Without the configuration the
+conversation records the person's message, marks the reply unavailable and
+points them to the section's form; nothing else changes.
 
 ## Generation workers (not activated)
 

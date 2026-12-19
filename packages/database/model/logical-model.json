@@ -38196,7 +38196,7 @@
         {
           "name": "launch_workstreams_key_allowed",
           "kind": "check",
-          "expression": "key IN ('website_brand', 'programs_curriculum', 'faculty_staffing', 'outreach_recruitment', 'enrollment_registration', 'operational_readiness', 'opening_readiness_review', 'site_operations_transition')"
+          "expression": "key IN ('site_identity', 'delivery', 'network_affiliation', 'website_brand', 'programs_curriculum', 'faculty_staffing', 'outreach_recruitment', 'enrollment_registration', 'operational_readiness', 'opening_readiness_review', 'site_operations_transition')"
         },
         {
           "name": "launch_workstreams_state_allowed",
@@ -42894,6 +42894,244 @@
       "verbs": "Request, cancel",
       "history": "Rows are kept; cancellation is recorded on the row and in audit_events",
       "security": "No direct table access; written only by the governed self-service functions"
+    },
+    "launch_conversation_turns": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Append-only person message or assistant reply in one Launch Studio section conversation",
+      "introduced_by_forward": "0147-launch-studio-conversations.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "launch_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "sequence",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "author",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "reply_to",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "operation_key",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "model",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "artifact_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "proposal_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "failure",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "settled_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "workstream_id",
+          "sequence"
+        ],
+        [
+          "operation_key"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "launch_conversation_turns_sequence_check",
+          "kind": "check",
+          "expression": "sequence >= 1"
+        },
+        {
+          "name": "launch_conversation_turns_author_check",
+          "kind": "check",
+          "expression": "author IN ('person', 'assistant')"
+        },
+        {
+          "name": "launch_conversation_turns_state_check",
+          "kind": "check",
+          "expression": "(author = 'person' AND state = 'completed') OR (author = 'assistant' AND state IN ('pending', 'submitted', 'completed', 'failed', 'uncertain'))"
+        },
+        {
+          "name": "launch_conversation_turns_body_check",
+          "kind": "check",
+          "expression": "(state = 'completed') = (body IS NOT NULL) AND (body IS NULL OR (length(btrim(body)) >= 1 AND (length(body) <= 4000 OR (author = 'assistant' AND length(body) <= 8000))))"
+        },
+        {
+          "name": "launch_conversation_turns_reply_check",
+          "kind": "check",
+          "expression": "(author = 'assistant') = (reply_to IS NOT NULL)"
+        },
+        {
+          "name": "launch_conversation_turns_operation_check",
+          "kind": "check",
+          "expression": "(NOT (author = 'person' OR state IN ('pending', 'failed')) OR operation_key IS NULL) AND (NOT (author = 'assistant' AND state IN ('submitted', 'completed')) OR operation_key IS NOT NULL)"
+        },
+        {
+          "name": "launch_conversation_turns_operation_format",
+          "kind": "check",
+          "expression": "(operation_key IS NULL OR operation_key ~ '^[A-Za-z0-9_-]{1,128}$') AND (request_digest IS NULL OR request_digest ~ '^[a-f0-9]{64}$') AND (artifact_digest IS NULL OR artifact_digest ~ '^[a-f0-9]{64}$') AND (num_nonnulls(operation_key, request_digest, provider, model) IN (0, 4)) AND (provider IS NULL OR length(btrim(provider)) BETWEEN 1 AND 80) AND (model IS NULL OR length(btrim(model)) BETWEEN 1 AND 200)"
+        },
+        {
+          "name": "launch_conversation_turns_settlement",
+          "kind": "check",
+          "expression": "(author = 'person' AND settled_at IS NULL AND artifact_digest IS NULL AND proposal_id IS NULL AND failure IS NULL) OR (author = 'assistant' AND ( (state IN ('pending', 'submitted') AND settled_at IS NULL AND artifact_digest IS NULL AND proposal_id IS NULL AND failure IS NULL) OR (state = 'completed' AND settled_at IS NOT NULL AND operation_key IS NOT NULL AND artifact_digest IS NOT NULL AND failure IS NULL) OR (state IN ('failed', 'uncertain') AND settled_at IS NOT NULL AND artifact_digest IS NULL AND proposal_id IS NULL AND failure ~ '^[a-z_]{1,60}$')))"
+        },
+        {
+          "name": "launch_conversation_turns_launch_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "launch_id"
+          ],
+          "target_table": "launch_workflows",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "launch_conversation_turns_reply_to_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "reply_to"
+          ],
+          "target_table": "launch_conversation_turns",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "launch_conversation_turns_created_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "created_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "launch_conversation_turns_proposal_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "proposal_id"
+          ],
+          "target_table": "launch_proposals",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "launch_conversation_turns_workstream_launch",
+          "kind": "foreign_key",
+          "columns": [
+            "workstream_id",
+            "launch_id"
+          ],
+          "target_table": "launch_workstreams",
+          "target_columns": [
+            "id",
+            "launch_id"
+          ]
+        }
+      ],
+      "constraints": [
+        "A person's message is complete when recorded; an assistant reply is reserved, claimed with its exact operation and request identity before the provider is called, then completed, failed or left uncertain.",
+        "A reply never changes the brief; proposed facts are assistant proposals a person applies or rejects.",
+        "A section has at most one reply in flight, and an organization receives at most 200 replies in any 24 hours."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "launch_id"
+          ]
+        },
+        {
+          "columns": [
+            "reply_to"
+          ]
+        },
+        {
+          "columns": [
+            "proposal_id"
+          ]
+        },
+        {
+          "columns": [
+            "created_by"
+          ]
+        }
+      ],
+      "verbs": "Post a message and reserve its reply, claim, complete or settle the reply as failed or uncertain, read a section conversation",
+      "history": "Append-only; only a pending or submitted reply moves forward once, and settled turns are immutable.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

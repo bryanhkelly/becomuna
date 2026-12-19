@@ -248,7 +248,7 @@ void test(
           body: { state, expectedRevision, ...(blocker ? { blocker } : {}) },
         });
 
-      // Opening is repeatable and creates eight stable workstreams.
+      // Opening is repeatable and creates eleven stable workstreams.
       const before = await staff.GET(`${launch}/workspace`, {
         params: { path },
       });
@@ -259,7 +259,7 @@ void test(
       const reopened = await staff.POST(`${launch}/workspace`, {
         params: { path },
       });
-      assert.equal(opened.data?.workstreams.length, 8);
+      assert.equal(opened.data?.workstreams.length, 11);
       assert.deepEqual(reopened.data, opened.data);
       assert.equal(opened.data?.readiness.generate.ready, false);
       assert.ok(

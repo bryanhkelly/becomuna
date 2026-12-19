@@ -1458,6 +1458,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0146-account-self-service and recorded its artifact checksum",
       "skippedMessage": "skipped 0146-account-self-service; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0147-launch-studio-conversations",
+      "sql": "0147-launch-studio-conversations.sql",
+      "modelSha256": "79269d5182b748fda5b77f7ef4e3a57c9a19eea657c3c1fc2512628f306457cb",
+      "schemaSha256": "cd6ce9b697c406ad1aa616b5ee39c8e560636fba3d11c144a9e3ab01a91ec59c",
+      "artifact": "../forward/0147-launch-studio-conversations.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0147-launch-studio-conversations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0147-launch-studio-conversations; recorded checksum matches the forward artifact"
     }
   ]
 }

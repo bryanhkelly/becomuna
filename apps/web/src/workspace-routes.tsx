@@ -30,6 +30,7 @@ import {
   ReportCenterPage,
   StandardReportPage,
   LaunchEntryPage,
+  LaunchStudioPage,
   LaunchWorkspacePage,
   CampaignsPage,
   CampaignDetailPage,
@@ -474,6 +475,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   {
     path: '/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId',
     element: <LaunchWorkspacePage />,
+  },
+  {
+    path: '/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId/studio',
+    element: <LaunchStudioPage />,
   },
   {
     path: '/organizations/:organizationId/surveys',

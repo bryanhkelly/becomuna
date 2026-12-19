@@ -61,6 +61,8 @@ import { registerFileUploadRoutes } from './modules/files/routes.js';
 import { loadFileStorage } from './modules/files/configuration.js';
 import type { FileScanner } from './modules/files/quarantine.js';
 import type { FileStorage } from './modules/files/storage.js';
+import { loadLaunchConversationAssistant } from './launch-conversation-assistant.js';
+import type { LaunchConversationAssistant } from './modules/launch/conversation-service.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import {
@@ -150,6 +152,8 @@ export interface AppOverrides {
   nativeMediaWebhookTarget?: NativeMediaWebhookTarget | null;
   /** VAPID public key; null turns web push off. Read from the environment when omitted. */
   webPushPublicKey?: string | null;
+  /** Launch Studio's assistant; null turns it off. Read from the environment when omitted. */
+  launchAssistant?: LaunchConversationAssistant | null;
 }
 
 export async function createApp(
@@ -552,6 +556,9 @@ export async function createApp(
           fileStorage.createDownload(object, expiresInSeconds)
       : undefined,
     config.PUBLIC_APP_ORIGIN,
+    overrides.launchAssistant === undefined
+      ? loadLaunchConversationAssistant()
+      : overrides.launchAssistant,
   );
 
   const resourceAccessKeys =

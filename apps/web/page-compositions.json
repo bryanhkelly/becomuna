@@ -166,6 +166,10 @@
       "status": "canonical",
       "brentwood": "LaunchWorkspacePage"
     },
+    "launch-studio-page.tsx": {
+      "status": "canonical",
+      "brentwood": "LaunchStudioPage"
+    },
     "learner-records-page.tsx": {
       "status": "canonical",
       "brentwood": "LearnerRecordsPage"
