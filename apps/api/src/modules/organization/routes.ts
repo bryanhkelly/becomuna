@@ -496,6 +496,66 @@ const personDirectoryEntry = recordSchemaOf({
     }),
   },
 });
+const tagAudience = { type: 'string', enum: ['staff', 'admin'] } as const;
+const peopleViewEntry = recordSchemaOf({
+  ...personDirectoryEntry.properties,
+  tags: {
+    type: 'array',
+    items: recordSchemaOf({
+      id: uuidSchema,
+      label: text,
+      audience: tagAudience,
+    }),
+  },
+  favorite: { type: 'boolean' },
+});
+const itemsOf = <T extends object>(item: T) =>
+  ({
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: { items: { type: 'array', items: item } },
+  }) as const;
+const peopleFacet = recordSchemaOf({
+  facet: { type: 'string', enum: ['all', 'state', 'role', 'favorites'] },
+  key: text,
+  count: { type: 'integer', minimum: 0 },
+});
+const tagCatalogEntry = recordSchemaOf({
+  id: uuidSchema,
+  label: text,
+  audience: tagAudience,
+  archivedAt: nullableInstant,
+  personCount: { type: 'integer', minimum: 0 },
+});
+const tagState = recordSchemaOf({
+  id: uuidSchema,
+  label: text,
+  audience: tagAudience,
+  archivedAt: nullableInstant,
+});
+const personTagState = recordSchemaOf({
+  personId: uuidSchema,
+  tagId: uuidSchema,
+  tagged: { type: 'boolean' },
+});
+const personFavoriteState = recordSchemaOf({
+  personId: uuidSchema,
+  favorite: { type: 'boolean' },
+});
+const personListEntry = recordSchemaOf({
+  id: uuidSchema,
+  name: text,
+  createdAt: personRecordInstant,
+  memberCount: { type: 'integer', minimum: 0 },
+});
+const personListState = recordSchemaOf({ id: uuidSchema, name: text });
+const archivedPersonList = recordSchemaOf({ id: uuidSchema });
+const personListMemberState = recordSchemaOf({
+  listId: uuidSchema,
+  personId: uuidSchema,
+  member: { type: 'boolean' },
+});
 const personMatches = {
   type: 'object',
   additionalProperties: false,
@@ -1787,6 +1847,437 @@ export function registerOrganizationRoutes(
           state?: 'active' | 'pending';
         },
       ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/people-view',
+    {
+      schema: {
+        operationId: 'listOrganizationPeopleView',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+            roleCode: { type: 'string', maxLength: 80 },
+            name: { type: 'string', maxLength: 80 },
+            siteId: uuidSchema,
+            state: { type: 'string', enum: ['active', 'pending'] },
+            tagId: uuidSchema,
+            listId: uuidSchema,
+            favorites: { type: 'boolean' },
+          },
+        },
+        response: { 200: collectionSchemaOf(peopleViewEntry), ...readErrors },
+      },
+    },
+    async (request) =>
+      service.peopleView(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as {
+          limit?: number;
+          cursor?: string;
+          roleCode?: string;
+          name?: string;
+          siteId?: string;
+          state?: 'active' | 'pending';
+          tagId?: string;
+          listId?: string;
+          favorites?: boolean;
+        },
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/people-facets',
+    {
+      schema: {
+        operationId: 'listOrganizationPeopleFacets',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        response: { 200: itemsOf(peopleFacet), ...readErrors },
+      },
+    },
+    async (request) =>
+      service.peopleFacets(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/tag-catalog',
+    {
+      schema: {
+        operationId: 'listTagCatalog',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { includeArchived: { type: 'boolean' } },
+        },
+        response: { 200: itemsOf(tagCatalogEntry), ...readErrors },
+      },
+    },
+    async (request) =>
+      service.tagCatalog(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as { includeArchived?: boolean },
+      ),
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/tags/:tagId',
+    {
+      schema: {
+        operationId: 'updateTag',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'tagId'],
+          properties: { organizationId: uuidSchema, tagId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['label', 'audience', 'archived'],
+          properties: {
+            label: { type: 'string', minLength: 1, maxLength: 80 },
+            audience: tagAudience,
+            archived: { type: 'boolean' },
+          },
+        },
+        response: { 200: tagState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        tagId: string;
+      };
+      return service.updateTag(
+        credential(request),
+        params.organizationId,
+        params.tagId,
+        selectedOrganization(request),
+        request.body as {
+          label: string;
+          audience: 'staff' | 'admin';
+          archived: boolean;
+        },
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/people/:personId/tags/:tagId',
+    {
+      schema: {
+        operationId: 'tagOrganizationPerson',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'personId', 'tagId'],
+          properties: {
+            organizationId: uuidSchema,
+            personId: uuidSchema,
+            tagId: uuidSchema,
+          },
+        },
+        response: { 200: personTagState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+        tagId: string;
+      };
+      return service.setPersonTag(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        params.tagId,
+        selectedOrganization(request),
+        true,
+      );
+    },
+  );
+
+  app.delete(
+    '/api/v1/organizations/:organizationId/people/:personId/tags/:tagId',
+    {
+      schema: {
+        operationId: 'untagOrganizationPerson',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'personId', 'tagId'],
+          properties: {
+            organizationId: uuidSchema,
+            personId: uuidSchema,
+            tagId: uuidSchema,
+          },
+        },
+        response: { 200: personTagState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+        tagId: string;
+      };
+      return service.setPersonTag(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        params.tagId,
+        selectedOrganization(request),
+        false,
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/people/:personId/favorite',
+    {
+      schema: {
+        operationId: 'favoriteOrganizationPerson',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'personId'],
+          properties: { organizationId: uuidSchema, personId: uuidSchema },
+        },
+        response: { 200: personFavoriteState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+      };
+      return service.setPersonFavorite(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        selectedOrganization(request),
+        true,
+      );
+    },
+  );
+
+  app.delete(
+    '/api/v1/organizations/:organizationId/people/:personId/favorite',
+    {
+      schema: {
+        operationId: 'unfavoriteOrganizationPerson',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'personId'],
+          properties: { organizationId: uuidSchema, personId: uuidSchema },
+        },
+        response: { 200: personFavoriteState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        personId: string;
+      };
+      return service.setPersonFavorite(
+        credential(request),
+        params.organizationId,
+        params.personId,
+        selectedOrganization(request),
+        false,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/person-lists',
+    {
+      schema: {
+        operationId: 'listPersonLists',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        response: { 200: itemsOf(personListEntry), ...readErrors },
+      },
+    },
+    async (request) =>
+      service.personLists(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+      ),
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/person-lists/:listId',
+    {
+      schema: {
+        operationId: 'savePersonList',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'listId'],
+          properties: { organizationId: uuidSchema, listId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name'],
+          properties: { name: { type: 'string', minLength: 1, maxLength: 80 } },
+        },
+        response: { 200: personListState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        listId: string;
+      };
+      assertIdempotencyKey(request, params.listId);
+      return service.savePersonList(
+        credential(request),
+        params.organizationId,
+        params.listId,
+        selectedOrganization(request),
+        request.body as { name: string },
+      );
+    },
+  );
+
+  app.delete(
+    '/api/v1/organizations/:organizationId/person-lists/:listId',
+    {
+      schema: {
+        operationId: 'archivePersonList',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'listId'],
+          properties: { organizationId: uuidSchema, listId: uuidSchema },
+        },
+        response: { 200: archivedPersonList, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        listId: string;
+      };
+      return service.archivePersonList(
+        credential(request),
+        params.organizationId,
+        params.listId,
+        selectedOrganization(request),
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/person-lists/:listId/members/:personId',
+    {
+      schema: {
+        operationId: 'addPersonListMember',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'listId', 'personId'],
+          properties: {
+            organizationId: uuidSchema,
+            listId: uuidSchema,
+            personId: uuidSchema,
+          },
+        },
+        response: { 200: personListMemberState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        listId: string;
+        personId: string;
+      };
+      return service.setPersonListMember(
+        credential(request),
+        params.organizationId,
+        params.listId,
+        params.personId,
+        selectedOrganization(request),
+        true,
+      );
+    },
+  );
+
+  app.delete(
+    '/api/v1/organizations/:organizationId/person-lists/:listId/members/:personId',
+    {
+      schema: {
+        operationId: 'removePersonListMember',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'listId', 'personId'],
+          properties: {
+            organizationId: uuidSchema,
+            listId: uuidSchema,
+            personId: uuidSchema,
+          },
+        },
+        response: { 200: personListMemberState, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        listId: string;
+        personId: string;
+      };
+      return service.setPersonListMember(
+        credential(request),
+        params.organizationId,
+        params.listId,
+        params.personId,
+        selectedOrganization(request),
+        false,
+      );
+    },
   );
 
   app.get(

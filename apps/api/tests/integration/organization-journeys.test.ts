@@ -1855,6 +1855,333 @@ void test(
             .split('\n'),
         );
         assert.ok(directoryPages.some((item) => item.personId === IDS.learner));
+
+        // People circles (0149): tags with an audience, favorites and
+        // personal lists, read through the people view and its counts.
+        const orgPath = { organizationId: IDS.org };
+        const staffTag = randomUUID();
+        const adminTag = randomUUID();
+        const advisees = randomUUID();
+        for (const [id, label] of [
+          [staffTag, 'Mentors'],
+          [adminTag, 'Under review'],
+        ] as const) {
+          const made = await client.POST(
+            '/api/v1/organizations/{organizationId}/tags',
+            { params: { path: orgPath }, body: { id, label } },
+          );
+          assert.equal(made.response.status, 201);
+        }
+        const restricted = await client.PUT(
+          '/api/v1/organizations/{organizationId}/tags/{tagId}',
+          {
+            params: { path: { ...orgPath, tagId: adminTag } },
+            body: { label: 'Under review', audience: 'admin', archived: false },
+          },
+        );
+        assert.equal(restricted.response.status, 200);
+        assert.deepEqual(restricted.data, {
+          id: adminTag,
+          label: 'Under review',
+          audience: 'admin',
+          archivedAt: null,
+        });
+        const tagLearner = (tagId: string) =>
+          client.PUT(
+            '/api/v1/organizations/{organizationId}/people/{personId}/tags/{tagId}',
+            { params: { path: { ...orgPath, personId: IDS.learner, tagId } } },
+          );
+        const untagLearner = (tagId: string) =>
+          client.DELETE(
+            '/api/v1/organizations/{organizationId}/people/{personId}/tags/{tagId}',
+            { params: { path: { ...orgPath, personId: IDS.learner, tagId } } },
+          );
+        assert.deepEqual((await tagLearner(staffTag)).data, {
+          personId: IDS.learner,
+          tagId: staffTag,
+          tagged: true,
+        });
+        assert.equal((await tagLearner(staffTag)).response.status, 200);
+        assert.equal((await tagLearner(adminTag)).response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events WHERE object_id='${IDS.learner}' AND action='person.tag.added'`,
+          ).trim(),
+          '2',
+        );
+        const catalog = async (includeArchived?: boolean) => {
+          const read = await client.GET(
+            '/api/v1/organizations/{organizationId}/tag-catalog',
+            {
+              params: {
+                path: orgPath,
+                query: includeArchived === undefined ? {} : { includeArchived },
+              },
+            },
+          );
+          assert.equal(read.response.status, 200);
+          return (read.data?.items ?? []).filter((tag) =>
+            [staffTag, adminTag].some((id) => id === tag.id),
+          );
+        };
+        assert.deepEqual(
+          (await catalog()).map((tag) => [
+            tag.label,
+            tag.audience,
+            tag.personCount,
+          ]),
+          [
+            ['Mentors', 'staff', 1],
+            ['Under review', 'admin', 1],
+          ],
+        );
+        const favorite = await client.PUT(
+          '/api/v1/organizations/{organizationId}/people/{personId}/favorite',
+          { params: { path: { ...orgPath, personId: IDS.learner } } },
+        );
+        assert.deepEqual(favorite.data, {
+          personId: IDS.learner,
+          favorite: true,
+        });
+        const ownFavorite = await client.PUT(
+          '/api/v1/organizations/{organizationId}/people/{personId}/favorite',
+          {
+            params: {
+              path: {
+                ...orgPath,
+                personId: psql(
+                  DATABASE,
+                  `SELECT g.person_id FROM auth_identities i JOIN account_person_grants g ON g.account_id = i.account_id AND g.grant_kind = 'self' WHERE i.subject = 'staff-a' LIMIT 1`,
+                ).trim(),
+              },
+            },
+          },
+        );
+        assert.equal(ownFavorite.response.status, 422);
+        const savedList = await client.PUT(
+          '/api/v1/organizations/{organizationId}/person-lists/{listId}',
+          {
+            params: { path: { ...orgPath, listId: advisees } },
+            body: { name: ' Advisees ' },
+          },
+        );
+        assert.deepEqual(savedList.data, { id: advisees, name: 'Advisees' });
+        const added = await client.PUT(
+          '/api/v1/organizations/{organizationId}/person-lists/{listId}/members/{personId}',
+          {
+            params: {
+              path: { ...orgPath, listId: advisees, personId: IDS.learner },
+            },
+          },
+        );
+        assert.deepEqual(added.data, {
+          listId: advisees,
+          personId: IDS.learner,
+          member: true,
+        });
+        const lists = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-lists',
+          { params: { path: orgPath } },
+        );
+        assert.deepEqual(
+          lists.data?.items.map((list) => [
+            list.id,
+            list.name,
+            list.memberCount,
+          ]),
+          [[advisees, 'Advisees', 1]],
+        );
+        const peopleView = async (
+          query: {
+            tagId?: string;
+            listId?: string;
+            favorites?: boolean;
+            limit?: number;
+          } = {},
+        ) => {
+          const read = await client.GET(
+            '/api/v1/organizations/{organizationId}/people-view',
+            { params: { path: orgPath, query } },
+          );
+          return read;
+        };
+        // Without circles the view lists the same people as the directory.
+        const everyone = await peopleView({ limit: 99 });
+        assert.equal(everyone.response.status, 200);
+        assert.deepEqual(
+          everyone.data?.items.map((item) => item.personId),
+          directoryIds,
+        );
+        for (const query of [
+          { tagId: adminTag },
+          { favorites: true },
+          { listId: advisees },
+        ]) {
+          const circle = await peopleView(query);
+          assert.equal(circle.response.status, 200, JSON.stringify(query));
+          assert.deepEqual(
+            circle.data?.items.map((item) => [
+              item.personId,
+              item.tags.map((tag) => tag.label),
+              item.favorite,
+            ]),
+            [[IDS.learner, ['Mentors', 'Under review'], true]],
+          );
+        }
+        const facets = await client.GET(
+          '/api/v1/organizations/{organizationId}/people-facets',
+          { params: { path: orgPath } },
+        );
+        assert.equal(facets.response.status, 200);
+        const facetCount = (facet: string, key: string) =>
+          facets.data?.items.find(
+            (item) => item.facet === facet && item.key === key,
+          )?.count;
+        assert.equal(facetCount('all', 'all'), directoryIds.length);
+        assert.equal(facetCount('favorites', 'favorites'), 1);
+        assert.ok((facetCount('role', 'guardian') ?? 0) >= 1);
+
+        // A registrar reads the directory but does not manage it: admin
+        // tags, other people's favorites and lists stay hidden.
+        const reader = {
+          assignmentId: randomUUID(),
+          personId: randomUUID(),
+          accountId: randomUUID(),
+          grantId: randomUUID(),
+          contactId: randomUUID(),
+        };
+        const readerInvite = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: orgPath },
+            body: {
+              ...reader,
+              givenName: 'Rory',
+              familyName: 'Reader',
+              email: 'rory.reader@example.test',
+              roleCode: 'registrar',
+              scopeKind: 'organization',
+              scopeId: IDS.org,
+            },
+          },
+        );
+        assert.equal(readerInvite.response.status, 201);
+        const readerBinding = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: reader.personId,
+          identityId: randomUUID(),
+          subject: 'circles-registrar',
+        });
+        assert.equal(readerBinding.response.status, 201);
+        await signIn('circles-registrar');
+        const readerAccepted = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          { params: { path: { assignmentId: reader.assignmentId } } },
+        );
+        assert.equal(readerAccepted.response.status, 200);
+        assert.deepEqual(
+          (await catalog()).map((tag) => tag.label),
+          ['Mentors'],
+        );
+        assert.equal(
+          (await peopleView({ tagId: adminTag })).response.status,
+          404,
+        );
+        assert.equal(
+          (await peopleView({ listId: advisees })).response.status,
+          404,
+        );
+        const registrarTagged = await peopleView({ tagId: staffTag });
+        assert.deepEqual(
+          registrarTagged.data?.items.map((item) => [
+            item.personId,
+            item.tags.map((tag) => tag.label),
+            item.favorite,
+          ]),
+          [[IDS.learner, ['Mentors'], false]],
+        );
+        assert.equal((await tagLearner(staffTag)).response.status, 404);
+        const registrarLists = await client.GET(
+          '/api/v1/organizations/{organizationId}/person-lists',
+          { params: { path: orgPath } },
+        );
+        assert.deepEqual(registrarLists.data?.items, []);
+        const foreignMember = await client.PUT(
+          '/api/v1/organizations/{organizationId}/person-lists/{listId}/members/{personId}',
+          {
+            params: {
+              path: { ...orgPath, listId: advisees, personId: IDS.learner },
+            },
+          },
+        );
+        assert.equal(foreignMember.response.status, 404);
+
+        // Archived tags are kept but neither offered nor applied; then the
+        // learner's circles are cleared again.
+        await signIn('staff-a');
+        const archived = await client.PUT(
+          '/api/v1/organizations/{organizationId}/tags/{tagId}',
+          {
+            params: { path: { ...orgPath, tagId: staffTag } },
+            body: { label: 'Mentors', audience: 'staff', archived: true },
+          },
+        );
+        assert.equal(archived.response.status, 200);
+        assert.ok(archived.data?.archivedAt);
+        assert.equal((await untagLearner(staffTag)).response.status, 200);
+        assert.equal((await tagLearner(staffTag)).response.status, 422);
+        assert.deepEqual(
+          (await catalog()).map((tag) => tag.label),
+          ['Under review'],
+        );
+        assert.deepEqual(
+          (await catalog(true)).map((tag) => tag.label),
+          ['Mentors', 'Under review'],
+        );
+        assert.deepEqual((await untagLearner(adminTag)).data, {
+          personId: IDS.learner,
+          tagId: adminTag,
+          tagged: false,
+        });
+        assert.equal((await untagLearner(adminTag)).response.status, 200);
+        const unfavorite = await client.DELETE(
+          '/api/v1/organizations/{organizationId}/people/{personId}/favorite',
+          { params: { path: { ...orgPath, personId: IDS.learner } } },
+        );
+        assert.deepEqual(unfavorite.data, {
+          personId: IDS.learner,
+          favorite: false,
+        });
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const archivedList = await client.DELETE(
+            '/api/v1/organizations/{organizationId}/person-lists/{listId}',
+            { params: { path: { ...orgPath, listId: advisees } } },
+          );
+          assert.deepEqual(archivedList.data, { id: advisees });
+        }
+        assert.deepEqual(
+          (
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/person-lists',
+              { params: { path: orgPath } },
+            )
+          ).data?.items,
+          [],
+        );
+        assert.equal(
+          (await peopleView({ listId: advisees })).response.status,
+          404,
+        );
+        assert.deepEqual(
+          (await peopleView({ favorites: true })).data?.items,
+          [],
+        );
+        const readerRevoked = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          { params: { path: { assignmentId: reader.assignmentId } } },
+        );
+        assert.equal(readerRevoked.response.status, 200);
         assert.equal(
           psql(
             DATABASE,

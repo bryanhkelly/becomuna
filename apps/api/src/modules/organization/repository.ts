@@ -2009,3 +2009,229 @@ export function establishOwnSite(
     ],
   );
 }
+
+export type PeopleViewRow = PersonDirectoryRow & {
+  tags: { id: string; label: string; audience: 'staff' | 'admin' }[];
+  favorite: boolean;
+};
+
+/** The people directory narrowed by a tag, one of the reader's lists or their favorites. */
+export function peopleView(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+  filters: {
+    roleCode: string | null;
+    name: string | null;
+    siteId: string | null;
+    state: 'active' | 'pending' | null;
+    tagId: string | null;
+    listId: string | null;
+    favorites: boolean;
+  },
+) {
+  return sql.query<PeopleViewRow>(
+    `SELECT person_id, given_name, family_name, preferred_name, roles, tags, favorite
+     FROM becomuna_auth.organization_people_view($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [
+      organizationId,
+      limit,
+      after,
+      filters.roleCode,
+      filters.name,
+      filters.siteId,
+      filters.state,
+      filters.tagId,
+      filters.listId,
+      filters.favorites,
+    ],
+  );
+}
+
+export type PeopleFacetRow = {
+  facet: 'all' | 'state' | 'role' | 'favorites';
+  key: string;
+  person_count: string;
+};
+
+export function peopleFacets(sql: Sql, organizationId: string) {
+  return sql.query<PeopleFacetRow>(
+    `SELECT facet, key, person_count
+     FROM becomuna_auth.organization_people_facets($1)`,
+    [organizationId],
+  );
+}
+
+export type TagCatalogRow = {
+  id: string;
+  label: string;
+  audience: 'staff' | 'admin';
+  archived_at: Date | null;
+  person_count: string;
+};
+
+export function tagCatalog(
+  sql: Sql,
+  organizationId: string,
+  includeArchived: boolean,
+) {
+  return sql.query<TagCatalogRow>(
+    `SELECT id, label, audience, archived_at, person_count
+     FROM becomuna_auth.list_tag_catalog($1, $2)`,
+    [organizationId, includeArchived],
+  );
+}
+
+export function updateTag(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    tagId: string;
+    label: string;
+    audience: 'staff' | 'admin';
+    archived: boolean;
+  },
+) {
+  return sql.query<{
+    id: string;
+    label: string;
+    audience: 'staff' | 'admin';
+    archived_at: Date | null;
+  }>(
+    `SELECT id, label, audience, archived_at
+     FROM becomuna_auth.update_tag($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.tagId,
+      input.label,
+      input.audience,
+      input.archived,
+    ],
+  );
+}
+
+export function setPersonTag(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+    tagId: string;
+    tagged: boolean;
+  },
+) {
+  return sql.query<{ tagged: boolean }>(
+    `SELECT becomuna_auth.set_person_tag($1, $2, $3, $4, $5, $6) AS tagged`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+      input.tagId,
+      input.tagged,
+    ],
+  );
+}
+
+export function setPersonFavorite(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+    favorite: boolean;
+  },
+) {
+  return sql.query<{ favorite: boolean }>(
+    `SELECT becomuna_auth.set_person_favorite($1, $2, $3, $4, $5) AS favorite`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+      input.favorite,
+    ],
+  );
+}
+
+export type PersonListRow = {
+  id: string;
+  name: string;
+  created_at: Date;
+  member_count: string;
+};
+
+export function personLists(sql: Sql, organizationId: string) {
+  return sql.query<PersonListRow>(
+    `SELECT id, name, created_at, member_count
+     FROM becomuna_auth.list_person_lists($1)`,
+    [organizationId],
+  );
+}
+
+export function savePersonList(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    listId: string;
+    name: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.save_person_list($1, $2, $3, $4, $5) AS id`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.listId,
+      input.name,
+    ],
+  );
+}
+
+export function archivePersonList(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    listId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.archive_person_list($1, $2, $3, $4) AS id`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.listId,
+    ],
+  );
+}
+
+export function setPersonListMember(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    listId: string;
+    personId: string;
+    member: boolean;
+  },
+) {
+  return sql.query<{ member: boolean }>(
+    `SELECT becomuna_auth.set_person_list_member($1, $2, $3, $4, $5, $6) AS member`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.listId,
+      input.personId,
+      input.member,
+    ],
+  );
+}

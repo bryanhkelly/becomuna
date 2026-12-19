@@ -1365,6 +1365,296 @@ export function createOrganizationService(
       );
     },
 
+    peopleView(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: {
+        limit?: number;
+        cursor?: string;
+        roleCode?: string;
+        name?: string;
+        siteId?: string;
+        state?: 'active' | 'pending';
+        tagId?: string;
+        listId?: string;
+        favorites?: boolean;
+      },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.peopleView(
+            sql,
+            organizationId,
+            paging.fetchLimit,
+            paging.after,
+            {
+              roleCode: query.roleCode ?? null,
+              name: query.name ?? null,
+              siteId: query.siteId ?? null,
+              state: query.state ?? null,
+              tagId: query.tagId ?? null,
+              listId: query.listId ?? null,
+              favorites: query.favorites ?? false,
+            },
+          );
+          const page = pageOf(rows.rows, paging.limit, (row) => row.person_id);
+          return {
+            items: page.items.map((row) => ({
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              preferredName: row.preferred_name,
+              roles: row.roles,
+              tags: row.tags,
+              favorite: row.favorite,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    peopleFacets(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.peopleFacets(sql, organizationId);
+          return {
+            items: rows.rows.map((row) => ({
+              facet: row.facet,
+              key: row.key,
+              count: Number(row.person_count),
+            })),
+          };
+        },
+      );
+    },
+
+    tagCatalog(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: { includeArchived?: boolean },
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.tagCatalog(
+            sql,
+            organizationId,
+            query.includeArchived ?? false,
+          );
+          return {
+            items: rows.rows.map((row) => ({
+              id: row.id,
+              label: row.label,
+              audience: row.audience,
+              archivedAt: row.archived_at?.toISOString() ?? null,
+              personCount: Number(row.person_count),
+            })),
+          };
+        },
+      );
+    },
+
+    updateTag(
+      credential: string,
+      organizationId: string,
+      tagId: string,
+      header: string | undefined,
+      body: { label: string; audience: 'staff' | 'admin'; archived: boolean },
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const updated = await repository.updateTag(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            tagId,
+            ...body,
+          });
+          const row = one(updated.rows);
+          return {
+            id: row.id,
+            label: row.label,
+            audience: row.audience,
+            archivedAt: row.archived_at?.toISOString() ?? null,
+          };
+        },
+      );
+    },
+
+    setPersonTag(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      tagId: string,
+      header: string | undefined,
+      tagged: boolean,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.setPersonTag(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            personId,
+            tagId,
+            tagged,
+          });
+          return { personId, tagId, tagged: one(result.rows).tagged };
+        },
+      );
+    },
+
+    setPersonFavorite(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      header: string | undefined,
+      favorite: boolean,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.setPersonFavorite(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            personId,
+            favorite,
+          });
+          return { personId, favorite: one(result.rows).favorite };
+        },
+      );
+    },
+
+    personLists(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.personLists(sql, organizationId);
+          return {
+            items: rows.rows.map((row) => ({
+              id: row.id,
+              name: row.name,
+              createdAt: row.created_at.toISOString(),
+              memberCount: Number(row.member_count),
+            })),
+          };
+        },
+      );
+    },
+
+    savePersonList(
+      credential: string,
+      organizationId: string,
+      listId: string,
+      header: string | undefined,
+      body: { name: string },
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.savePersonList(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            listId,
+            name: body.name,
+          });
+          return { id: one(result.rows).id, name: body.name.trim() };
+        },
+      );
+    },
+
+    archivePersonList(
+      credential: string,
+      organizationId: string,
+      listId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.archivePersonList(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            listId,
+          });
+          return { id: one(result.rows).id };
+        },
+      );
+    },
+
+    setPersonListMember(
+      credential: string,
+      organizationId: string,
+      listId: string,
+      personId: string,
+      header: string | undefined,
+      member: boolean,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.setPersonListMember(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            listId,
+            personId,
+            member,
+          });
+          return { listId, personId, member: one(result.rows).member };
+        },
+      );
+    },
+
     listRoleAssignments(
       credential: string,
       organizationId: string,
