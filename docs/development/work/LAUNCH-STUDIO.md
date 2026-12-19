@@ -37,4 +37,4 @@ The product owner asked for every follow-up recommendation, and for site setting
 - **Go-live check:** missing site details block go-live.
 - **Site settings:** a Set up and launch panel lists every Launch Studio item with where it is changed.
 
-Migration `0150-launch-studio-shared-facts` is registered and verified on disposable databases. It is **not applied to primary**. Brentwood `baa5869f`. [Implementation log](../log/2026-12/2026-12-19-launch-studio-shared-facts.md).
+Migration `0151-launch-studio-shared-facts` is registered and verified on disposable databases. It is **not applied to primary**. Brentwood `baa5869f`. [Implementation log](../log/2026-12/2026-12-19-launch-studio-shared-facts.md).

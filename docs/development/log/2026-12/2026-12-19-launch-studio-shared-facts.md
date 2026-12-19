@@ -1,12 +1,12 @@
-# Launch Studio shared facts, progress and site settings setup (0150)
+# Launch Studio shared facts, progress and site settings setup (0151)
 
 Date: 2026-12-19. Product owner directed: "Make all of the recommended changes. Additionally if I go to site/settings I should have the ability to modify any of the items". Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
-Status: **implemented and verified on disposable databases, on branch `claude/dazzling-keller-eebth6`. Brentwood is pinned to Brentwood main `baa5869f`. Migration `0150-launch-studio-shared-facts` is registered and not applied to primary.**
+Status: **implemented and verified on disposable databases, on branch `claude/dazzling-keller-eebth6`. Brentwood is pinned to Brentwood main `baa5869f`. Migration `0151-launch-studio-shared-facts` is registered and not applied to primary.**
 
 ## Meaningful changes
 
-- **Migration `0150-launch-studio-shared-facts`** (adds functions and one column with a default, and replaces two functions compatibly):
+- **Migration `0151-launch-studio-shared-facts`** (adds functions and one column with a default, and replaces two functions compatibly):
   - **Shared facts:** `launch_write_brief` saves accepted answers in Your site (site name, description, community served, public contact email and phone) and Delivery (in person or online) to the site's records. It uses the same rules as the site details form. A value the records would refuse stays in the brief only, and so does online while in-person learning spaces exist. Each save emits `site.profile.updated` and audits the prior values with source `launch_brief`.
   - **Site facts:** `launch_site_facts` reads the site's saved facts for the brief, which shows them for questions not yet answered.
   - **Progress:** `launch_setup_progress` counts websites and published websites, invitations sent and accepted, and programs and classes.
@@ -40,7 +40,7 @@ Status: **implemented and verified on disposable databases, on branch `claude/da
 
 ## Remaining work
 
-- Apply 0150 to primary (needs owner authorization), then merge and deploy.
+- Apply 0151 to primary (needs owner authorization), then merge and deploy.
 - Programs are organization-wide; there is no site-scoped programs page yet.
 
 ## References
@@ -48,4 +48,4 @@ Status: **implemented and verified on disposable databases, on branch `claude/da
 - [Launch and publication](../../../product/LAUNCH-AND-PUBLICATION.md)
 - [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
 - [Integration test](../../../../apps/api/tests/integration/launch-studio-shared-facts.test.ts)
-- [Migration](../../../../packages/database/schema/forward/0150-launch-studio-shared-facts.sql)
+- [Migration](../../../../packages/database/schema/forward/0151-launch-studio-shared-facts.sql)

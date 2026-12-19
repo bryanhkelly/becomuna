@@ -36,7 +36,7 @@ Identity, programs, resources, professional profiles and communications.
 
 - [launch module](../../apps/api/src/modules/launch), including the [section conversations](../../apps/api/src/modules/launch/conversation-service.ts) and the [platform assistant](../../apps/api/src/launch-conversation-assistant.ts)
 - [Launch Studio page](../../apps/web/src/pages/launch-studio-page.tsx), rendering Brentwood's `LaunchStudioPage`
-- [organization module](../../apps/api/src/modules/organization), including site setup details (migrations `0148-launch-studio-site-setup` and `0150-launch-studio-shared-facts`)
+- [organization module](../../apps/api/src/modules/organization), including site setup details (migrations `0148-launch-studio-site-setup` and `0151-launch-studio-shared-facts`)
 - [shared site details hook](../../apps/web/src/lib/site-setup-details.ts), used by Launch Studio and site settings
 - [setup progress and return links](../../apps/web/src/lib/launch-setup.ts), used by Launch Studio, site settings and the destination pages
 - [WS-06 detailed consumer contract](../api/workstreams/ws-06/consumer-contract.md)

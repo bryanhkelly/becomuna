@@ -73627,7 +73627,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.set_person_list_member(uuid, text, uuid,
 GRANT EXECUTE ON FUNCTION becomuna_auth.organization_people_view(uuid, integer, uuid, text, text, uuid, text, uuid, uuid, boolean) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.organization_people_facets(uuid) TO becomuna_app;
 
--- forward/0150-launch-studio-shared-facts.sql
+-- forward/0151-launch-studio-shared-facts.sql
 -- Launch Studio: one set of site facts for the assistant and the forms.
 --
 -- The assistant's "Your site" and "Delivery" briefs and the site's setup
