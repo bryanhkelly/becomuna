@@ -19,6 +19,8 @@ Status: **implemented and verified on disposable databases, merged to main (prod
 
 ## Verification
 
+- **Deploy:** main `b4ffdca` is live. Cloudflare built the web and Render deployed the API after CI passed; the product owner confirmed the API reports ready.
+
 - **Database:** `db:apply`, `db:migrate` on a fresh database, `db:migration-equivalence`, `db:scenarios`, `migrations:check` and `db:verify`.
 - **Contracts:** `contracts:check`, `sdk:check`, `foundation:accept` and `architecture:check`.
 - **Docs and status:** `docs:check` and `status:repo`.
@@ -28,7 +30,6 @@ Status: **implemented and verified on disposable databases, merged to main (prod
 
 ## Remaining work
 
-- Deploy current main and confirm the API reports ready on the new revision.
 - Brentwood's size budgets already fail on its main.
 
 ## References
