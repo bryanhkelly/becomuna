@@ -62,6 +62,7 @@ import {
   EnrollmentsPage,
   FacilitatorSessionPage,
   FamilyPage,
+  MyPeoplePage,
   InstitutionalPeoplePage,
   PersonRecordPage,
   InstitutionalRelationshipsPage,
@@ -493,6 +494,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <CampaignDetailPage />,
   },
   { path: '/family', element: <FamilyPage />, experience: 'family' },
+  { path: '/people', element: <MyPeoplePage /> },
   { path: '/conferences', element: <ConferencesPage /> },
   {
     path: '/discover',

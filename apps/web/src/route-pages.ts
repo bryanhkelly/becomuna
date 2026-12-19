@@ -202,6 +202,11 @@ export const FacilitatorSessionPage = lazy(() =>
     default: module.FacilitatorSessionPage,
   })),
 );
+export const MyPeoplePage = lazy(() =>
+  import('./pages/my-people-page.js').then((module) => ({
+    default: module.MyPeoplePage,
+  })),
+);
 export const FamilyPage = lazy(() =>
   import('./pages/family-page.js').then((module) => ({
     default: module.FamilyPage,

@@ -172,6 +172,17 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       visible: (context) => context.experience('family'),
     },
     {
+      id: 'people',
+      group: 'workspace',
+      label: 'People',
+      icon: 'people',
+      href: fixed('/people'),
+      visible: (context) =>
+        context.experience('learner') ||
+        context.experience('family') ||
+        context.experience('instructional'),
+    },
+    {
       id: 'conferences',
       group: 'workspace',
       label: 'Conferences',

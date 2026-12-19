@@ -2599,6 +2599,77 @@ try {
         visited.add(destination);
         coverage.push({ persona: persona.key, destination });
       }
+      if (persona.key === 'learner-harbor' || persona.key === 'guardian') {
+        // People: circles from the persona's own records, and the choice to
+        // share contact details with a class.
+        const guardian = persona.key === 'guardian';
+        await page.goto(new URL('/people', webUrl).toString());
+        await assertWorkspace(page);
+        const peopleRail = page.getByRole('navigation', {
+          name: 'People views',
+        });
+        await peopleRail
+          .getByRole('button', {
+            name: guardian ? /^Theo Minor/ : /^Browser facilitated connect/,
+          })
+          .click();
+        const personName = guardian ? /^Grace / : /^Theo /;
+        await page
+          .getByRole('main')
+          .getByRole('button', { name: personName })
+          .click();
+        const summary = page.getByRole('dialog', { name: 'Person summary' });
+        await summary.waitFor();
+        if (guardian) {
+          await summary
+            .getByRole('link', { name: 'Message', exact: true })
+            .waitFor();
+        }
+        await page.keyboard.press('Escape');
+        await summary.waitFor({ state: 'hidden' });
+        await peopleRail
+          .getByRole('button', { name: 'Choose what to share' })
+          .click();
+        const sharingDialog = page.getByRole('dialog', {
+          name: 'Contact sharing',
+        });
+        await sharingDialog.waitFor();
+        await inspect(page, persona.key + ' contact sharing', 1440);
+        const shareButton = sharingDialog.getByRole('button', {
+          name: guardian
+            ? /^Share my email and phone for Theo Minor with Browser facilitated connect/
+            : /^Share my email and phone with Browser facilitated connect/,
+        });
+        const shared = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+              `/api/v1/me/contact-sharing/${classroomConnectClassId}/${guardian ? '1000000d-0000-4000-8000-000000000070' : persona.personId}` &&
+            response.request().method() === 'PUT',
+        );
+        await shareButton.click();
+        assert.equal((await shared).status(), 200);
+        await sharingDialog
+          .getByText(guardian ? /^Shared by Ruth / : /^Shared by Ada /)
+          .waitFor();
+        const withdrawn = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname.startsWith(
+              `/api/v1/me/contact-sharing/${classroomConnectClassId}/`,
+            ) && response.request().method() === 'DELETE',
+        );
+        await sharingDialog
+          .getByRole('button', {
+            name: 'Stop sharing with Browser facilitated connect',
+          })
+          .click();
+        assert.equal((await withdrawn).status(), 200);
+        await page.keyboard.press('Escape');
+        coverage.push({
+          persona: persona.key,
+          destination: '/people',
+          check: 'people-circles-and-sharing',
+        });
+      }
       assert.deepEqual(pageErrors, [], persona.key + ': browser errors');
     } finally {
       await context.close();

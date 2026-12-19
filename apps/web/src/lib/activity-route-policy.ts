@@ -298,6 +298,10 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  '/people': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/conferences': {
     policy: 'workspace',
     pageId: 'conferences',
