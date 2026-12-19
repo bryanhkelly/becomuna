@@ -25,16 +25,6 @@ type SiteScope = {
   siteId: string;
 };
 
-/**
- * The pinned Brentwood build types `frameId` as absent on the entry and
- * overview variants, although both render it as the page frame id (fixed in
- * Brentwood's launch-workspace-page.tsx; drop this once that build is pinned).
- */
-const mainContentFrame = { frameId: 'main-content' } as unknown as Record<
-  never,
-  never
->;
-
 function launchHref(scope: SiteScope, launchId: string) {
   return `/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/launches/${launchId}`;
 }
@@ -126,7 +116,7 @@ function LaunchEntry({
       : {}),
     ...(scope ? { createForm, openForm } : {}),
   };
-  return <LaunchWorkspaceView {...mainContentFrame} entry={entry} />;
+  return <LaunchWorkspaceView frameId="main-content" entry={entry} />;
 }
 
 export function LaunchWorkspacePage() {
@@ -361,5 +351,5 @@ function LaunchWorkspace({
         : {}),
     },
   };
-  return <LaunchWorkspaceView {...mainContentFrame} overview={view} />;
+  return <LaunchWorkspaceView frameId="main-content" overview={view} />;
 }

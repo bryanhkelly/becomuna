@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-2nHZINcHungvYDV1G3bzEuXSlGGkz4rA/+4AQxpRWu5hJNyLDkN3DhSrLgQ0lFZwTKmSry125ieFGUMj4v6P0w==",
-  "sha256": "e2383c6803264b0b0f882beb0c90adc8984ed0f8650f2d625de7824f8eff640c",
-  "sourceRevision": "b3ef3f8021b05cef043679fc545f4c4f068a7894",
+  "integrity": "sha512-G1VcHoR/ZFx5Ze9Q5nLMdrlX1HT0sibJPy9bbUQWhD2SSq7ivPN0kSwJaDEaAlmN2sDwlzQRhFOEBBkjICCx9w==",
+  "sha256": "84a51d2c818be809968f9bedb5d9eb4655647c9f1a3ffb66018ee182808f8355",
+  "sourceRevision": "2b51ef465d23667993c1b05fa5fcfca1e71c484b",
   "sourceClean": true,
-  "node": "v22.23.5",
+  "node": "v24.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local library build of Brentwood b3ef3f8 (branch claude/cool-pasteur-ojz4se: Brentwood main bf7a69d, which Becomuna main pins, merged with MyPurchasesContent, PersonalActivityContent, CalendarSubscriptionPanel and accessibility preference attributes) on Node v22.23.5: installed package, typed production consumer and browser workflow at 320/1280. ciRunId is null."
+  "verification": "local library build of Brentwood 2b51ef4 on Node v24.24.0: installed package, typed production consumer and browser workflow at 320/1280. Brentwood main CI cannot upload candidate-staging while its size and visual gates fail, so ciRunId is null."
 }

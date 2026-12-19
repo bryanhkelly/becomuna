@@ -1,11 +1,6 @@
 import { PersonProfilePage, type ContentTab } from '@becomuna/brentwood';
 import { useCallback, useMemo } from 'react';
-import {
-  Link,
-  useLocation,
-  useParams,
-  useSearchParams,
-} from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { PersonAccessTab } from '../components/person-record/person-access-tab.js';
 import { PersonActivityTab } from '../components/person-record/person-activity-tab.js';
 import { PersonLearningTab } from '../components/person-record/person-learning-tab.js';
@@ -60,14 +55,11 @@ export function PersonRecordPage() {
   const { organizationId = '', personId = '' } = useParams();
   const { client, scopeKey } = useScopedSdk();
   const [search, setSearch] = useSearchParams();
-  const navigationState: unknown = useLocation().state;
-  const peopleSearch =
-    typeof navigationState === 'object' &&
-    navigationState !== null &&
-    'peopleSearch' in navigationState &&
-    typeof navigationState.peopleSearch === 'string'
-      ? new URLSearchParams(navigationState.peopleSearch).toString()
-      : '';
+  // The people directory search this record was opened from, so the
+  // breadcrumb leads back to the same filtered directory.
+  const peopleSearch = new URLSearchParams(
+    search.get('people') ?? '',
+  ).toString();
 
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
@@ -321,7 +313,7 @@ export function PersonRecordPage() {
         const next = new URLSearchParams(search);
         if (id === 'overview') next.delete('section');
         else next.set('section', id);
-        setSearch(next, { replace: true, state: navigationState });
+        setSearch(next, { replace: true });
       }}
       breadcrumbs={breadcrumbs}
       onRetry={() => void record.refetch()}

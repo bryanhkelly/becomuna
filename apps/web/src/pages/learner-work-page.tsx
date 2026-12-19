@@ -4,8 +4,6 @@ import {
   Button,
   EmptyState,
   LearnerWorkPage as BrentwoodLearnerWorkPage,
-  PageFrame,
-  PageHeader,
   QueryState,
   Notice,
   StatusBadge,
@@ -198,29 +196,45 @@ export function FamilyClassGradesPage() {
   const { classId = '' } = useParams();
   const { session } = useSession();
   const represented = session?.context;
+  const dependent =
+    represented && represented.representedPersonId !== session?.actor.personId
+      ? represented
+      : undefined;
   return (
-    <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader
-        eyebrow="Family"
-        title="Released learning results"
-        subtitle={
-          represented
-            ? `Selected account context: ${represented.givenName} ${represented.familyName}`
-            : 'Select an authorized dependent.'
-        }
-      />
-      <p>
-        <Link to="/family">Back to Family</Link>
-      </p>
-      {represented &&
-      represented.representedPersonId !== session?.actor.personId ? (
-        <GradesPanel classId={classId} />
-      ) : (
-        <Notice tone="info">
-          Select an authorized dependent in the Account context switcher to view
-          released results.
-        </Notice>
-      )}
-    </PageFrame>
+    <BrentwoodLearnerWorkPage
+      frameId="main-content"
+      view="grades"
+      title="Released learning results"
+      subtitle={
+        dependent
+          ? `Selected account context: ${dependent.givenName} ${dependent.familyName}`
+          : 'Select an authorized dependent.'
+      }
+      navigation={
+        <p>
+          <Link to="/family">Back to Family</Link>
+        </p>
+      }
+      state={
+        dependent
+          ? { kind: 'ready', rows: [] }
+          : {
+              kind: 'restricted',
+              message:
+                'Select an authorized dependent in the Account context switcher to view released results.',
+            }
+      }
+      sections={
+        dependent
+          ? [
+              {
+                id: classId,
+                title: 'Class results',
+                content: <GradesPanel classId={classId} />,
+              },
+            ]
+          : []
+      }
+    />
   );
 }

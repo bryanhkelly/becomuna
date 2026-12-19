@@ -1,6 +1,5 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  Button,
   EmptyState,
   Inline,
   PeopleDirectoryPage as PeopleDirectoryView,
@@ -13,17 +12,10 @@ import {
   type PeopleStaffInvitationRow,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
-import {
-  useEffect,
-  useRef,
-  useMemo,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from 'react';
+import { useEffect, useRef, useMemo, useState } from 'react';
 import {
   Link,
   useLocation,
-  useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router-dom';
@@ -60,7 +52,6 @@ import {
   downloadCsv,
 } from '../lib/person-directory-export.js';
 import { requestErrorMessage } from '../lib/api-error.js';
-import { interceptableNavigation } from '../lib/unsaved-changes.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -182,7 +173,6 @@ export function InstitutionalPeoplePage() {
   );
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
   // A person chosen from the directory prefills the role assignment form.
   const [assignTarget, setAssignTarget] = useState<{
     personId: string;
@@ -591,6 +581,9 @@ export function InstitutionalPeoplePage() {
           }
         : { kind: 'idle' };
 
+  // Person links carry the applied directory search, so the person record
+  // can lead back to the same filtered directory.
+  const directorySearch = params.toString();
   const directoryPeople = (people.data?.items ??
     []) as readonly DirectoryPerson[];
   const rows: PeopleDirectoryRow[] = directoryPeople.map((item) => ({
@@ -598,7 +591,9 @@ export function InstitutionalPeoplePage() {
     name: `${item.givenName} ${item.familyName}`,
     role: '',
     scope: '',
-    profileHref: personRecordHref(organizationId, item.personId),
+    profileHref:
+      personRecordHref(organizationId, item.personId) +
+      (directorySearch ? `?people=${encodeURIComponent(directorySearch)}` : ''),
     roles: item.roles.map((role) => {
       const scope = scopeRecord(organizationId, role, scopeNames);
       return {
@@ -692,35 +687,10 @@ export function InstitutionalPeoplePage() {
       })()
     : undefined;
 
-  // Person links carry the applied directory search, so the person record
-  // can lead back to it. Router links do; the page's native anchors are
-  // routed here with that state before the application-wide link handler.
-  function routePersonLinks(event: ReactMouseEvent<HTMLDivElement>) {
-    const anchor =
-      event.target instanceof Element
-        ? event.target.closest<HTMLAnchorElement>('a[href]')
-        : null;
-    if (!anchor) return;
-    const destination = interceptableNavigation(
-      event.nativeEvent,
-      anchor,
-      window.location,
-    );
-    if (
-      !destination ||
-      !destination.startsWith(
-        `/organizations/${encodeURIComponent(organizationId)}/people/`,
-      )
-    )
-      return;
-    event.preventDefault();
-    void navigate(destination, { state: { peopleSearch: params.toString() } });
-  }
-
   const nextCursor = people.data?.nextCursor;
 
   return (
-    <div style={{ display: 'contents' }} onClickCapture={routePersonLinks}>
+    <>
       <PeopleDirectoryView
         frameId="main-content"
         width="wide"
@@ -747,6 +717,19 @@ export function InstitutionalPeoplePage() {
         searchLabel="Search"
         searchPlaceholder="Name, local ID, or the full email address of someone you manage."
         rolePresentation="assignments"
+        paging={{
+          ...(cursor ? { onPreviousPage: () => window.history.back() } : {}),
+          ...(nextCursor
+            ? {
+                onNextPage: () => {
+                  const next = new URLSearchParams(params);
+                  next.set('cursor', nextCursor);
+                  setParams(next);
+                },
+              }
+            : {}),
+          loading: people.loading,
+        }}
         table={{
           label: 'People',
           caption: 'People visible only within the current organization scope.',
@@ -776,31 +759,6 @@ export function InstitutionalPeoplePage() {
                 ],
               }
             : {}),
-          pagination: (
-            <Inline>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!cursor}
-                onClick={() => window.history.back()}
-              >
-                Previous
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!nextCursor}
-                onClick={() => {
-                  if (!nextCursor) return;
-                  const next = new URLSearchParams(params);
-                  next.set('cursor', nextCursor);
-                  setParams(next);
-                }}
-              >
-                Next
-              </Button>
-            </Inline>
-          ),
         }}
         administration={{
           notice:
@@ -949,6 +907,6 @@ export function InstitutionalPeoplePage() {
             : {}),
         }}
       />
-    </div>
+    </>
   );
 }

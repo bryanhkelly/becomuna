@@ -1872,7 +1872,16 @@ try {
             assert.equal(await personLink.count(), 1);
             await personLink.click();
             const recordUrl = peopleUrl + '/' + invitation.personId;
-            await managerPage.waitForURL(new URL(recordUrl, webUrl).toString());
+            // The person link carries the applied directory search, so the
+            // record's breadcrumb leads back to the same filtered directory.
+            await managerPage.waitForURL(
+              (url) =>
+                url.pathname === new URL(recordUrl, webUrl).pathname &&
+                new URL(
+                  '?' + (url.searchParams.get('people') ?? ''),
+                  url,
+                ).searchParams.get('name') === 'Pending',
+            );
             await managerPage
               .getByRole('heading', { name: 'Pending Registrar' })
               .first()
