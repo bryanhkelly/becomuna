@@ -13,3 +13,14 @@ Retain the existing work ID and recover draft PR #114 as historical source evide
 Upon explicit owner dispatch, recover reusable behavior from #114 and current candidates, not its provisional renderer/schema. Independent recovery and implementation may proceed; dependent activation still requires upstream acceptance. Preserve existing template identity lineages, exact version/asset pinning, scoped authorization, source isolation, truthful public content, preview/publication parity, retries and readback. SC-03, production-built browser evidence and both canonical CI jobs required. No primary mutation or publication.
 
 On acceptance update existing permanent authorities, capability/scenario registers and a uniquely named development-log entry; coordinator retires the accepted spec and intake and removes satisfied dependencies. Source presence and mock success are not acceptance.
+
+## Product owner direction, December 19
+
+Launch Studio returns to the form-based site setup of CAN OS (`6d76c493`, November 20). CAN OS rendered one set of setup modules in two contexts, Launch Studio and School Settings (`src/domain/school-configuration.ts`, `src/routes/settings_.school.$module.tsx`), and both saved through the same canonical site commands (`src/components/launch-studio/EstablishSiteProfileUnified.tsx`). Its only separate store, `launch_studio_drafts`, kept a person's unsaved progress.
+
+- **One set of facts, two ways in.** Launch Studio's form sections and site settings save to the same records through the same commands. Neither mode keeps a second copy of a fact the other can edit.
+- **The toggle lives in Launch Studio.** It switches between the form version and the AI-enhanced version, in which Gloo suggests values as structured JSON that a person accepts or edits before saving. The current section conversations (migration `0147`) are the starting point for the AI-enhanced version.
+- **Some fields may exist only in the AI-enhanced version.** They may stay in the launch brief.
+- **`/site/new` still lands on Launch Studio.**
+- **Migration `0148-launch-studio-site-setup` is allocated** for the site facts both modes save ([register](../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)).
+- Sections are Brentwood page exports, extended there first and adopted here.
