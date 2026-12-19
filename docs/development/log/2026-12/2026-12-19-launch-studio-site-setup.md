@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Product owner directed: Launch Studio returns to the CAN OS form-based setup (CAN OS `6d76c493`, November 20: `src/domain/school-configuration.ts`, `EstablishSiteProfileUnified.tsx`). Launch Studio and site settings are two ways to edit the same site facts. A toggle inside Launch Studio switches to the AI-enhanced Gloo version, some facts are collected only by the assistant, and `/site/new` still lands on Launch Studio. Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
-Status: **implemented and verified on disposable databases, on branch `claude/dazzling-keller-eebth6`. Migration `0148-launch-studio-site-setup` is registered and not applied to primary. Brentwood is pinned to its branch commit `f5b124ba`, not yet on Brentwood main.**
+Status: **implemented and verified on disposable databases, merged to main (product owner directed: "merge both and migrate"). Brentwood is pinned to Brentwood main `c2305f56`. Migration `0148-launch-studio-site-setup` primary application is recorded in the [migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md).**
 
 ## Meaningful changes
 
@@ -15,7 +15,7 @@ Status: **implemented and verified on disposable databases, on branch `claude/da
   - `useSiteSetupDetails` (`apps/web/src/lib/site-setup-details.ts`) is the one hook for the shared form. It uses the same query as site settings.
   - Site settings shows a Site details panel. The address moved from the profile form into it.
   - Launch Studio opens in forms mode, with sections Site details, Website and brand, Your team, Programs and classes, and Opening readiness. Sections other than site details link to the page that owns them. The toggle sets `?mode=` and is remembered in local storage. The assistant version is unchanged apart from carrying `mode=assistant`.
-- **Brentwood** `f5b124ba` (branch `claude/dazzling-keller-eebth6`): `LaunchStudioPage` forms and assistant variants, `SiteSetupDetailsDraft`, and `SiteSettingsPage.setupDetailsForm`. See Brentwood's log of the same date.
+- **Brentwood** `c2305f56` (main): `LaunchStudioPage` forms and assistant variants, `SiteSetupDetailsDraft`, and `SiteSettingsPage.setupDetailsForm`. See Brentwood's log of the same date.
 
 ## Verification
 
@@ -28,8 +28,8 @@ Status: **implemented and verified on disposable databases, on branch `claude/da
 
 ## Remaining work
 
-- Applying 0148 to primary needs separate owner authorization.
-- Becomuna main should pin a Brentwood commit on Brentwood main. That needs the Brentwood change merged to main first; Brentwood's size budgets already fail on its main.
+- Deploy current main and confirm the API reports ready on the new revision.
+- Brentwood's size budgets already fail on its main.
 
 ## References
 

@@ -1864,12 +1864,12 @@ try {
             await managerPage
               .getByText('Loading people.', { exact: true })
               .waitFor({ state: 'detached' });
-            const personLink = directory.getByRole('link', {
+            const personLink = directory.getByRole('button', {
               name: 'Pending Registrar',
               exact: true,
             });
             // The table can re-render while its read settles; wait until the
-            // person is listed, then require exactly one link to them.
+            // person is listed, then require exactly one entry for them.
             await personLink.first().waitFor();
             for (
               let attempt = 0;
@@ -1879,7 +1879,27 @@ try {
               await delay(100);
             }
             assert.equal(await personLink.count(), 1);
+            // The name opens the person beside the directory, kept in the
+            // address; the drawer leads on to the full record.
             await personLink.click();
+            await managerPage.waitForURL(
+              (url) => url.searchParams.get('person') === invitation.personId,
+            );
+            const summary = managerPage.getByRole('dialog', {
+              name: 'Person summary',
+            });
+            await summary
+              .getByRole('heading', { name: 'Pending Registrar' })
+              .waitFor();
+            await summary.getByText(/^Registrar ·/).waitFor();
+            await inspect(
+              managerPage,
+              'platform-administrator person summary',
+              1440,
+            );
+            await summary
+              .getByRole('link', { name: 'Open full profile', exact: true })
+              .click();
             const recordUrl = peopleUrl + '/' + invitation.personId;
             // The person link carries the applied directory search, so the
             // record's breadcrumb leads back to the same filtered directory.

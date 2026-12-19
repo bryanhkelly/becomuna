@@ -1,8 +1,12 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
+  Drawer,
   EmptyState,
   Inline,
   PeopleDirectoryPage as PeopleDirectoryView,
+  PersonInspector,
+  QueryState,
+  RailNavigation,
   type PageCommandState,
   type PeopleDirectoryRow,
   type PeopleInvitationDraft,
@@ -45,7 +49,12 @@ import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
-import { personRecordHref, readableCode } from '../lib/person-record.js';
+import {
+  personName,
+  personRecordHref,
+  readableCode,
+  stateTone,
+} from '../lib/person-record.js';
 import {
   directoryCsv,
   directoryExportFilename,
@@ -123,9 +132,11 @@ const scopeOptions = [
   { value: 'class', label: 'Class' },
 ];
 
-const stateOptions = [
-  { value: 'active', label: 'Active' },
-  { value: 'pending', label: 'Invited, not yet accepted' },
+/** Everyday views of the directory; each is one account state, or none. */
+const stateViews = [
+  { id: 'all', label: 'All people' },
+  { id: 'active', label: 'Active' },
+  { id: 'pending', label: 'Invited, not yet accepted' },
 ];
 
 const scopeKindLabel: Record<string, string> = {
@@ -184,9 +195,7 @@ export function InstitutionalPeoplePage() {
   >([]);
   const [invitation, setInvitation] = useState<InvitationResult>();
   const [nameDraft, setNameDraft] = useState(params.get('name') || '');
-  const [roleDraft, setRoleDraft] = useState(params.get('roleCode') || '');
   const [siteDraft, setSiteDraft] = useState(params.get('siteId') || '');
-  const [stateDraft, setStateDraft] = useState(params.get('state') || '');
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState<{
     tone: 'success' | 'attention' | 'danger';
@@ -198,6 +207,9 @@ export function InstitutionalPeoplePage() {
   const siteId = params.get('siteId') || '';
   const personState = directoryState(params.get('state'));
   const cursor = params.get('cursor');
+  // The person open beside the directory, kept in the address so Back closes it.
+  const openPersonId = params.get('person') || '';
+  const currentView = roleCode ? 'role:' + roleCode : (personState ?? 'all');
   const workspace = session?.workspace;
   const canManage =
     workspace?.state === 'resolved' &&
@@ -301,6 +313,23 @@ export function InstitutionalPeoplePage() {
     },
   );
 
+  const openRecord = useSdkQuery(
+    `${scopeKey}:organization:${organizationId}:person:${openPersonId || 'none'}`,
+    async (signal) =>
+      openPersonId
+        ? unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/people/{personId}',
+              {
+                signal,
+                headers,
+                params: { path: { organizationId, personId: openPersonId } },
+              },
+            ),
+          )
+        : null,
+  );
+
   const scopeRecords = useScopeRecords(organizationId);
   const scopeNames = useMemo(
     () =>
@@ -341,10 +370,27 @@ export function InstitutionalPeoplePage() {
   function filterPeople() {
     const next = new URLSearchParams();
     if (nameDraft.trim()) next.set('name', nameDraft.trim());
-    if (roleDraft.trim()) next.set('roleCode', roleDraft.trim());
+    if (roleCode) next.set('roleCode', roleCode);
     if (siteDraft) next.set('siteId', siteDraft);
-    if (stateDraft) next.set('state', stateDraft);
+    if (personState) next.set('state', personState);
     setParams(next);
+  }
+
+  /** A rail view replaces the role or state view and keeps the search and site. */
+  function selectView(view: string) {
+    const next = new URLSearchParams();
+    if (name) next.set('name', name);
+    if (siteId) next.set('siteId', siteId);
+    if (view.startsWith('role:')) next.set('roleCode', view.slice(5));
+    else if (view !== 'all') next.set('state', view);
+    setParams(next);
+  }
+
+  function openPerson(personId: string | undefined) {
+    const next = new URLSearchParams(params);
+    if (personId) next.set('person', personId);
+    else next.delete('person');
+    setParams(next, { replace: !!personId === !!openPersonId });
   }
 
   /** Every person matching the applied filters, saved as a CSV file. */
@@ -688,6 +734,79 @@ export function InstitutionalPeoplePage() {
     : undefined;
 
   const nextCursor = people.data?.nextCursor;
+  const directoryRow = rows.find((row) => row.id === openPersonId);
+  const record = openRecord.data;
+  const profileHref =
+    personRecordHref(organizationId, openPersonId) +
+    (directorySearch ? `?people=${encodeURIComponent(directorySearch)}` : '');
+  const views = [
+    ...stateViews,
+    ...roleOptions.map((option) => ({ id: 'role:' + option.value, ...option })),
+  ];
+  const navigation = (
+    <RailNavigation
+      label="People views"
+      current={currentView}
+      onSelect={selectView}
+      groups={[
+        { id: 'everyday', items: stateViews },
+        {
+          id: 'roles',
+          title: 'By role',
+          items: roleOptions.map((option) => ({
+            id: 'role:' + option.value,
+            label: option.label,
+          })),
+        },
+      ]}
+    />
+  );
+  const personDrawer = (
+    <Drawer
+      title="Person summary"
+      open={!!openPersonId}
+      onClose={() => openPerson(undefined)}
+    >
+      {openPersonId && (
+        <QueryState
+          state={queryView(openRecord, 'Loading person.')}
+          onRetry={() => void openRecord.refetch()}
+        >
+          {record && (
+            <PersonInspector
+              headingLevel="h3"
+              name={personName(record)}
+              status={
+                record.account
+                  ? {
+                      label: readableCode(record.account.status),
+                      tone: stateTone(record.account.status),
+                    }
+                  : { label: 'No account', tone: 'neutral' }
+              }
+              actions={
+                record.email
+                  ? [
+                      {
+                        id: 'email',
+                        label: 'Email',
+                        icon: 'communication',
+                        href: 'mailto:' + record.email,
+                      },
+                    ]
+                  : []
+              }
+              contact={
+                record.email ? [{ label: 'Email', value: record.email }] : []
+              }
+              roles={directoryRow?.roles ?? []}
+              profileHref={profileHref}
+            />
+          )}
+        </QueryState>
+      )}
+    </Drawer>
+  );
 
   return (
     <>
@@ -717,6 +836,13 @@ export function InstitutionalPeoplePage() {
         searchLabel="Search"
         searchPlaceholder="Name, local ID, or the full email address of someone you manage."
         rolePresentation="assignments"
+        navigation={navigation}
+        navigationSummary={
+          views.find((view) => view.id === currentView)?.label ?? 'All people'
+        }
+        onOpenPerson={(row) => openPerson(row.id)}
+        {...(openPersonId ? { currentPersonId: openPersonId } : {})}
+        overlays={personDrawer}
         paging={{
           ...(cursor ? { onPreviousPage: () => window.history.back() } : {}),
           ...(nextCursor
@@ -765,28 +891,12 @@ export function InstitutionalPeoplePage() {
             'An account, Person, role, operation placement, and Class staffing assignment are separate records. A role does not grant identity access, and an operation placement does not grant Class gradebook authority.',
           filters: [
             {
-              id: 'role',
-              label: 'Role',
-              value: roleDraft,
-              anyLabel: 'Any role',
-              options: roleOptions,
-              onChange: setRoleDraft,
-            },
-            {
               id: 'site',
               label: 'Site',
               value: siteDraft,
               anyLabel: 'Any site',
               options: scopeRecords.data?.site ?? [],
               onChange: setSiteDraft,
-            },
-            {
-              id: 'state',
-              label: 'Status',
-              value: stateDraft,
-              anyLabel: 'Any status',
-              options: stateOptions,
-              onChange: setStateDraft,
             },
           ],
           onApplyFilters: filterPeople,
