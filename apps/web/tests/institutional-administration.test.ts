@@ -159,9 +159,8 @@ void test('reviewed administration and registration contracts have explicit fiel
       getSiteProfile: {
         output: {
           visible:
-            'name kind timezone status organizationName organizationSlug siteSlug address',
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
           internal: 'organizationId siteId profileRevision',
-          gap: 'details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
         },
       },
       updateSiteProfile: {
@@ -172,9 +171,21 @@ void test('reviewed administration and registration contracts have explicit fiel
         },
         output: {
           visible:
-            'name kind timezone status organizationName organizationSlug siteSlug address',
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
           internal: 'organizationId siteId profileRevision',
-          gap: 'details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
+        },
+      },
+      updateSiteSetupDetails: {
+        input: {
+          visible:
+            'kind address.line1 address.line2 address.city address.region address.postalCode address.country description communityServed contactEmail contactPhone websiteUrl',
+          internal:
+            'id expected.siteId expected.organizationId expected.profileRevision expected.status',
+        },
+        output: {
+          visible:
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
+          internal: 'organizationId siteId profileRevision',
         },
       },
       listStaffInvitations: {
@@ -298,9 +309,11 @@ void test('reviewed administration and registration contracts have explicit fiel
     overview,
     routes,
     people,
-    ...['components/class-registration-link.tsx', 'pages/go-link-page.tsx'].map(
-      (file) => readFileSync(new URL('src/' + file, root), 'utf8'),
-    ),
+    ...[
+      'components/class-registration-link.tsx',
+      'pages/go-link-page.tsx',
+      'lib/site-setup-details.ts',
+    ].map((file) => readFileSync(new URL('src/' + file, root), 'utf8')),
   ]) {
     const visit = (node: ts.Node): void => {
       if (

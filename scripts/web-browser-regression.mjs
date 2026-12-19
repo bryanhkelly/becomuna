@@ -2277,12 +2277,82 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
 
-        // The guided studio. CI configures no assistant, so each section
-        // shows its brief from the canonical API and points to its form.
+        // The guided studio opens with forms. Its site details are the
+        // same details as site settings: one save shows in both.
         const studioDestination = destination + '/studio';
+        await page.goto(new URL(studioDestination, webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', { name: 'Launch Studio', exact: true })
+          .waitFor();
+        const studioMode = page.getByRole('group', {
+          name: 'Set up with',
+        });
+        assert.equal(
+          await studioMode
+            .getByRole('radio', { name: 'Forms', exact: true })
+            .isChecked(),
+          true,
+        );
+        await page
+          .getByRole('heading', { name: 'Site details', exact: true })
+          .waitFor();
+        const siteDescription = 'An evening academy for working adults.';
+        await page.getByLabel(/^Address line 1/).fill('12 Harbor Way');
+        await page.getByLabel(/^City or locality/).fill('Oakland');
+        await page.getByLabel(/^Country \(two-letter code\)/).fill('US');
+        await page.getByLabel(/^What the site is/).fill(siteDescription);
+        await page.getByLabel(/^Community served/).fill('Harbor families');
+        const savedDetails = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response
+              .url()
+              .endsWith('/sites/' + scope.siteId + '/setup-details'),
+        );
+        await page
+          .getByRole('button', { name: 'Save site details', exact: true })
+          .click();
+        assert.equal((await savedDetails).status(), 200);
+        const detailed = await opened.client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
+          {
+            headers,
+            params: {
+              path: {
+                organizationId: scope.organizationId,
+                siteId: scope.siteId,
+              },
+            },
+          },
+        );
+        assert.equal(detailed.data?.details.description, siteDescription);
+        assert.equal(detailed.data?.details.communityServed, 'Harbor families');
+        for (const width of [390, 1440]) {
+          await inspect(page, 'Launch Studio forms', width);
+          await page.screenshot({
+            path:
+              evidence + '/site-leader-launch-studio-forms-' + width + '.png',
+            fullPage: true,
+          });
+        }
+        await page.goto(new URL(siteDestination, webUrl).toString());
+        await assertWorkspace(page);
+        assert.equal(
+          await page.getByLabel(/^What the site is/).inputValue(),
+          siteDescription,
+        );
+        await page.goto(new URL(studioDestination, webUrl).toString());
+        await studioMode.getByText('Assistant', { exact: true }).click();
+        await page.waitForURL(
+          (url) => url.searchParams.get('mode') === 'assistant',
+        );
+
+        // In the assistant: CI configures no assistant, so each section
+        // shows its brief from the canonical API and points to its form.
         await page.goto(
           new URL(
-            studioDestination + '?section=site_identity',
+            studioDestination + '?mode=assistant&section=site_identity',
             webUrl,
           ).toString(),
         );

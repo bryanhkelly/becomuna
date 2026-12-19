@@ -14,7 +14,7 @@ Organization/site leaders, launch operators, brand administrators and public vis
 
 Tasks, dependencies, requirements, qualification, evidence, brand and website versions, previews, publication and Go Links.
 
-Launch Studio is a guided setup. A launch has eleven sections, each a private brief: Your site, Delivery, Network, Website and brand, Programs, Faculty and staff, Outreach, Enrollment, Operations, Readiness and Handoff to operations. Each section is a conversation with the platform assistant (Gloo), and each section's form on the launch overview remains the way to answer without it.
+Launch Studio is a guided setup that opens with forms. Its sections are Site details, Website and brand, Your team, Programs and classes, and Opening readiness. Site details (in person or online, address, what the site is, community served, public contact and current website) are the same details as in site settings, saved by one command (`updateSiteSetupDetails`), so a save in either place shows in both. The other sections point to the page that owns them. A "Set up with" toggle inside Launch Studio switches to the assistant, and the choice is remembered in the browser. The assistant (Gloo) version has eleven sections, each a private brief: Your site, Delivery, Network, Website and brand, Programs, Faculty and staff, Outreach, Enrollment, Operations, Readiness and Handoff to operations. Each is a conversation, and each section's form on the launch overview remains the way to answer without it. Some facts are collected only by the assistant. `/site/new` lands on Launch Studio.
 
 ## Business rules
 
@@ -36,13 +36,14 @@ Identity, programs, resources, professional profiles and communications.
 
 - [launch module](../../apps/api/src/modules/launch), including the [section conversations](../../apps/api/src/modules/launch/conversation-service.ts) and the [platform assistant](../../apps/api/src/launch-conversation-assistant.ts)
 - [Launch Studio page](../../apps/web/src/pages/launch-studio-page.tsx), rendering Brentwood's `LaunchStudioPage`
-- [organization module](../../apps/api/src/modules/organization)
+- [organization module](../../apps/api/src/modules/organization), including site setup details (migration `0148-launch-studio-site-setup`)
+- [shared site details hook](../../apps/web/src/lib/site-setup-details.ts), used by Launch Studio and site settings
 - [WS-06 detailed consumer contract](../api/workstreams/ws-06/consumer-contract.md)
 - [Generated OpenAPI](../../packages/contracts/openapi/openapi.json) and [SDK](../../packages/sdk).
 
 ## Acceptance
 
-Start with [launch-workflows integration scenarios](../../apps/api/tests/integration/launch-workflows.test.ts), the [section conversation scenario](../../apps/api/tests/integration/launch-conversation.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
+Start with [launch-workflows integration scenarios](../../apps/api/tests/integration/launch-workflows.test.ts), the [section conversation scenario](../../apps/api/tests/integration/launch-conversation.test.ts), the [site setup details scenario](../../apps/api/tests/integration/site-setup-details.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
 
 ## Limitations
 

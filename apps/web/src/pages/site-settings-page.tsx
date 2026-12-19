@@ -21,6 +21,7 @@ import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
+import { useSiteSetupDetails } from '../lib/site-setup-details.js';
 
 type Space =
   paths['/api/v1/organizations/{organizationId}/spaces']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -114,18 +115,12 @@ export function SiteSettingsPage() {
       };
     },
   );
-  const profile = useSdkQuery(
-    scopeKey + ':site-profile:' + sitePath,
-    async (signal) =>
-      canManageSite
-        ? unwrap(
-            await client.GET(
-              '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
-              { headers, signal, params: { path } },
-            ),
-          )
-        : null,
-  );
+  // The profile read is shared with the site details form, which Launch
+  // Studio's form sections render too.
+  const setup = useSiteSetupDetails(organizationId, siteId, canManageSite, [
+    site.refetch,
+  ]);
+  const profile = setup.profile;
   const saved = profile.data;
   const data = site.data;
   const closed = data?.status === 'closed';
@@ -322,6 +317,7 @@ export function SiteSettingsPage() {
               address,
             },
             profileLockedStatus: saved.status,
+            ...(setup.form ? { setupDetailsForm: setup.form } : {}),
             ...(['active', 'draft'].includes(saved.status)
               ? { profileForm }
               : {}),
