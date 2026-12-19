@@ -1,6 +1,6 @@
 import { Button, Notice, Panel, QueryState, Stack } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { paths } from '@becomuna/sdk';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -33,13 +33,22 @@ const labels: Record<LaunchStreamKey, string> = {
 
 export function LaunchFoundationWorkspace({
   target,
+  studioHref,
 }: {
   target: LaunchTarget;
+  /** The guided studio, where each section is a conversation. */
+  studioHref?: string;
 }) {
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': target.organizationId };
   const key = JSON.stringify([scopeKey, 'launch-foundation', target]);
-  const [selected, setSelected] = useState<LaunchStreamKey>('website_brand');
+  const [search] = useSearchParams();
+  const requested = search.get('section');
+  const [selected, setSelected] = useState<LaunchStreamKey>(
+    requested && Object.hasOwn(labels, requested)
+      ? (requested as LaunchStreamKey)
+      : 'website_brand',
+  );
   const workspace = useSdkQuery(key, async (signal) =>
     unwrap(
       await client.GET(workspacePath, {
@@ -79,6 +88,14 @@ export function LaunchFoundationWorkspace({
             <Notice tone="info">
               Work on these private briefs in any order. Approving a brief does
               not publish a website, enroll a learner or authorize opening.
+              {studioHref ? (
+                <>
+                  {' '}
+                  <Link to={studioHref}>
+                    Continue in the guided Launch Studio
+                  </Link>
+                </>
+              ) : null}
             </Notice>
             <Panel title="Workstreams">
               <ul className="workspace-list">

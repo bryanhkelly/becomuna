@@ -14,9 +14,11 @@ Organization/site leaders, launch operators, brand administrators and public vis
 
 Tasks, dependencies, requirements, qualification, evidence, brand and website versions, previews, publication and Go Links.
 
+Launch Studio is a guided setup. A launch has eleven sections, each a private brief: Your site, Delivery, Network, Website and brand, Programs, Faculty and staff, Outreach, Enrollment, Operations, Readiness and Handoff to operations. Each section is a conversation with the platform assistant (Gloo), and each section's form on the launch overview remains the way to answer without it.
+
 ## Business rules
 
-Task dependencies are acyclic. Publish immutable snapshots; public reads expose only active publication. Preview token is purpose-bound, revocable and not a bearer credential. Keep Brentwood as authenticated product authority; public partner branding is a distinct surface.
+A conversation turn is append-only. The assistant's suggested answers become a proposal that a person adds to the brief or declines; the assistant cannot confirm a fact, change an approved decision or write outside its section. A section has at most one reply in flight, and an organization at most 200 assistant replies in any 24 hours. A reply that may have reached the provider without an answer is recorded as uncertain and not retried automatically. Task dependencies are acyclic. Publish immutable snapshots; public reads expose only active publication. Preview token is purpose-bound, revocable and not a bearer credential. Keep Brentwood as authenticated product authority; public partner branding is a distinct surface.
 
 ## Lifecycle
 
@@ -32,14 +34,15 @@ Identity, programs, resources, professional profiles and communications.
 
 ## Implementation
 
-- [launch module](../../apps/api/src/modules/launch)
+- [launch module](../../apps/api/src/modules/launch), including the [section conversations](../../apps/api/src/modules/launch/conversation-service.ts) and the [platform assistant](../../apps/api/src/launch-conversation-assistant.ts)
+- [Launch Studio page](../../apps/web/src/pages/launch-studio-page.tsx), rendering Brentwood's `LaunchStudioPage`
 - [organization module](../../apps/api/src/modules/organization)
 - [WS-06 detailed consumer contract](../api/workstreams/ws-06/consumer-contract.md)
 - [Generated OpenAPI](../../packages/contracts/openapi/openapi.json) and [SDK](../../packages/sdk).
 
 ## Acceptance
 
-Start with [launch-workflows integration scenarios](../../apps/api/tests/integration/launch-workflows.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
+Start with [launch-workflows integration scenarios](../../apps/api/tests/integration/launch-workflows.test.ts), the [section conversation scenario](../../apps/api/tests/integration/launch-conversation.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
 
 ## Limitations
 

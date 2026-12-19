@@ -264,6 +264,13 @@ export const activityRoutePolicies = {
       pageId:
         'organizations.by-organization-id.sites.by-site-id.launches.by-launch-id',
     },
+  // The guided studio is part of the launch page's identity.
+  '/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId/studio':
+    {
+      policy: 'workspace',
+      pageId:
+        'organizations.by-organization-id.sites.by-site-id.launches.by-launch-id',
+    },
   '/organizations/:organizationId/surveys': {
     policy: 'restricted',
     pageId: 'restricted.surface',

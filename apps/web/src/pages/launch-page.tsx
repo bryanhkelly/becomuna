@@ -3,7 +3,7 @@ import {
   type LaunchEntry as LaunchEntryView,
   type LaunchOverview,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { LaunchFoundationWorkspace } from '../components/launch-foundation-workspace.js';
 import {
@@ -76,6 +76,33 @@ function LaunchEntry({
     ? { organizationId, siteId, operationId }
     : undefined;
 
+  // A site's open launch continues in its guided studio.
+  const current = useSdkQuery(
+    scopeKey +
+      ':launch-current:' +
+      organizationId +
+      ':' +
+      siteId +
+      ':' +
+      (operationId ?? ''),
+    async (signal) =>
+      scope
+        ? unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/current',
+              { headers, signal, params: { path: scope } },
+            ),
+          )
+        : undefined,
+  );
+  const openLaunchId = current.data?.launchId;
+  useEffect(() => {
+    if (scope && openLaunchId)
+      void navigate(launchHref(scope, openLaunchId) + '/studio', {
+        replace: true,
+      });
+  });
+
   const createForm = useAdministrationForm<Record<string, never>>({
     initial: {},
     validate: () => ({}),
@@ -87,7 +114,7 @@ function LaunchEntry({
           { headers, params: { path: scope }, body: { idempotencyKey } },
         ),
       );
-      void navigate(launchHref(scope, record.id));
+      void navigate(launchHref(scope, record.id) + '/studio');
       return record;
     },
   });
@@ -304,7 +331,12 @@ function LaunchWorkspace({
       : {}),
     ...(loaded
       ? {
-          studio: <LaunchFoundationWorkspace target={params.path} />,
+          studio: (
+            <LaunchFoundationWorkspace
+              target={params.path}
+              studioHref={launchHref(scope, launchId) + '/studio'}
+            />
+          ),
           dependencyForm,
           taskForm,
         }
