@@ -22,5 +22,5 @@ Launch Studio returns to the form-based site setup of CAN OS (`6d76c493`, Novemb
 - **The toggle lives in Launch Studio.** It switches between the form version and the AI-enhanced version, in which Gloo suggests values as structured JSON that a person accepts or edits before saving. The current section conversations (migration `0147`) are the starting point for the AI-enhanced version.
 - **Some fields may exist only in the AI-enhanced version.** They may stay in the launch brief.
 - **`/site/new` still lands on Launch Studio.**
-- **Migration `0148-launch-studio-site-setup` is allocated** for the site facts both modes save ([register](../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)).
+- **Migration `0148-launch-studio-site-setup`** holds the site facts both modes save. It is on main and was applied to primary on December 19 ([register](../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md), [implementation log](../log/2026-12/2026-12-19-launch-studio-site-setup.md)).
 - Sections are Brentwood page exports, extended there first and adopted here.

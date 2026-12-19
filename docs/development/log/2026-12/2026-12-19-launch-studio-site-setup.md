@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Product owner directed: Launch Studio returns to the CAN OS form-based setup (CAN OS `6d76c493`, November 20: `src/domain/school-configuration.ts`, `EstablishSiteProfileUnified.tsx`). Launch Studio and site settings are two ways to edit the same site facts. A toggle inside Launch Studio switches to the AI-enhanced Gloo version, some facts are collected only by the assistant, and `/site/new` still lands on Launch Studio. Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
-Status: **implemented and verified on disposable databases, merged to main (product owner directed: "merge both and migrate"). Brentwood is pinned to Brentwood main `c2305f56`. Migration `0148-launch-studio-site-setup` primary application is recorded in the [migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md).**
+Status: **implemented and verified on disposable databases, merged to main (product owner directed: "merge both and migrate"). Brentwood is pinned to Brentwood main `c2305f56`. Migration `0148-launch-studio-site-setup` is applied to primary ([log](2026-12-19-primary-0148.md)).**
 
 ## Meaningful changes
 
