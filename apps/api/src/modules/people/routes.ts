@@ -1,0 +1,208 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import {
+  errorSchema,
+  recordSchemaOf,
+  uuidSchema,
+} from '../../foundation/http.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import { createPeopleService } from './service.js';
+
+const tags = ['People'];
+const security = [{ bearerAuth: [] }];
+const text = { type: 'string' } as const;
+const nullableText = { type: 'string', nullable: true } as const;
+const nullableUuid = { ...uuidSchema, nullable: true } as const;
+const errors = {
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+  409: errorSchema,
+  422: errorSchema,
+  500: errorSchema,
+  503: errorSchema,
+} as const;
+
+const sharedContacts = {
+  ...recordSchemaOf({
+    sharedBy: {
+      type: 'string',
+      enum: ['self', 'guardian'],
+      description:
+        'self when the learner shared their own details; guardian when a guardian shared theirs for a learner under 18.',
+    },
+    name: { ...text, description: 'The name of the person who shared.' },
+    contacts: {
+      type: 'array',
+      items: recordSchemaOf({
+        kind: { type: 'string', enum: ['email', 'phone'] },
+        value: text,
+      }),
+    },
+  }),
+  nullable: true,
+} as const;
+
+const myPeopleSchema = recordSchemaOf({
+  circles: {
+    type: 'array',
+    items: recordSchemaOf({
+      kind: {
+        type: 'string',
+        enum: ['class', 'study_group', 'teaching', 'dependent'],
+        description:
+          'class: a class the reader learns in. study_group: one of their active study groups. teaching: a class they teach. dependent: one of their children.',
+      },
+      id: {
+        ...uuidSchema,
+        description:
+          'The class, the study group, or the child the circle is about.',
+      },
+      label: text,
+      people: {
+        type: 'array',
+        items: recordSchemaOf({
+          personId: uuidSchema,
+          givenName: text,
+          familyName: text,
+          preferredName: nullableText,
+          relationship: {
+            ...text,
+            description:
+              "The person's class staff role (such as teacher), classmate, study_group_member, learner or guardian.",
+          },
+          context: {
+            ...nullableText,
+            description:
+              "The class a child's staff member teaches, the child a guardian is connected through, or the class of a study group.",
+          },
+          messageClassId: {
+            ...nullableUuid,
+            description:
+              'A class whose correspondence lets the reader message this person; null when none does.',
+          },
+          shared: sharedContacts,
+        }),
+      },
+    }),
+  },
+  truncated: { type: 'boolean' },
+});
+
+const contactSharingSchema = recordSchemaOf({
+  items: {
+    type: 'array',
+    items: recordSchemaOf({
+      classId: uuidSchema,
+      classTitle: text,
+      personId: uuidSchema,
+      givenName: text,
+      familyName: text,
+      preferredName: nullableText,
+      isSelf: { type: 'boolean' },
+      canDecide: {
+        type: 'boolean',
+        description:
+          'True for an adult learner deciding for themselves and for a guardian of a learner under 18.',
+      },
+      shared: { type: 'boolean' },
+      sharedBy: nullableText,
+      decidedAt: { type: 'string', format: 'date-time', nullable: true },
+    }),
+  },
+});
+
+const sharingState = recordSchemaOf({
+  classId: uuidSchema,
+  personId: uuidSchema,
+  shared: { type: 'boolean' },
+});
+
+const sharingParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['classId', 'personId'],
+  properties: { classId: uuidSchema, personId: uuidSchema },
+} as const;
+
+type SharingParams = { classId: string; personId: string };
+
+export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
+  const service = createPeopleService(database);
+  const credential = (request: FastifyRequest) =>
+    bearerCredential(request.headers.authorization);
+
+  app.get(
+    '/api/v1/me/people',
+    {
+      schema: {
+        operationId: 'listMyPeople',
+        tags,
+        security,
+        description:
+          "The reader's circles: the staff, classmates and study group members of the classes they learn in, the learners, co-teachers and guardians of the classes they teach, and each child's class staff and other guardians. Contact details appear only where a learner shared them with the class.",
+        response: { 200: myPeopleSchema, ...errors },
+      },
+    },
+    (request) => service.myPeople(credential(request)),
+  );
+
+  app.get(
+    '/api/v1/me/contact-sharing',
+    {
+      schema: {
+        operationId: 'listMyContactSharing',
+        tags,
+        security,
+        description:
+          'The contact sharing choices the reader makes: one per class they learn in and per class each of their children learns in.',
+        response: { 200: contactSharingSchema, ...errors },
+      },
+    },
+    (request) => service.myContactSharing(credential(request)),
+  );
+
+  app.put<{ Params: SharingParams }>(
+    '/api/v1/me/contact-sharing/:classId/:personId',
+    {
+      schema: {
+        operationId: 'shareMyContactDetails',
+        tags,
+        security,
+        description:
+          "Shares contact details with the class's other learners. An adult learner shares their own email and phone; a guardian of a learner under 18 shares the guardian's. Repeating it changes nothing.",
+        params: sharingParams,
+        response: { 200: sharingState, ...errors },
+      },
+    },
+    (request) =>
+      service.setContactSharing(
+        credential(request),
+        request.params.classId,
+        request.params.personId,
+        true,
+      ),
+  );
+
+  app.delete<{ Params: SharingParams }>(
+    '/api/v1/me/contact-sharing/:classId/:personId',
+    {
+      schema: {
+        operationId: 'withdrawMyContactDetails',
+        tags,
+        security,
+        description:
+          'Stops sharing contact details with the class. The learner can always withdraw. Repeating it changes nothing.',
+        params: sharingParams,
+        response: { 200: sharingState, ...errors },
+      },
+    },
+    (request) =>
+      service.setContactSharing(
+        credential(request),
+        request.params.classId,
+        request.params.personId,
+        false,
+      ),
+  );
+}

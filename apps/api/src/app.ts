@@ -43,6 +43,7 @@ import { registerClassMessagingRoutes } from './modules/communications/class-mes
 import { registerInternalMessagingRoutes } from './modules/communications/internal-messaging-routes.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
+import { registerPeopleRoutes } from './modules/people/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { registerSessionAdministrationRoutes } from './modules/identity/session-administration-routes.js';
@@ -302,6 +303,11 @@ export async function createApp(
         },
         { name: 'Conferences', description: 'Authorized conference booking' },
         {
+          name: 'People',
+          description:
+            'The people a reader learns, teaches or cares with, and contact sharing',
+        },
+        {
           name: 'Files',
           description: 'Private file lifecycle and scoped resources',
         },
@@ -515,6 +521,7 @@ export async function createApp(
   const fileStorage = overrides.fileStorage ?? loadFileStorage();
   registerFileUploadRoutes(app, database, fileStorage, overrides.fileScanner);
   registerConferenceRoutes(app, database);
+  registerPeopleRoutes(app, database);
   registerSisRoutes(app, database);
   registerWorkspaceRoutes(app, database);
   registerCommerceRoutes(

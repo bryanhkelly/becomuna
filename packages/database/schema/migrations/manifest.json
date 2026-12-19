@@ -1488,6 +1488,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0149-people-circles and recorded its artifact checksum",
       "skippedMessage": "skipped 0149-people-circles; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0150-my-people",
+      "sql": "0150-my-people.sql",
+      "modelSha256": "0f4329cda06a1b76aba2708a407641d98e2a6bc84a0aa727c00a6f394b3b9d2b",
+      "schemaSha256": "d90aac2f92c5ad588ede0fc51d3d3422e751daf3a550b47d944dd5756f72b664",
+      "artifact": "../forward/0150-my-people.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0150-my-people and recorded its artifact checksum",
+      "skippedMessage": "skipped 0150-my-people; recorded checksum matches the forward artifact"
     }
   ]
 }
