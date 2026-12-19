@@ -1849,9 +1849,7 @@ try {
             const filteredRead = managerPage.waitForResponse(
               (response) =>
                 response.request().method() === 'GET' &&
-                new URL(response.url()).pathname.endsWith(
-                  '/person-directory',
-                ) &&
+                new URL(response.url()).pathname.endsWith('/people-view') &&
                 new URL(response.url()).searchParams.get('name') === 'Pending',
             );
             await managerPage
@@ -1879,6 +1877,30 @@ try {
               await delay(100);
             }
             assert.equal(await personLink.count(), 1);
+            // A new personal list appears among the rail's views.
+            const rail = managerPage.getByRole('navigation', {
+              name: 'People views',
+            });
+            await rail
+              .getByRole('button', { name: 'New list', exact: true })
+              .click();
+            const listSaved = managerPage.waitForResponse(
+              (response) =>
+                response.request().method() === 'PUT' &&
+                /\/person-lists\/[0-9a-f-]+$/.test(
+                  new URL(response.url()).pathname,
+                ),
+            );
+            await rail
+              .getByRole('textbox', { name: /^List name/ })
+              .fill('Registrar follow-up');
+            await rail
+              .getByRole('button', { name: 'Save', exact: true })
+              .click();
+            assert.equal((await listSaved).status(), 200);
+            await rail
+              .getByRole('button', { name: /^Registrar follow-up/ })
+              .waitFor({ state: 'attached' });
             // The name opens the person beside the directory, kept in the
             // address; the drawer leads on to the full record.
             await personLink.click();
@@ -1897,6 +1919,31 @@ try {
               'platform-administrator person summary',
               1440,
             );
+            // People circles: a favorite marked in the drawer is saved,
+            // pressed, and counted in the rail's Favorites view.
+            const favoriteSaved = managerPage.waitForResponse(
+              (response) =>
+                response.request().method() === 'PUT' &&
+                new URL(response.url()).pathname.endsWith(
+                  '/people/' + invitation.personId + '/favorite',
+                ),
+            );
+            await summary
+              .getByRole('button', { name: 'Add to favorites', exact: true })
+              .click();
+            assert.equal((await favoriteSaved).status(), 200);
+            await summary
+              .getByRole('button', {
+                name: 'Remove from favorites',
+                exact: true,
+                pressed: true,
+              })
+              .waitFor();
+            await managerPage
+              .getByRole('navigation', { name: 'People views' })
+              .getByRole('button', { name: /^Favorites\b.*1/ })
+              .first()
+              .waitFor({ state: 'attached' });
             await summary
               .getByRole('link', { name: 'Open full profile', exact: true })
               .click();
