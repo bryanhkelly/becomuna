@@ -1,4 +1,4 @@
--- Disposable-only acceptance of migration 0068 launch workspace commands.
+-- Disposable-only acceptance of migration 0068 launch workspace commands (eleven sections since 0147).
 \set ON_ERROR_STOP on
 BEGIN;
 -- Organizations: 01 owner, 02 other tenant. Persons: 03 owner administrator,
@@ -124,7 +124,7 @@ BEGIN
   EXECUTE pg_temp.command('launch_open_workspace',81,'');
   PERFORM pg_temp.expect((SELECT count(*)::text||':'||count(DISTINCT key)::text FROM becomuna_auth.launch_read_workspace(
     'f6800000-0000-4000-8000-000000000001','f6800000-0000-4000-8000-000000000021',
-    'f6800000-0000-4000-8000-000000000011','f6800000-0000-4000-8000-000000000081')),'8:8','workstream identities');
+    'f6800000-0000-4000-8000-000000000011','f6800000-0000-4000-8000-000000000081')),'11:11','workstream identities');
 
   -- F-A02: wrong session, site and tenant are all refused identically.
   PERFORM pg_temp.refuses(replace(pg_temp.command('launch_open_workspace',81,''),'fixture-launch-3','wrong'),'42501','invalid session');
@@ -225,7 +225,7 @@ BEGIN
   -- F-A07: opening review needs every workstream; operations also need a real
   -- operating authorization, which no launch command can create.
   step:=300;
-  FOREACH stream_key IN ARRAY ARRAY['opening_readiness_review','faculty_staffing','outreach_recruitment',
+  FOREACH stream_key IN ARRAY ARRAY['opening_readiness_review','site_identity','delivery','network_affiliation','faculty_staffing','outreach_recruitment',
     'enrollment_registration','operational_readiness','site_operations_transition'] LOOP
     step:=step+1;
     EXECUTE pg_temp.revise(stream_key,step,0,'{"set":{"review.summary":{"state":"known","value":"Ready","basis":"user_confirmed"}},"clear":[]}');
