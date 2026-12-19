@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Product owner directed: "Make all of the recommended changes. Additionally if I go to site/settings I should have the ability to modify any of the items". Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
-Status: **implemented and verified on disposable databases, on branch `claude/dazzling-keller-eebth6`. Brentwood is pinned to Brentwood main `baa5869f`. Migration `0151-launch-studio-shared-facts` is registered and not applied to primary.**
+Status: **implemented and verified on disposable databases, merged to main as `f572ff7c`. Brentwood is pinned to Brentwood main `baa5869f`. Migration `0151-launch-studio-shared-facts` was applied to primary on 2026-12-19 ([log](2026-12-19-primary-0151.md)).**
 
 ## Meaningful changes
 
@@ -40,7 +40,7 @@ Status: **implemented and verified on disposable databases, on branch `claude/da
 
 ## Remaining work
 
-- Apply 0151 to primary (needs owner authorization), then merge and deploy.
+- Deploy the API and web from `f572ff7c` or later.
 - Programs are organization-wide; there is no site-scoped programs page yet.
 
 ## References
