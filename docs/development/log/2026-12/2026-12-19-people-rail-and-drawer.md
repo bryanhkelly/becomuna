@@ -22,9 +22,10 @@ The product owner approved the Brentwood People circles visuals and asked to con
 
 ## Verification
 
-`npm run check` passed on Node 24 with `VITE_API_BASE_URL` set, along with the installed `brentwood:audit` and `brentwood:pages`. The browser regression runs in CI, because there is no local PostgreSQL server in this session.
+`npm run check` passed on Node 24 with `VITE_API_BASE_URL` set, along with the installed `brentwood:audit` and `brentwood:pages`. The authenticated browser regression passed in CI on `e1bb122b`; this session has no local PostgreSQL server to run it.
 
 ## References
 
 - [People page](../../../../apps/web/src/pages/institutional-people-page.tsx)
 - [Browser regression](../../../../scripts/web-browser-regression.mjs)
+- [Brentwood pin](../../../../apps/web/vendor/approved-baseline.json)
