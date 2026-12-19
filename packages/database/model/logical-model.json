@@ -43132,6 +43132,96 @@
       "verbs": "Post a message and reserve its reply, claim, complete or settle the reply as failed or uncertain, read a section conversation",
       "history": "Append-only; only a pending or submitted reply moves forward once, and settled turns are immutable.",
       "security": "Deny direct application access; existing launch scope authority inside restricted commands."
+    },
+    "site_setup_details": {
+      "domain": "01 Foundation",
+      "meaning": "The public description and contact details a site sets up, shared by Launch Studio and site settings",
+      "introduced_by_forward": "0148-launch-studio-site-setup.sql",
+      "columns": [
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "community_served",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "contact_email",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "contact_phone",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "website_url",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "site_setup_details_description_check",
+          "kind": "check",
+          "expression": "description IS NULL OR (description = btrim(description) AND length(description) BETWEEN 1 AND 2000)"
+        },
+        {
+          "name": "site_setup_details_community_served_check",
+          "kind": "check",
+          "expression": "community_served IS NULL OR (community_served = btrim(community_served) AND length(community_served) BETWEEN 1 AND 500)"
+        },
+        {
+          "name": "site_setup_details_contact_email_check",
+          "kind": "check",
+          "expression": "contact_email IS NULL OR (contact_email = lower(btrim(contact_email)) AND length(contact_email) BETWEEN 3 AND 254 AND contact_email ~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$')"
+        },
+        {
+          "name": "site_setup_details_contact_phone_check",
+          "kind": "check",
+          "expression": "contact_phone IS NULL OR (contact_phone = btrim(contact_phone) AND length(contact_phone) BETWEEN 3 AND 40 AND contact_phone ~ '^[0-9+() .-]+$')"
+        },
+        {
+          "name": "site_setup_details_website_url_check",
+          "kind": "check",
+          "expression": "website_url IS NULL OR (length(website_url) BETWEEN 9 AND 500 AND website_url ~ '^https://[^[:space:]@/]+[^[:space:]]*$')"
+        },
+        {
+          "name": "site_setup_details_site_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "site_id"
+          ],
+          "target_table": "sites",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "One row per site; Launch Studio and site settings save it through the same command.",
+        "Saving publishes nothing and changes no website."
+      ],
+      "index_candidates": [],
+      "verbs": "Save a site's setup details with its kind and address",
+      "history": "Each save is a site.profile.updated domain event and an audit event with the prior values",
+      "security": "No direct table access; written only by update_site_setup_details and read through the site profile"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

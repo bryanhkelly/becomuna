@@ -636,6 +636,40 @@ export function createOrganizationService(
       );
     },
 
+    updateSiteSetupDetails(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      header: string | undefined,
+      body: repository.SetupDetailsChange,
+    ) {
+      assertOrganization(header, organizationId);
+      if (
+        body.expected.siteId !== siteId ||
+        body.expected.organizationId !== organizationId
+      )
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) =>
+          one(
+            (
+              await repository.updateSiteSetupDetails(
+                sql,
+                principal.sessionId,
+                principal.digest,
+                organizationId,
+                siteId,
+                body,
+              )
+            ).rows,
+          ).profile,
+        organizationId,
+      );
+    },
+
     listPendingRoles(
       credential: string,
       query: { limit?: number; cursor?: string },
@@ -2452,7 +2486,7 @@ function affiliation(row: repository.AffiliationRow) {
     acceptedBy: row.accepted_by,
   };
 }
-export type { ProfileChange } from './repository.js';
+export type { ProfileChange, SetupDetailsChange } from './repository.js';
 
 export interface OrganizationEventCommand {
   operationId: string;

@@ -23,6 +23,7 @@ import {
   type OrganizationEventReschedule,
   type OrganizationEventRevision,
   type ProfileChange,
+  type SetupDetailsChange,
 } from './service.js';
 
 const text = { type: 'string' } as const;
@@ -1154,6 +1155,13 @@ export function registerOrganizationRoutes(
     organizationSlug: nullableText,
     siteSlug: nullableText,
     address: { type: 'object', additionalProperties: true, nullable: true },
+    details: recordSchemaOf({
+      description: nullableText,
+      communityServed: nullableText,
+      contactEmail: nullableText,
+      contactPhone: nullableText,
+      websiteUrl: nullableText,
+    }),
   });
   app.get(
     '/api/v1/organizations/:organizationId/sites/:siteId/profile',
@@ -1195,6 +1203,71 @@ export function registerOrganizationRoutes(
       const body = request.body as ProfileChange;
       assertIdempotencyKey(request, body.id);
       return service.updateSiteProfile(
+        credential(request),
+        organizationId(request),
+        (request.params as { siteId: string }).siteId,
+        selectedOrganization(request),
+        body,
+      );
+    },
+  );
+
+  // Launch Studio's form sections and site settings save the same site
+  // facts through this one command.
+  const addressPart = (maxLength: number) => ({
+    type: 'string',
+    minLength: 1,
+    maxLength,
+  });
+  const optionalText = (maxLength: number) => ({
+    type: 'string',
+    maxLength,
+    nullable: true,
+  });
+  app.post(
+    '/api/v1/organizations/:organizationId/sites/:siteId/setup-details',
+    {
+      schema: {
+        operationId: 'updateSiteSetupDetails',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        body: recordSchemaOf({
+          id: uuidSchema,
+          expected: recordSchemaOf({
+            siteId: uuidSchema,
+            organizationId: uuidSchema,
+            profileRevision: nullableUuid,
+            status: text,
+          }),
+          kind: { type: 'string', enum: ['physical', 'virtual'] },
+          address: {
+            type: 'object',
+            nullable: true,
+            additionalProperties: false,
+            required: ['line1', 'city', 'country'],
+            properties: {
+              line1: addressPart(200),
+              line2: addressPart(200),
+              city: addressPart(200),
+              region: addressPart(200),
+              postalCode: addressPart(20),
+              country: { type: 'string', pattern: '^[A-Z]{2}$' },
+            },
+          },
+          description: optionalText(2000),
+          communityServed: optionalText(500),
+          contactEmail: optionalText(254),
+          contactPhone: optionalText(40),
+          websiteUrl: optionalText(500),
+        }),
+        response: { 200: profile, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const body = request.body as SetupDetailsChange;
+      assertIdempotencyKey(request, body.id);
+      return service.updateSiteSetupDetails(
         credential(request),
         organizationId(request),
         (request.params as { siteId: string }).siteId,

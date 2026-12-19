@@ -1443,7 +1443,59 @@ type SiteProfile = ProfileChange['expected'] & {
   organizationSlug: string | null;
   siteSlug: string | null;
   address: Record<string, unknown> | null;
+  details: {
+    description: string | null;
+    communityServed: string | null;
+    contactEmail: string | null;
+    contactPhone: string | null;
+    websiteUrl: string | null;
+  };
 };
+
+/** The setup details Launch Studio's form sections and site settings save. */
+export interface SetupDetailsChange {
+  id: string;
+  expected: {
+    siteId: string;
+    organizationId: string;
+    profileRevision: string | null;
+    status: string;
+  };
+  kind: 'physical' | 'virtual';
+  address: Record<string, string> | null;
+  description: string | null;
+  communityServed: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  websiteUrl: string | null;
+}
+
+export function updateSiteSetupDetails(
+  sql: Sql,
+  sessionId: string,
+  digest: string,
+  organizationId: string,
+  siteId: string,
+  body: SetupDetailsChange,
+) {
+  return sql.query<{ profile: SiteProfile }>(
+    'SELECT becomuna_auth.update_site_setup_details($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS profile',
+    [
+      ...sessionArgs(sessionId, digest),
+      organizationId,
+      siteId,
+      body.id,
+      body.expected,
+      body.kind,
+      body.address,
+      body.description,
+      body.communityServed,
+      body.contactEmail,
+      body.contactPhone,
+      body.websiteUrl,
+    ],
+  );
+}
 
 export function getSiteProfile(
   sql: Sql,

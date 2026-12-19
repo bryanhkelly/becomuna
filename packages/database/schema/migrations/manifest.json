@@ -1468,6 +1468,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0147-launch-studio-conversations and recorded its artifact checksum",
       "skippedMessage": "skipped 0147-launch-studio-conversations; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0148-launch-studio-site-setup",
+      "sql": "0148-launch-studio-site-setup.sql",
+      "modelSha256": "f335d0b543a1686cf74202b3c49a9a62b8736e35287f4c5ab141a19ad1097163",
+      "schemaSha256": "de24baa804b5a69c306933188bb5589882d4ba1100d3be3d44c4a04d18476bed",
+      "artifact": "../forward/0148-launch-studio-site-setup.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0148-launch-studio-site-setup and recorded its artifact checksum",
+      "skippedMessage": "skipped 0148-launch-studio-site-setup; recorded checksum matches the forward artifact"
     }
   ]
 }

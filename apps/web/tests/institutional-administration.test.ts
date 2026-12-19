@@ -161,6 +161,7 @@ void test('reviewed administration and registration contracts have explicit fiel
           visible:
             'name kind timezone status organizationName organizationSlug siteSlug address',
           internal: 'organizationId siteId profileRevision',
+          gap: 'details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
         },
       },
       updateSiteProfile: {
@@ -173,6 +174,7 @@ void test('reviewed administration and registration contracts have explicit fiel
           visible:
             'name kind timezone status organizationName organizationSlug siteSlug address',
           internal: 'organizationId siteId profileRevision',
+          gap: 'details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl',
         },
       },
       listStaffInvitations: {

@@ -16,6 +16,14 @@
     "status": "candidate"
   },
   {
+    "operationId": "updateSiteSetupDetails",
+    "fields": ["200.address"],
+    "disposition": "restricted",
+    "owner": "WS-LAUNCH-STUDIO",
+    "rationale": "Readback of the site address the command just saved. The command accepts only line1, line2, city, region, postalCode and a two-letter country, validated by the API schema and the database. No arbitrary JSON writes.",
+    "status": "candidate"
+  },
+  {
     "operationId": "listGuardianAuthorities",
     "fields": [],
     "disposition": "strict",
