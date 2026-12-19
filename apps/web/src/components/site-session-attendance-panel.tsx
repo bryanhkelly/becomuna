@@ -52,7 +52,6 @@ export function SiteSessionAttendancePage({
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
-        eyebrow="Site operations"
         title="Site attendance"
         subtitle={session?.workspace.siteName ?? 'Selected site'}
       />

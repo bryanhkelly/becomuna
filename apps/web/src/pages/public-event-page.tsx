@@ -57,7 +57,7 @@ export function PublicEventPage() {
         {event ? (
           <>
             <PageHeader
-              eyebrow={eventPurposeLabel(event.purpose)}
+              subtitle={eventPurposeLabel(event.purpose)}
               title={event.title}
               actions={
                 normalized ? (

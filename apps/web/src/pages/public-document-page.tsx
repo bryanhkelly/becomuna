@@ -16,7 +16,6 @@ export function PublicDocumentPage({
   return (
     <DocumentPage
       frameId="main-content"
-      eyebrow="Becomuna"
       title={document.title}
       subtitle={document.subtitle}
       updated={document.updated}

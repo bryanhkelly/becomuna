@@ -150,7 +150,6 @@ function SiteSignupForm() {
     <AccountAccessPage
       footerLinks={publicDocumentLinks}
       frameId="main-content"
-      eyebrow="Becomuna"
       title="Create your site"
       subtitle={subtitle}
       method="site-registration"

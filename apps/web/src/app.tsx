@@ -265,7 +265,6 @@ function SignInPage() {
   return (
     <AccountAccessPage
       frameId="main-content"
-      eyebrow="Becomuna"
       title={twoStep ? 'Enter your sign-in code' : accessTitles[view]}
       subtitle="Use the email address associated with your account."
       method={
