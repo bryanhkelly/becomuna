@@ -184,7 +184,7 @@
     },
     "my-purchases-page.tsx": {
       "status": "canonical",
-      "brentwood": ["MyPurchasesPage", "MyPurchaseReceiptPage"]
+      "brentwood": "MyPurchaseReceiptPage"
     },
     "not-found-page.tsx": {
       "status": "canonical",
@@ -229,10 +229,6 @@
     "person-record-page.tsx": {
       "status": "canonical",
       "brentwood": "PersonProfilePage"
-    },
-    "personal-activity-page.tsx": {
-      "status": "canonical",
-      "brentwood": "PersonalActivityPage"
     },
     "personal-calendar-event-page.tsx": {
       "status": "canonical",

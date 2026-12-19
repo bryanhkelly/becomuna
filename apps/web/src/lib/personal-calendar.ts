@@ -34,7 +34,7 @@ export function accountCalendarDestination(item: {
   participantId?: string | null;
 }): { href: string; label: string } | undefined {
   if (item.source === 'learning') {
-    return { href: '/me/activity', label: 'My Activity' };
+    return { href: '/me/settings/activity', label: 'My activity' };
   }
   if (item.source === 'teaching') {
     return item.sourceId

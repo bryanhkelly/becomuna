@@ -42,7 +42,7 @@ void test('account calendar keeps personal appointments off community events', (
   );
   assert.equal(
     accountCalendarDestination({ source: 'learning', id: 'class' })?.href,
-    '/me/activity',
+    '/me/settings/activity',
   );
 });
 

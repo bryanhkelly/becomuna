@@ -1,13 +1,13 @@
 # Launch Studio: a Gloo conversation for each launch section
 
-Date: 2026-12-18. Product-owner directed: Launch Studio is a guided setup, and the experience moves from a set of forms to a Gloo chat for each section. The owner chose the full set of launch sections, migration `0146` for the chats (`0145` went to retiring the calendar activity identifiers while this was in progress), and live Gloo now.
+Date: 2026-12-18. Product-owner directed: Launch Studio is a guided setup, and the experience moves from a set of forms to a Gloo chat for each section. The owner chose the full set of launch sections, migration `0145` for the chats, which became `0147` (`0145` went to retiring the calendar activity identifiers and, on the owner's direction, `0146` to account self-service, which was ready first), and live Gloo now.
 
 Status: **implemented and verified on disposable databases; Brentwood page promoted. Not applied to primary. The deployed API needs `GLOO_API_KEY` and `GLOO_MODEL` before any live reply.**
 
 ## Meaningful changes
 
 - **Sections.** A launch now has eleven sections. Three are new: Your site (`site_identity`: name, responsible organization, purpose, community served, address and contact), Delivery (`delivery`: in person, online or both, facility, platform, schedule and accessibility) and Network (`network_affiliation`: independent or affiliate, network name and reason). The other eight are the existing workstreams; the requested Programs and Readiness sections are the existing `programs_curriculum` and `opening_readiness_review`, so they were not duplicated.
-- **Migration `0146-launch-studio-conversations`** (only adds, so it may be applied before the API release; its wrapper guards the `0145-retire-calendar-activity-identifiers` ledger row):
+- **Migration `0147-launch-studio-conversations`** (only adds, so it may be applied before the API release; its wrapper guards the `0146-account-self-service` ledger row):
   - widens `launch_workstreams_key_allowed` to the eleven keys, and `launch_open_workspace` adds any missing section to a launch opened earlier;
   - adds the forward-owned, append-only `launch_conversation_turns`: a person's message and the assistant's reply, the reply moving only from pending to submitted to completed, failed or uncertain, with its provider, model, request digest, artifact digest and proposal. No application-role table access;
   - `launch_post_conversation_message` records a message and reserves its reply. It is idempotent, allows one reply in flight per section (409 `assistant_replying`), settles a reservation older than five minutes as uncertain, and limits an organization to 200 assistant replies in any 24 hours (429 `assistant_limit_reached`);
@@ -21,7 +21,7 @@ Status: **implemented and verified on disposable databases; Brentwood page promo
   - The site's launch page sends a person with an open launch to its studio, and a new launch opens there, so site sign-up continues into the guided setup.
   - The launch overview links to the studio, and its form opens at the section the studio names.
   - The studio route is classified `workspace` under the launch page's existing activity identity.
-- **Brentwood** `937be69` adds `LaunchStudioPage`; `2a32048` marks unanswered optional answers as optional and is pinned (`apps/web/vendor`).
+- **Brentwood** `937be69` adds `LaunchStudioPage`; `2a32048` marks unanswered optional answers as optional; `41ed6bc` merges the account settings exports Becomuna main already pinned and is pinned (`apps/web/vendor`).
 - **Docs.** [Launch and publication](../../../product/LAUNCH-AND-PUBLICATION.md), [runtime configuration](../../../api/foundation/RUNTIME-CONFIGURATION.md) and the [migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md).
 
 ## Verification
@@ -35,7 +35,7 @@ Status: **implemented and verified on disposable databases; Brentwood page promo
 ## Remaining work
 
 - No live Gloo reply has been made. The deployed API needs `GLOO_API_KEY` and `GLOO_MODEL`; each reply is a paid provider call.
-- `0146` is not applied to primary; that needs separate owner authorization.
+- `0147` is not applied to primary; that needs separate owner authorization.
 - Replies are not streamed, and attachments are not part of a section conversation.
 - At phone widths the eleven sections are a long list above the conversation.
 - Independent acceptance remains open.
@@ -44,7 +44,7 @@ Status: **implemented and verified on disposable databases; Brentwood page promo
 
 - [Launch and publication](../../../product/LAUNCH-AND-PUBLICATION.md)
 - [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
-- [Migration](../../../../packages/database/schema/forward/0146-launch-studio-conversations.sql)
+- [Migration](../../../../packages/database/schema/forward/0147-launch-studio-conversations.sql)
 - [Integration test](../../../../apps/api/tests/integration/launch-conversation.test.ts)
 - [Conversation service](../../../../apps/api/src/modules/launch/conversation-service.ts)
 - [Launch Studio page](../../../../apps/web/src/pages/launch-studio-page.tsx)

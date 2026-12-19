@@ -1,5 +1,5 @@
 import {
-  PersonalActivityPage as PersonalActivityView,
+  PersonalActivityContent,
   PersonalEventHistory,
   type PersonalClassHistory,
   type PersonalEventHistoryProps,
@@ -20,34 +20,27 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { useIdentityConfirmation } from '../components/identity-confirmation.js';
+import { useIdentityConfirmation } from './identity-confirmation.js';
 
-const page = {
-  title: 'My Activity',
-  subtitle: 'Your participation history, independent of institutional roles.',
-};
-
-export function PersonalActivityPage() {
+/**
+ * The person's participation history (classes, events and this sign-in's
+ * recorded activity), shown in Settings > My activity.
+ */
+export function PersonalActivity() {
   const { session } = useSession();
   return isPersonalContext(session) ? (
-    <PersonalActivity />
+    <PersonalActivityHistory />
   ) : (
-    <PersonalActivityView
-      frameId="main-content"
-      {...page}
-      restriction="Switch to your own account context to see your personal history."
-    />
+    <PersonalActivityContent restriction="Switch to your own account context to see your personal history." />
   );
 }
 
-function PersonalActivity() {
+function PersonalActivityHistory() {
   const classHistory = useClassHistory();
   const events = useEventHistory();
   const { sessionActivity, identityDialog } = useSessionActivity();
   return (
-    <PersonalActivityView
-      frameId="main-content"
-      {...page}
+    <PersonalActivityContent
       classHistory={classHistory}
       eventHistory={<PersonalEventHistory {...events} />}
       sessionActivity={{

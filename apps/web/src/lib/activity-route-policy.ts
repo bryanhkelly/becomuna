@@ -53,9 +53,20 @@ export const activityRoutePolicies = {
     policy: 'personal',
     pageId: 'me.settings',
   },
+  // Redirects to /me/settings/activity, which records the page view.
   '/me/activity': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  // Exact settings sections outrank /me/settings/:section and keep the
+  // classification they had as standalone pages.
+  '/me/settings/activity': {
     policy: 'personal',
     pageId: 'me.activity',
+  },
+  '/me/settings/purchases': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
   },
   '/me/purchases': {
     policy: 'restricted',

@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-Ehb7Dy1UzvrjYzrBmc/dHmaW60mj0J9BLU2uPtjwVRLEB1c1yS1AcctjQ2gjZem0Wfk7wEQpYYLRRkAxtEe+KA==",
-  "sha256": "8dc8bb8ea8c73bed5252cd096c509bfbce07df315eb7351302d5d3c25d4d89c6",
-  "sourceRevision": "2a320486e5d99a89a3050dc7ec02e0fac9b5fbda",
+  "integrity": "sha512-v5hL/ZTdf9WQbNf6bgafucBIRUXNAfPbvWTF5m546aAbfejUbIvdc5aEWFgRThIF4cig8/kQW+SmxZ4fKh0OIA==",
+  "sha256": "ca71fddd6a32f5e9172bb308d4542ce8f1d57ce9ff170fe10c15e4f775ac835e",
+  "sourceRevision": "41ed6bc0360f6bcf1c6f2160deefea2a3a108ba5",
   "sourceClean": true,
   "node": "v24.22.1",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local library build of Brentwood 2a32048 on Node v24.22.1 from a clean worktree: Brentwood check passes except the size budget that main already fails; installed package smoke, 965 Storybook tests and the typed Becomuna consumer pass. Brentwood main CI cannot upload candidate-staging while its size and visual gates fail, so ciRunId is null."
+  "verification": "local library build of Brentwood 41ed6bc on Node v24.22.1 from a clean worktree. 41ed6bc is Brentwood main: LaunchStudioPage (937be69, 2a32048) merged with branch claude/cool-pasteur-ojz4se (b3ef3f8, the account settings exports Becomuna main pinned before). Brentwood check passes except the size budget main already fails; 208 Storybook files and 969 tests pass. ciRunId is null."
 }

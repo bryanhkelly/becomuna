@@ -1,7 +1,8 @@
 import { createHmac, randomInt } from 'node:crypto';
 import { ApiError } from '../../foundation/errors.js';
 
-export type EmailPurpose = 'sign-in' | 'reset' | 'site-signup';
+export type EmailPurpose =
+  'sign-in' | 'reset' | 'site-signup' | 'two-step' | 'email-change';
 export type EmailProof = { email: string; challengeId: string; code: string };
 export type DeliveryLog = {
   info(details: object, message: string): void;
@@ -23,6 +24,14 @@ export type ChallengeDelivery = {
     }): Promise<{ state: string }>;
   };
 };
+
+/** "ada@example.org" becomes "a••@example.org": enough to recognize, not
+ * enough to harvest. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at < 1) return '••';
+  return email.slice(0, 1) + '••@' + email.slice(at + 1);
+}
 
 export function requireDelivery(delivery: ChallengeDelivery | undefined) {
   if (!delivery)
@@ -72,17 +81,51 @@ function reportDelivery(
   }
 }
 
+function codeWording(purpose: EmailPurpose): {
+  action: string;
+  subject: string;
+} {
+  switch (purpose) {
+    case 'reset':
+      return {
+        action: 'reset your Becomuna password',
+        subject: 'Reset your Becomuna password',
+      };
+    case 'site-signup':
+      return {
+        action: 'confirm your email and create your Becomuna site',
+        subject: 'Your code to create your Becomuna site',
+      };
+    case 'two-step':
+      return {
+        action: 'finish signing in to Becomuna (two-step verification)',
+        subject: 'Your Becomuna two-step verification code',
+      };
+    case 'email-change':
+      return {
+        action: 'confirm this address as your Becomuna sign-in email',
+        subject: 'Confirm your new Becomuna sign-in email',
+      };
+    default:
+      return {
+        action: 'sign in to Becomuna',
+        subject: 'Your Becomuna sign-in code',
+      };
+  }
+}
+
+function track(settled: Promise<void>): Promise<void> {
+  pendingDeliveries.add(settled);
+  void settled.then(() => pendingDeliveries.delete(settled));
+  return settled;
+}
+
 export function deliverCode(
   delivery: ChallengeDelivery,
   purpose: EmailPurpose,
   proof: EmailProof,
 ): Promise<void> {
-  const action =
-    purpose === 'reset'
-      ? 'reset your Becomuna password'
-      : purpose === 'site-signup'
-        ? 'confirm your email and create your Becomuna site'
-        : 'sign in to Becomuna';
+  const { action, subject } = codeWording(purpose);
   const challengeId = proof.challengeId;
   // Never await the provider on the public request path or log the message.
   const settled = delivery.provider
@@ -91,12 +134,7 @@ export function deliverCode(
       to: proof.email,
       deliveryId: proof.challengeId,
       idempotencyKey: 'account/' + proof.challengeId,
-      subject:
-        purpose === 'reset'
-          ? 'Reset your Becomuna password'
-          : purpose === 'site-signup'
-            ? 'Your code to create your Becomuna site'
-            : 'Your Becomuna sign-in code',
+      subject,
       text:
         'Use ' +
         proof.code +
@@ -115,9 +153,100 @@ export function deliverCode(
     .catch(() => {
       // A failing logger must not surface as an unhandled rejection.
     });
-  pendingDeliveries.add(settled);
-  void settled.then(() => pendingDeliveries.delete(settled));
-  return settled;
+  return track(settled);
+}
+
+export type SecurityNotice =
+  | 'password-changed'
+  | 'email-changed'
+  | 'two-step-enabled'
+  | 'two-step-disabled'
+  | 'closure-requested';
+
+/**
+ * Tells the account holder about a security change they did not need a code
+ * for, so a change made by someone else is noticed. Sent like a code: never
+ * awaited on the request path, never logged with the address.
+ */
+export function deliverSecurityNotice(
+  delivery: ChallengeDelivery,
+  notice: SecurityNotice,
+  to: string,
+  noticeId: string,
+): Promise<void> {
+  const { subject, text } = noticeWording(notice);
+  const settled = delivery.provider
+    .send({
+      from: delivery.from,
+      to,
+      deliveryId: noticeId,
+      idempotencyKey: 'account-notice/' + noticeId,
+      subject,
+      text:
+        text +
+        ' If you did not make this change, reset your password and contact your administrator.',
+    })
+    .then(
+      (result) => {
+        reportNotice(delivery, { noticeId, notice, state: result.state });
+      },
+      () => {
+        reportNotice(delivery, { noticeId, notice, state: 'failed' });
+      },
+    )
+    .catch(() => {
+      // A failing logger must not surface as an unhandled rejection.
+    });
+  return track(settled);
+}
+
+function reportNotice(
+  delivery: ChallengeDelivery,
+  details: { noticeId: string; notice: SecurityNotice; state: string },
+) {
+  if (details.state === 'accepted') {
+    delivery.log?.info(details, 'Account notice accepted by the provider.');
+  } else if (delivery.log) {
+    delivery.log.warn(
+      details,
+      'Account notice was not accepted by the provider.',
+    );
+  } else {
+    process.emitWarning('Account notice submission was not confirmed.');
+  }
+}
+
+function noticeWording(notice: SecurityNotice): {
+  subject: string;
+  text: string;
+} {
+  switch (notice) {
+    case 'password-changed':
+      return {
+        subject: 'Your Becomuna password was changed',
+        text: 'The password for your Becomuna account was just changed.',
+      };
+    case 'email-changed':
+      return {
+        subject: 'Your Becomuna sign-in email was changed',
+        text: 'Your Becomuna account no longer signs in with this email address; a different address was just confirmed.',
+      };
+    case 'two-step-enabled':
+      return {
+        subject: 'Two-step verification is on for your Becomuna account',
+        text: 'Signing in to your Becomuna account with your password now also needs a code sent to this address.',
+      };
+    case 'two-step-disabled':
+      return {
+        subject: 'Two-step verification is off for your Becomuna account',
+        text: 'Signing in to your Becomuna account with your password no longer needs a code sent to this address.',
+      };
+    case 'closure-requested':
+      return {
+        subject: 'Your Becomuna account is scheduled to close',
+        text: 'Closing your Becomuna account was requested. It is scheduled 30 days from now; until then you can sign in and cancel it in Settings.',
+      };
+  }
 }
 
 /**

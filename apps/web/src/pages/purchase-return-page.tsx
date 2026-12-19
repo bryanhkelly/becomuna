@@ -27,7 +27,7 @@ export function PurchaseReturnPage() {
       <PurchaseReturnView
         frameId="main-content"
         invalidLink
-        purchasesHref="/me/purchases"
+        purchasesHref="/me/settings/purchases"
       />
     );
   }
@@ -62,7 +62,7 @@ function PurchaseReturn({
         href: `/organizations/${encodeURIComponent(buyer)}/purchasing`,
         label: 'Curriculum purchases',
       }
-    : { href: '/me/purchases', label: 'My purchases' };
+    : { href: '/me/settings/purchases', label: 'My purchases' };
   const [attempts, setAttempts] = useState(0);
   const refetch = useRef(invoice.refetch);
   refetch.current = invoice.refetch;

@@ -42402,10 +42402,503 @@
       "history": "Rows are kept as the record of how an organization was founded; superseded requests are revoked",
       "security": "No direct table access; written only by governed sign-up functions"
     },
+    "account_email_changes": {
+      "domain": "01 Foundation",
+      "meaning": "A signed-in person's pending or redeemed change of their sign-in email, verified by a one-time code sent to the new address",
+      "introduced_by_forward": "0146-account-self-service.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "requested_session_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "previous_email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "new_email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "token_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "failed_attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "consumed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "account_email_changes_new_email_check",
+          "kind": "check",
+          "expression": "new_email = lower(btrim(new_email)) AND length(new_email) BETWEEN 3 AND 254"
+        },
+        {
+          "name": "account_email_changes_distinct_check",
+          "kind": "check",
+          "expression": "new_email <> previous_email"
+        },
+        {
+          "name": "account_email_changes_token_digest_check",
+          "kind": "check",
+          "expression": "token_digest ~ '^[0-9a-f]{64}$'"
+        },
+        {
+          "name": "account_email_changes_failed_attempts_check",
+          "kind": "check",
+          "expression": "failed_attempts BETWEEN 0 AND 5"
+        },
+        {
+          "name": "account_email_changes_expiry_check",
+          "kind": "check",
+          "expression": "expires_at > created_at"
+        },
+        {
+          "name": "account_email_changes_outcome_check",
+          "kind": "check",
+          "expression": "consumed_at IS NULL OR revoked_at IS NULL"
+        },
+        {
+          "name": "account_email_changes_account_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "account_id"
+          ],
+          "target_table": "accounts",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "account_email_changes_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "account_email_changes_requested_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "requested_session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Stores only an HMAC of the emailed code, never the code.",
+        "Requested only after a recent confirmation of the session; at most five requests an hour per account.",
+        "Redemption switches the native credential, native identity and verified email contact together and refuses an address another account uses."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "account_id"
+          ]
+        },
+        {
+          "columns": [
+            "expires_at"
+          ]
+        }
+      ],
+      "verbs": "Request a change, redeem its code once",
+      "history": "Rows are kept as the record of the account's email changes; superseded requests are revoked",
+      "security": "No direct table access; written only by the governed self-service functions"
+    },
+    "account_two_step_settings": {
+      "domain": "01 Foundation",
+      "meaning": "An account that has opted in to two-step verification: password sign-in also needs a one-time code emailed to the sign-in address",
+      "introduced_by_forward": "0146-account-self-service.sql",
+      "columns": [
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": false,
+          "default": "'email_otp'"
+        },
+        {
+          "name": "enabled_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "enabled_session_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "account_two_step_settings_method_check",
+          "kind": "check",
+          "expression": "method = 'email_otp'"
+        },
+        {
+          "name": "account_two_step_settings_account_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "account_id"
+          ],
+          "target_table": "accounts",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "account_two_step_settings_enabled_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "enabled_session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Present only while two-step verification is on; turning it off removes the row and audit_events keeps the history.",
+        "Turning it on or off needs a recent confirmation of the session; turning it on needs a password."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Turn on, turn off",
+      "history": "audit_events records account.two_step.enabled and account.two_step.disabled",
+      "security": "No direct table access; written only by the governed self-service functions"
+    },
+    "account_preferences": {
+      "domain": "01 Foundation",
+      "meaning": "A person's own display, regional and accessibility preferences",
+      "introduced_by_forward": "0146-account-self-service.sql",
+      "columns": [
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "locale",
+          "type": "text",
+          "nullable": false,
+          "default": "'en-US'"
+        },
+        {
+          "name": "time_zone",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "date_format",
+          "type": "text",
+          "nullable": false,
+          "default": "'locale'"
+        },
+        {
+          "name": "hour_cycle",
+          "type": "text",
+          "nullable": false,
+          "default": "'locale'"
+        },
+        {
+          "name": "reduce_motion",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "larger_text",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "high_contrast",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "underline_links",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "theme",
+          "type": "text",
+          "nullable": false,
+          "default": "'system'"
+        },
+        {
+          "name": "density",
+          "type": "text",
+          "nullable": false,
+          "default": "'comfortable'"
+        },
+        {
+          "name": "sync_appearance",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "account_preferences_locale_check",
+          "kind": "check",
+          "expression": "locale ~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$' AND length(locale) <= 35"
+        },
+        {
+          "name": "account_preferences_time_zone_check",
+          "kind": "check",
+          "expression": "time_zone IS NULL OR (length(time_zone) BETWEEN 1 AND 64)"
+        },
+        {
+          "name": "account_preferences_date_format_check",
+          "kind": "check",
+          "expression": "date_format IN ('locale', 'month-day-year', 'day-month-year', 'year-month-day')"
+        },
+        {
+          "name": "account_preferences_hour_cycle_check",
+          "kind": "check",
+          "expression": "hour_cycle IN ('locale', '12', '24')"
+        },
+        {
+          "name": "account_preferences_theme_check",
+          "kind": "check",
+          "expression": "theme IN ('system', 'light', 'dark')"
+        },
+        {
+          "name": "account_preferences_density_check",
+          "kind": "check",
+          "expression": "density IN ('comfortable', 'compact')"
+        },
+        {
+          "name": "account_preferences_updated_check",
+          "kind": "check",
+          "expression": "updated_at >= created_at"
+        },
+        {
+          "name": "account_preferences_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Absent until the person saves preferences; reads return the defaults.",
+        "The time zone, when set, is one PostgreSQL knows (IANA); NULL follows the device."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Read, replace",
+      "history": "Current value only",
+      "security": "No direct table access; only the person reads and writes their own row through governed functions"
+    },
+    "account_closure_requests": {
+      "domain": "01 Foundation",
+      "meaning": "A person's request to close their own account, scheduled 30 days out and cancellable until then",
+      "introduced_by_forward": "0146-account-self-service.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "requested_session_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "scheduled_for",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "cancelled_session_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "account_closure_requests_schedule_check",
+          "kind": "check",
+          "expression": "scheduled_for > created_at"
+        },
+        {
+          "name": "account_closure_requests_cancellation_check",
+          "kind": "check",
+          "expression": "(cancelled_at IS NULL) = (cancelled_session_id IS NULL)"
+        },
+        {
+          "name": "account_closure_requests_account_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "account_id"
+          ],
+          "target_table": "accounts",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "account_closure_requests_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "account_closure_requests_requested_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "requested_session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "account_closure_requests_cancelled_session_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "cancelled_session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "account_closure_requests_pending",
+          "kind": "partial_unique",
+          "columns": [
+            "account_id"
+          ],
+          "predicate": "cancelled_at IS NULL"
+        }
+      ],
+      "constraints": [
+        "At most one pending request per account.",
+        "Requesting needs a recent confirmation of the session. Carrying out the closure is not implemented yet."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Request, cancel",
+      "history": "Rows are kept; cancellation is recorded on the row and in audit_events",
+      "security": "No direct table access; written only by the governed self-service functions"
+    },
     "launch_conversation_turns": {
       "domain": "05 Websites CRM launch",
       "meaning": "Append-only person message or assistant reply in one Launch Studio section conversation",
-      "introduced_by_forward": "0146-launch-studio-conversations.sql",
+      "introduced_by_forward": "0147-launch-studio-conversations.sql",
       "columns": [
         {
           "name": "id",

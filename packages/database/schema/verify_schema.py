@@ -115,7 +115,7 @@ PRIVATE_EVIDENCE = {
     "launch_brief_revisions",
     "launch_decisions",
     "launch_output_links",
-    # Forward 0146 launch section conversations: restricted commands only.
+    # Forward 0147 launch section conversations: restricted commands only.
     "launch_conversation_turns",
 }
 EXPECTED_TRIGGERS = {
@@ -128,7 +128,7 @@ EXPECTED_TRIGGERS = {
     ("launch_brief_revisions", "launch_brief_revision_immutable"),
     ("launch_decisions", "launch_decision_reconsidered_once"),
     ("launch_output_links", "launch_output_link_immutable"),
-    # Forward 0146 launch section conversations.
+    # Forward 0147 launch section conversations.
     ("launch_conversation_turns", "launch_conversation_turn_append_only"),
     # Forward 0067 immutable knowledge production evidence.
     ("knowledge_package_revisions", "knowledge_package_revision_immutable"),

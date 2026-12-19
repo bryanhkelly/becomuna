@@ -142,7 +142,7 @@ export function PurchaseState({
     state,
     soldOut: prices.data?.seatsAvailable === false,
     policyLinks,
-    purchasesHref: '/me/purchases',
+    purchasesHref: '/me/settings/purchases',
     onBuy: (priceId) => {
       const price = items.find((item) => item.priceId === priceId);
       if (price) buy(price);

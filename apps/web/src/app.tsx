@@ -26,7 +26,12 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
-import { useAuthentication, useSession } from './lib/session.js';
+import {
+  TwoStepRequired,
+  useAuthentication,
+  useSession,
+} from './lib/session.js';
+import { AccountPreferencesProvider } from './lib/account-preferences-context.js';
 
 import {
   classroomDisplayPairing,
@@ -97,8 +102,14 @@ function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { error } = useSession();
-  const { signIn, acceptInvitation, requestCode, verifyCode, resetPassword } =
-    useAuthentication();
+  const {
+    signIn,
+    completeTwoStep,
+    acceptInvitation,
+    requestCode,
+    verifyCode,
+    resetPassword,
+  } = useAuthentication();
   const params = new URLSearchParams(location.search);
   const invitationRequested = params.get('access') === 'invitation';
   params.delete('access');
@@ -119,9 +130,15 @@ function SignInPage() {
   }>();
   const [problem, setProblem] = useState('');
   const [confirmationError, setConfirmationError] = useState<string>();
+  // Set when a correct password needs the code emailed for two-step verification.
+  const [twoStep, setTwoStep] = useState<{
+    challengeId: string;
+    destination: string;
+  }>();
 
   function choose(next: AccessView) {
     setChosen(next);
+    setTwoStep(undefined);
     setChallengeId('');
     setCode('');
     setAccessCode('');
@@ -159,6 +176,35 @@ function SignInPage() {
     }
   }
 
+  /** A correct password on a two-step account: ask for the emailed code. */
+  function askForTwoStepCode(cause: TwoStepRequired) {
+    setTwoStep({
+      challengeId: cause.challenge.challengeId,
+      destination: cause.challenge.destination,
+    });
+    setCode('');
+    setProblem('');
+    setFeedback({
+      tone: 'info',
+      text: `We emailed an 8-digit code to ${cause.challenge.destination}. Enter it within 10 minutes to finish signing in.`,
+    });
+  }
+
+  async function resendTwoStepCode() {
+    setPending(true);
+    try {
+      await signIn(email, accessCode);
+    } catch (cause) {
+      if (cause instanceof TwoStepRequired) askForTwoStepCode(cause);
+      else
+        setProblem(
+          accountAccessError(cause, 'Could not send a new code. Try again.'),
+        );
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function submit() {
     if (pending) return;
     const coded = view === 'email-code' || view === 'password-reset';
@@ -185,8 +231,20 @@ function SignInPage() {
         await verifyCode(proof);
       } else if (view === 'invitation') {
         await acceptInvitation(email, invitationCode, accessCode);
+      } else if (twoStep) {
+        await completeTwoStep({
+          email: email.trim(),
+          challengeId: twoStep.challengeId,
+          code,
+        });
       } else {
-        await signIn(email, accessCode);
+        try {
+          await signIn(email, accessCode);
+        } catch (cause) {
+          if (!(cause instanceof TwoStepRequired)) throw cause;
+          askForTwoStepCode(cause);
+          return;
+        }
       }
       const fragment = classroomFragmentAfterSignIn(
         location.pathname,
@@ -208,9 +266,11 @@ function SignInPage() {
     <AccountAccessPage
       frameId="main-content"
       eyebrow="Becomuna"
-      title={accessTitles[view]}
+      title={twoStep ? 'Enter your sign-in code' : accessTitles[view]}
       subtitle="Use the email address associated with your account."
-      method={view === 'invitation' ? 'invitation' : view}
+      method={
+        view === 'invitation' ? 'invitation' : twoStep ? 'email-code' : view
+      }
       email={email}
       onEmailChange={setEmail}
       credential={accessCode}
@@ -224,7 +284,7 @@ function SignInPage() {
             },
           }
         : {})}
-      {...(challengeId
+      {...(challengeId || twoStep
         ? { oneTimeCode: { value: code, onChange: setCode } }
         : {})}
       {...(challengeId && view === 'password-reset'
@@ -257,25 +317,33 @@ function SignInPage() {
       }
       footerLinks={publicDocumentLinks}
       alternatives={
-        view === 'password'
+        twoStep
           ? [
               {
-                label: 'Email me a code instead',
-                onSelect: () => choose('email-code'),
+                label: 'Send a new code',
+                onSelect: () => void resendTwoStepCode(),
               },
-              {
-                label: 'Forgot password?',
-                onSelect: () => choose('password-reset'),
-              },
+              back,
             ]
-          : challengeId
+          : view === 'password'
             ? [
-                { label: 'Send a new code', onSelect: () => void sendCode() },
-                back,
+                {
+                  label: 'Email me a code instead',
+                  onSelect: () => choose('email-code'),
+                },
+                {
+                  label: 'Forgot password?',
+                  onSelect: () => choose('password-reset'),
+                },
               ]
-            : [back]
+            : challengeId
+              ? [
+                  { label: 'Send a new code', onSelect: () => void sendCode() },
+                  back,
+                ]
+              : [back]
       }
-      {...(view === 'password'
+      {...(view === 'password' && !twoStep
         ? {
             entryPoints: [
               {
@@ -435,9 +503,8 @@ function ContextControls() {
 }
 
 const accountDestinations: Record<string, string> = {
-  profile: '/me/professional-profile',
+  profile: '/me/settings/profile',
   settings: '/me/settings',
-  'role-invitation': '/me/role-invitation',
 };
 
 function AuthenticatedShell({ children }: { children: ReactNode }) {
@@ -493,11 +560,6 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                     label: 'Settings',
                     icon: <ProductIcon name="settings" />,
                   },
-                  {
-                    id: 'role-invitation',
-                    label: 'Accept role invitation',
-                    icon: <ProductIcon name="organization" />,
-                  },
                 ]
               : []),
             {
@@ -518,7 +580,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         />
       }
     >
-      {children}
+      <AccountPreferencesProvider>{children}</AccountPreferencesProvider>
       <IdleSessionWarning key={scopeKey} />
       <UnsavedChangesGuard />
     </ProductShell>

@@ -27,12 +27,12 @@ void test('runtime is opt-in, classifies routes and deduplicates repeated render
       });
     },
   };
-  runtime.sync(scope, '/me/activity', 'a');
+  runtime.sync(scope, '/me/settings/activity', 'a');
   await runtime.flush();
   assert.equal(batches.length, 0);
   const allowed = { ...scope, collectionAllowed: true };
-  runtime.sync(allowed, '/me/activity', 'a');
-  runtime.sync(allowed, '/me/activity', 'a');
+  runtime.sync(allowed, '/me/settings/activity', 'a');
+  runtime.sync(allowed, '/me/settings/activity', 'a');
   runtime.sync(allowed, '/student-services/safeguarding/private-id', 'b');
   runtime.sync(allowed, '/calendar/new', 'c');
   await runtime.flush();
@@ -59,7 +59,7 @@ void test('runtime drops old observations on credential and policy changes', asy
       return Promise.resolve({ status: 'discard' });
     },
   };
-  runtime.sync(scope, '/me/activity', 'a');
+  runtime.sync(scope, '/me/settings/activity', 'a');
   runtime.sync({ ...scope, generation: {} }, '/me/settings', 'b');
   await runtime.flush();
   assert.deepEqual(

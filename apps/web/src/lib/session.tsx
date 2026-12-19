@@ -56,11 +56,29 @@ export interface SessionValue {
 
 type EmailProof =
   paths['/api/v1/auth/email-sessions']['post']['requestBody']['content']['application/json'];
+/** A correct password on an account with two-step verification: a code was
+ * emailed to the sign-in address and completeTwoStep finishes signing in. */
+export class TwoStepRequired extends Error {
+  constructor(
+    readonly challenge: {
+      challengeId: string;
+      destination: string;
+      expiresAt: string;
+    },
+    message: string,
+  ) {
+    super(message);
+    this.name = 'TwoStepRequired';
+  }
+}
+
 export interface AuthenticationValue {
   requestCode: (email: string, purpose: 'reset' | 'sign-in') => Promise<string>;
   verifyCode: (proof: EmailProof) => Promise<SessionData>;
   resetPassword: (proof: EmailProof, accessCode: string) => Promise<void>;
   signIn: (email: string, accessCode: string) => Promise<SessionData>;
+  /** Redeems the emailed code after signIn threw TwoStepRequired. */
+  completeTwoStep: (proof: EmailProof) => Promise<SessionData>;
   acceptInvitation: (
     email: string,
     invitationCode: string,
@@ -294,8 +312,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           headers: signInHeaders(),
           body: { email, accessCode },
         });
+        const refusal = response.error as
+          | {
+              code?: string;
+              message?: string;
+              twoStep?: {
+                challengeId: string;
+                destination: string;
+                expiresAt: string;
+              };
+            }
+          | undefined;
+        if (refusal?.code === 'two_step_required' && refusal.twoStep)
+          throw new TwoStepRequired(
+            refusal.twoStep,
+            refusal.message ||
+              'Enter the code sent to your email to finish signing in.',
+          );
         return await acceptSession(unwrap(response));
       } catch (cause) {
+        if (cause instanceof TwoStepRequired) throw cause;
         const nextError =
           cause instanceof Error
             ? cause
@@ -468,6 +504,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             body: { email, purpose },
           }),
         ).challengeId;
+      },
+      async completeTwoStep(proof) {
+        setError(undefined);
+        return acceptSession(
+          unwrap(
+            await client.POST('/api/v1/auth/two-step-sessions', {
+              headers: signInHeaders(),
+              body: proof,
+            }),
+          ),
+        );
       },
       async verifyCode(proof) {
         setError(undefined);
