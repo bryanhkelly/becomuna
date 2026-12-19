@@ -1478,6 +1478,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0148-launch-studio-site-setup and recorded its artifact checksum",
       "skippedMessage": "skipped 0148-launch-studio-site-setup; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0149-people-circles",
+      "sql": "0149-people-circles.sql",
+      "modelSha256": "0f4329cda06a1b76aba2708a407641d98e2a6bc84a0aa727c00a6f394b3b9d2b",
+      "schemaSha256": "139e2c3cd8a388628cae81c2f4f8f533115b72bf341ac573e13f55ea1fa1b2b5",
+      "artifact": "../forward/0149-people-circles.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0149-people-circles and recorded its artifact checksum",
+      "skippedMessage": "skipped 0149-people-circles; recorded checksum matches the forward artifact"
     }
   ]
 }

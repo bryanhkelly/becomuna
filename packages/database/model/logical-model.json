@@ -2743,15 +2743,35 @@
           "name": "label",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "audience",
+          "type": "text",
+          "nullable": false,
+          "default": "'staff'"
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "A tag's audience is staff, or admin for tags only organization managers see. Archived tags stay on records but are not offered or shown."
+      ],
       "index_candidates": [
         "owner_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "tags_audience_allowed",
+          "kind": "check",
+          "expression": "audience IN ('staff', 'admin')"
+        }
+      ]
     },
     "entity_tags": {
       "domain": "01 Foundation",
@@ -43222,6 +43242,336 @@
       "verbs": "Save a site's setup details with its kind and address",
       "history": "Each save is a site.profile.updated domain event and an audit event with the prior values",
       "security": "No direct table access; written only by update_site_setup_details and read through the site profile"
+    },
+    "person_tags": {
+      "domain": "01 Foundation",
+      "meaning": "A tag an organization puts on a person",
+      "introduced_by_forward": "0149-people-circles.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tag_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tagged_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "tag_id",
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "person_tags_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_tags_tag_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "tag_id"
+          ],
+          "target_table": "tags",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_tags_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_tags_tagged_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "tagged_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "One row per tag and person; the tag belongs to the organization.",
+        "People are not entity references, so person tags are kept apart from entity_tags."
+      ],
+      "index_candidates": [],
+      "verbs": "Tag and untag a person; filter the people directory by tag",
+      "history": "Each change is an audit event naming the tag",
+      "security": "No direct table access; written by set_person_tag (organization managers) and read through organization_people_view; admin-audience tags only reach managers"
+    },
+    "person_favorites": {
+      "domain": "01 Foundation",
+      "meaning": "A person someone marked as a favorite in an organization",
+      "introduced_by_forward": "0149-people-circles.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "owner_person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "organization_id",
+          "owner_person_id",
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "person_favorites_not_self",
+          "kind": "check",
+          "expression": "owner_person_id <> person_id"
+        },
+        {
+          "name": "person_favorites_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_favorites_owner_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "owner_person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_favorites_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Private to the person who keeps it; at most 500 per person and organization."
+      ],
+      "index_candidates": [],
+      "verbs": "Mark and unmark a favorite; filter the people directory by favorites",
+      "history": "Current state only; personal preference",
+      "security": "No direct table access; only its owner reads or changes it, through set_person_favorite and organization_people_view"
+    },
+    "person_lists": {
+      "domain": "01 Foundation",
+      "meaning": "A personal list of people someone keeps in an organization",
+      "introduced_by_forward": "0149-people-circles.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "owner_person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "person_lists_name_check",
+          "kind": "check",
+          "expression": "name = btrim(name) AND char_length(name) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "person_lists_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_lists_owner_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "owner_person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Private to its owner; at most 100 open lists per person and organization."
+      ],
+      "index_candidates": [],
+      "verbs": "Create, rename and archive a list",
+      "history": "Archived, never deleted",
+      "security": "No direct table access; only its owner reads or changes it"
+    },
+    "person_list_members": {
+      "domain": "01 Foundation",
+      "meaning": "A person on a personal list",
+      "introduced_by_forward": "0149-people-circles.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "list_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "added_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "list_id",
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "person_list_members_list_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "list_id"
+          ],
+          "target_table": "person_lists",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_list_members_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "At most 1000 people per list; only people the list's owner can read in the organization are added or shown."
+      ],
+      "index_candidates": [],
+      "verbs": "Add and remove a person",
+      "history": "Current state only",
+      "security": "No direct table access; only the list's owner reads or changes it"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
