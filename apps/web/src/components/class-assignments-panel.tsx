@@ -7,19 +7,20 @@ import {
   Notice,
   Panel,
   StatusBadge,
-  FileSelectionField,
+  DocumentUploadField,
   Textarea,
   Field,
+  type DocumentUploadProgress,
 } from '@becomuna/brentwood';
+import { uploadDocument, uploadFailed } from '../lib/document-upload.js';
 import { useState } from 'react';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
-import { putAuthorizedUpload, unwrap } from '../lib/api.js';
+import { putToStorage, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-import { uploadDocument } from '../lib/document-upload.js';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -127,6 +128,9 @@ function AssignmentSubmission({
   const { client, context, headers } = useScopedSdk();
   const [response, setResponse] = useState('');
   const [file, setFile] = useState<File>();
+  const [progress, setProgress] = useState<DocumentUploadProgress>({
+    kind: 'idle',
+  });
   const [owner] = useState(() => Symbol('assignment-response'));
   useUnsavedChangesRegistration(owner, Boolean(response.trim() || file));
   const mutation = useSdkMutation<unknown>();
@@ -148,7 +152,11 @@ function AssignmentSubmission({
                   // The learner's assignment recipient owns the attachment.
                   purpose: { recipientId: assignment.id },
                   scans: true,
-                  transfer: putAuthorizedUpload,
+                  transfer: putToStorage,
+                  onProgress: setProgress,
+                }).catch((error: unknown) => {
+                  setProgress(uploadFailed(error));
+                  throw error;
                 })
               ).uploadId,
             ]
@@ -174,6 +182,7 @@ function AssignmentSubmission({
         onAccepted: () => {
           setResponse('');
           setFile(undefined);
+          setProgress({ kind: 'idle' });
         },
         refresh: [refresh],
       },
@@ -225,14 +234,16 @@ function AssignmentSubmission({
             disabled={mutation.pending}
           />
         </Field>
-        <FileSelectionField
+        <DocumentUploadField
           label="Attachment"
-          description="Optional. The file is checked for malware before it is submitted."
           file={file ?? null}
-          onChange={(selected) => {
+          onFileChange={(selected) => {
             setFile(selected ?? undefined);
+            setProgress({ kind: 'idle' });
             setFileSelection((current) => current + 1);
           }}
+          progress={progress}
+          fileDescription="Optional, up to 100 MB. The file is checked for malware before it is submitted."
           disabled={!context.operationId || mutation.pending}
         />
         <div>

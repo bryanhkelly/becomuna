@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  uploadDocument,
-  type UploadTransfer,
-} from '../src/lib/document-upload.js';
+import { uploadDocument } from '../src/lib/document-upload.js';
 
 type Call = { path: string; init: Record<string, unknown> };
+type Transfer = Parameters<typeof uploadDocument>[2]['transfer'];
 
 function fakeClient(beginState: string) {
   const calls: Call[] = [];
@@ -49,26 +47,22 @@ function fakeClient(beginState: string) {
   };
 }
 
+/** A storage transfer that records each PUT and answers with `status`. */
 async function withFetch<T>(
   status: number,
-  run: (puts: string[]) => Promise<T>,
+  run: (puts: string[], transfer: Transfer) => Promise<T>,
 ): Promise<T> {
-  const original = globalThis.fetch;
   const puts: string[] = [];
-  globalThis.fetch = ((url: string, init: RequestInit) => {
-    puts.push(`${init.method ?? 'GET'} ${url}`);
-    return Promise.resolve(new Response(null, { status }));
-  }) as typeof fetch;
-  try {
-    return await run(puts);
-  } finally {
-    globalThis.fetch = original;
-  }
+  const transfer: Transfer = (target) => {
+    puts.push(`PUT ${target.url}`);
+    return status >= 200 && status < 300
+      ? Promise.resolve()
+      : Promise.reject(
+          new Error('The file upload was not accepted. Retry the same file.'),
+        );
+  };
+  return run(puts, transfer);
 }
-
-// Stands in for putAuthorizedUpload, which loads the web configuration.
-const transfer: UploadTransfer = (url, headers, body) =>
-  fetch(url, { method: 'PUT', ...(headers ? { headers } : {}), body });
 
 const file = new File([new Uint8Array([1, 2, 3])], 'essay.pdf', {
   type: 'application/pdf',
@@ -76,17 +70,17 @@ const file = new File([new Uint8Array([1, 2, 3])], 'essay.pdf', {
 
 void test('a scanned upload is bound to its purpose, transferred, verified and activated', async () => {
   const { client, calls } = fakeClient('pending');
-  const result = await withFetch(200, async (puts) => {
+  const result = await withFetch(200, async (puts, transfer) => {
     const uploaded = await uploadDocument(
       client,
       {},
       {
         operationId: 'operation-1',
         file,
-        transfer,
         idempotencyKey: 'submission-key-1',
         purpose: { recipientId: 'recipient-1' },
         scans: true,
+        transfer,
       },
     );
     assert.deepEqual(puts, ['PUT https://storage.example.test/object']);
@@ -115,17 +109,17 @@ void test('a scanned upload is bound to its purpose, transferred, verified and a
 
 void test('an unscanned upload stops after verification', async () => {
   const { client, calls } = fakeClient('pending');
-  const result = await withFetch(200, () =>
+  const result = await withFetch(200, (_puts, transfer) =>
     uploadDocument(
       client,
       {},
       {
         operationId: 'operation-1',
         file,
-        transfer,
         idempotencyKey: 'document-key-1',
         purpose: {},
         scans: false,
+        transfer,
       },
     ),
   );
@@ -135,17 +129,17 @@ void test('an unscanned upload stops after verification', async () => {
 
 void test('a replayed verified upload is not transferred again but is still activated', async () => {
   const { client, calls } = fakeClient('verified');
-  await withFetch(200, async (puts) => {
+  await withFetch(200, async (puts, transfer) => {
     await uploadDocument(
       client,
       {},
       {
         operationId: 'operation-1',
         file,
-        transfer,
         idempotencyKey: 'submission-key-1',
         purpose: { recipientId: 'recipient-1' },
         scans: true,
+        transfer,
       },
     );
     assert.deepEqual(puts, []);
@@ -155,7 +149,7 @@ void test('a replayed verified upload is not transferred again but is still acti
 
 void test('a refused transfer is reported and never verified', async () => {
   const { client, calls } = fakeClient('pending');
-  await withFetch(403, () =>
+  await withFetch(403, (_puts, transfer) =>
     assert.rejects(
       uploadDocument(
         client,
@@ -163,10 +157,10 @@ void test('a refused transfer is reported and never verified', async () => {
         {
           operationId: 'operation-1',
           file,
-          transfer,
           idempotencyKey: 'submission-key-1',
           purpose: { recipientId: 'recipient-1' },
           scans: true,
+          transfer,
         },
       ),
       /not accepted/,

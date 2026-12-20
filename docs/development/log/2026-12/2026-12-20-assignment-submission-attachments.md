@@ -27,12 +27,16 @@ No API or database change was needed. The learner's `GET /api/v1/classes/{classI
 
 ## Remaining work
 
-- **Scanner on main.** Main registers no runtime file scanner; only tests pass one to `createApp`. Activation answers 503 ("File scanning is unavailable") until the ClamAV scanner (`FILE_SCANNER_PROVIDER=clamav`, on the unmerged branch `claude/dazzling-keller-eebth6`, commit `8fcbba5`) reaches main and a clamd is provisioned. Until then a learner can submit text, and an attachment fails with that message rather than a refusal from the database.
-- **Brentwood control.** The request named `DocumentUploadField`. No such export exists in the pinned Brentwood, so the panel keeps the existing `FileSelectionField`. The helper `uploadDocument` did not exist before this change either.
-- **Browser regression.** Not extended. The regression starts the built API with no private storage (R2) and no scanner, so an attachment cannot complete there. It needs a local object store and the scanner configuration first.
-- **Architecture rule.** The transfer called `fetch` in `document-upload.ts`, which `architecture:check` refuses outside `lib/api.ts`, so `verify` failed on main from `872aeaff`. The PUT now lives in `putAuthorizedUpload` (`lib/api.ts`) and `uploadDocument` receives it as `transfer`, which the unit tests replace ([edit-ended-appointments](2026-12-20-edit-ended-appointments.md)).
+- **Resolved by the merge with the site documents branch.** The ClamAV scanner (`FILE_SCANNER_PROVIDER=clamav`)
+  and Brentwood's `DocumentUploadField` reached main with that merge. The Attachment field now uses
+  `DocumentUploadField` and shows upload and malware-check progress. `uploadDocument` is built on the shared
+  `runDocumentUpload` steps, and the storage PUT moved to `putToStorage` in `api.ts`, passed in as `transfer`.
+- **Scanner in production.** Activation still answers 503 until a clamd is provisioned and the scanner variables
+  are set. Until then a learner can submit text, and an attachment fails with that message.
+- **Browser regression.** Not extended. The regression starts the built API with no private storage (R2) and no
+  scanner, so an attachment cannot complete there.
 
 ## References
 
-- [Document upload](../../../../apps/web/src/lib/document-upload.ts)
-- [Unit tests](../../../../apps/web/tests/document-upload.test.ts)
+- [Document uploads](2026-12-20-document-uploads.md)
+- [Learning journeys integration test](../../../../apps/api/tests/integration/learning-journeys.test.ts)

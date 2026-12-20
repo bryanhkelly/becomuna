@@ -2247,3 +2247,130 @@ export function setPersonListMember(
     ],
   );
 }
+
+export type ComplianceStatus = 'valid' | 'expiring' | 'expired';
+
+export interface ComplianceDocument {
+  id: string;
+  documentType: string;
+  title: string;
+  issuer: string | null;
+  referenceNumber: string | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  remindDays: number;
+  notes: string | null;
+  revision: number;
+  status: ComplianceStatus;
+  daysUntilExpiry: number | null;
+  updatedAt: string;
+  file: ComplianceDocumentFile | null;
+}
+
+export interface ComplianceDocumentFile {
+  uploadId: string;
+  name: string;
+  contentType: string;
+  size: number;
+}
+
+export interface ComplianceDocumentType {
+  key: string;
+  label: string;
+  group: string;
+  physicalOnly: boolean;
+  recommended: boolean;
+  expires: boolean;
+}
+
+export interface SiteComplianceDocuments {
+  siteId: string;
+  organizationId: string;
+  delivery: SiteDelivery;
+  today: string;
+  types: ComplianceDocumentType[];
+  documents: ComplianceDocument[];
+  missing: string[];
+  summary: {
+    valid: number;
+    expiring: number;
+    expired: number;
+    missing: number;
+  };
+}
+
+export interface ComplianceDocumentChange {
+  expectedRevision: number;
+  documentType: string;
+  title: string;
+  issuer: string | null;
+  referenceNumber: string | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  remindDays: number;
+  notes: string | null;
+  /** A finished upload to attach; null keeps the copy the document has. */
+  fileUploadId: string | null;
+}
+
+export function listSiteComplianceDocuments(
+  sql: Sql,
+  organizationId: string,
+  siteId: string,
+) {
+  return sql.query<{ register: SiteComplianceDocuments }>(
+    'SELECT becomuna_auth.list_site_compliance_documents($1,$2) AS register',
+    [organizationId, siteId],
+  );
+}
+
+export function recordSiteComplianceDocument(
+  sql: Sql,
+  sessionId: string,
+  digest: string,
+  organizationId: string,
+  siteId: string,
+  documentId: string,
+  body: ComplianceDocumentChange,
+) {
+  return sql.query<{ document: ComplianceDocument }>(
+    'SELECT becomuna_auth.record_site_compliance_document($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) AS document',
+    [
+      ...sessionArgs(sessionId, digest),
+      organizationId,
+      siteId,
+      documentId,
+      body.expectedRevision,
+      body.documentType,
+      body.title,
+      body.issuer,
+      body.referenceNumber,
+      body.issuedOn,
+      body.expiresOn,
+      body.remindDays,
+      body.notes,
+      body.fileUploadId,
+    ],
+  );
+}
+
+export function archiveSiteComplianceDocument(
+  sql: Sql,
+  sessionId: string,
+  digest: string,
+  organizationId: string,
+  siteId: string,
+  documentId: string,
+  expectedRevision: number,
+) {
+  return sql.query(
+    'SELECT becomuna_auth.archive_site_compliance_document($1,$2,$3,$4,$5,$6)',
+    [
+      ...sessionArgs(sessionId, digest),
+      organizationId,
+      siteId,
+      documentId,
+      expectedRevision,
+    ],
+  );
+}

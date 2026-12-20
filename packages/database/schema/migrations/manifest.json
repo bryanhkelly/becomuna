@@ -1578,6 +1578,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0158-edit-ended-appointments and recorded its artifact checksum",
       "skippedMessage": "skipped 0158-edit-ended-appointments; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0159-site-compliance-documents",
+      "sql": "0159-site-compliance-documents.sql",
+      "modelSha256": "bb4b5764e9f52704ea95edc94c53e85cddd4a5f54dd1b71aa88f1e5824579166",
+      "schemaSha256": "29e1b8ab2efe8e864e1c11c244302efcf963f2e168c753a63efece3433877f71",
+      "artifact": "../forward/0159-site-compliance-documents.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0159-site-compliance-documents and recorded its artifact checksum",
+      "skippedMessage": "skipped 0159-site-compliance-documents; recorded checksum matches the forward artifact"
     }
   ]
 }

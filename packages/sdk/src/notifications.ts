@@ -62,6 +62,15 @@ export type NotificationSubject =
       dueAt: string;
     }
   | {
+      type: 'site_compliance';
+      stage: 'expiring' | 'expired';
+      organizationId: string;
+      siteId: string;
+      documentId: string;
+      title: string;
+      expiresOn: string;
+    }
+  | {
       type: 'attendance_excuse_reviewed';
       requestId: string;
       decision: 'approved' | 'denied';
@@ -269,6 +278,12 @@ export const notificationTypes: Readonly<
     kind: 'reminder',
     producerKey: { field: 'source', value: 'assignment_due' },
     category: 'Learning',
+    messageClass: 'action_required',
+  },
+  site_compliance: {
+    kind: 'reminder',
+    producerKey: { field: 'source', value: 'site_compliance' },
+    category: 'Schedule',
     messageClass: 'action_required',
   },
   attendance_excuse_reviewed: {
@@ -494,6 +509,30 @@ export function classifyNotification(notification: {
       ? { type: 'assignment_due', assignmentId, classId, dueAt }
       : undefined;
   }
+  if (kind === 'reminder' && source === 'site_compliance') {
+    const stage = payload['stage'];
+    const organizationId = text(payload['organizationId']);
+    const siteId = text(payload['siteId']);
+    const documentId = text(payload['documentId']);
+    const title = text(payload['title']);
+    const expiresOn = text(payload['expiresOn']);
+    return (stage === 'expiring' || stage === 'expired') &&
+      organizationId &&
+      siteId &&
+      documentId &&
+      title &&
+      expiresOn
+      ? {
+          type: 'site_compliance',
+          stage,
+          organizationId,
+          siteId,
+          documentId,
+          title,
+          expiresOn,
+        }
+      : undefined;
+  }
   if (kind === 'reminder' && source === 'conference_booking') {
     const bookingId = text(payload['bookingId']);
     return bookingId ? { type: 'conference_booking', bookingId } : undefined;
@@ -705,6 +744,10 @@ export function notificationTitle(subject: NotificationSubject): string {
       return `Upcoming ${calendarSubjectNames[subject.context].toLowerCase()}`;
     case 'assignment_due':
       return 'Assignment due tomorrow';
+    case 'site_compliance':
+      return subject.stage === 'expired'
+        ? 'Site document expired'
+        : 'Site document expiring soon';
     case 'attendance_excuse_reviewed':
       return subject.decision === 'approved'
         ? 'Absence excuse approved'

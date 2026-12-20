@@ -76,21 +76,29 @@ export function requestId() {
   return crypto.randomUUID();
 }
 
+const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
+
 /**
- * Sends file bytes to the storage target an upload command authorized. The
- * URL and headers come from the API; the request carries no Becomuna
- * credentials and follows no redirect.
+ * Sends a file's bytes straight to private storage through a signed PUT the
+ * API issued. A retry after a successful PUT may answer 412; only the API's
+ * verification of the stored bytes establishes that they are right.
  */
-export function putAuthorizedUpload(
-  url: string,
-  headers: Record<string, string> | undefined,
-  body: Blob,
-) {
-  return fetch(url, {
+export async function putToStorage(
+  target: { url: string; headers: Record<string, string> },
+  file: Blob,
+): Promise<void> {
+  const url = new URL(target.url);
+  if (url.protocol !== 'https:' && !loopback.has(url.hostname)) {
+    throw new Error('Private upload target unavailable.');
+  }
+  const response = await fetch(url.toString(), {
     method: 'PUT',
-    ...(headers ? { headers } : {}),
-    body,
+    headers: target.headers,
+    body: file,
     credentials: 'omit',
     redirect: 'error',
   });
+  if (!response.ok && response.status !== 412) {
+    throw new Error('The file upload was not accepted. Retry the same file.');
+  }
 }
