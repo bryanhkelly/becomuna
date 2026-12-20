@@ -43740,6 +43740,100 @@
       "history": "Deleted when its owner deletes it; saves and deletions are audited without the contact's details",
       "security": "No direct table access; only its owner reads or changes it"
     },
+    "site_compliance_uploads": {
+      "domain": "01 Foundation",
+      "meaning": "A copy of a site compliance document's file: an upload bound to one site, finished once its stored bytes are verified and a malware scanner cleared them",
+      "introduced_by_forward": "0157-site-compliance-documents.sql",
+      "columns": [
+        {
+          "name": "upload_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "file_upload_intents.id"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "file_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "scan_provider",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scan_reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scanned_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "site_compliance_uploads_file_name_check",
+          "kind": "check",
+          "expression": "file_name = btrim(file_name) AND length(file_name) BETWEEN 1 AND 255 AND file_name !~ '[/\\\\[:cntrl:]]'"
+        },
+        {
+          "name": "site_compliance_uploads_scan_check",
+          "kind": "check",
+          "expression": "(scan_provider IS NULL AND scan_reference IS NULL AND scanned_at IS NULL) OR (length(btrim(scan_provider)) BETWEEN 1 AND 128 AND length(btrim(scan_reference)) BETWEEN 1 AND 512 AND scanned_at IS NOT NULL)"
+        },
+        {
+          "name": "site_compliance_uploads_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "site_compliance_uploads_site_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "site_id"
+          ],
+          "target_table": "sites",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Reserved on the site's current operation; finished only with scan evidence for the declared bytes.",
+        "Never activated as a shared asset."
+      ],
+      "index_candidates": [
+        "site_id"
+      ],
+      "verbs": "Reserve, finish and download a copy of a site's compliance document",
+      "history": "Saving a document with a copy records the upload in its audit event",
+      "security": "No direct table access; reserved, finished and read only by people who manage the site"
+    },
     "site_compliance_documents": {
       "domain": "01 Foundation",
       "meaning": "A permit, inspection, insurance policy or other document a site keeps, with its expiry date and reminder window",
@@ -43834,6 +43928,11 @@
           "name": "archived_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "file_upload_id",
+          "type": "uuid",
+          "nullable": true
         }
       ],
       "structured_constraints": [
@@ -43920,12 +44019,24 @@
           "target_columns": [
             "id"
           ]
+        },
+        {
+          "name": "site_compliance_documents_file_upload_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "file_upload_id"
+          ],
+          "target_table": "site_compliance_uploads",
+          "target_columns": [
+            "upload_id"
+          ]
         }
       ],
       "constraints": [
         "Each save advances the revision and is checked against the expected revision; replaying a save returns it.",
         "Status is valid, expiring or expired by the site calendar date; archived records are kept for history.",
-        "Site managers get one reminder when a document enters its reminder window and one when it expires."
+        "Site managers get one reminder when a document enters its reminder window and one when it expires.",
+        "A document holds at most one copy, a finished and scanned upload for the same site that no other document holds."
       ],
       "index_candidates": [
         "site_id where not archived",
@@ -43933,7 +44044,12 @@
       ],
       "verbs": "Record, update and archive a site's compliance documents",
       "history": "Each record, update and archive is an audit event",
-      "security": "No direct table access; read and written only by people who manage the site through list, record and archive functions"
+      "security": "No direct table access; read and written only by people who manage the site through list, record and archive functions",
+      "unique": [
+        [
+          "file_upload_id"
+        ]
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

@@ -62,6 +62,7 @@ import { registerFileUploadRoutes } from './modules/files/routes.js';
 import { loadFileStorage } from './modules/files/configuration.js';
 import type { FileScanner } from './modules/files/quarantine.js';
 import { loadFileScanner } from './modules/files/clamav-scanner.js';
+import { registerSiteComplianceFileRoutes } from './modules/files/site-compliance-files.js';
 import type { FileStorage } from './modules/files/storage.js';
 import { loadLaunchConversationAssistant } from './launch-conversation-assistant.js';
 import type { LaunchConversationAssistant } from './modules/launch/conversation-service.js';
@@ -520,12 +521,9 @@ export async function createApp(
   registerLearningRoutes(app, database);
   registerStudyGroupRoutes(app, database);
   const fileStorage = overrides.fileStorage ?? loadFileStorage();
-  registerFileUploadRoutes(
-    app,
-    database,
-    fileStorage,
-    overrides.fileScanner ?? loadFileScanner(fileStorage),
-  );
+  const fileScanner = overrides.fileScanner ?? loadFileScanner(fileStorage);
+  registerFileUploadRoutes(app, database, fileStorage, fileScanner);
+  registerSiteComplianceFileRoutes(app, database, fileStorage, fileScanner);
   registerConferenceRoutes(app, database);
   registerPeopleRoutes(app, database);
   registerSisRoutes(app, database);

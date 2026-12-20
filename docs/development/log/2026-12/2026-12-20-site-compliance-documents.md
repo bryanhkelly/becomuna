@@ -51,8 +51,8 @@ naming ClamAV), so the scanner was written here against the existing `FileScanne
 - Provision a clamd next to the API with current signatures and StreamMaxLength of at least 100 MiB, then set
   the scanner variables. Not verified against a real clamd here: its signature download is not reachable from
   this environment.
-- Attach scanned copies to compliance documents. Uploads are bound to an operation workspace with catalog
-  authority today; a site-scoped upload path is needed so site managers can attach files.
+- Attach scanned copies to compliance documents: done in the same migration before it reached primary; see
+  [document uploads](2026-12-20-document-uploads.md).
 
 ## References
 

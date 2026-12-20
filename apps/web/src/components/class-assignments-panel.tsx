@@ -7,10 +7,12 @@ import {
   Notice,
   Panel,
   StatusBadge,
-  FileSelectionField,
+  DocumentUploadField,
   Textarea,
   Field,
+  type DocumentUploadProgress,
 } from '@becomuna/brentwood';
+import { uploadDocument, uploadFailed } from '../lib/document-upload.js';
 import { useState } from 'react';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import { Link } from 'react-router-dom';
@@ -120,51 +122,52 @@ async function uploadAttachment(
   assignmentRevisionId: string,
   file: File,
   idempotencyKey: string,
+  onProgress: (progress: DocumentUploadProgress) => void,
 ): Promise<string> {
-  const digest = Array.from(
-    new Uint8Array(
-      await crypto.subtle.digest('SHA-256', await file.arrayBuffer()),
-    ),
-  )
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('');
-  const begin = unwrap(
-    await client.POST('/api/v1/files/uploads/batch', {
-      headers,
-      body: {
-        operationId,
-        files: [
-          {
-            contentType: file.type || 'application/octet-stream',
-            size: file.size,
-            sha256: digest,
-            idempotencyKey,
-            assignmentRevisionId,
-          },
-        ],
+  return uploadDocument(
+    file,
+    {
+      scans: false,
+      reserve: async (sha256) => {
+        const begin = unwrap(
+          await client.POST('/api/v1/files/uploads/batch', {
+            headers,
+            body: {
+              operationId,
+              files: [
+                {
+                  contentType: file.type || 'application/octet-stream',
+                  size: file.size,
+                  sha256,
+                  idempotencyKey,
+                  assignmentRevisionId,
+                },
+              ],
+            },
+          }),
+        );
+        const upload = begin.items[0];
+        if (!upload)
+          throw new Error('No authorized upload target was returned.');
+        return upload;
       },
-    }),
-  );
-  const upload = begin.items[0];
-  if (upload?.state === 'verified') return upload.uploadId;
-  if (!upload?.upload)
-    throw new Error('No authorized upload target was returned.');
-  const response = await fetch(upload.upload.url, {
-    method: 'PUT',
-    headers: upload.upload.headers,
-    body: file,
-  });
-  if (!response.ok) throw new Error('The file upload was not accepted.');
-  unwrap(
-    await client.POST(
-      '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
-      {
-        headers,
-        params: { path: { operationId, uploadId: upload.uploadId } },
+      finish: async (upload) => {
+        if (upload.state !== 'verified') {
+          unwrap(
+            await client.POST(
+              '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+              {
+                headers,
+                params: { path: { operationId, uploadId: upload.uploadId } },
+              },
+            ),
+          );
+        }
+        return upload.uploadId;
       },
-    ),
+    },
+    onProgress,
   );
-  return upload.uploadId;
 }
 
 function AssignmentSubmission({
@@ -183,6 +186,9 @@ function AssignmentSubmission({
   const { client, context, headers } = useScopedSdk();
   const [response, setResponse] = useState('');
   const [file, setFile] = useState<File>();
+  const [progress, setProgress] = useState<DocumentUploadProgress>({
+    kind: 'idle',
+  });
   const [owner] = useState(() => Symbol('assignment-response'));
   useUnsavedChangesRegistration(owner, Boolean(response.trim() || file));
   const mutation = useSdkMutation<unknown>();
@@ -203,7 +209,11 @@ function AssignmentSubmission({
                 assignment.revisionId,
                 file,
                 idempotencyKey,
-              ),
+                setProgress,
+              ).catch((error: unknown) => {
+                setProgress(uploadFailed(error));
+                throw error;
+              }),
             ]
           : [];
         return unwrap(
@@ -227,6 +237,7 @@ function AssignmentSubmission({
         onAccepted: () => {
           setResponse('');
           setFile(undefined);
+          setProgress({ kind: 'idle' });
         },
         refresh: [refresh],
       },
@@ -278,13 +289,16 @@ function AssignmentSubmission({
             disabled={mutation.pending}
           />
         </Field>
-        <FileSelectionField
+        <DocumentUploadField
           label="Attachment"
           file={file ?? null}
-          onChange={(selected) => {
+          onFileChange={(selected) => {
             setFile(selected ?? undefined);
+            setProgress({ kind: 'idle' });
             setFileSelection((current) => current + 1);
           }}
+          progress={progress}
+          fileDescription="Up to 100 MB."
           disabled={!context.operationId || mutation.pending}
         />
         <div>

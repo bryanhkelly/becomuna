@@ -1,12 +1,13 @@
 import {
   Button,
+  DocumentUploadField,
   Notice,
-  FileSelectionField,
-  Spinner,
   Stack,
+  type DocumentUploadProgress,
 } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
 import { apiHeaders, unwrap } from '../lib/api.js';
+import { uploadDocument, uploadFailed } from '../lib/document-upload.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
   curriculumManifestMaximumBytes,
@@ -23,7 +24,9 @@ export function CurriculumAssetUpload({
   const { context, client: api } = useApiContext();
   const [file, setFile] = useState<File>();
   const [pending, setPending] = useState(false);
-  const [status, setStatus] = useState('');
+  const [progress, setProgress] = useState<DocumentUploadProgress>({
+    kind: 'idle',
+  });
   const [error, setError] = useState('');
   const [assetId, setAssetId] = useState('');
   const [preview, setPreview] =
@@ -76,75 +79,50 @@ export function CurriculumAssetUpload({
       }
       const headers = apiHeaders(context);
       const operationId = context.operationId;
-      setStatus('Calculating file digest.');
-      const digest = await crypto.subtle.digest(
-        'SHA-256',
-        await file.arrayBuffer(),
-      );
-      const sha256 = Array.from(new Uint8Array(digest), (byte) =>
-        byte.toString(16).padStart(2, '0'),
-      ).join('');
       if (!command.current) command.current = crypto.randomUUID();
-      setStatus('Requesting private upload.');
-      const begun = unwrap(
-        await api.POST('/api/v1/files/uploads', {
-          headers,
-          body: {
-            operationId,
-            contentType,
-            size: file.size,
-            sha256,
-            idempotencyKey: command.current,
+      const idempotencyKey = command.current;
+      const activated = await uploadDocument(
+        file,
+        {
+          reserve: async (sha256) =>
+            unwrap(
+              await api.POST('/api/v1/files/uploads', {
+                headers,
+                body: {
+                  operationId,
+                  contentType,
+                  size: file.size,
+                  sha256,
+                  idempotencyKey,
+                },
+              }),
+            ),
+          finish: async (begun) => {
+            const params = { path: { operationId, uploadId: begun.uploadId } };
+            const verified = unwrap(
+              await api.POST(
+                '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+                { headers, params },
+              ),
+            );
+            if (verified.state !== 'verified') {
+              throw new Error('The file has not been verified.');
+            }
+            return unwrap(
+              await api.POST(
+                '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+                { headers, params },
+              ),
+            );
           },
-        }),
-      );
-      const params = { path: { operationId, uploadId: begun.uploadId } };
-      if (begun.state === 'expired' || begun.state === 'cancelled') {
-        throw new Error(
-          'Upload is no longer active. Reselect the file to start a new upload.',
-        );
-      }
-      if (begun.state === 'pending') {
-        if (!begun.upload || new URL(begun.upload.url).protocol !== 'https:') {
-          throw new Error('Private upload target unavailable.');
-        }
-        setStatus('Uploading file.');
-        const response = await fetch(begun.upload.url, {
-          method: 'PUT',
-          headers: begun.upload.headers,
-          body: file,
-          credentials: 'omit',
-          redirect: 'error',
-        });
-        // A prior successful PUT may return 412 on retry. Only server
-        // verification can establish that the stored bytes are correct.
-        if (!response.ok && response.status !== 412) {
-          throw new Error('Private file upload failed. Retry the same file.');
-        }
-      }
-      setStatus('Verifying stored bytes.');
-      const verified = unwrap(
-        await api.POST(
-          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
-          { headers, params },
-        ),
-      );
-      if (verified.state !== 'verified') {
-        throw new Error('The file has not been verified.');
-      }
-      setStatus('Checking quarantine clearance.');
-      const activated = unwrap(
-        await api.POST(
-          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
-          { headers, params },
-        ),
+        },
+        setProgress,
       );
       setAssetId(activated.assetId);
-      setStatus('Asset activated. Grant content rights separately before use.');
       onActivated(activated.assetId);
     } catch (caught) {
+      setProgress(uploadFailed(caught));
       setError(caught instanceof Error ? caught.message : 'Upload failed.');
-      setStatus('');
     } finally {
       busy.current = false;
       setPending(false);
@@ -153,17 +131,24 @@ export function CurriculumAssetUpload({
 
   return (
     <Stack>
-      <FileSelectionField
+      <DocumentUploadField
         label={manifest ? 'Curriculum plan JSON' : 'Curriculum file'}
         file={file ?? null}
         disabled={pending}
-        onChange={(selected) => {
+        progress={progress}
+        accept={manifest ? 'application/json,.json' : undefined}
+        fileDescription={
+          manifest
+            ? 'A JSON plan up to 8 MB.'
+            : 'Up to 100 MB. Files are checked for malware before they are kept.'
+        }
+        onFileChange={(selected) => {
           setFile(selected ?? undefined);
           command.current = '';
           setPreview(undefined);
           setAssetId('');
           setError('');
-          setStatus('');
+          setProgress({ kind: 'idle' });
         }}
       />
       {manifest ? (
@@ -218,10 +203,9 @@ export function CurriculumAssetUpload({
       {!context.operationId ? (
         <p>Select an authorized operation first.</p>
       ) : null}
-      {pending && status ? <Spinner label={status} /> : null}
-      {!pending && status ? (
+      {assetId ? (
         <Notice tone="success" announcement="polite">
-          {status}
+          Asset activated. Grant content rights separately before use.
         </Notice>
       ) : null}
       {error ? (

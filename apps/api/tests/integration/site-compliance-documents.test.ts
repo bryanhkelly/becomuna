@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
@@ -9,6 +9,8 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import type { ScanDecision } from '../../src/modules/files/quarantine.js';
+import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
 const supported = Boolean(
@@ -72,6 +74,28 @@ void test(
       runtime.password = PASSWORD;
 
       const mailbox = new Map<string, string>();
+      // Private storage serves the declared bytes; the scanner's verdict is set per step.
+      const scanBytes = Buffer.from('%PDF-1.4 certificate of occupancy');
+      const scanDigest = createHash('sha256').update(scanBytes).digest('hex');
+      let verdict: ScanDecision['verdict'] = 'clean';
+      const fileStorage = createR2Storage(
+        {
+          accountId: 'a'.repeat(32),
+          bucket: 'test-private',
+          accessKeyId: 'test-key',
+          secretAccessKey: 'test-secret',
+          namespace: 'isolated-test',
+        },
+        () =>
+          Promise.resolve(
+            new Response(new Uint8Array(scanBytes), {
+              headers: {
+                'Content-Length': String(scanBytes.length),
+                'Content-Type': 'application/pdf',
+              },
+            }),
+          ),
+      );
       app = await createApp(
         loadConfig({
           NODE_ENV: 'test',
@@ -93,6 +117,16 @@ void test(
                 return Promise.resolve({ state: 'accepted' });
               },
             },
+          },
+          fileStorage,
+          fileScanner: {
+            scan: (object) =>
+              Promise.resolve({
+                provider: 'fixture-scanner',
+                reference: 'fixture-evidence-receipt',
+                sha256: object.sha256,
+                verdict,
+              }),
           },
         },
       );
@@ -190,6 +224,7 @@ void test(
           expiresOn?: string | null;
           remindDays?: number;
           notes?: string | null;
+          fileUploadId?: string | null;
         },
       ) =>
         client.PUT(one, {
@@ -202,6 +237,7 @@ void test(
             expiresOn: null,
             remindDays: 30,
             notes: null,
+            fileUploadId: null,
             ...body,
           },
         });
@@ -370,6 +406,131 @@ void test(
         'site.compliance_document.archived,site.compliance_document.recorded',
       );
 
+      // A copy of the file: reserved for the site, uploaded, verified and
+      // scanned, then attached to a document and downloaded.
+      const reserve = (idempotencyKey: string, sha256 = scanDigest) =>
+        client.POST(`${base}/uploads`, {
+          headers,
+          params: { path },
+          body: {
+            idempotencyKey,
+            fileName: 'occupancy.pdf',
+            contentType: 'application/pdf',
+            size: scanBytes.length,
+            sha256,
+          },
+        });
+      const reserved = await reserve('occupancy-scan');
+      assert.equal(reserved.response.status, 200);
+      assert.equal(reserved.data?.state, 'pending');
+      assert.ok(reserved.data?.upload?.url);
+      const uploadId = reserved.data?.uploadId ?? '';
+      assert.equal((await reserve('occupancy-scan')).data?.uploadId, uploadId);
+      assert.equal(
+        (await reserve('occupancy-scan', 'f'.repeat(64))).response.status,
+        409,
+      );
+      const finish = (id: string) =>
+        client.POST(`${base}/uploads/{uploadId}/finish`, {
+          headers,
+          params: { path: { ...path, uploadId: id } },
+        });
+      const occupancyNow = () =>
+        list().then((register) => {
+          const found = register.documents.find((d) => d.id === occupancy);
+          assert.ok(found);
+          return found;
+        });
+      const unscanned = await record(occupancy, {
+        expectedRevision: (await occupancyNow()).revision,
+        documentType: 'certificate_of_occupancy',
+        title: 'Certificate of occupancy',
+        fileUploadId: uploadId,
+      });
+      assert.equal(unscanned.response.status, 422);
+      verdict = 'infected';
+      assert.equal((await finish(uploadId)).response.status, 422);
+      verdict = 'clean';
+      const finished = await finish(uploadId);
+      assert.equal(finished.response.status, 200);
+      assert.equal(finished.data?.name, 'occupancy.pdf');
+      assert.equal(finished.data?.size, scanBytes.length);
+      assert.equal((await finish(uploadId)).response.status, 200);
+      // A site copy never becomes a shared asset.
+      assert.equal(
+        psql(
+          database,
+          `DO $$ BEGIN
+             INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+               VALUES('${uploadId}','${organizationId}','assets/${organizationId}/${uploadId}',
+                 'application/pdf','${scanDigest}','restricted');
+             UPDATE file_upload_intents SET activated_asset_id=id,scan_provider='x',
+               scan_reference='y',activated_at=now() WHERE id='${uploadId}';
+             RAISE NOTICE 'activated';
+           EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
+           SELECT count(*) FROM assets WHERE id='${uploadId}';`,
+        ),
+        '0',
+      );
+      const before = await occupancyNow();
+      assert.equal(before.file, null);
+      const withCopy = {
+        expectedRevision: before.revision,
+        documentType: 'certificate_of_occupancy',
+        title: 'Certificate of occupancy',
+        issuer: before.issuer,
+        referenceNumber: before.referenceNumber,
+        issuedOn: before.issuedOn,
+        fileUploadId: uploadId,
+      };
+      const attached = await record(occupancy, withCopy);
+      assert.equal(attached.response.status, 200);
+      assert.equal(attached.data?.file?.name, 'occupancy.pdf');
+      assert.equal(attached.data?.revision, before.revision + 1);
+      assert.equal(
+        (await record(occupancy, withCopy)).data?.revision,
+        before.revision + 1,
+      );
+      // Saving without a new copy keeps the one it has.
+      const kept = await record(occupancy, {
+        ...withCopy,
+        expectedRevision: before.revision + 1,
+        notes: 'Posted by the front door',
+        fileUploadId: null,
+      });
+      assert.equal(kept.response.status, 200);
+      assert.equal(kept.data?.file?.uploadId, uploadId);
+      const downloaded = await client.GET(`${one}/file`, {
+        headers,
+        params: { path: { ...path, documentId: occupancy } },
+      });
+      assert.equal(downloaded.response.status, 200);
+      assert.equal(downloaded.data?.name, 'occupancy.pdf');
+      assert.ok(downloaded.data?.url.includes(uploadId));
+      const noCopy = await client.GET(`${one}/file`, {
+        headers,
+        params: { path: { ...path, documentId: lease } },
+      });
+      assert.equal(noCopy.response.status, 404);
+      const leaseNow = (await list()).documents.find((d) => d.id === lease);
+      assert.ok(leaseNow);
+      const reused = await record(lease, {
+        expectedRevision: leaseNow.revision,
+        documentType: 'lease_or_deed',
+        title: leaseNow.title,
+        fileUploadId: uploadId,
+      });
+      assert.equal(reused.response.status, 422);
+      assert.equal(
+        psql(
+          database,
+          `SELECT details->>'fileUploadId' FROM audit_events
+           WHERE object_type='site_compliance_document' AND object_id='${occupancy}'
+           ORDER BY occurred_at DESC LIMIT 1`,
+        ),
+        uploadId,
+      );
+
       // Another organization's manager cannot read or write this site.
       credentials.replace('');
       const other = await signUp('other@example.test', 'Other Center');
@@ -402,9 +563,27 @@ void test(
           expiresOn: null,
           remindDays: 30,
           notes: null,
+          fileUploadId: null,
         },
       });
       assert.notEqual(foreignWrite.response.status, 200);
+      const foreignFile = await client.GET(`${one}/file`, {
+        headers: { 'X-Becomuna-Organization': organizationId },
+        params: { path: { ...path, documentId: occupancy } },
+      });
+      assert.notEqual(foreignFile.response.status, 200);
+      const foreignUpload = await client.POST(`${base}/uploads`, {
+        headers: { 'X-Becomuna-Organization': organizationId },
+        params: { path },
+        body: {
+          idempotencyKey: 'foreign-scan',
+          fileName: 'foreign.pdf',
+          contentType: 'application/pdf',
+          size: scanBytes.length,
+          sha256: scanDigest,
+        },
+      });
+      assert.notEqual(foreignUpload.response.status, 200);
       credentials.replace('');
     } finally {
       await app?.close();

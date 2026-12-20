@@ -1562,8 +1562,8 @@
     {
       "version": "0157-site-compliance-documents",
       "sql": "0157-site-compliance-documents.sql",
-      "modelSha256": "6891c50772a3445501d753fd8206c02079bb40c0ac1ab909d94a40c91f1b0f5e",
-      "schemaSha256": "944a594ef15929422514ee41c968b84011ac00f34ee78852a988c1136653395d",
+      "modelSha256": "d9355a9c702b46e5739b6cdac80a7a5f40a805195bf3e6288f18c2242f7abd41",
+      "schemaSha256": "29e1b8ab2efe8e864e1c11c244302efcf963f2e168c753a63efece3433877f71",
       "artifact": "../forward/0157-site-compliance-documents.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0157-site-compliance-documents and recorded its artifact checksum",

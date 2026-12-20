@@ -1353,6 +1353,16 @@ export function registerOrganizationRoutes(
     format: 'date',
     nullable: true,
   };
+  // As the files module's site document upload returns it.
+  const complianceDocumentFile = recordSchemaOf({
+    uploadId: uuidSchema,
+    name: { type: 'string', minLength: 1, maxLength: 255 },
+    contentType: {
+      type: 'string',
+      enum: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'],
+    },
+    size: { type: 'integer', minimum: 1, maximum: 26_214_400 },
+  });
   const complianceDocument = recordSchemaOf({
     id: uuidSchema,
     documentType: text,
@@ -1367,6 +1377,7 @@ export function registerOrganizationRoutes(
     status: { type: 'string', enum: ['valid', 'expiring', 'expired'] },
     daysUntilExpiry: { type: 'integer', nullable: true },
     updatedAt: { type: 'string', format: 'date-time' },
+    file: { ...complianceDocumentFile, nullable: true },
   });
   const complianceParams = recordSchemaOf({
     organizationId: uuidSchema,
@@ -1440,6 +1451,7 @@ export function registerOrganizationRoutes(
           expiresOn: dateText,
           remindDays: { type: 'integer', minimum: 0, maximum: 365 },
           notes: optionalText(2000),
+          fileUploadId: { ...uuidSchema, nullable: true },
         }),
         response: { 200: complianceDocument, ...writeErrors },
       },

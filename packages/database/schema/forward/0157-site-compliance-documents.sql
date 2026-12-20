@@ -19,8 +19,32 @@
 --   action, so they are also emailed unless the person turned off
 --   needs-attention email. The communications worker issues them with the
 --   calendar reminders.
--- * Records are read and written only by people who manage the site. The
---   file itself (a scanned certificate) is attached in a later change.
+-- * Records are read and written only by people who manage the site.
+-- * A document can carry a copy of the file (a scanned certificate). The
+--   upload is bound to the site in site_compliance_uploads: it is reserved
+--   on the site's operation, the bytes go straight to private storage, and
+--   it is finished only after the API has verified the stored bytes and a
+--   malware scanner has cleared them. A site copy never becomes a shared
+--   asset, so catalog, assignment and distribution paths cannot reach it.
+
+CREATE TABLE public.site_compliance_uploads (
+  upload_id uuid PRIMARY KEY REFERENCES public.file_upload_intents(id),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  site_id uuid NOT NULL REFERENCES public.sites(id),
+  file_name text NOT NULL,
+  scan_provider text,
+  scan_reference text,
+  scanned_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT site_compliance_uploads_file_name_check CHECK (file_name = btrim(file_name)
+    AND length(file_name) BETWEEN 1 AND 255 AND file_name !~ '[/\\[:cntrl:]]'),
+  CONSTRAINT site_compliance_uploads_scan_check CHECK (
+    (scan_provider IS NULL AND scan_reference IS NULL AND scanned_at IS NULL)
+    OR (length(btrim(scan_provider)) BETWEEN 1 AND 128
+      AND length(btrim(scan_reference)) BETWEEN 1 AND 512 AND scanned_at IS NOT NULL))
+);
+CREATE INDEX site_compliance_uploads_site_idx ON public.site_compliance_uploads(site_id);
+REVOKE ALL ON public.site_compliance_uploads FROM PUBLIC, becomuna_app;
 
 CREATE TABLE public.site_compliance_documents (
   id uuid PRIMARY KEY,
@@ -40,6 +64,7 @@ CREATE TABLE public.site_compliance_documents (
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_by uuid NOT NULL REFERENCES public.persons(id),
   archived_at timestamptz,
+  file_upload_id uuid UNIQUE REFERENCES public.site_compliance_uploads(upload_id),
   CONSTRAINT site_compliance_documents_type_check CHECK (document_type IN (
     'certificate_of_occupancy','fire_inspection','fire_safety_equipment','elevator_certificate',
     'general_liability_insurance','property_insurance','lease_or_deed','business_license',
@@ -114,7 +139,11 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
     'remindDays',p_row.remind_days,'notes',p_row.notes,'revision',p_row.revision,
     'status',becomuna_auth.site_compliance_status(p_row.expires_on,p_row.remind_days,p_today),
     'daysUntilExpiry',CASE WHEN p_row.expires_on IS NULL THEN NULL ELSE p_row.expires_on - p_today END,
-    'updatedAt',p_row.updated_at)
+    'updatedAt',p_row.updated_at,
+    'file',(SELECT jsonb_build_object('uploadId',x.upload_id,'name',x.file_name,
+        'contentType',u.content_type,'size',u.byte_size)
+      FROM public.site_compliance_uploads x JOIN public.file_upload_intents u ON u.id=x.upload_id
+      WHERE x.upload_id=p_row.file_upload_id))
 $$;
 REVOKE ALL ON FUNCTION becomuna_auth.site_compliance_document_json(public.site_compliance_documents,date) FROM PUBLIC;
 
@@ -180,6 +209,158 @@ REVOKE ALL ON FUNCTION becomuna_auth.list_site_compliance_documents(uuid,uuid) F
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_site_compliance_documents(uuid,uuid) TO becomuna_app;
 
 -- ---------------------------------------------------------------------------
+-- 3a. A copy of a document's file.
+-- ---------------------------------------------------------------------------
+
+-- A site copy never becomes a shared asset: the generic activation path
+-- would make it reachable from catalog, assignment and distribution paths.
+CREATE FUNCTION becomuna_auth.guard_site_compliance_upload()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF NEW.activated_asset_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.site_compliance_uploads x WHERE x.upload_id=NEW.id) THEN
+    RAISE EXCEPTION 'site document upload cannot become a shared asset' USING ERRCODE='42501';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_site_compliance_upload() FROM PUBLIC;
+CREATE TRIGGER site_compliance_upload_guard
+  BEFORE UPDATE OF activated_asset_id ON public.file_upload_intents
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_site_compliance_upload();
+
+-- Reserve an upload of a document copy on the site's current operation.
+-- Replaying the same reservation returns it; a different payload conflicts.
+CREATE FUNCTION becomuna_auth.reserve_site_compliance_upload(
+  p_session uuid, p_digest text, p_organization uuid, p_site uuid,
+  p_upload uuid, p_file_name text, p_type text, p_size integer, p_sha text
+) RETURNS SETOF public.file_upload_intents
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  site_row sites%ROWTYPE;
+  operation uuid;
+  name text := btrim(p_file_name);
+  intent file_upload_intents%ROWTYPE;
+  binding site_compliance_uploads%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.list_site_compliance_documents(p_organization,p_site);
+  IF p_upload IS NULL OR name IS NULL OR length(name) NOT BETWEEN 1 AND 255
+     OR name ~ '[/\\[:cntrl:]]'
+     OR p_type IS NULL OR p_type NOT IN ('application/pdf','image/png','image/jpeg','image/webp')
+     OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 26214400
+     OR p_sha IS NULL OR p_sha !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid compliance document file' USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO site_row FROM sites s WHERE s.id=p_site AND s.owner_id=p_organization;
+  IF site_row.status NOT IN ('draft','active') THEN
+    RAISE EXCEPTION 'site is not editable in its current lifecycle state' USING ERRCODE='23514';
+  END IF;
+  SELECT l.operation_id INTO operation FROM operation_sites l
+    JOIN operations op ON op.id=l.operation_id
+  WHERE l.site_id=p_site AND op.operator_id=p_organization AND op.status='active'
+    AND l.valid_from<=now() AND (l.valid_to IS NULL OR l.valid_to>now())
+  ORDER BY l.valid_from DESC, l.id DESC LIMIT 1;
+  IF operation IS NULL THEN
+    RAISE EXCEPTION 'site has no active operation for uploads' USING ERRCODE='23514';
+  END IF;
+
+  SELECT * INTO intent FROM file_upload_intents u WHERE u.id=p_upload FOR UPDATE;
+  IF FOUND THEN
+    SELECT * INTO binding FROM site_compliance_uploads x WHERE x.upload_id=p_upload;
+    IF NOT FOUND OR binding.site_id<>p_site OR binding.organization_id<>p_organization
+       OR binding.file_name<>name OR intent.actor_id<>actor_id
+       OR intent.content_type<>p_type OR intent.byte_size<>p_size OR intent.sha256<>p_sha THEN
+      RAISE EXCEPTION 'upload payload conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN NEXT intent;
+    RETURN;
+  END IF;
+  INSERT INTO file_upload_intents(id,organization_id,operation_id,actor_id,content_type,byte_size,sha256,expires_at)
+  VALUES (p_upload,p_organization,operation,actor_id,p_type,p_size,p_sha,clock_timestamp()+interval '15 minutes')
+  RETURNING * INTO intent;
+  INSERT INTO site_compliance_uploads(upload_id,organization_id,site_id,file_name)
+  VALUES (p_upload,p_organization,p_site,name);
+  RETURN NEXT intent;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reserve_site_compliance_upload(uuid,text,uuid,uuid,uuid,text,text,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reserve_site_compliance_upload(uuid,text,uuid,uuid,uuid,text,text,integer,text) TO becomuna_app;
+
+-- The person who reserved an upload, still managing the site, reads it.
+CREATE FUNCTION becomuna_auth.read_site_compliance_upload(
+  p_organization uuid, p_site uuid, p_upload uuid
+) RETURNS TABLE(upload_id uuid, organization_id uuid, content_type text, byte_size integer,
+  sha256 text, state text, expires_at timestamptz, file_name text, scanned_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.list_site_compliance_documents(p_organization,p_site);
+  RETURN QUERY SELECT u.id,u.organization_id,u.content_type,u.byte_size,u.sha256,u.state,
+    u.expires_at,x.file_name,x.scanned_at
+  FROM site_compliance_uploads x JOIN file_upload_intents u ON u.id=x.upload_id
+  WHERE x.upload_id=p_upload AND x.site_id=p_site AND x.organization_id=p_organization
+    AND u.actor_id=becomuna_auth.actor();
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.read_site_compliance_upload(uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_site_compliance_upload(uuid,uuid,uuid) TO becomuna_app;
+
+-- Finish an upload once its stored bytes are verified and a scanner cleared
+-- them. Finishing twice returns the finished upload.
+CREATE FUNCTION becomuna_auth.finish_site_compliance_upload(
+  p_session uuid, p_digest text, p_organization uuid, p_site uuid,
+  p_upload uuid, p_provider text, p_reference text, p_sha text
+) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  binding site_compliance_uploads%ROWTYPE;
+  intent file_upload_intents%ROWTYPE;
+  stamp timestamptz := clock_timestamp();
+BEGIN
+  PERFORM becomuna_auth.list_site_compliance_documents(p_organization,p_site);
+  SELECT * INTO binding FROM site_compliance_uploads x
+  WHERE x.upload_id=p_upload AND x.site_id=p_site AND x.organization_id=p_organization FOR UPDATE;
+  SELECT * INTO intent FROM file_upload_intents u WHERE u.id=p_upload FOR UPDATE;
+  IF binding.upload_id IS NULL OR intent.id IS NULL OR intent.actor_id<>actor_id THEN
+    RAISE EXCEPTION 'compliance document file unavailable' USING ERRCODE='42501';
+  END IF;
+  IF binding.scanned_at IS NULL THEN
+    IF NOT (intent.state='verified' OR (intent.state='pending' AND intent.expires_at>stamp))
+       OR p_sha IS DISTINCT FROM intent.sha256
+       OR p_provider IS NULL OR length(btrim(p_provider)) NOT BETWEEN 1 AND 128
+       OR p_reference IS NULL OR length(btrim(p_reference)) NOT BETWEEN 1 AND 512 THEN
+      RAISE EXCEPTION 'scan evidence invalid' USING ERRCODE='23514';
+    END IF;
+    IF intent.state='pending' THEN
+      UPDATE file_upload_intents SET state='verified',verified_at=stamp WHERE id=p_upload;
+    END IF;
+    UPDATE site_compliance_uploads
+    SET scan_provider=p_provider,scan_reference=p_reference,scanned_at=stamp
+    WHERE upload_id=p_upload RETURNING * INTO binding;
+  END IF;
+  RETURN jsonb_build_object('uploadId',binding.upload_id,'name',binding.file_name,
+    'contentType',intent.content_type,'size',intent.byte_size);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.finish_site_compliance_upload(uuid,text,uuid,uuid,uuid,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.finish_site_compliance_upload(uuid,text,uuid,uuid,uuid,text,text,text) TO becomuna_app;
+
+-- The stored copy of a current document, for a signed download.
+CREATE FUNCTION becomuna_auth.read_site_compliance_document_file(
+  p_organization uuid, p_site uuid, p_document uuid
+) RETURNS TABLE(upload_id uuid, organization_id uuid, content_type text, byte_size integer,
+  sha256 text, file_name text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.list_site_compliance_documents(p_organization,p_site);
+  RETURN QUERY SELECT u.id,u.organization_id,u.content_type,u.byte_size,u.sha256,x.file_name
+  FROM site_compliance_documents c
+  JOIN site_compliance_uploads x ON x.upload_id=c.file_upload_id
+  JOIN file_upload_intents u ON u.id=x.upload_id
+  WHERE c.id=p_document AND c.site_id=p_site AND c.organization_id=p_organization
+    AND c.archived_at IS NULL AND x.scanned_at IS NOT NULL AND u.state='verified';
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.read_site_compliance_document_file(uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_site_compliance_document_file(uuid,uuid,uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
 -- 3. Recording and archiving a document.
 -- ---------------------------------------------------------------------------
 
@@ -187,12 +368,13 @@ CREATE FUNCTION becomuna_auth.record_site_compliance_document(
   p_session uuid, p_digest text, p_organization uuid, p_site uuid,
   p_document uuid, p_expected integer, p_type text, p_title text,
   p_issuer text, p_reference text, p_issued_on date, p_expires_on date,
-  p_remind_days integer, p_notes text
+  p_remind_days integer, p_notes text, p_file_upload uuid DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
   actor_id uuid := becomuna_auth.require_command_actor(p_session,p_digest);
   site_row sites%ROWTYPE;
+  attached site_compliance_documents%ROWTYPE;
   prior site_compliance_documents%ROWTYPE;
   saved site_compliance_documents%ROWTYPE;
   today date;
@@ -221,6 +403,23 @@ BEGIN
   END IF;
   today := (now() AT TIME ZONE site_row.timezone)::date;
 
+  -- A copy must be a finished, scanned upload for this site that no other
+  -- document holds. Leaving it out keeps the copy a document already has.
+  IF p_file_upload IS NOT NULL THEN
+    PERFORM 1 FROM site_compliance_uploads x JOIN file_upload_intents u ON u.id=x.upload_id
+    WHERE x.upload_id=p_file_upload AND x.site_id=p_site AND x.organization_id=p_organization
+      AND x.scanned_at IS NOT NULL AND u.state='verified'
+    FOR UPDATE OF x;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'compliance document file unavailable' USING ERRCODE='23514';
+    END IF;
+    SELECT * INTO attached FROM site_compliance_documents c
+    WHERE c.file_upload_id=p_file_upload AND c.id<>p_document;
+    IF FOUND THEN
+      RAISE EXCEPTION 'compliance document file is attached to another document' USING ERRCODE='23514';
+    END IF;
+  END IF;
+
   SELECT * INTO prior FROM site_compliance_documents c WHERE c.id=p_document FOR UPDATE;
   IF FOUND THEN
     IF prior.site_id<>p_site OR prior.organization_id<>p_organization THEN
@@ -234,7 +433,8 @@ BEGIN
        AND prior.issued_on IS NOT DISTINCT FROM p_issued_on
        AND prior.expires_on IS NOT DISTINCT FROM p_expires_on
        AND prior.remind_days=p_remind_days
-       AND prior.notes IS NOT DISTINCT FROM next_notes THEN
+       AND prior.notes IS NOT DISTINCT FROM next_notes
+       AND coalesce(p_file_upload,prior.file_upload_id) IS NOT DISTINCT FROM prior.file_upload_id THEN
       RETURN becomuna_auth.site_compliance_document_json(prior,today);
     END IF;
     IF prior.archived_at IS NOT NULL THEN
@@ -246,7 +446,8 @@ BEGIN
     UPDATE site_compliance_documents c SET
       document_type=p_type,title=next_title,issuer=next_issuer,
       reference_number=next_reference,issued_on=p_issued_on,expires_on=p_expires_on,
-      remind_days=p_remind_days,notes=next_notes,revision=c.revision+1,
+      remind_days=p_remind_days,notes=next_notes,
+      file_upload_id=coalesce(p_file_upload,c.file_upload_id),revision=c.revision+1,
       updated_at=clock_timestamp(),updated_by=actor_id
     WHERE c.id=p_document RETURNING * INTO saved;
   ELSE
@@ -257,9 +458,9 @@ BEGIN
       RAISE EXCEPTION 'site is not editable in its current lifecycle state' USING ERRCODE='23514';
     END IF;
     INSERT INTO site_compliance_documents(id,site_id,organization_id,document_type,title,
-      issuer,reference_number,issued_on,expires_on,remind_days,notes,created_by,updated_by)
+      issuer,reference_number,issued_on,expires_on,remind_days,notes,file_upload_id,created_by,updated_by)
     VALUES (p_document,p_site,p_organization,p_type,next_title,next_issuer,next_reference,
-      p_issued_on,p_expires_on,p_remind_days,next_notes,actor_id,actor_id)
+      p_issued_on,p_expires_on,p_remind_days,next_notes,p_file_upload,actor_id,actor_id)
     RETURNING * INTO saved;
   END IF;
 
@@ -272,13 +473,14 @@ BEGIN
         'revision',saved.revision,'documentType',saved.document_type,'title',saved.title,
         'issuedOn',saved.issued_on,'expiresOn',saved.expires_on,
         'priorTitle',prior.title,'priorDocumentType',prior.document_type,
-        'priorIssuedOn',prior.issued_on,'priorExpiresOn',prior.expires_on),p_session
+        'priorIssuedOn',prior.issued_on,'priorExpiresOn',prior.expires_on,
+        'fileUploadId',saved.file_upload_id,'priorFileUploadId',prior.file_upload_id),p_session
     FROM entity_refs er WHERE er.site_id=p_site AND er.kind='site';
 
   RETURN becomuna_auth.site_compliance_document_json(saved,today);
 END $$;
-REVOKE ALL ON FUNCTION becomuna_auth.record_site_compliance_document(uuid,text,uuid,uuid,uuid,integer,text,text,text,text,date,date,integer,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.record_site_compliance_document(uuid,text,uuid,uuid,uuid,integer,text,text,text,text,date,date,integer,text) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.record_site_compliance_document(uuid,text,uuid,uuid,uuid,integer,text,text,text,text,date,date,integer,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_site_compliance_document(uuid,text,uuid,uuid,uuid,integer,text,text,text,text,date,date,integer,text,uuid) TO becomuna_app;
 
 CREATE FUNCTION becomuna_auth.archive_site_compliance_document(
   p_session uuid, p_digest text, p_organization uuid, p_site uuid,

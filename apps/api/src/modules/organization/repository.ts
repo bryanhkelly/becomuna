@@ -2264,6 +2264,14 @@ export interface ComplianceDocument {
   status: ComplianceStatus;
   daysUntilExpiry: number | null;
   updatedAt: string;
+  file: ComplianceDocumentFile | null;
+}
+
+export interface ComplianceDocumentFile {
+  uploadId: string;
+  name: string;
+  contentType: string;
+  size: number;
 }
 
 export interface ComplianceDocumentType {
@@ -2301,6 +2309,8 @@ export interface ComplianceDocumentChange {
   expiresOn: string | null;
   remindDays: number;
   notes: string | null;
+  /** A finished upload to attach; null keeps the copy the document has. */
+  fileUploadId: string | null;
 }
 
 export function listSiteComplianceDocuments(
@@ -2324,7 +2334,7 @@ export function recordSiteComplianceDocument(
   body: ComplianceDocumentChange,
 ) {
   return sql.query<{ document: ComplianceDocument }>(
-    'SELECT becomuna_auth.record_site_compliance_document($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS document',
+    'SELECT becomuna_auth.record_site_compliance_document($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) AS document',
     [
       ...sessionArgs(sessionId, digest),
       organizationId,
@@ -2339,6 +2349,7 @@ export function recordSiteComplianceDocument(
       body.expiresOn,
       body.remindDays,
       body.notes,
+      body.fileUploadId,
     ],
   );
 }
