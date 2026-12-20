@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
-import { unwrap } from '../lib/api.js';
+import { putAuthorizedUpload, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
@@ -148,6 +148,7 @@ function AssignmentSubmission({
                   // The learner's assignment recipient owns the attachment.
                   purpose: { recipientId: assignment.id },
                   scans: true,
+                  transfer: putAuthorizedUpload,
                 })
               ).uploadId,
             ]

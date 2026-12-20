@@ -10,6 +10,13 @@ export type DocumentUploadPurpose =
   | { assignmentRevisionId: string }
   | Record<string, never>;
 
+/** Sends the bytes to the storage target the upload command authorized. */
+export type UploadTransfer = (
+  url: string,
+  headers: Record<string, string> | undefined,
+  body: Blob,
+) => Promise<Response>;
+
 export interface DocumentUploadInput {
   operationId: string;
   file: File;
@@ -21,6 +28,8 @@ export interface DocumentUploadInput {
    * attachment) must set this.
    */
   scans: boolean;
+  /** Production callers pass `putAuthorizedUpload` from the API module. */
+  transfer: UploadTransfer;
 }
 
 export interface DocumentUploadResult {
@@ -49,7 +58,7 @@ export async function uploadDocument(
   headers: Headers,
   input: DocumentUploadInput,
 ): Promise<DocumentUploadResult> {
-  const { operationId, file, idempotencyKey, purpose, scans } = input;
+  const { operationId, file, idempotencyKey, purpose, scans, transfer } = input;
   const begun = unwrap(
     await client.POST('/api/v1/files/uploads/batch', {
       headers,
@@ -76,13 +85,11 @@ export async function uploadDocument(
   if (begun.state === 'pending') {
     if (!begun.upload)
       throw new Error('No authorized upload target was returned.');
-    const response = await fetch(begun.upload.url, {
-      method: 'PUT',
-      headers: begun.upload.headers,
-      body: file,
-      credentials: 'omit',
-      redirect: 'error',
-    });
+    const response = await transfer(
+      begun.upload.url,
+      begun.upload.headers,
+      file,
+    );
     // A retried PUT after an earlier success may answer 412; only server
     // verification establishes that the stored bytes are correct.
     if (!response.ok && response.status !== 412) {

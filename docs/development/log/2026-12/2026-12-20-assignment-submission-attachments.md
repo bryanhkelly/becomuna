@@ -25,8 +25,14 @@ No API or database change was needed. The learner's `GET /api/v1/classes/{classI
 - `brentwood:check`, `brentwood:test`, `brentwood:pages`, installed `brentwood:audit` (no violations) and `docs:check` pass.
 - CI (`verify`, `browser-regression`) has not run on this revision.
 
-## Limitations
+## Remaining work
 
 - **Scanner on main.** Main registers no runtime file scanner; only tests pass one to `createApp`. Activation answers 503 ("File scanning is unavailable") until the ClamAV scanner (`FILE_SCANNER_PROVIDER=clamav`, on the unmerged branch `claude/dazzling-keller-eebth6`, commit `8fcbba5`) reaches main and a clamd is provisioned. Until then a learner can submit text, and an attachment fails with that message rather than a refusal from the database.
 - **Brentwood control.** The request named `DocumentUploadField`. No such export exists in the pinned Brentwood, so the panel keeps the existing `FileSelectionField`. The helper `uploadDocument` did not exist before this change either.
 - **Browser regression.** Not extended. The regression starts the built API with no private storage (R2) and no scanner, so an attachment cannot complete there. It needs a local object store and the scanner configuration first.
+- **Architecture rule.** The transfer called `fetch` in `document-upload.ts`, which `architecture:check` refuses outside `lib/api.ts`, so `verify` failed on main from `872aeaff`. The PUT now lives in `putAuthorizedUpload` (`lib/api.ts`) and `uploadDocument` receives it as `transfer`, which the unit tests replace ([edit-ended-appointments](2026-12-20-edit-ended-appointments.md)).
+
+## References
+
+- [Document upload](../../../../apps/web/src/lib/document-upload.ts)
+- [Unit tests](../../../../apps/web/tests/document-upload.test.ts)

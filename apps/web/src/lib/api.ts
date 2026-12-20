@@ -75,3 +75,22 @@ export function unwrapOptional<T>(result: {
 export function requestId() {
   return crypto.randomUUID();
 }
+
+/**
+ * Sends file bytes to the storage target an upload command authorized. The
+ * URL and headers come from the API; the request carries no Becomuna
+ * credentials and follows no redirect.
+ */
+export function putAuthorizedUpload(
+  url: string,
+  headers: Record<string, string> | undefined,
+  body: Blob,
+) {
+  return fetch(url, {
+    method: 'PUT',
+    ...(headers ? { headers } : {}),
+    body,
+    credentials: 'omit',
+    redirect: 'error',
+  });
+}

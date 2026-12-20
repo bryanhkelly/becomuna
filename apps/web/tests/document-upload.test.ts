@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { uploadDocument } from '../src/lib/document-upload.js';
+import {
+  uploadDocument,
+  type UploadTransfer,
+} from '../src/lib/document-upload.js';
 
 type Call = { path: string; init: Record<string, unknown> };
 
@@ -63,6 +66,10 @@ async function withFetch<T>(
   }
 }
 
+// Stands in for putAuthorizedUpload, which loads the web configuration.
+const transfer: UploadTransfer = (url, headers, body) =>
+  fetch(url, { method: 'PUT', ...(headers ? { headers } : {}), body });
+
 const file = new File([new Uint8Array([1, 2, 3])], 'essay.pdf', {
   type: 'application/pdf',
 });
@@ -76,6 +83,7 @@ void test('a scanned upload is bound to its purpose, transferred, verified and a
       {
         operationId: 'operation-1',
         file,
+        transfer,
         idempotencyKey: 'submission-key-1',
         purpose: { recipientId: 'recipient-1' },
         scans: true,
@@ -114,6 +122,7 @@ void test('an unscanned upload stops after verification', async () => {
       {
         operationId: 'operation-1',
         file,
+        transfer,
         idempotencyKey: 'document-key-1',
         purpose: {},
         scans: false,
@@ -133,6 +142,7 @@ void test('a replayed verified upload is not transferred again but is still acti
       {
         operationId: 'operation-1',
         file,
+        transfer,
         idempotencyKey: 'submission-key-1',
         purpose: { recipientId: 'recipient-1' },
         scans: true,
@@ -153,6 +163,7 @@ void test('a refused transfer is reported and never verified', async () => {
         {
           operationId: 'operation-1',
           file,
+          transfer,
           idempotencyKey: 'submission-key-1',
           purpose: { recipientId: 'recipient-1' },
           scans: true,
