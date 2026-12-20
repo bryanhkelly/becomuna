@@ -306,6 +306,10 @@
       "status": "canonical",
       "brentwood": "StudentServicesPage"
     },
+    "student-support-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DirectoryPage"
+    },
     "study-group-guardian-page.tsx": {
       "status": "canonical",
       "brentwood": "StudyGroupGuardianPage"

@@ -369,6 +369,11 @@ export const StudentServicesPage = lazy(() =>
     default: module.StudentServicesPage,
   })),
 );
+export const StudentSupportPage = lazy(() =>
+  import('./pages/student-support-page.js').then((module) => ({
+    default: module.StudentSupportPage,
+  })),
+);
 export const SafeguardingWorkspacePage = lazy(() =>
   import('./pages/safeguarding-workspace-page.js').then((module) => ({
     default: module.SafeguardingWorkspacePage,

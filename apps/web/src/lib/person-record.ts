@@ -65,6 +65,7 @@ export type PersonRecordTab =
   | 'access'
   | 'teaching'
   | 'learning'
+  | 'support'
   | 'schedule'
   | 'relationships'
   | 'activity';
@@ -74,7 +75,11 @@ export type PersonRecordTab =
  * the role that makes it relevant or already has records in it, so a teacher
  * who is also a learner sees both, and nothing is shown that cannot apply.
  */
-export function personRecordTabs(record: PersonRecord): PersonRecordTab[] {
+export function personRecordTabs(
+  record: PersonRecord,
+  /** The workspace may read student support in its operation. */
+  options: { support?: boolean } = {},
+): PersonRecordTab[] {
   const roles = record.roles.filter(current).map((role) => role.roleCode);
   const tabs: PersonRecordTab[] = ['access'];
   if (
@@ -90,6 +95,7 @@ export function personRecordTabs(record: PersonRecord): PersonRecordTab[] {
     record.academicRecords.length
   )
     tabs.push('learning');
+  if (options.support && tabs.includes('learning')) tabs.push('support');
   tabs.push('schedule', 'relationships', 'activity');
   return tabs;
 }

@@ -11,6 +11,7 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { canReadSupport, learnerSupportPath } from '../lib/student-support.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 function objectValue(value: string, label: string): Record<string, unknown> {
@@ -53,7 +54,10 @@ function detailText(detail: unknown): string {
       : JSON.stringify(detail);
 }
 
-function lookupResult(value: RestrictedRecordResult): RestrictedRecordLookup {
+function lookupResult(
+  value: RestrictedRecordResult,
+  capabilities: readonly string[],
+): RestrictedRecordLookup {
   return {
     subjectLabel: value.personId,
     records: value.records.map((record) => ({
@@ -64,7 +68,9 @@ function lookupResult(value: RestrictedRecordResult): RestrictedRecordLookup {
         ? {
             caseHref: `/student-services/safeguarding/${record.recordId}/${value.personId}`,
           }
-        : {}),
+        : record.recordType === 'support_plan' && canReadSupport(capabilities)
+          ? { caseHref: learnerSupportPath(value.personId, record.recordId) }
+          : {}),
       details: Object.entries(record.details).map(([label, detail]) => ({
         label,
         value: detailText(detail),
@@ -124,7 +130,7 @@ function StudentServices({
           params: { query: { operationId, personId: draft.personId.trim() } },
         }),
       ),
-    onAccepted: (result) => setLookup(lookupResult(result)),
+    onAccepted: (result) => setLookup(lookupResult(result, capabilities)),
   });
   const supportReceipt = useReceipt();
   const supportPlan = useAdministrationForm({

@@ -411,6 +411,10 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  '/student-services/support': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/student-services/safeguarding': {
     policy: 'restricted',
     pageId: 'restricted.surface',
