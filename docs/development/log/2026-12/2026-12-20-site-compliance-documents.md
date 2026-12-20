@@ -16,7 +16,7 @@ naming ClamAV), so the scanner was written here against the existing `FileScanne
   `CLAMAV_TIMEOUT_MS` and `CLAMAV_TLS`; a partial configuration is an error and no configuration keeps
   activation at 503. `createApp` uses it when no scanner is injected. This unblocks upload activation for
   every existing consumer once a clamd is provisioned.
-- **Migration 0157-site-compliance-documents.** `site_compliance_documents` with type, title, issuer, number,
+- **Migration 0158-site-compliance-documents.** `site_compliance_documents` with type, title, issuer, number,
   issue and expiry dates, reminder days, notes, revision and archiving; a fifteen-type catalogue whose advice
   depends on delivery (a certificate of occupancy, fire inspection, lease or deed and emergency plan for in
   person and hybrid; liability insurance and a background check policy for every site); list, record (expected
@@ -33,7 +33,7 @@ naming ClamAV), so the scanner was written here against the existing `FileScanne
 
 ## Verification
 
-- `migrations:check` (157), `db:verify`, `db:migration-equivalence`, `db:scenarios`.
+- `migrations:check` (157 at the time), `db:verify`, `db:migration-equivalence`, `db:scenarios`.
 - API unit tests 368/368, including six scanner tests against a fake clamd (clean, infected, digest
   mismatch, oversize, unreachable, configuration). Integration: site compliance documents (catalogue,
   status windows, replay, conflicts, validation, archive, reminders and their class and title, isolation),
@@ -47,7 +47,7 @@ naming ClamAV), so the scanner was written here against the existing `FileScanne
 
 ## Remaining work
 
-- Apply 0157 to primary before the API release that uses it (needs owner authorization).
+- Apply 0158 to primary before the API release that uses it (needs owner authorization).
 - Provision a clamd next to the API with current signatures and StreamMaxLength of at least 100 MiB, then set
   the scanner variables. Not verified against a real clamd here: its signature download is not reachable from
   this environment.

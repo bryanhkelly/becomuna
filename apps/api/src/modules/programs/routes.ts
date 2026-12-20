@@ -3,6 +3,7 @@ import type { Database } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { registerAdmissionReadRoutes } from './admission-routes.js';
+import { registerCurriculumLibraryRoutes } from './curriculum-library-routes.js';
 import {
   errorSchema,
   idempotencyKeySchema as key,
@@ -2598,4 +2599,5 @@ export function registerProgramsRoutes(
   );
 
   registerAdmissionReadRoutes(app, database);
+  registerCurriculumLibraryRoutes(app, database);
 }

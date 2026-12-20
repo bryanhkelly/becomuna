@@ -1560,14 +1560,24 @@
       "skippedMessage": "skipped 0156-site-location-delivery; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0157-site-compliance-documents",
-      "sql": "0157-site-compliance-documents.sql",
-      "modelSha256": "d9355a9c702b46e5739b6cdac80a7a5f40a805195bf3e6288f18c2242f7abd41",
-      "schemaSha256": "29e1b8ab2efe8e864e1c11c244302efcf963f2e168c753a63efece3433877f71",
-      "artifact": "../forward/0157-site-compliance-documents.sql",
+      "version": "0157-organization-curriculum",
+      "sql": "0157-organization-curriculum.sql",
+      "modelSha256": "794d46844675309f50b32e424308d6c5b891d5b35d9addd5ad25e00e0f768496",
+      "schemaSha256": "c1ebf14d7e55645b4e627a7a815e077223a3460cfd2baef5b7c340321614dc77",
+      "artifact": "../forward/0157-organization-curriculum.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0157-site-compliance-documents and recorded its artifact checksum",
-      "skippedMessage": "skipped 0157-site-compliance-documents; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0157-organization-curriculum and recorded its artifact checksum",
+      "skippedMessage": "skipped 0157-organization-curriculum; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0158-site-compliance-documents",
+      "sql": "0158-site-compliance-documents.sql",
+      "modelSha256": "a6ff80bf4909dbb79f9eb8e733301d7212fd7c6d4d2bd3872b0efa5ccd60cd3f",
+      "schemaSha256": "29e1b8ab2efe8e864e1c11c244302efcf963f2e168c753a63efece3433877f71",
+      "artifact": "../forward/0158-site-compliance-documents.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0158-site-compliance-documents and recorded its artifact checksum",
+      "skippedMessage": "skipped 0158-site-compliance-documents; recorded checksum matches the forward artifact"
     }
   ]
 }

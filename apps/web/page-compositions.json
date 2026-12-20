@@ -74,6 +74,14 @@
       "status": "canonical",
       "brentwood": "ConferencesPage"
     },
+    "curriculum-collection-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DiscoveryPage"
+    },
+    "curriculum-record-page.tsx": {
+      "status": "canonical",
+      "brentwood": "CourseProfilePage"
+    },
     "curriculum.tsx": {
       "status": "canonical",
       "brentwood": "CurriculumLibraryPage"
@@ -178,9 +186,21 @@
       "status": "canonical",
       "brentwood": "LearnerWorkPage"
     },
+    "marketplace-listing-page.tsx": {
+      "status": "canonical",
+      "brentwood": "CourseProfilePage"
+    },
+    "marketplace-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DiscoveryPage"
+    },
     "my-learning-page.tsx": {
       "status": "canonical",
       "brentwood": "MyLearningPage"
+    },
+    "my-people-page.tsx": {
+      "status": "canonical",
+      "brentwood": "PeopleDirectoryPage"
     },
     "my-purchases-page.tsx": {
       "status": "canonical",
@@ -189,10 +209,6 @@
     "not-found-page.tsx": {
       "status": "canonical",
       "brentwood": "NotFoundPage"
-    },
-    "my-people-page.tsx": {
-      "status": "canonical",
-      "brentwood": "PeopleDirectoryPage"
     },
     "notifications-page.tsx": {
       "status": "canonical",
@@ -228,7 +244,7 @@
     },
     "overview.tsx": {
       "status": "canonical",
-      "brentwood": "ProgramsOverviewPage"
+      "brentwood": "DiscoveryPage"
     },
     "person-record-page.tsx": {
       "status": "canonical",
@@ -253,6 +269,10 @@
     "professional-services-page.tsx": {
       "status": "canonical",
       "brentwood": "ProfessionalServicesPage"
+    },
+    "program-record-page.tsx": {
+      "status": "canonical",
+      "brentwood": "ProgramProfilePage"
     },
     "public-document-page.tsx": {
       "status": "canonical",

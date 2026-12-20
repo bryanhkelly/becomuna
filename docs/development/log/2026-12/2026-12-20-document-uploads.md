@@ -15,7 +15,7 @@ capability". Builds on the site compliance documents change logged earlier today
   assignment submission attachment now render `DocumentUploadField`. `apps/web/src/lib/document-upload.ts`
   holds the shared steps (hash, reserve, PUT with progress, verify and scan) and reports progress in the
   component's shape.
-- **Migration 0157, amended before it reaches primary.** `site_compliance_uploads` binds an upload to one site;
+- **Migration 0158 (authored as 0157), amended before it reaches primary.** `site_compliance_uploads` binds an upload to one site;
   `site_compliance_documents.file_upload_id` holds a document's copy. `reserve_site_compliance_upload` reserves
   on the site's current operation for people who manage the site (PDF, PNG, JPEG or WebP, up to 25 MB);
   `finish_site_compliance_upload` records the scan evidence once the API has verified the stored bytes and the
@@ -32,7 +32,7 @@ capability". Builds on the site compliance documents change logged earlier today
 
 ## Verification
 
-- `migrations:check` (157), `db:verify`, `db:migration-equivalence`, `db:scenarios`.
+- `migrations:check` (157 at the time), `db:verify`, `db:migration-equivalence`, `db:scenarios`.
 - API unit 368/368; SDK 71/71; web 323/323; lint, typecheck, `contracts:check`, `sdk:check`,
   `architecture:check`, `docs:check`, `brentwood:check`, `brentwood:audit`, `brentwood:pages`.
 - Integration: site compliance documents now also covers reserve, replay and payload conflict, an infected file
@@ -46,7 +46,7 @@ capability". Builds on the site compliance documents change logged earlier today
 
 ## Remaining work
 
-- Apply 0157 to primary (needs owner authorization), and provision clamd before copies can be attached in
+- Apply 0158 to primary (needs owner authorization), and provision clamd before copies can be attached in
   production; without a scanner the finish step answers 503.
 - The learner assignment attachment flow was fixed in parallel on main
   ([assignment submission attachments](2026-12-20-assignment-submission-attachments.md)). The merge keeps that fix

@@ -339,6 +339,19 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'programs',
   },
+  '/programs/:programId': {
+    policy: 'workspace',
+    pageId: 'programs',
+  },
+  // Marketplace pages carry prices and licensing terms.
+  '/marketplace': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/marketplace/:listingId': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/catalog': {
     policy: 'workspace',
     pageId: 'catalog',
@@ -349,6 +362,14 @@ export const activityRoutePolicies = {
       pageId: 'restricted.surface',
     },
   '/curriculum': {
+    policy: 'workspace',
+    pageId: 'curriculum',
+  },
+  '/curriculum/new': {
+    policy: 'workspace',
+    pageId: 'curriculum',
+  },
+  '/curriculum/:courseId': {
     policy: 'workspace',
     pageId: 'curriculum',
   },

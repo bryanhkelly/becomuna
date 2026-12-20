@@ -77,7 +77,7 @@ function Directory<T extends { items: unknown[]; nextCursor: string | null }>({
   );
 }
 
-function MarketplacePurchase({
+export function MarketplacePurchase({
   organizationId,
   listing,
 }: {

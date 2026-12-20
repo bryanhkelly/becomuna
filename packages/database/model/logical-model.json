@@ -43743,7 +43743,7 @@
     "site_compliance_uploads": {
       "domain": "01 Foundation",
       "meaning": "A copy of a site compliance document's file: an upload bound to one site, finished once its stored bytes are verified and a malware scanner cleared them",
-      "introduced_by_forward": "0157-site-compliance-documents.sql",
+      "introduced_by_forward": "0158-site-compliance-documents.sql",
       "columns": [
         {
           "name": "upload_id",
@@ -43837,7 +43837,7 @@
     "site_compliance_documents": {
       "domain": "01 Foundation",
       "meaning": "A permit, inspection, insurance policy or other document a site keeps, with its expiry date and reminder window",
-      "introduced_by_forward": "0157-site-compliance-documents.sql",
+      "introduced_by_forward": "0158-site-compliance-documents.sql",
       "columns": [
         {
           "name": "id",

@@ -64,7 +64,7 @@ void test('detail pages highlight exactly one destination', () => {
   assert.deepEqual(
     buildWorkspaceNavigation(session, '/').map((group) => [
       group.label ?? '',
-      group.items.length > 7 ? 'many' : group.items.map((item) => item.label),
+      group.items.length > 8 ? 'many' : group.items.map((item) => item.label),
     ]),
     [
       [
@@ -77,6 +77,7 @@ void test('detail pages highlight exactly one destination', () => {
           'Calendar',
           'Messages',
           'Curriculum',
+          'Marketplace',
         ],
       ],
       ['Unassigned links', 'many'],

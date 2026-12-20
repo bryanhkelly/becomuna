@@ -1717,3 +1717,83 @@ export function fulfillCurriculumContentCandidate(
     ],
   );
 }
+
+export interface OrganizationCurriculumRow extends QueryResultRow {
+  course_id: string;
+  title: string;
+  code: string | null;
+  latest_version_id: string;
+  latest_revision: number;
+  latest_state: string;
+  published_version_id: string | null;
+  published_revision: number | null;
+  version_count: number;
+  unit_count: number;
+  updated_at: Date | string;
+}
+
+/** The courses an organization publishes (migration 0157). */
+export function listOrganizationCurriculum(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    search: string | null,
+    limit: number,
+    after: string | null,
+  ],
+) {
+  return sql.query<OrganizationCurriculumRow>(
+    `SELECT course_id, title, code, latest_version_id, latest_revision, latest_state,
+       published_version_id, published_revision, version_count, unit_count, updated_at
+     FROM becomuna_auth.list_organization_curriculum($1,$2,$3,$4,$5,$6)`,
+    values,
+  );
+}
+
+export interface OrganizationCurriculumDetail {
+  courseId: string;
+  title: string;
+  code: string | null;
+  publisherId: string;
+  publisherName: string;
+  versions: Array<{
+    courseVersionId: string;
+    revision: number;
+    title: string;
+    state: string;
+    createdAt: string;
+    publishedAt: string | null;
+    reviewDecision: string | null;
+  }>;
+  units: Array<{
+    unitId: string;
+    title: string;
+    position: number;
+    lessonCount: number;
+    activityCount: number;
+  }>;
+  adoptions: Array<{
+    classId: string;
+    className: string;
+    courseVersionId: string;
+    revision: number;
+  }>;
+}
+
+/** One course an organization publishes, or null (migration 0157). */
+export function getOrganizationCurriculum(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    courseId: string,
+  ],
+) {
+  return sql.query<{ curriculum: OrganizationCurriculumDetail | null }>(
+    'SELECT becomuna_auth.get_organization_curriculum($1,$2,$3,$4) AS curriculum',
+    values,
+  );
+}

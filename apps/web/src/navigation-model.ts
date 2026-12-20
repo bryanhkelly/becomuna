@@ -302,6 +302,19 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       visible: inOrganization(manages),
     },
     {
+      id: 'marketplace',
+      group: 'workspace',
+      label: 'Marketplace',
+      icon: 'favorite',
+      href: fixed('/marketplace'),
+      // The curriculum library authority the marketplace read requires.
+      visible: inOrganization(
+        (context) =>
+          manages(context) ||
+          context.canAny(/^(write_catalog|write_finance|read_finance)$/),
+      ),
+    },
+    {
       id: 'website-templates',
       group: 'workspace',
       label: 'Website templates',
@@ -699,6 +712,7 @@ export const siteAdministrationDestinations: readonly {
   { id: 'calendar' },
   { id: 'messages' },
   { id: 'curriculum', icon: 'class' },
+  { id: 'marketplace' },
 ];
 
 export const unassignedGroup = {
