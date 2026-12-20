@@ -99,6 +99,8 @@ export function StudyGroupPosts({
       {query.data ? (
         <MessageThreadPanel
           title="Group posts"
+          noun={{ singular: 'post', plural: 'posts' }}
+          postLabel="Add post"
           description={
             active
               ? 'Shared notes for everyone in the group. Facilitators can hide a post with a recorded reason.'

@@ -1066,6 +1066,17 @@ try {
           await page
             .getByText('Browser instructor discussion prompt.', { exact: true })
             .waitFor();
+          // The group's posts board sits beside its conversation.
+          await page.getByText('No posts yet.', { exact: true }).waitFor();
+          await page
+            .getByLabel('Post (required)', { exact: true })
+            .fill('Browser group board note.');
+          await page
+            .getByRole('button', { name: 'Add post', exact: true })
+            .click();
+          await page
+            .getByText('Browser group board note.', { exact: true })
+            .waitFor();
         } else {
           await page
             .getByLabel('Response (required)', { exact: true })
@@ -1114,6 +1125,9 @@ try {
             promptIndex >= 0 && replyIndex > promptIndex,
             'Instructor prompt precedes learner reply in the discussion',
           );
+          await page
+            .getByText('Browser group board note.', { exact: true })
+            .waitFor();
         }
         for (const width of [390, 1440]) {
           await inspect(page, persona.key + ' Study Groups', width);
@@ -1125,6 +1139,44 @@ try {
         }
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
+        if (persona.key === 'teacher') {
+          // Assessment authoring lives in the Class workspace it serves.
+          const assessments = `/teaching/classes/${classId}?view=assessments`;
+          await page.goto(new URL(assessments, webUrl).toString());
+          await assertWorkspace(page);
+          await page
+            .getByRole('heading', {
+              name: 'Assessment authoring and administration',
+              exact: true,
+            })
+            .waitFor();
+          await inspect(page, 'teacher class assessments', 1440);
+          coverage.push({ persona: persona.key, destination: assessments });
+          visited.add(assessments);
+        }
+      }
+      if (persona.key === 'learner-harbor' || persona.key === 'guardian') {
+        // Program progress is reached from My Learning and Family.
+        const home = persona.key === 'guardian' ? '/family' : '/learning';
+        await page.goto(new URL(home, webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('link', {
+            name: 'Program progress',
+            exact: true,
+          })
+          .first()
+          .click();
+        await page.waitForURL(new URL(home + '/programs', webUrl).toString());
+        await page
+          .getByRole('heading', { name: 'Program progress', exact: true })
+          .waitFor();
+        await inspect(page, persona.key + ' program progress', 1440);
+        coverage.push({
+          persona: persona.key,
+          destination: home + '/programs',
+        });
+        visited.add(home + '/programs');
       }
       if (persona.key === 'teacher') {
         // Record, then correct, the learner's session attendance. The

@@ -31,6 +31,9 @@ interface MessageThreadPanelProps {
     idempotencyKey: string,
   ) => Promise<unknown>;
   onRefresh: () => void;
+  /** What one entry is called, so two threads on a page stay distinct. */
+  noun?: { singular: string; plural: string };
+  postLabel?: string;
 }
 
 // Application composition only: all visual primitives come from Brentwood.
@@ -45,7 +48,10 @@ export function MessageThreadPanel({
   onRead,
   onHide,
   onRefresh,
+  noun = { singular: 'message', plural: 'messages' },
+  postLabel = `Post ${noun.singular}`,
 }: MessageThreadPanelProps) {
+  const Noun = noun.singular.charAt(0).toUpperCase() + noun.singular.slice(1);
   const [composerRevision, setComposerRevision] = useState(0);
   const [replyToId, setReplyToId] = useState<string>();
   const [pendingRead, setPendingRead] = useState<string>();
@@ -106,12 +112,12 @@ export function MessageThreadPanel({
           fields={[
             {
               name: 'body',
-              label: 'Message',
+              label: Noun,
               type: 'textarea',
               required: true,
             },
           ]}
-          submitLabel="Post message"
+          submitLabel={postLabel}
           onSubmit={(values) =>
             onPost(
               formText(values['body']),
@@ -128,11 +134,11 @@ export function MessageThreadPanel({
       ) : null}
       {!complete ? (
         <Notice tone="info">
-          Only part of the discussion could be loaded. Earlier or later messages
-          may be missing.
+          Only part of the discussion could be loaded. Earlier or later{' '}
+          {noun.plural} may be missing.
         </Notice>
       ) : ordered.length === 0 ? (
-        <Notice tone="info">No messages yet.</Notice>
+        <Notice tone="info">No {noun.plural} yet.</Notice>
       ) : null}
       {ordered.map((message) => (
         <Panel
@@ -186,7 +192,7 @@ export function MessageThreadPanel({
                   required: true,
                 },
               ]}
-              submitLabel="Hide message"
+              submitLabel={`Hide ${noun.singular}`}
               submitTone="danger"
               onSubmit={(values) =>
                 onHide(
