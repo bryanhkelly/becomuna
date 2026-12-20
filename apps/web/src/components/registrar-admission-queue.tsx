@@ -8,15 +8,13 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useRegistrarAdmissionQueue,
   type RegistrarApplication,
 } from '../lib/admission-queries.js';
 import { formatDateTime } from '../lib/format.js';
-import { unwrap } from '../lib/api.js';
-import { selectableAdmissionApplications } from '../lib/admission-state.js';
-import { OperationForm, formText } from './operation-form.js';
+import { AdmissionReviewDrawer } from './admission-review-drawer.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
@@ -66,6 +64,9 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
   },
 ];
 
+const isOpenOrDecided = (state: string) =>
+  ['submitted', 'under_review', 'decided', 'draft'].includes(state);
+
 export function RegistrarAdmissionQueue({
   review = false,
 }: {
@@ -103,18 +104,45 @@ function AdmissionQueue({
   operationId: string;
   review: boolean;
 }) {
-  const { client, headers } = useScopedSdk();
+  const { context } = useScopedSdk();
+  const navigate = useNavigate();
+  const [search, setSearch] = useSearchParams();
   const [cursors, setCursors] = useState<string[]>([]);
   const query = useRegistrarAdmissionQueue(
     operationId,
     cursors.at(-1) ?? null,
     true,
   );
-  const candidates = selectableAdmissionApplications(
-    query.data?.items ?? [],
-    query.loading,
-    Boolean(query.error),
-  );
+  const rows = query.error ? [] : (query.data?.items ?? []);
+  // Deep links name an application, or an applicant and opportunity as the
+  // home dashboard and person record do.
+  const selectedKey = review ? search.get('application') : null;
+  const applicant = review ? search.get('personId') : null;
+  const opportunity = review ? search.get('deploymentId') : null;
+  const [dismissed, setDismissed] = useState(false);
+  const byApplicant = Boolean(applicant && opportunity && !dismissed);
+  const selected = selectedKey
+    ? rows.find((item) => item.applicationId === selectedKey)
+    : byApplicant
+      ? rows.find(
+          (item) =>
+            item.personId === applicant &&
+            item.deploymentId === opportunity &&
+            isOpenOrDecided(item.state),
+        )
+      : undefined;
+  function select(applicationId: string | null) {
+    if (!applicationId) setDismissed(true);
+    setSearch(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (applicationId) next.set('application', applicationId);
+        else next.delete('application');
+        return next;
+      },
+      { replace: true },
+    );
+  }
 
   return (
     <Panel
@@ -125,7 +153,7 @@ function AdmissionQueue({
         <DirectoryTable
           label="Admission applications"
           caption="Authorized registrar readback. Internal reasons are not applicant-visible."
-          rows={query.error ? [] : (query.data?.items ?? [])}
+          rows={rows}
           columns={columns}
           rowKey={(item) => item.applicationId}
           loading={query.loading ? 'Loading admission applications.' : false}
@@ -135,105 +163,34 @@ function AdmissionQueue({
               ? { error: 'Admission applications could not be loaded.' }
               : {})}
           onRetry={() => void query.refetch()}
+          rowLabel={(item) => `${item.givenName} ${item.familyName}`}
+          rowActions={[
+            {
+              id: 'review',
+              label: review
+                ? 'Review application'
+                : 'Review in enrollment operations',
+              allowed: () => true,
+              onClick: (item) =>
+                review
+                  ? select(item.applicationId)
+                  : void navigate(
+                      `/enrollments?application=${encodeURIComponent(item.applicationId)}`,
+                    ),
+            },
+          ]}
+          {...(selected ? { currentKey: selected.applicationId } : {})}
           empty={
             <EmptyState title="No admission applications" kind="records" />
           }
         />
         {review ? (
-          <Panel
-            title="Record admission decision"
-            description="Select a submitted application or an existing decision from the current page. Internal reasons are visible to authorized registrars only."
-          >
-            {candidates.length === 0 ? (
-              <Notice tone="info">
-                No application on this page is available for a decision. Refresh
-                or choose another page.
-              </Notice>
-            ) : null}
-            <OperationForm
-              compact
-              fields={[
-                {
-                  name: 'applicationId',
-                  label: 'Application',
-                  required: true,
-                  type: 'select',
-                  options: candidates.map((item) => ({
-                    value: item.applicationId,
-                    label: `${item.givenName} ${item.familyName} · ${item.deploymentName} · ${item.decision ?? item.state} · ${item.applicationId}`,
-                  })),
-                },
-                {
-                  name: 'decision',
-                  label: 'Decision',
-                  type: 'select',
-                  required: true,
-                  options: [
-                    { value: 'admit', label: 'Admit' },
-                    { value: 'deny', label: 'Deny' },
-                    { value: 'waitlist', label: 'Waitlist' },
-                    { value: 'defer', label: 'Defer' },
-                  ],
-                },
-                {
-                  name: 'reason',
-                  label: 'Internal decision reason',
-                  type: 'textarea',
-                  required: true,
-                  validate: (value) =>
-                    formText(value).trim()
-                      ? undefined
-                      : 'Enter the reason for the decision.',
-                },
-              ]}
-              submitLabel="Record decision"
-              successLabel="Decision recorded by the server."
-              onSubmit={async (values) => {
-                const application = candidates.find(
-                  (item) =>
-                    item.applicationId === formText(values.applicationId),
-                );
-                if (!application)
-                  throw new Error('Select an available application.');
-                const decision = formText(values.decision);
-                if (
-                  decision !== 'admit' &&
-                  decision !== 'deny' &&
-                  decision !== 'waitlist' &&
-                  decision !== 'defer'
-                ) {
-                  throw new Error('Select a supported decision.');
-                }
-                const reason = formText(values.reason).trim();
-                if (!reason) throw new Error('Enter a decision reason.');
-                if (
-                  application.decision === decision &&
-                  application.decisionReason === reason
-                ) {
-                  throw new Error(
-                    'This decision and reason are already recorded.',
-                  );
-                }
-                return unwrap(
-                  await client.POST(
-                    '/api/v1/applications/{applicationId}/decisions',
-                    {
-                      headers,
-                      params: {
-                        path: { applicationId: application.applicationId },
-                      },
-                      body: {
-                        decision,
-                        reason,
-                        idempotencyKey: formText(values.idempotencyKey),
-                      },
-                    },
-                  ),
-                );
-              }}
-              refresh={[query.refetch]}
-            />
-          </Panel>
+          (selectedKey || byApplicant) && !selected && !query.loading ? (
+            <Notice tone="attention">
+              The selected application is not on this page of the queue. Choose
+              another page or select it from the table.
+            </Notice>
+          ) : null
         ) : (
           <>
             <Notice tone="info">
@@ -245,6 +202,15 @@ function AdmissionQueue({
             </Button>
           </>
         )}
+        {review && selected ? (
+          <AdmissionReviewDrawer
+            key={selected.applicationId}
+            application={selected}
+            organizationId={context.organizationId ?? ''}
+            onClose={() => select(null)}
+            refresh={query.refetch}
+          />
+        ) : null}
         <Stack>
           <Button
             type="button"

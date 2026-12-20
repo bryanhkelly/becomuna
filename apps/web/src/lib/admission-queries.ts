@@ -79,3 +79,64 @@ export function useRegistrarAdmissionQueue(
     },
   );
 }
+
+type ReviewItemPage =
+  paths['/api/v1/applications/{applicationId}/review-items']['get']['responses'][200]['content']['application/json'];
+export type AdmissionReviewItem = ReviewItemPage['items'][number];
+type ConditionPage =
+  paths['/api/v1/admission-offers/{offerId}/conditions']['get']['responses'][200]['content']['application/json'];
+export type AdmissionOfferCondition = ConditionPage['items'][number];
+
+const reviewItems = defineSdkResource<
+  [string],
+  CollectionResult<AdmissionReviewItem>
+>('admission-review-items');
+const offerConditions = defineSdkResource<
+  [string],
+  CollectionResult<AdmissionOfferCondition>
+>('admission-offer-conditions');
+
+/** Review items the actor may read: staff see every item, the applicant
+ * and their representatives only those shared with the applicant. */
+export function useAdmissionReviewItems(applicationId: string) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return reviewItems.use(scopeKey, [applicationId], async (signal) =>
+    iterateCollection<AdmissionReviewItem>(
+      async (cursor) =>
+        unwrap(
+          await client.GET(
+            '/api/v1/applications/{applicationId}/review-items',
+            {
+              headers,
+              signal,
+              params: {
+                path: { applicationId },
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            },
+          ),
+        ),
+      { signal },
+    ),
+  );
+}
+
+export function useAdmissionOfferConditions(offerId: string) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return offerConditions.use(scopeKey, [offerId], async (signal) =>
+    iterateCollection<AdmissionOfferCondition>(
+      async (cursor) =>
+        unwrap(
+          await client.GET('/api/v1/admission-offers/{offerId}/conditions', {
+            headers,
+            signal,
+            params: {
+              path: { offerId },
+              query: { limit: 99, ...(cursor ? { cursor } : {}) },
+            },
+          }),
+        ),
+      { signal },
+    ),
+  );
+}

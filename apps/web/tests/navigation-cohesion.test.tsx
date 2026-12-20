@@ -132,7 +132,7 @@ void test('every Home record kind has a direct action', () => {
     },
   );
   assert.deepEqual(workspaceRecordAction('admissions', admission, []), {
-    href: '/discover/d',
+    href: '/discover/d/application?personId=p',
     label: 'View application',
   });
   for (const kind of [

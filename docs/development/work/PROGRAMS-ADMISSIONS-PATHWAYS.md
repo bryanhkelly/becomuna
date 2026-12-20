@@ -34,5 +34,6 @@ Named PAP cases with disposable-database integration and production-build browse
 - Slice 3 integrates [#152](https://github.com/bryanhkelly/becomuna/pull/152) requirement adoption validation and stage evaluation (pure TypeScript; no new migration) plus disposable lifecycle integration tests.
 
 - Web consumers for learning requirements and enrollment lifecycle: program record Requirements tab, learner program enrollment record from the person record, and Program progress in My Learning and Family ([log](../log/2026-12/2026-12-20-requirements-screens.md)).
+- Web review and offer screens (2026-12-20): registrar review drawer in enrollment operations and applicant **Application and offer** workspace; see [log](../log/2026-12/2026-12-20-admissions-screens.md).
 
 Remaining: program version publication wiring for requirement adoptions (PAP-01), conditional offers (PAP-05), program plan and completion (PAP-07–08), Brentwood reference surfaces, and full PAP Gate F browser acceptance.

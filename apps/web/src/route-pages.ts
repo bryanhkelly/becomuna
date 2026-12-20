@@ -187,6 +187,11 @@ export const DiscoveryPage = lazy(() =>
     default: module.DiscoveryPage,
   })),
 );
+export const AdmissionApplicationPage = lazy(() =>
+  import('./pages/admission-application-page.js').then((module) => ({
+    default: module.AdmissionApplicationPage,
+  })),
+);
 export const DiscoveryDetailPage = lazy(() =>
   import('./pages/discovery-detail-page.js').then((module) => ({
     default: module.DiscoveryDetailPage,
