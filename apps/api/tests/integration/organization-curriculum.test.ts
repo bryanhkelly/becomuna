@@ -153,11 +153,11 @@ void test(
       ) =>
         psql(
           database,
-          `SELECT becomuna_auth.ensure_role('${role}','${role}')
+          `SELECT becomuna_auth.ensure_role('${role}','${role}');
            ${permissions
              .map(
                (permission) =>
-                 `SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('${role}','${role}'),'${permission}')`,
+                 `SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('${role}','${role}'),'${permission}');`,
              )
              .join('\n')}
            INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
@@ -173,6 +173,7 @@ void test(
       const harborOrg = harbor.site.organizationId;
       const operationId = harbor.site.operationId;
       const otherOrg = other.site.organizationId;
+      const harborHeaders = { 'X-Becomuna-Organization': harborOrg };
       const harborFounder = founderOf(harborOrg);
       // The founder also authors curriculum for the organization.
       grant(harborFounder, harborOrg, 'test_curriculum_author', [
@@ -183,6 +184,7 @@ void test(
       /** Author, review and publish a one-unit course through the API. */
       const publishCourse = async (title: string, code: string) => {
         const draft = await client.POST('/api/v1/curriculum/drafts', {
+          headers: harborHeaders,
           body: {
             operationId,
             title,
@@ -222,6 +224,7 @@ void test(
         assert.ok(draft.data);
         const courseVersionId = draft.data.courseVersionId;
         const review = await client.POST('/api/v1/curriculum/reviews', {
+          headers: harborHeaders,
           body: {
             operationId,
             courseVersionId,
@@ -231,6 +234,7 @@ void test(
         });
         assert.equal(review.response.status, 200);
         const published = await client.POST('/api/v1/curriculum/publications', {
+          headers: harborHeaders,
           body: {
             operationId,
             courseVersionId,
@@ -266,6 +270,7 @@ void test(
            VALUES ('${authorizationId}','${operationId}','${harborOrg}','institutional',now()-interval '1 day','approved')`,
       );
       const offering = await client.POST('/api/v1/offerings/publications', {
+        headers: harborHeaders,
         body: {
           operationId,
           programTitle: 'Community workshops',
@@ -282,6 +287,7 @@ void test(
         JSON.stringify(offering.error),
       );
       const deployment = await client.POST('/api/v1/deployments', {
+        headers: harborHeaders,
         body: {
           operationId,
           offeringVersionId: offering.data?.offeringVersionId ?? '',
@@ -298,6 +304,7 @@ void test(
         JSON.stringify(deployment.error),
       );
       const placed = await client.POST('/api/v1/classes', {
+        headers: harborHeaders,
         body: {
           deploymentId: deployment.data?.deploymentId ?? '',
           title: 'Tuesday workshop',
@@ -315,6 +322,7 @@ void test(
         '/api/v1/classes/{classId}/curriculum-adoptions',
         {
           params: { path: { classId } },
+          headers: harborHeaders,
           body: {
             courseVersionId: workshop.courseVersionId,
             idempotencyKey: 'org-curriculum-adopt',
@@ -339,6 +347,7 @@ void test(
       ) =>
         client.GET('/api/v1/organizations/{organizationId}/curriculum', {
           params: { path: { organizationId }, query },
+          headers: { 'X-Becomuna-Organization': organizationId },
         });
 
       // The administrator lists the organization's courses, the most
@@ -414,6 +423,7 @@ void test(
           params: {
             path: { organizationId: harborOrg, courseId: workshop.courseId },
           },
+          headers: harborHeaders,
         },
       );
       assert.equal(detail.response.status, 200, JSON.stringify(detail.error));
@@ -461,6 +471,7 @@ void test(
           params: {
             path: { organizationId: harborOrg, courseId: garden.courseId },
           },
+          headers: harborHeaders,
         },
       );
       assert.deepEqual(
@@ -484,6 +495,7 @@ void test(
           '/api/v1/organizations/{organizationId}/curriculum/{courseId}',
           {
             params: { path: { organizationId, courseId: foreignCourse } },
+            headers: { 'X-Becomuna-Organization': organizationId },
           },
         );
         assert.equal(hidden.response.status, 404);
