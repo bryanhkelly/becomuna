@@ -441,3 +441,13 @@ export const SiteNewPage = lazy(() =>
     default: module.SiteNewPage,
   })),
 );
+export const ProgramEnrollmentPage = lazy(() =>
+  import('./pages/program-enrollment-page.js').then((module) => ({
+    default: module.ProgramEnrollmentPage,
+  })),
+);
+export const ProgramProgressPage = lazy(() =>
+  import('./pages/program-progress-page.js').then((module) => ({
+    default: module.ProgramProgressPage,
+  })),
+);

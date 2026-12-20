@@ -11,6 +11,12 @@ export type RecordRef =
   | { kind: 'organization'; organizationId: string }
   | { kind: 'site'; organizationId: string; siteId: string }
   | { kind: 'person'; organizationId: string; personId: string }
+  | {
+      kind: 'program-enrollment';
+      organizationId: string;
+      personId: string;
+      enrollmentId: string;
+    }
   | { kind: 'class'; classId: string; view?: ClassView }
   | { kind: 'session'; occurrenceId: string }
   | { kind: 'deployment'; deploymentId: string }
@@ -44,6 +50,7 @@ const recordLabels: Record<RecordKind, string> = {
   organization: 'Organization',
   site: 'Site',
   person: 'Person record',
+  'program-enrollment': 'Requirements and history',
   class: 'Class',
   session: 'Session',
   deployment: 'Deployment',
@@ -89,6 +96,8 @@ export function recordPath(ref: RecordRef): string {
       return `/organizations/${segment(ref.organizationId)}/sites/${segment(ref.siteId)}/settings`;
     case 'person':
       return `/organizations/${segment(ref.organizationId)}/people/${segment(ref.personId)}`;
+    case 'program-enrollment':
+      return `/organizations/${segment(ref.organizationId)}/people/${segment(ref.personId)}/programs/${segment(ref.enrollmentId)}`;
     case 'class':
       return classPath(ref.classId, ref.view);
     case 'session':

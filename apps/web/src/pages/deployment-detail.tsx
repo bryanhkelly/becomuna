@@ -6,17 +6,20 @@ import {
   type DeploymentRecordPageProps,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
+import { OfferingRequirementsPanel } from '../components/program-requirements/offering-requirements-panel.js';
 
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
   const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
-  const [tab, setTab] = useState('overview');
+  const [search] = useSearchParams();
+  // `?view=requirements` opens the program requirements from related records.
+  const [tab, setTab] = useState(search.get('view') ?? 'overview');
   const query = useSdkQuery(
     `${scopeKey}:deployment:${deploymentId}`,
     async (signal) =>
@@ -113,6 +116,21 @@ export function DeploymentDetailPage() {
       selectedTab={tab}
       onTabChange={setTab}
       onRetry={() => void query.refetch()}
+      additionalTabs={
+        record?.offeringVersionId
+          ? [
+              {
+                id: 'requirements',
+                label: 'Requirements',
+                content: (
+                  <OfferingRequirementsPanel
+                    offeringVersionId={record.offeringVersionId}
+                  />
+                ),
+              },
+            ]
+          : []
+      }
       actions={
         configured ? (
           <>
