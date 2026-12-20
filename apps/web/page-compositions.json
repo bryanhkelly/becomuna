@@ -238,10 +238,6 @@
       "status": "canonical",
       "brentwood": "PersonalCalendarEventPage"
     },
-    "personal-calendar-new-page.tsx": {
-      "status": "canonical",
-      "brentwood": "PersonalCalendarNewPage"
-    },
     "personal-period-report.tsx": {
       "status": "canonical",
       "brentwood": "PersonalPeriodSummaryPage"

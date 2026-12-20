@@ -399,11 +399,6 @@ export const PersonalCalendarEventPage = lazy(() =>
     default: module.PersonalCalendarEventPage,
   })),
 );
-export const PersonalCalendarNewPage = lazy(() =>
-  import('./pages/personal-calendar-new-page.js').then((module) => ({
-    default: module.PersonalCalendarNewPage,
-  })),
-);
 export const OrganizationEventPage = lazy(() =>
   import('./pages/organization-event-page.js').then((module) => ({
     default: module.OrganizationEventPage,
