@@ -18,9 +18,15 @@ import {
   type PersonalCalendarSource,
 } from '@becomuna/sdk';
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { calendarFeedAddress } from '../lib/calendar-feed.js';
 import { formText } from '../components/operation-form.js';
+import { useAppointmentCreate } from '../components/appointment-create.js';
 import { useMeetingLaunch } from '../components/meeting-launch-button.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { unwrap } from '../lib/api.js';
@@ -301,15 +307,20 @@ interface Exportable {
 /**
  * The one calendar: everything scheduled, planned or available to the person
  * in one place, from each source they may read. `/calendar/:source/:eventId`
- * is the same calendar with that entry open.
+ * is the same calendar with that entry open, and `/calendar/new` with the new
+ * appointment form open.
  */
 export function CalendarPage() {
-  const { client, session, scopeKey, context } = useScopedSdk();
+  const { client, session, scopeKey, context, headers } = useScopedSdk();
   const navigate = useGuardedNavigate();
+  const leaveAccepted = useNavigate();
+  const { pathname } = useLocation();
   const params = useParams();
   const [search, setSearch] = useSearchParams();
   const timezone = viewerTimeZone();
   const personal = isPersonalContext(session);
+  // Appointments belong to an organization the person takes part in.
+  const canAddAppointment = personal && Boolean(session?.organizations.length);
   const organizationId = session?.workspace.organizationId;
   const operationId = session?.workspace.operationId;
   const capabilities = session?.workspace.capabilities ?? [];
@@ -626,6 +637,7 @@ export function CalendarPage() {
 
   function locationSearch(date: string) {
     const next = new URLSearchParams(search);
+    next.delete('start');
     next.set('date', date);
     return `?${next.toString()}`;
   }
@@ -822,9 +834,7 @@ export function CalendarPage() {
   const refreshSchool = { refresh: [school.refetch] };
 
   const createOptions: CalendarCreateOption[] = [
-    ...(personal
-      ? [{ id: 'appointment', label: 'Appointment', href: '/calendar/new' }]
-      : []),
+    ...(canAddAppointment ? [{ id: 'appointment', label: 'Appointment' }] : []),
     ...(canManageEvents
       ? [{ id: 'organization-event', label: 'Organization event' }]
       : []),
@@ -837,7 +847,26 @@ export function CalendarPage() {
       : []),
   ];
 
+  const appointment = useAppointmentCreate({
+    open: canAddAppointment && pathname === '/calendar/new',
+    start: search.get('start'),
+    refresh: account.refetch,
+    // The draft was accepted, so nothing is left to protect.
+    onCreated: (start) =>
+      void leaveAccepted('/calendar' + locationSearch(start.slice(0, 10))),
+  });
+
+  function openAppointment(start?: string) {
+    setCreating(undefined);
+    navigate(
+      '/calendar/new' +
+        locationSearch(start?.slice(0, 10) ?? selectedDate) +
+        (start ? `&start=${encodeURIComponent(start)}` : ''),
+    );
+  }
+
   function createForm(): CalendarCreateForm | undefined {
+    if (appointment) return appointment;
     if (creating === 'organization-event') {
       return {
         kind: 'organization-event',
@@ -883,6 +912,7 @@ export function CalendarPage() {
                     await client.PUT(
                       '/api/v1/organization-event-series/{seriesId}',
                       {
+                        headers,
                         params: { path: { seriesId: key } },
                         body: {
                           ...body,
@@ -899,6 +929,7 @@ export function CalendarPage() {
                 }
                 return unwrap(
                   await client.PUT('/api/v1/organization-events/{eventId}', {
+                    headers,
                     params: { path: { eventId: key } },
                     body,
                   }),
@@ -938,6 +969,7 @@ export function CalendarPage() {
               async (idempotencyKey) =>
                 unwrap(
                   await client.PUT('/api/v1/school-closures/{closureId}', {
+                    headers,
                     params: { path: { closureId: idempotencyKey } },
                     body: {
                       operationId,
@@ -975,6 +1007,7 @@ export function CalendarPage() {
               async (idempotencyKey) =>
                 unwrap(
                   await client.POST('/api/v1/academic-years', {
+                    headers,
                     body: {
                       operationId,
                       name: formText(values.name),
@@ -1016,6 +1049,7 @@ export function CalendarPage() {
               async (idempotencyKey) =>
                 unwrap(
                   await client.POST('/api/v1/academic-terms', {
+                    headers,
                     body: {
                       academicYearId: formText(values.year),
                       name: formText(values.name),
@@ -1095,12 +1129,12 @@ export function CalendarPage() {
       onNext={() => move(1)}
       onToday={() => setLocation({ date: localDateKey(new Date()) })}
       timeGrid
-      {...(personal
+      {...(canAddAppointment
         ? {
             onSlotSelect: (date: string, startMinute: number) => {
               const pad = (part: number) => String(part).padStart(2, '0');
-              void navigate(
-                `/calendar/new?start=${date}T${pad(Math.floor(startMinute / 60))}:${pad(startMinute % 60)}`,
+              openAppointment(
+                `${date}T${pad(Math.floor(startMinute / 60))}:${pad(startMinute % 60)}`,
               );
             },
           }
@@ -1119,7 +1153,8 @@ export function CalendarPage() {
       onQueryChange={setQuery}
       createOptions={createOptions}
       onCreate={(id) => {
-        if (
+        if (id === 'appointment') openAppointment();
+        else if (
           id === 'organization-event' ||
           id === 'closure' ||
           id === 'academic-year' ||
@@ -1128,7 +1163,10 @@ export function CalendarPage() {
           setCreating(id);
       }}
       {...(form ? { createForm: form } : {})}
-      onCreateClose={() => setCreating(undefined)}
+      onCreateClose={() => {
+        if (appointment) navigate('/calendar' + locationSearch(selectedDate));
+        else setCreating(undefined);
+      }}
       onEntryOpen={(entry) =>
         void navigate(calendarEntryPath(entry.id) + locationSearch(entry.date))
       }

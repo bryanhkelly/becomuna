@@ -102,7 +102,6 @@ import {
   StaffStudentCarePage,
   TeachingDashboardPage,
   PersonalCalendarEventPage,
-  PersonalCalendarNewPage,
   OrganizationEventPage,
   ProfessionalProfilePage,
   AccountSettingsPage,
@@ -442,7 +441,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <Navigate to="/teaching/gradebook" replace />,
   },
   { path: '/calendar', element: <CalendarPage /> },
-  { path: '/calendar/new', element: <PersonalCalendarNewPage /> },
+  { path: '/calendar/new', element: <CalendarPage /> },
   {
     path: '/calendar/appointments/:eventId',
     element: <PersonalCalendarEventPage />,

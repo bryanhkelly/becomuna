@@ -2552,7 +2552,7 @@ try {
       }
       if (persona.key === 'learner-harbor') {
         // The one calendar shows and hides its sources, and "Create event"
-        // opens the new appointment form, which offers repetition.
+        // opens the new appointment beside it, which offers repetition.
         await page.goto(new URL('/calendar', webUrl).toString());
         await assertWorkspace(page);
         await page
@@ -2569,18 +2569,14 @@ try {
           .getByRole('button', { name: 'Show all', exact: true })
           .click();
         await page
-          .getByRole('link', { name: 'Create event', exact: true })
+          .getByRole('button', { name: 'Create event', exact: true })
           .click();
         await page.waitForURL((url) => url.pathname === '/calendar/new');
         await assertWorkspace(page);
-        await page
-          .getByRole('heading', {
-            level: 1,
-            name: 'New appointment',
-            exact: true,
-          })
-          .waitFor();
-        await page.getByLabel(/^Repeats/).waitFor();
+        const appointment = page.getByRole('dialog', {
+          name: 'New appointment',
+        });
+        await appointment.getByLabel(/^Repeats/).waitFor();
         await inspect(page, persona.key + ' new appointment', 1440);
         coverage.push({
           persona: persona.key,
