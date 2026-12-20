@@ -13,6 +13,14 @@ import {
   type CurriculumPurchase,
   curriculumPurchaseStage,
 } from '../lib/curriculum-purchases.js';
+import {
+  curriculumOrderAnchor,
+  supplierPayableAnchor,
+} from '../lib/curriculum-distribution-input.js';
+import {
+  useOrganizationNames,
+  useSupplierPayables,
+} from '../lib/curriculum-distribution-queries.js';
 import { formatDateTime } from '../lib/format.js';
 import { checkoutDestination, formatPrice } from '../lib/learner-purchase.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
@@ -122,6 +130,11 @@ export function CurriculumPurchasesPanel({
 }) {
   const { client, scopeKey } = useScopedSdk();
   const [cursor, setCursor] = useState<string>();
+  const payables = useSupplierPayables(organizationId);
+  const names = useOrganizationNames(organizationId);
+  const payableOrders = new Set(
+    (payables.data?.items ?? []).map((payable) => payable.orderId),
+  );
   const purchases = useSdkQuery(
     `${scopeKey}:curriculum-purchases:${organizationId}:${cursor || 'first'}`,
     async (signal) =>
@@ -169,20 +182,31 @@ export function CurriculumPurchasesPanel({
                 ? purchase.sellerOrganizationId
                 : purchase.buyerOrganizationId;
             return (
-              <li key={purchase.orderId}>
+              <li
+                key={purchase.orderId}
+                id={curriculumOrderAnchor(purchase.orderId)}
+              >
                 <strong>{purchase.title}</strong>{' '}
                 <StatusBadge tone={stage.tone}>{stage.label}</StatusBadge>
                 <p>
                   {formatPrice(purchase.unitAmount, purchase.currency)} ·{' '}
                   {stage.role === 'buyer' ? 'Bought from ' : 'Sold to '}
                   <Link to={organizationRecordLink(other).href}>
-                    this organization
+                    {names.get(other) ?? 'this organization'}
                   </Link>{' '}
                   · {formatDateTime(purchase.createdAt)}
                 </p>
                 {purchase.refunded && Number(purchase.refunded) > 0 ? (
                   <p>
                     Refunded {formatPrice(purchase.refunded, purchase.currency)}
+                  </p>
+                ) : null}
+                {stage.role === 'seller' &&
+                payableOrders.has(purchase.orderId) ? (
+                  <p>
+                    <a href={`#${supplierPayableAnchor(purchase.orderId)}`}>
+                      Supplier payable
+                    </a>
                   </p>
                 ) : null}
                 {purchase.licenseId ? (
