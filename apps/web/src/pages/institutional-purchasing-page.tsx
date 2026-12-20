@@ -8,6 +8,10 @@ import {
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CurriculumMarketplaceDirectory } from '../components/curriculum-marketplace-directory.js';
+import {
+  CurriculumLicensingSection,
+  CurriculumPayablesSection,
+} from '../components/curriculum-licensing-section.js';
 import { CurriculumPurchasesPanel } from '../components/curriculum-purchases-panel.js';
 import { formErrors, requiredError } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
@@ -167,13 +171,25 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
                 href: `/organizations/${organizationId}/billing`,
                 label: 'Billing',
               },
+              {
+                href: `/organizations/${organizationId}/online-sales`,
+                label: 'Online sales',
+              },
             ]
           : []),
       ]}
       marketplace={
-        <CurriculumMarketplaceDirectory organizationId={organizationId} />
+        <>
+          <CurriculumMarketplaceDirectory organizationId={organizationId} />
+          <CurriculumLicensingSection organizationId={organizationId} />
+        </>
       }
-      purchases={<CurriculumPurchasesPanel organizationId={organizationId} />}
+      purchases={
+        <>
+          <CurriculumPurchasesPanel organizationId={organizationId} />
+          <CurriculumPayablesSection organizationId={organizationId} />
+        </>
+      }
       deployments={queryView(deployments, 'Loading deployments.')}
       onRetryDeployments={() => void deployments.refetch()}
       canGoToFirstPage={Boolean(cursor) && !deployments.loading}

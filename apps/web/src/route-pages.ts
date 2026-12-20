@@ -369,6 +369,11 @@ export const StudentServicesPage = lazy(() =>
     default: module.StudentServicesPage,
   })),
 );
+export const StudentSupportPage = lazy(() =>
+  import('./pages/student-support-page.js').then((module) => ({
+    default: module.StudentSupportPage,
+  })),
+);
 export const SafeguardingWorkspacePage = lazy(() =>
   import('./pages/safeguarding-workspace-page.js').then((module) => ({
     default: module.SafeguardingWorkspacePage,
@@ -392,11 +397,6 @@ export const TeachingDashboardPage = lazy(() =>
 export const PersonalCalendarEventPage = lazy(() =>
   import('./pages/personal-calendar-event-page.js').then((module) => ({
     default: module.PersonalCalendarEventPage,
-  })),
-);
-export const PersonalCalendarNewPage = lazy(() =>
-  import('./pages/personal-calendar-new-page.js').then((module) => ({
-    default: module.PersonalCalendarNewPage,
   })),
 );
 export const OrganizationEventPage = lazy(() =>

@@ -122,6 +122,35 @@ void test('VAPID settings are all or nothing and must form a key pair', () => {
   );
 });
 
+void test('a VAPID private key may omit its leading zero bytes', () => {
+  // About one generated key in 256 has a leading zero byte, which Node's
+  // ECDH drops when exporting it; such a key must still be accepted.
+  const scalar = Buffer.concat([Buffer.alloc(1), Buffer.alloc(31, 7)]);
+  const ecdh = createECDH('prime256v1');
+  ecdh.setPrivateKey(scalar);
+  const exported = ecdh.getPrivateKey();
+  assert.equal(exported.length, 31);
+  const publicKey = ecdh.getPublicKey().toString('base64url');
+  for (const privateKey of [
+    exported.toString('base64url'),
+    scalar.toString('base64url'),
+  ]) {
+    const settings = webPushSettings({
+      BECOMUNA_VAPID_PUBLIC_KEY: publicKey,
+      BECOMUNA_VAPID_PRIVATE_KEY: privateKey,
+      BECOMUNA_VAPID_SUBJECT: 'mailto:notifications@example.org',
+    });
+    assert.equal(settings?.publicKey, publicKey);
+  }
+  assert.throws(() =>
+    webPushSettings({
+      BECOMUNA_VAPID_PUBLIC_KEY: publicKey,
+      BECOMUNA_VAPID_PRIVATE_KEY: Buffer.alloc(33, 7).toString('base64url'),
+      BECOMUNA_VAPID_SUBJECT: 'mailto:notifications@example.org',
+    }),
+  );
+});
+
 void test('the VAPID token is an ES256 JWT for the push service origin', () => {
   const pair = vapidPair();
   const settings = webPushSettings({

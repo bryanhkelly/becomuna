@@ -238,10 +238,6 @@
       "status": "canonical",
       "brentwood": "PersonalCalendarEventPage"
     },
-    "personal-calendar-new-page.tsx": {
-      "status": "canonical",
-      "brentwood": "PersonalCalendarNewPage"
-    },
     "personal-period-report.tsx": {
       "status": "canonical",
       "brentwood": "PersonalPeriodSummaryPage"
@@ -305,6 +301,10 @@
     "student-services-page.tsx": {
       "status": "canonical",
       "brentwood": "StudentServicesPage"
+    },
+    "student-support-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DirectoryPage"
     },
     "study-group-guardian-page.tsx": {
       "status": "canonical",

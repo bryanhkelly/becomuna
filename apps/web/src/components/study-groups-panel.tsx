@@ -14,7 +14,7 @@ import { apiHeaders, createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { StudyGroupConversation } from './internal-messages-panel.js';
+import { StudyGroupCollaboration } from './study-group-collaboration.js';
 import {
   formText,
   OperationForm,
@@ -829,11 +829,7 @@ function GroupWorkspace({
               </Panel>
             ))}
           </Panel>
-          <StudyGroupConversation
-            key={groupId}
-            classId={classId}
-            groupId={groupId}
-          />
+          <StudyGroupCollaboration group={data.detail} />
           {manage && active ? (
             <Panel
               title="Close group"

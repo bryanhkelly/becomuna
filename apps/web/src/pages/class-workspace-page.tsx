@@ -19,6 +19,7 @@ import { nextIncompleteActivity } from '../lib/learner-rules.js';
 import { ClassConnections } from '../components/class-connections.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
+import { ClassCalendarExport } from '../components/class-calendar-export.js';
 import { CurriculumPanel } from '../components/class-curriculum-panel.js';
 import { AssignmentsPanel } from '../components/class-assignments-panel.js';
 import { AssessmentPanel } from '../components/class-assessment-panel.js';
@@ -250,10 +251,15 @@ export function ClassWorkspacePage() {
               onRetry={() => void schedule.refetch().catch(() => undefined)}
             >
               {schedule.data ? (
-                <SchedulePanel
-                  sessions={schedule.data.items}
-                  complete={schedule.data.complete}
-                />
+                <div className="page-stack">
+                  <div className="action-row">
+                    <ClassCalendarExport classId={classId} />
+                  </div>
+                  <SchedulePanel
+                    sessions={schedule.data.items}
+                    complete={schedule.data.complete}
+                  />
+                </div>
               ) : null}
             </QueryState>
           ),

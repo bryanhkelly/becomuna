@@ -18,15 +18,22 @@ import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { recordPath } from '../lib/record-routes.js';
+import { RecruitmentPanel } from '../components/recruitment-panel.js';
 
 export function CampaignsPage() {
   const { organizationId = '' } = useParams();
   const { scopeKey } = useSession();
   return (
-    <CampaignDirectory
-      key={`${scopeKey}:${organizationId}`}
-      organizationId={organizationId}
-    />
+    <>
+      <CampaignDirectory
+        key={`${scopeKey}:${organizationId}`}
+        organizationId={organizationId}
+      />
+      <RecruitmentPanel
+        key={`${scopeKey}:recruitment:${organizationId}`}
+        organizationId={organizationId}
+      />
+    </>
   );
 }
 

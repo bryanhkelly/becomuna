@@ -579,8 +579,11 @@ try {
     assert.equal((await profileSaved).status(), 200);
     await page.reload();
     await assertWorkspace(page);
+    // A saved profile opens as its record, titled with the profile name,
+    // and the Edit tab stays selected from the address.
     await page
-      .getByRole('heading', { name: 'My professional profile' })
+      .getByRole('heading', { name: 'Browser acceptance learner' })
+      .first()
       .waitFor();
     await page.waitForFunction(() =>
       [...globalThis.document.querySelectorAll('input')].some(
@@ -1123,6 +1126,55 @@ try {
             fullPage: true,
           });
         }
+        coverage.push({ persona: persona.key, destination });
+        visited.add(destination);
+        if (persona.key === 'teacher') {
+          // Assessment authoring lives in the Class workspace it serves.
+          const assessments = `/teaching/classes/${classId}?view=assessments`;
+          await page.goto(new URL(assessments, webUrl).toString());
+          await assertWorkspace(page);
+          await page
+            .getByRole('heading', {
+              name: 'Assessment authoring and administration',
+              exact: true,
+            })
+            .waitFor();
+          await inspect(page, 'teacher class assessments', 1440);
+          coverage.push({ persona: persona.key, destination: assessments });
+          visited.add(assessments);
+        }
+      }
+      if (persona.key === 'learner-harbor' || persona.key === 'guardian') {
+        // Program progress is a section of My Learning (a tab) and of the
+        // Family hub (an expandable section), kept in the address.
+        const family = persona.key === 'guardian';
+        const home = family ? '/family' : '/learning';
+        await page.goto(new URL(home, webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole(family ? 'button' : 'tab', {
+            name: 'Program progress',
+            exact: true,
+          })
+          .click();
+        await page.waitForURL(
+          (url) =>
+            url.pathname === home &&
+            url.searchParams.get('section') === 'programs',
+        );
+        await page
+          .getByRole('heading', { name: 'Program progress', exact: true })
+          .waitFor();
+        await (
+          family
+            ? page.locator('#program-progress')
+            : page.getByRole('tabpanel')
+        )
+          .getByText(/^(No program enrollments|.+ requirements)$/)
+          .first()
+          .waitFor();
+        await inspect(page, persona.key + ' program progress', 1440);
+        const destination = home + '?section=programs';
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
       }
@@ -2500,7 +2552,7 @@ try {
       }
       if (persona.key === 'learner-harbor') {
         // The one calendar shows and hides its sources, and "Create event"
-        // opens the new appointment form, which offers repetition.
+        // opens the new appointment beside it, which offers repetition.
         await page.goto(new URL('/calendar', webUrl).toString());
         await assertWorkspace(page);
         await page
@@ -2517,18 +2569,14 @@ try {
           .getByRole('button', { name: 'Show all', exact: true })
           .click();
         await page
-          .getByRole('link', { name: 'Create event', exact: true })
+          .getByRole('button', { name: 'Create event', exact: true })
           .click();
         await page.waitForURL((url) => url.pathname === '/calendar/new');
         await assertWorkspace(page);
-        await page
-          .getByRole('heading', {
-            level: 1,
-            name: 'New appointment',
-            exact: true,
-          })
-          .waitFor();
-        await page.getByLabel(/^Repeats/).waitFor();
+        const appointment = page.getByRole('dialog', {
+          name: 'New appointment',
+        });
+        await appointment.getByLabel(/^Repeats/).waitFor();
         await inspect(page, persona.key + ' new appointment', 1440);
         coverage.push({
           persona: persona.key,
@@ -2701,6 +2749,144 @@ try {
           persona: persona.key,
           destination: '/people',
           check: 'people-circles-and-sharing',
+        });
+      }
+      if (persona.key === 'platform-administrator') {
+        // People belongs to the person: their organizations' people inline,
+        // an Add menu that names where it adds, and account search once the
+        // platform role is accepted.
+        const platformRole = '10000008-0000-4000-8000-000000001009';
+        const accepted = await opened.client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          { params: { path: { assignmentId: platformRole } } },
+        );
+        assert.ok(
+          [200, 201].includes(accepted.response.status),
+          'platform role acceptance: ' + accepted.response.status,
+        );
+        await page.goto(new URL('/people', webUrl).toString());
+        await assertWorkspace(page);
+        const peopleRail = page.getByRole('navigation', {
+          name: 'People views',
+        });
+        await peopleRail
+          .getByRole('button', { name: /^Becomuna Platform/ })
+          .click();
+        await page
+          .getByRole('main')
+          .getByRole('link', { name: /^Alex / })
+          .first()
+          .waitFor();
+        // Add opens one panel at the side of the People page; where the
+        // person is saved is chosen last.
+        await page.getByRole('button', { name: 'Add a person' }).click();
+        const invite = page.getByRole('dialog', { name: 'Add a person' });
+        await invite.waitFor();
+        assert.equal(new URL(page.url()).pathname, '/people');
+        await invite
+          .getByRole('combobox', { name: /^Save to/ })
+          .selectOption({ label: 'Becomuna Platform' });
+        await invite.getByRole('button', { name: 'Send invitation' }).click();
+        await invite.getByText('Enter a first name.').waitFor();
+        await invite.getByLabel('First name').fill('Browser');
+        await invite.getByLabel('Last name').fill('Invitee');
+        await invite.getByLabel('Email').fill('browser.invitee@example.org');
+        await invite
+          .getByRole('combobox', { name: /^Role/ })
+          .selectOption('registrar');
+        await inspect(page, 'platform-administrator People invite', 390);
+        await invite.getByRole('button', { name: 'Send invitation' }).click();
+        await invite
+          .getByText(
+            'browser.invitee@example.org is invited to Becomuna Platform.',
+          )
+          .waitFor();
+        await page.screenshot({
+          path: evidence + '/people-add-invite.png',
+          fullPage: false,
+        });
+        await invite.getByRole('button', { name: 'Done' }).click();
+        await invite.waitFor({ state: 'hidden' });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await peopleRail
+          .getByRole('button', { name: /^Find an account/ })
+          .click();
+        const searched = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/v1/platform/accounts',
+        );
+        await page.getByLabel('Search', { exact: true }).fill('ada');
+        assert.equal((await searched).status(), 200);
+        await page
+          .getByRole('main')
+          .getByRole('button', { name: /^Ada / })
+          .first()
+          .click();
+        await page.getByRole('dialog', { name: 'Account summary' }).waitFor();
+        await inspect(page, 'platform-administrator People', 1440);
+        await page.screenshot({
+          path: evidence + '/people-platform-administrator.png',
+          fullPage: true,
+        });
+        await page.keyboard.press('Escape');
+        coverage.push({
+          persona: persona.key,
+          destination: '/people',
+          check: 'people-organizations-invite-and-account-search',
+        });
+        // My contacts: private contacts the person keeps for themselves.
+        await page.getByRole('button', { name: 'Add a person' }).click();
+        const contactForm = page.getByRole('dialog', { name: 'Add a person' });
+        await contactForm.waitFor();
+        await contactForm
+          .getByRole('button', { name: 'Save to My contacts' })
+          .click();
+        await contactForm.getByText('Enter a name.').waitFor();
+        await contactForm.getByLabel('First name').fill('Browser');
+        await contactForm.getByLabel('Last name').fill('Contact');
+        await contactForm
+          .getByLabel('Email')
+          .fill('browser.contact@example.org');
+        await contactForm
+          .getByLabel('Organization')
+          .fill('Neighborhood library');
+        const savedContact = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname.startsWith(
+              '/api/v1/me/contacts/',
+            ) && response.request().method() === 'PUT',
+        );
+        await contactForm
+          .getByRole('button', { name: 'Save to My contacts' })
+          .click();
+        assert.equal((await savedContact).status(), 200);
+        await contactForm.waitFor({ state: 'hidden' });
+        await page
+          .getByRole('main')
+          .getByRole('button', { name: /^Browser Contact/ })
+          .click();
+        const editForm = page.getByRole('dialog', { name: 'Edit contact' });
+        await editForm.waitFor();
+        await inspect(page, 'platform-administrator My contacts', 390);
+        await editForm
+          .getByRole('button', { name: 'Delete', exact: true })
+          .click();
+        const deletedContact = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname.startsWith(
+              '/api/v1/me/contacts/',
+            ) && response.request().method() === 'DELETE',
+        );
+        await editForm
+          .getByRole('button', { name: 'Delete contact', exact: true })
+          .click();
+        assert.equal((await deletedContact).status(), 200);
+        await editForm.waitFor({ state: 'hidden' });
+        await page.getByText('No contacts yet', { exact: true }).waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: '/people',
+          check: 'people-my-contacts',
         });
       }
       assert.deepEqual(pageErrors, [], persona.key + ': browser errors');

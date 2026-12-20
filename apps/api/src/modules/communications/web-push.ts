@@ -69,7 +69,13 @@ export function webPushSettings(
     throw new Error('BECOMUNA_VAPID_SUBJECT must be a mailto: or https: URL');
   }
   const point = decode(publicKey);
-  const scalar = decode(privateKey);
+  // A P-256 private key is a 32-byte scalar, but some encoders (Node's own
+  // ECDH among them) drop its leading zero bytes; restore them.
+  const encoded = decode(privateKey);
+  const scalar =
+    encoded.length > 0 && encoded.length <= 32
+      ? Buffer.concat([Buffer.alloc(32 - encoded.length), encoded])
+      : encoded;
   if (point.length !== 65 || point[0] !== 4 || scalar.length !== 32) {
     throw new Error('VAPID keys must be a base64url P-256 key pair');
   }

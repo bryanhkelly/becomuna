@@ -2,8 +2,11 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { DiscoveryDetailAdmission } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
-import { useRef, useState, type ReactNode } from 'react';
-import { requestId, unwrap } from '../lib/api.js';
+import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { AdmissionApplicantWorkspace } from './admission-applicant-workspace.js';
+import { unwrap } from '../lib/api.js';
+import { applicationKey } from '../lib/admission-workflow.js';
 import { commandState } from '../lib/page-state.js';
 import { useAdmissionHistory } from '../lib/admission-queries.js';
 import { canSubmitInitialApplication } from '../lib/admission-state.js';
@@ -15,18 +18,23 @@ import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 type ApplicationReceipt =
   paths['/api/v1/applications']['post']['responses'][200]['content']['application/json'];
 
+interface AdmissionScope {
+  deploymentId: string;
+  submissionOpen: boolean;
+  /** The opportunity's name, for the applicant workspace. */
+  opportunity: string;
+  children: (admission: DiscoveryDetailAdmission) => ReactNode;
+}
+
 /** Admission for a credit-eligible deployment. Owns the context switch,
- * applicant authority, history and submission; the Brentwood discovery detail
- * page presents them. */
+ * applicant authority and history, and supplies the applicant's application
+ * and offer workspace; the Brentwood discovery detail page presents them. */
 export function AdmissionState({
   deploymentId,
   submissionOpen,
+  opportunity,
   children,
-}: {
-  deploymentId: string;
-  submissionOpen: boolean;
-  children: (admission: DiscoveryDetailAdmission) => ReactNode;
-}) {
+}: AdmissionScope) {
   const { session, contexts, selectContext, contextPending, scopeKey } =
     useSession();
   const selfGrant = contexts.find(
@@ -48,6 +56,7 @@ export function AdmissionState({
       key={`${scopeKey}:${deploymentId}`}
       deploymentId={deploymentId}
       submissionOpen={submissionOpen}
+      opportunity={opportunity}
     >
       {children}
     </ApplicationState>
@@ -57,26 +66,29 @@ export function AdmissionState({
 function ApplicationState({
   deploymentId,
   submissionOpen,
+  opportunity,
   children,
-}: {
-  deploymentId: string;
-  submissionOpen: boolean;
-  children: (admission: DiscoveryDetailAdmission) => ReactNode;
-}) {
+}: AdmissionScope) {
   const { client, session, headers } = useScopedSdk();
   const { authorities, dependents, canRepresent, canSelect } =
     useEnrollmentApplicants();
-  const [selectedPerson, setSelectedPerson] = useState('');
+  // The applicant is kept in the address so dashboard links open it.
+  const [search, setSearch] = useSearchParams();
+  const requested = search.get('personId') ?? '';
+  const selectedPerson = requested === session?.actor.personId ? '' : requested;
   const mutation = useSdkMutation<ApplicationReceipt>();
   const { pending } = mutation;
   const [receipts, setReceipts] = useState<
     ReadonlyMap<string, ApplicationReceipt>
   >(() => new Map());
-  const keys = useRef(new Map<string, string>());
   const personId = selectedPerson || session?.actor.personId || '';
   const allowed = canSelect(personId);
   const receipt = allowed ? receipts.get(personId) : undefined;
   const history = useAdmissionHistory(deploymentId, personId, allowed);
+  const dependent = dependents.find((item) => item.personId === personId);
+  const applicantName = dependent
+    ? `${dependent.givenName} ${dependent.familyName}`
+    : 'you';
   const applications = history.data?.items ?? [];
   const canSubmit = canSubmitInitialApplication({
     submissionOpen,
@@ -92,8 +104,8 @@ function ApplicationState({
   async function submit() {
     if (!isPersonalContext(session) || !canSelect(personId) || !canSubmit)
       return;
-    const key = keys.current.get(personId) || requestId();
-    keys.current.set(personId, key);
+    // The application workspace submits drafts with the same derived key.
+    const key = applicationKey(deploymentId, personId, applications);
     await mutation.execute(
       async () =>
         unwrap(
@@ -122,7 +134,7 @@ function ApplicationState({
       : {}),
     applicant: selectedPerson,
     onApplicantChange: (applicant) => {
-      setSelectedPerson(applicant);
+      setSearch(applicant ? { personId: applicant } : {}, { replace: true });
       mutation.reset();
     },
     authority: authorities.loading
@@ -163,5 +175,14 @@ function ApplicationState({
         ? { kind: 'idle' }
         : commandState(mutation, 'Application submitted.'),
     onSubmit: () => void submit(),
+    workspace: (
+      <AdmissionApplicantWorkspace
+        deploymentId={deploymentId}
+        personId={personId}
+        applicantName={applicantName}
+        opportunity={opportunity}
+        submissionOpen={submissionOpen}
+      />
+    ),
   });
 }

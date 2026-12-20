@@ -125,6 +125,107 @@ const sharingParams = {
   properties: { classId: uuidSchema, personId: uuidSchema },
 } as const;
 
+const destinationsSchema = recordSchemaOf({
+  organizations: {
+    type: 'array',
+    description:
+      'The organizations whose people the reader may read, the platform organization last.',
+    items: recordSchemaOf({
+      organizationId: uuidSchema,
+      name: text,
+      platform: {
+        type: 'boolean',
+        description: 'True for the platform organization, Becomuna itself.',
+      },
+      canInvite: {
+        type: 'boolean',
+        description: 'True when the reader may invite people into it.',
+      },
+    }),
+  },
+  platformAccounts: {
+    type: 'boolean',
+    description:
+      'True when the reader may search every account on the platform.',
+  },
+});
+
+const platformAccountsSchema = recordSchemaOf({
+  items: {
+    type: 'array',
+    items: recordSchemaOf({
+      personId: uuidSchema,
+      givenName: text,
+      familyName: text,
+      preferredName: nullableText,
+      email: nullableText,
+      accountStatus: {
+        type: 'string',
+        enum: ['pending', 'active', 'disabled'],
+      },
+      organizations: {
+        type: 'array',
+        items: recordSchemaOf({ organizationId: uuidSchema, name: text }),
+      },
+    }),
+  },
+});
+
+const platformAccountsQuery = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['query'],
+  properties: {
+    query: { type: 'string', minLength: 2, maxLength: 120 },
+    limit: { type: 'integer', minimum: 1, maximum: 50 },
+  },
+} as const;
+
+const contactSchema = recordSchemaOf({
+  contactId: uuidSchema,
+  name: text,
+  email: nullableText,
+  phone: nullableText,
+  organization: {
+    ...nullableText,
+    description: 'Where the contact works or belongs, as the owner wrote it.',
+  },
+  notes: nullableText,
+  updatedAt: { type: 'string', format: 'date-time' },
+});
+
+const contactsSchema = recordSchemaOf({
+  items: { type: 'array', items: contactSchema },
+});
+
+const contactBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name'],
+  properties: {
+    name: { type: 'string', minLength: 1, maxLength: 120 },
+    email: { type: 'string', maxLength: 254, nullable: true },
+    phone: { type: 'string', maxLength: 40, nullable: true },
+    organization: { type: 'string', maxLength: 200, nullable: true },
+    notes: { type: 'string', maxLength: 2000, nullable: true },
+  },
+} as const;
+
+const contactParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['contactId'],
+  properties: { contactId: uuidSchema },
+} as const;
+
+type ContactBody = {
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  organization?: string | null;
+  notes?: string | null;
+};
+
 type SharingParams = { classId: string; personId: string };
 
 export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
@@ -145,6 +246,102 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
       },
     },
     (request) => service.myPeople(credential(request)),
+  );
+
+  app.get(
+    '/api/v1/me/people/destinations',
+    {
+      schema: {
+        operationId: 'listMyPeopleDestinations',
+        tags,
+        security,
+        description:
+          "Where the reader's People come from beyond their own circles: each organization whose people they may read, whether they may invite into it, and whether they may search platform accounts.",
+        response: { 200: destinationsSchema, ...errors },
+      },
+    },
+    (request) => service.myPeopleDestinations(credential(request)),
+  );
+
+  app.get<{ Querystring: { query: string; limit?: number } }>(
+    '/api/v1/platform/accounts',
+    {
+      schema: {
+        operationId: 'findPlatformAccounts',
+        tags,
+        security,
+        description:
+          'Finds accounts anywhere on the platform by name or email, for account administrators. It needs at least two characters, returns at most 50 people and never lists everyone. Every search is recorded in the audit history.',
+        querystring: platformAccountsQuery,
+        response: { 200: platformAccountsSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.findPlatformAccounts(
+        credential(request),
+        request.query.query,
+        request.query.limit,
+      ),
+  );
+
+  app.get(
+    '/api/v1/me/contacts',
+    {
+      schema: {
+        operationId: 'listMyContacts',
+        tags,
+        security,
+        description:
+          'The contacts the reader keeps for themselves, by name. They are private to the reader and appear in no directory.',
+        response: { 200: contactsSchema, ...errors },
+      },
+    },
+    (request) => service.myContacts(credential(request)),
+  );
+
+  app.put<{ Params: { contactId: string }; Body: ContactBody }>(
+    '/api/v1/me/contacts/:contactId',
+    {
+      schema: {
+        operationId: 'saveMyContact',
+        tags,
+        security,
+        description:
+          "Adds a contact with a new id the caller chooses, or changes one of the reader's contacts. Blank values are saved as absent. A person keeps at most 1000 contacts.",
+        params: contactParams,
+        body: contactBody,
+        response: { 200: contactSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.saveMyContact(
+        credential(request),
+        request.params.contactId,
+        request.body,
+      ),
+  );
+
+  app.delete<{ Params: { contactId: string } }>(
+    '/api/v1/me/contacts/:contactId',
+    {
+      schema: {
+        operationId: 'deleteMyContact',
+        tags,
+        security,
+        description:
+          "Deletes one of the reader's contacts. Deleting one that is already gone changes nothing.",
+        params: contactParams,
+        response: {
+          200: recordSchemaOf({
+            contactId: uuidSchema,
+            deleted: { type: 'boolean' },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.deleteMyContact(credential(request), request.params.contactId),
   );
 
   app.get(

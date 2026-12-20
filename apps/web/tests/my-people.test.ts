@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  accountStatusLabel,
+  addPersonErrors,
+  addPersonContact,
+  emptyAddPersonDraft,
+  SAVE_TO_CONTACTS,
+  contactDraftErrors,
+  contactMatches,
+  emptyContactDraft,
   gatherPeople,
+  organizationView,
   relationshipLabel,
+  viewedOrganization,
 } from '../src/lib/my-people-presentation.js';
 
 const person = (personId: string, relationship: string) => ({
@@ -49,4 +59,124 @@ void test('a person in several circles is one person with each connection', () =
       ['theo', 'Grace Teacher', ['Reading']],
     ],
   );
+});
+
+const destinations = {
+  organizations: [
+    {
+      organizationId: 'school',
+      name: 'Harbor School',
+      platform: false,
+      canInvite: false,
+    },
+    {
+      organizationId: 'platform',
+      name: 'Becomuna Platform',
+      platform: true,
+      canInvite: true,
+    },
+  ],
+  platformAccounts: true,
+};
+
+void test('Add saves a contact with only a name', () => {
+  const draft = { ...emptyAddPersonDraft, givenName: ' Ada ' };
+  assert.deepEqual(addPersonErrors(draft), {});
+  assert.equal(addPersonContact(draft).name, 'Ada');
+  assert.equal(
+    addPersonContact({ ...draft, familyName: 'Lovelace' }).name,
+    'Ada Lovelace',
+  );
+  assert.deepEqual(addPersonErrors(emptyAddPersonDraft), {
+    givenName: 'Enter a name.',
+  });
+  assert.equal(
+    addPersonErrors({ ...draft, phone: 'call me' }).phone,
+    'Use digits, spaces and + ( ) . - only.',
+  );
+});
+
+void test('Add invites into an organization with names, email and a role', () => {
+  const draft = {
+    ...emptyAddPersonDraft,
+    saveTo: 'platform',
+    scopeId: 'platform',
+    givenName: 'Ada',
+  };
+  assert.notEqual(draft.saveTo, SAVE_TO_CONTACTS);
+  assert.deepEqual(Object.keys(addPersonErrors(draft)).sort(), [
+    'email',
+    'familyName',
+    'roleCode',
+  ]);
+  assert.deepEqual(
+    addPersonErrors({
+      ...draft,
+      familyName: 'Lovelace',
+      email: 'ada@example.org',
+      roleCode: 'teacher',
+    }),
+    {},
+  );
+});
+
+void test('an organization view shows only an organization the reader may read', () => {
+  assert.equal(
+    viewedOrganization(organizationView('school'), destinations)?.name,
+    'Harbor School',
+  );
+  assert.equal(
+    viewedOrganization(organizationView('elsewhere'), destinations),
+    undefined,
+  );
+  assert.equal(viewedOrganization('all', destinations), undefined);
+});
+
+void test('account states read as words', () => {
+  assert.equal(accountStatusLabel('pending'), 'Invited');
+  assert.equal(accountStatusLabel('disabled'), 'Disabled');
+});
+
+void test('a contact needs a name, and a valid email and phone when given', () => {
+  assert.deepEqual(Object.keys(contactDraftErrors(emptyContactDraft)), [
+    'name',
+  ]);
+  assert.deepEqual(
+    contactDraftErrors({
+      ...emptyContactDraft,
+      name: 'Sam',
+      email: 'sam',
+      phone: 'call me',
+    }),
+    {
+      email: 'Enter an email address such as name@example.org.',
+      phone: 'Use digits, spaces and + ( ) . - only.',
+    },
+  );
+  assert.deepEqual(
+    contactDraftErrors({
+      ...emptyContactDraft,
+      name: 'Sam',
+      email: 'sam@example.org',
+      phone: '+1 (510) 555-0100',
+    }),
+    {},
+  );
+});
+
+void test('contacts match by name, email or organization', () => {
+  const contact = {
+    contactId: 'c',
+    name: 'Sam Tutor',
+    email: 'sam@example.org',
+    phone: null,
+    organization: 'Harbor library',
+    notes: null,
+    updatedAt: '2026-12-20T00:00:00.000Z',
+  };
+  assert.equal(contactMatches(contact, ''), true);
+  assert.equal(contactMatches(contact, 'tutor'), true);
+  assert.equal(contactMatches(contact, 'example'), true);
+  assert.equal(contactMatches(contact, 'library'), true);
+  assert.equal(contactMatches(contact, 'ada'), false);
 });

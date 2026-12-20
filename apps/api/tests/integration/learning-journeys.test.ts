@@ -854,6 +854,135 @@ void test(
         `DELETE FROM person_operation_profiles WHERE id='${profileId}'`,
       );
 
+      // People destinations and platform account search (0152).
+      const learnerDestinations = await client.GET(
+        '/api/v1/me/people/destinations',
+      );
+      assert.equal(learnerDestinations.response.status, 200);
+      assert.equal(learnerDestinations.data?.platformAccounts, false);
+      const learnerSearch = await client.GET('/api/v1/platform/accounts', {
+        params: { query: { query: 'ada' } },
+      });
+      assert.equal(learnerSearch.response.status, 404);
+      const platformAssignment = psql(
+        DATABASE,
+        `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+         SELECT gen_random_uuid(),'${IDS.grace}',r.id,er.id,now()-interval '1 minute'
+         FROM roles r, entity_refs er
+         WHERE r.code='platform_operator' AND er.kind='organization'
+           AND er.organization_id='${IDS.harbor}'
+         RETURNING id`,
+      )
+        .trim()
+        .split('\n')[0];
+      assert.ok(platformAssignment);
+      await signIn('teacher-a', IDS.harbor);
+      const adminDestinations = await client.GET(
+        '/api/v1/me/people/destinations',
+      );
+      assert.equal(adminDestinations.response.status, 200);
+      assert.equal(adminDestinations.data?.platformAccounts, true);
+      // A teacher has no organization directory: their People come from
+      // their own classes, never from the organization's staff list.
+      assert.deepEqual(adminDestinations.data?.organizations, []);
+      const shortSearch = await client.GET('/api/v1/platform/accounts', {
+        params: { query: { query: 'a' } },
+      });
+      assert.equal(shortSearch.response.status, 400);
+      const found = await client.GET('/api/v1/platform/accounts', {
+        params: { query: { query: 'ADA' } },
+      });
+      assert.equal(found.response.status, 200, JSON.stringify(found.error));
+      const adaAccount = found.data?.items.find(
+        (account) => account.personId === IDS.ada,
+      );
+      assert.ok(adaAccount, JSON.stringify(found.data));
+      assert.ok(
+        adaAccount.organizations.some(
+          (organization) => organization.organizationId === IDS.harbor,
+        ),
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT details->>'query' || ':' || ((details->>'found')::int > 0)
+           FROM audit_events
+           WHERE action='platform.accounts.searched' AND actor_id='${IDS.grace}'
+           ORDER BY occurred_at DESC LIMIT 1`,
+        ).trim(),
+        'ada:true',
+      );
+      psql(
+        DATABASE,
+        `UPDATE role_assignments SET revoked_at=now() WHERE id='${platformAssignment}'`,
+      );
+
+      // My contacts (0153): private to their owner.
+      await signIn('learner-a');
+      const contactId = 'c1530000-0000-4000-8000-000000000001';
+      const contactPath = { params: { path: { contactId } } };
+      const noContacts = await client.GET('/api/v1/me/contacts');
+      assert.equal(noContacts.response.status, 200);
+      assert.deepEqual(noContacts.data?.items, []);
+      const added = await client.PUT('/api/v1/me/contacts/{contactId}', {
+        ...contactPath,
+        body: {
+          name: ' Sam Tutor ',
+          email: ' Sam@Example.org ',
+          phone: '',
+          organization: 'Harbor library',
+        },
+      });
+      assert.equal(added.response.status, 200, JSON.stringify(added.error));
+      assert.deepEqual(
+        [added.data?.name, added.data?.email, added.data?.phone],
+        ['Sam Tutor', 'sam@example.org', null],
+      );
+      const badEmail = await client.PUT('/api/v1/me/contacts/{contactId}', {
+        ...contactPath,
+        body: { name: 'Sam Tutor', email: 'not an email' },
+      });
+      assert.ok(
+        badEmail.response.status >= 400 && badEmail.response.status < 500,
+      );
+      const listed = await client.GET('/api/v1/me/contacts');
+      assert.deepEqual(
+        listed.data?.items.map((item) => [item.contactId, item.organization]),
+        [[contactId, 'Harbor library']],
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM audit_events
+           WHERE action='personal_contact.saved' AND object_id='${contactId}'
+             AND NOT (details ? 'name') AND NOT (details ? 'email')`,
+        ).trim(),
+        '1',
+      );
+      await signIn('teacher-a', IDS.harbor);
+      const othersContacts = await client.GET('/api/v1/me/contacts');
+      assert.deepEqual(othersContacts.data?.items, []);
+      const takeOver = await client.PUT('/api/v1/me/contacts/{contactId}', {
+        ...contactPath,
+        body: { name: 'Taken' },
+      });
+      assert.equal(takeOver.response.status, 404);
+      const notDeleted = await client.DELETE(
+        '/api/v1/me/contacts/{contactId}',
+        contactPath,
+      );
+      assert.equal(notDeleted.data?.deleted, false);
+      await signIn('learner-a');
+      const deleted = await client.DELETE(
+        '/api/v1/me/contacts/{contactId}',
+        contactPath,
+      );
+      assert.equal(deleted.data?.deleted, true);
+      assert.deepEqual(
+        (await client.GET('/api/v1/me/contacts')).data?.items,
+        [],
+      );
+
       await signIn('teacher-a', IDS.harbor);
       const item = await client.POST(
         '/api/v1/assessment-item-banks/{bankId}/items',

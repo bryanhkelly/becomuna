@@ -60,7 +60,11 @@ export function DiscoveryDetailPage() {
     <PurchaseState deploymentId={data.id}>
       {(purchase) =>
         data.creditEligible ? (
-          <AdmissionState deploymentId={data.id} submissionOpen={active}>
+          <AdmissionState
+            deploymentId={data.id}
+            submissionOpen={active}
+            opportunity={data.name || 'this opportunity'}
+          >
             {(admission) => (
               <DiscoveryDetailView
                 {...view}

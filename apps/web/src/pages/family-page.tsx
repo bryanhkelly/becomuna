@@ -6,6 +6,7 @@ import { FamilyPage as FamilyView } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { FamilyProgramProgress } from '../components/program-requirements/program-progress.js';
 import { loadedRecordField } from '../components/record-selectors.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';
@@ -137,14 +138,17 @@ export function FamilyPage() {
         ? { actorName: session.actor.givenName }
         : {})}
       reportingLinks={
-        <ReportingLinks
-          reportKeys={[
-            'family-contexts',
-            'released-grades',
-            'daily-attendance-records',
-            'issued-transcripts',
-          ]}
-        />
+        <>
+          <ReportingLinks
+            reportKeys={[
+              'family-contexts',
+              'released-grades',
+              'daily-attendance-records',
+              'issued-transcripts',
+            ]}
+          />
+          <FamilyProgramProgress />
+        </>
       }
       dependents={queryView(dependents, 'Loading dependents.')}
       dependentItems={(dependents.data?.items ?? []).map((item) => ({

@@ -4,9 +4,11 @@ import {
   Inline,
   Link,
   MyLearningPage as BrentwoodMyLearningPage,
+  PageSection,
 } from '@becomuna/brentwood';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
+import { ProgramProgress } from '../components/program-requirements/program-progress.js';
 import {
   collectLearningClasses,
   collectPersonalClassPlacements,
@@ -15,6 +17,9 @@ import { projectMyLearning } from '../lib/my-learning-presentation.js';
 import { queryFailure } from '../lib/collection-view.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
+import { useUrlChoice } from '../lib/url-state.js';
+
+const sections = ['overview', 'classes', 'programs'] as const;
 
 export function MyLearningPage() {
   const { client, context, scopeKey, session } = useScopedSdk();
@@ -30,6 +35,7 @@ export function MyLearningPage() {
     return projectMyLearning(classes, placements);
   });
 
+  const [section, setSection] = useUrlChoice('section', sections, 'overview');
   const failure = queryFailure(learning);
   const navigate = useNavigate();
   const items = learning.data?.items ?? [];
@@ -69,6 +75,27 @@ export function MyLearningPage() {
         </Inline>
       }
       overview={<LearnerDailyAgenda />}
+      sections={[
+        {
+          id: 'programs',
+          label: 'Program progress',
+          // Program progress reads only while its section is open.
+          content:
+            section === 'programs' ? (
+              <PageSection
+                title="Program progress"
+                description="Your program requirements and enrollment history."
+                headingLevel="h3"
+              >
+                <ProgramProgress />
+              </PageSection>
+            ) : null,
+        },
+      ]}
+      section={section}
+      onSectionChange={(id) =>
+        setSection(sections.find((item) => item === id) ?? 'overview')
+      }
       loading={learning.loading && learning.data === undefined}
       {...(failure !== undefined ? { error: failure } : {})}
       partial={learning.data?.complete === false}

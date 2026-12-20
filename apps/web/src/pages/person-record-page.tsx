@@ -4,7 +4,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { PersonAccessTab } from '../components/person-record/person-access-tab.js';
 import { PersonActivityTab } from '../components/person-record/person-activity-tab.js';
 import { PersonLearningTab } from '../components/person-record/person-learning-tab.js';
+import { PersonProgramEnrollment } from '../components/person-record/person-program-enrollment.js';
 import { PersonRelationshipsTab } from '../components/person-record/person-relationships-tab.js';
+import { PersonSupportTab } from '../components/person-record/person-support-tab.js';
 import { PersonScheduleTab } from '../components/person-record/person-schedule-tab.js';
 import { PersonTeachingTab } from '../components/person-record/person-teaching-tab.js';
 import { useScopeRecords } from '../components/record-selectors.js';
@@ -27,6 +29,7 @@ import {
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { canReadSupport } from '../lib/student-support.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
 
@@ -34,6 +37,7 @@ const tabLabels: Record<PersonRecordTab, string> = {
   access: 'Roles and access',
   teaching: 'Teaching',
   learning: 'Learning',
+  support: 'Support',
   schedule: 'Schedule',
   relationships: 'Relationships',
   activity: 'Activity',
@@ -53,7 +57,7 @@ function restricted(error: unknown) {
  */
 export function PersonRecordPage() {
   const { organizationId = '', personId = '' } = useParams();
-  const { client, scopeKey } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
   const [search, setSearch] = useSearchParams();
   // The people directory search this record was opened from, so the
   // breadcrumb leads back to the same filtered directory.
@@ -142,12 +146,16 @@ export function PersonRecordPage() {
     </nav>
   );
 
-  const available = data ? personRecordTabs(data) : [];
+  const support =
+    Boolean(session?.workspace.operationId) &&
+    canReadSupport(session?.workspace.capabilities ?? []);
+  const available = data ? personRecordTabs(data, { support }) : [];
   const requested = search.get('section');
   const selectedTab =
     requested && available.some((tab) => tab === requested)
       ? requested
       : 'overview';
+  const enrollment = search.get('enrollment');
   const tabs: ContentTab[] = data
     ? available.map((id) => ({
         id,
@@ -166,12 +174,16 @@ export function PersonRecordPage() {
               details={details}
               refresh={refresh}
             />
+          ) : id === 'learning' && enrollment ? (
+            <PersonProgramEnrollment record={data} enrollmentId={enrollment} />
           ) : id === 'learning' ? (
             <PersonLearningTab
               record={data}
               details={details}
               refresh={refresh}
             />
+          ) : id === 'support' ? (
+            <PersonSupportTab record={data} organizationId={organizationId} />
           ) : id === 'schedule' ? (
             <PersonScheduleTab record={data} details={details} />
           ) : id === 'relationships' ? (
@@ -311,6 +323,7 @@ export function PersonRecordPage() {
       selectedTab={selectedTab}
       onTabChange={(id) => {
         const next = new URLSearchParams(search);
+        next.delete('enrollment');
         if (id === 'overview') next.delete('section');
         else next.set('section', id);
         setSearch(next, { replace: true });

@@ -20,8 +20,10 @@ import {
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
+import { PersonGradebookSharing } from './person-gradebook-sharing.js';
 import { recordField } from '../record-selectors.js';
-import { recordPath } from '../../lib/record-routes.js';
+import { recordLink, recordPath } from '../../lib/record-routes.js';
+import { admissionStatus } from '../../lib/admission-workflow.js';
 
 function period(from: string | null, to: string | null) {
   const start = formatDate(from, { empty: 'Unscheduled' });
@@ -72,7 +74,7 @@ export function PersonLearningTab({
       </Panel>
       <Panel
         title="Programs"
-        description="Program enrollments, including the admission offer each came from."
+        description="Program enrollments, including the admission offer each came from, with their requirements and history."
       >
         <RecordList
           label={`Program enrollments for ${name}`}
@@ -94,7 +96,19 @@ export function PersonLearningTab({
                   {readableCode(item.state)}
                 </StatusBadge>
               }
-            />
+            >
+              <RecordLinks
+                label={`${item.deploymentName} records for ${name}`}
+                links={[
+                  recordLink({
+                    kind: 'program-enrollment',
+                    organizationId: record.organizationId,
+                    personId: record.personId,
+                    enrollmentId: item.enrollmentId,
+                  }),
+                ]}
+              />
+            </RecordRow>
           ))}
         </RecordList>
       </Panel>
@@ -144,6 +158,7 @@ export function PersonLearningTab({
           ))}
         </RecordList>
       </Panel>
+      {record.canManage ? <PersonGradebookSharing record={record} /> : null}
       {record.academicRecords.length ? (
         <Panel title="Academic standing">
           <RecordList
@@ -398,9 +413,18 @@ function LearnerAccounts({
                   .filter(Boolean)
                   .join(' · ')}
                 status={
-                  <StatusBadge tone={stateTone(item.state)}>
+                  <StatusBadge tone={admissionStatus(item.state).tone}>
                     {readableCode(item.state)}
                   </StatusBadge>
+                }
+                actions={
+                  <Button asChild variant="secondary">
+                    <Link
+                      to={`/enrollments?application=${encodeURIComponent(item.applicationId)}`}
+                    >
+                      Review application
+                    </Link>
+                  </Button>
                 }
               />
             ))}

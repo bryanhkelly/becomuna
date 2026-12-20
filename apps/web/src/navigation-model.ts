@@ -177,10 +177,9 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       label: 'People',
       icon: 'people',
       href: fixed('/people'),
-      visible: (context) =>
-        context.experience('learner') ||
-        context.experience('family') ||
-        context.experience('instructional'),
+      // People belongs to the person: everyone has one, whatever their
+      // workspace, holding their own circles and their organizations' people.
+      visible: () => true,
     },
     {
       id: 'conferences',
