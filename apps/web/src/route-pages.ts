@@ -446,3 +446,28 @@ export const SiteNewPage = lazy(() =>
     default: module.SiteNewPage,
   })),
 );
+export const MarketplacePage = lazy(() =>
+  import('./pages/marketplace-page.js').then((module) => ({
+    default: module.MarketplacePage,
+  })),
+);
+export const MarketplaceListingPage = lazy(() =>
+  import('./pages/marketplace-listing-page.js').then((module) => ({
+    default: module.MarketplaceListingPage,
+  })),
+);
+export const ProgramRecordPage = lazy(() =>
+  import('./pages/program-record-page.js').then((module) => ({
+    default: module.ProgramRecordPage,
+  })),
+);
+export const CurriculumCollectionPage = lazy(() =>
+  import('./pages/curriculum-collection-page.js').then((module) => ({
+    default: module.CurriculumCollectionPage,
+  })),
+);
+export const CurriculumRecordPage = lazy(() =>
+  import('./pages/curriculum-record-page.js').then((module) => ({
+    default: module.CurriculumRecordPage,
+  })),
+);

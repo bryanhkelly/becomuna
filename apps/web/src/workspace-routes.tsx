@@ -106,6 +106,11 @@ import {
   OrganizationEventPage,
   ProfessionalProfilePage,
   AccountSettingsPage,
+  MarketplacePage,
+  MarketplaceListingPage,
+  ProgramRecordPage,
+  CurriculumCollectionPage,
+  CurriculumRecordPage,
 } from './route-pages.js';
 import { recordPath } from './lib/record-routes.js';
 
@@ -554,12 +559,17 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     experience: 'scorer',
   },
   { path: '/programs', element: <OverviewPage /> },
+  { path: '/programs/:programId', element: <ProgramRecordPage /> },
+  { path: '/marketplace', element: <MarketplacePage /> },
+  { path: '/marketplace/:listingId', element: <MarketplaceListingPage /> },
   { path: '/catalog', element: <CatalogPage /> },
   {
     path: '/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices',
     element: <OfferingPricesPage />,
   },
-  { path: '/curriculum', element: <CurriculumPage /> },
+  { path: '/curriculum', element: <CurriculumCollectionPage /> },
+  { path: '/curriculum/new', element: <CurriculumPage /> },
+  { path: '/curriculum/:courseId', element: <CurriculumRecordPage /> },
   { path: '/deployments', element: <DeploymentsPage /> },
   { path: '/deployments/:deploymentId', element: <DeploymentDetailPage /> },
   {

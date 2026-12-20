@@ -1558,6 +1558,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0156-site-location-delivery and recorded its artifact checksum",
       "skippedMessage": "skipped 0156-site-location-delivery; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0157-organization-curriculum",
+      "sql": "0157-organization-curriculum.sql",
+      "modelSha256": "794d46844675309f50b32e424308d6c5b891d5b35d9addd5ad25e00e0f768496",
+      "schemaSha256": "c1ebf14d7e55645b4e627a7a815e077223a3460cfd2baef5b7c340321614dc77",
+      "artifact": "../forward/0157-organization-curriculum.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0157-organization-curriculum and recorded its artifact checksum",
+      "skippedMessage": "skipped 0157-organization-curriculum; recorded checksum matches the forward artifact"
     }
   ]
 }

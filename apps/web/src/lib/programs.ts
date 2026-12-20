@@ -1,0 +1,63 @@
+import { iterateCollection } from '@becomuna/sdk';
+import { unwrap } from './api.js';
+import { useSdkQuery } from './query.js';
+import { useScopedSdk } from './use-scoped-sdk.js';
+
+/** Where one program opens. */
+export function programPath(programId: string) {
+  return `/programs/${encodeURIComponent(programId)}`;
+}
+
+/**
+ * The programs the selected organization publishes, with their offerings.
+ * Programs have no single-record read, so both come from bounded list reads.
+ */
+export function useOrganizationPrograms() {
+  const { client, headers, scopeKey, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId ?? '';
+  return useSdkQuery(
+    `${scopeKey}:organization-programs:${organizationId}`,
+    async (signal) => {
+      const [programs, offerings] = await Promise.all([
+        iterateCollection(
+          async (cursor) =>
+            unwrap(
+              await client.GET('/api/v1/programs', {
+                headers,
+                signal,
+                params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
+              }),
+            ),
+          { maxPages: 5, signal },
+        ),
+        iterateCollection(
+          async (cursor) =>
+            unwrap(
+              await client.GET('/api/v1/offerings', {
+                headers,
+                signal,
+                params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
+              }),
+            ),
+          { maxPages: 5, signal },
+        ),
+      ]);
+      const own = programs.items.filter(
+        (program) => !organizationId || program.publisherId === organizationId,
+      );
+      return {
+        items: own.map((program) => ({
+          ...program,
+          offerings: offerings.items.filter(
+            (offering) => offering.programId === program.id,
+          ),
+        })),
+        complete: programs.complete && offerings.complete,
+      };
+    },
+  );
+}
+
+export type OrganizationProgram = NonNullable<
+  ReturnType<typeof useOrganizationPrograms>['data']
+>['items'][number];
