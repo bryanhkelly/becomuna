@@ -270,7 +270,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
         <AccountIdentityCard
           name={`${session.actor.givenName} ${session.actor.familyName}`}
           detail="Your own account"
-          profileHref="/me/professional-profile"
+          profileHref="/me/professional-profile?tab=edit"
           profileLabel="Edit professional profile"
         />
       </Stack>

@@ -579,8 +579,11 @@ try {
     assert.equal((await profileSaved).status(), 200);
     await page.reload();
     await assertWorkspace(page);
+    // A saved profile opens as its record, titled with the profile name,
+    // and the Edit tab stays selected from the address.
     await page
-      .getByRole('heading', { name: 'My professional profile' })
+      .getByRole('heading', { name: 'Browser acceptance learner' })
+      .first()
       .waitFor();
     await page.waitForFunction(() =>
       [...globalThis.document.querySelectorAll('input')].some(
