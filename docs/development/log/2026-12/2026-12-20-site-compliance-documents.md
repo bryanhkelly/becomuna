@@ -47,7 +47,7 @@ naming ClamAV), so the scanner was written here against the existing `FileScanne
 
 ## Remaining work
 
-- Apply 0159 to primary before the API release that uses it (needs owner authorization).
+- 0159 was applied to primary on 2026-12-20 ([primary 0159](2026-12-20-primary-0159.md)).
 - Renumbered from 0158 to 0159 when merged with `0158-edit-ended-appointments`, which primary already held; its wrapper now guards that ledger row.
 - Provision a clamd next to the API with current signatures and StreamMaxLength of at least 100 MiB, then set
   the scanner variables. Not verified against a real clamd here: its signature download is not reachable from
