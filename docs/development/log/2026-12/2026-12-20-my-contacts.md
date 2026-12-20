@@ -18,7 +18,7 @@ The product owner directed building private contacts on the People page ("Build 
 
 ## Remaining work
 
-- Apply 0153 to primary, then deploy the API and web.
+- Deploy the API and web. 0153 is applied to primary ([log](2026-12-20-primary-0153.md)).
 - Saving a person from a circle or an organization to My contacts, and linking a contact to a platform account with that person's consent.
 
 ## Verification

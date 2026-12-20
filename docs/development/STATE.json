@@ -20,7 +20,7 @@
     "authority": "Product owner (GitHub bryanhkelly)",
     "delegate": "None. An agent acts as coordinator only when the owner's dispatch names it here; it holds no other workstream.",
     "controls": [
-      "Migration numbering and every primary application. 0107 through 0148 are allocated, registered and applied to primary with ledger checksums matching the manifest (0145 to 0148 on 2026-12-19). 0149-people-circles was applied to primary on 2026-12-19. 0150-my-people was applied to primary on 2026-12-19. 0151-launch-studio-shared-facts was applied to primary on 2026-12-19. 0152-platform-organization was applied to primary on 2026-12-20. 0153-my-contacts is registered but not applied to primary. Next is 0154. Next is 0154. Further primary application still needs separate owner authorization.",
+      "Migration numbering and every primary application. 0107 through 0148 are allocated, registered and applied to primary with ledger checksums matching the manifest (0145 to 0148 on 2026-12-19). 0149-people-circles was applied to primary on 2026-12-19. 0150-my-people was applied to primary on 2026-12-19. 0151-launch-studio-shared-facts was applied to primary on 2026-12-19. 0152-platform-organization was applied to primary on 2026-12-20. 0153-my-contacts was applied to primary on 2026-12-20. Next is 0154. Further primary application still needs separate owner authorization.",
       "OpenAPI generation and the generated SDK",
       "Application shell, identity and authorization",
       "The pinned Brentwood package version",
