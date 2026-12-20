@@ -2777,16 +2777,15 @@ try {
           .getByRole('link', { name: /^Alex / })
           .first()
           .waitFor();
+        // Add opens one panel at the side of the People page; where the
+        // person is saved is chosen last.
         await page.getByRole('button', { name: 'Add a person' }).click();
-        await page
-          .getByRole('menuitem', { name: 'Invite to Becomuna Platform' })
-          .click();
-        // Inviting opens beside the People page instead of leaving it.
-        const invite = page.getByRole('dialog', {
-          name: 'Invite to Becomuna Platform',
-        });
+        const invite = page.getByRole('dialog', { name: 'Add a person' });
         await invite.waitFor();
         assert.equal(new URL(page.url()).pathname, '/people');
+        await invite
+          .getByRole('combobox', { name: /^Save to/ })
+          .selectOption({ label: 'Becomuna Platform' });
         await invite.getByRole('button', { name: 'Send invitation' }).click();
         await invite.getByText('Enter a first name.').waitFor();
         await invite.getByLabel('First name').fill('Browser');
@@ -2798,10 +2797,12 @@ try {
         await inspect(page, 'platform-administrator People invite', 390);
         await invite.getByRole('button', { name: 'Send invitation' }).click();
         await invite
-          .getByText('Invitation created for browser.invitee@example.org.')
+          .getByText(
+            'browser.invitee@example.org is invited to Becomuna Platform.',
+          )
           .waitFor();
         await page.screenshot({
-          path: evidence + '/people-invite-drawer.png',
+          path: evidence + '/people-add-invite.png',
           fullPage: false,
         });
         await invite.getByRole('button', { name: 'Done' }).click();
@@ -2835,16 +2836,14 @@ try {
         });
         // My contacts: private contacts the person keeps for themselves.
         await page.getByRole('button', { name: 'Add a person' }).click();
-        await page
-          .getByRole('menuitem', { name: 'Add to My contacts' })
-          .click();
-        const contactForm = page.getByRole('dialog', {
-          name: 'Add to My contacts',
-        });
+        const contactForm = page.getByRole('dialog', { name: 'Add a person' });
         await contactForm.waitFor();
-        await contactForm.getByRole('button', { name: 'Add contact' }).click();
+        await contactForm
+          .getByRole('button', { name: 'Save to My contacts' })
+          .click();
         await contactForm.getByText('Enter a name.').waitFor();
-        await contactForm.getByLabel('Name').fill('Browser Contact');
+        await contactForm.getByLabel('First name').fill('Browser');
+        await contactForm.getByLabel('Last name').fill('Contact');
         await contactForm
           .getByLabel('Email')
           .fill('browser.contact@example.org');
@@ -2857,7 +2856,9 @@ try {
               '/api/v1/me/contacts/',
             ) && response.request().method() === 'PUT',
         );
-        await contactForm.getByRole('button', { name: 'Add contact' }).click();
+        await contactForm
+          .getByRole('button', { name: 'Save to My contacts' })
+          .click();
         assert.equal((await savedContact).status(), 200);
         await contactForm.waitFor({ state: 'hidden' });
         await page

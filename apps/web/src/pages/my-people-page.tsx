@@ -1,7 +1,6 @@
 import {
   Button,
   Drawer,
-  DropdownMenu,
   EmptyState,
   Notice,
   PeopleDirectoryPage as PeopleDirectoryView,
@@ -13,7 +12,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '../components/contact-drawer.js';
-import { InviteDrawer } from '../components/invite-drawer.js';
+import { AddPersonDrawer } from '../components/add-person-drawer.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
@@ -24,7 +23,6 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import {
   accountStatusLabel,
-  addDestinations,
   circleView,
   contactDraft,
   contactMatches,
@@ -157,7 +155,6 @@ type PlatformAccount = {
 
 const PLATFORM_VIEW = 'platform';
 const CONTACTS_VIEW = 'contacts';
-const ADD_CONTACT = 'my-contacts';
 
 function displayName(person: {
   givenName: string;
@@ -342,24 +339,10 @@ export function MyPeoplePage() {
         ]
       : []),
   ];
-  const addItems = [
-    { id: ADD_CONTACT, label: 'Add to My contacts' },
-    ...addDestinations(destinations.data).map((item, index) =>
-      index === 0 ? { ...item, separatorBefore: true } : item,
-    ),
-  ];
-  const [inviting, setInviting] = useState<string>();
-  const invitingOrganization = destinations.data?.organizations.find(
-    (organization) =>
-      organization.organizationId === inviting && organization.canInvite,
+  const [adding, setAdding] = useState(false);
+  const invitable = (destinations.data?.organizations ?? []).filter(
+    (organization) => organization.canInvite,
   );
-  function addTo(id: string) {
-    if (id === ADD_CONTACT) {
-      setEditingContact(null);
-      return;
-    }
-    setInviting(id);
-  }
 
   const sharedCount = choices.filter((choice) => choice.shared).length;
   const groups = [
@@ -495,8 +478,7 @@ export function MyPeoplePage() {
     () => (contactBeingEdited ? contactDraft(contactBeingEdited) : undefined),
     [contactBeingEdited],
   );
-  async function saveContact(draft: ContactDraft) {
-    const contactId = editingContact ?? globalThis.crypto.randomUUID();
+  async function saveContact(draft: ContactDraft, contactId: string) {
     const done = await contactCommand.execute(
       async () =>
         unwrap(
@@ -513,10 +495,10 @@ export function MyPeoplePage() {
         ),
       { intent: `contact:${contactId}`, refresh: [contacts.refetch] },
     );
-    if (done !== undefined) {
-      setEditingContact(undefined);
-      if (!contactsView) selectView(CONTACTS_VIEW);
-    }
+    if (done === undefined) return false;
+    setEditingContact(undefined);
+    if (!contactsView) selectView(CONTACTS_VIEW);
+    return true;
   }
   async function deleteContact() {
     if (!editingContact) return;
@@ -534,12 +516,14 @@ export function MyPeoplePage() {
   }
   const contactDrawer = (
     <ContactDrawer
-      open={editingContact !== undefined}
+      open={editingContact !== undefined && editingContact !== null}
       editing={!!contactBeingEdited}
       initial={contactInitial}
       pending={contactCommand.pending}
       error={contactCommand.error}
-      onSave={(draft) => void saveContact(draft)}
+      onSave={(draft) => {
+        if (editingContact) void saveContact(draft, editingContact);
+      }}
       onDelete={() => void deleteContact()}
       onClose={() => setEditingContact(undefined)}
     />
@@ -774,13 +758,14 @@ export function MyPeoplePage() {
       title="People"
       subtitle="Everyone you work with: your classes, study groups and family, and the organizations you belong to."
       actions={
-        <DropdownMenu
-          label="Add a person"
-          triggerLabel="Add"
-          header="Add someone to"
-          items={addItems}
-          onSelect={addTo}
-        />
+        <Button
+          onClick={() => {
+            contactCommand.reset();
+            setAdding(true);
+          }}
+        >
+          Add a person
+        </Button>
       }
       query={query}
       onQueryChange={setQuery}
@@ -816,9 +801,13 @@ export function MyPeoplePage() {
           {personDrawer}
           {accountDrawer}
           {contactDrawer}
-          <InviteDrawer
-            organization={invitingOrganization}
-            onClose={() => setInviting(undefined)}
+          <AddPersonDrawer
+            open={adding}
+            organizations={invitable}
+            contactPending={contactCommand.pending}
+            contactError={contactCommand.error}
+            onSaveContact={saveContact}
+            onClose={() => setAdding(false)}
           />
           {sharingDrawer}
         </>

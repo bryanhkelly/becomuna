@@ -105,17 +105,6 @@ export function viewedOrganization(
   );
 }
 
-/** The places the Add menu offers: only organizations the reader may invite
- * into, each named, the platform organization last. */
-export function addDestinations(destinations: PeopleDestinations | undefined) {
-  return (destinations?.organizations ?? [])
-    .filter((organization) => organization.canInvite)
-    .map((organization) => ({
-      id: organization.organizationId,
-      label: `Invite to ${organization.name}`,
-    }));
-}
-
 const accountStatusLabels: Record<string, string> = {
   active: 'Active',
   pending: 'Invited',
@@ -184,4 +173,70 @@ export function contactMatches(contact: Contact, needle: string) {
   return [contact.name, contact.email, contact.organization].some((value) =>
     value?.toLowerCase().includes(needle),
   );
+}
+
+/** Where Add saves a person: the reader's own contacts, or an organization they invite into. */
+export const SAVE_TO_CONTACTS = 'my-contacts';
+
+/** The Add panel's draft. The destination is chosen last, when saving. */
+export type AddPersonDraft = {
+  givenName: string;
+  familyName: string;
+  email: string;
+  phone: string;
+  organization: string;
+  notes: string;
+  /** SAVE_TO_CONTACTS, or the id of an organization the reader may invite into. */
+  saveTo: string;
+  roleCode: string;
+  scopeKind: string;
+  scopeId: string;
+};
+
+export const emptyAddPersonDraft: AddPersonDraft = {
+  givenName: '',
+  familyName: '',
+  email: '',
+  phone: '',
+  organization: '',
+  notes: '',
+  saveTo: SAVE_TO_CONTACTS,
+  roleCode: '',
+  scopeKind: 'organization',
+  scopeId: '',
+};
+
+/** The contact an Add draft saves when it goes to My contacts. */
+export function addPersonContact(draft: AddPersonDraft): ContactDraft {
+  return {
+    name: `${draft.givenName.trim()} ${draft.familyName.trim()}`.trim(),
+    email: draft.email,
+    phone: draft.phone,
+    organization: draft.organization,
+    notes: draft.notes,
+  };
+}
+
+/**
+ * Messages for an Add draft, keyed by field. A contact needs only a name; an
+ * invitation needs both names, an email, a role and where the role applies.
+ */
+export function addPersonErrors(draft: AddPersonDraft) {
+  const errors: Partial<Record<keyof AddPersonDraft, string>> = {};
+  if (draft.saveTo === SAVE_TO_CONTACTS) {
+    const contact = contactDraftErrors(addPersonContact(draft));
+    if (contact.name) errors.givenName = 'Enter a name.';
+    if (contact.email) errors.email = contact.email;
+    if (contact.phone) errors.phone = contact.phone;
+    return errors;
+  }
+  if (!draft.givenName.trim()) errors.givenName = 'Enter a first name.';
+  if (!draft.familyName.trim()) errors.familyName = 'Enter a last name.';
+  const email = draft.email.trim();
+  if (!email) errors.email = 'Enter an email address to invite them.';
+  else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+    errors.email = 'Enter an email address such as name@example.org.';
+  if (!draft.roleCode) errors.roleCode = 'Choose a role.';
+  if (!draft.scopeId) errors.scopeId = 'Choose where the role applies.';
+  return errors;
 }

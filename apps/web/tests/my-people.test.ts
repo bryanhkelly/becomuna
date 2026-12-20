@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   accountStatusLabel,
-  addDestinations,
+  addPersonErrors,
+  addPersonContact,
+  emptyAddPersonDraft,
+  SAVE_TO_CONTACTS,
   contactDraftErrors,
   contactMatches,
   emptyContactDraft,
@@ -76,11 +79,45 @@ const destinations = {
   platformAccounts: true,
 };
 
-void test('Add names each place it adds to, only where the reader may invite', () => {
-  assert.deepEqual(addDestinations(destinations), [
-    { id: 'platform', label: 'Invite to Becomuna Platform' },
+void test('Add saves a contact with only a name', () => {
+  const draft = { ...emptyAddPersonDraft, givenName: ' Ada ' };
+  assert.deepEqual(addPersonErrors(draft), {});
+  assert.equal(addPersonContact(draft).name, 'Ada');
+  assert.equal(
+    addPersonContact({ ...draft, familyName: 'Lovelace' }).name,
+    'Ada Lovelace',
+  );
+  assert.deepEqual(addPersonErrors(emptyAddPersonDraft), {
+    givenName: 'Enter a name.',
+  });
+  assert.equal(
+    addPersonErrors({ ...draft, phone: 'call me' }).phone,
+    'Use digits, spaces and + ( ) . - only.',
+  );
+});
+
+void test('Add invites into an organization with names, email and a role', () => {
+  const draft = {
+    ...emptyAddPersonDraft,
+    saveTo: 'platform',
+    scopeId: 'platform',
+    givenName: 'Ada',
+  };
+  assert.notEqual(draft.saveTo, SAVE_TO_CONTACTS);
+  assert.deepEqual(Object.keys(addPersonErrors(draft)).sort(), [
+    'email',
+    'familyName',
+    'roleCode',
   ]);
-  assert.deepEqual(addDestinations(undefined), []);
+  assert.deepEqual(
+    addPersonErrors({
+      ...draft,
+      familyName: 'Lovelace',
+      email: 'ada@example.org',
+      roleCode: 'teacher',
+    }),
+    {},
+  );
 });
 
 void test('an organization view shows only an organization the reader may read', () => {
