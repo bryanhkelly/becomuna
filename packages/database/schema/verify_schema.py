@@ -668,6 +668,10 @@ WHERE extname = 'btree_gist';
         signature("on resource_reservations space_id tstzrange(starts_at, ends_at, '[)') where state = any (array['held', 'confirmed'])"),
         signature("on generation_runs lane priority desc deadline_at created_at id where work_state = 'queued'"),
         signature("on generation_runs lease_expires_at id where lease_owner is not null"),
+        # Forward 0159 finds a site's current compliance documents and the ones
+        # about to expire without reading archived revisions.
+        signature("on site_compliance_documents site_id where archived_at is null"),
+        signature("on site_compliance_documents expires_on where archived_at is null and expires_on is not null"),
     }
     got_scheduling = {signature(definition) for definition in scheduling_indexes}
     if got_scheduling != expected_scheduling:
