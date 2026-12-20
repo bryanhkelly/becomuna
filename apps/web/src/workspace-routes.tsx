@@ -65,6 +65,8 @@ import {
   MyPeoplePage,
   InstitutionalPeoplePage,
   PersonRecordPage,
+  ProgramEnrollmentPage,
+  ProgramProgressPage,
   InstitutionalRelationshipsPage,
   GoLinksPage,
   InstitutionalSettingsPage,
@@ -377,6 +379,16 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     experience: 'learner',
   },
   {
+    path: '/learning/programs',
+    element: <ProgramProgressPage />,
+    experience: 'learner',
+  },
+  {
+    path: '/family/programs',
+    element: <ProgramProgressPage family />,
+    experience: 'family',
+  },
+  {
     path: '/family/attendance',
     element: <LearnerRecordsPage family view="attendance" />,
     experience: 'family',
@@ -625,6 +637,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   {
     path: '/organizations/:organizationId/people/:personId',
     element: <PersonRecordPage />,
+  },
+  {
+    path: '/organizations/:organizationId/people/:personId/programs/:enrollmentId',
+    element: <ProgramEnrollmentPage />,
   },
   {
     path: '/organizations/:organizationId/relationships',

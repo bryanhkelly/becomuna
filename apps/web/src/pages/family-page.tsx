@@ -2,7 +2,8 @@ import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate, formatDateTime } from '../lib/format.js';
-import { FamilyPage as FamilyView } from '@becomuna/brentwood';
+import { Button, FamilyPage as FamilyView } from '@becomuna/brentwood';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
@@ -137,14 +138,19 @@ export function FamilyPage() {
         ? { actorName: session.actor.givenName }
         : {})}
       reportingLinks={
-        <ReportingLinks
-          reportKeys={[
-            'family-contexts',
-            'released-grades',
-            'daily-attendance-records',
-            'issued-transcripts',
-          ]}
-        />
+        <>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/family/programs">Program progress</Link>
+          </Button>
+          <ReportingLinks
+            reportKeys={[
+              'family-contexts',
+              'released-grades',
+              'daily-attendance-records',
+              'issued-transcripts',
+            ]}
+          />
+        </>
       }
       dependents={queryView(dependents, 'Loading dependents.')}
       dependentItems={(dependents.data?.items ?? []).map((item) => ({

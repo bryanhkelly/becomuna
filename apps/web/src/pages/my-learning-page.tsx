@@ -58,6 +58,7 @@ export function MyLearningPage() {
             { href: '/learning/classroom-connect', label: 'Classroom Connect' },
             { href: '/learning/assignments', label: 'Assignments' },
             { href: '/learning/grades', label: 'Released grades' },
+            { href: '/learning/programs', label: 'Program progress' },
             { href: '/learning/records', label: 'Issued academic records' },
             { href: '/learning/report-cards', label: 'Report cards' },
             { href: '/learning/credentials', label: 'Certificates and badges' },
