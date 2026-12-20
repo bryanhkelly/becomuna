@@ -20,6 +20,7 @@ import {
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
+import { PersonGradebookSharing } from './person-gradebook-sharing.js';
 import { recordField } from '../record-selectors.js';
 import { recordPath } from '../../lib/record-routes.js';
 
@@ -144,6 +145,7 @@ export function PersonLearningTab({
           ))}
         </RecordList>
       </Panel>
+      {record.canManage ? <PersonGradebookSharing record={record} /> : null}
       {record.academicRecords.length ? (
         <Panel title="Academic standing">
           <RecordList

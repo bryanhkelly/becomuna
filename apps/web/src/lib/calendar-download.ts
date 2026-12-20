@@ -35,7 +35,14 @@ export function downloadCalendar(
   filename: string,
   occurrences: readonly CalendarOccurrence[],
 ) {
-  const content = exportCalendar({ occurrences, generatedAt: new Date() });
+  saveCalendarFile(
+    filename,
+    exportCalendar({ occurrences, generatedAt: new Date() }),
+  );
+}
+
+/** Save RFC 5545 text the SDK produced as a file download. */
+export function saveCalendarFile(filename: string, content: string) {
   const url = URL.createObjectURL(
     new Blob([content], { type: 'text/calendar;charset=utf-8' }),
   );
