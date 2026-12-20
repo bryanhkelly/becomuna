@@ -24,6 +24,7 @@ const everything: NavigationContext = {
   organizationId: 'x',
   operationId: 'x',
   personal: true,
+  capabilities: ['read_student_support'],
   can: () => true,
   canAny: () => true,
   experience: () => true,

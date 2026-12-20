@@ -5,6 +5,7 @@ import {
   buildWorkspaceNavigation,
   markCurrentDestination,
 } from '../src/workspace-navigation.js';
+import { destinationDefinitions } from '../src/navigation-model.js';
 import { searchNavigation } from '../src/components/navigation-search.js';
 import { workspaceRecordAction } from '../src/lib/workspace-actions.js';
 import type { SessionData } from '../src/lib/session.js';
@@ -58,9 +59,13 @@ void test('detail pages highlight exactly one destination', () => {
         `/organizations/${organizationId}/people`,
       ),
     ),
-    ['organizations'],
+    ['organization-people'],
   );
   assert.deepEqual(current(buildWorkspaceNavigation(session, '/')), ['home']);
+  assert.deepEqual(
+    current(buildWorkspaceNavigation(session, '/me/settings/activity')),
+    ['settings-activity'],
+  );
   assert.deepEqual(
     current(buildWorkspaceNavigation(session, '/deployments/abc/credentials')),
     ['deployments'],
@@ -110,7 +115,35 @@ void test('navigation search returns only registered destinations', () => {
     ),
     ['Classes'],
   );
-  assert.deepEqual(searchNavigation(groups, 'gradebook'), []);
+  assert.deepEqual(
+    searchNavigation(groups, 'gradebook').map((group) => group.label),
+    ['Needs another role'],
+  );
+});
+
+void test('an organization administrator sees every screen, once', () => {
+  const ids = (session: SessionData) =>
+    buildWorkspaceNavigation(session, '/').flatMap((group) =>
+      group.items.map((item) => item.id),
+    );
+  assert.deepEqual(
+    ids(administrator()).sort(),
+    destinationDefinitions.map((destination) => destination.id).sort(),
+  );
+  // Everyone else sees only what their own roles open.
+  const base = administrator();
+  const learnerIds = ids({
+    ...base,
+    workspace: {
+      ...base.workspace,
+      roles: ['learner'],
+      capabilities: ['read_learner'],
+    },
+  });
+  assert.ok(learnerIds.includes('learning-attendance'));
+  assert.ok(learnerIds.includes('settings-activity'));
+  for (const id of ['registrar', 'organization-settings', 'family-records'])
+    assert.equal(learnerIds.includes(id), false, id);
 });
 
 void test('every Home record kind has a direct action', () => {

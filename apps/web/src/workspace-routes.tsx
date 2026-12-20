@@ -225,6 +225,33 @@ function RoleInvitationPage() {
   );
 }
 
+function UnavailableWorkspace() {
+  return (
+    <PageFrame id="main-content" tabIndex={-1}>
+      <h1 tabIndex={-1}>Workspace unavailable</h1>
+      <Notice tone="info">
+        Switch to an authorized account context to open this workspace.
+      </Notice>
+    </PageFrame>
+  );
+}
+
+/** The same unavailable page for a screen one permission opens. */
+function PermittedRoute({
+  capability,
+  children,
+}: {
+  capability: string;
+  children: ReactNode;
+}) {
+  const { session } = useSession();
+  return session?.workspace.capabilities.includes(capability) ? (
+    <>{children}</>
+  ) : (
+    <UnavailableWorkspace />
+  );
+}
+
 export function RoleWorkspaceRoute({
   kind,
   children,
@@ -234,16 +261,7 @@ export function RoleWorkspaceRoute({
 }) {
   const { session } = useSession();
   const allowed = hasWorkspaceExperience(session?.workspace, kind);
-  return allowed ? (
-    <>{children}</>
-  ) : (
-    <PageFrame id="main-content" tabIndex={-1}>
-      <h1 tabIndex={-1}>Workspace unavailable</h1>
-      <Notice tone="info">
-        Switch to an authorized account context to open this workspace.
-      </Notice>
-    </PageFrame>
-  );
+  return allowed ? <>{children}</> : <UnavailableWorkspace />;
 }
 
 function DashboardRoute() {
@@ -594,10 +612,21 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   { path: '/terms', element: <PublicDocumentPage kind="terms" signedIn /> },
   { path: '/help', element: <PublicDocumentPage kind="help" signedIn /> },
-  { path: '/platform/accounts', element: <PlatformAccountsPage /> },
+  {
+    path: '/platform/accounts',
+    element: (
+      <PermittedRoute capability="administer_accounts">
+        <PlatformAccountsPage />
+      </PermittedRoute>
+    ),
+  },
   {
     path: '/organizations/:organizationId/professional-services',
-    element: <ProfessionalServicesPage />,
+    element: (
+      <PermittedRoute capability="write_enrollment">
+        <ProfessionalServicesPage />
+      </PermittedRoute>
+    ),
   },
   {
     path: '/organizations/:organizationId/funding',
@@ -605,15 +634,27 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/organizations/:organizationId/purchasing',
-    element: <InstitutionalPurchasingPage />,
+    element: (
+      <PermittedRoute capability="write_finance">
+        <InstitutionalPurchasingPage />
+      </PermittedRoute>
+    ),
   },
   {
     path: '/organizations/:organizationId/billing',
-    element: <OrganizationBillingPage />,
+    element: (
+      <PermittedRoute capability="read_finance">
+        <OrganizationBillingPage />
+      </PermittedRoute>
+    ),
   },
   {
     path: '/organizations/:organizationId/online-sales',
-    element: <OrganizationOnlineSalesPage />,
+    element: (
+      <PermittedRoute capability="read_finance">
+        <OrganizationOnlineSalesPage />
+      </PermittedRoute>
+    ),
   },
   { path: '/finance/payout-return', element: <PayoutReturn /> },
   {
