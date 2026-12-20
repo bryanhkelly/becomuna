@@ -14,7 +14,7 @@ import { apiHeaders, createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { StudyGroupCollaboration } from './study-group-posts.js';
+import { StudyGroupCollaboration } from './study-group-collaboration.js';
 import {
   formText,
   OperationForm,

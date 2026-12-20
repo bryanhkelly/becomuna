@@ -4,7 +4,7 @@ Branch `claude/ui-smaller` from main `9a1c44a0`. The product owner asked for web
 
 ## Meaningful changes
 
-- **Study group posts and policy (class workspace).** A selected study group now shows a "Group posts" board under its conversation. Members of an active group post. A facilitator (`canManage`) hides a post with a reason, and hidden posts never show their text. A facilitator who also holds `manage_organization` can bind the guardian participation consent scope to an active group. `StudyGroupCollaboration` (`components/study-group-posts.tsx`) replaces the conversation element in `study-groups-panel.tsx`, which shrank from 998 to 994 lines.
+- **Study group policy (class workspace).** Study group posts are messages in the group's own conversation thread (`create_study_group_post` writes `communication_messages`, 0056), so the existing Discussion panel already lists, posts and lets facilitators hide them with a reason. A separate posts board was built and then removed during integration because it showed every message twice. A facilitator who also holds `manage_organization` can bind the guardian participation consent scope to an active group. `StudyGroupCollaboration` (`components/study-group-collaboration.tsx`) replaces the conversation element in `study-groups-panel.tsx`, which shrank from 998 to 994 lines.
 - **Metric governance (Intelligence, executive scorecard report).** Below the scorecard, people who hold a reporting permission see "Metric governance":
   - open an observation from the scorecard's captured measures, or by its identifier;
   - read its status and review state;
@@ -28,7 +28,7 @@ Branch `claude/ui-smaller` from main `9a1c44a0`. The product owner asked for web
 - `cd apps/web && npx tsc -p tsconfig.json --noEmit`: passed.
 - `npx eslint apps/web --max-warnings 0`: passed.
 - `npx prettier --check apps/web docs`: passed.
-- `npx tsx --test tests/study-group-posts.test.ts tests/reporting-governance.test.ts tests/recruitment-and-sharing.test.ts`: 8 tests passed.
+- `npx tsx --test tests/reporting-governance.test.ts tests/recruitment-and-sharing.test.ts`: 8 tests passed.
 - `npm run architecture:check`: 19 debt entries, unchanged.
 - `npm run brentwood:check` and `npm run brentwood:pages`: passed.
 - `npm run docs:check`: passed.
@@ -47,7 +47,7 @@ API gaps. Each is a missing read, so each list is limited to records created in 
 - Campaign recipients cannot be created from a recruitment list. There is no endpoint, so lists do not yet feed campaign delivery.
 - The person record does not show prospect status. Recruitment links only from prospect to person.
 
-Browser scenario for the coordinator to add, if seeded data allows it: a learner opens a class workspace, goes to Study groups, opens a group, posts in "Group posts" and sees the post. The facilitator then hides it with a reason, and the learner sees "Post hidden by a facilitator."
+The existing browser regression already covers posting in the group Discussion as teacher and learner.
 
 ## References
 

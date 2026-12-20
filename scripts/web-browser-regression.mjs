@@ -1069,17 +1069,6 @@ try {
           await page
             .getByText('Browser instructor discussion prompt.', { exact: true })
             .waitFor();
-          // The group's posts board sits beside its conversation.
-          await page.getByText('No posts yet.', { exact: true }).waitFor();
-          await page
-            .getByLabel('Post (required)', { exact: true })
-            .fill('Browser group board note.');
-          await page
-            .getByRole('button', { name: 'Add post', exact: true })
-            .click();
-          await page
-            .getByText('Browser group board note.', { exact: true })
-            .waitFor();
         } else {
           await page
             .getByLabel('Response (required)', { exact: true })
@@ -1128,9 +1117,6 @@ try {
             promptIndex >= 0 && replyIndex > promptIndex,
             'Instructor prompt precedes learner reply in the discussion',
           );
-          await page
-            .getByText('Browser group board note.', { exact: true })
-            .waitFor();
         }
         for (const width of [390, 1440]) {
           await inspect(page, persona.key + ' Study Groups', width);
