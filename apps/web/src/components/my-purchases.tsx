@@ -28,7 +28,7 @@ export function MyPurchases() {
       unwrap(
         await client.GET('/api/v1/entitlements', {
           signal,
-          params: { query: { limit: 100 } },
+          params: { query: { limit: 99 } },
         }),
       ),
   );
