@@ -1,4 +1,10 @@
 import {
+  Button,
+  Notice,
+  PageFrame,
+  RecordList,
+  RecordRow,
+  Spinner,
   SiteSettingsPage as SiteSettingsView,
   type SiteLearningSpace,
   type SiteLearningSpaceDraft,
@@ -7,8 +13,8 @@ import {
   type SiteRouteIdentityDraft,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { SiteDeviceAdministration } from '../components/site-device-administration.js';
 import {
   choiceError,
@@ -17,11 +23,14 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { requestErrorMessage } from '../lib/api-error.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
+import { siteSettingsHref, useMySites, useOpenSite } from '../lib/my-sites.js';
+import { useSession } from '../lib/session.js';
 import { launchSetupProgressPath, setupStatus } from '../lib/launch-setup.js';
 
 type Space =
@@ -442,5 +451,71 @@ export function SiteSettingsPage() {
         organizationId: organizationId,
       })}
     />
+  );
+}
+
+/**
+ * /site/settings: the settings of the person's site. It opens directly when
+ * a site is in the selected workspace (the workspace's own site first).
+ * Otherwise the person chooses from their sites, since opening a site in
+ * another organization switches the workspace. A person with no site is
+ * offered to create one.
+ */
+export function SiteSettingsShortcutPage() {
+  const navigate = useNavigate();
+  const { session } = useSession();
+  const sites = useMySites();
+  const open = useOpenSite();
+  const started = useRef(false);
+  const workspace = session?.workspace;
+  const items = sites.data;
+  const site = items
+    ? (items.find((item) => item.siteId === workspace?.siteId) ??
+      items.find((item) => item.organizationId === workspace?.organizationId))
+    : undefined;
+  const choose = Boolean(items?.length) && !site;
+
+  useEffect(() => {
+    if (started.current || !items) return;
+    started.current = true;
+    if (site) void open(site, siteSettingsHref(site));
+    else if (!choose) void navigate('/site/new', { replace: true });
+  });
+
+  return (
+    <PageFrame id="main-content" width="reading" tabIndex={-1}>
+      <h1 tabIndex={-1}>Site settings</h1>
+      {sites.error != null ? (
+        <>
+          <Notice tone="danger" announcement="assertive">
+            {requestErrorMessage(sites.error, 'Your sites could not be read.')}
+          </Notice>
+          <Button type="button" onClick={() => void sites.refetch()}>
+            Try again
+          </Button>
+        </>
+      ) : choose && items ? (
+        <RecordList label="Your sites">
+          {items.map((item) => (
+            <RecordRow
+              key={item.siteId}
+              title={item.siteName}
+              detail={item.organizationName}
+              actions={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void open(item, siteSettingsHref(item))}
+                >
+                  Open settings
+                </Button>
+              }
+            />
+          ))}
+        </RecordList>
+      ) : (
+        <Spinner label="Opening your site's settings." />
+      )}
+    </PageFrame>
   );
 }

@@ -89,6 +89,7 @@ import {
   OrganizationPage,
   OrganizationsPage,
   SiteNewPage,
+  SiteSettingsShortcutPage,
   PublicDocumentPage,
   OverviewPage,
   PlatformAccountsPage,
@@ -586,6 +587,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/completion', element: <CompletionPage /> },
   { path: '/organizations', element: <OrganizationsPage /> },
   { path: '/site/new', element: <SiteNewPage /> },
+  { path: '/site/settings', element: <SiteSettingsShortcutPage /> },
   {
     path: '/privacy',
     element: <PublicDocumentPage kind="privacy" signedIn />,

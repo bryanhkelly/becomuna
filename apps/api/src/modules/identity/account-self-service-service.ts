@@ -568,6 +568,12 @@ export function createAccountSelfServiceService(
     },
 
     /** How the person prefers to work in Launch Studio: forms or assistant. */
+    sites(credential: string) {
+      return self(credential, true, async (sql, principal) => ({
+        items: (await repository.mySites(sql, principal)).rows[0]?.sites ?? [],
+      }));
+    },
+
     launchStudioMode(credential: string) {
       return self(credential, true, async (sql, principal) => ({
         mode:

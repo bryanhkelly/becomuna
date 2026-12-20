@@ -436,6 +436,11 @@ export const PublicDocumentPage = lazy(() =>
     default: module.PublicDocumentPage,
   })),
 );
+export const SiteSettingsShortcutPage = lazy(() =>
+  import('./pages/site-settings-page.js').then((module) => ({
+    default: module.SiteSettingsShortcutPage,
+  })),
+);
 export const SiteNewPage = lazy(() =>
   import('./pages/site-new-page.js').then((module) => ({
     default: module.SiteNewPage,

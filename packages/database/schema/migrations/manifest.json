@@ -1528,6 +1528,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0153-my-contacts and recorded its artifact checksum",
       "skippedMessage": "skipped 0153-my-contacts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0154-my-sites",
+      "sql": "0154-my-sites.sql",
+      "modelSha256": "39e0c59840e13e441ecc14d8ec0cc1e65033bf595404a9625b57797e5e4b23e2",
+      "schemaSha256": "8776645d8251ab382d4690f5461c0bc8e6e79be3f069ecb3b9767fdd0b3484d5",
+      "artifact": "../forward/0154-my-sites.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0154-my-sites and recorded its artifact checksum",
+      "skippedMessage": "skipped 0154-my-sites; recorded checksum matches the forward artifact"
     }
   ]
 }

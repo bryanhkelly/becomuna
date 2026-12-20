@@ -115,6 +115,15 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       visible: always,
     },
     {
+      id: 'site-settings',
+      group: 'workspace',
+      label: 'Site settings',
+      icon: 'settings',
+      href: fixed('/site/settings'),
+      owns: ['/organizations/:organizationId/sites/:siteId/settings'],
+      visible: inOrganization(manages),
+    },
+    {
       id: 'create-site',
       group: 'workspace',
       label: 'Create a site',

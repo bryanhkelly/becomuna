@@ -523,6 +523,39 @@ export function registerAccountSelfServiceRoutes(
     (request) => service.updatePreferences(credential(request), request.body),
   );
 
+  const nullableId = { ...uuidSchema, nullable: true } as const;
+  const mySites = recordSchemaOf({
+    items: {
+      type: 'array',
+      maxItems: 200,
+      items: recordSchemaOf({
+        siteId: uuidSchema,
+        siteName: { type: 'string' },
+        status: { type: 'string', enum: ['draft', 'active'] },
+        organizationId: uuidSchema,
+        organizationName: { type: 'string' },
+        operationId: nullableId,
+        openLaunchId: nullableId,
+        launchCompleted: { type: 'boolean' },
+      }),
+    },
+  });
+  app.get(
+    '/api/v1/me/sites',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'listMySites',
+        tags,
+        security,
+        description:
+          'The draft and active sites the person can manage, in every organization where they hold a role, each with its current operation and its open launch. Sites with an open launch come first, then sites never launched, then the rest, the most recently started first.',
+        response: { 200: mySites, ...errors },
+      },
+    },
+    (request) => service.sites(credential(request)),
+  );
+
   const launchStudioMode = recordSchemaOf({
     mode: { type: 'string', enum: ['forms', 'assistant'] },
   });

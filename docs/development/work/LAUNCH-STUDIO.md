@@ -38,3 +38,7 @@ The product owner asked for every follow-up recommendation, and for site setting
 - **Site settings:** a Set up and launch panel lists every Launch Studio item with where it is changed.
 
 Migration `0151-launch-studio-shared-facts` is registered and verified on disposable databases. It was applied to primary on 2026-12-19 ([log](../log/2026-12/2026-12-19-primary-0151.md)). Brentwood `baa5869f`. [Implementation log](../log/2026-12/2026-12-19-launch-studio-shared-facts.md).
+
+## Site shortcuts, December 20
+
+The product owner expected `/site/settings` to open their site's settings and `/site/new` to return to an unfinished Launch Studio. Migration `0154-my-sites` adds the read behind both (`GET /api/v1/me/sites`), and the menu gains Site settings. Neither page switches the workspace without the person choosing. **Not applied to primary.** [Implementation log](../log/2026-12/2026-12-20-site-shortcuts.md).

@@ -169,6 +169,25 @@ export function myLaunchStudioMode(sql: Sql, principal: Principal) {
   );
 }
 
+export type MySite = {
+  siteId: string;
+  siteName: string;
+  status: 'draft' | 'active';
+  organizationId: string;
+  organizationName: string;
+  operationId: string | null;
+  openLaunchId: string | null;
+  launchCompleted: boolean;
+};
+
+/** The sites the person can manage, in every organization where they hold a role. */
+export function mySites(sql: Sql, principal: Principal) {
+  return sql.query<{ sites: MySite[] }>(
+    'SELECT becomuna_auth.my_sites($1,$2) AS sites',
+    [principal.sessionId, principal.digest],
+  );
+}
+
 export function setMyLaunchStudioMode(
   sql: Sql,
   principal: Principal,

@@ -1,12 +1,23 @@
 import {
   AccountAccessPage,
+  Button,
+  Inline,
   Notice,
+  PageFrame,
+  Stack,
   SiteCreationPage,
+  Spinner,
   type SiteFoundingDraft,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { publicDocumentLinks } from '../content/public-documents.js';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  launchStudioHref,
+  unfinishedSite,
+  useMySites,
+  useOpenSite,
+} from '../lib/my-sites.js';
 import { ApiRequestError, unwrap } from '../lib/api.js';
 import { useAuthentication, useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -81,7 +92,68 @@ function siteDetails(draft: SiteFoundingDraft) {
  */
 export function SiteNewPage() {
   const { session } = useSession();
-  return session ? <SignedInSiteForm /> : <SiteSignupForm />;
+  return session ? <SignedInSiteNew /> : <SiteSignupForm />;
+}
+
+/**
+ * A signed-in person whose site setup is unfinished continues it in Launch
+ * Studio instead of starting another site. When that site is in the selected
+ * workspace, Launch Studio opens directly. When it is in another
+ * organization, the person chooses, since continuing switches the workspace.
+ * `?another=1` creates another site anyway. If their sites can't be read, the
+ * form is still offered.
+ */
+function SignedInSiteNew() {
+  const [search] = useSearchParams();
+  const { session } = useSession();
+  const another = search.get('another') === '1';
+  const sites = useMySites(!another);
+  const open = useOpenSite();
+  const started = useRef(false);
+  const site = sites.data ? unfinishedSite(sites.data) : undefined;
+  const here = site?.organizationId === session?.workspace.organizationId;
+  useEffect(() => {
+    if (started.current || !site || !here) return;
+    started.current = true;
+    void open(site, launchStudioHref(site));
+  });
+  if (another || sites.error != null || (sites.data && !site)) {
+    return <SignedInSiteForm />;
+  }
+  return (
+    <PageFrame id="main-content" width="reading" tabIndex={-1}>
+      <h1 tabIndex={-1}>
+        {site && !here ? 'Finish setting up your site' : 'Create your site'}
+      </h1>
+      {site && !here ? (
+        <Stack gap="standard">
+          <p>
+            {site.siteName}, in {site.organizationName}, isn&apos;t set up yet.
+            Continue in Launch Studio, or create another site.
+          </p>
+          <Inline gap="compact">
+            <Button
+              type="button"
+              onClick={() => void open(site, launchStudioHref(site))}
+            >
+              Continue setting up {site.siteName}
+            </Button>
+            <Button type="button" variant="outline" asChild>
+              <Link to="/site/new?another=1">Create another site</Link>
+            </Button>
+          </Inline>
+        </Stack>
+      ) : (
+        <Spinner
+          label={
+            site
+              ? `Returning to ${site.siteName} in Launch Studio.`
+              : 'Checking for a site you have already started.'
+          }
+        />
+      )}
+    </PageFrame>
+  );
 }
 
 function SiteSignupForm() {

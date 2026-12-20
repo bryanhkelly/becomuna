@@ -2162,6 +2162,7 @@ try {
           .waitFor();
         await page.getByText(revisedName, { exact: true }).waitFor();
         await page
+          .locator('#main-content')
           .getByRole('link', { name: 'Site settings', exact: true })
           .click();
         await nameField.waitFor();
@@ -2549,6 +2550,27 @@ try {
           .waitFor();
         coverage.push({ persona: persona.key, destination: studioDestination });
         visited.add(studioDestination);
+
+        // Create a site returns to the unfinished launch instead of starting
+        // another site, and /site/settings opens this person's site settings.
+        await page.goto(new URL('/site/new', webUrl).toString());
+        await page.waitForURL((url) => url.pathname === studioDestination);
+        await page
+          .getByRole('heading', { name: 'Launch Studio', exact: true })
+          .waitFor();
+        await page.goto(new URL('/site/new?another=1', webUrl).toString());
+        await page
+          .getByRole('heading', { name: 'Create your site', exact: true })
+          .waitFor();
+        await page.goto(new URL('/site/settings', webUrl).toString());
+        await page.waitForURL((url) =>
+          /^\/organizations\/[^/]+\/sites\/[^/]+\/settings$/.test(url.pathname),
+        );
+        await page
+          .getByRole('heading', { name: 'Site settings', exact: true })
+          .waitFor();
+        coverage.push({ persona: persona.key, destination: '/site/settings' });
+        visited.add('/site/settings');
       }
       if (persona.key === 'learner-harbor') {
         // The one calendar shows and hides its sources, and "Create event"
