@@ -854,6 +854,69 @@ void test(
         `DELETE FROM person_operation_profiles WHERE id='${profileId}'`,
       );
 
+      // People destinations and platform account search (0152).
+      const learnerDestinations = await client.GET(
+        '/api/v1/me/people/destinations',
+      );
+      assert.equal(learnerDestinations.response.status, 200);
+      assert.equal(learnerDestinations.data?.platformAccounts, false);
+      const learnerSearch = await client.GET('/api/v1/platform/accounts', {
+        params: { query: { query: 'ada' } },
+      });
+      assert.equal(learnerSearch.response.status, 404);
+      const platformAssignment = psql(
+        DATABASE,
+        `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+         SELECT gen_random_uuid(),'${IDS.grace}',r.id,er.id,now()-interval '1 minute'
+         FROM roles r, entity_refs er
+         WHERE r.code='platform_operator' AND er.kind='organization'
+           AND er.organization_id='${IDS.harbor}'
+         RETURNING id`,
+      )
+        .trim()
+        .split('\n')[0];
+      assert.ok(platformAssignment);
+      await signIn('teacher-a', IDS.harbor);
+      const adminDestinations = await client.GET(
+        '/api/v1/me/people/destinations',
+      );
+      assert.equal(adminDestinations.response.status, 200);
+      assert.equal(adminDestinations.data?.platformAccounts, true);
+      // A teacher has no organization directory: their People come from
+      // their own classes, never from the organization's staff list.
+      assert.deepEqual(adminDestinations.data?.organizations, []);
+      const shortSearch = await client.GET('/api/v1/platform/accounts', {
+        params: { query: { query: 'a' } },
+      });
+      assert.equal(shortSearch.response.status, 400);
+      const found = await client.GET('/api/v1/platform/accounts', {
+        params: { query: { query: 'ADA' } },
+      });
+      assert.equal(found.response.status, 200, JSON.stringify(found.error));
+      const adaAccount = found.data?.items.find(
+        (account) => account.personId === IDS.ada,
+      );
+      assert.ok(adaAccount, JSON.stringify(found.data));
+      assert.ok(
+        adaAccount.organizations.some(
+          (organization) => organization.organizationId === IDS.harbor,
+        ),
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT details->>'query' || ':' || ((details->>'found')::int > 0)
+           FROM audit_events
+           WHERE action='platform.accounts.searched' AND actor_id='${IDS.grace}'
+           ORDER BY occurred_at DESC LIMIT 1`,
+        ).trim(),
+        'ada:true',
+      );
+      psql(
+        DATABASE,
+        `UPDATE role_assignments SET revoked_at=now() WHERE id='${platformAssignment}'`,
+      );
+
       await signIn('teacher-a', IDS.harbor);
       const item = await client.POST(
         '/api/v1/assessment-item-banks/{bankId}/items',

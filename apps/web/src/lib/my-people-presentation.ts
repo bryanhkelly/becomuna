@@ -74,3 +74,54 @@ export function gatherPeople(circles: readonly Circle[]) {
 
 export const circleView = (circle: Pick<Circle, 'kind' | 'id'>) =>
   `${circle.kind}:${circle.id}`;
+
+/** Where a person's People come from beyond their own circles. */
+export type PeopleDestinations = {
+  organizations: readonly {
+    organizationId: string;
+    name: string;
+    platform: boolean;
+    canInvite: boolean;
+  }[];
+  platformAccounts: boolean;
+};
+
+const ORGANIZATION_VIEW = 'organization:';
+
+/** The rail view id of an organization's people. */
+export function organizationView(organizationId: string) {
+  return `${ORGANIZATION_VIEW}${organizationId}`;
+}
+
+/** The organization a rail view shows, if it is one the reader may read. */
+export function viewedOrganization(
+  view: string,
+  destinations: PeopleDestinations | undefined,
+) {
+  if (!view.startsWith(ORGANIZATION_VIEW)) return undefined;
+  const id = view.slice(ORGANIZATION_VIEW.length);
+  return destinations?.organizations.find(
+    (organization) => organization.organizationId === id,
+  );
+}
+
+/** The places the Add menu offers: only organizations the reader may invite
+ * into, each named, the platform organization last. */
+export function addDestinations(destinations: PeopleDestinations | undefined) {
+  return (destinations?.organizations ?? [])
+    .filter((organization) => organization.canInvite)
+    .map((organization) => ({
+      id: organization.organizationId,
+      label: `Invite to ${organization.name}`,
+    }));
+}
+
+const accountStatusLabels: Record<string, string> = {
+  active: 'Active',
+  pending: 'Invited',
+  disabled: 'Disabled',
+};
+
+export function accountStatusLabel(status: string) {
+  return accountStatusLabels[status] ?? relationshipLabel(status);
+}

@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  accountStatusLabel,
+  addDestinations,
   gatherPeople,
+  organizationView,
   relationshipLabel,
+  viewedOrganization,
 } from '../src/lib/my-people-presentation.js';
 
 const person = (personId: string, relationship: string) => ({
@@ -49,4 +53,46 @@ void test('a person in several circles is one person with each connection', () =
       ['theo', 'Grace Teacher', ['Reading']],
     ],
   );
+});
+
+const destinations = {
+  organizations: [
+    {
+      organizationId: 'school',
+      name: 'Harbor School',
+      platform: false,
+      canInvite: false,
+    },
+    {
+      organizationId: 'platform',
+      name: 'Becomuna Platform',
+      platform: true,
+      canInvite: true,
+    },
+  ],
+  platformAccounts: true,
+};
+
+void test('Add names each place it adds to, only where the reader may invite', () => {
+  assert.deepEqual(addDestinations(destinations), [
+    { id: 'platform', label: 'Invite to Becomuna Platform' },
+  ]);
+  assert.deepEqual(addDestinations(undefined), []);
+});
+
+void test('an organization view shows only an organization the reader may read', () => {
+  assert.equal(
+    viewedOrganization(organizationView('school'), destinations)?.name,
+    'Harbor School',
+  );
+  assert.equal(
+    viewedOrganization(organizationView('elsewhere'), destinations),
+    undefined,
+  );
+  assert.equal(viewedOrganization('all', destinations), undefined);
+});
+
+void test('account states read as words', () => {
+  assert.equal(accountStatusLabel('pending'), 'Invited');
+  assert.equal(accountStatusLabel('disabled'), 'Disabled');
 });

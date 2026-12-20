@@ -74,3 +74,44 @@ export function setContactSharing(
     ],
   );
 }
+
+export type PeopleDestinations = {
+  organizations: {
+    organizationId: string;
+    name: string;
+    platform: boolean;
+    canInvite: boolean;
+  }[];
+  platformAccounts: boolean;
+};
+
+/** Which organizations' people the signed-in person may read and invite
+ * into, and whether they may search platform accounts. */
+export function myPeopleDestinations(sql: Sql) {
+  return sql.query<{ destinations: PeopleDestinations }>(
+    'SELECT becomuna_auth.my_people_destinations() AS destinations',
+  );
+}
+
+export type PlatformAccountRow = {
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  preferred_name: string | null;
+  email: string | null;
+  account_status: string;
+  organizations: { organizationId: string; name: string }[];
+};
+
+/** Accounts matching a name or email, for an account administrator. Every
+ * search is audited by the database. */
+export function platformFindAccounts(
+  sql: Sql,
+  input: { sessionId: string; digest: string; query: string; limit: number },
+) {
+  return sql.query<PlatformAccountRow>(
+    `SELECT person_id, given_name, family_name, preferred_name, email, account_status, organizations
+     FROM becomuna_auth.platform_find_accounts($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.query, input.limit],
+  );
+}

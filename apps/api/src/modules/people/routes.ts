@@ -125,6 +125,62 @@ const sharingParams = {
   properties: { classId: uuidSchema, personId: uuidSchema },
 } as const;
 
+const destinationsSchema = recordSchemaOf({
+  organizations: {
+    type: 'array',
+    description:
+      'The organizations whose people the reader may read, the platform organization last.',
+    items: recordSchemaOf({
+      organizationId: uuidSchema,
+      name: text,
+      platform: {
+        type: 'boolean',
+        description: 'True for the platform organization, Becomuna itself.',
+      },
+      canInvite: {
+        type: 'boolean',
+        description: 'True when the reader may invite people into it.',
+      },
+    }),
+  },
+  platformAccounts: {
+    type: 'boolean',
+    description:
+      'True when the reader may search every account on the platform.',
+  },
+});
+
+const platformAccountsSchema = recordSchemaOf({
+  items: {
+    type: 'array',
+    items: recordSchemaOf({
+      personId: uuidSchema,
+      givenName: text,
+      familyName: text,
+      preferredName: nullableText,
+      email: nullableText,
+      accountStatus: {
+        type: 'string',
+        enum: ['pending', 'active', 'disabled'],
+      },
+      organizations: {
+        type: 'array',
+        items: recordSchemaOf({ organizationId: uuidSchema, name: text }),
+      },
+    }),
+  },
+});
+
+const platformAccountsQuery = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['query'],
+  properties: {
+    query: { type: 'string', minLength: 2, maxLength: 120 },
+    limit: { type: 'integer', minimum: 1, maximum: 50 },
+  },
+} as const;
+
 type SharingParams = { classId: string; personId: string };
 
 export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
@@ -145,6 +201,42 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
       },
     },
     (request) => service.myPeople(credential(request)),
+  );
+
+  app.get(
+    '/api/v1/me/people/destinations',
+    {
+      schema: {
+        operationId: 'listMyPeopleDestinations',
+        tags,
+        security,
+        description:
+          "Where the reader's People come from beyond their own circles: each organization whose people they may read, whether they may invite into it, and whether they may search platform accounts.",
+        response: { 200: destinationsSchema, ...errors },
+      },
+    },
+    (request) => service.myPeopleDestinations(credential(request)),
+  );
+
+  app.get<{ Querystring: { query: string; limit?: number } }>(
+    '/api/v1/platform/accounts',
+    {
+      schema: {
+        operationId: 'findPlatformAccounts',
+        tags,
+        security,
+        description:
+          'Finds accounts anywhere on the platform by name or email, for account administrators. It needs at least two characters, returns at most 50 people and never lists everyone. Every search is recorded in the audit history.',
+        querystring: platformAccountsQuery,
+        response: { 200: platformAccountsSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.findPlatformAccounts(
+        credential(request),
+        request.query.query,
+        request.query.limit,
+      ),
   );
 
   app.get(

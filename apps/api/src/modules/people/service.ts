@@ -117,5 +117,51 @@ export function createPeopleService(database: Database) {
         },
       );
     },
+
+    myPeopleDestinations(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.myPeopleDestinations(sql);
+          return (
+            result.rows[0]?.destinations ?? {
+              organizations: [],
+              platformAccounts: false,
+            }
+          );
+        },
+      );
+    },
+
+    /** Finds accounts by name or email. It writes an audit event, so it runs
+     * in a read-write transaction. */
+    findPlatformAccounts(credential: string, query: string, limit?: number) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.platformFindAccounts(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            query,
+            limit: limit ?? 25,
+          });
+          return {
+            items: result.rows.map((row) => ({
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              preferredName: row.preferred_name,
+              email: row.email,
+              accountStatus: row.account_status,
+              organizations: row.organizations,
+            })),
+          };
+        },
+      );
+    },
   };
 }
