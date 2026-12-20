@@ -670,6 +670,91 @@ export function createOrganizationService(
       );
     },
 
+    listSiteComplianceDocuments(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) =>
+          one(
+            (
+              await repository.listSiteComplianceDocuments(
+                sql,
+                organizationId,
+                siteId,
+              )
+            ).rows,
+          ).register,
+        organizationId,
+      );
+    },
+
+    recordSiteComplianceDocument(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      documentId: string,
+      header: string | undefined,
+      body: repository.ComplianceDocumentChange,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) =>
+          one(
+            (
+              await repository.recordSiteComplianceDocument(
+                sql,
+                principal.sessionId,
+                principal.digest,
+                organizationId,
+                siteId,
+                documentId,
+                body,
+              )
+            ).rows,
+          ).document,
+        organizationId,
+      );
+    },
+
+    archiveSiteComplianceDocument(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      documentId: string,
+      header: string | undefined,
+      expectedRevision: number,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await repository.archiveSiteComplianceDocument(
+            sql,
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            siteId,
+            documentId,
+            expectedRevision,
+          );
+          return { archived: true as const };
+        },
+        organizationId,
+      );
+    },
+
     listPendingRoles(
       credential: string,
       query: { limit?: number; cursor?: string },
@@ -2776,7 +2861,11 @@ function affiliation(row: repository.AffiliationRow) {
     acceptedBy: row.accepted_by,
   };
 }
-export type { ProfileChange, SetupDetailsChange } from './repository.js';
+export type {
+  ComplianceDocumentChange,
+  ProfileChange,
+  SetupDetailsChange,
+} from './repository.js';
 
 export interface OrganizationEventCommand {
   operationId: string;

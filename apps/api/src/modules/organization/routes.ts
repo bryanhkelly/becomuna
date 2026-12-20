@@ -22,6 +22,7 @@ import {
   type OrganizationEventCommand,
   type OrganizationEventReschedule,
   type OrganizationEventRevision,
+  type ComplianceDocumentChange,
   type ProfileChange,
   type SetupDetailsChange,
 } from './service.js';
@@ -1342,6 +1343,145 @@ export function registerOrganizationRoutes(
         (request.params as { siteId: string }).siteId,
         selectedOrganization(request),
         body,
+      );
+    },
+  );
+
+  // Compliance documents: permits, inspections, insurance and policies.
+  const dateText = {
+    type: 'string',
+    format: 'date',
+    nullable: true,
+  };
+  const complianceDocument = recordSchemaOf({
+    id: uuidSchema,
+    documentType: text,
+    title: text,
+    issuer: nullableText,
+    referenceNumber: nullableText,
+    issuedOn: { type: 'string', format: 'date', nullable: true },
+    expiresOn: { type: 'string', format: 'date', nullable: true },
+    remindDays: { type: 'integer', minimum: 0, maximum: 365 },
+    notes: nullableText,
+    revision: { type: 'integer', minimum: 1 },
+    status: { type: 'string', enum: ['valid', 'expiring', 'expired'] },
+    daysUntilExpiry: { type: 'integer', nullable: true },
+    updatedAt: { type: 'string', format: 'date-time' },
+  });
+  const complianceParams = recordSchemaOf({
+    organizationId: uuidSchema,
+    siteId: uuidSchema,
+    documentId: uuidSchema,
+  });
+  app.get(
+    '/api/v1/organizations/:organizationId/sites/:siteId/compliance-documents',
+    {
+      schema: {
+        operationId: 'listSiteComplianceDocuments',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: siteParams,
+        response: {
+          200: recordSchemaOf({
+            siteId: uuidSchema,
+            organizationId: uuidSchema,
+            delivery: {
+              type: 'string',
+              enum: ['in_person', 'hybrid', 'online'],
+            },
+            today: { type: 'string', format: 'date' },
+            types: {
+              type: 'array',
+              items: recordSchemaOf({
+                key: text,
+                label: text,
+                group: text,
+                physicalOnly: { type: 'boolean' },
+                recommended: { type: 'boolean' },
+                expires: { type: 'boolean' },
+              }),
+            },
+            documents: { type: 'array', items: complianceDocument },
+            missing: { type: 'array', items: text },
+            summary: recordSchemaOf({
+              valid: { type: 'integer', minimum: 0 },
+              expiring: { type: 'integer', minimum: 0 },
+              expired: { type: 'integer', minimum: 0 },
+              missing: { type: 'integer', minimum: 0 },
+            }),
+          }),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.listSiteComplianceDocuments(
+        credential(request),
+        organizationId(request),
+        (request.params as { siteId: string }).siteId,
+        selectedOrganization(request),
+      ),
+  );
+  app.put(
+    '/api/v1/organizations/:organizationId/sites/:siteId/compliance-documents/:documentId',
+    {
+      schema: {
+        operationId: 'recordSiteComplianceDocument',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: complianceParams,
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 0 },
+          documentType: { type: 'string', minLength: 1, maxLength: 64 },
+          title: { type: 'string', minLength: 1, maxLength: 120 },
+          issuer: optionalText(200),
+          referenceNumber: optionalText(120),
+          issuedOn: dateText,
+          expiresOn: dateText,
+          remindDays: { type: 'integer', minimum: 0, maximum: 365 },
+          notes: optionalText(2000),
+        }),
+        response: { 200: complianceDocument, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as { siteId: string; documentId: string };
+      return service.recordSiteComplianceDocument(
+        credential(request),
+        organizationId(request),
+        params.siteId,
+        params.documentId,
+        selectedOrganization(request),
+        request.body as ComplianceDocumentChange,
+      );
+    },
+  );
+  app.post(
+    '/api/v1/organizations/:organizationId/sites/:siteId/compliance-documents/:documentId/archive',
+    {
+      schema: {
+        operationId: 'archiveSiteComplianceDocument',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: complianceParams,
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+        }),
+        response: {
+          200: recordSchemaOf({ archived: { type: 'boolean', enum: [true] } }),
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { siteId: string; documentId: string };
+      return service.archiveSiteComplianceDocument(
+        credential(request),
+        organizationId(request),
+        params.siteId,
+        params.documentId,
+        selectedOrganization(request),
+        (request.body as { expectedRevision: number }).expectedRevision,
       );
     },
   );

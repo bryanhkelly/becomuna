@@ -28,6 +28,7 @@ import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
+import { useSiteCompliance } from '../lib/site-compliance.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
 import { siteSettingsHref, useMySites, useOpenSite } from '../lib/my-sites.js';
 import { useSession } from '../lib/session.js';
@@ -56,6 +57,7 @@ const sections = [
   'profile',
   'location',
   'rooms',
+  'documents',
   'website',
   'routes',
   'people',
@@ -190,6 +192,12 @@ export function SiteSettingsPage() {
   );
   const closed = data?.status === 'closed';
   const [created, setCreated] = useState<SiteLearningSpace>();
+  const compliance = useSiteCompliance(
+    organizationId,
+    siteId,
+    canManageSite,
+    canManageSite && Boolean(data) && !closed,
+  );
 
   const profileForm = useAdministrationForm({
     initial: { name: saved?.name ?? '', timezone: saved?.timezone ?? '' },
@@ -481,6 +489,7 @@ export function SiteSettingsPage() {
             },
           }
         : {})}
+      {...(compliance ? { compliance } : {})}
       launchStudioHref={`${sitePath}/launch`}
       {...(setupItems ? { setupItems } : {})}
       peopleHref={`/organizations/${organizationId}/people`}

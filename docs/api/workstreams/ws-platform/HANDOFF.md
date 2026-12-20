@@ -51,6 +51,18 @@ approved scanner. Never log credentials or signed URLs. Verify real
 conditional PUT, object immutability, digest-bound scanning and download
 before production activation. Do not substitute synthetic clearance.
 
+The approved scanner is ClamAV through clamd (2026-12-20,
+`modules/files/clamav-scanner.ts`): set FILE_SCANNER_PROVIDER=clamav and
+CLAMAV_HOST, with optional CLAMAV_PORT (3310), CLAMAV_TIMEOUT_MS (120000) and
+CLAMAV_TLS=1 for a clamd behind a TLS proxy. It reads the object through a
+short-lived signed GET, hashes it while streaming it to clamd's INSTREAM
+command, and answers clean only when clamd says OK and the size and SHA-256
+match the declaration; an infected, errored or mismatched object is never
+activated, and an unreachable clamd fails closed. Without these settings
+activation answers 503 as before. clamd's StreamMaxLength must allow 100 MiB,
+and its signatures must be kept current (freshclam). A clamd on a private
+network next to the API is the intended deployment; it is not yet provisioned.
+
 ## Remaining external and consumer dependencies
 
 No live R2 write, live scanner clearance or live maintenance worker execution

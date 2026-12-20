@@ -1686,6 +1686,66 @@ try {
             destination: siteDestination,
             check: 'facility-create-read-reload',
           });
+          // Documents and compliance: record a fire inspection that expires
+          // within its reminder window; it reads back as expiring soon.
+          await managerPage.goto(
+            new URL(siteDestination + '/documents', webUrl).toString(),
+          );
+          await assertWorkspace(managerPage);
+          await managerPage
+            .getByRole('heading', { name: 'Documents and compliance' })
+            .first()
+            .waitFor();
+          await managerPage
+            .getByRole('list', { name: 'Advised documents not yet recorded' })
+            .getByText('Certificate of occupancy', { exact: true })
+            .waitFor();
+          await managerPage
+            .getByLabel(/^Document type/)
+            .selectOption('fire_inspection');
+          await managerPage.getByLabel(/^Issued by/).fill('Oakland Fire');
+          const soon = new Date(Date.now() + 10 * 86_400_000)
+            .toISOString()
+            .slice(0, 10);
+          await managerPage.getByLabel(/^Expires on/).fill(soon);
+          const recorded = managerPage.waitForResponse(
+            (response) =>
+              response.request().method() === 'PUT' &&
+              response.url().includes('/compliance-documents/'),
+          );
+          await managerPage
+            .getByRole('button', { name: 'Record document', exact: true })
+            .click();
+          assert.equal((await recorded).status(), 200);
+          const documents = managerPage.getByRole('list', {
+            name: 'Site documents',
+          });
+          await documents
+            .getByText('Fire inspection', { exact: true })
+            .first()
+            .waitFor();
+          await documents.getByText(/Expiring soon/).waitFor();
+          const register = await manager.client.GET(
+            '/api/v1/organizations/{organizationId}/sites/{siteId}/compliance-documents',
+            {
+              headers,
+              params: {
+                path: {
+                  organizationId: scope.organizationId,
+                  siteId: scope.siteId,
+                },
+              },
+            },
+          );
+          assert.equal(register.response.status, 200);
+          assert.equal(register.data?.documents.length, 1);
+          assert.equal(register.data?.documents[0]?.status, 'expiring');
+          assert.equal(register.data?.documents[0]?.issuer, 'Oakland Fire');
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: siteDestination + '/documents',
+            check: 'compliance-document-record-read',
+          });
           // The manager creates a managed Go Link for the site, then pauses
           // it, through the production UI; the API reads both back.
           const goLinksDestination = `/organizations/${scope.organizationId}/go-links`;
@@ -2133,6 +2193,7 @@ try {
           'Profile',
           'Location and delivery',
           'Rooms and spaces',
+          'Documents and compliance',
           'Website and brand',
         ]) {
           await settingsMenu
