@@ -6,7 +6,13 @@ import {
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  AssessmentResultGovernance,
+  type FinalizedResult,
+} from '../components/assessment-result-governance.js';
+import { useDirectoryOrganization } from '../lib/directory-organization.js';
+import { recordPath } from '../lib/record-routes.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordWindow } from '../lib/window-state.js';
@@ -29,6 +35,9 @@ type ScoreDraft = {
 export function AssessmentScoringPage() {
   const { scoringAssignmentId = '' } = useParams();
   const { client, headers, scopeKey } = useScopedSdk();
+  const organizationId = useDirectoryOrganization();
+  const classId = useSearchParams()[0].get('classId') ?? '';
+  const [finalized, setFinalized] = useState<FinalizedResult[]>([]);
   const [selected, setSelected] = useState('');
   const [scores, setScores] = useState<Record<string, ScoreDraft>>({});
   const [pendingAttempt, setPendingAttempt] = useState<string>();
@@ -108,6 +117,15 @@ export function AssessmentScoringPage() {
       setResult(
         `Result ${next.resultId} finalized: ${next.points} / ${next.maxPoints} at revision ${next.revision}.`,
       );
+      setFinalized((current) => [
+        ...current.filter((item) => item.resultId !== next.resultId),
+        {
+          resultId: next.resultId,
+          label: `Attempt ${attemptId}`,
+          points: next.points,
+          maxPoints: next.maxPoints,
+        },
+      ]);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -126,23 +144,41 @@ export function AssessmentScoringPage() {
       context="Score exact response revisions, preserve answer-key secrecy, and finalize only complete accepted attempts."
       actions={
         <Button asChild variant="secondary">
-          <Link to="/">Back to workspace</Link>
+          {classId ? (
+            <Link
+              to={recordPath({
+                kind: 'class',
+                classId,
+                view: { as: 'teaching', tab: 'assessments' },
+              })}
+            >
+              Back to Class assessments
+            </Link>
+          ) : (
+            <Link to="/">Back to workspace</Link>
+          )}
         </Button>
       }
       notices={
         <Notice tone="info">
           Scoring-assignment discovery is not available in the accepted SDK.
-          This route requires an exact authorized assignment deep link.
-          Independent review and gradebook adoption require separately
-          authorized role and result projections before those controls are
-          activated.
+          This route requires an exact authorized assignment link, offered from
+          the Class Assessments view when a scorer is appointed. Review and
+          gradebook adoption of finalized results follow below.
         </Notice>
       }
       notice={
-        <Notice tone="info">
-          The expected score revision starts at zero. Stale or duplicate
-          corrections remain server decisions.
-        </Notice>
+        <>
+          <Notice tone="info">
+            The expected score revision starts at zero. Stale or duplicate
+            corrections remain server decisions.
+          </Notice>
+          <AssessmentResultGovernance
+            results={finalized}
+            organizationId={organizationId}
+            classId={classId || undefined}
+          />
+        </>
       }
       state={recordWindow(
         responses,

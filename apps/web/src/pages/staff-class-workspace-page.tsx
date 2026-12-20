@@ -22,6 +22,7 @@ import {
   SubmissionReviewItem,
 } from '../components/teacher-assignment-controls.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
+import { ClassAssessmentsTab } from '../components/class-assessments-tab.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { matchesGradebookFilter } from '../lib/work-queues.js';
@@ -143,7 +144,7 @@ export function StaffClassWorkspacePage() {
       ),
   );
   const roster = useOptionalSdkQuery(
-    view === 'roster' || view === 'study-groups',
+    view === 'roster' || view === 'study-groups' || view === 'assessments',
     `${scopeKey}:staff-class:${classId}:roster`,
     (signal) =>
       iterateCollection(
@@ -239,7 +240,7 @@ export function StaffClassWorkspacePage() {
     ...(canTeach
       ? ['messages', 'period-grades', 'study-groups', 'assignments']
       : []),
-    ...(canScore ? ['grades'] : []),
+    ...(canScore ? ['grades', 'assessments'] : []),
   ];
   const selectedTab = tabIds.includes(view) ? view : 'overview';
   const bounded = (data: { complete: boolean }, detail: string) =>
@@ -407,6 +408,23 @@ export function StaffClassWorkspacePage() {
             />
           ),
         },
+        ...(canScore
+          ? [
+              {
+                id: 'assessments',
+                label: 'Assessments',
+                content: (
+                  <ClassAssessmentsTab
+                    key={`${scopeKey}:${classId}`}
+                    classId={classId}
+                    organizationId={directoryOrganization}
+                    roster={roster.data?.items ?? []}
+                    rosterPartial={roster.data?.complete === false}
+                  />
+                ),
+              },
+            ]
+          : []),
       ]}
       {...(canTeach
         ? {

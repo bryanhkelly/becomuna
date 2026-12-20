@@ -10,6 +10,7 @@ import {
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { paths } from '@becomuna/sdk';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { formatPrompt as promptOf } from '../lib/format.js';
 import { requestId, unwrap } from '../lib/api.js';
 
@@ -21,7 +22,11 @@ function messageOf(error: unknown, fallback: string): string {
 
 export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
   const { client, headers } = useScopedSdk();
-  const [administrationId, setAdministrationId] = useState('');
+  const [searchParams] = useSearchParams();
+  // A teacher's learner assessment link names the administration.
+  const [administrationId, setAdministrationId] = useState(
+    () => searchParams.get('administration') ?? '',
+  );
   const [attemptId, setAttemptId] = useState('');
   const [items, setItems] = useState<AssessmentItem[]>([]);
   const [responses, setResponses] = useState<Record<string, string>>({});
@@ -145,9 +150,9 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
     >
       <Notice tone="attention">
         No assessment administration list or result projection is available to
-        this learner client. Use only an administration identifier delivered by
-        an accepted authorized route; unsupported practice, accommodation,
-        retry, and replay policy remains an owner handoff.
+        this learner client. Open the assessment link your teacher shared, which
+        fills in the administration; unsupported practice, accommodation, retry,
+        and replay policy remains an owner handoff.
       </Notice>
       {!attemptId ? (
         <div className="form-stack">
