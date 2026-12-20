@@ -1,4 +1,9 @@
 import type { DocumentUploadProgress } from '@becomuna/brentwood';
+import type { apiHeaders, createApi } from './api.js';
+import { unwrap } from './api-error.js';
+
+type Client = ReturnType<typeof createApi>;
+type Headers = ReturnType<typeof apiHeaders>;
 
 /** A short-lived signed PUT the API issues for one declared file. */
 export interface UploadTarget {
@@ -17,54 +22,6 @@ export async function fileSha256(file: Blob): Promise<string> {
   ).join('');
 }
 
-const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
-
-/**
- * Sends the bytes straight to private storage, reporting how much has gone.
- * A retry after a successful PUT may answer 412; only the API's verification
- * of the stored bytes establishes that they are right.
- */
-export function putToStorage(
-  target: UploadTarget,
-  file: Blob,
-  onProgress?: (percent: number) => void,
-): Promise<void> {
-  const url = new URL(target.url);
-  if (url.protocol !== 'https:' && !loopback.has(url.hostname)) {
-    return Promise.reject(new Error('Private upload target unavailable.'));
-  }
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open('PUT', url.toString());
-    request.withCredentials = false;
-    for (const [name, value] of Object.entries(target.headers)) {
-      request.setRequestHeader(name, value);
-    }
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        onProgress?.(Math.round((event.loaded / event.total) * 100));
-      }
-    };
-    request.onload = () => {
-      if (
-        (request.status >= 200 && request.status < 300) ||
-        request.status === 412
-      ) {
-        resolve();
-      } else {
-        reject(
-          new Error('The file upload was not accepted. Retry the same file.'),
-        );
-      }
-    };
-    request.onerror = () =>
-      reject(
-        new Error('The file upload was interrupted. Retry the same file.'),
-      );
-    request.send(file);
-  });
-}
-
 interface Reserved {
   state: string;
   upload?: UploadTarget | null;
@@ -76,10 +33,12 @@ interface Reserved {
  * verify (and, where `scans`, malware-check) them. Progress is reported in the
  * shape Brentwood's DocumentUploadField shows. Errors carry a message for people.
  */
-export async function uploadDocument<R extends Reserved, F>(
+export async function runDocumentUpload<R extends Reserved, F>(
   file: File,
   steps: {
     reserve: (sha256: string) => Promise<R>;
+    /** Sends the bytes to storage; `putToStorage` from api.ts in the app. */
+    transfer: (target: UploadTarget, file: Blob) => Promise<void>;
     finish: (reserved: R) => Promise<F>;
     /** The finish step runs a malware check; default true. */
     scans?: boolean;
@@ -96,10 +55,8 @@ export async function uploadDocument<R extends Reserved, F>(
   }
   if (reserved.state === 'pending') {
     if (!reserved.upload) throw new Error('Private upload target unavailable.');
-    onProgress({ kind: 'uploading', progress: 0 });
-    await putToStorage(reserved.upload, file, (progress) =>
-      onProgress({ kind: 'uploading', progress }),
-    );
+    onProgress({ kind: 'uploading' });
+    await steps.transfer(reserved.upload, file);
   }
   if (steps.scans !== false) onProgress({ kind: 'scanning' });
   const finished = await steps.finish(reserved);
@@ -116,4 +73,98 @@ export function uploadFailed(error: unknown): DocumentUploadProgress {
         ? error.message
         : 'The file could not be uploaded.',
   };
+}
+
+/** What an operation file upload is for; the server authorizes the actor against it. */
+export type DocumentUploadPurpose =
+  | { recipientId: string }
+  | { assignmentRevisionId: string }
+  | Record<string, never>;
+
+export interface DocumentUploadInput {
+  operationId: string;
+  file: File;
+  idempotencyKey: string;
+  purpose: DocumentUploadPurpose;
+  /**
+   * Activate the verified upload, which has the server scan it for malware.
+   * Consumers that need an activated asset (for example a submission
+   * attachment) must set this.
+   */
+  scans: boolean;
+  /** Sends the bytes to storage; `putToStorage` from api.ts in the app. */
+  transfer: (target: UploadTarget, file: Blob) => Promise<void>;
+  /** Declared type when the browser's is missing or too loose; defaults to the file's. */
+  contentType?: string;
+  onProgress?: (progress: DocumentUploadProgress) => void;
+}
+
+export interface DocumentUploadResult {
+  uploadId: string;
+  /** Present when `scans` was set and the file passed the scan. */
+  assetId?: string;
+}
+
+/**
+ * Begin, transfer, verify and optionally activate one private operation file
+ * through the canonical file upload commands. Replays with the same
+ * idempotency key resume from the stored upload intent.
+ */
+export function uploadDocument(
+  client: Client,
+  headers: Headers,
+  input: DocumentUploadInput,
+): Promise<DocumentUploadResult> {
+  const { operationId, file, idempotencyKey, purpose, scans } = input;
+  return runDocumentUpload(
+    file,
+    {
+      scans,
+      transfer: input.transfer,
+      reserve: async (sha256) => {
+        const begun = unwrap(
+          await client.POST('/api/v1/files/uploads/batch', {
+            headers,
+            body: {
+              operationId,
+              files: [
+                {
+                  contentType:
+                    input.contentType ??
+                    (file.type || 'application/octet-stream'),
+                  size: file.size,
+                  sha256,
+                  idempotencyKey,
+                  ...purpose,
+                },
+              ],
+            },
+          }),
+        ).items[0];
+        if (!begun) throw new Error('No upload was started.');
+        return begun;
+      },
+      finish: async (begun): Promise<DocumentUploadResult> => {
+        const params = { path: { operationId, uploadId: begun.uploadId } };
+        const verified = unwrap(
+          await client.POST(
+            '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+            { headers, params },
+          ),
+        );
+        if (verified.state !== 'verified') {
+          throw new Error('The uploaded file could not be verified.');
+        }
+        if (!scans) return { uploadId: begun.uploadId };
+        const activated = unwrap(
+          await client.POST(
+            '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+            { headers, params },
+          ),
+        );
+        return { uploadId: begun.uploadId, assetId: activated.assetId };
+      },
+    },
+    input.onProgress ?? (() => undefined),
+  );
 }

@@ -17,13 +17,10 @@ import { useState } from 'react';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
-import { createApi, unwrap } from '../lib/api.js';
+import { putToStorage, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-import { apiHeaders } from '../lib/api.js';
-type Client = ReturnType<typeof createApi>;
-type Headers = ReturnType<typeof apiHeaders>;
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -115,61 +112,6 @@ function AssignmentFiles({
   );
 }
 
-async function uploadAttachment(
-  client: Client,
-  headers: Headers,
-  operationId: string,
-  assignmentRevisionId: string,
-  file: File,
-  idempotencyKey: string,
-  onProgress: (progress: DocumentUploadProgress) => void,
-): Promise<string> {
-  return uploadDocument(
-    file,
-    {
-      scans: false,
-      reserve: async (sha256) => {
-        const begin = unwrap(
-          await client.POST('/api/v1/files/uploads/batch', {
-            headers,
-            body: {
-              operationId,
-              files: [
-                {
-                  contentType: file.type || 'application/octet-stream',
-                  size: file.size,
-                  sha256,
-                  idempotencyKey,
-                  assignmentRevisionId,
-                },
-              ],
-            },
-          }),
-        );
-        const upload = begin.items[0];
-        if (!upload)
-          throw new Error('No authorized upload target was returned.');
-        return upload;
-      },
-      finish: async (upload) => {
-        if (upload.state !== 'verified') {
-          unwrap(
-            await client.POST(
-              '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
-              {
-                headers,
-                params: { path: { operationId, uploadId: upload.uploadId } },
-              },
-            ),
-          );
-        }
-        return upload.uploadId;
-      },
-    },
-    onProgress,
-  );
-}
-
 function AssignmentSubmission({
   classId,
   assignment,
@@ -202,18 +144,21 @@ function AssignmentSubmission({
       async (idempotencyKey) => {
         const uploadIds = file
           ? [
-              await uploadAttachment(
-                client,
-                headers,
-                context.operationId,
-                assignment.revisionId,
-                file,
-                idempotencyKey,
-                setProgress,
-              ).catch((error: unknown) => {
-                setProgress(uploadFailed(error));
-                throw error;
-              }),
+              (
+                await uploadDocument(client, headers, {
+                  operationId: context.operationId,
+                  file,
+                  idempotencyKey,
+                  // The learner's assignment recipient owns the attachment.
+                  purpose: { recipientId: assignment.id },
+                  scans: true,
+                  transfer: putToStorage,
+                  onProgress: setProgress,
+                }).catch((error: unknown) => {
+                  setProgress(uploadFailed(error));
+                  throw error;
+                })
+              ).uploadId,
             ]
           : [];
         return unwrap(
@@ -298,7 +243,7 @@ function AssignmentSubmission({
             setFileSelection((current) => current + 1);
           }}
           progress={progress}
-          fileDescription="Up to 100 MB."
+          fileDescription="Optional, up to 100 MB. The file is checked for malware before it is submitted."
           disabled={!context.operationId || mutation.pending}
         />
         <div>

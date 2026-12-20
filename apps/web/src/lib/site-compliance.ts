@@ -12,8 +12,8 @@ import {
   requiredError,
   useAdministrationForm,
 } from './administration-form.js';
-import { unwrap } from './api.js';
-import { uploadDocument, uploadFailed } from './document-upload.js';
+import { putToStorage, unwrap } from './api.js';
+import { runDocumentUpload, uploadFailed } from './document-upload.js';
 import { queryView } from './page-state.js';
 import { useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
@@ -242,9 +242,10 @@ export function useSiteCompliance(
         const file = draft.file;
         try {
           fileUploadId = (
-            await uploadDocument(
+            await runDocumentUpload(
               file,
               {
+                transfer: putToStorage,
                 reserve: async (sha256) =>
                   unwrap(
                     await client.POST(uploadPath, {

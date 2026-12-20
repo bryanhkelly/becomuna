@@ -1,6 +1,6 @@
 import { createBecomunaClient } from '@becomuna/sdk';
-import { ApiRequestError } from './api-error.js';
-export { ApiRequestError } from './api-error.js';
+import { unwrap } from './api-error.js';
+export { ApiRequestError, unwrap } from './api-error.js';
 import { webConfiguration } from './config.js';
 import { observeSessionResponse } from './session-ended.js';
 
@@ -62,16 +62,6 @@ export function apiHeaders(context: ApiContextValue) {
   };
 }
 
-export function unwrap<T>(result: { data?: T; error?: unknown }) {
-  if (result.error) {
-    throw new ApiRequestError(result.error);
-  }
-  if (!result.data) {
-    throw new ApiRequestError(undefined);
-  }
-  return result.data;
-}
-
 /** Unwrap a read whose absence is a valid state: 404 yields null. */
 export function unwrapOptional<T>(result: {
   data?: T;
@@ -84,4 +74,31 @@ export function unwrapOptional<T>(result: {
 
 export function requestId() {
   return crypto.randomUUID();
+}
+
+const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Sends a file's bytes straight to private storage through a signed PUT the
+ * API issued. A retry after a successful PUT may answer 412; only the API's
+ * verification of the stored bytes establishes that they are right.
+ */
+export async function putToStorage(
+  target: { url: string; headers: Record<string, string> },
+  file: Blob,
+): Promise<void> {
+  const url = new URL(target.url);
+  if (url.protocol !== 'https:' && !loopback.has(url.hostname)) {
+    throw new Error('Private upload target unavailable.');
+  }
+  const response = await fetch(url.toString(), {
+    method: 'PUT',
+    headers: target.headers,
+    body: file,
+    credentials: 'omit',
+    redirect: 'error',
+  });
+  if (!response.ok && response.status !== 412) {
+    throw new Error('The file upload was not accepted. Retry the same file.');
+  }
 }

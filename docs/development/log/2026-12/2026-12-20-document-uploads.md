@@ -48,10 +48,9 @@ capability". Builds on the site compliance documents change logged earlier today
 
 - Apply 0157 to primary (needs owner authorization), and provision clamd before copies can be attached in
   production; without a scanner the finish step answers 503.
-- The learner assignment attachment flow already looked broken before this change: it begins uploads with
-  the assignment revision purpose and never activates them, while submission requires an activated upload for
-  the learner's recipient. It now uses the shared component but keeps its existing calls; fixing it is a
-  separate task.
+- The learner assignment attachment flow was fixed in parallel on main
+  ([assignment submission attachments](2026-12-20-assignment-submission-attachments.md)). The merge keeps that fix
+  (recipient purpose, activation) and shows it through `DocumentUploadField`; both helpers now share one module.
 - The browser regression does not attach a copy, because its API runs without storage or a scanner.
 
 ## References

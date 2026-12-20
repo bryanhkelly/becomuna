@@ -6,7 +6,7 @@ import {
   type DocumentUploadProgress,
 } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
-import { apiHeaders, unwrap } from '../lib/api.js';
+import { apiHeaders, putToStorage } from '../lib/api.js';
 import { uploadDocument, uploadFailed } from '../lib/document-upload.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
@@ -81,43 +81,17 @@ export function CurriculumAssetUpload({
       const operationId = context.operationId;
       if (!command.current) command.current = crypto.randomUUID();
       const idempotencyKey = command.current;
-      const activated = await uploadDocument(
+      const activated = await uploadDocument(api, headers, {
+        operationId,
         file,
-        {
-          reserve: async (sha256) =>
-            unwrap(
-              await api.POST('/api/v1/files/uploads', {
-                headers,
-                body: {
-                  operationId,
-                  contentType,
-                  size: file.size,
-                  sha256,
-                  idempotencyKey,
-                },
-              }),
-            ),
-          finish: async (begun) => {
-            const params = { path: { operationId, uploadId: begun.uploadId } };
-            const verified = unwrap(
-              await api.POST(
-                '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
-                { headers, params },
-              ),
-            );
-            if (verified.state !== 'verified') {
-              throw new Error('The file has not been verified.');
-            }
-            return unwrap(
-              await api.POST(
-                '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
-                { headers, params },
-              ),
-            );
-          },
-        },
-        setProgress,
-      );
+        idempotencyKey,
+        contentType,
+        purpose: {},
+        scans: true,
+        transfer: putToStorage,
+        onProgress: setProgress,
+      });
+      if (!activated.assetId) throw new Error('The file was not activated.');
       setAssetId(activated.assetId);
       onActivated(activated.assetId);
     } catch (caught) {

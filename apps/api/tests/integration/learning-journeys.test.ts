@@ -564,9 +564,96 @@ void test(
       );
       assert.equal(submitted.response.status, 201);
       const firstSubmissionId = text(submitted.data ?? {}, 'submissionId');
-      const learnerUploadId = await uploadFile('ws04-learner-upload', {
-        recipientId: text(submitted.data ?? {}, 'recipientId'),
+      // The learner's assignment read carries the recipient that a
+      // submission attachment is bound to.
+      const learnerAssignments = await client.GET(
+        '/api/v1/classes/{classId}/assignments',
+        { params: { path: { classId: IDS.classId } } },
+      );
+      assert.equal(learnerAssignments.response.status, 200);
+      const learnerAssignment = learnerAssignments.data?.items.find(
+        (item) => item.assignmentId === assignmentId,
+      );
+      assert.ok(learnerAssignment);
+      const recipientId = learnerAssignment.id;
+      assert.equal(recipientId, text(submitted.data ?? {}, 'recipientId'));
+      assert.equal(learnerAssignment.revisionId, revisionId);
+      const learnerFile = {
+        contentType: 'application/pdf',
+        size: fileBytes.length,
+        sha256: fileDigest,
+      };
+      // An assignment-revision upload is a staff authoring purpose: a learner
+      // is refused, so a submission attachment cannot begin that way.
+      const staffPurpose = await client.POST('/api/v1/files/uploads/batch', {
+        body: {
+          operationId: IDS.operation,
+          files: [
+            {
+              ...learnerFile,
+              idempotencyKey: 'ws04-learner-staff-purpose',
+              assignmentRevisionId: revisionId,
+            },
+          ],
+        },
       });
+      assert.equal(staffPurpose.response.status, 404);
+      // The learner path the web uses: batch begin bound to the recipient,
+      // complete, activate (malware scan), then submit.
+      const learnerBegun = await client.POST('/api/v1/files/uploads/batch', {
+        body: {
+          operationId: IDS.operation,
+          files: [
+            {
+              ...learnerFile,
+              idempotencyKey: 'ws04-learner-upload',
+              recipientId,
+            },
+          ],
+        },
+      });
+      assert.equal(
+        learnerBegun.response.status,
+        200,
+        JSON.stringify(learnerBegun.error),
+      );
+      const learnerUploadId = text(
+        learnerBegun.data?.items[0] ?? {},
+        'uploadId',
+      );
+      assert.ok(learnerBegun.data?.items[0]?.upload);
+      const learnerUploadParams = {
+        path: { operationId: IDS.operation, uploadId: learnerUploadId },
+      };
+      const learnerCompleted = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+        { params: learnerUploadParams },
+      );
+      assert.equal(learnerCompleted.response.status, 200);
+      assert.equal(learnerCompleted.data?.state, 'verified');
+      // A verified upload that was never scanned cannot be submitted.
+      const unscanned = await client.POST(
+        '/api/v1/assignments/{assignmentId}/submissions',
+        {
+          params: { path: { assignmentId } },
+          body: {
+            response: { text: 'A revised paragraph.' },
+            uploadIds: [learnerUploadId],
+            idempotencyKey: 'ws04-submit-02',
+          },
+        },
+      );
+      assert.equal(unscanned.response.status, 404);
+      const learnerActivated = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+        { params: learnerUploadParams },
+      );
+      assert.equal(
+        learnerActivated.response.status,
+        200,
+        JSON.stringify(learnerActivated.error),
+      );
+      assert.equal(learnerActivated.data?.assetId, learnerUploadId);
       const resubmitted = await client.POST(
         '/api/v1/assignments/{assignmentId}/submissions',
         {
