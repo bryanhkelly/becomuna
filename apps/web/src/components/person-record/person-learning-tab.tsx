@@ -22,6 +22,7 @@ import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
 import { recordField } from '../record-selectors.js';
 import { recordPath } from '../../lib/record-routes.js';
+import { admissionStatus } from '../../lib/admission-workflow.js';
 
 function period(from: string | null, to: string | null) {
   const start = formatDate(from, { empty: 'Unscheduled' });
@@ -398,9 +399,18 @@ function LearnerAccounts({
                   .filter(Boolean)
                   .join(' · ')}
                 status={
-                  <StatusBadge tone={stateTone(item.state)}>
+                  <StatusBadge tone={admissionStatus(item.state).tone}>
                     {readableCode(item.state)}
                   </StatusBadge>
+                }
+                actions={
+                  <Button asChild variant="secondary">
+                    <Link
+                      to={`/enrollments?application=${encodeURIComponent(item.applicationId)}`}
+                    >
+                      Review application
+                    </Link>
+                  </Button>
                 }
               />
             ))}

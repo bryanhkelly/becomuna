@@ -68,10 +68,10 @@ export function workspaceRecordAction(
         };
       return id('deploymentId')
         ? {
-            href: recordPath({
+            href: `${recordPath({
               kind: 'offering',
               deploymentId: id('deploymentId'),
-            }),
+            })}/application${id('personId') ? `?personId=${id('personId')}` : ''}`,
             label: 'View application',
           }
         : null;

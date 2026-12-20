@@ -2,8 +2,9 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { DiscoveryDetailAdmission } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
-import { useRef, useState, type ReactNode } from 'react';
-import { requestId, unwrap } from '../lib/api.js';
+import { useState, type ReactNode } from 'react';
+import { unwrap } from '../lib/api.js';
+import { applicationKey } from '../lib/admission-workflow.js';
 import { commandState } from '../lib/page-state.js';
 import { useAdmissionHistory } from '../lib/admission-queries.js';
 import { canSubmitInitialApplication } from '../lib/admission-state.js';
@@ -72,7 +73,6 @@ function ApplicationState({
   const [receipts, setReceipts] = useState<
     ReadonlyMap<string, ApplicationReceipt>
   >(() => new Map());
-  const keys = useRef(new Map<string, string>());
   const personId = selectedPerson || session?.actor.personId || '';
   const allowed = canSelect(personId);
   const receipt = allowed ? receipts.get(personId) : undefined;
@@ -92,8 +92,8 @@ function ApplicationState({
   async function submit() {
     if (!isPersonalContext(session) || !canSelect(personId) || !canSubmit)
       return;
-    const key = keys.current.get(personId) || requestId();
-    keys.current.set(personId, key);
+    // The application workspace submits drafts with the same derived key.
+    const key = applicationKey(deploymentId, personId, applications);
     await mutation.execute(
       async () =>
         unwrap(
