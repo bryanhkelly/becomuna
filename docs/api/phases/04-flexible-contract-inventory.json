@@ -1,26 +1,26 @@
 [
   {
     "operationId": "getSiteProfile",
-    "fields": ["200.address"],
+    "fields": ["200.address", "200.mailingAddress"],
     "disposition": "restricted",
     "owner": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
-    "rationale": "Read-only projection of the existing site address for authorized exact-site managers. The profile command accepts only name, time zone and concurrency metadata. No arbitrary JSON writes.",
+    "rationale": "Read-only projection of the existing site address and mailing address for authorized exact-site managers. The profile command accepts only name, time zone and concurrency metadata. No arbitrary JSON writes.",
     "status": "candidate"
   },
   {
     "operationId": "updateSiteProfile",
-    "fields": ["200.address"],
+    "fields": ["200.address", "200.mailingAddress"],
     "disposition": "restricted",
     "owner": "WS-INSTITUTIONAL-ADMINISTRATION-CLOSURE",
-    "rationale": "Read-only projection of the existing site address for authorized exact-site managers. The profile command accepts only name, time zone and concurrency metadata. No arbitrary JSON writes.",
+    "rationale": "Read-only projection of the existing site address and mailing address for authorized exact-site managers. The profile command accepts only name, time zone and concurrency metadata. No arbitrary JSON writes.",
     "status": "candidate"
   },
   {
     "operationId": "updateSiteSetupDetails",
-    "fields": ["200.address"],
+    "fields": ["200.address", "200.mailingAddress"],
     "disposition": "restricted",
     "owner": "WS-LAUNCH-STUDIO",
-    "rationale": "Readback of the site address the command just saved. The command accepts only line1, line2, city, region, postalCode and a two-letter country, validated by the API schema and the database. No arbitrary JSON writes.",
+    "rationale": "Readback of the site address and mailing address the command just saved. The command accepts only line1, line2, city, region, postalCode and a two-letter country, validated by the API schema and the database. No arbitrary JSON writes.",
     "status": "candidate"
   },
   {

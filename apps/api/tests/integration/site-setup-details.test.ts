@@ -172,25 +172,36 @@ void test(
         websiteUrl: null,
       });
       assert.equal(initial.address, null);
+      assert.equal(initial.mailingAddress, null);
       assert.equal(initial.kind, 'physical');
+      assert.equal(initial.delivery, 'in_person');
 
+      type Address = {
+        line1: string;
+        line2?: string;
+        city: string;
+        region?: string;
+        postalCode?: string;
+        country: string;
+      };
+      const postBox: Address = {
+        line1: 'PO Box 77',
+        city: 'Oakland',
+        postalCode: '94604',
+        country: 'US',
+      };
       const details: {
-        kind: 'physical' | 'virtual';
-        address: {
-          line1: string;
-          line2?: string;
-          city: string;
-          region?: string;
-          postalCode?: string;
-          country: string;
-        } | null;
+        delivery: 'in_person' | 'hybrid' | 'online';
+        address: Address | null;
+        mailingAddress: Address | null;
         description: string | null;
         communityServed: string | null;
         contactEmail: string | null;
         contactPhone: string | null;
         websiteUrl: string | null;
       } = {
-        kind: 'physical',
+        delivery: 'in_person',
+        mailingAddress: null,
         address: {
           line1: '12 Harbor Street',
           city: 'Oakland',
@@ -306,6 +317,43 @@ void test(
       );
       assert.deepEqual(await readProfile(), current);
 
+      // A site teaching in person needs its physical address; an online site
+      // needs a mailing address.
+      assert.equal(
+        (await save(randomUUID(), { address: null }, current)).response.status,
+        422,
+      );
+      assert.equal(
+        (
+          await save(
+            randomUUID(),
+            { delivery: 'hybrid', address: null },
+            current,
+          )
+        ).response.status,
+        422,
+      );
+      assert.equal(
+        (await save(randomUUID(), { delivery: 'online' }, current)).response
+          .status,
+        422,
+      );
+      assert.deepEqual(await readProfile(), current);
+
+      // Hybrid is an in-person site that also teaches online, with mail sent
+      // to its own mailing address.
+      const hybrid = await save(
+        randomUUID(),
+        { delivery: 'hybrid', mailingAddress: postBox },
+        current,
+      );
+      assert.equal(hybrid.response.status, 200);
+      assert.ok(hybrid.data);
+      assert.equal(hybrid.data.delivery, 'hybrid');
+      assert.equal(hybrid.data.kind, 'physical');
+      assert.deepEqual(hybrid.data.mailingAddress, postBox);
+      const afterHybrid = hybrid.data;
+
       // An active classroom keeps the site in person until it is retired.
       const space = await client.POST(
         '/api/v1/organizations/{organizationId}/spaces',
@@ -317,8 +365,13 @@ void test(
       );
       assert.equal(space.response.status, 201);
       assert.equal(
-        (await save(randomUUID(), { kind: 'virtual', address: null }, current))
-          .response.status,
+        (
+          await save(
+            randomUUID(),
+            { delivery: 'online', mailingAddress: postBox },
+            afterHybrid,
+          )
+        ).response.status,
         422,
       );
       psql(
@@ -327,16 +380,20 @@ void test(
       );
 
       // Moving online clears nothing else and the site reads back online.
+      // The physical address stays as an office that is not a learning
+      // location.
       const online = await save(
         randomUUID(),
-        { kind: 'virtual', address: null, contactPhone: null },
-        current,
+        { delivery: 'online', mailingAddress: postBox, contactPhone: null },
+        afterHybrid,
       );
       assert.equal(online.response.status, 200);
       assert.ok(online.data);
       const onlineProfile = online.data;
       assert.equal(onlineProfile.kind, 'virtual');
-      assert.equal(online.data?.address, null);
+      assert.equal(onlineProfile.delivery, 'online');
+      assert.deepEqual(onlineProfile.address, details.address);
+      assert.deepEqual(onlineProfile.mailingAddress, postBox);
       assert.equal(online.data?.details.contactPhone, null);
       assert.equal(
         online.data?.details.communityServed,
@@ -355,16 +412,16 @@ void test(
           `SELECT count(*) FROM audit_events
             WHERE object_id='${siteId}' AND action='site.setup_details.updated'`,
         ),
-        '2',
+        '3',
       );
       assert.equal(
         psql(
           database,
-          `SELECT details->>'priorKind' FROM audit_events
+          `SELECT details->>'priorDelivery' FROM audit_events
             WHERE object_id='${siteId}' AND action='site.setup_details.updated'
             ORDER BY occurred_at DESC LIMIT 1`,
         ),
-        'physical',
+        'hybrid',
       );
 
       // The application role cannot touch the table directly.

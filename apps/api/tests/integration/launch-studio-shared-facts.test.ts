@@ -222,7 +222,7 @@ void test(
         invitationsAccepted: 0,
         programs: 0,
         classes: 0,
-        siteDetails: { missing: ['description', 'contact'] },
+        siteDetails: { missing: ['description', 'contact', 'address'] },
       });
 
       // The assistant's brief shows the site's own facts.
@@ -323,17 +323,18 @@ void test(
         'Harbor families',
       );
 
-      // The details are complete, so the site may open on that account.
-      assert.deepEqual((await progress()).siteDetails, { missing: [] });
-      const workspace = await client.GET(`${launchPath}/workspace`, {
-        headers,
-        params: { path },
+      // The site still needs the address it teaches at.
+      assert.deepEqual((await progress()).siteDetails, {
+        missing: ['address'],
       });
-      assert.ok(
-        !workspace.data?.readiness.operate.blockers.includes(
-          'site_details_incomplete',
-        ),
-      );
+      const blockers = async () =>
+        (
+          await client.GET(`${launchPath}/workspace`, {
+            headers,
+            params: { path },
+          })
+        ).data?.readiness.operate.blockers ?? [];
+      assert.ok((await blockers()).includes('site_details_incomplete'));
 
       // A form save shows in the assistant's brief.
       const current = await readProfile();
@@ -350,8 +351,13 @@ void test(
               profileRevision: current.profileRevision,
               status: current.status,
             },
-            kind: 'physical',
-            address: null,
+            delivery: 'in_person',
+            address: {
+              line1: '12 Harbor Street',
+              city: 'Oakland',
+              country: 'US',
+            },
+            mailingAddress: null,
             description: 'An evening academy for working adults.',
             communityServed: 'Harbor families',
             contactEmail: 'hello@harbor.example',
@@ -366,25 +372,45 @@ void test(
         'An evening academy for working adults.',
       );
 
-      // Choosing online delivery in the brief moves the site online.
-      const delivery = await stream('delivery');
-      const online = await client.POST(
-        `${launchPath}/workstreams/{workstream}/brief-revisions`,
-        {
-          headers,
-          params: { path: { ...path, workstream: 'delivery' } },
-          body: {
-            changes: {
-              set: { 'delivery.mode': known('digital') },
-              clear: [],
+      // The details are complete, so the site may open on that account.
+      assert.deepEqual((await progress()).siteDetails, { missing: [] });
+      assert.ok(!(await blockers()).includes('site_details_incomplete'));
+
+      // Delivery chosen in the brief is saved to the site: "both" is hybrid.
+      const chooseDelivery = async (mode: string) => {
+        const delivery = await stream('delivery');
+        const saved = await client.POST(
+          `${launchPath}/workstreams/{workstream}/brief-revisions`,
+          {
+            headers,
+            params: { path: { ...path, workstream: 'delivery' } },
+            body: {
+              changes: { set: { 'delivery.mode': known(mode) }, clear: [] },
+              expectedRevision: delivery.revision,
+              idempotencyKey: `brief-delivery-${mode}`,
             },
-            expectedRevision: delivery.revision,
-            idempotencyKey: 'brief-delivery',
           },
-        },
+        );
+        assert.equal(saved.response.status, 200);
+        return readProfile();
+      };
+      const hybrid = await chooseDelivery('both');
+      assert.equal(hybrid.delivery, 'hybrid');
+      assert.equal(hybrid.kind, 'physical');
+      assert.equal(
+        (await stream('delivery')).fields['delivery.mode']?.value,
+        'both',
       );
-      assert.equal(online.response.status, 200);
-      assert.equal((await readProfile()).kind, 'virtual');
+
+      // Online keeps the site's address, and the site then needs a mailing
+      // address before it opens.
+      const online = await chooseDelivery('digital');
+      assert.equal(online.delivery, 'online');
+      assert.equal(online.kind, 'virtual');
+      assert.equal(online.address?.['line1'], '12 Harbor Street');
+      assert.deepEqual((await progress()).siteDetails, {
+        missing: ['mailing_address'],
+      });
 
       // Each brief save is audited with the values it replaced.
       const audits = psql(
@@ -393,7 +419,7 @@ void test(
          WHERE object_id='${siteId}' AND action='site.setup_details.updated'
            AND details->>'source'='launch_brief'`,
       );
-      assert.equal(audits, '3');
+      assert.equal(audits, '4');
     } finally {
       await app?.close();
       psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);

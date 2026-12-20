@@ -47,6 +47,25 @@ function addressBody(address: SiteSetupDetailsDraft['address']) {
 
 const optional = (value: string) => value.trim() || null;
 
+const filled = (address: SiteSetupDetailsDraft['address']) =>
+  Object.values(address).some((part) => part.trim());
+
+/** Why an address can't be saved, or nothing when it can. */
+function addressError(
+  address: SiteSetupDetailsDraft['address'],
+  missing: string,
+) {
+  if (!filled(address)) return missing;
+  if (!address.line1.trim() || !address.locality.trim())
+    return 'Enter the street address and city.';
+  if (!/^[A-Za-z]{2}$/.test(address.country.trim())) return 'Choose a country.';
+  return undefined;
+}
+
+/** Where the site's mail goes, apart from its physical address. */
+const separateMail = (draft: SiteSetupDetailsDraft) =>
+  draft.delivery === 'online' || !draft.mailingSameAsPhysical;
+
 /**
  * The site's setup details form. Launch Studio's form sections and site
  * settings both render it, read the same site profile and save through the
@@ -81,8 +100,10 @@ export function useSiteSetupDetails(
     NonNullable<typeof profile.data>
   >({
     initial: {
-      kind: saved?.kind === 'virtual' ? 'virtual' : 'physical',
+      delivery: saved?.delivery ?? 'in_person',
       address: addressDraft(saved?.address ?? null),
+      mailingSameAsPhysical: !saved?.mailingAddress,
+      mailingAddress: addressDraft(saved?.mailingAddress ?? null),
       description: saved?.details.description ?? '',
       communityServed: saved?.details.communityServed ?? '',
       contactEmail: saved?.details.contactEmail ?? '',
@@ -92,20 +113,24 @@ export function useSiteSetupDetails(
     draftKey: `${organizationId}:${siteId}:${saved?.profileRevision ?? ''}`,
     accepted: 'Site details saved.',
     validate: (draft) => {
-      const address = draft.address;
+      const online = draft.delivery === 'online';
       const email = draft.contactEmail.trim();
       const phone = draft.contactPhone.trim();
       const url = draft.websiteUrl.trim();
       return formErrors<SiteSetupDetailsDraft>({
-        kind: undefined,
+        delivery: undefined,
+        mailingSameAsPhysical: undefined,
+        // Online, the physical address is optional; a partial one is not.
         address:
-          draft.kind !== 'physical'
+          online && !filled(draft.address)
             ? undefined
-            : !address.line1.trim() || !address.locality.trim()
-              ? 'Enter the street address and city.'
-              : !/^[A-Za-z]{2}$/.test(address.country.trim())
-                ? 'Choose a country.'
-                : undefined,
+            : addressError(
+                draft.address,
+                'Enter the physical address where learning happens.',
+              ),
+        mailingAddress: separateMail(draft)
+          ? addressError(draft.mailingAddress, 'Enter the mailing address.')
+          : undefined,
         description: undefined,
         communityServed: undefined,
         contactEmail:
@@ -138,9 +163,14 @@ export function useSiteSetupDetails(
                 profileRevision: saved.profileRevision,
                 status: saved.status,
               },
-              kind: draft.kind,
+              delivery: draft.delivery,
               address:
-                draft.kind === 'physical' ? addressBody(draft.address) : null,
+                draft.delivery !== 'online' || filled(draft.address)
+                  ? addressBody(draft.address)
+                  : null,
+              mailingAddress: separateMail(draft)
+                ? addressBody(draft.mailingAddress)
+                : null,
               description: optional(draft.description),
               communityServed: optional(draft.communityServed),
               contactEmail: optional(draft.contactEmail),
@@ -158,12 +188,12 @@ export function useSiteSetupDetails(
   // A site with in-person learning spaces can't be online only; the save
   // would be refused, so the form says why before the person tries.
   const onlineBlocked =
-    saved && saved.kind !== 'virtual' && saved.inPersonSpaces > 0
+    saved && saved.delivery !== 'online' && saved.inPersonSpaces > 0
       ? {
-          message: `This site has ${saved.inPersonSpaces === 1 ? 'an in-person learning space' : `${saved.inPersonSpaces} in-person learning spaces`}, so it can't be online only. Retire them first.`,
+          message: `This site has ${saved.inPersonSpaces === 1 ? 'an in-person room' : `${saved.inPersonSpaces} in-person rooms`}, so it can't be online only. Choose hybrid to keep them, or retire them first.`,
           action: {
-            label: 'Learning spaces',
-            href: `/organizations/${organizationId}/sites/${siteId}/settings`,
+            label: 'Rooms and spaces',
+            href: `/organizations/${organizationId}/sites/${siteId}/settings/rooms`,
           },
         }
       : undefined;

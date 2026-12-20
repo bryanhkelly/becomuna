@@ -505,6 +505,54 @@ void test(
         );
         assert.equal(site.response.status, 201);
         assert.equal(text(site.data, 'timezone'), 'America/Los_Angeles');
+        // A room needs the site's physical address.
+        const sitePath = { organizationId: IDS.org, siteId: IDS.site };
+        const roomless = await client.POST(
+          '/api/v1/organizations/{organizationId}/spaces',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: randomUUID(),
+              siteId: IDS.site,
+              name: 'Room 0',
+              kind: 'classroom',
+            },
+          },
+        );
+        assert.equal(roomless.response.status, 422);
+        const siteProfile = await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
+          { params: { path: sitePath } },
+        );
+        assert.ok(siteProfile.data);
+        const located = await client.POST(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}/setup-details',
+          {
+            params: { path: sitePath },
+            body: {
+              id: randomUUID(),
+              expected: {
+                siteId: siteProfile.data.siteId,
+                organizationId: siteProfile.data.organizationId,
+                profileRevision: siteProfile.data.profileRevision,
+                status: siteProfile.data.status,
+              },
+              delivery: 'in_person',
+              address: {
+                line1: '1 North Street',
+                city: 'Oakland',
+                country: 'US',
+              },
+              mailingAddress: null,
+              description: null,
+              communityServed: null,
+              contactEmail: null,
+              contactPhone: null,
+              websiteUrl: null,
+            },
+          },
+        );
+        assert.equal(located.response.status, 200);
         const space = await client.POST(
           '/api/v1/organizations/{organizationId}/spaces',
           {

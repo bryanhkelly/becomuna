@@ -269,6 +269,11 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.sites.by-site-id.settings',
   },
+  // Each section of site settings is the same authored page.
+  '/organizations/:organizationId/sites/:siteId/settings/:section': {
+    policy: 'workspace',
+    pageId: 'organizations.by-organization-id.sites.by-site-id.settings',
+  },
   '/organizations/:organizationId/sites/:siteId/launch': {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.sites.by-site-id.launch',

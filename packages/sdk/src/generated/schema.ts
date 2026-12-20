@@ -19384,9 +19384,14 @@ export interface operations {
                         status: string;
                         organizationName: string;
                         kind: string;
+                        /** @enum {string} */
+                        delivery: "in_person" | "hybrid" | "online";
                         organizationSlug: string | null;
                         siteSlug: string | null;
                         address: {
+                            [key: string]: unknown;
+                        } | null;
+                        mailingAddress: {
                             [key: string]: unknown;
                         } | null;
                         inPersonSpaces: number;
@@ -19521,9 +19526,14 @@ export interface operations {
                         status: string;
                         organizationName: string;
                         kind: string;
+                        /** @enum {string} */
+                        delivery: "in_person" | "hybrid" | "online";
                         organizationSlug: string | null;
                         siteSlug: string | null;
                         address: {
+                            [key: string]: unknown;
+                        } | null;
+                        mailingAddress: {
                             [key: string]: unknown;
                         } | null;
                         inPersonSpaces: number;
@@ -19672,8 +19682,16 @@ export interface operations {
                         status: string;
                     };
                     /** @enum {string} */
-                    kind: "physical" | "virtual";
+                    delivery: "in_person" | "hybrid" | "online";
                     address: {
+                        line1: string;
+                        line2?: string;
+                        city: string;
+                        region?: string;
+                        postalCode?: string;
+                        country: string;
+                    } | null;
+                    mailingAddress: {
                         line1: string;
                         line2?: string;
                         city: string;
@@ -19705,9 +19723,14 @@ export interface operations {
                         status: string;
                         organizationName: string;
                         kind: string;
+                        /** @enum {string} */
+                        delivery: "in_person" | "hybrid" | "online";
                         organizationSlug: string | null;
                         siteSlug: string | null;
                         address: {
+                            [key: string]: unknown;
+                        } | null;
+                        mailingAddress: {
                             [key: string]: unknown;
                         } | null;
                         inPersonSpaces: number;

@@ -471,6 +471,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <SiteSettingsPage />,
   },
   {
+    path: '/organizations/:organizationId/sites/:siteId/settings/:section',
+    element: <SiteSettingsPage />,
+  },
+  {
     path: '/organizations/:organizationId/sites/:siteId/launch',
     element: <LaunchEntryPage />,
   },

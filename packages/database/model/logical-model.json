@@ -43204,7 +43204,7 @@
     },
     "site_setup_details": {
       "domain": "01 Foundation",
-      "meaning": "The public description and contact details a site sets up, shared by Launch Studio and site settings",
+      "meaning": "The public description, contact details, mailing address and online delivery a site sets up, shared by Launch Studio and site settings",
       "introduced_by_forward": "0148-launch-studio-site-setup.sql",
       "columns": [
         {
@@ -43243,6 +43243,17 @@
           "name": "website_url",
           "type": "text",
           "nullable": true
+        },
+        {
+          "name": "mailing_address",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "online_delivery",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
         }
       ],
       "structured_constraints": [
@@ -43272,6 +43283,11 @@
           "expression": "website_url IS NULL OR (length(website_url) BETWEEN 9 AND 500 AND website_url ~ '^https://[^[:space:]@/]+[^[:space:]]*$')"
         },
         {
+          "name": "site_setup_details_mailing_address_check",
+          "kind": "check",
+          "expression": "mailing_address IS NULL OR jsonb_typeof(mailing_address) = 'object'"
+        },
+        {
           "name": "site_setup_details_site_id_fkey",
           "kind": "foreign_key",
           "columns": [
@@ -43285,10 +43301,12 @@
       ],
       "constraints": [
         "One row per site; Launch Studio and site settings save it through the same command.",
-        "Saving publishes nothing and changes no website."
+        "Saving publishes nothing and changes no website.",
+        "An in-person or hybrid site has a physical address; an online site has a mailing address (0156).",
+        "Hybrid is a physical site with online_delivery; an online site never sets it."
       ],
       "index_candidates": [],
-      "verbs": "Save a site's setup details with its kind and address",
+      "verbs": "Save a site's setup details with its delivery, physical address and mailing address",
       "history": "Each save is a site.profile.updated domain event and an audit event with the prior values",
       "security": "No direct table access; written only by update_site_setup_details and read through the site profile"
     },

@@ -1548,6 +1548,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0155-person-appointments and recorded its artifact checksum",
       "skippedMessage": "skipped 0155-person-appointments; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0156-site-location-delivery",
+      "sql": "0156-site-location-delivery.sql",
+      "modelSha256": "794d46844675309f50b32e424308d6c5b891d5b35d9addd5ad25e00e0f768496",
+      "schemaSha256": "f2885c574b5710fd0679b31c86800903f18cf320706d73926d018785c9fe9ab1",
+      "artifact": "../forward/0156-site-location-delivery.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0156-site-location-delivery and recorded its artifact checksum",
+      "skippedMessage": "skipped 0156-site-location-delivery; recorded checksum matches the forward artifact"
     }
   ]
 }

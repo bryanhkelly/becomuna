@@ -1440,9 +1440,13 @@ export interface ProfileChange {
 type SiteProfile = ProfileChange['expected'] & {
   organizationName: string;
   kind: string;
+  /** In person, hybrid or online. A hybrid site is physical and also teaches online. */
+  delivery: SiteDelivery;
   organizationSlug: string | null;
   siteSlug: string | null;
   address: Record<string, unknown> | null;
+  /** Where the site receives mail; null means mail goes to the physical address. */
+  mailingAddress: Record<string, unknown> | null;
   /** In-person spaces that are not retired; while any remain, the site stays in person. */
   inPersonSpaces: number;
   details: {
@@ -1454,6 +1458,8 @@ type SiteProfile = ProfileChange['expected'] & {
   };
 };
 
+export type SiteDelivery = 'in_person' | 'hybrid' | 'online';
+
 /** The setup details Launch Studio's form sections and site settings save. */
 export interface SetupDetailsChange {
   id: string;
@@ -1463,8 +1469,11 @@ export interface SetupDetailsChange {
     profileRevision: string | null;
     status: string;
   };
-  kind: 'physical' | 'virtual';
+  delivery: SiteDelivery;
+  /** Required in person and hybrid; optional online, where it is not a learning location. */
   address: Record<string, string> | null;
+  /** Required online; in person and hybrid, null means the physical address. */
+  mailingAddress: Record<string, string> | null;
   description: string | null;
   communityServed: string | null;
   contactEmail: string | null;
@@ -1481,15 +1490,16 @@ export function updateSiteSetupDetails(
   body: SetupDetailsChange,
 ) {
   return sql.query<{ profile: SiteProfile }>(
-    'SELECT becomuna_auth.update_site_setup_details($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS profile',
+    'SELECT becomuna_auth.update_site_setup_details($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS profile',
     [
       ...sessionArgs(sessionId, digest),
       organizationId,
       siteId,
       body.id,
       body.expected,
-      body.kind,
+      body.delivery,
       body.address,
+      body.mailingAddress,
       body.description,
       body.communityServed,
       body.contactEmail,

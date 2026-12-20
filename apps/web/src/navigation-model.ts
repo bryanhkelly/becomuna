@@ -120,7 +120,10 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       label: 'Site settings',
       icon: 'settings',
       href: fixed('/site/settings'),
-      owns: ['/organizations/:organizationId/sites/:siteId/settings'],
+      owns: [
+        '/organizations/:organizationId/sites/:siteId/settings',
+        '/organizations/:organizationId/sites/:siteId/settings/:section',
+      ],
       visible: inOrganization(manages),
     },
     {

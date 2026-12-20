@@ -123,7 +123,9 @@ export function openWorkspace(sql: Sql, input: WorkspaceCommand) {
 export interface SiteFacts {
   name: string;
   kind: 'physical' | 'virtual';
+  delivery: 'in_person' | 'hybrid' | 'online';
   address: Record<string, string> | null;
+  mailingAddress: Record<string, string> | null;
   description: string | null;
   communityServed: string | null;
   contactEmail: string | null;
@@ -138,6 +140,13 @@ export async function readSiteFacts(sql: Sql, scope: LaunchTarget) {
   );
   return rows[0]?.facts ?? null;
 }
+
+/** The assistant's delivery mode for each site delivery. */
+const briefDeliveryMode = {
+  in_person: 'physical',
+  hybrid: 'both',
+  online: 'digital',
+} as const;
 
 /**
  * Brief paths whose value is the site's own record. A person who saves the
@@ -158,7 +167,7 @@ export function siteFactFields(
     };
   }
   if (key === 'delivery') {
-    return { 'delivery.mode': facts.kind === 'virtual' ? 'digital' : null };
+    return { 'delivery.mode': briefDeliveryMode[facts.delivery] };
   }
   return {};
 }
@@ -169,17 +178,6 @@ function withSiteFacts(row: WorkstreamRow, facts: SiteFacts | null) {
   for (const [path, value] of Object.entries(siteFactFields(row.key, facts))) {
     if (row.decided_paths.includes(path)) continue;
     const current = fields[path];
-    if (path === 'delivery.mode') {
-      // An in-person site may be delivered in person or both ways.
-      const mode = current?.state === 'known' ? current.value : undefined;
-      const inPerson = mode === 'physical' || mode === 'both';
-      const next =
-        facts.kind === 'virtual' ? 'digital' : inPerson ? mode : 'physical';
-      if (mode !== next) {
-        fields[path] = { state: 'known', value: next, basis: 'user_confirmed' };
-      }
-      continue;
-    }
     if (value === null) continue;
     if (current?.state === 'known' && current.value === value) continue;
     fields[path] = { state: 'known', value, basis: 'user_confirmed' };
@@ -201,14 +199,20 @@ export async function readWorkspace(sql: Sql, scope: LaunchTarget) {
 }
 
 /**
- * What the site still needs before it opens: a description and a public
- * contact. Empty when the site details are complete.
+ * What the site still needs before it opens: a description, a public
+ * contact and its address. Empty when the site details are complete.
  */
 export function siteDetailsMissing(facts: SiteFacts | null) {
   if (!facts) return [];
   return [
     ...(facts.description ? [] : ['description']),
     ...(facts.contactEmail || facts.contactPhone ? [] : ['contact']),
+    // A site teaching in person needs its address; an online site needs
+    // somewhere to receive mail.
+    ...(facts.delivery !== 'online' && !facts.address ? ['address'] : []),
+    ...(facts.delivery === 'online' && !facts.mailingAddress
+      ? ['mailing_address']
+      : []),
   ];
 }
 

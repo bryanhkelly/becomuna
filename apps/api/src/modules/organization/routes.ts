@@ -1212,9 +1212,15 @@ export function registerOrganizationRoutes(
     ...expectedProfile,
     organizationName: text,
     kind: text,
+    delivery: { type: 'string', enum: ['in_person', 'hybrid', 'online'] },
     organizationSlug: nullableText,
     siteSlug: nullableText,
     address: { type: 'object', additionalProperties: true, nullable: true },
+    mailingAddress: {
+      type: 'object',
+      additionalProperties: true,
+      nullable: true,
+    },
     inPersonSpaces: { type: 'integer', minimum: 0 },
     details: recordSchemaOf({
       description: nullableText,
@@ -1280,6 +1286,20 @@ export function registerOrganizationRoutes(
     minLength: 1,
     maxLength,
   });
+  const postalAddress = {
+    type: 'object',
+    nullable: true,
+    additionalProperties: false,
+    required: ['line1', 'city', 'country'],
+    properties: {
+      line1: addressPart(200),
+      line2: addressPart(200),
+      city: addressPart(200),
+      region: addressPart(200),
+      postalCode: addressPart(20),
+      country: { type: 'string', pattern: '^[A-Z]{2}$' },
+    },
+  };
   const optionalText = (maxLength: number) => ({
     type: 'string',
     maxLength,
@@ -1301,21 +1321,9 @@ export function registerOrganizationRoutes(
             profileRevision: nullableUuid,
             status: text,
           }),
-          kind: { type: 'string', enum: ['physical', 'virtual'] },
-          address: {
-            type: 'object',
-            nullable: true,
-            additionalProperties: false,
-            required: ['line1', 'city', 'country'],
-            properties: {
-              line1: addressPart(200),
-              line2: addressPart(200),
-              city: addressPart(200),
-              region: addressPart(200),
-              postalCode: addressPart(20),
-              country: { type: 'string', pattern: '^[A-Z]{2}$' },
-            },
-          },
+          delivery: { type: 'string', enum: ['in_person', 'hybrid', 'online'] },
+          address: postalAddress,
+          mailingAddress: postalAddress,
           description: optionalText(2000),
           communityServed: optionalText(500),
           contactEmail: optionalText(254),

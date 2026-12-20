@@ -25378,9 +25378,11 @@
                     "status",
                     "organizationName",
                     "kind",
+                    "delivery",
                     "organizationSlug",
                     "siteSlug",
                     "address",
+                    "mailingAddress",
                     "inPersonSpaces",
                     "details"
                   ],
@@ -25415,6 +25417,14 @@
                     "kind": {
                       "type": "string"
                     },
+                    "delivery": {
+                      "type": "string",
+                      "enum": [
+                        "in_person",
+                        "hybrid",
+                        "online"
+                      ]
+                    },
                     "organizationSlug": {
                       "type": [
                         "string",
@@ -25428,6 +25438,13 @@
                       ]
                     },
                     "address": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "mailingAddress": {
                       "type": [
                         "object",
                         "null"
@@ -25801,9 +25818,11 @@
                     "status",
                     "organizationName",
                     "kind",
+                    "delivery",
                     "organizationSlug",
                     "siteSlug",
                     "address",
+                    "mailingAddress",
                     "inPersonSpaces",
                     "details"
                   ],
@@ -25838,6 +25857,14 @@
                     "kind": {
                       "type": "string"
                     },
+                    "delivery": {
+                      "type": "string",
+                      "enum": [
+                        "in_person",
+                        "hybrid",
+                        "online"
+                      ]
+                    },
                     "organizationSlug": {
                       "type": [
                         "string",
@@ -25851,6 +25878,13 @@
                       ]
                     },
                     "address": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "mailingAddress": {
                       "type": [
                         "object",
                         "null"
@@ -26180,8 +26214,9 @@
                 "required": [
                   "id",
                   "expected",
-                  "kind",
+                  "delivery",
                   "address",
+                  "mailingAddress",
                   "description",
                   "communityServed",
                   "contactEmail",
@@ -26223,14 +26258,58 @@
                       }
                     }
                   },
-                  "kind": {
+                  "delivery": {
                     "type": "string",
                     "enum": [
-                      "physical",
-                      "virtual"
+                      "in_person",
+                      "hybrid",
+                      "online"
                     ]
                   },
                   "address": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "required": [
+                      "line1",
+                      "city",
+                      "country"
+                    ],
+                    "properties": {
+                      "line1": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "line2": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "region": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{2}$"
+                      }
+                    }
+                  },
+                  "mailingAddress": {
                     "type": [
                       "object",
                       "null"
@@ -26382,9 +26461,11 @@
                     "status",
                     "organizationName",
                     "kind",
+                    "delivery",
                     "organizationSlug",
                     "siteSlug",
                     "address",
+                    "mailingAddress",
                     "inPersonSpaces",
                     "details"
                   ],
@@ -26419,6 +26500,14 @@
                     "kind": {
                       "type": "string"
                     },
+                    "delivery": {
+                      "type": "string",
+                      "enum": [
+                        "in_person",
+                        "hybrid",
+                        "online"
+                      ]
+                    },
                     "organizationSlug": {
                       "type": [
                         "string",
@@ -26432,6 +26521,13 @@
                       ]
                     },
                     "address": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "mailingAddress": {
                       "type": [
                         "object",
                         "null"

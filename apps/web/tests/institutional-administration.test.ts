@@ -159,7 +159,7 @@ void test('reviewed administration and registration contracts have explicit fiel
       getSiteProfile: {
         output: {
           visible:
-            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces',
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces delivery mailingAddress',
           internal: 'organizationId siteId profileRevision',
         },
       },
@@ -171,20 +171,20 @@ void test('reviewed administration and registration contracts have explicit fiel
         },
         output: {
           visible:
-            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces',
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces delivery mailingAddress',
           internal: 'organizationId siteId profileRevision',
         },
       },
       updateSiteSetupDetails: {
         input: {
           visible:
-            'kind address.line1 address.line2 address.city address.region address.postalCode address.country description communityServed contactEmail contactPhone websiteUrl',
+            'delivery address.line1 address.line2 address.city address.region address.postalCode address.country mailingAddress.line1 mailingAddress.line2 mailingAddress.city mailingAddress.region mailingAddress.postalCode mailingAddress.country description communityServed contactEmail contactPhone websiteUrl',
           internal:
             'id expected.siteId expected.organizationId expected.profileRevision expected.status',
         },
         output: {
           visible:
-            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces',
+            'name kind timezone status organizationName organizationSlug siteSlug address details.description details.communityServed details.contactEmail details.contactPhone details.websiteUrl inPersonSpaces delivery mailingAddress',
           internal: 'organizationId siteId profileRevision',
         },
       },

@@ -42,9 +42,32 @@ const spaceKinds = [
   { value: 'lab', label: 'Lab' },
   { value: 'office', label: 'Office' },
   { value: 'outdoor', label: 'Outdoor' },
-  { value: 'virtual', label: 'Virtual' },
   { value: 'other', label: 'Other' },
 ];
+
+/** Rooms are physical; online classes get meeting links when scheduled. */
+const spaceKindLabel = (kind: string) =>
+  kind === 'virtual'
+    ? 'Virtual (legacy)'
+    : (spaceKinds.find((item) => item.value === kind)?.label ?? kind);
+
+const sections = [
+  'overview',
+  'profile',
+  'location',
+  'rooms',
+  'website',
+  'routes',
+  'people',
+  'close',
+] as const;
+type Section = (typeof sections)[number];
+
+const deliveryLabel = {
+  in_person: 'In person',
+  hybrid: 'Hybrid',
+  online: 'Online',
+} as const;
 
 function slugError(value: string) {
   const slug = value.trim();
@@ -57,7 +80,7 @@ function spaceRow(space: Space): SiteLearningSpace {
   return {
     id: space.id,
     name: space.name,
-    kind: space.kind,
+    kind: spaceKindLabel(space.kind),
     capacity: space.capacity == null ? 'Not specified' : String(space.capacity),
     status: space.status,
   };
@@ -69,7 +92,14 @@ function capacityValue(text: string): number | '' {
 }
 
 export function SiteSettingsPage() {
-  const { organizationId = '', siteId = '' } = useParams();
+  const {
+    organizationId = '',
+    siteId = '',
+    section: sectionParam = 'overview',
+  } = useParams();
+  const section: Section = sections.includes(sectionParam as Section)
+    ? (sectionParam as Section)
+    : 'overview';
   const { client, scopeKey, session } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
   const path = { organizationId, siteId };
@@ -315,13 +345,13 @@ export function SiteSettingsPage() {
     refresh: [spaces.refetch],
   });
 
-  const address = saved
-    ? Object.values(saved.address ?? {})
-        .filter(
-          (value) => typeof value === 'string' || typeof value === 'number',
-        )
-        .join(', ') || 'Not specified'
-    : '';
+  const roomsBlocked = !saved
+    ? undefined
+    : saved.delivery === 'online'
+      ? ('online' as const)
+      : saved.address
+        ? undefined
+        : ('address' as const);
 
   const status = setupStatus(launch.data?.progress);
   const launchOverview =
@@ -379,6 +409,10 @@ export function SiteSettingsPage() {
   return (
     <SiteSettingsView
       frameId="main-content"
+      section={section}
+      sectionHref={(next) =>
+        `${sitePath}/settings${next === 'overview' ? '' : `/${next}`}`
+      }
       organizationSettingsHref={`/organizations/${organizationId}/settings`}
       site={queryView(site, 'Reading site settings.')}
       onRetrySite={() => void site.refetch()}
@@ -386,7 +420,11 @@ export function SiteSettingsPage() {
         ? {
             details: {
               name: data.name,
-              kind: data.kind,
+              kind: saved
+                ? deliveryLabel[saved.delivery]
+                : data.kind === 'virtual'
+                  ? 'Online'
+                  : 'In person',
               timezone: data.timezone,
               status: data.status,
             },
@@ -402,8 +440,8 @@ export function SiteSettingsPage() {
               organization: saved.organizationName,
               organizationRoute: saved.organizationSlug ?? 'Unclaimed',
               siteRoute: saved.siteSlug ?? 'Unclaimed',
-              address,
             },
+            ...(roomsBlocked ? { roomsBlocked } : {}),
             profileLockedStatus: saved.status,
             ...(setup.form ? { setupDetailsForm: setup.form } : {}),
             ...(setup.onlineBlocked

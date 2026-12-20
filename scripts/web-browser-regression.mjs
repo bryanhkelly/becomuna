@@ -1602,7 +1602,47 @@ try {
               },
             },
           );
-          await managerPage.goto(new URL(siteDestination, webUrl).toString());
+          // Rooms need the site's physical address: the rooms section says
+          // so and links to Location and delivery, where it is added.
+          await managerPage.goto(
+            new URL(siteDestination + '/rooms', webUrl).toString(),
+          );
+          await assertWorkspace(managerPage);
+          await managerPage
+            .getByText(
+              /physical address in Location and delivery before adding rooms/,
+            )
+            .waitFor();
+          await managerPage
+            .locator('#main-content')
+            .getByRole('link', { name: 'Location and delivery', exact: true })
+            .last()
+            .click();
+          await managerPage.waitForURL(
+            new URL(siteDestination + '/location', webUrl).toString(),
+          );
+          await managerPage
+            .getByLabel(/^Address line 1/)
+            .fill('1 Harbor Hall Way');
+          await managerPage.getByLabel(/^City or locality/).fill('Oakland');
+          await managerPage.getByLabel(/^Country/).selectOption('US');
+          const located = managerPage.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              response
+                .url()
+                .endsWith('/sites/' + scope.siteId + '/setup-details'),
+          );
+          await managerPage
+            .getByRole('button', {
+              name: 'Save location and delivery',
+              exact: true,
+            })
+            .click();
+          assert.equal((await located).status(), 200);
+          await managerPage.goto(
+            new URL(siteDestination + '/rooms', webUrl).toString(),
+          );
           await assertWorkspace(managerPage);
           await managerPage
             .getByLabel('Space name (required)', { exact: true })
@@ -2082,9 +2122,40 @@ try {
         await page
           .getByRole('link', { name: 'Open Launch Studio', exact: true })
           .waitFor();
+        // Site settings has a section menu like personal settings; a
+        // delegated leader sees the site's sections but not the
+        // organization's.
+        const settingsMenu = page.getByRole('navigation', {
+          name: 'Settings categories',
+        });
+        for (const label of [
+          'Overview',
+          'Profile',
+          'Location and delivery',
+          'Rooms and spaces',
+          'Website and brand',
+        ]) {
+          await settingsMenu
+            .getByRole('link', { name: label, exact: true })
+            .waitFor();
+        }
+        assert.equal(
+          await settingsMenu
+            .getByRole('link', { name: 'Close site', exact: true })
+            .count(),
+          0,
+        );
+        await settingsMenu
+          .getByRole('link', { name: 'Website and brand', exact: true })
+          .click();
+        await page.waitForURL(
+          new URL(siteDestination + '/website', webUrl).toString(),
+        );
         await page
           .getByRole('link', { name: 'Manage website and brand', exact: true })
           .waitFor();
+        await page.goto(new URL(siteDestination + '/rooms', webUrl).toString());
+        await assertWorkspace(page);
         assert.equal(
           await page
             .getByRole('button', { name: 'Claim route identity', exact: true })
@@ -2123,6 +2194,10 @@ try {
           ).length,
           1,
         );
+        await page.goto(
+          new URL(siteDestination + '/profile', webUrl).toString(),
+        );
+        await assertWorkspace(page);
         const nameField = page.getByLabel('Site display name (required)', {
           exact: true,
         });
@@ -2154,6 +2229,9 @@ try {
         await page.reload();
         await assertWorkspace(page);
         assert.equal(await nameField.inputValue(), revisedName);
+        await settingsMenu
+          .getByRole('link', { name: 'Overview', exact: true })
+          .click();
         await page
           .getByRole('link', { name: 'Open Launch Studio', exact: true })
           .click();
@@ -2165,7 +2243,9 @@ try {
           .locator('#main-content')
           .getByRole('link', { name: 'Site settings', exact: true })
           .click();
-        await nameField.waitFor();
+        await page
+          .getByRole('heading', { name: 'Set up and launch', exact: true })
+          .waitFor();
         coverage.push({
           persona: persona.key,
           destination: siteDestination,
@@ -2456,12 +2536,28 @@ try {
             fullPage: true,
           });
         }
-        await page.goto(new URL(siteDestination, webUrl).toString());
+        await page.goto(
+          new URL(siteDestination + '/profile', webUrl).toString(),
+        );
         await assertWorkspace(page);
         assert.equal(
           await page.getByLabel(/^What the site is/).inputValue(),
           siteDescription,
         );
+        // The address saved in Launch Studio is edited in Location and
+        // delivery, which offers hybrid.
+        await page.goto(
+          new URL(siteDestination + '/location', webUrl).toString(),
+        );
+        await page
+          .getByRole('radio', { name: 'Hybrid', exact: true })
+          .waitFor();
+        assert.equal(
+          await page.getByLabel(/^Address line 1/).inputValue(),
+          '12 Harbor Way',
+        );
+        await page.goto(new URL(siteDestination, webUrl).toString());
+        await assertWorkspace(page);
         await page
           .getByRole('heading', { name: 'Set up and launch', exact: true })
           .waitFor();

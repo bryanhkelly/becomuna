@@ -18,6 +18,12 @@ const plural = (count: number, one: string, many: string) =>
  */
 export function setupStatus(progress: LaunchSetupProgress | undefined) {
   if (!progress) return undefined;
+  const missingLabel: Record<string, string> = {
+    description: 'a description',
+    contact: 'public contact',
+    address: 'the physical address',
+    mailing_address: 'a mailing address',
+  };
   const {
     websites,
     publishedWebsites,
@@ -33,9 +39,7 @@ export function setupStatus(progress: LaunchSetupProgress | undefined) {
         progress.siteDetails.missing.length === 0
           ? 'Complete'
           : `Add ${progress.siteDetails.missing
-              .map((item) =>
-                item === 'description' ? 'a description' : 'public contact',
-              )
+              .map((item) => missingLabel[item] ?? item)
               .join(' and ')}`,
     },
     website: {
