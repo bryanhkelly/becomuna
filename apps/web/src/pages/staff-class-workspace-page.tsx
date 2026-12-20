@@ -17,6 +17,7 @@ import { useReportLinks } from '../components/reporting-links.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
+import { ClassCalendarExport } from '../components/class-calendar-export.js';
 import {
   AssignmentAuthoringPanel,
   SubmissionReviewItem,
@@ -262,6 +263,7 @@ export function StaffClassWorkspacePage() {
           <Button asChild variant="secondary">
             <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
           </Button>
+          <ClassCalendarExport classId={classId} />
         </>
       }
       connections={

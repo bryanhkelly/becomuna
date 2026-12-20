@@ -10,6 +10,10 @@ import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useUrlChoice } from '../lib/url-state.js';
+import { ProfessionalProfilePublication } from '../components/professional-profile-publication.js';
+
+const tabs = ['overview', 'edit', 'publication'] as const;
 
 const noTab = () => {};
 
@@ -34,6 +38,7 @@ export function ProfessionalProfilePage() {
 
 function ProfileEditor() {
   const { client, scopeKey } = useScopedSdk();
+  const [tab, setTab] = useUrlChoice('tab', tabs, 'overview');
   const profile = useSdkQuery(
     `${scopeKey}:professional-profile`,
     async (signal) =>
@@ -97,13 +102,18 @@ function ProfileEditor() {
   return (
     <ProfessionalProfileView
       frameId="main-content"
-      presentation="editor"
       state={
         view.kind === 'ready'
           ? current
             ? {
                 kind: 'ready',
-                profile: { name: current.displayName, subtitle: current.title },
+                profile: {
+                  name: current.displayName,
+                  subtitle: current.title,
+                  biography: current.biography,
+                  expertise: current.expertise,
+                  status: { label: 'Private version', tone: 'neutral' },
+                },
               }
             : { kind: 'ready' }
           : view.kind === 'loading'
@@ -127,8 +137,21 @@ function ProfileEditor() {
         : {})}
       {...(command.kind === 'failed' ? { saveError: command.detail } : {})}
       {...(command.kind === 'accepted' ? { savedMessage: command.detail } : {})}
-      selectedTab="edit"
-      onTabChange={noTab}
+      {...(current
+        ? {
+            publication: (
+              <ProfessionalProfilePublication
+                profileVersionId={current.id}
+                revision={current.revision}
+              />
+            ),
+          }
+        : {})}
+      selectedTab={tab}
+      onTabChange={(id) => {
+        const next = tabs.find((item) => item === id);
+        if (next) setTab(next);
+      }}
     />
   );
 }
