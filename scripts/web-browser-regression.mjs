@@ -2780,8 +2780,33 @@ try {
         await page.getByRole('button', { name: 'Add a person' }).click();
         await page
           .getByRole('menuitem', { name: 'Invite to Becomuna Platform' })
+          .click();
+        // Inviting opens beside the People page instead of leaving it.
+        const invite = page.getByRole('dialog', {
+          name: 'Invite to Becomuna Platform',
+        });
+        await invite.waitFor();
+        assert.equal(new URL(page.url()).pathname, '/people');
+        await invite.getByRole('button', { name: 'Send invitation' }).click();
+        await invite.getByText('Enter a first name.').waitFor();
+        await invite.getByLabel('First name').fill('Browser');
+        await invite.getByLabel('Last name').fill('Invitee');
+        await invite.getByLabel('Email').fill('browser.invitee@example.org');
+        await invite
+          .getByRole('combobox', { name: /^Role/ })
+          .selectOption('registrar');
+        await inspect(page, 'platform-administrator People invite', 390);
+        await invite.getByRole('button', { name: 'Send invitation' }).click();
+        await invite
+          .getByText('Invitation created for browser.invitee@example.org.')
           .waitFor();
-        await page.keyboard.press('Escape');
+        await page.screenshot({
+          path: evidence + '/people-invite-drawer.png',
+          fullPage: false,
+        });
+        await invite.getByRole('button', { name: 'Done' }).click();
+        await invite.waitFor({ state: 'hidden' });
+        await page.setViewportSize({ width: 1440, height: 900 });
         await peopleRail
           .getByRole('button', { name: /^Find an account/ })
           .click();
@@ -2806,7 +2831,7 @@ try {
         coverage.push({
           persona: persona.key,
           destination: '/people',
-          check: 'people-organizations-add-and-account-search',
+          check: 'people-organizations-invite-and-account-search',
         });
         // My contacts: private contacts the person keeps for themselves.
         await page.getByRole('button', { name: 'Add a person' }).click();

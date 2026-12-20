@@ -11,15 +11,15 @@ import {
   type PeopleDirectoryRow,
 } from '@becomuna/brentwood';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '../components/contact-drawer.js';
+import { InviteDrawer } from '../components/invite-drawer.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { personRecordHref, readableCode } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import {
@@ -185,9 +185,7 @@ function useSettled(value: string, delay = 400) {
  * what came back.
  */
 export function MyPeoplePage() {
-  const { client, scopeKey, session } = useScopedSdk();
-  const { selectOrganization } = useSession();
-  const navigate = useNavigate();
+  const { client, scopeKey } = useScopedSdk();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [sharingOpen, setSharingOpen] = useState(false);
@@ -350,17 +348,17 @@ export function MyPeoplePage() {
       index === 0 ? { ...item, separatorBefore: true } : item,
     ),
   ];
-  async function addTo(organizationId: string) {
-    if (organizationId === ADD_CONTACT) {
+  const [inviting, setInviting] = useState<string>();
+  const invitingOrganization = destinations.data?.organizations.find(
+    (organization) =>
+      organization.organizationId === inviting && organization.canInvite,
+  );
+  function addTo(id: string) {
+    if (id === ADD_CONTACT) {
       setEditingContact(null);
       return;
     }
-    if (session?.workspace.organizationId !== organizationId) {
-      await selectOrganization(organizationId);
-    }
-    await navigate(
-      `/organizations/${encodeURIComponent(organizationId)}/people#invite-staff`,
-    );
+    setInviting(id);
   }
 
   const sharedCount = choices.filter((choice) => choice.shared).length;
@@ -781,7 +779,7 @@ export function MyPeoplePage() {
           triggerLabel="Add"
           header="Add someone to"
           items={addItems}
-          onSelect={(id) => void addTo(id)}
+          onSelect={addTo}
         />
       }
       query={query}
@@ -818,6 +816,10 @@ export function MyPeoplePage() {
           {personDrawer}
           {accountDrawer}
           {contactDrawer}
+          <InviteDrawer
+            organization={invitingOrganization}
+            onClose={() => setInviting(undefined)}
+          />
           {sharingDrawer}
         </>
       }
