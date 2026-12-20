@@ -115,3 +115,67 @@ export function platformFindAccounts(
     [input.sessionId, input.digest, input.query, input.limit],
   );
 }
+
+export type ContactRow = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  organization_name: string | null;
+  notes: string | null;
+  updated_at: Date;
+};
+
+const contactColumns =
+  'id, name, email, phone, organization_name, notes, updated_at';
+
+/** The contacts the signed-in person keeps for themselves. */
+export function myContacts(sql: Sql) {
+  return sql.query<ContactRow>(
+    `SELECT ${contactColumns} FROM becomuna_auth.my_contacts()`,
+  );
+}
+
+export type ContactInput = {
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  organization?: string | null;
+  notes?: string | null;
+};
+
+/** Adds or changes one of the signed-in person's contacts. */
+export function saveMyContact(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    contactId: string;
+  } & ContactInput,
+) {
+  return sql.query<ContactRow>(
+    `SELECT ${contactColumns}
+     FROM becomuna_auth.save_my_contact($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.contactId,
+      input.name,
+      input.email ?? null,
+      input.phone ?? null,
+      input.organization ?? null,
+      input.notes ?? null,
+    ],
+  );
+}
+
+/** Deletes one of the signed-in person's contacts. */
+export function deleteMyContact(
+  sql: Sql,
+  input: { sessionId: string; digest: string; contactId: string },
+) {
+  return sql.query<{ deleted: boolean }>(
+    'SELECT becomuna_auth.delete_my_contact($1, $2, $3) AS deleted',
+    [input.sessionId, input.digest, input.contactId],
+  );
+}

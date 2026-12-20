@@ -125,3 +125,63 @@ const accountStatusLabels: Record<string, string> = {
 export function accountStatusLabel(status: string) {
   return accountStatusLabels[status] ?? relationshipLabel(status);
 }
+
+/** One of the reader's own contacts, as the API returns it. */
+export type Contact = {
+  contactId: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  organization: string | null;
+  notes: string | null;
+  updatedAt: string;
+};
+
+export type ContactDraft = {
+  name: string;
+  email: string;
+  phone: string;
+  organization: string;
+  notes: string;
+};
+
+export const emptyContactDraft: ContactDraft = {
+  name: '',
+  email: '',
+  phone: '',
+  organization: '',
+  notes: '',
+};
+
+export function contactDraft(contact: Contact): ContactDraft {
+  return {
+    name: contact.name,
+    email: contact.email ?? '',
+    phone: contact.phone ?? '',
+    organization: contact.organization ?? '',
+    notes: contact.notes ?? '',
+  };
+}
+
+/** The same rules the database keeps, so a mistake is named before saving. */
+export function contactDraftErrors(draft: ContactDraft) {
+  const errors: Partial<Record<keyof ContactDraft, string>> = {};
+  if (!draft.name.trim()) errors.name = 'Enter a name.';
+  const email = draft.email.trim();
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    errors.email = 'Enter an email address such as name@example.org.';
+  }
+  const phone = draft.phone.trim();
+  if (phone && (phone.length < 3 || !/^[0-9+() .-]+$/.test(phone))) {
+    errors.phone = 'Use digits, spaces and + ( ) . - only.';
+  }
+  return errors;
+}
+
+/** Whether a contact matches the search text, by name, email or organization. */
+export function contactMatches(contact: Contact, needle: string) {
+  if (!needle) return true;
+  return [contact.name, contact.email, contact.organization].some((value) =>
+    value?.toLowerCase().includes(needle),
+  );
+}

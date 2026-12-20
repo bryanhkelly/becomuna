@@ -2812,6 +2812,60 @@ try {
           destination: '/people',
           check: 'people-organizations-add-and-account-search',
         });
+        // My contacts: private contacts the person keeps for themselves.
+        await page.getByRole('button', { name: 'Add a person' }).click();
+        await page
+          .getByRole('menuitem', { name: 'Add to My contacts' })
+          .click();
+        const contactForm = page.getByRole('dialog', {
+          name: 'Add to My contacts',
+        });
+        await contactForm.waitFor();
+        await contactForm.getByRole('button', { name: 'Add contact' }).click();
+        await contactForm.getByText('Enter a name.').waitFor();
+        await contactForm.getByLabel('Name').fill('Browser Contact');
+        await contactForm
+          .getByLabel('Email')
+          .fill('browser.contact@example.org');
+        await contactForm
+          .getByLabel('Organization')
+          .fill('Neighborhood library');
+        const savedContact = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname.startsWith(
+              '/api/v1/me/contacts/',
+            ) && response.request().method() === 'PUT',
+        );
+        await contactForm.getByRole('button', { name: 'Add contact' }).click();
+        assert.equal((await savedContact).status(), 200);
+        await contactForm.waitFor({ state: 'hidden' });
+        await page
+          .getByRole('main')
+          .getByRole('button', { name: /^Browser Contact/ })
+          .click();
+        const editForm = page.getByRole('dialog', { name: 'Edit contact' });
+        await editForm.waitFor();
+        await inspect(page, 'platform-administrator My contacts', 390);
+        await editForm
+          .getByRole('button', { name: 'Delete', exact: true })
+          .click();
+        const deletedContact = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname.startsWith(
+              '/api/v1/me/contacts/',
+            ) && response.request().method() === 'DELETE',
+        );
+        await editForm
+          .getByRole('button', { name: 'Delete contact', exact: true })
+          .click();
+        assert.equal((await deletedContact).status(), 200);
+        await editForm.waitFor({ state: 'hidden' });
+        await page.getByText('No contacts yet', { exact: true }).waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: '/people',
+          check: 'people-my-contacts',
+        });
       }
       assert.deepEqual(pageErrors, [], persona.key + ': browser errors');
     } finally {

@@ -43599,6 +43599,106 @@
       "verbs": "Add and remove a person",
       "history": "Current state only",
       "security": "No direct table access; only the list's owner reads or changes it"
+    },
+    "personal_contacts": {
+      "domain": "01 Foundation",
+      "meaning": "A contact a person keeps for themselves",
+      "introduced_by_forward": "0153-my-contacts.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "owner_person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "organization_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "personal_contacts_name_check",
+          "kind": "check",
+          "expression": "name = btrim(name) AND char_length(name) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "personal_contacts_email_check",
+          "kind": "check",
+          "expression": "email IS NULL OR (email = lower(btrim(email)) AND char_length(email) BETWEEN 3 AND 254 AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$')"
+        },
+        {
+          "name": "personal_contacts_phone_check",
+          "kind": "check",
+          "expression": "phone IS NULL OR (phone = btrim(phone) AND char_length(phone) BETWEEN 3 AND 40 AND phone ~ '^[0-9+() .-]+$')"
+        },
+        {
+          "name": "personal_contacts_organization_check",
+          "kind": "check",
+          "expression": "organization_name IS NULL OR (organization_name = btrim(organization_name) AND char_length(organization_name) BETWEEN 1 AND 200)"
+        },
+        {
+          "name": "personal_contacts_notes_check",
+          "kind": "check",
+          "expression": "notes IS NULL OR char_length(notes) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "personal_contacts_owner_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "owner_person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Private to its owner; at most 1000 contacts per person. A contact is not a person on the platform and appears in no directory."
+      ],
+      "index_candidates": [],
+      "verbs": "Add, change and delete a contact",
+      "history": "Deleted when its owner deletes it; saves and deletions are audited without the contact's details",
+      "security": "No direct table access; only its owner reads or changes it"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

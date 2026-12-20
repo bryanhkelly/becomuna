@@ -917,6 +917,72 @@ void test(
         `UPDATE role_assignments SET revoked_at=now() WHERE id='${platformAssignment}'`,
       );
 
+      // My contacts (0153): private to their owner.
+      await signIn('learner-a');
+      const contactId = 'c1530000-0000-4000-8000-000000000001';
+      const contactPath = { params: { path: { contactId } } };
+      const noContacts = await client.GET('/api/v1/me/contacts');
+      assert.equal(noContacts.response.status, 200);
+      assert.deepEqual(noContacts.data?.items, []);
+      const added = await client.PUT('/api/v1/me/contacts/{contactId}', {
+        ...contactPath,
+        body: {
+          name: ' Sam Tutor ',
+          email: ' Sam@Example.org ',
+          phone: '',
+          organization: 'Harbor library',
+        },
+      });
+      assert.equal(added.response.status, 200, JSON.stringify(added.error));
+      assert.deepEqual(
+        [added.data?.name, added.data?.email, added.data?.phone],
+        ['Sam Tutor', 'sam@example.org', null],
+      );
+      const badEmail = await client.PUT('/api/v1/me/contacts/{contactId}', {
+        ...contactPath,
+        body: { name: 'Sam Tutor', email: 'not an email' },
+      });
+      assert.ok(
+        badEmail.response.status >= 400 && badEmail.response.status < 500,
+      );
+      const listed = await client.GET('/api/v1/me/contacts');
+      assert.deepEqual(
+        listed.data?.items.map((item) => [item.contactId, item.organization]),
+        [[contactId, 'Harbor library']],
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM audit_events
+           WHERE action='personal_contact.saved' AND object_id='${contactId}'
+             AND NOT (details ? 'name') AND NOT (details ? 'email')`,
+        ).trim(),
+        '1',
+      );
+      await signIn('teacher-a', IDS.harbor);
+      const othersContacts = await client.GET('/api/v1/me/contacts');
+      assert.deepEqual(othersContacts.data?.items, []);
+      const takeOver = await client.PUT('/api/v1/me/contacts/{contactId}', {
+        ...contactPath,
+        body: { name: 'Taken' },
+      });
+      assert.equal(takeOver.response.status, 404);
+      const notDeleted = await client.DELETE(
+        '/api/v1/me/contacts/{contactId}',
+        contactPath,
+      );
+      assert.equal(notDeleted.data?.deleted, false);
+      await signIn('learner-a');
+      const deleted = await client.DELETE(
+        '/api/v1/me/contacts/{contactId}',
+        contactPath,
+      );
+      assert.equal(deleted.data?.deleted, true);
+      assert.deepEqual(
+        (await client.GET('/api/v1/me/contacts')).data?.items,
+        [],
+      );
+
       await signIn('teacher-a', IDS.harbor);
       const item = await client.POST(
         '/api/v1/assessment-item-banks/{bankId}/items',

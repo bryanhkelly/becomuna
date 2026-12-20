@@ -1,7 +1,20 @@
 import { withCommandAttributionBoundary } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
+import { ApiError } from '../../foundation/errors.js';
 import { instant } from '../../foundation/http.js';
 import * as repository from './repository.js';
+
+function contactOf(row: repository.ContactRow) {
+  return {
+    contactId: row.id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    organization: row.organization_name,
+    notes: row.notes,
+    updatedAt: instant(row.updated_at),
+  };
+}
 
 /** The most rows the circles read returns; more are reported as truncated. */
 const PEOPLE_LIMIT = 1000;
@@ -160,6 +173,58 @@ export function createPeopleService(database: Database) {
               organizations: row.organizations,
             })),
           };
+        },
+      );
+    },
+
+    myContacts(credential: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.myContacts(sql);
+          return { items: result.rows.map(contactOf) };
+        },
+      );
+    },
+
+    saveMyContact(
+      credential: string,
+      contactId: string,
+      input: repository.ContactInput,
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.saveMyContact(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            contactId,
+            ...input,
+          });
+          const row = result.rows[0];
+          if (!row)
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          return contactOf(row);
+        },
+      );
+    },
+
+    deleteMyContact(credential: string, contactId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.deleteMyContact(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            contactId,
+          });
+          return { contactId, deleted: result.rows[0]?.deleted ?? false };
         },
       );
     },

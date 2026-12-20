@@ -707,6 +707,8 @@ WHERE extname = 'btree_gist';
     expected_plain.append(signature("on person_tags organization_id tag_id"))
     expected_plain.append(signature("on person_lists organization_id owner_person_id"))
     expected_plain.append(signature("on person_list_members person_id"))
+    # Forward 0153 owns the personal contacts owner lookup index.
+    expected_plain.append(signature("on personal_contacts owner_person_id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",

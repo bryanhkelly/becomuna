@@ -3,6 +3,9 @@ import test from 'node:test';
 import {
   accountStatusLabel,
   addDestinations,
+  contactDraftErrors,
+  contactMatches,
+  emptyContactDraft,
   gatherPeople,
   organizationView,
   relationshipLabel,
@@ -95,4 +98,48 @@ void test('an organization view shows only an organization the reader may read',
 void test('account states read as words', () => {
   assert.equal(accountStatusLabel('pending'), 'Invited');
   assert.equal(accountStatusLabel('disabled'), 'Disabled');
+});
+
+void test('a contact needs a name, and a valid email and phone when given', () => {
+  assert.deepEqual(Object.keys(contactDraftErrors(emptyContactDraft)), [
+    'name',
+  ]);
+  assert.deepEqual(
+    contactDraftErrors({
+      ...emptyContactDraft,
+      name: 'Sam',
+      email: 'sam',
+      phone: 'call me',
+    }),
+    {
+      email: 'Enter an email address such as name@example.org.',
+      phone: 'Use digits, spaces and + ( ) . - only.',
+    },
+  );
+  assert.deepEqual(
+    contactDraftErrors({
+      ...emptyContactDraft,
+      name: 'Sam',
+      email: 'sam@example.org',
+      phone: '+1 (510) 555-0100',
+    }),
+    {},
+  );
+});
+
+void test('contacts match by name, email or organization', () => {
+  const contact = {
+    contactId: 'c',
+    name: 'Sam Tutor',
+    email: 'sam@example.org',
+    phone: null,
+    organization: 'Harbor library',
+    notes: null,
+    updatedAt: '2026-12-20T00:00:00.000Z',
+  };
+  assert.equal(contactMatches(contact, ''), true);
+  assert.equal(contactMatches(contact, 'tutor'), true);
+  assert.equal(contactMatches(contact, 'example'), true);
+  assert.equal(contactMatches(contact, 'library'), true);
+  assert.equal(contactMatches(contact, 'ada'), false);
 });
