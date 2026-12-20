@@ -702,6 +702,11 @@ WHERE extname = 'btree_gist';
     expected_plain.append(signature("on admission_application_review_items application_id created_at id"))
     # Forward 0083 owns the composite offer condition listing index.
     expected_plain.append(signature("on admission_offer_conditions offer_id created_at id"))
+    # Forward 0149 owns the people-circle tag and list lookup indexes.
+    expected_plain.append(signature("on person_tags person_id"))
+    expected_plain.append(signature("on person_tags organization_id tag_id"))
+    expected_plain.append(signature("on person_lists organization_id owner_person_id"))
+    expected_plain.append(signature("on person_list_members person_id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",
