@@ -1,6 +1,7 @@
 import {
   Button,
   Drawer,
+  DropdownMenu,
   EmptyState,
   Notice,
   PeopleDirectoryPage as PeopleDirectoryView,
@@ -9,19 +10,25 @@ import {
   Stack,
   type PeopleDirectoryRow,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
+import { personRecordHref, readableCode } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import {
+  accountStatusLabel,
+  addDestinations,
   circleView,
   gatherPeople,
+  organizationView,
   relationshipLabel,
+  viewedOrganization,
   type Circle,
   type CircleKind,
   type Person,
@@ -120,6 +127,50 @@ function connectionRoles(person: Person) {
   }));
 }
 
+type OrganizationPerson = {
+  personId: string;
+  givenName: string;
+  familyName: string;
+  preferredName: string | null;
+  roles: readonly {
+    assignmentId: string;
+    roleCode: string;
+    scopeKind: string;
+    state: 'pending' | 'active' | 'scheduled';
+  }[];
+};
+
+type PlatformAccount = {
+  personId: string;
+  givenName: string;
+  familyName: string;
+  preferredName: string | null;
+  email: string | null;
+  accountStatus: 'pending' | 'active' | 'disabled';
+  organizations: readonly { organizationId: string; name: string }[];
+};
+
+const PLATFORM_VIEW = 'platform';
+
+function displayName(person: {
+  givenName: string;
+  familyName: string;
+  preferredName: string | null;
+}) {
+  return `${person.preferredName ?? person.givenName} ${person.familyName}`;
+}
+
+/** The search text once typing pauses, so each keystroke does not become a
+ * request (and, for account searches, an audit record). */
+function useSettled(value: string, delay = 400) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
+}
+
 /**
  * People for learners, guardians and instructors: the people their classes,
  * study groups and children connect them to. The API decides who appears
@@ -127,7 +178,9 @@ function connectionRoles(person: Person) {
  * what came back.
  */
 export function MyPeoplePage() {
-  const { client, scopeKey } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
+  const { selectOrganization } = useSession();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [sharingOpen, setSharingOpen] = useState(false);
@@ -140,6 +193,11 @@ export function MyPeoplePage() {
     async (signal) =>
       unwrap(await client.GET('/api/v1/me/contact-sharing', { signal })),
   );
+  const destinations = useSdkQuery(
+    `${scopeKey}:me:people:destinations`,
+    async (signal) =>
+      unwrap(await client.GET('/api/v1/me/people/destinations', { signal })),
+  );
   const circles = useMemo(
     () => (people.data?.circles ?? []) as readonly Circle[],
     [people.data],
@@ -149,15 +207,58 @@ export function MyPeoplePage() {
   const view = params.get('view') ?? 'all';
   const openPersonId = params.get('person') ?? undefined;
   const currentCircle = circles.find((circle) => circleView(circle) === view);
+  const currentOrganization = viewedOrganization(view, destinations.data);
+  const platformView =
+    view === PLATFORM_VIEW && destinations.data?.platformAccounts === true;
+  const settledQuery = useSettled(query.trim());
+  const organizationId = currentOrganization?.organizationId;
+  const organizationPeople = useSdkQuery(
+    `${scopeKey}:me:people:organization:${organizationId ?? 'none'}:${settledQuery}`,
+    async (signal) => {
+      if (!organizationId) return null;
+      return unwrap(
+        await client.GET('/api/v1/organizations/{organizationId}/people-view', {
+          headers: { 'x-becomuna-organization': organizationId },
+          signal,
+          params: {
+            path: { organizationId },
+            query: {
+              limit: 99,
+              ...(settledQuery ? { name: settledQuery } : {}),
+            },
+          },
+        }),
+      );
+    },
+  );
+  const platformQuery = platformView ? settledQuery : '';
+  const platformAccounts = useSdkQuery(
+    `${scopeKey}:platform:accounts:${platformQuery}`,
+    async (signal) => {
+      if (platformQuery.length < 2) return null;
+      return unwrap(
+        await client.GET('/api/v1/platform/accounts', {
+          signal,
+          params: { query: { query: platformQuery, limit: 50 } },
+        }),
+      );
+    },
+  );
+  const accounts = (platformAccounts.data?.items ??
+    []) as readonly PlatformAccount[];
+  const openAccount = platformView
+    ? accounts.find((account) => account.personId === openPersonId)
+    : undefined;
   const everyone = useMemo(() => gatherPeople(circles), [circles]);
   const shown = currentCircle ? gatherPeople([currentCircle]) : everyone;
   const needle = query.trim().toLowerCase();
   const rows = shown
     .filter((person) => !needle || person.name.toLowerCase().includes(needle))
     .map(rowFor);
-  const openPerson = everyone.find(
-    (person) => person.personId === openPersonId,
-  );
+  const openPerson =
+    currentOrganization || platformView
+      ? undefined
+      : everyone.find((person) => person.personId === openPersonId);
 
   function update(change: (next: URLSearchParams) => void) {
     const next = new URLSearchParams(params);
@@ -200,6 +301,40 @@ export function MyPeoplePage() {
     );
   }
 
+  const organizations = destinations.data?.organizations ?? [];
+  const destinationGroups = [
+    ...(organizations.length > 0
+      ? [
+          {
+            id: 'organizations',
+            title: 'Organizations',
+            items: organizations.map((organization) => ({
+              id: organizationView(organization.organizationId),
+              label: organization.name,
+            })),
+          },
+        ]
+      : []),
+    ...(destinations.data?.platformAccounts
+      ? [
+          {
+            id: 'platform',
+            title: 'Platform',
+            items: [{ id: PLATFORM_VIEW, label: 'Find an account' }],
+          },
+        ]
+      : []),
+  ];
+  const addItems = addDestinations(destinations.data);
+  async function addTo(organizationId: string) {
+    if (session?.workspace.organizationId !== organizationId) {
+      await selectOrganization(organizationId);
+    }
+    await navigate(
+      `/organizations/${encodeURIComponent(organizationId)}/people#invite-staff`,
+    );
+  }
+
   const sharedCount = choices.filter((choice) => choice.shared).length;
   const groups = [
     {
@@ -219,6 +354,7 @@ export function MyPeoplePage() {
           })),
       }))
       .filter((group) => group.items.length > 0),
+    ...destinationGroups,
     ...(choices.length > 0
       ? [
           {
@@ -288,6 +424,36 @@ export function MyPeoplePage() {
             ];
           })()}
           roles={connectionRoles(openPerson)}
+        />
+      )}
+    </Drawer>
+  );
+
+  const accountDrawer = (
+    <Drawer
+      title="Account summary"
+      open={!!openAccount}
+      onClose={() => showPerson(undefined)}
+    >
+      {openAccount && (
+        <PersonInspector
+          headingLevel="h3"
+          name={displayName(openAccount)}
+          secondary={`Account ${accountStatusLabel(openAccount.accountStatus).toLowerCase()}`}
+          contact={[
+            ...(openAccount.email
+              ? [{ label: 'Email', value: openAccount.email }]
+              : []),
+            {
+              label: 'Account',
+              value: accountStatusLabel(openAccount.accountStatus),
+            },
+          ]}
+          roles={openAccount.organizations.map((organization) => ({
+            id: organization.organizationId,
+            role: 'Organization',
+            scope: organization.name,
+          }))}
         />
       )}
     </Drawer>
@@ -366,54 +532,165 @@ export function MyPeoplePage() {
     </Drawer>
   );
 
-  const viewLabel = currentCircle?.label ?? 'Everyone';
+  const viewLabel = platformView
+    ? 'Find an account'
+    : (currentOrganization?.name ?? currentCircle?.label ?? 'Everyone');
+  const organizationRows: PeopleDirectoryRow[] = organizationId
+    ? (
+        (organizationPeople.data?.items ?? []) as readonly OrganizationPerson[]
+      ).map((person) => ({
+        id: person.personId,
+        name: displayName(person),
+        role: person.roles
+          .map((role) => readableCode(role.roleCode))
+          .join(', '),
+        scope: currentOrganization?.name ?? '',
+        profileHref: personRecordHref(organizationId, person.personId),
+        roles: person.roles.map((role) => ({
+          id: role.assignmentId,
+          role: readableCode(role.roleCode),
+          scope:
+            role.scopeKind === 'organization'
+              ? (currentOrganization?.name ?? 'Organization')
+              : readableCode(role.scopeKind),
+          ...(role.state === 'active'
+            ? {}
+            : { state: role.state === 'pending' ? 'invited' : role.state }),
+        })),
+      }))
+    : [];
+  const accountRows: PeopleDirectoryRow[] = accounts.map((account) => ({
+    id: account.personId,
+    name: displayName(account),
+    role: accountStatusLabel(account.accountStatus),
+    scope:
+      account.organizations.map((item) => item.name).join(', ') ||
+      'No organization',
+    roles: [
+      {
+        id: 'account',
+        role: `Account ${accountStatusLabel(account.accountStatus).toLowerCase()}`,
+        scope:
+          account.organizations.map((item) => item.name).join(', ') ||
+          'No organization',
+      },
+    ],
+    contact: account.email ? { email: account.email } : {},
+  }));
+  const table = platformView
+    ? {
+        label: 'Accounts',
+        caption:
+          'Accounts anywhere on the platform. Every search is recorded in the audit history.',
+        rows: accountRows,
+        state:
+          platformQuery.length < 2
+            ? ({ kind: 'ready' } as const)
+            : queryView(platformAccounts, 'Finding accounts.'),
+        onRetry: () => void platformAccounts.refetch(),
+        empty:
+          platformQuery.length < 2 ? (
+            <EmptyState
+              title="Find an account"
+              description="Type at least two letters of a name or email. Accounts are never listed all at once, and each search is recorded."
+              kind="first-use"
+            />
+          ) : (
+            <EmptyState title="No account matches" kind="matches" />
+          ),
+      }
+    : currentOrganization
+      ? {
+          label: 'People',
+          caption: `People in ${currentOrganization.name} you may see.`,
+          rows: organizationRows,
+          state: queryView(organizationPeople, 'Loading people.'),
+          onRetry: () => void organizationPeople.refetch(),
+          empty: settledQuery ? (
+            <EmptyState title="No one matches that name" kind="matches" />
+          ) : (
+            <EmptyState
+              title="No people yet"
+              description={
+                currentOrganization.canInvite
+                  ? `Invite people to ${currentOrganization.name} with Add.`
+                  : `No one in ${currentOrganization.name} is visible to you.`
+              }
+              kind="first-use"
+            />
+          ),
+        }
+      : {
+          label: 'People',
+          caption: currentCircle
+            ? `People in ${currentCircle.label}.`
+            : 'Everyone your classes, study groups and family connect you with.',
+          rows,
+          state: queryView(people, 'Loading people.'),
+          onRetry: () => void people.refetch(),
+          empty: needle ? (
+            <EmptyState title="No one matches that name" kind="matches" />
+          ) : (
+            <EmptyState
+              title="No people yet"
+              description={
+                organizations.length > 0
+                  ? 'People appear here when you join a class, teach one, or care for a learner. Your organizations are listed under Organizations.'
+                  : 'People appear here when you join a class, teach one, or care for a learner.'
+              }
+              kind="first-use"
+            />
+          ),
+        };
   return (
     <PeopleDirectoryView
       frameId="main-content"
       width="wide"
       title="People"
-      subtitle="The people your classes, study groups and family connect you with."
+      subtitle="Everyone you work with: your classes, study groups and family, and the organizations you belong to."
+      {...(addItems.length > 0
+        ? {
+            actions: (
+              <DropdownMenu
+                label="Add a person"
+                triggerLabel="Add"
+                header="Add someone to"
+                items={addItems}
+                onSelect={(id) => void addTo(id)}
+              />
+            ),
+          }
+        : {})}
       query={query}
       onQueryChange={setQuery}
       searchLabel="Search"
-      searchPlaceholder="Name"
+      searchPlaceholder={platformView ? 'Name or email' : 'Name'}
       rolePresentation="assignments"
-      detailColumns={['contact']}
+      detailColumns={currentOrganization ? [] : ['contact']}
       navigation={
         <RailNavigation
           label="People views"
-          current={currentCircle ? view : 'all'}
+          current={
+            currentCircle || currentOrganization || platformView ? view : 'all'
+          }
           onSelect={selectView}
           groups={groups}
         />
       }
       navigationSummary={viewLabel}
-      onOpenPerson={(row) => showPerson(row.id)}
+      {...(currentOrganization
+        ? {}
+        : { onOpenPerson: (row: PeopleDirectoryRow) => showPerson(row.id) })}
       {...(openPerson ? { currentPersonId: openPerson.personId } : {})}
+      {...(openAccount ? { currentPersonId: openAccount.personId } : {})}
       overlays={
         <>
           {personDrawer}
+          {accountDrawer}
           {sharingDrawer}
         </>
       }
-      table={{
-        label: 'People',
-        caption: currentCircle
-          ? `People in ${currentCircle.label}.`
-          : 'Everyone your classes, study groups and family connect you with.',
-        rows,
-        state: queryView(people, 'Loading people.'),
-        onRetry: () => void people.refetch(),
-        empty: needle ? (
-          <EmptyState title="No one matches that name" kind="matches" />
-        ) : (
-          <EmptyState
-            title="No people yet"
-            description="People appear here when you join a class, teach one, or care for a learner."
-            kind="first-use"
-          />
-        ),
-      }}
+      table={table}
     />
   );
 }

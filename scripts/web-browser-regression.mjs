@@ -2755,6 +2755,64 @@ try {
           check: 'people-circles-and-sharing',
         });
       }
+      if (persona.key === 'platform-administrator') {
+        // People belongs to the person: their organizations' people inline,
+        // an Add menu that names where it adds, and account search once the
+        // platform role is accepted.
+        const platformRole = '10000008-0000-4000-8000-000000001009';
+        const accepted = await opened.client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          { params: { path: { assignmentId: platformRole } } },
+        );
+        assert.ok(
+          [200, 201].includes(accepted.response.status),
+          'platform role acceptance: ' + accepted.response.status,
+        );
+        await page.goto(new URL('/people', webUrl).toString());
+        await assertWorkspace(page);
+        const peopleRail = page.getByRole('navigation', {
+          name: 'People views',
+        });
+        await peopleRail
+          .getByRole('button', { name: /^Becomuna Platform/ })
+          .click();
+        await page
+          .getByRole('main')
+          .getByRole('link', { name: /^Alex / })
+          .first()
+          .waitFor();
+        await page.getByRole('button', { name: 'Add a person' }).click();
+        await page
+          .getByRole('menuitem', { name: 'Invite to Becomuna Platform' })
+          .waitFor();
+        await page.keyboard.press('Escape');
+        await peopleRail
+          .getByRole('button', { name: /^Find an account/ })
+          .click();
+        const searched = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/v1/platform/accounts',
+        );
+        await page.getByLabel('Search', { exact: true }).fill('ada');
+        assert.equal((await searched).status(), 200);
+        await page
+          .getByRole('main')
+          .getByRole('button', { name: /^Ada / })
+          .first()
+          .click();
+        await page.getByRole('dialog', { name: 'Account summary' }).waitFor();
+        await inspect(page, 'platform-administrator People', 1440);
+        await page.screenshot({
+          path: evidence + '/people-platform-administrator.png',
+          fullPage: true,
+        });
+        await page.keyboard.press('Escape');
+        coverage.push({
+          persona: persona.key,
+          destination: '/people',
+          check: 'people-organizations-add-and-account-search',
+        });
+      }
       assert.deepEqual(pageErrors, [], persona.key + ': browser errors');
     } finally {
       await context.close();

@@ -276,6 +276,10 @@ BEGIN
 END
 $$;
 
+-- Becomuna Platform is the platform organization (0152).
+UPDATE organizations SET is_platform = true
+WHERE id = '10000000-0000-4000-8000-000000000001' AND NOT is_platform;
+
 -- Alex is the disposable Platform Super Administrator and can establish
 -- organizations and administer global account state after accepting this role.
 -- The platform scope anchors the global permission on the Becomuna Platform.

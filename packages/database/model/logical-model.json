@@ -1204,9 +1204,17 @@
           "name": "settings_timezone",
           "type": "text",
           "nullable": true
+        },
+        {
+          "name": "is_platform",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "At most one organization is the platform organization: the one platform administrators are assigned in. Membership in it gives no access to any other organization."
+      ],
       "index_candidates": [],
       "verbs": "establish, activate, suspend",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
@@ -1231,6 +1239,14 @@
           "name": "organizations_settings_timezone_allowed",
           "kind": "check",
           "expression": "settings_timezone IS NULL OR settings_timezone IN ('America/Los_Angeles', 'America/Chicago', 'America/New_York')"
+        },
+        {
+          "name": "organizations_one_platform",
+          "kind": "partial_unique",
+          "columns": [
+            "is_platform"
+          ],
+          "predicate": "is_platform"
         }
       ],
       "unique": [
