@@ -21,7 +21,7 @@ Product owner reported on 2026-12-20 that the new appointment drawer said "This 
 
 ## Remaining work
 
-- Apply 0155 to primary, with separate owner authorization, before the API release that uses it.
+- None for the release: 0155 is applied to primary ([log](2026-12-20-primary-0155.md)) and the API and web are live.
 - The appointment page shows the relation but cannot change it.
 
 ## References
