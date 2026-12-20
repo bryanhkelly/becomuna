@@ -57,6 +57,7 @@ import {
 import { publicDocumentLinks } from './content/public-documents.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import { buildWorkspaceNavigation } from './workspace-navigation.js';
+import { unassignedGroup } from './navigation-model.js';
 import {
   UnsavedChangesGuard,
   useGuardedNavigate,
@@ -516,6 +517,11 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     () => (session ? buildWorkspaceNavigation(session, location.pathname) : []),
     [session, location.pathname],
   );
+  // Unassigned links start folded; a group holding the current page stays open.
+  const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([
+    unassignedGroup.id,
+  ]);
+  const foldable = groups.some((group) => group.id === unassignedGroup.id);
   if (!session) return null;
   const canViewPersonalActivity = isPersonalContext(session);
 
@@ -532,6 +538,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     <ProductShell
       groups={groups}
       onNavigate={navigateApp}
+      {...(foldable
+        ? {
+            collapsedGroupIds,
+            onGroupToggle: (id: string) =>
+              setCollapsedGroupIds((ids) =>
+                ids.includes(id)
+                  ? ids.filter((item) => item !== id)
+                  : [...ids, id],
+              ),
+          }
+        : {})}
       context={<ContextControls />}
       actions={
         <>

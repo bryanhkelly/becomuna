@@ -1,12 +1,20 @@
-import { ProductIcon, type ProductNavigationGroup } from '@becomuna/brentwood';
+import {
+  ProductIcon,
+  type ProductNavigationGroup,
+  type ProductNavigationItem,
+} from '@becomuna/brentwood';
 import type { SessionData } from './lib/session.js';
 import {
   navigationContext,
   destinationDefinitions,
+  isSiteAdministrator,
   navigationGroups,
   otherRoleDestinations,
   ownsPath,
   prefixScore,
+  siteAdministrationDestinations,
+  unassignedGroup,
+  type NavigationDestinationDefinition,
 } from './navigation-model.js';
 
 /** Presentation only: canonical API authorization remains unchanged. */
@@ -15,6 +23,17 @@ export function buildWorkspaceNavigation(
   pathname: string,
 ): ProductNavigationGroup[] {
   const context = navigationContext(session);
+  const item = (
+    destination: NavigationDestinationDefinition,
+    label = destination.label,
+    icon = destination.icon,
+  ): ProductNavigationItem => ({
+    id: destination.id,
+    label,
+    icon: <ProductIcon name={icon} />,
+    href: destination.href(context),
+    current: ownsPath(destination, pathname),
+  });
   const groups = navigationGroups
     .map((group) => ({
       id: group.id,
@@ -25,16 +44,32 @@ export function buildWorkspaceNavigation(
             (destination) =>
               destination.group === group.id && destination.visible(context),
           )
-      ).map((destination) => ({
-        id: destination.id,
-        label: destination.label,
-        icon: <ProductIcon name={destination.icon} />,
-        href: destination.href(context),
-        current: ownsPath(destination, pathname),
-      })),
+      ).map((destination) => item(destination)),
     }))
     .filter((group) => group.items.length > 0);
-  return markCurrentDestination(groups, pathname);
+  if (!isSiteAdministrator(context))
+    return markCurrentDestination(groups, pathname);
+  const primary = siteAdministrationDestinations.flatMap(
+    ({ id, label, icon }) => {
+      const destination = destinationDefinitions.find(
+        (candidate) => candidate.id === id,
+      );
+      return destination ? [item(destination, label, icon)] : [];
+    },
+  );
+  const assigned = new Set(primary.map((entry) => entry.id));
+  return markCurrentDestination(
+    [
+      { id: 'site-administration', items: primary },
+      {
+        ...unassignedGroup,
+        items: groups
+          .flatMap((group) => group.items)
+          .filter((entry) => !assigned.has(entry.id)),
+      },
+    ],
+    pathname,
+  );
 }
 
 /**

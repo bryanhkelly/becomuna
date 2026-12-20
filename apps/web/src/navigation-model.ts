@@ -679,6 +679,36 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
   ];
 
 /**
+ * A site administrator's navigation, after the Brentwood reference site leader
+ * (apps/reference/primary-navigation.ts), at the product owner's direction with
+ * Messages in place of Communications and Curriculum added. Every other destination they can see is listed under
+ * `unassignedGroup`, folded by default.
+ */
+export const siteAdministrationDestinations: readonly {
+  readonly id: string;
+  readonly label?: string;
+  readonly icon?: ProductIconName;
+}[] = [
+  { id: 'home' },
+  { id: 'people' },
+  { id: 'program-overview', icon: 'program' },
+  { id: 'site-settings', label: 'Operations', icon: 'site' },
+  { id: 'calendar' },
+  { id: 'messages' },
+  { id: 'curriculum', icon: 'class' },
+];
+
+export const unassignedGroup = {
+  id: 'unassigned-links',
+  label: 'Unassigned links',
+} as const;
+
+/** Whoever manages the selected organization sees the site administration menu. */
+export function isSiteAdministrator(context: NavigationContext) {
+  return Boolean(context.organizationId) && manages(context);
+}
+
+/**
  * Temporary, at the product owner's direction: an organization administrator
  * acting for themselves also sees the screens their own roles do not open, so
  * every screen can be found and placed. Presentation only: each page still

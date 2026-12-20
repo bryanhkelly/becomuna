@@ -61,6 +61,27 @@ void test('detail pages highlight exactly one destination', () => {
     ),
     ['organization-people'],
   );
+  assert.deepEqual(
+    buildWorkspaceNavigation(session, '/').map((group) => [
+      group.label ?? '',
+      group.items.length > 7 ? 'many' : group.items.map((item) => item.label),
+    ]),
+    [
+      [
+        '',
+        [
+          'Home',
+          'People',
+          'Programs',
+          'Operations',
+          'Calendar',
+          'Messages',
+          'Curriculum',
+        ],
+      ],
+      ['Unassigned links', 'many'],
+    ],
+  );
   assert.deepEqual(current(buildWorkspaceNavigation(session, '/')), ['home']);
   assert.deepEqual(
     current(buildWorkspaceNavigation(session, '/me/settings/activity')),
@@ -110,14 +131,14 @@ void test('navigation search returns only registered destinations', () => {
     ['/enrollments'],
   );
   assert.deepEqual(
-    searchNavigation(groups, 'program classes').flatMap((group) =>
+    searchNavigation(groups, 'unassigned classes').flatMap((group) =>
       group.items.map((item) => item.label),
     ),
-    ['Classes'],
+    ['Classes', 'Teaching Classes'],
   );
   assert.deepEqual(
     searchNavigation(groups, 'gradebook').map((group) => group.label),
-    ['Needs another role'],
+    ['Unassigned links'],
   );
 });
 
