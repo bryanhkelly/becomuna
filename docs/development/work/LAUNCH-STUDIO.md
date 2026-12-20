@@ -41,4 +41,4 @@ Migration `0151-launch-studio-shared-facts` is registered and verified on dispos
 
 ## Site shortcuts, December 20
 
-The product owner expected `/site/settings` to open their site's settings and `/site/new` to return to an unfinished Launch Studio. Migration `0154-my-sites` adds the read behind both (`GET /api/v1/me/sites`), and the menu gains Site settings. Neither page switches the workspace without the person choosing. **Not applied to primary.** [Implementation log](../log/2026-12/2026-12-20-site-shortcuts.md).
+The product owner expected `/site/settings` to open their site's settings and `/site/new` to return to an unfinished Launch Studio. Migration `0154-my-sites` adds the read behind both (`GET /api/v1/me/sites`), and the menu gains Site settings. Neither page switches the workspace without the person choosing. Applied to primary on December 20. [Implementation log](../log/2026-12/2026-12-20-site-shortcuts.md).

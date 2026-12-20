@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Product owner directed: "test.01 is a site. i expect to be able to go to site/settings to modify. or if i go to site/new it should take me back to the "unfinished" launch studio experience". Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
-Status: **implemented and verified on disposable databases, on branch `claude/dazzling-keller-eebth6`. Migration `0154-my-sites` is registered and not applied to primary.**
+Status: **implemented and verified on disposable databases, on branch `claude/dazzling-keller-eebth6`. Merged to main. Migration `0154-my-sites` is applied to primary ([log](2026-12-20-primary-0154.md)).**
 
 ## Meaningful changes
 
@@ -24,7 +24,7 @@ Status: **implemented and verified on disposable databases, on branch `claude/da
 
 ## Remaining work
 
-- Apply 0154 to primary (needs owner authorization).
+- Confirm the deploy.
 
 ## References
 
