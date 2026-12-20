@@ -21,8 +21,7 @@ Product owner reported on 2026-12-20, with a screenshot of an appointment that r
 
 ## Remaining work
 
-- Apply 0157 and 0158 to primary, then release the web.
-- Delete the rehearsal branch.
+- 0158 was applied to primary afterwards ([primary 0158](2026-12-20-primary-0158.md)); the rehearsal branch was deleted. Confirm the web release.
 
 ## References
 
