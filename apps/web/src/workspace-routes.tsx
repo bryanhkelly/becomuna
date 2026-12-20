@@ -56,7 +56,6 @@ import {
   DeploymentsPage,
   DiscoveryPage,
   DiscoveryDetailPage,
-  AdmissionApplicationPage,
   OfferingPricesPage,
   MyPurchaseReceiptPage,
   PurchaseReturnPage,
@@ -511,14 +510,6 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: (
       <LearningWorkspace>
         <DiscoveryDetailPage />
-      </LearningWorkspace>
-    ),
-  },
-  {
-    path: '/discover/:deploymentId/application',
-    element: (
-      <LearningWorkspace>
-        <AdmissionApplicationPage />
       </LearningWorkspace>
     ),
   },

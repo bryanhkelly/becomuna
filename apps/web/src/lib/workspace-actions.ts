@@ -71,7 +71,7 @@ export function workspaceRecordAction(
             href: `${recordPath({
               kind: 'offering',
               deploymentId: id('deploymentId'),
-            })}/application${id('personId') ? `?personId=${id('personId')}` : ''}`,
+            })}${id('personId') ? `?personId=${id('personId')}` : ''}`,
             label: 'View application',
           }
         : null;

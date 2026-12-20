@@ -314,10 +314,6 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'discover.by-deployment-id',
   },
-  '/discover/:deploymentId/application': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
-  },
   '/register/:classId': {
     policy: 'workspace',
     pageId: 'register.by-class-id',
