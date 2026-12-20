@@ -76,6 +76,14 @@ void test('one person with several roles shows every applicable section once', (
   assert.equal(personRoleSummary(person), 'Teacher, learner, guardian');
 });
 
+void test('a learner record shows Support where the workspace reads support', () => {
+  const learner = record({ roles: [role('learner')] });
+  assert.ok(personRecordTabs(learner, { support: true }).includes('support'));
+  assert.ok(!personRecordTabs(learner).includes('support'));
+  const teacher = record({ roles: [role('teacher')] });
+  assert.ok(!personRecordTabs(teacher, { support: true }).includes('support'));
+});
+
 void test('revoked roles do not open teaching or learning sections', () => {
   const person = record({
     roles: [role('teacher', 'revoked'), role('learner', 'revoked')],

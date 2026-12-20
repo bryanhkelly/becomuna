@@ -98,6 +98,7 @@ import {
   RegistrarPage,
   StaffClassWorkspacePage,
   StudentServicesPage,
+  StudentSupportPage,
   SafeguardingWorkspacePage,
   PersonalStudentCarePage,
   StaffStudentCarePage,
@@ -586,6 +587,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <Navigate to="/family/support" replace />,
   },
   { path: '/student-services', element: <StudentServicesPage /> },
+  { path: '/student-services/support', element: <StudentSupportPage /> },
   {
     path: '/student-services/safeguarding',
     element: <SafeguardingWorkspacePage />,

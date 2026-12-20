@@ -11,9 +11,9 @@ import { decodeUuidPathParam, iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  PersonalSafeguardingReports,
-  SafeguardingReportForm,
-} from '../components/safeguarding-report-form.js';
+  PersonalCareReporting,
+  StaffCareReporting,
+} from '../components/care-reporting.js';
 import {
   formErrors,
   requiredError,
@@ -27,6 +27,7 @@ import {
   canReadCare,
   canWriteCare,
   careLabel,
+  careRecordHref,
   visibleCareRecords,
   type CareKind,
 } from '../lib/student-care.js';
@@ -115,26 +116,27 @@ function useCareRecords({
       view.kind === 'ready'
         ? { kind: 'ready', isEmpty: !records.length }
         : view,
-    items: records.map((record) => ({
-      id: record.recordId,
-      typeLabel: careLabel(record.recordType),
-      stateLabel: record.state,
-      ...(audience === 'staff' &&
-      record.recordType === 'safeguarding_case' &&
-      canReadCare(capabilities, 'safeguarding_case')
-        ? {
-            caseHref: `/student-services/safeguarding/${record.recordId}/${subject.personId}`,
-          }
-        : {}),
-      ...(audience === 'staff'
-        ? {
-            details: Object.entries(record.details).map(([label, value]) => ({
-              label,
-              value: typeof value === 'string' ? value : JSON.stringify(value),
-            })),
-          }
-        : {}),
-    })),
+    items: records.map((record) => {
+      const caseHref =
+        audience === 'staff'
+          ? careRecordHref(record, subject.personId, capabilities)
+          : undefined;
+      return {
+        id: record.recordId,
+        typeLabel: careLabel(record.recordType),
+        stateLabel: record.state,
+        ...(caseHref ? { caseHref } : {}),
+        ...(audience === 'staff'
+          ? {
+              details: Object.entries(record.details).map(([label, value]) => ({
+                label,
+                value:
+                  typeof value === 'string' ? value : JSON.stringify(value),
+              })),
+            }
+          : {}),
+      };
+    }),
     onRetry: () => void data.refetch(),
   };
 }
@@ -284,7 +286,7 @@ function StaffCareView({
       {...(!siteScopedClass
         ? {
             safetyReport: (
-              <SafeguardingReportForm
+              <StaffCareReporting
                 key={scopeKey + ':' + sourceId + ':' + subject.personId}
                 target={{
                   operationId,
@@ -446,7 +448,7 @@ function PersonalCare({
       frameId="main-content"
       audience={family ? 'family' : 'learner'}
       backHref={family ? '/family' : '/learning'}
-      safetyReport={<PersonalSafeguardingReports family={family} />}
+      safetyReport={<PersonalCareReporting family={family} />}
       {...(records ? { records } : {})}
     />
   );

@@ -1,3 +1,5 @@
+import { learnerSupportPath } from './student-support.js';
+
 export type CareKind = 'support_plan' | 'health_visit' | 'safeguarding_case';
 
 const permission: Record<CareKind, string> = {
@@ -53,4 +55,26 @@ export function careLabel(kind: string): string {
     default:
       return 'Restricted record';
   }
+}
+
+/**
+ * Where staff open one restricted record: a safeguarding case in its case
+ * workspace, a support plan in the learner's support. Other records stay here.
+ */
+export function careRecordHref(
+  record: { recordType: string; recordId: string },
+  personId: string,
+  capabilities: readonly string[],
+): string | undefined {
+  if (
+    record.recordType === 'safeguarding_case' &&
+    canReadCare(capabilities, 'safeguarding_case')
+  )
+    return `/student-services/safeguarding/${record.recordId}/${personId}`;
+  if (
+    record.recordType === 'support_plan' &&
+    canReadCare(capabilities, 'support_plan')
+  )
+    return learnerSupportPath(personId, record.recordId);
+  return undefined;
 }
