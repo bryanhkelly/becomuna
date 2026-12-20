@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Product owner directed, from site settings for Test.01: "why cant i edit the address", "site settings should look like personal settings", "things like rooms is missing", "there should be a hybrid option", and "predesignated online rooms are not standard. there should be at least a mailing address for online with an optional physical address and a physical address required for in person". This is phase 1. Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
-Status: **implemented and verified on disposable databases, on branch `claude/dazzling-keller-eebth6`. Not merged to main. Migration `0156-site-location-delivery` is not applied to primary.**
+Status: **implemented and verified. Merged to main. Migration `0156-site-location-delivery` is applied to primary ([log](2026-12-20-primary-0156.md)).**
 
 ## Meaningful changes
 
@@ -34,7 +34,7 @@ Status: **implemented and verified on disposable databases, on branch `claude/da
 
 ## Remaining work
 
-- Merge to main and apply 0156 to primary, on the product owner's authorization. 0156 must be applied before the API release that uses it.
+- Confirm the deploy.
 - Phase 2: compliance documents (certificate of occupancy, insurance, inspections) with expiry and reminders.
 - Phase 3: hours and closures, emergency information and policies.
 
