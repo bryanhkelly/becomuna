@@ -19,3 +19,8 @@ Product owner reported on 2026-12-20 that "Create event" left the calendar for a
 
 - Extend the browser regression to save an appointment, including for a person with several organizations.
 - People without any organization workspace (for example a learner with no staff role) still cannot add an appointment: the command requires an operation in the actor's workspace. "Create event" no longer offers it to them.
+
+## References
+
+- [WS-CALENDAR](../../work/CALENDAR.md)
+- Brentwood `3fe5120`: `src/components/workspace/calendar-create-forms.tsx` and the `NewAppointmentDrawer` story in `src/reference/calendar-page.stories.tsx`
