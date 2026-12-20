@@ -20,7 +20,7 @@ The product owner directed that People belongs to a person, like a mail client's
 
 ## Remaining work
 
-- Apply 0152 to primary, then deploy the API and web.
+- Deploy the API and web from `f748550a` or later. 0152 was applied to primary on 2026-12-20 ([log](2026-12-20-primary-0152.md)).
 - Private contacts of one's own ("My contacts").
 - Logged, reasoned access by platform staff to another organization's records ("break-glass"), and hiding the platform organization from customer-facing lists, billing and site setup.
 - New platform administrators: an existing one invites them into Becomuna Platform, and the platform role is granted separately. The organization administrator role is assigned from the person's record after the invitation is accepted, because the invitation form does not offer it.
