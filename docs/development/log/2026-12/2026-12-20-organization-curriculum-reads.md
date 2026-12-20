@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Product owner directed: curriculum should show "the card interface of the programs/curriculum available" and "each card should go to the curriculum detail screen". The owner approved adding a database read for this and verifying it on a temporary Neon branch.
 
-Status: **implemented on branch `work/all-screens-nav` (base `49e09fa4`), uncommitted. Migration `0157-organization-curriculum` is registered locally and is NOT allocated on main and NOT applied to primary `becomuna_v1`.** The branch `claude/dazzling-keller-eebth6` also proposes a `0157` (`0157-site-compliance-documents`). Whichever lands on main second must be renumbered.
+Status: **merged to main at `d615ff88`. Migration `0157-organization-curriculum` is allocated on main and was applied to primary `becomuna_v1` on 2026-12-20 ([log](2026-12-20-primary-0157.md)).** The branch `claude/dazzling-keller-eebth6` also proposes a `0157` (`0157-site-compliance-documents`) and must be renumbered when it lands.
 
 ## Meaningful changes
 
@@ -29,7 +29,6 @@ Status: **implemented on branch `work/all-screens-nav` (base `49e09fa4`), uncomm
 
 - Install the PostgreSQL client and server locally. Then run the runner rehearsal, the fresh migration, `db:scenarios` and the integration test.
 - Allocate `0157` (or the next free id) on main before merging.
-- Get separate owner authorization before applying to primary.
 
 ## References
 
