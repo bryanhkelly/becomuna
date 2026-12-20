@@ -4,6 +4,7 @@ import {
   navigationContext,
   destinationDefinitions,
   navigationGroups,
+  otherRoleDestinations,
   ownsPath,
   prefixScore,
 } from './navigation-model.js';
@@ -18,18 +19,19 @@ export function buildWorkspaceNavigation(
     .map((group) => ({
       id: group.id,
       label: group.label,
-      items: destinationDefinitions
-        .filter(
-          (destination) =>
-            destination.group === group.id && destination.visible(context),
-        )
-        .map((destination) => ({
-          id: destination.id,
-          label: destination.label,
-          icon: <ProductIcon name={destination.icon} />,
-          href: destination.href(context),
-          current: ownsPath(destination, pathname),
-        })),
+      items: (group.id === 'other-roles'
+        ? otherRoleDestinations(context)
+        : destinationDefinitions.filter(
+            (destination) =>
+              destination.group === group.id && destination.visible(context),
+          )
+      ).map((destination) => ({
+        id: destination.id,
+        label: destination.label,
+        icon: <ProductIcon name={destination.icon} />,
+        href: destination.href(context),
+        current: ownsPath(destination, pathname),
+      })),
     }))
     .filter((group) => group.items.length > 0);
   return markCurrentDestination(groups, pathname);
@@ -61,7 +63,7 @@ export function markCurrentDestination(
   }));
 }
 
-/** Every destination this session may open, for navigation search. */
+/** Every destination the navigation shows, for navigation search. */
 export function navigationDestinations(
   groups: readonly ProductNavigationGroup[],
 ) {

@@ -4,6 +4,7 @@ import { matchPath } from 'react-router-dom';
 import type { SessionData } from './lib/session.js';
 import { calendarSources } from './lib/calendar-sources.js';
 import { isPersonalContext } from './lib/personal-context.js';
+import { canReadSupport } from './lib/student-support.js';
 
 /**
  * The workspace navigation model as data, following Brentwood's navigation
@@ -13,7 +14,13 @@ import { isPersonalContext } from './lib/personal-context.js';
  * authorization is unchanged.
  */
 export type NavigationGroupId =
-  'workspace' | 'instructional' | 'programs' | 'student-records';
+  | 'workspace'
+  | 'instructional'
+  | 'programs'
+  | 'student-records'
+  | 'personal'
+  | 'unplaced'
+  | 'other-roles';
 
 export interface NavigationGroupDefinition {
   readonly id: NavigationGroupId;
@@ -25,6 +32,7 @@ export interface NavigationContext {
   readonly organizationId: string | null;
   readonly operationId: string | null;
   readonly personal: boolean;
+  readonly capabilities: readonly string[];
   readonly can: (capability: string) => boolean;
   readonly canAny: (pattern: RegExp) => boolean;
   readonly experience: (
@@ -53,6 +61,12 @@ export const navigationGroups: readonly NavigationGroupDefinition[] = [
   { id: 'instructional', label: 'Instructional workspace' },
   { id: 'programs', label: 'Program administration' },
   { id: 'student-records', label: 'Student records' },
+  { id: 'personal', label: 'Personal settings' },
+  // Temporary: screens that have no settled place in the navigation yet. Move
+  // each into its own group as its place is decided, then remove this group.
+  { id: 'unplaced', label: 'Not yet placed' },
+  // Temporary: filled by `otherRoleDestinations`, never by a definition.
+  { id: 'other-roles', label: 'Needs another role' },
 ];
 
 const always = () => true;
@@ -78,6 +92,16 @@ const studentServices = (context: NavigationContext) =>
   context.canAny(
     /^(read|write)_(custody_status|safeguarding|student_health|student_support)$/,
   );
+
+const personal = (context: NavigationContext) => context.personal;
+const family = (context: NavigationContext) => context.experience('family');
+const support = (context: NavigationContext) =>
+  Boolean(context.operationId) && canReadSupport(context.capabilities);
+const safeguarding = (context: NavigationContext) =>
+  context.personal &&
+  Boolean(context.operationId) &&
+  context.can('write_safeguarding');
+const onlineSales = (context: NavigationContext) => context.can('read_finance');
 
 /** Every destination, in display order within its group. */
 export const destinationDefinitions: readonly NavigationDestinationDefinition[] =
@@ -364,7 +388,314 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       href: fixed('/student-services'),
       visible: studentServices,
     },
+    ...(
+      [
+        ['settings', 'All settings', 'settings', '/me/settings', personal],
+        [
+          'settings-profile',
+          'My profile',
+          'user',
+          '/me/settings/profile',
+          personal,
+        ],
+        [
+          'settings-security',
+          'Sign-in & security',
+          'security',
+          '/me/settings/security',
+          personal,
+        ],
+        [
+          'settings-appearance',
+          'Appearance',
+          'appearance',
+          '/me/settings/appearance',
+          personal,
+        ],
+        [
+          'settings-language',
+          'Language & region',
+          'language',
+          '/me/settings/language',
+          personal,
+        ],
+        [
+          'settings-accessibility',
+          'Accessibility',
+          'accessibility',
+          '/me/settings/accessibility',
+          personal,
+        ],
+        [
+          'settings-notifications',
+          'Notification settings',
+          'notifications',
+          '/me/settings/notifications',
+          personal,
+        ],
+        [
+          'settings-calendar',
+          'Calendar & scheduling',
+          'calendar',
+          '/me/settings/calendar',
+          personal,
+        ],
+        [
+          'settings-organizations',
+          'My organizations',
+          'organization',
+          '/me/settings/organizations',
+          personal,
+        ],
+        [
+          'settings-activity',
+          'My activity',
+          'evidence',
+          '/me/settings/activity',
+          personal,
+        ],
+        [
+          'settings-data',
+          'Your data',
+          'security',
+          '/me/settings/data',
+          personal,
+        ],
+      ] as const
+    ).map(
+      ([id, label, icon, href, visible]): NavigationDestinationDefinition => ({
+        id,
+        group: 'personal',
+        label,
+        icon,
+        href: fixed(href),
+        visible,
+      }),
+    ),
+    {
+      id: 'settings-purchases',
+      group: 'personal',
+      label: 'Purchases & receipts',
+      icon: 'billing',
+      href: fixed('/me/settings/purchases'),
+      owns: ['/me/purchases/*'],
+      visible: personal,
+    },
+    {
+      id: 'settings-family',
+      group: 'personal',
+      label: 'Family & dependents',
+      icon: 'people',
+      href: fixed('/me/settings/family'),
+      visible: (context) => context.personal && family(context),
+    },
+    ...(
+      [
+        [
+          'professional-profile',
+          'Professional profile',
+          'user',
+          '/me/professional-profile',
+          personal,
+        ],
+        [
+          'role-invitation',
+          'Accept a role invitation',
+          'add',
+          '/me/role-invitation',
+          personal,
+        ],
+      ] as const
+    ).map(
+      ([id, label, icon, href, visible]): NavigationDestinationDefinition => ({
+        id,
+        group: 'personal',
+        label,
+        icon,
+        href: fixed(href),
+        visible,
+      }),
+    ),
+    ...(
+      [
+        [
+          'organization-record',
+          'Organization overview',
+          'organization',
+          '',
+          manages,
+        ],
+        [
+          'organization-people',
+          'People and access',
+          'people',
+          '/people',
+          manages,
+        ],
+        [
+          'organization-relationships',
+          'Networks and affiliations',
+          'organization',
+          '/relationships',
+          manages,
+        ],
+        [
+          'organization-classification',
+          'Classification',
+          'overview',
+          '/classification',
+          manages,
+        ],
+        [
+          'organization-alerts',
+          'Urgent alerts',
+          'notifications',
+          '/alerts',
+          manages,
+        ],
+        ['organization-go-links', 'Go links', 'share', '/go-links', manages],
+        [
+          'organization-settings',
+          'Organization settings',
+          'settings',
+          '/settings',
+          manages,
+        ],
+        [
+          'organization-online-sales',
+          'Online sales',
+          'billing',
+          '/online-sales',
+          onlineSales,
+        ],
+      ] as const
+    ).map(
+      ([id, label, icon, href, visible]): NavigationDestinationDefinition => ({
+        id,
+        group: 'unplaced',
+        label,
+        icon,
+        href: organizationPath(href),
+        visible: inOrganization(visible),
+      }),
+    ),
+    ...(
+      [
+        [
+          'learning-attendance',
+          'My attendance',
+          'calendar',
+          '/learning/attendance',
+          learner,
+        ],
+        [
+          'learning-records',
+          'My academic records',
+          'evidence',
+          '/learning/records',
+          learner,
+        ],
+        [
+          'learning-report-cards',
+          'My report cards',
+          'assessment',
+          '/learning/report-cards',
+          learner,
+        ],
+        [
+          'learning-credentials',
+          'My certificates and badges',
+          'milestone',
+          '/learning/credentials',
+          learner,
+        ],
+        [
+          'learning-support',
+          'My support and wellbeing',
+          'help',
+          '/learning/support',
+          learner,
+        ],
+        [
+          'family-attendance',
+          'Family attendance',
+          'calendar',
+          '/family/attendance',
+          family,
+        ],
+        [
+          'family-records',
+          'Family academic records',
+          'evidence',
+          '/family/records',
+          family,
+        ],
+        [
+          'family-report-cards',
+          'Family report cards',
+          'assessment',
+          '/family/report-cards',
+          family,
+        ],
+        [
+          'family-credentials',
+          'Family certificates and badges',
+          'milestone',
+          '/family/credentials',
+          family,
+        ],
+        [
+          'family-support',
+          'Family support and wellbeing',
+          'help',
+          '/family/support',
+          family,
+        ],
+        [
+          'support-caseload',
+          'Support caseload',
+          'people',
+          '/student-services/support',
+          support,
+        ],
+        [
+          'safeguarding',
+          'Safeguarding',
+          'security',
+          '/student-services/safeguarding',
+          safeguarding,
+        ],
+        ['help', 'Help with your account', 'help', '/help', always],
+        ['privacy', 'Privacy notice', 'document', '/privacy', always],
+        ['terms', 'Terms of use', 'document', '/terms', always],
+      ] as const
+    ).map(
+      ([id, label, icon, href, visible]): NavigationDestinationDefinition => ({
+        id,
+        group: 'unplaced',
+        label,
+        icon,
+        href: fixed(href),
+        visible,
+      }),
+    ),
   ];
+
+/**
+ * Temporary, at the product owner's direction: an organization administrator
+ * acting for themselves also sees the screens their own roles do not open, so
+ * every screen can be found and placed. Presentation only: each page still
+ * shows its own unavailable state and the API still decides access.
+ */
+export function otherRoleDestinations(
+  context: NavigationContext,
+): readonly NavigationDestinationDefinition[] {
+  if (!context.personal || !context.organizationId || !manages(context))
+    return [];
+  return destinationDefinitions.filter(
+    (destination) => !destination.visible(context),
+  );
+}
 
 /**
  * Routes reached from the shell rather than the left navigation: the account
@@ -372,11 +703,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
  * Every other registered route is owned by a destination.
  */
 export const shellOwnedRoutes: readonly string[] = [
-  '/me/role-invitation',
-  '/me/professional-profile',
-  '/me/settings/*',
   '/me/activity',
-  '/me/purchases/*',
   '/notifications',
   '/purchases/:outcome',
   '/finance/payout-return',
@@ -388,10 +715,6 @@ export const shellOwnedRoutes: readonly string[] = [
   '/guardian/*',
   '/teacher/gradebook',
   '/class/:classId',
-  // Public documents, linked from account access and readable signed out.
-  '/privacy',
-  '/terms',
-  '/help',
 ];
 
 export function navigationContext(session: SessionData): NavigationContext {
@@ -401,6 +724,7 @@ export function navigationContext(session: SessionData): NavigationContext {
     organizationId,
     operationId: session.workspace.operationId || null,
     personal: isPersonalContext(session),
+    capabilities,
     can: (capability) => capabilities.includes(capability),
     canAny: (pattern) => capabilities.some((item) => pattern.test(item)),
     experience: (kind) => hasWorkspaceExperience(session.workspace, kind),

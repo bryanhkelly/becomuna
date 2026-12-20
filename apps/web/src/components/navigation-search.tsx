@@ -10,8 +10,8 @@ import { useGuardedNavigate } from './unsaved-changes-guard.js';
 import { navigationDestinations } from '../workspace-navigation.js';
 
 /**
- * Search the pages this session can already open. Results come only from the
- * role-filtered navigation registry, so search never reveals a destination
+ * Search the pages in this session's navigation. Results come only from the
+ * navigation registry, so search never reveals a destination
  * the navigation itself would hide.
  */
 export function searchNavigation(
