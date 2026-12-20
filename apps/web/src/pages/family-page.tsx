@@ -2,11 +2,11 @@ import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate, formatDateTime } from '../lib/format.js';
-import { Button, FamilyPage as FamilyView } from '@becomuna/brentwood';
-import { Link } from 'react-router-dom';
+import { FamilyPage as FamilyView } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { FamilyProgramProgress } from '../components/program-requirements/program-progress.js';
 import { loadedRecordField } from '../components/record-selectors.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';
@@ -139,9 +139,6 @@ export function FamilyPage() {
         : {})}
       reportingLinks={
         <>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/family/programs">Program progress</Link>
-          </Button>
           <ReportingLinks
             reportKeys={[
               'family-contexts',
@@ -150,6 +147,7 @@ export function FamilyPage() {
               'issued-transcripts',
             ]}
           />
+          <FamilyProgramProgress />
         </>
       }
       dependents={queryView(dependents, 'Loading dependents.')}

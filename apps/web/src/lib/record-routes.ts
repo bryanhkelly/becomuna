@@ -97,7 +97,7 @@ export function recordPath(ref: RecordRef): string {
     case 'person':
       return `/organizations/${segment(ref.organizationId)}/people/${segment(ref.personId)}`;
     case 'program-enrollment':
-      return `/organizations/${segment(ref.organizationId)}/people/${segment(ref.personId)}/programs/${segment(ref.enrollmentId)}`;
+      return `/organizations/${segment(ref.organizationId)}/people/${segment(ref.personId)}?section=learning&enrollment=${segment(ref.enrollmentId)}`;
     case 'class':
       return classPath(ref.classId, ref.view);
     case 'session':

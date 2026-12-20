@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { PersonAccessTab } from '../components/person-record/person-access-tab.js';
 import { PersonActivityTab } from '../components/person-record/person-activity-tab.js';
 import { PersonLearningTab } from '../components/person-record/person-learning-tab.js';
+import { PersonProgramEnrollment } from '../components/person-record/person-program-enrollment.js';
 import { PersonRelationshipsTab } from '../components/person-record/person-relationships-tab.js';
 import { PersonSupportTab } from '../components/person-record/person-support-tab.js';
 import { PersonScheduleTab } from '../components/person-record/person-schedule-tab.js';
@@ -154,6 +155,7 @@ export function PersonRecordPage() {
     requested && available.some((tab) => tab === requested)
       ? requested
       : 'overview';
+  const enrollment = search.get('enrollment');
   const tabs: ContentTab[] = data
     ? available.map((id) => ({
         id,
@@ -172,6 +174,8 @@ export function PersonRecordPage() {
               details={details}
               refresh={refresh}
             />
+          ) : id === 'learning' && enrollment ? (
+            <PersonProgramEnrollment record={data} enrollmentId={enrollment} />
           ) : id === 'learning' ? (
             <PersonLearningTab
               record={data}
@@ -319,6 +323,7 @@ export function PersonRecordPage() {
       selectedTab={selectedTab}
       onTabChange={(id) => {
         const next = new URLSearchParams(search);
+        next.delete('enrollment');
         if (id === 'overview') next.delete('section');
         else next.set('section', id);
         setSearch(next, { replace: true });

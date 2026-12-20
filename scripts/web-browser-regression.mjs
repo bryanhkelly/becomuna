@@ -1156,27 +1156,38 @@ try {
         }
       }
       if (persona.key === 'learner-harbor' || persona.key === 'guardian') {
-        // Program progress is reached from My Learning and Family.
-        const home = persona.key === 'guardian' ? '/family' : '/learning';
+        // Program progress is a section of My Learning (a tab) and of the
+        // Family hub (an expandable section), kept in the address.
+        const family = persona.key === 'guardian';
+        const home = family ? '/family' : '/learning';
         await page.goto(new URL(home, webUrl).toString());
         await assertWorkspace(page);
         await page
-          .getByRole('link', {
+          .getByRole(family ? 'button' : 'tab', {
             name: 'Program progress',
             exact: true,
           })
-          .first()
           .click();
-        await page.waitForURL(new URL(home + '/programs', webUrl).toString());
+        await page.waitForURL(
+          (url) =>
+            url.pathname === home &&
+            url.searchParams.get('section') === 'programs',
+        );
         await page
           .getByRole('heading', { name: 'Program progress', exact: true })
           .waitFor();
+        await (
+          family
+            ? page.locator('#program-progress')
+            : page.getByRole('tabpanel')
+        )
+          .getByText(/^(No program enrollments|.+ requirements)$/)
+          .first()
+          .waitFor();
         await inspect(page, persona.key + ' program progress', 1440);
-        coverage.push({
-          persona: persona.key,
-          destination: home + '/programs',
-        });
-        visited.add(home + '/programs');
+        const destination = home + '?section=programs';
+        coverage.push({ persona: persona.key, destination });
+        visited.add(destination);
       }
       if (persona.key === 'teacher') {
         // Record, then correct, the learner's session attendance. The

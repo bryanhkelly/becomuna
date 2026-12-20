@@ -128,15 +128,6 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
-  // Program requirement progress is part of the learner's educational record.
-  '/learning/programs': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
-  },
-  '/family/programs': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
-  },
   '/guardian/attendance': {
     policy: 'redirect',
     pageId: 'redirect.surface',
@@ -487,10 +478,6 @@ export const activityRoutePolicies = {
   },
   // A person record carries learning, guardianship and account details.
   '/organizations/:organizationId/people/:personId': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
-  },
-  '/organizations/:organizationId/people/:personId/programs/:enrollmentId': {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },

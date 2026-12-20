@@ -179,7 +179,7 @@ void test('placements group into program enrollments with class names', () => {
   );
 });
 
-void test('a program enrollment has one address under the person record', () => {
+void test('a program enrollment opens on the person record Learning tab', () => {
   assert.equal(
     recordPath({
       kind: 'program-enrollment',
@@ -187,6 +187,6 @@ void test('a program enrollment has one address under the person record', () => 
       personId: 'p',
       enrollmentId: 'e',
     }),
-    '/organizations/o/people/p/programs/e',
+    '/organizations/o/people/p?section=learning&enrollment=e',
   );
 });
