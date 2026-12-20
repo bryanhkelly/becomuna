@@ -17,7 +17,7 @@ export interface CalendarFeedOccurrence {
   title: string;
   sourceKind: string;
   state: string;
-  organizationName: string;
+  organizationName: string | null;
   startsAt: Date;
   endsAt: Date;
 }
@@ -107,7 +107,9 @@ export function calendarFeedDocument(
       ...(instantOnly ? [] : [`DTEND:${stamp(item.endsAt)}`]),
       `SUMMARY:${textValue(item.title.trim() || 'Busy')}`,
       `CATEGORIES:${textValue(sourceCategory[item.sourceKind] ?? 'Event')}`,
-      `DESCRIPTION:${textValue(item.organizationName)}`,
+      ...(item.organizationName
+        ? [`DESCRIPTION:${textValue(item.organizationName)}`]
+        : []),
       `STATUS:${item.state === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`,
       freeSources.has(item.sourceKind) ? 'TRANSP:TRANSPARENT' : 'TRANSP:OPAQUE',
       'END:VEVENT',

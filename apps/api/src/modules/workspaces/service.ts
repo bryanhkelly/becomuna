@@ -5,7 +5,7 @@ import {
   withSessionSql,
   withWorkspacePrincipal,
 } from '../../foundation/context.js';
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import {
   ApiError,
   requireVisibleResult as one,
@@ -87,7 +87,19 @@ export function validatePersonalCalendarEvent(start: string, end: string) {
   }
 }
 
-function mapPersonalCalendarEvent(row: repository.PersonalCalendarEventRow) {
+/** The calendar relation an appointment is created with. */
+export interface AppointmentRelation {
+  kind: repository.CalendarRelationKind;
+  id: string;
+}
+
+async function projectPersonalCalendarEvent(
+  sql: Sql,
+  row: repository.PersonalCalendarEventRow,
+) {
+  const related = (
+    await repository.personalCalendarEventRelation(sql, row.event_id)
+  ).rows[0];
   return {
     id: row.event_id,
     calendarId: row.calendar_id,
@@ -96,6 +108,9 @@ function mapPersonalCalendarEvent(row: repository.PersonalCalendarEventRow) {
     organizationId: row.organization_id,
     organizationName: row.organization_name,
     operationId: row.operation_id,
+    relatedTo: related
+      ? { kind: related.kind, id: related.id, label: related.label }
+      : null,
     startsAt: row.starts_at.toISOString(),
     endsAt: row.ends_at.toISOString(),
     timezone: row.timezone,
@@ -239,7 +254,7 @@ export function createWorkspaceService(database: Database) {
         async (sql, principal) => {
           requirePersonalParticipation(principal);
           const rows = await repository.personalCalendarEvent(sql, eventId);
-          return mapPersonalCalendarEvent(one(rows.rows));
+          return projectPersonalCalendarEvent(sql, one(rows.rows));
         },
       );
     },
@@ -247,7 +262,8 @@ export function createWorkspaceService(database: Database) {
       credential: string,
       eventId: string,
       body: {
-        operationId: string;
+        operationId?: string;
+        relatedTo?: AppointmentRelation | null;
         title: string;
         startsAt: string;
         endsAt: string;
@@ -262,20 +278,57 @@ export function createWorkspaceService(database: Database) {
         false,
         async (sql, principal) => {
           requirePersonalParticipation(principal);
-          requireOperationWorkspace(principal, body.operationId);
+          if (body.operationId)
+            requireOperationWorkspace(principal, body.operationId);
           const rows = await repository.createPersonalCalendarEvent(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             eventId,
             ...body,
           });
-          return mapPersonalCalendarEvent(one(rows.rows));
+          const created = one(rows.rows);
+          if (body.relatedTo !== undefined)
+            await repository.relatePersonalCalendarEvents(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              eventIds: [eventId],
+              relatedTo: body.relatedTo,
+            });
+          return projectPersonalCalendarEvent(
+            sql,
+            one(
+              (await repository.personalCalendarEvent(sql, created.event_id))
+                .rows,
+            ),
+          );
+        },
+      );
+    },
+    personalCalendarRelations(credential: string, query: { query?: string }) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.personalCalendarRelations(
+            sql,
+            query.query,
+          );
+          return {
+            items: rows.rows.map((row) => ({
+              kind: row.kind,
+              id: row.id,
+              label: row.label,
+              organizationName: row.organization_name,
+            })),
+          };
         },
       );
     },
     searchPersonalCalendarInvitees(
       credential: string,
-      query: { operationId: string; query: string },
+      query: { operationId?: string; query: string },
     ) {
       return withSessionPrincipal(
         database,
@@ -283,7 +336,8 @@ export function createWorkspaceService(database: Database) {
         true,
         async (sql, principal) => {
           requirePersonalParticipation(principal);
-          requireOperationWorkspace(principal, query.operationId);
+          if (query.operationId)
+            requireOperationWorkspace(principal, query.operationId);
           const rows = await repository.searchPersonalCalendarInvitees(
             sql,
             query,
@@ -320,7 +374,7 @@ export function createWorkspaceService(database: Database) {
             eventId,
             ...body,
           });
-          return mapPersonalCalendarEvent(one(rows.rows));
+          return projectPersonalCalendarEvent(sql, one(rows.rows));
         },
       );
     },
@@ -336,7 +390,7 @@ export function createWorkspaceService(database: Database) {
             digest: principal.digest,
             eventId,
           });
-          return mapPersonalCalendarEvent(one(rows.rows));
+          return projectPersonalCalendarEvent(sql, one(rows.rows));
         },
       );
     },
@@ -344,7 +398,8 @@ export function createWorkspaceService(database: Database) {
       credential: string,
       seriesId: string,
       body: {
-        operationId: string;
+        operationId?: string;
+        relatedTo?: AppointmentRelation | null;
         title: string;
         startsAt: string;
         endsAt: string;
@@ -362,13 +417,21 @@ export function createWorkspaceService(database: Database) {
         false,
         async (sql, principal) => {
           requirePersonalParticipation(principal);
-          requireOperationWorkspace(principal, body.operationId);
+          if (body.operationId)
+            requireOperationWorkspace(principal, body.operationId);
           const rows = await repository.createPersonalCalendarSeries(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             seriesId,
             ...body,
           });
+          if (body.relatedTo !== undefined)
+            await repository.relatePersonalCalendarEvents(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              eventIds: rows.rows.map((row) => row.event_id),
+              relatedTo: body.relatedTo,
+            });
           return {
             seriesId,
             occurrences: rows.rows.map((row) => ({
@@ -445,7 +508,7 @@ export function createWorkspaceService(database: Database) {
     personalCalendarBusy(
       credential: string,
       query: {
-        operationId: string;
+        operationId?: string;
         personIds: string;
         startsAt: string;
         endsAt: string;
@@ -472,7 +535,8 @@ export function createWorkspaceService(database: Database) {
         true,
         async (sql, principal) => {
           requirePersonalParticipation(principal);
-          requireOperationWorkspace(principal, query.operationId);
+          if (query.operationId)
+            requireOperationWorkspace(principal, query.operationId);
           const rows = await repository.personalCalendarBusy(sql, {
             ...query,
             personIds,
@@ -591,7 +655,7 @@ export function createWorkspaceService(database: Database) {
             eventId,
             response,
           });
-          return mapPersonalCalendarEvent(one(rows.rows));
+          return projectPersonalCalendarEvent(sql, one(rows.rows));
         },
       );
     },

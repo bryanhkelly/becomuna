@@ -278,7 +278,7 @@ type EntryRecord =
   | {
       kind: 'account';
       destination?: { href: string; label: string };
-      organizationName: string;
+      organizationName: string | null;
       invitation?: { eventId: string; response: string };
     }
   | {
@@ -319,8 +319,8 @@ export function CalendarPage() {
   const [search, setSearch] = useSearchParams();
   const timezone = viewerTimeZone();
   const personal = isPersonalContext(session);
-  // Appointments belong to an organization the person takes part in.
-  const canAddAppointment = personal && Boolean(session?.organizations.length);
+  // An appointment belongs to the person, so it needs no organization.
+  const canAddAppointment = personal;
   const organizationId = session?.workspace.organizationId;
   const operationId = session?.workspace.operationId;
   const capabilities = session?.workspace.capabilities ?? [];
@@ -690,7 +690,9 @@ export function CalendarPage() {
       const invitation = record.invitation;
       return {
         ...(record.destination ? { primaryLink: record.destination } : {}),
-        facts: [{ label: 'Organization', value: record.organizationName }],
+        facts: record.organizationName
+          ? [{ label: 'Organization', value: record.organizationName }]
+          : [],
         ...(invitation
           ? {
               actionsLabel: 'Your invitation',

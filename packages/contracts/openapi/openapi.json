@@ -142700,6 +142700,7 @@
                     "organizationId",
                     "organizationName",
                     "operationId",
+                    "relatedTo",
                     "startsAt",
                     "endsAt",
                     "timezone",
@@ -142722,15 +142723,53 @@
                       "type": "string"
                     },
                     "organizationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                     },
                     "organizationName": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "operationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "relatedTo": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "organization",
+                            "program",
+                            "class"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "startsAt": {
                       "type": "string",
@@ -142944,7 +142983,6 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "operationId",
                   "title",
                   "startsAt",
                   "endsAt",
@@ -142954,7 +142992,35 @@
                 "properties": {
                   "operationId": {
                     "type": "string",
-                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "deprecated": true,
+                    "description": "Places the appointment on the person’s calendar in one operation. Leave it out: an appointment belongs to the person."
+                  },
+                  "relatedTo": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "description": "The organization, program or class the appointment is about, from the list of relations. Optional.",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "organization",
+                          "program",
+                          "class"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                      }
+                    }
                   },
                   "title": {
                     "type": "string",
@@ -143047,6 +143113,7 @@
                     "organizationId",
                     "organizationName",
                     "operationId",
+                    "relatedTo",
                     "startsAt",
                     "endsAt",
                     "timezone",
@@ -143069,15 +143136,53 @@
                       "type": "string"
                     },
                     "organizationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                     },
                     "organizationName": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "operationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "relatedTo": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "organization",
+                            "program",
+                            "class"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "startsAt": {
                       "type": "string",
@@ -143405,13 +143510,244 @@
         }
       }
     },
+    "/api/v1/me/calendar/relations": {
+      "get": {
+        "operationId": "listMyCalendarRelations",
+        "summary": "What the person may relate an appointment to",
+        "tags": [
+          "Workspaces"
+        ],
+        "description": "The organizations, programs and classes the person takes part in, optionally filtered by name. A relation is a label for the participants of the appointment and gives nobody else access to it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "query",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "id",
+                          "label",
+                          "organizationName"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "organization",
+                              "program",
+                              "class"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "organizationName": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/calendar/invitees": {
       "get": {
         "operationId": "searchMyCalendarInvitees",
         "tags": [
           "Workspaces"
         ],
-        "description": "People the actor may invite to a personal appointment in the operation, by name. Returns display names only, never the actor, and nothing for queries shorter than two characters.",
+        "description": "People the actor may invite to a personal appointment, by name: people they share an operation with or whose directory they read, or the people in one operation when it is given. Returns display names only, never the actor, and nothing for queries shorter than two characters.",
         "parameters": [
           {
             "schema": {
@@ -143420,7 +143756,7 @@
             },
             "in": "query",
             "name": "operationId",
-            "required": true
+            "required": false
           },
           {
             "schema": {
@@ -143780,6 +144116,7 @@
                     "organizationId",
                     "organizationName",
                     "operationId",
+                    "relatedTo",
                     "startsAt",
                     "endsAt",
                     "timezone",
@@ -143802,15 +144139,53 @@
                       "type": "string"
                     },
                     "organizationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                     },
                     "organizationName": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "operationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "relatedTo": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "organization",
+                            "program",
+                            "class"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "startsAt": {
                       "type": "string",
@@ -144203,6 +144578,7 @@
                     "organizationId",
                     "organizationName",
                     "operationId",
+                    "relatedTo",
                     "startsAt",
                     "endsAt",
                     "timezone",
@@ -144225,15 +144601,53 @@
                       "type": "string"
                     },
                     "organizationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                     },
                     "organizationName": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "operationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "relatedTo": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "organization",
+                            "program",
+                            "class"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "startsAt": {
                       "type": "string",
@@ -144650,6 +145064,7 @@
                     "organizationId",
                     "organizationName",
                     "operationId",
+                    "relatedTo",
                     "startsAt",
                     "endsAt",
                     "timezone",
@@ -144672,15 +145087,53 @@
                       "type": "string"
                     },
                     "organizationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                     },
                     "organizationName": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "operationId": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "relatedTo": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "organization",
+                            "program",
+                            "class"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "startsAt": {
                       "type": "string",
@@ -145120,14 +145573,23 @@
                             "type": "string"
                           },
                           "organizationId": {
-                            "type": "string",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                           },
                           "organizationName": {
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "operationId": {
-                            "type": "string",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                           },
                           "startsAt": {
@@ -146864,7 +147326,6 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "operationId",
                   "title",
                   "startsAt",
                   "endsAt",
@@ -146877,7 +147338,35 @@
                 "properties": {
                   "operationId": {
                     "type": "string",
-                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "deprecated": true,
+                    "description": "Places the appointment on the person’s calendar in one operation. Leave it out: an appointment belongs to the person."
+                  },
+                  "relatedTo": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "description": "The organization, program or class the appointment is about, from the list of relations. Optional.",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "organization",
+                          "program",
+                          "class"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                      }
+                    }
                   },
                   "title": {
                     "type": "string",
@@ -148200,7 +148689,7 @@
             },
             "in": "query",
             "name": "operationId",
-            "required": true
+            "required": false
           },
           {
             "schema": {

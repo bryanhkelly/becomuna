@@ -139,9 +139,9 @@ export const personalCalendarProjection = collectionSchemaOf(
       ],
     },
     state: text,
-    organizationId: uuidSchema,
-    organizationName: text,
-    operationId: uuidSchema,
+    organizationId: nullableUuid,
+    organizationName: nullableText,
+    operationId: nullableUuid,
     startsAt: { type: 'string', format: 'date-time' },
     endsAt: { type: 'string', format: 'date-time' },
     timezone: text,
@@ -156,14 +156,40 @@ export const personalCalendarProjection = collectionSchemaOf(
   }),
 );
 
+export const calendarRelationKind = {
+  type: 'string',
+  enum: ['organization', 'program', 'class'],
+} as const;
+
+export const calendarRelationsProjection = recordSchemaOf({
+  items: {
+    type: 'array',
+    maxItems: 50,
+    items: recordSchemaOf({
+      kind: calendarRelationKind,
+      id: uuidSchema,
+      label: text,
+      organizationName: text,
+    }),
+  },
+});
+
 export const personalCalendarEventProjection = recordSchemaOf({
   id: uuidSchema,
   calendarId: uuidSchema,
   title: text,
   state: text,
-  organizationId: uuidSchema,
-  organizationName: text,
-  operationId: uuidSchema,
+  organizationId: nullableUuid,
+  organizationName: nullableText,
+  operationId: nullableUuid,
+  relatedTo: {
+    ...recordSchemaOf({
+      kind: calendarRelationKind,
+      id: uuidSchema,
+      label: text,
+    }),
+    nullable: true,
+  },
   startsAt: { type: 'string', format: 'date-time' },
   endsAt: { type: 'string', format: 'date-time' },
   timezone: text,

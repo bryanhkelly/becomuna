@@ -31,8 +31,8 @@ export function dailyAgenda<T extends TimedRecord>(
 export function workspaceLearningAgenda<
   T extends TimedRecord & {
     source: string;
-    organizationId: string;
-    operationId: string;
+    organizationId: string | null;
+    operationId: string | null;
   },
 >(
   items: readonly T[],

@@ -49,9 +49,20 @@ void test('feed document is RFC 5545 with escaped, folded text', () => {
         startsAt: new Date('2026-12-22T12:00:00Z'),
         endsAt: new Date('2026-12-22T12:00:00Z'),
       },
+      {
+        id: 'dddddddd-1111-4111-8111-111111111111',
+        title: 'My own appointment',
+        sourceKind: 'personal',
+        state: 'scheduled',
+        organizationName: null,
+        startsAt: new Date('2026-12-23T12:00:00Z'),
+        endsAt: new Date('2026-12-23T13:00:00Z'),
+      },
     ],
     new Date('2026-12-17T00:00:00Z'),
   );
+  assert.match(document, /SUMMARY:My own appointment/);
+  assert.equal(document.match(/DESCRIPTION:/g)?.length, 2);
   assert.ok(document.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'));
   assert.ok(document.endsWith('END:VCALENDAR\r\n'));
   assert.match(document, /REFRESH-INTERVAL;VALUE=DURATION:PT1H/);

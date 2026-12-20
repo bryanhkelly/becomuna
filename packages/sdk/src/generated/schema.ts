@@ -5281,6 +5281,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/calendar/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the person may relate an appointment to
+         * @description The organizations, programs and classes the person takes part in, optionally filtered by name. A relation is a label for the participants of the appointment and gives nobody else access to it.
+         */
+        get: operations["listMyCalendarRelations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/calendar/invitees": {
         parameters: {
             query?: never;
@@ -5288,7 +5308,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description People the actor may invite to a personal appointment in the operation, by name. Returns display names only, never the actor, and nothing for queries shorter than two characters. */
+        /** @description People the actor may invite to a personal appointment, by name: people they share an operation with or whose directory they read, or the people in one operation when it is given. Returns display names only, never the actor, and nothing for queries shorter than two characters. */
         get: operations["searchMyCalendarInvitees"];
         put?: never;
         post?: never;
@@ -64099,9 +64119,15 @@ export interface operations {
                         calendarId: string;
                         title: string;
                         state: string;
-                        organizationId: string;
-                        organizationName: string;
-                        operationId: string;
+                        organizationId: string | null;
+                        organizationName: string | null;
+                        operationId: string | null;
+                        relatedTo: {
+                            /** @enum {string} */
+                            kind: "organization" | "program" | "class";
+                            id: string;
+                            label: string;
+                        } | null;
                         /** Format: date-time */
                         startsAt: string;
                         /** Format: date-time */
@@ -64194,7 +64220,17 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    operationId: string;
+                    /**
+                     * @deprecated
+                     * @description Places the appointment on the person’s calendar in one operation. Leave it out: an appointment belongs to the person.
+                     */
+                    operationId?: string;
+                    /** @description The organization, program or class the appointment is about, from the list of relations. Optional. */
+                    relatedTo?: {
+                        /** @enum {string} */
+                        kind: "organization" | "program" | "class";
+                        id: string;
+                    } | null;
                     title: string;
                     /** Format: date-time */
                     startsAt: string;
@@ -64217,9 +64253,15 @@ export interface operations {
                         calendarId: string;
                         title: string;
                         state: string;
-                        organizationId: string;
-                        organizationName: string;
-                        operationId: string;
+                        organizationId: string | null;
+                        organizationName: string | null;
+                        operationId: string | null;
+                        relatedTo: {
+                            /** @enum {string} */
+                            kind: "organization" | "program" | "class";
+                            id: string;
+                            label: string;
+                        } | null;
                         /** Format: date-time */
                         startsAt: string;
                         /** Format: date-time */
@@ -64350,10 +64392,98 @@ export interface operations {
             };
         };
     };
+    listMyCalendarRelations: {
+        parameters: {
+            query?: {
+                query?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            kind: "organization" | "program" | "class";
+                            id: string;
+                            label: string;
+                            organizationName: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     searchMyCalendarInvitees: {
         parameters: {
             query: {
-                operationId: string;
+                operationId?: string;
                 query: string;
             };
             header?: {
@@ -64494,9 +64624,15 @@ export interface operations {
                         calendarId: string;
                         title: string;
                         state: string;
-                        organizationId: string;
-                        organizationName: string;
-                        operationId: string;
+                        organizationId: string | null;
+                        organizationName: string | null;
+                        operationId: string | null;
+                        relatedTo: {
+                            /** @enum {string} */
+                            kind: "organization" | "program" | "class";
+                            id: string;
+                            label: string;
+                        } | null;
                         /** Format: date-time */
                         startsAt: string;
                         /** Format: date-time */
@@ -64653,9 +64789,15 @@ export interface operations {
                         calendarId: string;
                         title: string;
                         state: string;
-                        organizationId: string;
-                        organizationName: string;
-                        operationId: string;
+                        organizationId: string | null;
+                        organizationName: string | null;
+                        operationId: string | null;
+                        relatedTo: {
+                            /** @enum {string} */
+                            kind: "organization" | "program" | "class";
+                            id: string;
+                            label: string;
+                        } | null;
                         /** Format: date-time */
                         startsAt: string;
                         /** Format: date-time */
@@ -64819,9 +64961,15 @@ export interface operations {
                         calendarId: string;
                         title: string;
                         state: string;
-                        organizationId: string;
-                        organizationName: string;
-                        operationId: string;
+                        organizationId: string | null;
+                        organizationName: string | null;
+                        operationId: string | null;
+                        relatedTo: {
+                            /** @enum {string} */
+                            kind: "organization" | "program" | "class";
+                            id: string;
+                            label: string;
+                        } | null;
                         /** Format: date-time */
                         startsAt: string;
                         /** Format: date-time */
@@ -64967,9 +65115,9 @@ export interface operations {
                             /** @enum {string} */
                             source: "learning" | "teaching" | "event" | "conference" | "supervision" | "personal" | "closure" | "due" | "family";
                             state: string;
-                            organizationId: string;
-                            organizationName: string;
-                            operationId: string;
+                            organizationId: string | null;
+                            organizationName: string | null;
+                            operationId: string | null;
                             /** Format: date-time */
                             startsAt: string;
                             /** Format: date-time */
@@ -65602,7 +65750,17 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    operationId: string;
+                    /**
+                     * @deprecated
+                     * @description Places the appointment on the person’s calendar in one operation. Leave it out: an appointment belongs to the person.
+                     */
+                    operationId?: string;
+                    /** @description The organization, program or class the appointment is about, from the list of relations. Optional. */
+                    relatedTo?: {
+                        /** @enum {string} */
+                        kind: "organization" | "program" | "class";
+                        id: string;
+                    } | null;
                     title: string;
                     /** Format: date-time */
                     startsAt: string;
@@ -66120,7 +66278,7 @@ export interface operations {
     listMyCalendarBusy: {
         parameters: {
             query: {
-                operationId: string;
+                operationId?: string;
                 /** @description Up to 25 person ids, separated by commas */
                 personIds: string;
                 startsAt: string;

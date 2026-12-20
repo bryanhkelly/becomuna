@@ -129,8 +129,12 @@ export function PersonalPeriodReport() {
       ]).map((row) => ({
         id: row.id,
         title: row.title,
-        organization: row.organizationName,
-        organizationHref: organizationRecordLink(row.organizationId).href,
+        ...(row.organizationName ? { organization: row.organizationName } : {}),
+        ...(row.organizationId
+          ? {
+              organizationHref: organizationRecordLink(row.organizationId).href,
+            }
+          : {}),
         type: accountCalendarSourceLabel(row.source),
         state: row.state,
         starts: formatDateTime(row.startsAt),

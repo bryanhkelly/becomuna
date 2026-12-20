@@ -106,6 +106,10 @@ and facilitation for the selected workspace. Its screen is titled Workspace
 calendar. It does not include personal appointments or community events, and
 My Calendar does not include conferences, supervision, or facilitation.
 
+A personal appointment belongs to the person, with or without an organization
+(migration 0155). It may be related to an organization, program or class; the
+relation gives nobody else access.
+
 Migration 0073 includes a personal appointment when the actor is a participant
 on an owner calendar. Its source is `personal`. My Calendar labels that source
 Personal appointment and opens the appointment record, where an invitee can

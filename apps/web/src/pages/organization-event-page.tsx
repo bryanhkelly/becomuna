@@ -388,7 +388,6 @@ export function OrganizationEventPage() {
                 <Notice tone="danger">{invitation.error.message}</Notice>
               ) : null}
               <InviteePicker
-                kind="organization-event"
                 operationId={event.operationId}
                 value={(invitees.data ?? []).map((person) => ({
                   personId: person.personId,

@@ -47,4 +47,4 @@ Start with [instruction-delivery integration scenarios](../../apps/api/tests/int
 
 ## Limitations
 
-Verify mixed online/physical schedules and bounded completeness; route optimization must preserve calendar sources. My Calendar and the workspace calendar remain separate reads: the account read is class sessions, community events, and personal appointments; the workspace read is learning, teaching, conferences, supervision, and facilitation for the selected workspace. Review [active development state](../development/STATE.json) before assigning work.
+Verify mixed online/physical schedules and bounded completeness; route optimization must preserve calendar sources. My Calendar and the workspace calendar remain separate reads: the account read is class sessions, community events, and personal appointments, which belong to the person and need no organization; the workspace read is learning, teaching, conferences, supervision, and facilitation for the selected workspace. Review [active development state](../development/STATE.json) before assigning work.

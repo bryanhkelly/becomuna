@@ -5,7 +5,7 @@ import {
   type ComboboxOption,
 } from '@becomuna/brentwood';
 import { useState, type FormEvent } from 'react';
-import { unwrap, type apiHeaders } from '../lib/api.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useDebounced } from './record-selectors.js';
@@ -17,8 +17,8 @@ export interface Invitee {
 
 /**
  * Choose invitees by name. Options come from a server-side search that only
- * returns people the invitation rule accepts: appointment invitees (never the
- * organizer, at most 25) or organization event invitees (organizers only, at
+ * returns people the invitation rule accepts: appointment invitees (people the
+ * organizer shares an operation with or whose directory they read, at most 25) or organization event invitees (organizers only, at
  * most 500).
  */
 export function InviteePicker({
@@ -26,37 +26,33 @@ export function InviteePicker({
   value,
   onChange,
   disabled = false,
-  kind = 'appointment',
-  headers,
 }: {
-  operationId: string;
+  /** The organization event's operation. An appointment has none. */
+  operationId?: string;
   value: readonly Invitee[];
   onChange: (next: Invitee[]) => void;
   disabled?: boolean;
-  kind?: 'appointment' | 'organization-event';
-  /** The workspace to search in, when it is not the selected one. */
-  headers?: ReturnType<typeof apiHeaders>;
 }) {
-  const { client, scopeKey, headers: workspaceHeaders } = useScopedSdk();
+  const { client, scopeKey, headers } = useScopedSdk();
   const [query, setQuery] = useState('');
   const name = useDebounced(query.trim());
   const search = useSdkQuery(
-    `${scopeKey}:invitee-search:${kind}:${operationId}:${name}`,
+    `${scopeKey}:invitee-search:${operationId ?? 'appointment'}:${name}`,
     async (signal) => {
       if (name.length < 2) return [];
-      const request = {
-        signal,
-        headers: headers ?? workspaceHeaders,
-        params: { query: { operationId, query: name } },
-      };
-      return kind === 'appointment'
-        ? unwrap(await client.GET('/api/v1/me/calendar/invitees', request))
-            .items
+      return operationId
+        ? unwrap(
+            await client.GET('/api/v1/organization-events/invitee-candidates', {
+              signal,
+              headers,
+              params: { query: { operationId, query: name } },
+            }),
+          ).items
         : unwrap(
-            await client.GET(
-              '/api/v1/organization-events/invitee-candidates',
-              request,
-            ),
+            await client.GET('/api/v1/me/calendar/invitees', {
+              signal,
+              params: { query: { query: name } },
+            }),
           ).items;
     },
   );
@@ -64,7 +60,7 @@ export function InviteePicker({
   const options: ComboboxOption[] = (search.data ?? [])
     .filter((person) => !chosen.has(person.personId))
     .map((person) => ({ value: person.personId, label: person.displayName }));
-  const full = value.length >= (kind === 'appointment' ? 25 : 500);
+  const full = value.length >= (operationId ? 500 : 25);
 
   return (
     <div
@@ -77,9 +73,9 @@ export function InviteePicker({
       <Field
         label="Invitees"
         description={
-          kind === 'appointment'
-            ? 'Search by name. Invitees see the organizer and themselves, not each other.'
-            : 'Search people in this operation by name. Invitees see the event on their calendar once it is published, and are told about changes.'
+          operationId
+            ? 'Search people in this operation by name. Invitees see the event on their calendar once it is published, and are told about changes.'
+            : 'Optional. Search by name. Invitees see the organizer and themselves, not each other.'
         }
       >
         <Combobox
@@ -102,7 +98,7 @@ export function InviteePicker({
                 ? 'Searching people...'
                 : search.error
                   ? 'People could not be loaded.'
-                  : 'No matching people in this operation.'
+                  : 'No matching people.'
           }
           disabled={disabled || full}
         />

@@ -104,9 +104,9 @@ export interface PersonalCalendarRow extends QueryResultRow {
     | 'due'
     | 'family';
   event_state: string;
-  organization_id: string;
-  organization_name: string;
-  operation_id: string;
+  organization_id: string | null;
+  organization_name: string | null;
+  operation_id: string | null;
   starts_at: Date;
   ends_at: Date;
   timezone: string;
@@ -147,9 +147,9 @@ export interface PersonalCalendarEventRow extends QueryResultRow {
   calendar_id: string;
   title: string;
   event_state: string;
-  organization_id: string;
-  organization_name: string;
-  operation_id: string;
+  organization_id: string | null;
+  organization_name: string | null;
+  operation_id: string | null;
   starts_at: Date;
   ends_at: Date;
   timezone: string;
@@ -174,7 +174,7 @@ export function createPersonalCalendarEvent(
   input: {
     sessionId: string;
     digest: string;
-    operationId: string;
+    operationId?: string;
     eventId: string;
     title: string;
     startsAt: string;
@@ -189,7 +189,7 @@ export function createPersonalCalendarEvent(
     [
       input.sessionId,
       input.digest,
-      input.operationId,
+      input.operationId ?? null,
       input.eventId,
       input.title,
       input.startsAt,
@@ -200,14 +200,61 @@ export function createPersonalCalendarEvent(
   );
 }
 
+export type CalendarRelationKind = 'organization' | 'program' | 'class';
+
+export interface CalendarRelationRow extends QueryResultRow {
+  kind: CalendarRelationKind;
+  id: string;
+  label: string;
+}
+
+/** What an appointment the person takes part in is related to, if anything. */
+export function personalCalendarEventRelation(sql: Sql, eventId: string) {
+  return sql.query<CalendarRelationRow>(
+    `SELECT kind, id, label
+     FROM becomuna_auth.my_calendar_event_relation($1)`,
+    [eventId],
+  );
+}
+
+export function personalCalendarRelations(sql: Sql, query: string | undefined) {
+  return sql.query<CalendarRelationRow & { organization_name: string }>(
+    `SELECT kind, id, label, organization_name
+     FROM becomuna_auth.my_calendar_relations($1, 50)`,
+    [query ?? null],
+  );
+}
+
+export function relatePersonalCalendarEvents(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventIds: string[];
+    relatedTo: { kind: CalendarRelationKind; id: string } | null;
+  },
+) {
+  return sql.query<{ changed: number }>(
+    `SELECT becomuna_auth.relate_my_calendar_events($1, $2, $3::uuid[], $4, $5)
+       AS changed`,
+    [
+      input.sessionId,
+      input.digest,
+      input.eventIds,
+      input.relatedTo?.kind ?? null,
+      input.relatedTo?.id ?? null,
+    ],
+  );
+}
+
 export function searchPersonalCalendarInvitees(
   sql: Sql,
-  input: { operationId: string; query: string },
+  input: { operationId?: string; query: string },
 ) {
   return sql.query<{ person_id: string; display_name: string }>(
     `SELECT person_id, display_name
      FROM becomuna_auth.personal_calendar_invitee_search($1, $2, 10)`,
-    [input.operationId, input.query],
+    [input.operationId ?? null, input.query],
   );
 }
 
@@ -299,7 +346,7 @@ export interface CalendarFeedRow extends QueryResultRow {
   title: string;
   source_kind: string;
   event_state: string;
-  organization_name: string;
+  organization_name: string | null;
   starts_at: Date;
   ends_at: Date;
 }
@@ -326,7 +373,7 @@ export function createPersonalCalendarSeries(
   input: {
     sessionId: string;
     digest: string;
-    operationId: string;
+    operationId?: string;
     seriesId: string;
     title: string;
     startsAt: string;
@@ -345,7 +392,7 @@ export function createPersonalCalendarSeries(
     [
       input.sessionId,
       input.digest,
-      input.operationId,
+      input.operationId ?? null,
       input.seriesId,
       input.title,
       input.startsAt,
@@ -427,7 +474,7 @@ export function workspaceCalendar(
 export function personalCalendarBusy(
   sql: Sql,
   input: {
-    operationId: string;
+    operationId?: string;
     personIds: readonly string[];
     startsAt: string;
     endsAt: string;
@@ -436,7 +483,7 @@ export function personalCalendarBusy(
   return sql.query<{ person_id: string }>(
     `SELECT person_id
      FROM becomuna_auth.personal_calendar_busy($1, $2::uuid[], $3, $4)`,
-    [input.operationId, input.personIds, input.startsAt, input.endsAt],
+    [input.operationId ?? null, input.personIds, input.startsAt, input.endsAt],
   );
 }
 

@@ -12,6 +12,8 @@ import {
   calendarEventLinkProjection,
   calendarEventSeriesProjection,
   calendarFeedProjection,
+  calendarRelationKind,
+  calendarRelationsProjection,
   calendarSeriesCancellationProjection,
   calendarSeriesChangeProjection,
   createdCalendarSeriesProjection,
@@ -24,7 +26,24 @@ import {
   workspaceCalendarProjection,
   workspaceProjection,
 } from './contracts.js';
-import { createWorkspaceService } from './service.js';
+import { createWorkspaceService, type AppointmentRelation } from './service.js';
+
+const appointmentOperation = {
+  ...uuidSchema,
+  deprecated: true,
+  description:
+    'Places the appointment on the person’s calendar in one operation. Leave it out: an appointment belongs to the person.',
+} as const;
+
+const appointmentRelation = {
+  type: 'object',
+  nullable: true,
+  additionalProperties: false,
+  required: ['kind', 'id'],
+  description:
+    'The organization, program or class the appointment is about, from the list of relations. Optional.',
+  properties: { kind: calendarRelationKind, id: uuidSchema },
+} as const;
 
 export function registerWorkspaceRoutes(
   app: FastifyInstance,
@@ -123,7 +142,6 @@ export function registerWorkspaceRoutes(
           type: 'object',
           additionalProperties: false,
           required: [
-            'operationId',
             'title',
             'startsAt',
             'endsAt',
@@ -131,7 +149,8 @@ export function registerWorkspaceRoutes(
             'inviteePersonIds',
           ],
           properties: {
-            operationId: uuidSchema,
+            operationId: appointmentOperation,
+            relatedTo: appointmentRelation,
             title: { type: 'string', minLength: 1, maxLength: 200 },
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
@@ -160,7 +179,8 @@ export function registerWorkspaceRoutes(
         bearerCredential(request.headers.authorization),
         (request.params as { eventId: string }).eventId,
         request.body as {
-          operationId: string;
+          operationId?: string;
+          relatedTo?: AppointmentRelation | null;
           title: string;
           startsAt: string;
           endsAt: string;
@@ -168,6 +188,37 @@ export function registerWorkspaceRoutes(
           inviteePersonIds: string[];
         },
       ),
+  );
+  app.get(
+    '/api/v1/me/calendar/relations',
+    {
+      schema: {
+        operationId: 'listMyCalendarRelations',
+        tags: ['Workspaces'],
+        summary: 'What the person may relate an appointment to',
+        description:
+          'The organizations, programs and classes the person takes part in, optionally filtered by name. A relation is a label for the participants of the appointment and gives nobody else access to it.',
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { query: { type: 'string', maxLength: 100 } },
+        },
+        response: {
+          200: calendarRelationsProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.personalCalendarRelations(
+        bearerCredential(request.headers.authorization),
+        request.query as { query?: string },
+      );
+    },
   );
   const personalEventParams = {
     type: 'object',
@@ -192,11 +243,11 @@ export function registerWorkspaceRoutes(
         tags: ['Workspaces'],
         security: [{ bearerAuth: [] }],
         description:
-          'People the actor may invite to a personal appointment in the operation, by name. Returns display names only, never the actor, and nothing for queries shorter than two characters.',
+          'People the actor may invite to a personal appointment, by name: people they share an operation with or whose directory they read, or the people in one operation when it is given. Returns display names only, never the actor, and nothing for queries shorter than two characters.',
         querystring: {
           type: 'object',
           additionalProperties: false,
-          required: ['operationId', 'query'],
+          required: ['query'],
           properties: {
             operationId: uuidSchema,
             query: { type: 'string', minLength: 2, maxLength: 100 },
@@ -233,7 +284,7 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.searchPersonalCalendarInvitees(
         bearerCredential(request.headers.authorization),
-        request.query as { operationId: string; query: string },
+        request.query as { operationId?: string; query: string },
       ),
   );
   app.post(
@@ -536,7 +587,6 @@ export function registerWorkspaceRoutes(
           type: 'object',
           additionalProperties: false,
           required: [
-            'operationId',
             'title',
             'startsAt',
             'endsAt',
@@ -547,7 +597,8 @@ export function registerWorkspaceRoutes(
             'count',
           ],
           properties: {
-            operationId: uuidSchema,
+            operationId: appointmentOperation,
+            relatedTo: appointmentRelation,
             title: { type: 'string', minLength: 1, maxLength: 200 },
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
@@ -579,7 +630,8 @@ export function registerWorkspaceRoutes(
         bearerCredential(request.headers.authorization),
         (request.params as { seriesId: string }).seriesId,
         request.body as {
-          operationId: string;
+          operationId?: string;
+          relatedTo?: AppointmentRelation | null;
           title: string;
           startsAt: string;
           endsAt: string;
@@ -692,7 +744,7 @@ export function registerWorkspaceRoutes(
         querystring: {
           type: 'object',
           additionalProperties: false,
-          required: ['operationId', 'personIds', 'startsAt', 'endsAt'],
+          required: ['personIds', 'startsAt', 'endsAt'],
           properties: {
             operationId: uuidSchema,
             personIds: {

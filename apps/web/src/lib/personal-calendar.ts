@@ -299,3 +299,21 @@ export function personalCalendarWeek(date: Date, locale?: string) {
     days,
   };
 }
+
+export const appointmentRelationKinds = {
+  organization: 'Organization',
+  program: 'Program',
+  class: 'Class',
+} as const;
+
+/** What an appointment is about. It gives nobody access to the appointment. */
+export interface AppointmentRelation {
+  kind: keyof typeof appointmentRelationKinds;
+  id: string;
+  label: string;
+}
+
+/** Names the kind too: a class and its program often share a title. */
+export function appointmentRelationLabel(relation: AppointmentRelation) {
+  return `${appointmentRelationKinds[relation.kind]}: ${relation.label}`;
+}

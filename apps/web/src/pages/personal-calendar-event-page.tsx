@@ -15,6 +15,7 @@ import { usePageForm } from '../lib/page-form.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
+  appointmentRelationKinds,
   localDateTimeInput,
   localDateTimeInstant,
 } from '../lib/personal-calendar.js';
@@ -192,9 +193,24 @@ export function PersonalCalendarEventPage() {
             event: {
               title: event.title,
               statusLabel: event.state.replaceAll('_', ' '),
-              organizationName: event.organizationName,
-              organizationHref: organizationRecordLink(event.organizationId)
-                .href,
+              ...(event.organizationName
+                ? { organizationName: event.organizationName }
+                : {}),
+              ...(event.organizationId
+                ? {
+                    organizationHref: organizationRecordLink(
+                      event.organizationId,
+                    ).href,
+                  }
+                : {}),
+              ...(event.relatedTo && event.relatedTo.kind !== 'organization'
+                ? {
+                    related: {
+                      kindLabel: appointmentRelationKinds[event.relatedTo.kind],
+                      label: event.relatedTo.label,
+                    },
+                  }
+                : {}),
               startsAt: event.startsAt,
               startsLabel: formatDateTime(event.startsAt, {
                 timeZone: event.timezone,

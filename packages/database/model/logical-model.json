@@ -10780,7 +10780,7 @@
     },
     "calendars": {
       "domain": "04 SIS and operations",
-      "meaning": "Shared or explicitly person-owned scheduling context",
+      "meaning": "Shared scheduling context of an operation, or the calendar of a person",
       "columns": [
         {
           "name": "id",
@@ -10797,7 +10797,7 @@
         {
           "name": "operation_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "operations.id"
         },
         {
@@ -10818,7 +10818,8 @@
         }
       ],
       "constraints": [
-        "At most one personal calendar per operation and owner."
+        "At most one personal calendar per operation and owner.",
+        "A calendar belongs to an operation, to a person, or to both. A person holds at most one calendar of their own per time zone."
       ],
       "index_candidates": [
         "operation_id",
@@ -10836,6 +10837,20 @@
             "owner_person_id"
           ],
           "predicate": "owner_person_id IS NOT NULL"
+        },
+        {
+          "name": "calendars_operation_or_owner",
+          "kind": "check",
+          "expression": "operation_id IS NOT NULL OR owner_person_id IS NOT NULL"
+        },
+        {
+          "name": "calendars_person_timezone_key",
+          "kind": "partial_unique",
+          "columns": [
+            "owner_person_id",
+            "timezone"
+          ],
+          "predicate": "operation_id IS NULL"
         }
       ]
     },
@@ -10916,10 +10931,17 @@
           "name": "occurrence_local_date",
           "type": "date",
           "nullable": true
+        },
+        {
+          "name": "related_ref_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "entity_refs.id"
         }
       ],
       "constraints": [
-        "ends_at > starts_at."
+        "ends_at > starts_at.",
+        "A personal appointment may be related to an organization, program or class. The relation is a label and gives nobody access to the appointment."
       ],
       "index_candidates": [
         "calendar_id"

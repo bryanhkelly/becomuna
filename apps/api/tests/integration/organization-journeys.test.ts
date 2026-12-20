@@ -4805,6 +4805,88 @@ void test(
             '3',
           );
 
+          // An appointment belongs to the person: no operation or selected
+          // workspace, and an optional relation that shares it with nobody.
+          await signIn('permanent-learner');
+          const ownEventId = '1000000c-0000-4000-8000-000000001104';
+          const ownPath = { params: { path: { eventId: ownEventId } } };
+          const ownBody = {
+            title: 'Ada own plan',
+            startsAt: new Date(Date.now() + 5 * 86400000).toISOString(),
+            endsAt: new Date(Date.now() + 5 * 86400000 + 3600000).toISOString(),
+            timezone: 'Europe/Berlin',
+            inviteePersonIds: [secondLearnerId],
+          };
+          const own = await client.PUT('/api/v1/me/calendar/events/{eventId}', {
+            ...ownPath,
+            body: ownBody,
+          });
+          assert.equal(own.response.status, 200, JSON.stringify(own.error));
+          assert.equal(own.data?.operationId, null);
+          assert.equal(own.data?.organizationId, null);
+          assert.equal(own.data?.relatedTo, null);
+          const relations = await client.GET('/api/v1/me/calendar/relations');
+          const relatedClass = relations.data?.items.find(
+            (item) => item.kind === 'class' && item.id === classId,
+          );
+          assert.ok(relatedClass, JSON.stringify(relations.data));
+          const related = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}',
+            {
+              ...ownPath,
+              body: { ...ownBody, relatedTo: { kind: 'class', id: classId } },
+            },
+          );
+          assert.deepEqual(related.data?.relatedTo, {
+            kind: 'class',
+            id: classId,
+            label: relatedClass.label,
+          });
+          const unknownRelation = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}',
+            {
+              params: { path: { eventId: rejectedEventId } },
+              body: {
+                ...ownBody,
+                relatedTo: { kind: 'organization', id: IDS.unrelated },
+              },
+            },
+          );
+          assert.equal(unknownRelation.response.status, 404);
+          const ownStranger = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}',
+            {
+              params: { path: { eventId: rejectedEventId } },
+              body: { ...ownBody, inviteePersonIds: [unrelatedPersonId] },
+            },
+          );
+          assert.equal(ownStranger.response.status, 404);
+          assert.equal(
+            read(
+              `SELECT count(*) FROM calendar_events WHERE id='${rejectedEventId}'`,
+            ),
+            '0',
+          );
+          const ownInvitees = await client.GET('/api/v1/me/calendar/invitees', {
+            params: { query: { query: 'Milo' } },
+          });
+          assert.deepEqual(
+            ownInvitees.data?.items.map((item) => item.personId),
+            [secondLearnerId],
+          );
+          await signIn('permanent-school-learner');
+          const ownInvited = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}',
+            ownPath,
+          );
+          assert.equal(ownInvited.response.status, 200);
+          await signIn('permanent-teacher');
+          const ownHidden = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}',
+            ownPath,
+          );
+          assert.equal(ownHidden.response.status, 404);
+
           // Repeating appointments are dated occurrences of one series.
           await signIn('permanent-learner', harbor);
           const seriesId = '1000000c-0000-4000-8000-000000001110';
