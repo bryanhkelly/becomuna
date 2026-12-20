@@ -15,13 +15,11 @@ import { useState } from 'react';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
-import { createApi, unwrap } from '../lib/api.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-import { apiHeaders } from '../lib/api.js';
-type Client = ReturnType<typeof createApi>;
-type Headers = ReturnType<typeof apiHeaders>;
+import { uploadDocument } from '../lib/document-upload.js';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -113,60 +111,6 @@ function AssignmentFiles({
   );
 }
 
-async function uploadAttachment(
-  client: Client,
-  headers: Headers,
-  operationId: string,
-  assignmentRevisionId: string,
-  file: File,
-  idempotencyKey: string,
-): Promise<string> {
-  const digest = Array.from(
-    new Uint8Array(
-      await crypto.subtle.digest('SHA-256', await file.arrayBuffer()),
-    ),
-  )
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('');
-  const begin = unwrap(
-    await client.POST('/api/v1/files/uploads/batch', {
-      headers,
-      body: {
-        operationId,
-        files: [
-          {
-            contentType: file.type || 'application/octet-stream',
-            size: file.size,
-            sha256: digest,
-            idempotencyKey,
-            assignmentRevisionId,
-          },
-        ],
-      },
-    }),
-  );
-  const upload = begin.items[0];
-  if (upload?.state === 'verified') return upload.uploadId;
-  if (!upload?.upload)
-    throw new Error('No authorized upload target was returned.');
-  const response = await fetch(upload.upload.url, {
-    method: 'PUT',
-    headers: upload.upload.headers,
-    body: file,
-  });
-  if (!response.ok) throw new Error('The file upload was not accepted.');
-  unwrap(
-    await client.POST(
-      '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
-      {
-        headers,
-        params: { path: { operationId, uploadId: upload.uploadId } },
-      },
-    ),
-  );
-  return upload.uploadId;
-}
-
 function AssignmentSubmission({
   classId,
   assignment,
@@ -196,14 +140,16 @@ function AssignmentSubmission({
       async (idempotencyKey) => {
         const uploadIds = file
           ? [
-              await uploadAttachment(
-                client,
-                headers,
-                context.operationId,
-                assignment.revisionId,
-                file,
-                idempotencyKey,
-              ),
+              (
+                await uploadDocument(client, headers, {
+                  operationId: context.operationId,
+                  file,
+                  idempotencyKey,
+                  // The learner's assignment recipient owns the attachment.
+                  purpose: { recipientId: assignment.id },
+                  scans: true,
+                })
+              ).uploadId,
             ]
           : [];
         return unwrap(
@@ -280,6 +226,7 @@ function AssignmentSubmission({
         </Field>
         <FileSelectionField
           label="Attachment"
+          description="Optional. The file is checked for malware before it is submitted."
           file={file ?? null}
           onChange={(selected) => {
             setFile(selected ?? undefined);

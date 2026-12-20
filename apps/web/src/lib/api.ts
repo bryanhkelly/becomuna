@@ -1,6 +1,6 @@
 import { createBecomunaClient } from '@becomuna/sdk';
-import { ApiRequestError } from './api-error.js';
-export { ApiRequestError } from './api-error.js';
+import { unwrap } from './api-error.js';
+export { ApiRequestError, unwrap } from './api-error.js';
 import { webConfiguration } from './config.js';
 import { observeSessionResponse } from './session-ended.js';
 
@@ -60,16 +60,6 @@ export function apiHeaders(context: ApiContextValue) {
       ? { 'x-becomuna-operation': context.operationId }
       : {}),
   };
-}
-
-export function unwrap<T>(result: { data?: T; error?: unknown }) {
-  if (result.error) {
-    throw new ApiRequestError(result.error);
-  }
-  if (!result.data) {
-    throw new ApiRequestError(undefined);
-  }
-  return result.data;
 }
 
 /** Unwrap a read whose absence is a valid state: 404 yields null. */

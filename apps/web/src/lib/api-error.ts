@@ -44,3 +44,14 @@ export function requestErrorMessage(
   }
   return error instanceof Error && error.message ? error.message : fallback;
 }
+
+/** Return a response's data, or throw its error as an ApiRequestError. */
+export function unwrap<T>(result: { data?: T; error?: unknown }) {
+  if (result.error) {
+    throw new ApiRequestError(result.error);
+  }
+  if (!result.data) {
+    throw new ApiRequestError(undefined);
+  }
+  return result.data;
+}
