@@ -28,6 +28,12 @@ import { calendarFeedAddress } from '../lib/calendar-feed.js';
 import { formText } from '../components/operation-form.js';
 import { useAppointmentCreate } from '../components/appointment-create.js';
 import { useMeetingLaunch } from '../components/meeting-launch-button.js';
+import {
+  appointmentResponseLabel,
+  useAppointmentEditor,
+  type AppointmentReply,
+} from '../lib/appointment-editor.js';
+import { seriesLabel } from '../lib/calendar-series.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
@@ -280,6 +286,8 @@ type EntryRecord =
       destination?: { href: string; label: string };
       organizationName: string | null;
       invitation?: { eventId: string; response: string };
+      /** A personal appointment, or an event the person was invited to: it opens with its guests and commands. */
+      appointmentId?: string;
     }
   | {
       kind: 'workspace';
@@ -521,6 +529,10 @@ export function CalendarPage() {
         ...(invited
           ? { invitation: { eventId: item.id, response: item.responseState! } }
           : {}),
+        ...(item.source === 'personal' ||
+        (item.source === 'event' && item.participantId)
+          ? { appointmentId: item.id }
+          : {}),
       },
       item,
     );
@@ -635,6 +647,135 @@ export function CalendarPage() {
       (calendar.kind === 'ready' && !incomplete ? 'unavailable' : undefined))
     : undefined;
 
+  // The opened appointment, read in full for its guests, changes and reply.
+  const openedRecord =
+    opened && opened !== 'unavailable' ? records.get(opened.id) : undefined;
+  const openedAppointmentId =
+    openedRecord?.kind === 'account'
+      ? (openedRecord.appointmentId ?? null)
+      : null;
+  const appointmentEditor = useAppointmentEditor(openedAppointmentId);
+  const [editingAppointment, setEditingAppointment] = useState<string>();
+  const editingOpened =
+    openedAppointmentId !== null &&
+    editingAppointment === openedAppointmentId &&
+    !appointmentEditor.change.accepted;
+
+  /** Guests, Edit, Cancel and the reply for the opened appointment, once it is read. */
+  function appointmentDetail(eventId: string): CalendarEntryDetail | undefined {
+    const editor = appointmentEditor;
+    const event = editor.event;
+    if (eventId !== openedAppointmentId || !event) return undefined;
+    const counts = { accepted: 0, tentative: 0, declined: 0, awaiting: 0 };
+    const people = event.participants.map((participant) => {
+      const response =
+        participant.responseState === 'accepted' ||
+        participant.responseState === 'tentative' ||
+        participant.responseState === 'declined'
+          ? participant.responseState
+          : ('awaiting' as const);
+      counts[response] += 1;
+      const you = participant.personId === session?.actor.personId;
+      return {
+        id: participant.id,
+        name: you ? `${participant.personName} (you)` : participant.personName,
+        ...(participant.role === 'organizer' ? { roleLabel: 'Organizer' } : {}),
+        response,
+        responseLabel: appointmentResponseLabel(participant.responseState),
+      };
+    });
+    const guests = people.length;
+    const summary = [
+      counts.accepted && `${counts.accepted} accepted`,
+      counts.tentative && `${counts.tentative} maybe`,
+      counts.declined && `${counts.declined} declined`,
+      counts.awaiting && `${counts.awaiting} awaiting`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const change = commandState(editor.change, 'Appointment updated.');
+    const cancelled = commandState(
+      editor.cancellation,
+      'Appointment cancelled.',
+    );
+    const replied = commandState(editor.reply, 'Your reply was sent.');
+    const command =
+      editor.cancellation.pending ||
+      editor.cancellation.accepted ||
+      editor.cancellation.error
+        ? cancelled
+        : editor.reply.pending || editor.reply.accepted || editor.reply.error
+          ? replied
+          : change.kind === 'accepted'
+            ? change
+            : undefined;
+    return {
+      people: {
+        summary: `${guests} ${guests === 1 ? 'guest' : 'guests'}${summary ? ` · ${summary}` : ''}`,
+        items: people,
+      },
+      ...(editor.series.data
+        ? { repeatLabel: seriesLabel(editor.series.data) }
+        : {}),
+      ...(event.state !== 'scheduled'
+        ? { facts: [{ label: 'Status', value: 'Cancelled' }] }
+        : {}),
+      ...(command ? { command } : {}),
+      ...(editor.canManage
+        ? {
+            onEdit: () => {
+              editor.change.reset();
+              setEditingAppointment(eventId);
+            },
+            remove: {
+              id: 'cancel',
+              label: 'Cancel appointment',
+              disabled: editor.cancellation.pending,
+              confirm: {
+                title: 'Cancel this appointment?',
+                description:
+                  "It stays on each guest's calendar as cancelled, and guests who have not yet met are told.",
+                confirmLabel: 'Cancel appointment',
+                destructive: true,
+              },
+              onSelect: () => editor.cancel([account.refetch]),
+            },
+          }
+        : {}),
+      ...(editor.canReply && editor.self
+        ? {
+            reply: {
+              ...(editor.self.responseState === 'accepted' ||
+              editor.self.responseState === 'tentative' ||
+              editor.self.responseState === 'declined'
+                ? { value: editor.self.responseState }
+                : {}),
+              onReply: (value: AppointmentReply) =>
+                editor.respond(value, [account.refetch]),
+              disabled: editor.reply.pending,
+            },
+          }
+        : {}),
+      ...(editingOpened && editor.canManage
+        ? {
+            edit: {
+              form: {
+                draft: editor.draft,
+                onDraftChange: (next: typeof editor.draft) =>
+                  editor.form.update(next),
+                errors: editor.form.errors,
+                dirty: editor.form.dirty,
+                command: change,
+                onSubmit: () => editor.saveChange([account.refetch]),
+              },
+              followingCount: editor.following,
+              onCancel: () => setEditingAppointment(undefined),
+            },
+          }
+        : {}),
+    };
+  }
+
   function locationSearch(date: string) {
     const next = new URLSearchParams(search);
     next.delete('start');
@@ -687,6 +828,22 @@ export function CalendarPage() {
     const record = records.get(entry.id);
     if (!record) return {};
     if (record.kind === 'account') {
+      const appointmentView = record.appointmentId
+        ? appointmentDetail(record.appointmentId)
+        : undefined;
+      if (appointmentView)
+        return {
+          ...(record.destination ? { primaryLink: record.destination } : {}),
+          ...appointmentView,
+          ...(record.organizationName
+            ? {
+                facts: [
+                  ...(appointmentView.facts ?? []),
+                  { label: 'Organization', value: record.organizationName },
+                ],
+              }
+            : {}),
+        };
       const invitation = record.invitation;
       return {
         ...(record.destination ? { primaryLink: record.destination } : {}),
@@ -1173,9 +1330,10 @@ export function CalendarPage() {
         void navigate(calendarEntryPath(entry.id) + locationSearch(entry.date))
       }
       {...(opened ? { opened } : {})}
-      onEntryClose={() =>
-        void navigate('/calendar' + locationSearch(selectedDate))
-      }
+      onEntryClose={() => {
+        setEditingAppointment(undefined);
+        void navigate('/calendar' + locationSearch(selectedDate));
+      }}
       entryDetail={entryDetail}
       {...(exportable.length
         ? {

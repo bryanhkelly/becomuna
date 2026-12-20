@@ -1,8 +1,10 @@
 import { PersonalCalendarEventPage as PersonalCalendarEventView } from '@becomuna/brentwood';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { MeetingLinkPanel } from '../components/meeting-link-panel.js';
-import { formText } from '../components/operation-form.js';
-import { unwrap } from '../lib/api.js';
+import {
+  appointmentResponseLabel,
+  useAppointmentEditor,
+} from '../lib/appointment-editor.js';
 import {
   calendarFileName,
   calendarOccurrence,
@@ -10,29 +12,10 @@ import {
 } from '../lib/calendar-download.js';
 import { seriesLabel } from '../lib/calendar-series.js';
 import { formatDateTime } from '../lib/format.js';
-import type { OperationField } from '../lib/operation-draft.js';
-import { usePageForm } from '../lib/page-form.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
-import {
-  appointmentRelationKinds,
-  localDateTimeInput,
-  localDateTimeInstant,
-} from '../lib/personal-calendar.js';
-import { isPersonalContext } from '../lib/personal-context.js';
-import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { appointmentRelationKinds } from '../lib/personal-calendar.js';
 import { useParams } from 'react-router-dom';
-
-function responseLabel(value: string) {
-  if (value === 'accepted') return 'Accepted';
-  if (value === 'declined') return 'Declined';
-  if (value === 'tentative') return 'Tentative';
-  if (value === 'invited') return 'Invited';
-  return value.replaceAll('_', ' ');
-}
 
 /** The view shows these messages as they were; it adds nothing on success. */
 function replyState(reply: { error: unknown; refreshError: unknown }) {
@@ -61,132 +44,14 @@ function dialogState(
 export function PersonalCalendarEventPage() {
   const { eventId: eventParam } = useParams();
   const eventId = eventParam ? decodeUuidPathParam(eventParam) : null;
-  const { client, scopeKey } = useScopedSdk();
-  const { session } = useSession();
-  const appointment = useSdkQuery(
-    `${scopeKey}:personal-calendar-event:${eventId ?? 'invalid'}`,
-    async (signal) => {
-      if (!isPersonalContext(session) || !eventId) {
-        throw new Error('Appointment unavailable.');
-      }
-      return unwrap(
-        await client.GET('/api/v1/me/calendar/events/{eventId}', {
-          signal,
-          params: { path: { eventId } },
-        }),
-      );
-    },
-  );
-  const series = useSdkQuery(
-    `${scopeKey}:personal-calendar-event-series:${eventId ?? 'invalid'}`,
-    async (signal) => {
-      if (!isPersonalContext(session) || !eventId) return null;
-      const result = await client.GET(
-        '/api/v1/me/calendar/events/{eventId}/series',
-        { signal, params: { path: { eventId } } },
-      );
-      if (result.response.status === 404) return null;
-      return unwrap(result);
-    },
-  );
-  const seriesCancellation = useSdkMutation<{ cancelled: number }>();
-  const reply = useSdkMutation<typeof appointment.data>();
-  const cancellation = useSdkMutation<typeof appointment.data>();
-  const change = useSdkMutation<unknown>();
-  const event = appointment.data;
-  const self = event?.participants.find(
-    (participant) => participant.personId === session?.actor.personId,
-  );
-  const open =
-    event?.state === 'scheduled' &&
-    Number.isFinite(Date.parse(event.endsAt)) &&
-    Date.parse(event.endsAt) > Date.now();
-  const canReply = self?.role === 'invitee' && open;
-  const canManage =
-    open && event?.organizerPersonId === session?.actor.personId;
-  const following = series.data?.scheduledFollowing ?? 0;
-
-  const fields: OperationField<'title' | 'start' | 'end' | 'scope'>[] = [
-    {
-      name: 'title',
-      label: 'Title',
-      required: true,
-      initialValue: event?.title ?? '',
-    },
-    {
-      name: 'start',
-      label: 'Start (local time)',
-      type: 'datetime-local',
-      required: true,
-      initialValue: event ? localDateTimeInput(event.startsAt) : '',
-    },
-    {
-      name: 'end',
-      label: 'End (local time)',
-      type: 'datetime-local',
-      required: true,
-      initialValue: event ? localDateTimeInput(event.endsAt) : '',
-    },
-    {
-      // Offered only when the series has later appointments; otherwise 'this'.
-      name: 'scope',
-      label: 'Apply to',
-      type: 'select',
-      initialValue: 'this',
-      options: [
-        { value: 'this', label: 'This appointment' },
-        { value: 'following', label: 'This and following' },
-      ],
-    },
-  ];
-  const form = usePageForm(
-    fields,
-    change,
-    event
-      ? `${eventId}:${event.startsAt}:${event.endsAt}:${event.title}`
-      : 'loading',
-  );
-
-  function saveChange() {
-    if (change.pending || !event || !eventId || !form.validate()) return;
-    const values = form.values;
-    void change.execute(
-      async () =>
-        values['scope'] === 'following'
-          ? unwrap(
-              await client.POST(
-                '/api/v1/me/calendar/events/{eventId}/series-change',
-                {
-                  params: { path: { eventId } },
-                  body: {
-                    title: formText(values['title']),
-                    startsAt: localDateTimeInstant(values['start']),
-                    endsAt: localDateTimeInstant(values['end']),
-                  },
-                },
-              ),
-            )
-          : unwrap(
-              await client.POST('/api/v1/me/calendar/events/{eventId}/change', {
-                params: { path: { eventId } },
-                body: {
-                  expectedStartsAt: event.startsAt,
-                  expectedEndsAt: event.endsAt,
-                  title: formText(values['title']),
-                  startsAt: localDateTimeInstant(values['start']),
-                  endsAt: localDateTimeInstant(values['end']),
-                },
-              }),
-            ),
-      { refresh: [appointment.refetch, series.refetch] },
-    );
-  }
+  const editor = useAppointmentEditor(eventId);
+  const { event, self, series, appointment, form } = editor;
 
   return (
     <PersonalCalendarEventView
       frameId="main-content"
       calendarHref="/calendar"
-      personalContext={isPersonalContext(session)}
+      personalContext={editor.personal}
       appointment={queryView(appointment, 'Loading this appointment.')}
       {...(event
         ? {
@@ -226,14 +91,25 @@ export function PersonalCalendarEventPage() {
                 ? { repeatsLabel: seriesLabel(series.data) }
                 : {}),
               ...(self
-                ? { yourResponseLabel: responseLabel(self.responseState) }
+                ? {
+                    yourResponseLabel: appointmentResponseLabel(
+                      self.responseState,
+                    ),
+                  }
                 : {}),
               participants: event.participants.map((participant) => ({
                 id: participant.id,
                 name: participant.personName,
                 role:
                   participant.role === 'organizer' ? 'organizer' : 'invitee',
-                responseLabel: responseLabel(participant.responseState),
+                ...(participant.responseState === 'accepted' ||
+                participant.responseState === 'tentative' ||
+                participant.responseState === 'declined'
+                  ? { response: participant.responseState }
+                  : {}),
+                responseLabel: appointmentResponseLabel(
+                  participant.responseState,
+                ),
                 ...(participant.respondedAt
                   ? {
                       respondedAt: participant.respondedAt,
@@ -247,7 +123,7 @@ export function PersonalCalendarEventPage() {
           }
         : {})}
       onRetry={() => void appointment.refetch()}
-      open={open}
+      open={editor.open}
       onAddToCalendar={() => {
         if (event)
           downloadCalendar(calendarFileName(event.title), [
@@ -255,9 +131,11 @@ export function PersonalCalendarEventPage() {
           ]);
       }}
       meetingLink={
-        eventId ? <MeetingLinkPanel eventId={eventId} open={open} /> : null
+        eventId ? (
+          <MeetingLinkPanel eventId={eventId} open={editor.open} />
+        ) : null
       }
-      canReply={canReply}
+      canReply={editor.canReply}
       {...(self
         ? {
             currentResponse:
@@ -268,73 +146,25 @@ export function PersonalCalendarEventPage() {
                 : 'invited',
           }
         : {})}
-      reply={reply.pending ? { kind: 'pending' } : replyState(reply)}
-      onReply={(value) => {
-        if (!eventId) return;
-        void reply.execute(
-          async () =>
-            unwrap(
-              await client.PUT(
-                '/api/v1/me/calendar/events/{eventId}/response',
-                {
-                  params: { path: { eventId } },
-                  body: { response: value },
-                },
-              ),
-            ),
-          {
-            intent: `${eventId}:${value}`,
-            refresh: [appointment.refetch],
-          },
-        );
-      }}
-      canManage={Boolean(canManage && eventId)}
-      followingCount={following}
-      draft={{
-        title: formText(form.values.title),
-        start: formText(form.values.start),
-        end: formText(form.values.end),
-        scope: form.values.scope === 'following' ? 'following' : 'this',
-      }}
+      reply={
+        editor.reply.pending ? { kind: 'pending' } : replyState(editor.reply)
+      }
+      onReply={(value) => editor.respond(value)}
+      canManage={editor.canManage}
+      followingCount={editor.following}
+      draft={editor.draft}
       onDraftChange={(next) => form.update(next)}
       draftErrors={form.errors}
       dirty={form.dirty}
-      change={commandState(change, 'Appointment updated.')}
-      onSaveChange={saveChange}
-      cancellation={dialogState(cancellation, 'Appointment cancelled.')}
-      onCancel={() => {
-        if (!eventId) return;
-        void cancellation.execute(
-          async () =>
-            unwrap(
-              await client.POST(
-                '/api/v1/me/calendar/events/{eventId}/cancellation',
-                { params: { path: { eventId } } },
-              ),
-            ),
-          { intent: `${eventId}:cancel`, refresh: [appointment.refetch] },
-        );
-      }}
+      change={commandState(editor.change, 'Appointment updated.')}
+      onSaveChange={() => editor.saveChange()}
+      cancellation={dialogState(editor.cancellation, 'Appointment cancelled.')}
+      onCancel={() => editor.cancel()}
       seriesCancellation={dialogState(
-        seriesCancellation,
+        editor.seriesCancellation,
         'Appointments cancelled.',
       )}
-      onCancelFollowing={() => {
-        if (!eventId) return;
-        void seriesCancellation.execute(
-          async () =>
-            unwrap(
-              await client.POST(
-                '/api/v1/me/calendar/events/{eventId}/series-cancellation',
-                { params: { path: { eventId } } },
-              ),
-            ),
-          {
-            intent: `${eventId}:cancel-following`,
-            refresh: [appointment.refetch, series.refetch],
-          },
-        );
-      }}
+      onCancelFollowing={() => editor.cancelFollowing()}
     />
   );
 }

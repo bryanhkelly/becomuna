@@ -8,7 +8,7 @@ import {
 } from '@becomuna/sdk';
 import { isQueryEpochCurrent, useQueryEpoch } from './query.js';
 
-interface MutationOptions<TResult> {
+export interface MutationOptions<TResult> {
   onAccepted?: ((result: TResult) => void | Promise<void>) | undefined;
   refresh?: readonly (() => Promise<void>)[];
   /** Identity of the exact command payload, not a generated entity ID. */

@@ -1568,6 +1568,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0157-organization-curriculum and recorded its artifact checksum",
       "skippedMessage": "skipped 0157-organization-curriculum; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0158-edit-ended-appointments",
+      "sql": "0158-edit-ended-appointments.sql",
+      "modelSha256": "794d46844675309f50b32e424308d6c5b891d5b35d9addd5ad25e00e0f768496",
+      "schemaSha256": "e2e4965afe1db11a8135a7f13569d47fccbd825aeb7c52810e281367a033bd69",
+      "artifact": "../forward/0158-edit-ended-appointments.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0158-edit-ended-appointments and recorded its artifact checksum",
+      "skippedMessage": "skipped 0158-edit-ended-appointments; recorded checksum matches the forward artifact"
     }
   ]
 }
