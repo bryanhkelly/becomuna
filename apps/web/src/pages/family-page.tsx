@@ -6,6 +6,7 @@ import { FamilyPage as FamilyView } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { FamilyApplications } from '../components/my-applications.js';
 import { FamilyProgramProgress } from '../components/program-requirements/program-progress.js';
 import { loadedRecordField } from '../components/record-selectors.js';
 import { ReportingLinks } from '../components/reporting-links.js';
@@ -148,6 +149,7 @@ export function FamilyPage() {
             ]}
           />
           <FamilyProgramProgress />
+          <FamilyApplications />
         </>
       }
       dependents={queryView(dependents, 'Loading dependents.')}

@@ -134,4 +134,146 @@ export function registerAdmissionReadRoutes(
       );
     },
   );
+  app.get(
+    '/api/v1/me/applications',
+    {
+      schema: {
+        operationId: 'listMyAdmissionApplications',
+        tags: ['Programs'],
+        security,
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listMyAdmissionApplications,
+          400: errorSchema,
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.myAdmissionApplications(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+  app.get(
+    '/api/v1/operations/:operationId/applications/:applicationId',
+    {
+      schema: {
+        operationId: 'getRegistrarAdmissionApplication',
+        tags: ['Programs'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'applicationId'],
+          properties: { operationId: uuidSchema, applicationId: uuidSchema },
+        },
+        response: {
+          200: programResponses.getRegistrarAdmissionApplication,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const credential = bearerCredential(request.headers.authorization);
+      if (request.headers['x-becomuna-site'] !== undefined) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose the operation workspace to review deployment-level applications.',
+        );
+      }
+      const params = request.params as {
+        operationId: string;
+        applicationId: string;
+      };
+      return service.registrarAdmissionApplication(
+        credential,
+        params.operationId,
+        params.applicationId,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/me/program-enrollments',
+    {
+      schema: {
+        operationId: 'listMyProgramEnrollments',
+        tags: ['Programs'],
+        security,
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listMyProgramEnrollments,
+          400: errorSchema,
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.myProgramEnrollments(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+  app.get(
+    '/api/v1/enrollments/:enrollmentId/requirements',
+    {
+      schema: {
+        operationId: 'listEnrollmentRequirements',
+        tags: ['Programs'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId'],
+          properties: { enrollmentId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listEnrollmentRequirements,
+          400: errorSchema,
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { enrollmentId: string };
+      return service.enrollmentRequirements(
+        bearerCredential(request.headers.authorization),
+        params.enrollmentId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+  app.get(
+    '/api/v1/enrollments/:enrollmentId/outcome-options',
+    {
+      schema: {
+        operationId: 'listEnrollmentOutcomeOptions',
+        tags: ['Programs'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId'],
+          properties: { enrollmentId: uuidSchema },
+        },
+        response: {
+          200: programResponses.listEnrollmentOutcomeOptions,
+          400: errorSchema,
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { enrollmentId: string };
+      return service.enrollmentOutcomeOptions(
+        bearerCredential(request.headers.authorization),
+        params.enrollmentId,
+      );
+    },
+  );
 }

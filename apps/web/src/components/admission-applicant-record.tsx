@@ -12,7 +12,6 @@ import {
   admissionStatus,
   applicantActions,
   applicantNextStep,
-  applicationKey,
 } from '../lib/admission-workflow.js';
 import { formatDateTime } from '../lib/format.js';
 import { readableCode } from '../lib/person-record.js';
@@ -24,22 +23,19 @@ import { ConfirmedCommand } from './command-confirmation.js';
 /** One application as its applicant or their representative sees it. */
 export function AdmissionApplicantRecord({
   application,
-  history,
   applicantName,
   opportunity,
   submissionOpen,
   refresh,
 }: {
   application: AdmissionApplication;
-  /** The applicant's complete history for this opportunity. */
-  history: readonly AdmissionApplication[];
   applicantName: string;
   opportunity: string;
   submissionOpen: boolean;
   refresh: () => Promise<void>;
 }) {
   const { client, headers } = useScopedSdk();
-  const { applicationId, deploymentId, personId } = application;
+  const { applicationId } = application;
   const status = admissionStatus(application.state);
   const actions = applicantActions(application.state);
   return (
@@ -86,21 +82,14 @@ export function AdmissionApplicantRecord({
                   confirmLabel: 'Submit application',
                   pendingLabel: 'Submitting application…',
                   accepted: 'Application submitted.',
-                  // The draft's own key, so the server submits this draft.
+                  // Addressed by the application itself, so a draft created
+                  // with any key (including older random ones) is submitted.
                   run: async () =>
                     unwrap(
-                      await client.POST('/api/v1/applications', {
-                        headers,
-                        body: {
-                          deploymentId,
-                          personId,
-                          idempotencyKey: applicationKey(
-                            deploymentId,
-                            personId,
-                            history,
-                          ),
-                        },
-                      }),
+                      await client.POST(
+                        '/api/v1/applications/{applicationId}/submission',
+                        { headers, params: { path: { applicationId } } },
+                      ),
                     ),
                   refresh: [refresh],
                 }}

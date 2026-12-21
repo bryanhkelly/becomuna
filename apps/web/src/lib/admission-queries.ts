@@ -80,6 +80,90 @@ export function useRegistrarAdmissionQueue(
   );
 }
 
+const registrarApplication = defineSdkResource<
+  [string, string | null],
+  RegistrarApplication | null
+>('admission-registrar-application');
+const registrarDeploymentQueue = defineSdkResource<
+  [string, string | null],
+  RegistrarQueuePage | null
+>('admission-registrar-deployment-queue');
+
+/**
+ * One application of the registrar queue by id, for a deep link to an
+ * application that is not on the page the queue shows.
+ */
+export function useRegistrarAdmissionApplication(
+  operationId: string,
+  applicationId: string | null,
+) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return registrarApplication.use(
+    scopeKey,
+    [operationId, applicationId],
+    async (signal) => {
+      if (!applicationId) return null;
+      return unwrap(
+        await client.GET(
+          '/api/v1/operations/{operationId}/applications/{applicationId}',
+          { headers, signal, params: { path: { operationId, applicationId } } },
+        ),
+      );
+    },
+  );
+}
+
+/**
+ * The queue for one learning opportunity, for a deep link that names an
+ * applicant and opportunity rather than an application.
+ */
+export function useRegistrarDeploymentApplications(
+  operationId: string,
+  deploymentId: string | null,
+) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return registrarDeploymentQueue.use(
+    scopeKey,
+    [operationId, deploymentId],
+    async (signal) => {
+      if (!deploymentId) return null;
+      return unwrap(
+        await client.GET('/api/v1/operations/{operationId}/applications', {
+          headers,
+          signal,
+          params: { path: { operationId }, query: { limit: 99, deploymentId } },
+        }),
+      );
+    },
+  );
+}
+
+type MyApplicationPage =
+  paths['/api/v1/me/applications']['get']['responses'][200]['content']['application/json'];
+export type MyAdmissionApplication = MyApplicationPage['items'][number];
+const myApplications = defineSdkResource<
+  [],
+  CollectionResult<MyAdmissionApplication>
+>('admission-my-applications');
+
+/** The person's and their dependents' applications across opportunities. */
+export function useMyAdmissionApplications() {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return myApplications.use(scopeKey, [], async (signal) =>
+    iterateCollection<MyAdmissionApplication>(
+      async (cursor) =>
+        unwrap(
+          await client.GET('/api/v1/me/applications', {
+            headers,
+            signal,
+            params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
+          }),
+        ),
+      { signal },
+    ),
+  );
+}
+
 type ReviewItemPage =
   paths['/api/v1/applications/{applicationId}/review-items']['get']['responses'][200]['content']['application/json'];
 export type AdmissionReviewItem = ReviewItemPage['items'][number];

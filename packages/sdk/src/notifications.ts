@@ -115,6 +115,61 @@ export type NotificationSubject =
       event: 'issued' | 'reissued' | 'revoked';
       family: boolean;
     }
+  | {
+      type: 'admission_submitted';
+      applicationId: string;
+      deploymentId: string;
+      operationId: string;
+    }
+  | {
+      type: 'admission_decided';
+      applicationId: string;
+      deploymentId: string;
+      decision: 'admit' | 'deny' | 'waitlist' | 'defer';
+      family: boolean;
+    }
+  | {
+      type: 'admission_offer_responded';
+      applicationId: string;
+      offerId: string;
+      operationId: string;
+      state: 'accepted' | 'declined';
+    }
+  | {
+      type: 'admission_offer_changed';
+      applicationId: string;
+      deploymentId: string;
+      offerId: string;
+      state: 'expired' | 'withdrawn';
+      family: boolean;
+    }
+  | {
+      type: 'admission_information_requested';
+      applicationId: string;
+      deploymentId: string;
+      requestId: string;
+      family: boolean;
+    }
+  | {
+      type: 'requirement_changed';
+      assignmentId: string;
+      enrollmentId: string;
+      requirementId: string;
+      state: 'satisfied' | 'waived' | 'cancelled' | 'expired';
+      family: boolean;
+    }
+  | {
+      type: 'assessment_scorer_appointed';
+      scoringAssignmentId: string;
+      administrationId: string;
+      classId: string;
+    }
+  | {
+      type: 'assessment_access_granted';
+      grantId: string;
+      administrationId: string;
+      classId: string;
+    }
   | { type: 'purchase_fulfilled'; orderId: string }
   | { type: 'purchase_refunded'; orderId: string; refundId: string }
   | {
@@ -349,6 +404,54 @@ export const notificationTypes: Readonly<
     producerKey: { field: 'source', value: 'grade' },
     category: 'Learning',
     messageClass: 'activity',
+  },
+  admission_submitted: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'admission.application.submitted' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  admission_decided: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'admission.decided' },
+    category: 'Learning',
+    messageClass: 'transactional',
+  },
+  admission_offer_responded: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'admission.offer.responded' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  admission_offer_changed: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'admission.offer.changed' },
+    category: 'Learning',
+    messageClass: 'transactional',
+  },
+  admission_information_requested: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'admission.information.requested' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  requirement_changed: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'requirement.changed' },
+    category: 'Learning',
+    messageClass: 'transactional',
+  },
+  assessment_scorer_appointed: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'assessment.scorer.appointed' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  assessment_access_granted: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'assessment.access.granted' },
+    category: 'Learning',
+    messageClass: 'action_required',
   },
   purchase_fulfilled: {
     kind: 'workflow',
@@ -611,6 +714,130 @@ export function classifyNotification(notification: {
         }
       : undefined;
   }
+  if (kind === 'workflow' && event === 'admission.application.submitted') {
+    const applicationId = text(payload['applicationId']);
+    const deploymentId = text(payload['deploymentId']);
+    const operationId = text(payload['operationId']);
+    return applicationId && deploymentId && operationId
+      ? {
+          type: 'admission_submitted',
+          applicationId,
+          deploymentId,
+          operationId,
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'admission.decided') {
+    const applicationId = text(payload['applicationId']);
+    const deploymentId = text(payload['deploymentId']);
+    const decision = oneOf(payload['decision'], [
+      'admit',
+      'deny',
+      'waitlist',
+      'defer',
+    ] as const);
+    return applicationId && deploymentId && decision
+      ? {
+          type: 'admission_decided',
+          applicationId,
+          deploymentId,
+          decision,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'admission.offer.responded') {
+    const applicationId = text(payload['applicationId']);
+    const offerId = text(payload['offerId']);
+    const operationId = text(payload['operationId']);
+    const state = oneOf(payload['state'], ['accepted', 'declined'] as const);
+    return applicationId && offerId && operationId && state
+      ? {
+          type: 'admission_offer_responded',
+          applicationId,
+          offerId,
+          operationId,
+          state,
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'admission.offer.changed') {
+    const applicationId = text(payload['applicationId']);
+    const deploymentId = text(payload['deploymentId']);
+    const offerId = text(payload['offerId']);
+    const state = oneOf(payload['state'], ['expired', 'withdrawn'] as const);
+    return applicationId && deploymentId && offerId && state
+      ? {
+          type: 'admission_offer_changed',
+          applicationId,
+          deploymentId,
+          offerId,
+          state,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'admission.information.requested') {
+    const applicationId = text(payload['applicationId']);
+    const deploymentId = text(payload['deploymentId']);
+    const requestId = text(payload['requestId']);
+    return applicationId && deploymentId && requestId
+      ? {
+          type: 'admission_information_requested',
+          applicationId,
+          deploymentId,
+          requestId,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'requirement.changed') {
+    const assignmentId = text(payload['assignmentId']);
+    const enrollmentId = text(payload['enrollmentId']);
+    const requirementId = text(payload['requirementId']);
+    const state = oneOf(payload['state'], [
+      'satisfied',
+      'waived',
+      'cancelled',
+      'expired',
+    ] as const);
+    return assignmentId && enrollmentId && requirementId && state
+      ? {
+          type: 'requirement_changed',
+          assignmentId,
+          enrollmentId,
+          requirementId,
+          state,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'assessment.scorer.appointed') {
+    const scoringAssignmentId = text(payload['scoringAssignmentId']);
+    const administrationId = text(payload['administrationId']);
+    const classId = text(payload['classId']);
+    return scoringAssignmentId && administrationId && classId
+      ? {
+          type: 'assessment_scorer_appointed',
+          scoringAssignmentId,
+          administrationId,
+          classId,
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'assessment.access.granted') {
+    const grantId = text(payload['grantId']);
+    const administrationId = text(payload['administrationId']);
+    const classId = text(payload['classId']);
+    return grantId && administrationId && classId
+      ? {
+          type: 'assessment_access_granted',
+          grantId,
+          administrationId,
+          classId,
+        }
+      : undefined;
+  }
   if (kind === 'workflow' && event === 'purchase.fulfilled') {
     const orderId = text(payload['orderId']);
     return orderId ? { type: 'purchase_fulfilled', orderId } : undefined;
@@ -737,6 +964,13 @@ const calendarSubjectNames: Record<CalendarNotificationContext, string> = {
   organization_event: 'Event',
 };
 
+const requirementTitles = {
+  satisfied: 'Program requirement met',
+  waived: 'Program requirement waived',
+  cancelled: 'Program requirement removed',
+  expired: 'Program requirement expired',
+} as const;
+
 /** A short, plain title for a classified notification. */
 export function notificationTitle(subject: NotificationSubject): string {
   switch (subject.type) {
@@ -769,6 +1003,26 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'New class announcement';
     case 'organization_alert':
       return 'Urgent notice';
+    case 'admission_submitted':
+      return 'New application to review';
+    case 'admission_decided':
+      return 'Admission decision';
+    case 'admission_offer_responded':
+      return subject.state === 'accepted'
+        ? 'Admission offer accepted'
+        : 'Admission offer declined';
+    case 'admission_offer_changed':
+      return subject.state === 'expired'
+        ? 'Admission offer expired'
+        : 'Admission offer withdrawn';
+    case 'admission_information_requested':
+      return 'More information needed for an application';
+    case 'requirement_changed':
+      return requirementTitles[subject.state];
+    case 'assessment_scorer_appointed':
+      return 'You were asked to score an assessment';
+    case 'assessment_access_granted':
+      return 'An assessment is open to you';
     case 'purchase_fulfilled':
       return 'Purchase complete';
     case 'purchase_refunded':

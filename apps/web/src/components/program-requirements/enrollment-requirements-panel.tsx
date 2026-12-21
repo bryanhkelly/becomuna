@@ -10,6 +10,7 @@ import {
 import { useMemo, type ReactNode } from 'react';
 import { formatDate, formatDateTime } from '../../lib/format.js';
 import {
+  useEnrollmentRequirementDetails,
   useOfferingRequirements,
   useRequirementAssignments,
 } from '../../lib/learning-requirement-queries.js';
@@ -55,16 +56,35 @@ export function EnrollmentRequirementsPanel({
 }) {
   const assignments = useRequirementAssignments(enrollmentId);
   const requirements = useOfferingRequirements(offeringVersionId);
-  const byId = useMemo(
-    () =>
-      new Map(
-        (requirements.data?.items ?? []).map((item) => [
-          item.requirementId,
-          item,
-        ]),
-      ),
-    [requirements.data],
-  );
+  // The enrollment's own read names each requirement for learners and
+  // guardians, who cannot read the offering's catalog.
+  const details = useEnrollmentRequirementDetails(enrollmentId);
+  const byId = useMemo(() => {
+    const map = new Map<
+      string,
+      Pick<
+        LearningRequirement,
+        | 'rule'
+        | 'requiredCourseVersionId'
+        | 'competencyVersionId'
+        | 'refreshAfterDays'
+      >
+    >();
+    for (const item of details.data?.items ?? []) {
+      map.set(item.requirementId, {
+        rule: {
+          ...(item.title ? { title: item.title } : {}),
+          ...(item.description ? { description: item.description } : {}),
+        },
+        requiredCourseVersionId: item.requiredCourseVersionId,
+        competencyVersionId: item.competencyVersionId,
+        refreshAfterDays: item.refreshAfterDays,
+      });
+    }
+    for (const item of requirements.data?.items ?? [])
+      map.set(item.requirementId, item);
+    return map;
+  }, [requirements.data, details.data]);
   const items = assignments.data?.items ?? [];
   const progress = requirementProgress(items);
   const refreshAssignments = assignments.refetch;

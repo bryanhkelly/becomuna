@@ -2532,6 +2532,47 @@ export function createLearningService(database: Database) {
       );
     },
 
+    classRoleCandidates(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const result = await repository.classRoleCandidates(
+            sql,
+            { sessionId: principal.sessionId, digest: principal.digest },
+            classId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.assignment_id);
+          return {
+            items: page.items.map((row) => ({
+              assignmentId: row.assignment_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              roleCode: row.role_code,
+              scopeKind: row.scope_kind,
+              scopeId: row.scope_id,
+              state: row.state,
+              validFrom: instant(row.valid_from),
+              validTo: instant(row.valid_to),
+              revokedAt: instant(row.revoked_at),
+              classStaffRole: row.class_staff_role,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     appointAssessmentScorer(
       credential: string,
       administrationId: string,
