@@ -208984,7 +208984,8 @@
                             ],
                             "enum": [
                               "grade",
-                              "age"
+                              "age",
+                              null
                             ]
                           },
                           "label": {
@@ -209998,7 +209999,8 @@
                         ],
                         "enum": [
                           "grade",
-                          "age"
+                          "age",
+                          null
                         ]
                       },
                       "minorBands": {
@@ -210631,7 +210633,8 @@
                               ],
                               "enum": [
                                 "grade",
-                                "age"
+                                "age",
+                                null
                               ]
                             },
                             "minorBands": {
@@ -210785,7 +210788,8 @@
                                       "carnegie_unit",
                                       "semester_hour",
                                       "quarter_hour",
-                                      "ceu"
+                                      "ceu",
+                                      null
                                     ]
                                   },
                                   "unitAmount": {
@@ -211706,7 +211710,8 @@
                               ],
                               "enum": [
                                 "grade",
-                                "age"
+                                "age",
+                                null
                               ]
                             },
                             "minorBands": {
@@ -211860,7 +211865,8 @@
                                       "carnegie_unit",
                                       "semester_hour",
                                       "quarter_hour",
-                                      "ceu"
+                                      "ceu",
+                                      null
                                     ]
                                   },
                                   "unitAmount": {
@@ -212175,7 +212181,8 @@
                         ],
                         "enum": [
                           "grade",
-                          "age"
+                          "age",
+                          null
                         ]
                       },
                       "minorBands": {
@@ -212363,7 +212370,8 @@
                           ],
                           "enum": [
                             "grade",
-                            "age"
+                            "age",
+                            null
                           ]
                         },
                         "minorBands": {
@@ -212517,7 +212525,8 @@
                                   "carnegie_unit",
                                   "semester_hour",
                                   "quarter_hour",
-                                  "ceu"
+                                  "ceu",
+                                  null
                                 ]
                               },
                               "unitAmount": {
@@ -212920,7 +212929,8 @@
                             "carnegie_unit",
                             "semester_hour",
                             "quarter_hour",
-                            "ceu"
+                            "ceu",
+                            null
                           ]
                         },
                         "unitAmount": {
@@ -213086,7 +213096,8 @@
                           ],
                           "enum": [
                             "grade",
-                            "age"
+                            "age",
+                            null
                           ]
                         },
                         "minorBands": {
@@ -213240,7 +213251,8 @@
                                   "carnegie_unit",
                                   "semester_hour",
                                   "quarter_hour",
-                                  "ceu"
+                                  "ceu",
+                                  null
                                 ]
                               },
                               "unitAmount": {

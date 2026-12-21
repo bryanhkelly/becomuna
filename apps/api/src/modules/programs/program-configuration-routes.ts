@@ -60,7 +60,7 @@ const credentialTypeEnum = {
 } as const;
 const unitTypeEnum = {
   type: 'string',
-  enum: ['carnegie_unit', 'semester_hour', 'quarter_hour', 'ceu'],
+  enum: ['carnegie_unit', 'semester_hour', 'quarter_hour', 'ceu', null],
   nullable: true,
 } as const;
 const versionState = {
@@ -82,7 +82,11 @@ const commandErrors = {
 
 const audienceFields = {
   audience: audienceEnum,
-  minorBasis: { ...basisEnum, nullable: true },
+  minorBasis: {
+    type: 'string',
+    enum: ['grade', 'age', null],
+    nullable: true,
+  },
   minorBands: bandList,
   adultBands: bandList,
   customMinAge: nullableAge,
@@ -213,7 +217,7 @@ const optionsSchema = recordSchemaOf({
     items: recordSchemaOf({
       key: text,
       audience: { type: 'string', enum: ['minors', 'adults'] },
-      basis: { ...basisEnum, nullable: true },
+      basis: { type: 'string', enum: ['grade', 'age', null], nullable: true },
       label: text,
       minAge: age,
       maxAge: nullableAge,
