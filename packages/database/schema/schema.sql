@@ -78442,7 +78442,7 @@ $workforce$;
 -- Successor to 0107: trust the website-templates reference renderer 1.17.0.
 --
 -- Becomuna pins renderer 1.17.0 (website-templates 2ccf1ac2, reference-1.17.0
--- manifest 3aac4173â€¦). The API installs packs only byte-identical to its pinned
+-- manifest 3aac4173). The API installs packs only byte-identical to its pinned
 -- bundle; this function independently refuses any other release identity. 1.16.0
 -- stays trusted so an API still pinned to it keeps installing until the release
 -- that pins 1.17.0 is deployed. It only widens the trusted set.
