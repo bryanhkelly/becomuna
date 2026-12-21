@@ -93,15 +93,27 @@ export function ProgramAgeExceptions() {
     )
   )
     return null;
+  // Enrollment staff and organization-wide administrators request; a
+  // site's managers only decide.
+  const mayRequest =
+    capabilities.includes('write_enrollment') ||
+    (capabilities.includes('manage_organization') && !workspace.siteScoped);
   return (
     <AgeExceptions
       key={`${scopeKey}:${organizationId}`}
       organizationId={organizationId}
+      mayRequest={mayRequest}
     />
   );
 }
 
-function AgeExceptions({ organizationId }: { organizationId: string }) {
+function AgeExceptions({
+  organizationId,
+  mayRequest,
+}: {
+  organizationId: string;
+  mayRequest: boolean;
+}) {
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
   const path = { organizationId };
@@ -196,80 +208,86 @@ function AgeExceptions({ organizationId }: { organizationId: string }) {
           ]}
           empty={<EmptyState title="No age exceptions" kind="records" />}
         />
-        <Field label="Class" required>
-          <ScopeSelector
-            id="age-exception-class"
-            value={classId}
-            onChange={setClassId}
-            disabled={command.pending}
-            organizationId={organizationId}
-            scopeKind="class"
-            required
-          />
-        </Field>
-        <Field label="Learner" required>
-          <PersonSelector
-            id="age-exception-learner"
-            value={personId}
-            onChange={setPersonId}
-            disabled={command.pending}
-            organizationId={organizationId}
-            required
-          />
-        </Field>
-        <Field
-          label="Why an exception"
-          required
-          {...(reasonError ? { error: reasonError } : {})}
-        >
-          <Textarea
-            id="age-exception-reason"
-            value={reason}
-            rows={3}
-            disabled={command.pending}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </Field>
-        <ActionFooter>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={!ready || command.pending}
-            onClick={() =>
-              command.open({
-                title: 'Request an age exception',
-                description:
-                  'Someone who manages the class’s site decides. The learner can be enrolled once it is approved.',
-                confirmLabel: 'Request exception',
-                accepted: 'Exception requested.',
-                run: async (idempotencyKey) => {
-                  const saved = unwrap(
-                    await client.POST(listPath, {
-                      headers,
-                      params: { path },
-                      body: {
-                        classId,
-                        personId,
-                        reason: trimmed,
-                        idempotencyKey,
-                      },
-                    }),
-                  );
-                  setClassId('');
-                  setPersonId('');
-                  setReason('');
-                  return saved;
-                },
-                refresh: [refresh],
-                children: (
-                  <RecordFacts items={[{ label: 'Reason', value: trimmed }]} />
-                ),
-              })
-            }
-          >
-            Request an exception
-          </Button>
-        </ActionFooter>
+        {mayRequest ? (
+          <>
+            <Field label="Class" required>
+              <ScopeSelector
+                id="age-exception-class"
+                value={classId}
+                onChange={setClassId}
+                disabled={command.pending}
+                organizationId={organizationId}
+                scopeKind="class"
+                required
+              />
+            </Field>
+            <Field label="Learner" required>
+              <PersonSelector
+                id="age-exception-learner"
+                value={personId}
+                onChange={setPersonId}
+                disabled={command.pending}
+                organizationId={organizationId}
+                required
+              />
+            </Field>
+            <Field
+              label="Why an exception"
+              required
+              {...(reasonError ? { error: reasonError } : {})}
+            >
+              <Textarea
+                id="age-exception-reason"
+                value={reason}
+                rows={3}
+                disabled={command.pending}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </Field>
+            <ActionFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!ready || command.pending}
+                onClick={() =>
+                  command.open({
+                    title: 'Request an age exception',
+                    description:
+                      'Someone who manages the class’s site decides. The learner can be enrolled once it is approved.',
+                    confirmLabel: 'Request exception',
+                    accepted: 'Exception requested.',
+                    run: async (idempotencyKey) => {
+                      const saved = unwrap(
+                        await client.POST(listPath, {
+                          headers,
+                          params: { path },
+                          body: {
+                            classId,
+                            personId,
+                            reason: trimmed,
+                            idempotencyKey,
+                          },
+                        }),
+                      );
+                      setClassId('');
+                      setPersonId('');
+                      setReason('');
+                      return saved;
+                    },
+                    refresh: [refresh],
+                    children: (
+                      <RecordFacts
+                        items={[{ label: 'Reason', value: trimmed }]}
+                      />
+                    ),
+                  })
+                }
+              >
+                Request an exception
+              </Button>
+            </ActionFooter>
+          </>
+        ) : null}
         {command.element}
       </Stack>
     </Panel>
