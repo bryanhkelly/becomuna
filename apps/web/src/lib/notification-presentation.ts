@@ -107,6 +107,11 @@ function calendarSubject(
     : 'A class session';
 }
 
+/** Said of a meeting with Becomuna-hosted video. */
+function online(subject: { online?: true }): string {
+  return subject.online ? ' It has online video.' : '';
+}
+
 function notificationBody(subject: NotificationSubject | undefined): string {
   switch (subject?.type) {
     case 'conference_booking':
@@ -114,7 +119,7 @@ function notificationBody(subject: NotificationSubject | undefined): string {
     case 'calendar_change': {
       const what = calendarSubject(subject);
       if (subject.change === 'invited') {
-        return `You are invited to an event on ${calendarStart(subject.startsAt)}.`;
+        return `You are invited to an event on ${calendarStart(subject.startsAt)}.${online(subject)}`;
       }
       return subject.change === 'cancelled'
         ? `${what} was cancelled.`
@@ -128,8 +133,8 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         : `${subject.title} expires on ${subject.expiresOn}. Start the renewal now.`;
     case 'calendar_reminder':
       return subject.lead === 'PT1H'
-        ? `${calendarSubject(subject)} starts in about an hour.`
-        : `${calendarSubject(subject)} starts ${calendarStart(subject.startsAt)}.`;
+        ? `${calendarSubject(subject)} starts in about an hour.${online(subject)}`
+        : `${calendarSubject(subject)} starts ${calendarStart(subject.startsAt)}.${online(subject)}`;
     case 'attendance_excuse_reviewed':
       return 'A reviewer decided an absence excuse request.';
     case 'attendance_notice_acknowledged':
@@ -197,6 +202,16 @@ function actionLabel(subject: NotificationSubject): string {
       return 'Open site documents';
     case 'calendar_change':
     case 'calendar_reminder':
+      if (
+        subject.online &&
+        !(
+          subject.type === 'calendar_change' && subject.change === 'cancelled'
+        ) &&
+        (subject.context === 'appointment' ||
+          subject.context === 'organization_event')
+      ) {
+        return 'Join video';
+      }
       return subject.context === 'appointment'
         ? 'View appointment'
         : subject.context === 'organization_event'

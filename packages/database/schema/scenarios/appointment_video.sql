@@ -156,4 +156,20 @@ BEGIN
   END IF;
 END $$;
 
+-- The day-ahead reminder for the later appointment, which still has video,
+-- says it is online; the removed one's does not apply (it starts now).
+SELECT becomuna_auth.issue_calendar_reminders(1000);
+DO $$
+BEGIN
+  IF (SELECT payload->>'online' FROM public.notifications
+       WHERE person_id='f3200000-0000-4000-8000-000000000003' AND kind='reminder'
+         AND payload->>'eventId'='f3200000-0000-4000-8000-000000000132')
+     IS DISTINCT FROM 'true'
+    OR becomuna_auth.calendar_event_has_native_video('f3200000-0000-4000-8000-000000000131')
+    OR has_function_privilege('becomuna_app','becomuna_auth.calendar_event_has_native_video(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'online reminder mismatch: %',(SELECT json_agg(payload) FROM public.notifications
+      WHERE person_id='f3200000-0000-4000-8000-000000000003' AND kind='reminder');
+  END IF;
+END $$;
+
 SELECT 'appointment video scenario passed' AS evidence;

@@ -44,6 +44,8 @@ export type NotificationSubject =
       classId?: string;
       startsAt: string;
       family: boolean;
+      /** The event has Becomuna-hosted video. */
+      online?: true;
     }
   | {
       type: 'calendar_reminder';
@@ -54,6 +56,8 @@ export type NotificationSubject =
       classId?: string;
       startsAt: string;
       family: boolean;
+      /** The event has Becomuna-hosted video. */
+      online?: true;
     }
   | {
       type: 'assignment_due';
@@ -553,6 +557,7 @@ export function classifyNotification(notification: {
       ...(classId ? { classId } : {}),
       startsAt,
       family: payload['family'] === true,
+      ...(payload['online'] === true ? { online: true as const } : {}),
     };
     if (kind === 'reminder') {
       // Reminders issued before lead times existed were one day ahead.

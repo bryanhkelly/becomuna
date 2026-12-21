@@ -16,8 +16,12 @@
 -- events (organizers and attendees, as 0169 decides) and appointments
 -- (owner and invitees who have not declined).
 --
--- Recording is not part of this migration. No table is added and no
--- existing function changes, so it may be applied before the API release.
+-- Calendar reminders and organization event invitations say when the event
+-- has Becomuna-hosted video, with an "online" flag in their payload; nothing
+-- else in them changes, and readers ignore keys they do not know.
+--
+-- Recording is not part of this migration. No table is added, so it may be
+-- applied before the API release.
 
 -- The appointment behind a calendar event: an event on a person's calendar,
 -- with the organization that hosts its video.
@@ -339,3 +343,91 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.authorize_appointment_meeting_join(uuid,
   becomuna_auth.detach_appointment_native_meeting(uuid,text,uuid),
   becomuna_auth.appointment_meeting_state(uuid,text,uuid),
   becomuna_auth.my_calendar_online_meetings(uuid,text,uuid[]) TO becomuna_app;
+
+-- Whether a calendar event has a current Becomuna-hosted meeting.
+CREATE FUNCTION becomuna_auth.calendar_event_has_native_video(p_event uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM public.event_virtual_meetings a
+    JOIN public.external_resources r ON r.id=a.resource_id
+    WHERE a.event_id=p_event AND a.detached_at IS NULL
+      AND r.provider='native' AND r.state='active');
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_event_has_native_video(uuid) FROM PUBLIC,becomuna_app;
+
+-- 0120's reminder producer, adding "online" when the event has hosted video.
+CREATE OR REPLACE FUNCTION becomuna_auth.issue_calendar_reminders(p_limit integer)
+RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE
+  v_due record;
+  v_count integer := 0;
+BEGIN
+  IF p_limit IS NULL OR p_limit<1 OR p_limit>1000 THEN
+    RAISE EXCEPTION 'Invalid reminder batch' USING ERRCODE='22023';
+  END IF;
+  FOR v_due IN
+    SELECT e.id AS event_id,e.starts_at,lead.code AS lead,lead.offset_by,
+      r.person_id,r.family,r.context,r.class_id,
+      md5('calendar-reminder:'||lead.code||':'||e.id::text||':'||
+        extract(epoch FROM e.starts_at)::text||':'||r.person_id::text)::uuid AS reminder_id
+    FROM public.calendar_events e
+    CROSS JOIN (VALUES ('P1D',interval '1 day',interval '3 hours'),
+                       ('PT1H',interval '1 hour',interval '1 hour')) AS lead(code,offset_by,grace)
+    CROSS JOIN LATERAL becomuna_auth.calendar_notice_recipients(e.id) r
+    WHERE e.state='scheduled' AND e.starts_at>now() AND e.starts_at<=now()+interval '1 day'
+      AND now()>=e.starts_at-lead.offset_by
+      AND now()<e.starts_at-lead.offset_by+lead.grace
+      AND (lead.code<>'P1D' OR e.starts_at>now()+interval '2 hours')
+      AND (EXISTS (SELECT 1 FROM public.calendars c WHERE c.id=e.calendar_id AND c.owner_person_id IS NOT NULL)
+        OR EXISTS (SELECT 1 FROM public.class_sessions s WHERE s.event_id=e.id AND s.state='scheduled')
+        OR EXISTS (SELECT 1 FROM public.interest_events i WHERE i.event_id=e.id AND i.publication_state='published'))
+      AND NOT EXISTS (SELECT 1 FROM public.scheduled_reminders sr
+        WHERE sr.id=md5('calendar-reminder:'||lead.code||':'||e.id::text||':'||
+          extract(epoch FROM e.starts_at)::text||':'||r.person_id::text)::uuid)
+    ORDER BY e.starts_at,e.id,r.person_id,lead.code
+    LIMIT p_limit
+  LOOP
+    INSERT INTO public.scheduled_reminders(id,event_id,person_id,send_at,state)
+    VALUES(v_due.reminder_id,v_due.event_id,v_due.person_id,v_due.starts_at-v_due.offset_by,'sent')
+    ON CONFLICT(id) DO NOTHING;
+    IF NOT FOUND THEN CONTINUE; END IF;
+    INSERT INTO public.notifications(id,person_id,kind,payload,state)
+    VALUES(v_due.reminder_id,v_due.person_id,'reminder',jsonb_strip_nulls(jsonb_build_object(
+      'source','calendar_reminder',
+      'lead',v_due.lead,
+      'context',v_due.context,
+      'eventId',v_due.event_id::text,
+      'classId',v_due.class_id::text,
+      'startsAt',to_char(v_due.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+      'family',v_due.family,
+      'online',CASE WHEN becomuna_auth.calendar_event_has_native_video(v_due.event_id) THEN true END)),'unread')
+    ON CONFLICT(id) DO NOTHING;
+    v_count:=v_count+1;
+  END LOOP;
+  RETURN v_count;
+END $$;
+
+-- 0120's invitation notice, adding "online" when the event has hosted video.
+CREATE OR REPLACE FUNCTION becomuna_auth.notify_organization_event_invitee(p_calendar_event uuid,p_person uuid)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_starts timestamptz; v_id uuid;
+BEGIN
+  SELECT e.starts_at INTO v_starts FROM public.calendar_events e
+  JOIN public.interest_events i ON i.event_id=e.id AND i.publication_state='published'
+  WHERE e.id=p_calendar_event AND e.state='scheduled' AND e.ends_at>now();
+  IF v_starts IS NULL OR p_person IS NOT DISTINCT FROM becomuna_auth.actor() THEN
+    RETURN;
+  END IF;
+  v_id:=md5('calendar-invited:'||p_calendar_event::text||':'||p_person::text)::uuid;
+  INSERT INTO public.notifications(id,person_id,kind,payload,state)
+  VALUES(v_id,p_person,'workflow',jsonb_build_object(
+    'event','calendar.event.changed',
+    'change','invited',
+    'context','organization_event',
+    'eventId',p_calendar_event::text,
+    'startsAt',to_char(v_starts AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+    'family',false)
+    ||CASE WHEN becomuna_auth.calendar_event_has_native_video(p_calendar_event)
+      THEN jsonb_build_object('online',true) ELSE '{}'::jsonb END,'unread')
+  ON CONFLICT(id) DO NOTHING;
+END $$;

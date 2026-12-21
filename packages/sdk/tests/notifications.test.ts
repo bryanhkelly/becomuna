@@ -512,6 +512,30 @@ void test('calendar notices classify by context and change', () => {
   assert.equal(reminder?.type, 'calendar_reminder');
   assert.ok(reminder);
   assert.equal(notificationTitle(reminder), 'Upcoming appointment');
+  assert.equal('online' in reminder, false);
+  // An event with Becomuna-hosted video says so; only a literal true counts.
+  const online = classifyNotification({
+    kind: 'reminder',
+    payload: {
+      source: 'calendar_reminder',
+      context: 'appointment',
+      eventId: id,
+      startsAt: '2026-12-18T15:00:00Z',
+      online: true,
+    },
+  });
+  assert.equal(online?.type === 'calendar_reminder' && online.online, true);
+  const notOnline = classifyNotification({
+    kind: 'reminder',
+    payload: {
+      source: 'calendar_reminder',
+      context: 'appointment',
+      eventId: id,
+      startsAt: '2026-12-18T15:00:00Z',
+      online: 'yes',
+    },
+  });
+  assert.equal(notOnline && 'online' in notOnline, false);
   // A class session notice without its class has no destination.
   assert.equal(
     classifyNotification({
