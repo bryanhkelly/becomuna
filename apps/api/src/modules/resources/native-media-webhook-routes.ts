@@ -2,7 +2,12 @@ import type { FastifyInstance } from 'fastify';
 import { createDatabase } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import { errorSchema } from '../../foundation/http.js';
+import { createLiveKitRoomService } from '../../foundation/livekit-room-service.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
+import {
+  createNativeMediaEnforcementRepository,
+  startNativeMediaEnforcement,
+} from './native-media-enforcement.js';
 import type { NativeMediaWebhookAccount } from './native-media-observation.js';
 import {
   createNativeMediaReceiptRepository,
@@ -20,7 +25,9 @@ export interface NativeMediaWebhookTarget {
 }
 
 /** Receipts need the hosting binding and the restricted worker database;
- * without either the callback answers 503 and records nothing. */
+ * without either the callback answers 503 and records nothing. The same
+ * worker closes rooms and removes participants at LiveKit once Becomuna's
+ * records say they must no longer be live (0168). */
 export function loadNativeMediaWebhookTarget(
   environment: NodeJS.ProcessEnv,
   binding: NativeLiveKitBinding | undefined,
@@ -32,6 +39,13 @@ export function loadNativeMediaWebhookTarget(
     throw new Error('LiveKit receipts require the LiveKit account binding');
   }
   const database = createDatabase(nativeMediaWorkerTarget(environment));
+  const enforcement = startNativeMediaEnforcement(
+    createNativeMediaEnforcementRepository(
+      database,
+      binding.providerConnectionId,
+    ),
+    createLiveKitRoomService(binding.configuration),
+  );
   return {
     account: {
       ownerOrganizationId: binding.ownerOrganizationId,
@@ -42,7 +56,10 @@ export function loadNativeMediaWebhookTarget(
       },
     },
     repository: createNativeMediaReceiptRepository(database),
-    close: () => database.close(),
+    close: async () => {
+      await enforcement.stop();
+      await database.close();
+    },
   };
 }
 

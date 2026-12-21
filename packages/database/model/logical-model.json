@@ -44993,6 +44993,135 @@
       "verbs": "Request, approve, decline or revoke an age exception",
       "history": "Each request and decision is an audited program command",
       "security": "No direct table access"
+    },
+    "native_media_enforcements": {
+      "domain": "01 Foundation",
+      "meaning": "Provider enforcement queue: a native room to close or a participant to remove at the media provider; not attendance and not a lifecycle command",
+      "introduced_by_forward": "0168-native-media-enforcement.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "room_instance_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "last_attempted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "native_media_enforcements_room_instance_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "room_instance_id"
+          ],
+          "target_table": "native_meeting_room_instances",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_enforcements_connection_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "connection_id"
+          ],
+          "target_table": "native_meeting_connections",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_enforcements_action_check",
+          "kind": "check",
+          "expression": "action IN ('close_room','remove_participant')"
+        },
+        {
+          "name": "native_media_enforcements_reason_check",
+          "kind": "check",
+          "expression": "reason IN ('room_closed','event_cancelled','connection_revoked')"
+        },
+        {
+          "name": "native_media_enforcements_attempts_check",
+          "kind": "check",
+          "expression": "attempts >= 0"
+        },
+        {
+          "name": "native_media_enforcements_target_check",
+          "kind": "check",
+          "expression": "(action='close_room' AND connection_id IS NULL) OR (action='remove_participant' AND connection_id IS NOT NULL)"
+        },
+        {
+          "name": "native_media_enforcements_completion_check",
+          "kind": "check",
+          "expression": "completed_at IS NULL OR completed_at >= requested_at"
+        },
+        {
+          "name": "native_media_enforcements_one_close",
+          "kind": "partial_unique",
+          "columns": [
+            "room_instance_id"
+          ],
+          "predicate": "action = 'close_room'"
+        },
+        {
+          "name": "native_media_enforcements_one_removal",
+          "kind": "partial_unique",
+          "columns": [
+            "connection_id"
+          ],
+          "predicate": "action = 'remove_participant'"
+        }
+      ],
+      "constraints": [
+        "One close per room instance and one removal per connection intent; a removal is not queued once its room is being closed."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Queued, leased and completed only by the restricted realtime worker",
+      "history": "Completed work is kept as the record of provider enforcement",
+      "security": "Realtime worker executes the claim and complete commands only; no table access for the application or the worker"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

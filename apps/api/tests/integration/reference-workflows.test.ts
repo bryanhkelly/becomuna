@@ -17,6 +17,10 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
+import {
+  createNativeMediaEnforcementRepository,
+  runNativeMediaEnforcementPass,
+} from '../../src/modules/resources/native-media-enforcement.js';
 import { createNativeMediaReceiptRepository } from '../../src/modules/resources/native-media-receipts.js';
 
 const DATABASE = 'becomuna_test_api';
@@ -4497,6 +4501,45 @@ void test(
                WHERE revoked_at IS NULL`,
           ).trim(),
           '0',
+        );
+
+        // The restricted media worker ends the removed room at LiveKit (0168).
+        const providerCalls: string[] = [];
+        const enforcement = await runNativeMediaEnforcementPass(
+          createNativeMediaEnforcementRepository(
+            mediaWorker,
+            LIVEKIT_CONNECTION,
+          ),
+          {
+            deleteRoom: (room) => {
+              providerCalls.push(`delete ${room}`);
+              return Promise.resolve();
+            },
+            removeParticipant: (room, identity) => {
+              providerCalls.push(`remove ${room} ${identity}`);
+              return Promise.resolve();
+            },
+          },
+          100,
+        );
+        const eventRoom = psql(
+          DATABASE,
+          `SELECT mr.provider_room_name FROM native_meeting_room_instances mr
+             JOIN event_virtual_meetings evm ON evm.id=mr.association_id
+            WHERE evm.event_id='${videoEvent}'`,
+        ).trim();
+        assert.match(eventRoom, /^bc-room-[a-f0-9]{64}$/);
+        assert.ok(providerCalls.includes(`delete ${eventRoom}`));
+        assert.equal(enforcement.failed, 0);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_media_enforcements e
+               JOIN native_meeting_room_instances mr ON mr.id=e.room_instance_id
+              WHERE mr.provider_room_name='${eventRoom}'
+                AND e.action='close_room' AND e.completed_at IS NOT NULL`,
+          ).trim(),
+          '1',
         );
 
         // Leave the account revoked, as REF-07N does.
