@@ -4369,6 +4369,149 @@ void test(
           '0',
         );
       });
+      await test('REF-07E organization event video through the generated SDK', async () => {
+        const videoEvent = 'f3200000-0000-4000-8000-000000000211';
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('${videoEvent}','f1000000-0000-4000-8000-000000000041',
+               'Fields town hall','community_event',now()-interval '1 minute',
+               now()+interval '1 hour','scheduled');
+           INSERT INTO interest_events(id,event_id,title,purpose,visibility,publication_state,revision)
+             VALUES ('${videoEvent}','${videoEvent}','Fields town hall',
+               'community','invited','published',1);
+           INSERT INTO calendar_participants(id,event_id,person_id,role,response_state)
+             VALUES ('f3200000-0000-4000-8000-000000000212','${videoEvent}',
+               '${IDS.milo}','invitee','invited');`,
+        );
+        const event = { params: { path: { eventId: videoEvent } } };
+        const videoPath = '/api/v1/me/calendar/events/{eventId}/video';
+        const account = {
+          params: { path: { organizationId: IDS.fields } },
+        };
+
+        // Someone who is not invited cannot see the event's video at all.
+        await signIn('learner-a');
+        assert.equal((await client.GET(videoPath, event)).response.status, 404);
+
+        // The organization reactivates its account; an organizer adds video.
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        assert.equal(
+          (
+            await client.PUT(
+              '/api/v1/organizations/{organizationId}/native-media',
+              account,
+            )
+          ).data?.state,
+          'active',
+        );
+        const before = await client.GET(videoPath, event);
+        assert.equal(before.response.status, 200);
+        assert.equal(before.data?.meetingKind, 'none');
+        assert.equal(before.data?.canManage, true);
+        assert.equal(before.data?.nativeAvailable, true);
+        const added = await client.POST(videoPath, event);
+        assert.equal(added.response.status, 200);
+        assert.equal(
+          (await client.POST(videoPath, event)).data?.associationId,
+          added.data?.associationId,
+        );
+
+        // The invitee joins from their own calendar, without a workspace,
+        // as a participant; they cannot change the video.
+        await signIn('learner-b');
+        const invitee = await client.GET(videoPath, event);
+        assert.equal(invitee.data?.meetingKind, 'native');
+        assert.equal(invitee.data?.canJoin, true);
+        assert.equal(invitee.data?.canManage, false);
+        assert.equal(
+          invitee.response.headers.get('cache-control'),
+          'private, no-store',
+        );
+        const joined = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/join',
+          { ...event, body: { idempotencyKey: 'event-video-learner-b-01' } },
+        );
+        assert.equal(joined.response.status, 200);
+        assert.equal(joined.data?.participation, 'participant');
+        assert.equal(joined.data?.serverUrl, 'wss://media.test.invalid/');
+        assert.equal(typeof joined.data?.participantToken, 'string');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events a
+               WHERE a::text LIKE '%${joined.data?.participantToken ?? 'none'}%'`,
+          ).trim(),
+          '0',
+        );
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/me/calendar/events/{eventId}/video/removal',
+              event,
+            )
+          ).response.status,
+          404,
+        );
+
+        // The organizer presents, then removes the video, which ends every
+        // connection; the invitee can no longer join.
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const presenter = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/join',
+          { ...event, body: { idempotencyKey: 'event-video-organizer-01' } },
+        );
+        assert.equal(presenter.data?.participation, 'presenter');
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/me/calendar/events/{eventId}/video/removal',
+              event,
+            )
+          ).response.status,
+          200,
+        );
+        await signIn('learner-b');
+        assert.equal(
+          (await client.GET(videoPath, event)).data?.meetingKind,
+          'none',
+        );
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/me/calendar/events/{eventId}/video/join',
+              {
+                ...event,
+                body: { idempotencyKey: 'event-video-learner-b-02' },
+              },
+            )
+          ).response.status,
+          404,
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_meeting_connections
+               WHERE revoked_at IS NULL`,
+          ).trim(),
+          '0',
+        );
+
+        // Leave the account revoked, as REF-07N does.
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/organizations/{organizationId}/native-media/revoke',
+              account,
+            )
+          ).data?.state,
+          'revoked',
+        );
+      });
       await test('REF-08 personal event history crosses organizers but not people', async () => {
         const prefix = 'f8100000-0000-4000-8000-';
         const id = (n: number) => prefix + String(n).padStart(12, '0');

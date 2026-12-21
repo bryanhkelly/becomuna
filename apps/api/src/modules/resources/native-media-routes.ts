@@ -6,6 +6,7 @@ import type { NativeLiveKitBinding } from './native-livekit-account.js';
 import { nativeLiveKitAccountResolver } from './native-livekit-account.js';
 import { registerClassSessionNativeMediaJoinRoute } from './native-meeting-join-routes.js';
 import { createNativeMediaService } from './native-media-service.js';
+import { registerOrganizationEventVideoRoutes } from './organization-event-video.js';
 
 const record = (properties: Record<string, object>) => ({
   type: 'object',
@@ -46,7 +47,8 @@ const accountSchema = record({
   revokedAt: { type: ['string', 'null'], format: 'date-time' },
 });
 
-/** Native (LiveKit) video for Class Sessions, migration 0132. Every route is
+/** Native (LiveKit) video for Class Sessions (migration 0132) and
+ * organization events (0164). Every route is
  * registered; without the hosting binding they answer 503 or report the
  * organization as not configured. */
 export function registerNativeMediaRoutes(
@@ -55,11 +57,11 @@ export function registerNativeMediaRoutes(
   binding: NativeLiveKitBinding | undefined,
 ): void {
   const service = createNativeMediaService(database, binding);
-  registerClassSessionNativeMediaJoinRoute(
-    app,
-    database,
-    binding ? nativeLiveKitAccountResolver(binding) : undefined,
-  );
+  const resolveAccount = binding
+    ? nativeLiveKitAccountResolver(binding)
+    : undefined;
+  registerClassSessionNativeMediaJoinRoute(app, database, resolveAccount);
+  registerOrganizationEventVideoRoutes(app, database, binding, resolveAccount);
 
   app.get<{ Params: { occurrenceId: string } }>(
     '/api/v1/class-sessions/:occurrenceId/meeting',
