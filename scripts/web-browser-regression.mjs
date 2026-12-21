@@ -2781,15 +2781,24 @@ try {
         });
         if (await createEvent.count()) {
           await createEvent.click();
-          const daysOption = page.getByRole('menuitem', {
-            name: 'Days with no classes',
-            exact: true,
+          // One "Create event" opens the panel; its Type field picks the kind
+          // when there is more than one.
+          const panel = page.getByRole('dialog').last();
+          await panel.waitFor();
+          const type = panel.getByRole('combobox', { name: 'Type' });
+          if (
+            (await type.count()) &&
+            (await type.locator('option[value="closure"]').count())
+          )
+            await type.selectOption('closure');
+          const form = page.getByRole('dialog', {
+            name: 'Add days with no classes',
           });
-          if (await daysOption.count()) {
-            await daysOption.click();
-            const form = page.getByRole('dialog', {
-              name: 'Add days with no classes',
-            });
+          const offered = await form.waitFor({ timeout: 5000 }).then(
+            () => true,
+            () => false,
+          );
+          if (offered) {
             await form.getByLabel(/^Name/).fill('Browser closure day');
             await form.getByLabel(/^First day/).fill(closureDay);
             await form.getByLabel(/^Last day/).fill(closureDay);
