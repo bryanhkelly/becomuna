@@ -244,3 +244,27 @@ test('twelfth pack extension renders without renderer changes', () => {
   });
   assert.equal(compositionId, 'home-atlas');
 });
+
+test('public page and shared navigation expose semantic activity metadata across discovered packs', () => {
+  const reg = loadReferenceRegistry();
+  const website = reg.getWebsite('shcu-demo');
+  const brand = reg.getBrand('community');
+  for (const pack of reg.listPacks().filter((p) => !p.acceptanceOnly)) {
+    const { html } = renderPage({
+      pack,
+      brand,
+      website,
+      pageId: 'home',
+      registry: reg,
+    });
+    assert.match(html, /data-activity-page="home"/);
+    assert.match(
+      html,
+      /data-activity-action="website.navigation.home" data-activity-target="home"/,
+    );
+    assert.match(
+      html,
+      /data-activity-action="website.navigation.select" data-activity-target="/,
+    );
+  }
+});

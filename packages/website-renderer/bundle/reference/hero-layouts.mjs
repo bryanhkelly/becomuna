@@ -36,7 +36,7 @@ export function heroInnerHtml(variant, ctx, { media, secondaryMedia, title, summ
       return `<section class="wt-hero wt-hero--atlas wt-hero--discovery" aria-labelledby="hero-title">
   <div class="wt-hero__copy">
     <h1 id="hero-title" class="wt-display">${escapeHtml(title)}</h1>
-    ${website.pages?.find(p => p.intent === 'search') ? `<a class="wt-btn" href="${ctx.pageHref(website.pages.find(p => p.intent === 'search').id)}">Search programs, people and stories</a>` : actions}
+    ${website.pages?.find(p => p.intent === 'search') ? `<a class="wt-btn" href="${ctx.pageHref(website.pages.find(p => p.intent === 'search').id)}" data-activity-action="website.hero.search" data-activity-target="${escapeHtml(website.pages.find(p => p.intent === 'search').id)}">Search programs, people and stories</a>` : actions}
     <p class="wt-lead">${escapeHtml(summary)}</p>
   </div>
   ${topics.length ? `<nav aria-label="Explore topics">${destinationList(topics,'wt-hero__topics')}</nav>` : ''}
@@ -76,7 +76,7 @@ export function heroInnerHtml(variant, ctx, { media, secondaryMedia, title, summ
   <h1 id="hero-title" class="wt-display">${escapeHtml(title)}</h1>
   <p class="wt-lead">${escapeHtml(summary)}</p>
   <div class="wt-hero__destinations">
-    ${(website.pages ?? []).filter(p => ['collection','directory','information','contact','category'].includes(p.intent)).slice(0, 4).map(p => `<a class="wt-card wt-hero__dest" href="${ctx.pageHref(p.id)}">${escapeHtml(p.title)}</a>`).join('') || actions}
+    ${(website.pages ?? []).filter(p => ['collection','directory','information','contact','category'].includes(p.intent)).slice(0, 4).map(p => `<a class="wt-card wt-hero__dest" href="${ctx.pageHref(p.id)}" data-activity-action="website.hero.destination" data-activity-target="${escapeHtml(p.id)}">${escapeHtml(p.title)}</a>`).join('') || actions}
   </div>
 </section>`;
     case 'bright':
@@ -97,7 +97,7 @@ export function heroInnerHtml(variant, ctx, { media, secondaryMedia, title, summ
   <h1 id="hero-title" class="wt-display">${escapeHtml(title)}</h1>
   <p class="wt-lead">${escapeHtml(summary)}</p>
   ${actions}
-  ${related.length ? `<div class="wt-hero__pillars wt-grid wt-grid--3">${related.map(item=>`<article class="wt-pillar"><h2 class="wt-display"><a href="${item.href}">${escapeHtml(item.label)}</a></h2>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ''}</article>`).join('')}</div>` : ''}
+  ${related.length ? `<div class="wt-hero__pillars wt-grid wt-grid--3">${related.map(item=>`<article class="wt-pillar"><h2 class="wt-display"><a href="${item.href}" data-activity-action="website.related.navigate">${escapeHtml(item.label)}</a></h2>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ''}</article>`).join('')}</div>` : ''}
 </section>`;
     case 'campus':
       return `<section class="wt-hero wt-hero--campus wt-hero--mosaic" aria-labelledby="hero-title">

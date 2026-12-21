@@ -85,6 +85,9 @@ test('distributed directories list actual locations and instructor details expos
       registry,
       linkMode: 'static',
     }).html;
-    assert.match(detail, /href="contact.html">Contact us<\/a>/);
+    assert.match(
+      detail,
+      /href="contact.html" data-activity-action="website.detail.inquire" data-activity-target="contact">Contact us<\/a>/,
+    );
   }
 });

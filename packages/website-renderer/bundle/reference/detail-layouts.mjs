@@ -16,7 +16,7 @@ export function detailInnerHtml(variant, ctx, blocks) {
   const { primary, person, title, pageHref } = blocks;
   const target = pageForIntent(ctx.website, ['form', 'contact'], ctx.page.id);
   const href = target && pageHref?.(target.id);
-  const cta = href ? `<div class="wt-detail__actions"><a class="wt-btn" href="${href}">${target.intent === 'form' ? 'Request information' : 'Contact us'}</a></div>` : '';
+  const cta = href ? `<div class="wt-detail__actions"><a class="wt-btn" href="${href}" data-activity-action="website.detail.inquire" data-activity-target="${escapeHtml(target.id)}">${target.intent === 'form' ? 'Request information' : 'Contact us'}</a></div>` : '';
   const summary = (primary?.summary ?? ctx.page.description ?? '').trim();
   const paragraphs = (primary?.body ?? []).filter(p => p.trim());
   const intro = summary && summary !== paragraphs[0]?.trim() ? `<p class="wt-lead">${escapeHtml(summary)}</p>` : '';
@@ -29,7 +29,7 @@ export function detailInnerHtml(variant, ctx, blocks) {
   const profile = person && person.id !== primary?.id ? itemDestination(ctx.website, person) : null;
   const profileHref = profile && profile.id !== ctx.page.id && pageHref?.(profile.id);
   const personCard = person && person.id !== primary?.id
-    ? `<div class="wt-detail__person"><h2 class="wt-display">${profileHref ? `<a href="${profileHref}">${escapeHtml(person.title)}</a>` : escapeHtml(person.title)}</h2>${person.summary?.trim() ? `<p>${escapeHtml(person.summary)}</p>` : ''}</div>` : '';
+    ? `<div class="wt-detail__person"><h2 class="wt-display">${profileHref ? `<a href="${profileHref}" data-activity-action="website.directory.open" data-activity-target="${escapeHtml(profile.id)}">${escapeHtml(person.title)}</a>` : escapeHtml(person.title)}</h2>${person.summary?.trim() ? `<p>${escapeHtml(person.summary)}</p>` : ''}</div>` : '';
   const support = media || personCard ? `<div class="wt-detail__support">${media}${personCard}</div>` : '';
   const section = (name, content) => `<section class="wt-detail wt-detail--${name}">${content}</section>`;
 

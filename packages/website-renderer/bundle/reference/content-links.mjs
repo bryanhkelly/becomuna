@@ -47,5 +47,5 @@ export function contentFacts(ctx) {
 
 export function destinationList(items, className='') {
   if(!items.length)return '';
-  return '<ul'+(className?' class="'+escapeHtml(className)+'"':'')+'>'+items.map(item=>'<li><a href="'+item.href+'">'+escapeHtml(item.label)+'</a></li>').join('')+'</ul>';
+  return '<ul'+(className?' class="'+escapeHtml(className)+'"':'')+'>'+items.map(item=>'<li><a href="'+item.href+'" data-activity-action="website.related.navigate">'+escapeHtml(item.label)+'</a></li>').join('')+'</ul>';
 }

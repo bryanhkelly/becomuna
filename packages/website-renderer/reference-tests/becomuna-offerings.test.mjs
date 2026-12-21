@@ -7,6 +7,9 @@ import {
   PUBLIC_OFFERINGS_CONTRACT,
 } from '../bundle/reference/becomuna-offerings.mjs';
 import { validateWebsiteSpec } from '../bundle/reference/validate-website.mjs';
+import { loadReferenceRegistry } from '../bundle/reference/registry.mjs';
+import { itemCollection } from '../bundle/reference/render-components.mjs';
+import { validateActivityMarkup } from '../bundle/reference/validate-activity-markup.mjs';
 
 const first = '0a000000-0000-4000-8000-000000000001';
 const second = '0a000000-0000-4000-8000-000000000002';
@@ -163,4 +166,55 @@ test('limit caps items within the contract maximum', () => {
   );
   assert.equal(bound.items.length, 2);
   assert.equal(bound.omitted, 1);
+});
+
+test('bound paid and free offerings share classified, top-level actions across product packs', () => {
+  const bound = bindPublicOfferings(
+    {
+      items: [
+        entry(first),
+        entry(second, {
+          prices: [],
+          action: { kind: 'register', path: '/discover/' + second },
+        }),
+      ],
+    },
+    { appOrigin: 'https://app.example.test' },
+  );
+  const page = {
+    id: 'home',
+    intent: 'collection',
+    title: 'Programs',
+    items: bound.items.map((item) => item.id),
+  };
+  const website = { items: bound.items, pages: [page] };
+  const registry = loadReferenceRegistry();
+  for (const pack of registry
+    .listPacks()
+    .filter((pack) => !pack.acceptanceOnly)) {
+    const html = itemCollection(
+      'default',
+      {},
+      { pack, website, page, pageHref: () => null },
+    );
+    for (const kind of ['purchase', 'register']) {
+      assert.equal(
+        html.match(
+          new RegExp('data-activity-action="website.offer.' + kind + '"', 'g'),
+        )?.length,
+        1,
+        pack.id,
+      );
+    }
+    assert.equal(html.match(/target="_top"/g)?.length, 2, pack.id);
+    assert.doesNotMatch(html, /data-activity-target=/);
+    assert.deepEqual(
+      validateActivityMarkup(
+        '<body data-activity-page="home">' + html + '</body>',
+        { pageId: 'home', pageIds: ['home'] },
+      ).errors,
+      [],
+      pack.id,
+    );
+  }
 });

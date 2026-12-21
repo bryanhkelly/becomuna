@@ -65,7 +65,10 @@ test('calendar derives selectable session dates, escapes content, and has real n
   assert.doesNotMatch(html, /data-wt-date="2030-01-16"/);
   assert.match(html, /10:00 AM – 11:00 AM/);
   assert.match(html, /America\/Los_Angeles/);
-  assert.match(html, /href="detail.html">Class &amp; workshop/);
+  assert.match(
+    html,
+    /href="detail.html" data-activity-action="website.schedule.open">Class &amp; workshop/,
+  );
   assert.match(html, /data-wt-schedule-controls hidden/);
 });
 

@@ -33,7 +33,7 @@ const clone = (value) => globalThis.structuredClone(value);
 const evidence = JSON.parse(
   readFileSync(
     new URL(
-      './evidence/reference-1.16.0-consumer-evidence.json',
+      './evidence/reference-1.17.0-consumer-evidence.json',
       import.meta.url,
     ),
     'utf8',
@@ -188,7 +188,7 @@ test('vendored bundle is byte-identical to the pinned release manifest', () => {
     bundleManifestPath,
     bundleManifestSha256,
   );
-  assert.equal(result.manifest.version, 'reference-1.16.0');
+  assert.equal(result.manifest.version, 'reference-1.17.0');
   assert.equal(result.manifest.inventoryDigest, evidence.inventoryDigest);
   assert.equal(result.manifest.rendererDigest, evidence.rendererDigest);
 });
@@ -490,7 +490,7 @@ test('live offerings render inside the bound page with one governed action', () 
       actions[0][0],
       '<a class="wt-btn wt-offer__action" href="https://app.becomuna.test/discover/' +
         offeringId +
-        '" target="_top" rel="noopener noreferrer">',
+        '" target="_top" rel="noopener noreferrer" data-activity-action="website.offer.purchase">',
     );
     assert.match(live.html, /Spreadsheet &lt;fundamentals&gt;/);
     assert.match(live.html, /USD 149\.00/);

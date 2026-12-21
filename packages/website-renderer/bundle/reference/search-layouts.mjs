@@ -17,7 +17,7 @@ export function searchInnerHtml(variant, ctx, { q, hitCount }) {
   <p class="wt-muted">Search scope: <strong data-wt-scope-label>${escapeHtml(scopeLabel)}</strong> (synthetic site content).</p>
   <label class="wt-search__label wt-display" for="site-search">Search</label>
   <div class="wt-search__bar">
-    <input id="site-search" class="wt-search__input" type="search" data-wt-search data-scope="${scoped ? 'section' : 'site'}" value="${escapeHtml(q)}" placeholder="Programs, people, stories…" maxlength="160" disabled />
+    <input id="site-search" class="wt-search__input" type="search" data-wt-search data-activity-action="website.search.use" data-activity-trigger="change" data-scope="${scoped ? 'section' : 'site'}" value="${escapeHtml(q)}" placeholder="Programs, people, stories…" maxlength="160" disabled />
   </div>
   <p class="wt-muted" role="status" aria-live="polite" data-wt-search-status>${hitCount} available items</p>
   <noscript><p>Interactive search requires JavaScript. All listed items remain available below.</p></noscript>

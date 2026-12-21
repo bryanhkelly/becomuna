@@ -3,7 +3,7 @@ import { escapeHtml } from './util.mjs';
 
 export function comparisonInnerHtml(variant, ctx, { cols, facts, factRows }) {
   const page = ctx.page;
-  const title = item => { const dest = itemDestination(ctx.website, item); return dest ? `<a href="${ctx.pageHref(dest.id)}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title); };
+  const title = item => { const dest = itemDestination(ctx.website, item); return dest ? `<a href="${ctx.pageHref(dest.id)}" data-activity-action="website.comparison.open" data-activity-target="${escapeHtml(dest.id)}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title); };
   if (variant === 'matrix') {
     return `<section class="wt-comparison wt-comparison--matrix">
   <h1 class="wt-display">${escapeHtml(page.title ?? 'Compare options')}</h1>

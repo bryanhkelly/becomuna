@@ -1618,6 +1618,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0162-program-configuration-cleanup and recorded its artifact checksum",
       "skippedMessage": "skipped 0162-program-configuration-cleanup; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0163-website-renderer-1-17",
+      "sql": "0163-website-renderer-1-17.sql",
+      "modelSha256": "d27db3a2ae01be941ef94d558059febaf68902ad6006d4450856c3f1a0e99de9",
+      "schemaSha256": "d9fbae26d3f37372588200c1dde363f1eb23b15330c7a099c11549996253e5ed",
+      "artifact": "../forward/0163-website-renderer-1-17.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0163-website-renderer-1-17 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0163-website-renderer-1-17; recorded checksum matches the forward artifact"
     }
   ]
 }

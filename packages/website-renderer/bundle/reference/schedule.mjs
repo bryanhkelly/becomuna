@@ -83,13 +83,13 @@ export function scheduleInnerHtml(variant, ctx) {
         if (!date) return '<span aria-hidden="true"></span>';
         const count = counts.get(date) ?? 0;
         const day = Number(date.slice(-2));
-        return count ? '<button type="button" disabled class="wt-calendar__day is-highlight" data-wt-date="' + date + '" aria-pressed="false" aria-label="' + dateLabel(date) + ', ' + count + (count === 1 ? ' session' : ' sessions') + '">' + day + '<small>' + count + '</small></button>'
+        return count ? '<button type="button" disabled class="wt-calendar__day is-highlight" data-activity-action="website.schedule.date" data-wt-date="' + date + '" aria-pressed="false" aria-label="' + dateLabel(date) + ', ' + count + (count === 1 ? ' session' : ' sessions') + '">' + day + '<small>' + count + '</small></button>'
           : '<span class="wt-calendar__day">' + day + '</span>';
       }).join('') + '</div></div>';
   }).join('') : '';
   const controls = rows.length ? '<div class="wt-schedule__controls" data-wt-schedule-controls hidden>'
-    + (isCalendar ? '<label>Month <select data-wt-month>' + months.map(m => '<option value="' + m + '">' + monthLabel(m) + '</option>').join('') + '</select></label><button type="button" class="wt-btn wt-btn--ghost" data-wt-clear-date>All dates in month</button>' : '')
-    + (modes.length ? '<label>Format <select data-wt-mode><option value="">All formats</option>' + modes.map(m => '<option value="' + escapeHtml(m) + '">' + escapeHtml(Object.hasOwn(labels, m) ? labels[m] : m) + '</option>').join('') + '</select></label>' : '') + '</div>' : '';
+    + (isCalendar ? '<label>Month <select data-wt-month data-activity-action="website.schedule.month" data-activity-trigger="change">' + months.map(m => '<option value="' + m + '">' + monthLabel(m) + '</option>').join('') + '</select></label><button type="button" class="wt-btn wt-btn--ghost" data-wt-clear-date data-activity-action="website.schedule.clear">All dates in month</button>' : '')
+    + (modes.length ? '<label>Format <select data-wt-mode data-activity-action="website.schedule.format" data-activity-trigger="change"><option value="">All formats</option>' + modes.map(m => '<option value="' + escapeHtml(m) + '">' + escapeHtml(Object.hasOwn(labels, m) ? labels[m] : m) + '</option>').join('') + '</select></label>' : '') + '</div>' : '';
   const list = rows.map(s => {
     const href = itemHref(ctx, s.itemRecord);
     const name = escapeHtml(s.itemRecord.title);
@@ -97,7 +97,7 @@ export function scheduleInnerHtml(variant, ctx) {
     const end = (endDate !== s.date ? dateLabel(endDate) + ' ' : '') + clock(s.localEnd);
     const mode = Object.hasOwn(labels, s.modality) ? labels[s.modality] : s.modality;
     return '<li class="wt-card wt-schedule__session" data-wt-session data-date="' + s.date + '" data-mode="' + escapeHtml(s.modality ?? '') + '"><strong>'
-      + (href ? '<a href="' + href + '">' + name + '</a>' : name) + '</strong><span>' + dateLabel(s.date) + ' · ' + clock(s.localStart) + ' – ' + end + '</span><span class="wt-muted">' + escapeHtml([s.timezone, mode, s.availability].filter(Boolean).join(' · ')) + '</span></li>';
+      + (href ? '<a href="' + href + '" data-activity-action="website.schedule.open">' + name + '</a>' : name) + '</strong><span>' + dateLabel(s.date) + ' · ' + clock(s.localStart) + ' – ' + end + '</span><span class="wt-muted">' + escapeHtml([s.timezone, mode, s.availability].filter(Boolean).join(' · ')) + '</span></li>';
   }).join('');
   const undated = !rows.length ? pageItems(ctx.page, ctx.website).slice(0, LIMITS.maxCollectionItems).map(item =>
     '<li class="wt-card"><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.summary ?? '') + '</p><span class="wt-muted">Date not scheduled</span></li>').join('') : '';

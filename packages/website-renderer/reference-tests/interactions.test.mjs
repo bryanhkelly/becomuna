@@ -45,3 +45,39 @@ test('all discovered packs render live search markup and bounded results', () =>
     assert.doesNotMatch(html, /readonly/);
   }
 });
+
+test('shared public search exposes change semantics and classified filters across discovered packs', () => {
+  const registry = loadReferenceRegistry();
+  const website = registry.getWebsite('shcu-demo');
+  const observed = new Set();
+  for (const pack of registry.listPacks().filter((p) => !p.acceptanceOnly)) {
+    const html = renderPage({
+      pack,
+      website,
+      brand: registry.getBrand('community'),
+      pageId: 'search-mixed',
+      registry,
+    }).html;
+    assert.match(
+      html,
+      /data-wt-search data-activity-action="website.search.use" data-activity-trigger="change"/,
+    );
+    // Compositions may expose kind filters, scope filters, or neither.
+    // Classify every rendered control rather than requiring all packs to use
+    // the same filter design.
+    for (const match of html.matchAll(
+      /<button\b[^>]*data-wt-(kind|scope)="[^"]*"[^>]*>/g,
+    )) {
+      assert.match(
+        match[0],
+        new RegExp('data-activity-action="website.filter.' + match[1] + '"'),
+        pack.id,
+      );
+      observed.add(match[1]);
+    }
+  }
+  assert.ok(
+    observed.has('kind'),
+    'kind filters are exercised by the portfolio',
+  );
+});

@@ -29,7 +29,7 @@ function navHtml(ctx) {
     const sub = children ? `<ul class="wt-subnav">${children}</ul>` : '';
     const active = node.id === activePageId ? ' aria-current="page"' : '';
     const href = ctx.pageHref ? ctx.pageHref(node.id) : `?page=${escapeHtml(node.id)}`;
-    return `<li><a href="${href}"${active}>${escapeHtml(page.title)}</a>${sub}</li>`;
+    return `<li><a href="${href}" data-activity-action="website.navigation.select" data-activity-target="${escapeHtml(node.id)}"${active}>${escapeHtml(page.title)}</a>${sub}</li>`;
   }
   const items = (website.nav ?? []).map((n) => link(n)).join('');
   return `<ul class="wt-nav">${items}</ul>`;
@@ -81,8 +81,8 @@ function masthead(variant, _node, ctx) {
   const title = website.name ?? home?.title ?? 'Site';
   const homeHref = home ? ctx.pageHref(home.id) : null;
   return `<div class="${cls}"><div class="wt-masthead__inner">
-  ${homeHref ? `<a class="wt-brand wt-display" href="${homeHref}">${escapeHtml(title)}</a>` : `<span class="wt-brand wt-display">${escapeHtml(title)}</span>`}
-  <button class="wt-nav-toggle wt-btn wt-btn--ghost" type="button" data-wt-nav-toggle aria-controls="wt-primary-nav" aria-expanded="true" hidden>Menu</button>
+  ${homeHref ? `<a class="wt-brand wt-display" href="${homeHref}" data-activity-action="website.navigation.home" data-activity-target="${escapeHtml(home.id)}">${escapeHtml(title)}</a>` : `<span class="wt-brand wt-display">${escapeHtml(title)}</span>`}
+  <button class="wt-nav-toggle wt-btn wt-btn--ghost" type="button" data-wt-nav-toggle data-activity-action="website.navigation.toggle" aria-controls="wt-primary-nav" aria-expanded="true" hidden>Menu</button>
   <nav id="wt-primary-nav" data-wt-primary-nav aria-label="Primary">${navHtml(ctx)}</nav>
 </div></div>`;
 }
@@ -99,7 +99,7 @@ function footer(_variant, _node, ctx) {
   const columns = all.map(([label, intents]) => {
     const pages = (ctx.website.pages ?? []).filter(p => intents ? intents.includes(p.intent) : !assigned.has(p.intent));
     if (!pages.length) return '';
-    return `<section><h2>${label}</h2><ul>${pages.map(p => `<li><a href="${ctx.pageHref(p.id)}"${p.id === ctx.activePageId ? ' aria-current="page"' : ''}>${escapeHtml(p.title ?? p.id)}</a></li>`).join('')}</ul></section>`;
+    return `<section><h2>${label}</h2><ul>${pages.map(p => `<li><a href="${ctx.pageHref(p.id)}" data-activity-action="website.footer.navigate" data-activity-target="${escapeHtml(p.id)}"${p.id === ctx.activePageId ? ' aria-current="page"' : ''}>${escapeHtml(p.title ?? p.id)}</a></li>`).join('')}</ul></section>`;
   }).join('');
   return `<div class="wt-footer"><div class="wt-footer__inner">
   <nav class="wt-footer__nav" aria-label="All website pages">${columns}</nav>
@@ -119,8 +119,8 @@ function hero(variant, _node, ctx) {
   const explore = pageForIntent(website, ['collection','category','search','directory'], page.id);
   const contact = pageForIntent(website, ['form','contact'], page.id);
   const actions = '<div class="wt-hero__actions">' + [
-    explore && `<a class="wt-btn" href="${ctx.pageHref(explore.id)}">Explore offerings</a>`,
-    contact && `<a class="wt-btn wt-btn--ghost" href="${ctx.pageHref(contact.id)}">Get in touch</a>`,
+    explore && `<a class="wt-btn" href="${ctx.pageHref(explore.id)}" data-activity-action="website.hero.explore" data-activity-target="${escapeHtml(explore.id)}">Explore offerings</a>`,
+    contact && `<a class="wt-btn wt-btn--ghost" href="${ctx.pageHref(contact.id)}" data-activity-action="website.hero.contact" data-activity-target="${escapeHtml(contact.id)}">Get in touch</a>`,
   ].filter(Boolean).join('') + '</div>';
   if (page.intent === 'landing') {
     return landingInnerHtml(variant, ctx, { title, summary, actions, media });
@@ -139,7 +139,7 @@ function homeSupport(variant, _node, ctx) {
   const pages = paths.map(intents => pageForIntent(ctx.website, intents, ctx.page.id)).filter(p => p && !seen.has(p.id) && seen.add(p.id));
   if (!pages.length) return '';
   return `<section class="wt-home-support wt-home-support--${escapeHtml(tone)}" aria-label="Highlights">
-  <div class="wt-grid wt-grid--3">${pages.map(p => `<article class="wt-card"><h2 class="wt-display"><a href="${ctx.pageHref(p.id)}">${escapeHtml(p.title ?? p.id)}</a></h2>${p.description ? `<p>${escapeHtml(p.description)}</p>` : ''}</article>`).join('')}</div></section>`;
+  <div class="wt-grid wt-grid--3">${pages.map(p => `<article class="wt-card"><h2 class="wt-display"><a href="${ctx.pageHref(p.id)}" data-activity-action="website.overview.navigate" data-activity-target="${escapeHtml(p.id)}">${escapeHtml(p.title ?? p.id)}</a></h2>${p.description ? `<p>${escapeHtml(p.description)}</p>` : ''}</article>`).join('')}</div></section>`;
 }
 
 function pageIntro(variant, _node, ctx) {
@@ -178,7 +178,7 @@ export function itemCollection(variant, _node, ctx) {
         ${image ? `<div class="wt-item__media">${image}</div>` : ''}
         <div class="wt-item__body">
           <p class="wt-item__meta"><span>${escapeHtml(item.kind)}</span>${duration ? `<span class="wt-item__duration">${escapeHtml(duration)}</span>` : ''}</p>
-          <h2 class="wt-display">${href ? `<a href="${href}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h2>
+          <h2 class="wt-display">${href ? `<a href="${href}" data-activity-action="website.content.open">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h2>
           ${summary ? `<p class="wt-item__summary">${escapeHtml(summary)}</p>` : ''}
           ${offerHtml(item)}
         </div>
@@ -278,7 +278,7 @@ function information(variant, _node, ctx) {
 function campaign(variant, _node, ctx) {
   const learn = pageForIntent(ctx.website, ['collection','category','information','contact'], ctx.page.id);
   const ctaHref = learn ? ctx.pageHref(learn.id) : null;
-  return campaignInnerHtml(variant, ctx, { ctaHref });
+  return campaignInnerHtml(variant, ctx, { ctaHref, targetId: learn?.id });
 }
 
 function itemSpotlight(_variant, _node, ctx) {
@@ -294,9 +294,9 @@ function filterChips(variant, _node, ctx) {
   if (variant === 'scope' && isSearch && !hasSearchSection(ctx)) return '';
   const choices = variant === 'scope' && isSearch
     ? [['section', 'This section'], ['site', 'Entire site']].map(([value, label]) =>
-        `<button type="button" class="wt-chip" data-wt-scope="${value}" aria-pressed="false">${label}</button>`)
+        `<button type="button" class="wt-chip" data-wt-scope="${value}" data-activity-action="website.filter.scope" aria-pressed="false">${label}</button>`)
     : [['', 'All'], ...kinds.map(kind => [kind, kind])].map(([value, label]) =>
-        `<button type="button" class="wt-chip" data-wt-kind="${escapeHtml(value)}" aria-pressed="false">${escapeHtml(label)}</button>`);
+        `<button type="button" class="wt-chip" data-wt-kind="${escapeHtml(value)}" data-activity-action="website.filter.kind" aria-pressed="false">${escapeHtml(label)}</button>`);
   return `<div class="wt-chips wt-chips--${escapeHtml(variant)}" role="group" aria-label="Filters" data-wt-filters hidden>${choices.join('')}</div>`;
 }
 
@@ -308,14 +308,14 @@ function mediaBand(variant, _node, ctx) {
 
 function breadcrumb(_variant, _node, ctx) {
   return `<nav class="wt-breadcrumb" aria-label="Breadcrumb">
-  ${pageForIntent(ctx.website, ['home']) ? `<a href="${ctx.pageHref(pageForIntent(ctx.website, ['home']).id)}">Home</a> <span aria-hidden="true">/</span>` : ''} <span>${escapeHtml(ctx.page?.title ?? 'Page')}</span>
+  ${pageForIntent(ctx.website, ['home']) ? `<a href="${ctx.pageHref(pageForIntent(ctx.website, ['home']).id)}" data-activity-action="website.breadcrumb.home" data-activity-target="${escapeHtml(pageForIntent(ctx.website, ['home']).id)}">Home</a> <span aria-hidden="true">/</span>` : ''} <span>${escapeHtml(ctx.page?.title ?? 'Page')}</span>
 </nav>`;
 }
 
 function linkRail(_variant, _node, ctx) {
   const pages = (ctx.website.pages ?? []).filter((p) => ['collection', 'directory', 'contact'].includes(p.intent)).slice(0, 4);
   return `<aside class="wt-link-rail"><h2 class="wt-display">Explore</h2><ul>
-  ${pages.map((p) => `<li><a href="${ctx.pageHref ? ctx.pageHref(p.id) : `?page=${escapeHtml(p.id)}`}">${escapeHtml(p.title)}</a></li>`).join('')}
+  ${pages.map((p) => `<li><a href="${ctx.pageHref ? ctx.pageHref(p.id) : `?page=${escapeHtml(p.id)}`}" data-activity-action="website.related.navigate" data-activity-target="${escapeHtml(p.id)}">${escapeHtml(p.title)}</a></li>`).join('')}
   </ul></aside>`;
 }
 
@@ -324,7 +324,7 @@ function itemRow(variant, _node, ctx) {
   if (!item) return '';
   const href = itemLink(ctx, item);
   return `<article class="wt-item-row wt-item-row--${escapeHtml(variant)}">
-  <h3>${href ? `<a href="${href}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h3>
+  <h3>${href ? `<a href="${href}" data-activity-action="website.content.open">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h3>
   <p class="wt-muted">${escapeHtml(item.summary ?? '')}</p>
 </article>`;
 }

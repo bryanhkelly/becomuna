@@ -182,7 +182,7 @@ void test('composition renderer serves identical preview and published readback'
     version: string;
     definitionDigest: string;
   };
-  assert.equal(rendered.version, '1.16.0');
+  assert.equal(rendered.version, '1.17.0');
   assert.equal(rendered.title, 'Synthetic Learning Commons');
   assert.match(rendered.html, /about:srcdoc#site-page-programs/);
   assert.match(rendered.html, /Content-Security-Policy/);

@@ -35,7 +35,7 @@ test('offer renders facts and one top-level action with an accessible name', () 
   );
   assert.match(
     html,
-    /<a class="wt-btn wt-offer__action" href="https:\/\/app\.example\.test\/discover\/0a000000-0000-4000-8000-000000000001" target="_top" rel="noopener noreferrer">Buy<span class="wt-sr"> Workshop &lt;one&gt;<\/span><\/a>/,
+    /<a class="wt-btn wt-offer__action" href="https:\/\/app\.example\.test\/discover\/0a000000-0000-4000-8000-000000000001" target="_top" rel="noopener noreferrer" data-activity-action="website.offer.purchase">Buy<span class="wt-sr"> Workshop &lt;one&gt;<\/span><\/a>/,
   );
   assert.equal(offerText(item), 'USD 49.00 Jan 10, 2027');
   assert.match(
@@ -133,6 +133,11 @@ test('every collection variant presents the offer inside the card', () => {
     );
     assert.equal(
       html.match(/class="wt-btn wt-offer__action"/g)?.length,
+      1,
+      variant,
+    );
+    assert.equal(
+      html.match(/data-activity-action="website.offer.purchase"/g)?.length,
       1,
       variant,
     );

@@ -4,7 +4,7 @@
   "renderer": {
     "module": "reference/render.mjs",
     "discovery": "registry/manifest.json",
-    "version": "1.16.0"
+    "version": "1.17.0"
   },
   "layers": [
     "design-pack",

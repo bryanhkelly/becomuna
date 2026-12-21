@@ -5,7 +5,7 @@ export function peopleGridInnerHtml(variant, people, mediaForItem, itemHref = ()
   const cards = people.map((p) => {
     const avatar = mediaForItem(p);
     const href = itemHref(p);
-    const title = href ? `<a href="${href}">${escapeHtml(p.title)}</a>` : escapeHtml(p.title);
+    const title = href ? `<a href="${href}" data-activity-action="website.directory.open">${escapeHtml(p.title)}</a>` : escapeHtml(p.title);
     if (variant === 'portrait') {
       return `<article class="wt-person wt-person--portrait">
         ${avatar ? `<div class="wt-person__avatar wt-person__avatar--large">${avatar}</div>` : ''}

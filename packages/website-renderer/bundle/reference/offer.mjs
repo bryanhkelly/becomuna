@@ -45,7 +45,7 @@ export function offerHtml(item) {
   const facts = (offer.facts ?? []).map((fact) =>
     `<div><dt>${escapeHtml(fact.label)}</dt><dd>${escapeHtml(fact.value)}</dd></div>`).join('');
   const label = OFFER_ACTIONS[offer.action.kind];
-  return `${facts ? `<dl class="wt-offer">${facts}</dl>` : ''}<p class="wt-offer__actions"><a class="wt-btn wt-offer__action" href="${escapeHtml(offerHref(offer.action.href))}" target="_top" rel="noopener noreferrer">${escapeHtml(label)}<span class="wt-sr"> ${escapeHtml(item.title)}</span></a></p>`;
+  return `${facts ? `<dl class="wt-offer">${facts}</dl>` : ''}<p class="wt-offer__actions"><a class="wt-btn wt-offer__action" href="${escapeHtml(offerHref(offer.action.href))}" target="_top" rel="noopener noreferrer" data-activity-action="website.offer.${offer.action.kind}">${escapeHtml(label)}<span class="wt-sr"> ${escapeHtml(item.title)}</span></a></p>`;
 }
 
 /** Text for the bounded search index. */

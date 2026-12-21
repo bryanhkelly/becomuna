@@ -1,6 +1,6 @@
 import { escapeHtml } from './util.mjs';
 
-export function campaignInnerHtml(variant, ctx, { ctaHref }) {
+export function campaignInnerHtml(variant, ctx, { ctaHref, targetId }) {
   const page = ctx.page;
   const title = page.title ?? 'Campaign';
   const description = page.description ?? 'Illustrative invitation with a single clear action.';
@@ -10,7 +10,7 @@ export function campaignInnerHtml(variant, ctx, { ctaHref }) {
   <p class="wt-eyebrow">Seasonal</p>
   <h1 class="wt-display">${escapeHtml(title)}</h1>
   <p>${escapeHtml(description)}</p>
-  ${ctaHref ? `<a class="wt-btn" href="${ctaHref}">Explore seasonal offerings</a>` : ''}
+  ${ctaHref ? `<a class="wt-btn" href="${ctaHref}" data-activity-action="website.campaign.explore"${targetId ? ` data-activity-target="${escapeHtml(targetId)}"` : ''}>Explore seasonal offerings</a>` : ''}
 </section>`;
   }
 
@@ -22,6 +22,6 @@ export function campaignInnerHtml(variant, ctx, { ctaHref }) {
     <li>Participation pathway</li>
     <li>No fabricated statistics</li>
   </ul>
-  ${ctaHref ? `<a class="wt-btn" href="${ctaHref}">Learn more</a>` : ''}
+  ${ctaHref ? `<a class="wt-btn" href="${ctaHref}" data-activity-action="website.campaign.explore"${targetId ? ` data-activity-target="${escapeHtml(targetId)}"` : ''}>Learn more</a>` : ''}
 </section>`;
 }

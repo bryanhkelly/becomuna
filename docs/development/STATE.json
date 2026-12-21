@@ -6,11 +6,11 @@
     "revision": "1f29846ac7725840cf11a2820c391b0e381d0f80",
     "ci": "verify and browser-regression passed on this revision (run 50793099016, 2026-12-21); main is fast-forwarded to it.",
     "primaryLedger": "161 rows through 0161-program-record-measures; every row was read back against the manifest when applied (log/2026-12/2026-12-21-primary-0161.md). becomuna_api_runtime is NOINHERIT on primary (2026-12-17).",
-    "migrationAllocation": "The manifest ends at 0162-program-configuration-cleanup, which is registered and not applied to primary. Next manifest id 0163. Only the coordinator allocates, by committing the Allocated entry to main before any branch registers it. Per-migration history (authorization, timestamps, checksums) lives in PRIMARY-MIGRATION-SEQUENCE and the dated primary logs, not here.",
+    "migrationAllocation": "The manifest ends at 0163-website-renderer-1-17. 0162-program-configuration-cleanup and 0163-website-renderer-1-17 are registered and not applied to primary. Next manifest id 0164. Only the coordinator allocates, by committing the Allocated entry to main before any branch registers it. Per-migration history (authorization, timestamps, checksums) lives in PRIMARY-MIGRATION-SEQUENCE and the dated primary logs, not here.",
     "deployedApi": "Not recorded. Record the deployed API revision here whenever a release or primary application happens, so the release-before-migration rule can be checked.",
     "repositories": {
       "brentwood": "Becomuna pins @becomuna/brentwood 1.0.0-alpha.1 built from Brentwood main d0deafa6 (apps/web/vendor/provenance.json). The Brentwood size budgets remain open (OPEN-GAPS 5) and fail on Brentwood main.",
-      "websiteTemplates": "main 2ccf1ac2 (#7 merged: reference-1.17.0 release candidate). Becomuna serves renderer 1.16.0 from 136004ab (manifest 6c2c37eb…); adoption of 1.17.0 is directed by the product owner (2026-12-21) and tracked in WS-WEBSITE-RENDERER. CI on main cannot start: GitHub Actions billing.",
+      "websiteTemplates": "main 2ccf1ac2 (#7 merged: reference-1.17.0 release candidate). Becomuna pins renderer 1.17.0 from 2ccf1ac2 (manifest 3aac4173…) since 2026-12-21; 0163-website-renderer-1-17 adds its identity to the install trust beside 1.16.0. CI on Website Templates main cannot start: GitHub Actions billing.",
       "shcu": "main b3028c6 (editorial preview). Its drafts validate but do not render on the served renderer: page search needs the unbound search component, page getting-started emits demonstration copy."
     },
     "check": "npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu (BUILD-RELEASE-DEPLOYMENT). Last run 2026-12-18: fails on the two SHCU findings only.",
@@ -125,7 +125,7 @@
       "pullRequests": [],
       "spec": "work/WEBSITE-RENDERER.md",
       "intake": "intake/website-renderer/README.md",
-      "note": "Canonical composition renderer 1.16.0 is on main and pinned to website-templates 136004ab; npm run ecosystem:check verifies the bundle, its upstream source and the database install trust together. Renderer acceptance evidence and ownership across Becomuna and Website Templates remain to be confirmed."
+      "note": "Becomuna pins composition renderer 1.17.0 (website-templates 2ccf1ac2, product owner directed 2026-12-21; log/2026-12/2026-12-21-website-renderer-1-17.md); 0163-website-renderer-1-17 trusts it for installation. npm run ecosystem:check verifies the bundle, its upstream source and the database install trust together. Remaining: apply 0163 to primary (owner authorization), deploy the API that pins 1.17.0, and renderer acceptance and ownership across Becomuna and Website Templates."
     },
     {
       "id": "WS-TEMPLATE-INSTALL",
@@ -255,7 +255,7 @@
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
       "intake": "intake/ecosystem-stabilization/README.md",
-      "note": "Becomuna main is green. Brentwood main verify and performance are red (size budgets). Website Templates CI cannot start (Actions billing). Becomuna serves renderer 1.16.0; 1.17.0 adoption is directed (WS-WEBSITE-RENDERER). SHCU drafts need two page decisions to render; ecosystem:check fails on those two findings only.",
+      "note": "Becomuna main is green. Brentwood main verify and performance are red (size budgets). Website Templates CI cannot start (Actions billing). Becomuna pins renderer 1.17.0 (WS-WEBSITE-RENDERER). SHCU drafts need two page decisions to render; ecosystem:check fails on those two findings only.",
       "evidence": "log/2026-12/2026-12-17-restart-checkpoint.md",
       "owner": "Owner-dispatched Codex integration owner (2026-12-17 baseline recovery)"
     },

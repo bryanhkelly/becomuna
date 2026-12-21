@@ -67,8 +67,8 @@ export function renderPage({
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="${fontLinkForPack(pack, brand)}"/>
 <style>[hidden]{display:none!important} :root{${varDecl}} ${baseCss()} ${componentStyles()} ${presentationCss()} ${responsiveCss()}</style>
-</head><body class="wt-shell wt-pack-${escapeHtml(pack.id)} ${presentationClasses(pack)}" data-wt-pack="${escapeHtml(pack.id)}" data-wt-intent="${escapeHtml(page.intent)}" data-wt-composition="${escapeHtml(composition.id)}">
-<a class="wt-skip" href="#main">Skip to content</a>
+</head><body class="wt-shell wt-pack-${escapeHtml(pack.id)} ${presentationClasses(pack)}" data-activity-page="${escapeHtml(page.id)}" data-wt-pack="${escapeHtml(pack.id)}" data-wt-intent="${escapeHtml(page.intent)}" data-wt-composition="${escapeHtml(composition.id)}">
+<a class="wt-skip" href="#main" data-activity-ignore="accessibility">Skip to content</a>
 ${masthead}
 <main class="wt-main" id="main" tabindex="-1">${bodyRegions}</main>
 ${footer}
