@@ -2972,20 +2972,17 @@ try {
         await page
           .getByRole('heading', { name: 'What learners earn', exact: true })
           .waitFor();
+        // Yes and No are a segmented control: the person clicks the label.
         const creditAnswers = page.getByRole('group', {
           name: 'Credit',
           exact: true,
         });
-        await creditAnswers
-          .getByRole('radio', { name: 'No', exact: true })
-          .check();
+        await creditAnswers.getByText('No', { exact: true }).click();
         const certificateAnswers = page.getByRole('group', {
           name: 'Certificates',
           exact: true,
         });
-        await certificateAnswers
-          .getByRole('radio', { name: 'Yes', exact: true })
-          .check();
+        await certificateAnswers.getByText('Yes', { exact: true }).click();
         await certificateAnswers
           .getByRole('checkbox', { name: 'Participation certificate' })
           .check();
