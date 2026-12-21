@@ -1,6 +1,6 @@
 # Program configuration, blueprints and publication
 
-Proposed intake, drafted 2026-12-20 from the owner's review. Not dispatched; no owner assigned.
+Drafted 2026-12-20 from the owner's review. Phase 1 was dispatched the same day as WS-PROGRAM-CONFIGURATION.
 
 ## Purpose and scope
 
@@ -400,17 +400,17 @@ Four phases, ordered by legal and safety risk. Each phase closes only with execu
 
 **Cross-cutting tests:** generate random combinations of settings; each must either fail validation with a named rule or produce a complete set of obligations and a renderable public page.
 
-## Open decisions
+## Decisions
 
-- [ ] Default age reference date: program start (proposed), fixed cutoff, or enrollment date?
-- [ ] Can one program offer credit and noncredit tracks at once? Proposed: yes, as two credential rows.
-- [ ] Which settings must the network lock by default (credit, minors on church sites, new jurisdictions)?
-- [ ] Rule condition language: a small expression format in JSON, or a library such as JSON Logic?
-- [ ] Who approves age exceptions: site admin, registrar, or network?
-- [ ] Should older adults get a named audience flag for reporting, or only a minimum age?
-- [ ] Does Program Studio live inside Launch Studio as a section, or as its own studio linked from it?
-- [ ] Which jurisdiction profiles must be verified before phase 2 rules can go live?
+Settled by the product owner on 2026-12-20, when Phase 1 was dispatched as WS-PROGRAM-CONFIGURATION.
 
-* [ ] Should networks ever be allowed to override the platform's band thresholds? Proposed: not in the first release.
-* [ ] Should CEUs count as credit (proposed) or as a certificate type?
-* [ ] Which calendars can a program adopt: site, school year, district, or a network calendar?
+- Age is measured at program start by default; a fixed cutoff date or the enrollment date may be chosen per program.
+- One program may offer credit and noncredit at once, as two credential rows.
+- Continuing education units count as credit, not as a certificate type.
+- Networks may not override the platform's band thresholds in the first release.
+- No settings are network-locked by default yet; blueprints may lock fields one by one.
+- The site administrator approves age exceptions.
+- Older adults are reported by band only, with no separate audience flag.
+- Program Studio is its own studio, linked from Launch Studio.
+- Rule conditions use a small JSON expression format owned by Becomuna (Phase 2).
+- Still open, needed only for later phases: which jurisdiction profiles must be verified before Phase 2 rules go live, and which calendars a program can adopt (Phase 4).

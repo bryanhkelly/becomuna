@@ -1,6 +1,6 @@
 # Program configuration, blueprints and publication — intake entry point
 
-Proposed assignment package, not yet dispatched. No work ID, owner or STATE.json registration has been assigned; the integration coordinator registers it before dispatch.
+Assignment package for WS-PROGRAM-CONFIGURATION, registered in [STATE.json](../../STATE.json) with its [work record](../../work/PROGRAM-CONFIGURATION.md). The product owner dispatched Phase 1 on 2026-12-20.
 
 Read [SPEC.md](SPEC.md), [AGENTS.md](../../../../AGENTS.md), the [capability restoration standard](../../../engineering/CAPABILITY-RESTORATION-STANDARD.md) and the [programs and enrollment product authority](../../../product/PROGRAMS-AND-ENROLLMENT.md).
 
@@ -18,6 +18,6 @@ Every program is configured from one typed, versioned set of settings, started f
 
 Brentwood designs and exports each Program Studio step first; Becomuna adopts the exports. Reuse existing requirements, consent, blueprint versioning and Launch Studio patterns; no parallel requirements engine or workflow store.
 
-## Open decisions
+## Decisions
 
-See the Open decisions section of [SPEC.md](SPEC.md). They must be settled with the product owner before dispatch.
+See the Decisions section of [SPEC.md](SPEC.md), settled by the product owner on 2026-12-20.
