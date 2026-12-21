@@ -2,7 +2,12 @@ import { useSession } from '../lib/session.js';
 import {
   Button,
   ClassDirectoryPage as ClassDirectoryView,
+  ClassInspector,
+  Drawer,
   EmptyState,
+  QueryState,
+  RailNavigation,
+  type RailNavigationGroup,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -13,8 +18,9 @@ import {
   requiredError,
   useAdministrationForm,
 } from '../lib/administration-form.js';
-import { apiHeaders, unwrap } from '../lib/api';
+import { apiHeaders, unwrap, unwrapOptional } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
+import { formatDate } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
@@ -34,11 +40,32 @@ function wholeNumberError(value: string, required: boolean) {
   return /^\d+$/.test(value.trim()) ? undefined : 'Enter a whole number.';
 }
 
+function deliveryLabel(mode: string) {
+  return deliveryOptions.find((option) => option.value === mode)?.label ?? mode;
+}
+
+/** Display label for an authoritative state code; the code itself stays the filter key. */
+function stateLabel(state: string) {
+  const words = state.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * Class administration: the authorized classes of the workspace for site leaders and
+ * registrars, with views by status and program offering, seats from each Class's
+ * registration projection, and a summary drawer. Learners browse classes as cards elsewhere.
+ */
 export function ClassesPage() {
   const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
   const [search] = useSearchParams();
   const deploymentFilter = search.get('deployment');
+  const [view, setView] = useState(
+    deploymentFilter ? `deployment:${deploymentFilter}` : 'all',
+  );
+  const [text, setText] = useState('');
+  const [openId, setOpenId] = useState<string>();
+  const [creating, setCreating] = useState(search.get('create') === '1');
   const query = useSdkQuery(
     `${scopeKey}:classes:${deploymentFilter || ''}`,
     async (signal) => {
@@ -68,12 +95,68 @@ export function ClassesPage() {
           deployment.classes.map((item) => ({
             ...item,
             deploymentId: deployment.id,
+            deploymentName: deployment.name,
             creditEligible: deployment.creditEligible,
           })),
         ),
       };
     },
   );
+  const classes = query.data?.classes ?? [];
+  const classIds = classes.map((row) => row.id).join(',');
+  // Seats come from each Class's registration projection. A Class the actor cannot read
+  // registration for, or whose read fails, shows no enrollment rather than zero.
+  const registrations = useSdkQuery(
+    `${scopeKey}:classes:registrations:${classIds}`,
+    async (signal) =>
+      Object.fromEntries(
+        await Promise.all(
+          classes.map(async (row) => {
+            try {
+              return [
+                row.id,
+                unwrapOptional(
+                  await api.GET('/api/v1/classes/{classId}/registration', {
+                    signal,
+                    params: { path: { classId: row.id } },
+                    headers: apiHeaders(context),
+                  }),
+                ),
+              ] as const;
+            } catch {
+              return [row.id, null] as const;
+            }
+          }),
+        ),
+      ),
+  );
+  const open = classes.find((row) => row.id === openId);
+  const detail = useSdkQuery(
+    `${scopeKey}:classes:summary:${openId || 'none'}`,
+    async (signal) => {
+      if (!openId) return null;
+      const common = {
+        signal,
+        headers: apiHeaders(context),
+      };
+      const [schedule, roster] = await Promise.all([
+        api.GET('/api/v1/classes/{classId}/schedule', {
+          ...common,
+          params: { path: { classId: openId }, query: { limit: 99 } },
+        }),
+        api.GET('/api/v1/classes/{classId}/roster', {
+          ...common,
+          params: { path: { classId: openId }, query: { limit: 4 } },
+        }),
+      ]);
+      // Roster and schedule reads are narrower than the Class itself.
+      return {
+        schedule: unwrapOptional(schedule),
+        roster: unwrapOptional(roster),
+      };
+    },
+  );
+
   const [created, setCreated] = useState<string | null>(null);
   const create = useAdministrationForm({
     initial: {
@@ -119,53 +202,159 @@ export function ClassesPage() {
     onAccepted: (result) => setCreated(result.classId),
     refresh: [query.refetch],
   });
-  const classes = query.data?.classes ?? [];
+
+  type Row = (typeof classes)[number];
+  const states = [...new Set(classes.map((row) => row.state))].sort();
+  const deployments = query.data?.deployments ?? [];
+  const inView = (row: Row, id: string) =>
+    id === 'all' ||
+    (id.startsWith('state:') && row.state === id.slice(6)) ||
+    (id.startsWith('deployment:') && row.deploymentId === id.slice(11));
+  const count = (id: string) => classes.filter((row) => inView(row, id)).length;
+  const groups: RailNavigationGroup[] = [
+    {
+      id: 'views',
+      items: [{ id: 'all', label: 'All classes', count: count('all') }],
+    },
+    ...(states.length
+      ? [
+          {
+            id: 'states',
+            title: 'Status',
+            items: states.map((state) => ({
+              id: `state:${state}`,
+              label: stateLabel(state),
+              count: count(`state:${state}`),
+            })),
+          },
+        ]
+      : []),
+    ...(deployments.length
+      ? [
+          {
+            id: 'deployments',
+            title: 'Program offerings',
+            items: deployments.map((deployment) => ({
+              id: `deployment:${deployment.id}`,
+              label: deployment.name,
+              count: count(`deployment:${deployment.id}`),
+            })),
+          },
+        ]
+      : []),
+  ];
+  const current = groups
+    .flatMap((group) => group.items)
+    .find((item) => item.id === view);
+  const needle = text.trim().toLowerCase();
+  const rows = classes.filter(
+    (row) =>
+      inView(row, current ? view : 'all') &&
+      (!needle ||
+        `${row.title} ${row.deploymentName}`.toLowerCase().includes(needle)),
+  );
+  const seats = registrations.data ?? {};
+  const enrollmentOf = (id: string) => {
+    const registration = seats[id];
+    return registration
+      ? {
+          occupied: registration.occupied,
+          capacity: registration.capacity,
+        }
+      : undefined;
+  };
+  const sessions = (detail.data?.schedule?.items ?? [])
+    .map((item) => item.startsAt)
+    .filter((value): value is string => !!value)
+    .sort();
+  const registration = open ? seats[open.id] : undefined;
 
   return (
     <ClassDirectoryView
       frameId="main-content"
-      title="Class directory"
-      subtitle="Credit and noncredit classes across your programs."
+      title="Class administration"
+      subtitle="Credit and noncredit classes across your programs: who is enrolled and what is scheduled."
       actions={
         <Button
           type="button"
           variant="secondary"
-          onClick={() => void query.refetch()}
+          onClick={() => {
+            void query.refetch();
+            void registrations.refetch();
+          }}
         >
           Refresh
         </Button>
       }
+      query={text}
+      onQueryChange={setText}
+      searchLabel="Search classes"
+      searchPlaceholder="Search classes or program offerings"
+      {...(configured && classes.length
+        ? {
+            navigation: (
+              <RailNavigation
+                label="Class views"
+                groups={groups}
+                current={current ? view : 'all'}
+                onSelect={setView}
+              />
+            ),
+            navigationSummary: current?.label ?? 'All classes',
+          }
+        : {})}
       {...(configured
         ? { summary: `${classes.length} authorized Classes` }
         : {})}
-      recordHref={(id) => recordPath({ kind: 'class', classId: id })}
+      detailColumns={[
+        'enrollment',
+        'delivery',
+        'sessions',
+        'policy',
+        'deployment',
+      ]}
+      onOpen={setOpenId}
       table={{
-        label: 'Class directory',
-        caption: 'Classes in your program deployments.',
+        label: 'Classes',
+        caption: `${current?.label ?? 'All classes'}: ${rows.length}`,
         state: configured
           ? queryView(query, 'Loading classes...')
           : { kind: 'ready' },
         onRetry: () => void query.refetch(),
+        ...(openId ? { currentKey: openId } : {}),
         rows: configured
-          ? classes.map((row) => ({
-              id: row.id,
-              name: row.title,
-              openAllowed: true,
-              status: { label: row.state, tone: 'neutral' as const },
-              delivery: row.deliveryMode,
-              sessions: String(row.sessionCount),
-              capacity:
-                row.capacity == null ? 'Unbounded' : String(row.capacity),
-              policy: row.creditEligible ? 'Credit eligible' : 'Noncredit',
-              deployment: 'Open',
-              deploymentHref: deploymentRecordLink(row.deploymentId).href,
-              messagesHref: `/messages?classId=${encodeURIComponent(row.id)}`,
-            }))
+          ? rows.map((row) => {
+              const enrollment = enrollmentOf(row.id);
+              return {
+                id: row.id,
+                name: row.title,
+                detail: row.deploymentName,
+                openAllowed: true,
+                status: {
+                  label: stateLabel(row.state),
+                  tone: 'neutral' as const,
+                },
+                delivery: deliveryLabel(row.deliveryMode),
+                sessions: String(row.sessionCount),
+                capacity:
+                  row.capacity == null ? 'Unbounded' : String(row.capacity),
+                policy: row.creditEligible ? 'Credit eligible' : 'Noncredit',
+                deployment: row.deploymentName,
+                deploymentHref: deploymentRecordLink(row.deploymentId).href,
+                ...(enrollment ? { enrollment } : {}),
+              };
+            })
           : [],
         empty: configured ? (
           <EmptyState
-            title="No Classes in scope"
-            description="Create a class on a deployment, or switch to another workspace."
+            title={
+              classes.length ? 'No classes in this view' : 'No Classes in scope'
+            }
+            description={
+              classes.length
+                ? 'Choose another view or clear the search.'
+                : 'Create a class on a deployment, or switch to another workspace.'
+            }
           />
         ) : (
           <EmptyState
@@ -174,10 +363,102 @@ export function ClassesPage() {
           />
         ),
       }}
+      overlays={
+        <Drawer
+          title="Class summary"
+          open={!!open}
+          onClose={() => setOpenId(undefined)}
+        >
+          {open && (
+            <QueryState
+              state={queryView(detail, 'Loading class summary.')}
+              onRetry={() => void detail.refetch()}
+            >
+              <ClassInspector
+                headingLevel="h3"
+                name={open.title}
+                secondary={open.deploymentName}
+                status={{ label: stateLabel(open.state), tone: 'neutral' }}
+                actions={[
+                  {
+                    id: 'message',
+                    label: 'Message learners',
+                    icon: 'communication',
+                    href: `/messages?classId=${encodeURIComponent(open.id)}`,
+                  },
+                  {
+                    id: 'enroll',
+                    label: 'Enroll learners',
+                    icon: 'people',
+                    href: `/enrollments?classId=${encodeURIComponent(open.id)}`,
+                  },
+                ]}
+                facts={[
+                  {
+                    label: 'Delivery',
+                    value: deliveryLabel(open.deliveryMode),
+                  },
+                  { label: 'Sessions', value: String(open.sessionCount) },
+                  ...(sessions.length
+                    ? [
+                        {
+                          label: 'First session',
+                          value: formatDate(sessions[0]),
+                        },
+                        {
+                          label: 'Last session',
+                          value: formatDate(sessions[sessions.length - 1]),
+                        },
+                      ]
+                    : []),
+                  ...(registration?.windowState
+                    ? [
+                        {
+                          label: 'Registration',
+                          value: stateLabel(registration.windowState),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: 'Policy',
+                    value: open.creditEligible
+                      ? 'Credit eligible'
+                      : 'Noncredit',
+                  },
+                ]}
+                {...(registration
+                  ? {
+                      enrollment: {
+                        occupied: registration.occupied,
+                        capacity: registration.capacity,
+                      },
+                    }
+                  : {})}
+                {...(detail.data?.roster
+                  ? {
+                      roster: {
+                        people: detail.data.roster.items.map((person) => ({
+                          id: person.id,
+                          name: `${person.givenName} ${person.familyName}`,
+                          detail: stateLabel(person.creditMode),
+                        })),
+                        href: recordPath({ kind: 'class', classId: open.id }),
+                      },
+                    }
+                  : {})}
+                recordHref={recordPath({ kind: 'class', classId: open.id })}
+              />
+            </QueryState>
+          )}
+        </Drawer>
+      }
       {...(configured && query.data
         ? {
             create: {
               ...create,
+              presentation: 'drawer' as const,
+              open: creating,
+              onOpenChange: setCreating,
               deploymentControl: (
                 <ScopeSelector
                   id="class-deployment"
