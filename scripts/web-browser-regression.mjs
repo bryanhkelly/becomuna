@@ -485,6 +485,19 @@ try {
     ],
     { stdio: 'inherit' },
   );
+  execFileSync(
+    'psql',
+    [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-f',
+      'packages/database/schema/fixtures/registration_guardian_browser.sql',
+    ],
+    { stdio: 'inherit' },
+  );
   const auth = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
@@ -1103,6 +1116,186 @@ try {
       });
     } finally {
       for (const context of contexts) await context.close();
+    }
+  }
+
+  // Guardian registration: Ruth registers her child Mila. The studio needs
+  // a consent first; the enrollment response is lost on the way back and the
+  // retry replays the same command; a reload reads the result back; the full
+  // robotics Class puts Mila on its waitlist.
+  {
+    const harbor = '10000000-0000-4000-8000-000000000013';
+    const mila = '10000011-0000-4000-8000-000000000020';
+    const studio = '10000011-0000-4000-8000-000000000008';
+    const robotics = '10000011-0000-4000-8000-000000000009';
+    const count = (sql) =>
+      execFileSync('psql', ['-d', owner.toString(), '-X', '-qAt', '-c', sql], {
+        encoding: 'utf8',
+      }).trim();
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    try {
+      const guardian = await openSyntheticNativeSession({
+        personaKey: 'guardian',
+        organizationId: harbor,
+        baseUrl: apiUrl,
+        accessCode,
+      });
+      const page = await signedInPage(context, guardian, harbor);
+      const chooseMila = async () => {
+        await page
+          .getByLabel('Learner', { exact: true })
+          .selectOption({ label: 'Mila Harbor' });
+      };
+      await page.goto(new URL('/register/' + studio, webUrl).toString());
+      await assertWorkspace(page);
+      await chooseMila();
+      // Registration waits for the consent.
+      await page
+        .getByText('Record the current consent before registering.')
+        .waitFor();
+      assert.equal(
+        await page
+          .getByRole('button', { name: 'Register now', exact: true })
+          .isDisabled(),
+        true,
+      );
+      await page
+        .getByLabel(
+          'I have read and accept this registration policy for the selected learner.',
+        )
+        .check();
+      const consented = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname === '/api/v1/enrollment-consents',
+      );
+      await page
+        .getByRole('button', { name: 'Record consent', exact: true })
+        .click();
+      assert.equal((await consented).status(), 200);
+      await page
+        .getByText('Current consent is recorded for this learner.')
+        .waitFor();
+
+      // The first enrollment reaches the server, but its response is lost.
+      const keys = [];
+      let dropped = false;
+      await page.route('**/api/v1/class-enrollments', async (route) => {
+        const request = route.request();
+        if (request.method() !== 'POST') return route.continue();
+        keys.push(request.postDataJSON().idempotencyKey);
+        if (dropped) return route.continue();
+        dropped = true;
+        await route.fetch();
+        await route.abort('connectionreset');
+      });
+      const register = page.getByRole('button', {
+        name: 'Register now',
+        exact: true,
+      });
+      await register.click();
+      // The page reports the failure and keeps the same command to retry.
+      await page.getByText(/^Changes were not saved\./).waitFor();
+      assert.equal(dropped, true, 'the enrollment request was not sent');
+      assert.equal(
+        count(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${studio}' AND person_id = '${mila}'`,
+        ),
+        '1',
+      );
+      // The page still offers the same command; the retry carries the same
+      // key and replays the enrollment rather than creating another.
+      const retried = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname === '/api/v1/class-enrollments',
+      );
+      await register.click();
+      const replay = await retried;
+      assert.equal(replay.status(), 200, await replay.text());
+      assert.equal(keys.length, 2);
+      assert.equal(keys[0], keys[1], 'the retry used a new key');
+      await page.unroute('**/api/v1/class-enrollments');
+      await page
+        .getByText(/^Active enrollment confirmed for this learner/)
+        .waitFor();
+      assert.equal(
+        count(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${studio}' AND person_id = '${mila}'`,
+        ),
+        '1',
+      );
+
+      // A reload reads the recorded consent and the enrollment back.
+      await page.reload();
+      await assertWorkspace(page);
+      await chooseMila();
+      await page
+        .getByText('Current consent is recorded for this learner.')
+        .waitFor();
+      await page
+        .getByText(/^Active enrollment confirmed for this learner/)
+        .waitFor();
+      for (const width of [390, 1440]) {
+        await inspect(page, 'Guardian registration', width);
+        await page.screenshot({
+          path: evidence + '/guardian-registration-enrolled-' + width + '.png',
+          fullPage: true,
+        });
+      }
+
+      // Robotics is full: Mila can only wait, and the place survives a reload.
+      await page.goto(new URL('/register/' + robotics, webUrl).toString());
+      await assertWorkspace(page);
+      await chooseMila();
+      await page
+        .getByText('No active enrollment is recorded for this learner.')
+        .waitFor();
+      assert.equal(await register.isDisabled(), true);
+      const waited = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname === '/api/v1/waitlist-entries',
+      );
+      await page
+        .getByRole('button', { name: 'Join waitlist', exact: true })
+        .click();
+      const waitResponse = await waited;
+      assert.equal(waitResponse.status(), 200, await waitResponse.text());
+      assert.equal(
+        count(
+          `SELECT w.state FROM waitlist_entries w JOIN registration_windows r ON r.id = w.window_id WHERE r.class_id = '${robotics}' AND w.person_id = '${mila}'`,
+        ),
+        'waiting',
+      );
+      assert.equal(
+        count(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${robotics}' AND state = 'active'`,
+        ),
+        '1',
+      );
+      await page.reload();
+      await assertWorkspace(page);
+      await chooseMila();
+      assert.equal(
+        await page
+          .getByRole('button', { name: 'Join waitlist', exact: true })
+          .count(),
+        0,
+      );
+      await page.screenshot({
+        path: evidence + '/guardian-registration-waitlisted-1440.png',
+        fullPage: true,
+      });
+      coverage.push({
+        persona: 'guardian',
+        destination: '/register/:classId',
+        check: 'guardian-consent-enroll-lost-response-retry-reload-waitlist',
+      });
+    } finally {
+      await context.close();
     }
   }
 

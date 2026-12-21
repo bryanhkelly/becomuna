@@ -5,8 +5,8 @@
   "baseline": {
     "revision": "1f29846ac7725840cf11a2820c391b0e381d0f80",
     "ci": "verify and browser-regression passed on this revision (run 50793099016, 2026-12-21); main is fast-forwarded to it.",
-    "primaryLedger": "161 rows through 0161-program-record-measures; every row was read back against the manifest when applied (log/2026-12/2026-12-21-primary-0161.md). becomuna_api_runtime is NOINHERIT on primary (2026-12-17).",
-    "migrationAllocation": "The manifest ends at 0163-website-renderer-1-17. 0162-program-configuration-cleanup and 0163-website-renderer-1-17 are registered and not applied to primary. Next manifest id 0164. Only the coordinator allocates, by committing the Allocated entry to main before any branch registers it. Per-migration history (authorization, timestamps, checksums) lives in PRIMARY-MIGRATION-SEQUENCE and the dated primary logs, not here.",
+    "primaryLedger": "163 rows through 0163-website-renderer-1-17; every row was read back against the manifest when applied (log/2026-12/2026-12-21-primary-0162-0163.md). becomuna_api_runtime is NOINHERIT on primary (2026-12-17).",
+    "migrationAllocation": "The manifest ends at 0163-website-renderer-1-17. Every manifest migration is applied to primary. Next manifest id 0164. Only the coordinator allocates, by committing the Allocated entry to main before any branch registers it. Per-migration history (authorization, timestamps, checksums) lives in PRIMARY-MIGRATION-SEQUENCE and the dated primary logs, not here.",
     "deployedApi": "Not recorded. Record the deployed API revision here whenever a release or primary application happens, so the release-before-migration rule can be checked.",
     "repositories": {
       "brentwood": "Becomuna pins @becomuna/brentwood 1.0.0-alpha.1 built from Brentwood main d0deafa6 (apps/web/vendor/provenance.json). The Brentwood size budgets remain open (OPEN-GAPS 5) and fail on Brentwood main.",
@@ -65,13 +65,14 @@
     },
     {
       "id": "WS-REGISTRATION",
-      "status": "queued",
+      "status": "in_progress",
       "title": "Recover registration consent and readback",
+      "owner": "Claude, guardian registration acceptance assigned by the product owner 2026-12-21",
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/REGISTRATION.md",
-      "note": "Closed PR #72 recovered as 0061 with consent/readback, applied on primary. Remaining: guardian and browser mutation acceptance. Confirm ownership before dispatch.",
-      "evidence": "log/2026-12/2026-12-06-consolidation-reconciliation.md"
+      "note": "Closed PR #72 recovered as 0061 with consent/readback, applied on primary. Guardian registration acceptance was assigned by the product owner on 2026-12-21. Added: an API scenario (consent required, lost-response replay, a race for the last seat, waitlist promotion, readback, denials) and a browser flow (consent, a lost enrollment response retried with the same key, reload readback, waitlist). Remaining: independent acceptance once both run green on main.",
+      "evidence": "log/2026-12/2026-12-21-guardian-registration-acceptance.md"
     },
     {
       "id": "WS-ACCEPTANCE",
@@ -125,7 +126,7 @@
       "pullRequests": [],
       "spec": "work/WEBSITE-RENDERER.md",
       "intake": "intake/website-renderer/README.md",
-      "note": "Becomuna pins composition renderer 1.17.0 (website-templates 2ccf1ac2, product owner directed 2026-12-21; log/2026-12/2026-12-21-website-renderer-1-17.md); 0163-website-renderer-1-17 trusts it for installation. npm run ecosystem:check verifies the bundle, its upstream source and the database install trust together. Remaining: apply 0163 to primary (owner authorization), deploy the API that pins 1.17.0, and renderer acceptance and ownership across Becomuna and Website Templates."
+      "note": "Becomuna pins composition renderer 1.17.0 (website-templates 2ccf1ac2, product owner directed 2026-12-21; log/2026-12/2026-12-21-website-renderer-1-17.md); 0163-website-renderer-1-17 trusts it for installation. npm run ecosystem:check verifies the bundle, its upstream source and the database install trust together. 0163 was applied to primary on 2026-12-21 (log/2026-12/2026-12-21-primary-0162-0163.md). Remaining: confirm the deployed API that pins 1.17.0, and renderer acceptance and ownership across Becomuna and Website Templates."
     },
     {
       "id": "WS-TEMPLATE-INSTALL",

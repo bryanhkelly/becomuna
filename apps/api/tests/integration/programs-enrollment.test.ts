@@ -1979,6 +1979,342 @@ void test(
         },
       );
       assert.equal(deniedPolicy.response.status, 404);
+
+      // WS-REGISTRATION: a guardian registers a dependent through open
+      // registration with required consent, a lost response, a race for the
+      // last seat, the waitlist and readback after signing in again.
+      const familyConsentText =
+        'Harbor family registration consent: instruction, records and emergency contact for the registered child.';
+      const familyConsentDigest = createHash('sha256')
+        .update(familyConsentText)
+        .digest('hex');
+      const placeOpenClass = async (
+        title: string,
+        key: string,
+        consent: boolean,
+      ) => {
+        await signIn('staff-a');
+        const placed = await client.POST('/api/v1/classes', {
+          body: {
+            deploymentId: HARBOR_DEPLOYMENT,
+            title,
+            deliveryMode: 'facilitated',
+            capacity: 1,
+            startsAt: starts,
+            endsAt: ends,
+            sessionCount: 1,
+            idempotencyKey: key + '-class',
+          },
+        });
+        assert.equal(placed.response.status, 200);
+        const placedId = text(placed.data, 'classId');
+        const opened = await client.POST(
+          '/api/v1/classes/{classId}/registration',
+          {
+            params: { path: { classId: placedId } },
+            body: {
+              open: true,
+              audience: 'open',
+              idempotencyKey: key + '-open',
+            },
+          },
+        );
+        assert.equal(opened.response.status, 200);
+        if (consent) {
+          const policy = await client.POST(
+            '/api/v1/classes/{classId}/registration/consent-policy',
+            {
+              params: { path: { classId: placedId } },
+              body: {
+                consentVersion: 'family-2026-12',
+                consentText: familyConsentText,
+                consentDigest: familyConsentDigest,
+                idempotencyKey: key + '-consent-policy',
+              },
+            },
+          );
+          assert.equal(policy.response.status, 200);
+        }
+        return placedId;
+      };
+      const familyReadback = (forClass: string, personId: string) =>
+        client.GET('/api/v1/classes/{classId}/registration/people/{personId}', {
+          params: { path: { classId: forClass, personId } },
+        });
+      const enrollmentCount = (forClass: string, personId: string) =>
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${forClass}' AND person_id = '${personId}'`,
+        );
+
+      const familyClass = await placeOpenClass(
+        'Family studio',
+        'ws-reg-family',
+        true,
+      );
+      await signIn('guardian-a');
+      const policyRead = await familyReadback(familyClass, UNA);
+      assert.equal(policyRead.response.status, 200);
+      assert.equal(policyRead.data?.consentDigest, familyConsentDigest);
+      assert.equal(policyRead.data?.currentConsentId, null);
+
+      // A guardian cannot register someone they do not represent; nothing
+      // is held for that person.
+      const unrelatedHold = await client.POST('/api/v1/seat-reservations', {
+        body: {
+          personId: UMA,
+          classId: familyClass,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws-reg-unrelated-hold',
+        },
+      });
+      assert.notEqual(unrelatedHold.response.status, 200);
+      assert.equal(
+        read(
+          `SELECT count(*) FROM waitlist_entries w JOIN registration_windows r ON r.id = w.window_id WHERE r.class_id = '${familyClass}' AND w.person_id = '${UMA}'`,
+        ),
+        '0',
+      );
+
+      const familyHold = await client.POST('/api/v1/seat-reservations', {
+        body: {
+          personId: UNA,
+          classId: familyClass,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws-reg-una-hold',
+        },
+      });
+      assert.equal(
+        familyHold.response.status,
+        200,
+        JSON.stringify(familyHold.error),
+      );
+      const familyReservation = text(familyHold.data, 'reservationId');
+      const claimBody = {
+        personId: UNA,
+        creditMode: 'noncredit' as const,
+        idempotencyKey: 'ws-reg-una-claim',
+      };
+      // Consent is required before the seat becomes an enrollment.
+      const withoutConsent = await client.POST(
+        '/api/v1/seat-reservations/{reservationId}/claim',
+        {
+          params: { path: { reservationId: familyReservation } },
+          body: { ...claimBody, idempotencyKey: 'ws-reg-una-no-consent' },
+        },
+      );
+      assert.equal(withoutConsent.response.status, 422);
+      assert.equal(
+        becomunaError(withoutConsent.error)?.code,
+        'invalid_precondition',
+      );
+      assert.equal(enrollmentCount(familyClass, UNA), '0');
+
+      const familyConsent = await client.POST('/api/v1/enrollment-consents', {
+        body: {
+          personId: UNA,
+          classId: familyClass,
+          consentVersion: 'family-2026-12',
+          consentDigest: familyConsentDigest,
+          acceptedConsent: true,
+          idempotencyKey: 'ws-reg-una-consent',
+        },
+      });
+      assert.equal(
+        familyConsent.response.status,
+        200,
+        JSON.stringify(familyConsent.error),
+      );
+      const consentId = text(familyConsent.data, 'consentId');
+      // A lost response is retried with the same key and replays the same
+      // consent rather than recording a second one.
+      const consentRetry = await client.POST('/api/v1/enrollment-consents', {
+        body: {
+          personId: UNA,
+          classId: familyClass,
+          consentVersion: 'family-2026-12',
+          consentDigest: familyConsentDigest,
+          acceptedConsent: true,
+          idempotencyKey: 'ws-reg-una-consent',
+        },
+      });
+      assert.equal(consentRetry.response.status, 200);
+      assert.equal(text(consentRetry.data, 'consentId'), consentId);
+
+      const claimed = await client.POST(
+        '/api/v1/seat-reservations/{reservationId}/claim',
+        {
+          params: { path: { reservationId: familyReservation } },
+          body: claimBody,
+        },
+      );
+      assert.equal(claimed.response.status, 200, JSON.stringify(claimed.error));
+      const familyEnrollment = text(claimed.data, 'classEnrollmentId');
+      // The response is lost; the guardian's browser retries the same intent
+      // with the same key and gets the same enrollment.
+      const claimRetry = await client.POST(
+        '/api/v1/seat-reservations/{reservationId}/claim',
+        {
+          params: { path: { reservationId: familyReservation } },
+          body: claimBody,
+        },
+      );
+      assert.equal(claimRetry.response.status, 200);
+      assert.equal(
+        text(claimRetry.data, 'classEnrollmentId'),
+        familyEnrollment,
+      );
+      // The same key for a different intent is refused.
+      const claimReused = await client.POST(
+        '/api/v1/seat-reservations/{reservationId}/claim',
+        {
+          params: { path: { reservationId: familyReservation } },
+          body: { ...claimBody, creditMode: 'credit' },
+        },
+      );
+      assert.notEqual(claimReused.response.status, 200);
+      assert.equal(enrollmentCount(familyClass, UNA), '1');
+      assert.equal(
+        read(
+          `SELECT person_id || ':' || state FROM class_enrollments WHERE id = '${familyEnrollment}'`,
+        ),
+        `${UNA}:active`,
+      );
+
+      // Readback after signing in again (a page refresh) shows the recorded
+      // consent and the active placement.
+      await signIn('guardian-a');
+      const refreshed = await familyReadback(familyClass, UNA);
+      assert.equal(refreshed.response.status, 200);
+      assert.equal(refreshed.data?.currentConsentId, consentId);
+      assert.ok(
+        refreshed.data?.enrollmentPlacements.some(
+          (item) =>
+            item.classEnrollmentId === familyEnrollment &&
+            item.state === 'active',
+        ),
+      );
+      // Another family cannot read this registration.
+      await signIn('outsider');
+      const foreignRead = await familyReadback(familyClass, UNA);
+      assert.notEqual(foreignRead.response.status, 200);
+
+      // Two families race for the last seat of an open class: exactly one
+      // enrollment exists afterwards, and the other family can wait.
+      const raceClass = await placeOpenClass(
+        'Last seat studio',
+        'ws-reg-race',
+        false,
+      );
+      const otherCredentials = credentialStore();
+      const otherClient = createBecomunaClient({
+        baseUrl: `http://127.0.0.1:${bound.port}`,
+        accessToken: otherCredentials.accessToken,
+      });
+      const otherSession = await otherClient.POST('/api/v1/auth/sessions', {
+        body: { idToken: await sign('outsider') },
+      });
+      assert.equal(otherSession.response.status, 201);
+      otherCredentials.replace(otherSession.data?.credential ?? '');
+      await signIn('guardian-a');
+      const race = await Promise.all([
+        client.POST('/api/v1/class-enrollments', {
+          body: {
+            personId: UNA,
+            classId: raceClass,
+            creditMode: 'noncredit',
+            idempotencyKey: 'ws-reg-race-una',
+          },
+        }),
+        otherClient.POST('/api/v1/class-enrollments', {
+          body: {
+            personId: UMA,
+            classId: raceClass,
+            creditMode: 'noncredit',
+            idempotencyKey: 'ws-reg-race-uma',
+          },
+        }),
+      ]);
+      const raceStatuses = race.map((item) => item.response.status);
+      assert.equal(
+        raceStatuses.filter((status) => status === 200).length,
+        1,
+        JSON.stringify(raceStatuses),
+      );
+      assert.ok(
+        raceStatuses.every((status) => [200, 409, 422].includes(status)),
+        JSON.stringify(raceStatuses),
+      );
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${raceClass}' AND state = 'active'`,
+        ),
+        '1',
+      );
+      const unaWon = race[0].response.status === 200;
+      const loser = unaWon
+        ? { person: UMA, api: otherClient }
+        : { person: UNA, api: client };
+      const winnerEnrollment = text(
+        (unaWon ? race[0] : race[1]).data,
+        'classEnrollmentId',
+      );
+      const raceWaiting = await loser.api.POST('/api/v1/waitlist-entries', {
+        body: {
+          personId: loser.person,
+          classId: raceClass,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws-reg-race-wait',
+        },
+      });
+      assert.equal(
+        raceWaiting.response.status,
+        200,
+        JSON.stringify(raceWaiting.error),
+      );
+      assert.equal(prop(raceWaiting.data, 'state'), 'waiting');
+      const waitingRead = await loser.api.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId: raceClass, personId: loser.person } } },
+      );
+      assert.equal(waitingRead.data?.waitlistEntries[0]?.state, 'waiting');
+
+      // The winner withdraws; the waiting family is offered the seat and
+      // claims it, so the class still holds exactly one active enrollment.
+      const winnerApi = unaWon ? client : otherClient;
+      const freed = await winnerApi.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/withdrawal',
+        { params: { path: { classEnrollmentId: winnerEnrollment } } },
+      );
+      assert.equal(prop(freed.data, 'state'), 'withdrawn');
+      const offered = text(freed.data, 'promotedReservationId');
+      const offeredRead = await loser.api.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId: raceClass, personId: loser.person } } },
+      );
+      assert.equal(offeredRead.data?.waitlistEntries[0]?.state, 'offered');
+      const offeredClaim = await loser.api.POST(
+        '/api/v1/seat-reservations/{reservationId}/claim',
+        {
+          params: { path: { reservationId: offered } },
+          body: {
+            personId: loser.person,
+            creditMode: 'noncredit',
+            idempotencyKey: 'ws-reg-race-offered-claim',
+          },
+        },
+      );
+      assert.equal(
+        offeredClaim.response.status,
+        200,
+        JSON.stringify(offeredClaim.error),
+      );
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${raceClass}' AND state = 'active'`,
+        ),
+        '1',
+      );
+      assert.equal(enrollmentCount(raceClass, loser.person), '1');
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {
