@@ -11,6 +11,7 @@ import {
   recordPicker,
   requiredErrors,
 } from '../components/form-pickers.js';
+import { ProgramAgeExceptions } from '../components/program-age-exceptions.js';
 import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
 import { useAdministrationForm } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api';
@@ -327,7 +328,12 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
             }
           : {}),
       }}
-      admissions={<RegistrarAdmissionQueue review />}
+      admissions={
+        <>
+          <RegistrarAdmissionQueue review />
+          <ProgramAgeExceptions />
+        </>
+      }
       forms={{
         apply: {
           ...apply,
