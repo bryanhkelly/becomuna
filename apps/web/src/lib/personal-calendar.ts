@@ -1,5 +1,6 @@
 import { formatMonth } from './format.js';
 import { recordPath } from './record-routes.js';
+import { multiDaySpan } from './calendar-span.js';
 
 export type AccountCalendarSource =
   | 'learning'
@@ -227,6 +228,11 @@ export function accountCalendarEntry(item: {
         : item.source === 'closure'
           ? 'All day'
           : `${time.format(start)} – ${time.format(end)}`,
+    ...(item.source === 'due' ||
+    item.source === 'closure' ||
+    item.source === 'family'
+      ? {}
+      : (multiDaySpan(item.startsAt, item.endsAt) ?? {})),
     sourceLabel: accountCalendarSourceLabel(item.source),
     ...(item.organizationName ? { description: item.organizationName } : {}),
     record: {

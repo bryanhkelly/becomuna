@@ -1,4 +1,5 @@
 import { decodeUuidPathParam, type PersonalCalendarEvent } from '@becomuna/sdk';
+import { multiDaySpan } from './calendar-span.js';
 
 /**
  * Calendar entry ids are `source:id`, with `@date` added when one record
@@ -24,6 +25,9 @@ export function calendarEntryKey(
   return source && id ? `${source}:${id}` : undefined;
 }
 
+/** Sources under which the calendar lists the same organization event. */
+const sameOrganizationEvent = new Set(['organization', 'event']);
+
 /** The entry an address opens; a record on several days opens on the chosen day. */
 export function findCalendarEntry<T extends { id: string; date: string }>(
   entries: readonly T[],
@@ -31,9 +35,17 @@ export function findCalendarEntry<T extends { id: string; date: string }>(
   date: string,
 ): T | undefined {
   if (!key) return undefined;
-  const matches = entries.filter(
-    (entry) => entry.id.toLowerCase().split('@')[0] === key,
-  );
+  const base = (entry: T) => entry.id.toLowerCase().split('@')[0] ?? '';
+  let matches = entries.filter((entry) => base(entry) === key);
+  // An organization event is listed by the organization's read and by the
+  // workspace feed; the calendar keeps one copy, so either address opens it.
+  const [source, id] = key.split(':');
+  if (!matches.length && source && sameOrganizationEvent.has(source))
+    matches = entries.filter((entry) =>
+      [...sameOrganizationEvent].some(
+        (other) => base(entry) === `${other}:${id}`,
+      ),
+    );
   return matches.find((entry) => entry.date === date) ?? matches[0];
 }
 
@@ -93,6 +105,9 @@ export function workspaceCalendarEntry(
         : event.source === 'closure'
           ? 'All day'
           : `${time.format(start)} – ${time.format(end)}`,
+    ...(event.source === 'due' || event.source === 'closure'
+      ? {}
+      : (multiDaySpan(event.startsAt, event.endsAt) ?? {})),
     sourceLabel,
     record: {
       kind:
