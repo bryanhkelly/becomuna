@@ -24,7 +24,6 @@ Date: 2026-12-21. Product owner directed: "Start the cleanup", choosing, the sam
 - Apply 0162 to primary, which needs the owner's separate authorization.
 - Programs still have no start date, so "program start" measures age at the later of enrollment and class start until Phase 4.
 - The site leader still sees Create program on the programs page; the product owner set that aside.
-- A browser check of the age exceptions panel.
 
 ## References
 
@@ -32,3 +31,7 @@ Date: 2026-12-21. Product owner directed: "Start the cleanup", choosing, the sam
 - [Phase 1 log](2026-12-20-program-configuration-phase-1.md)
 - [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
 - [Migration](../../../../packages/database/schema/forward/0162-program-configuration-cleanup.sql)
+
+## Browser check (December 21)
+
+On the product owner's request ("Check the panel"), the browser regression now runs the panel end to end with the production build on a disposable database ([fixture](../../../../packages/database/schema/fixtures/program_age_exception_browser.sql)): Harbor's registrar requests an exception for a 30-year-old in a grades 6-8 Class; the registrar cannot decide it and enrolling is still refused; the site leader of the Class's site, who sees no request form, approves it; enrolling then succeeds. Screenshots at 390 and 1440 px are kept with the run. Two fixes came from it: class search read "Search classs" in every class picker, and a site's managers were shown the request form although only enrollment staff and organization-wide administrators may request. The registrar enrolls through the canonical enrollment command (the API behind the page's Enroll in Class form): refused with 422 before the exception and on a request alone, accepted after approval.
