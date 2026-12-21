@@ -33,6 +33,30 @@ function projectDetail(detail: repository.OrganizationCurriculumDetail) {
   };
 }
 
+function projectProgram(program: repository.OrganizationProgramDetail) {
+  return {
+    ...program,
+    latestVersion: program.latestVersion
+      ? {
+          ...program.latestVersion,
+          publishedAt: instant(program.latestVersion.publishedAt),
+        }
+      : null,
+    classes: program.classes.map((item) => ({
+      ...item,
+      startsAt: instant(item.startsAt),
+      endsAt: instant(item.endsAt),
+    })),
+    measures: {
+      ...program.measures,
+      weeklyEnrollments: program.measures.weeklyEnrollments.map((week) => ({
+        weekStart: instant(week.weekStart) ?? '',
+        count: week.count,
+      })),
+    },
+  };
+}
+
 /**
  * The curriculum an organization publishes (migration 0157): its courses as
  * a list and one course in detail. Authority is the curriculum library
@@ -92,6 +116,54 @@ export function createCurriculumLibraryService(database: Database) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
           return projectDetail(detail);
+        },
+      );
+    },
+    getOrganizationCurriculumMeasures(
+      credential: string,
+      organizationId: string,
+      courseId: string,
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const result = await repository.getOrganizationCurriculumMeasures(
+            sql,
+            [principal.sessionId, principal.digest, organizationId, courseId],
+          );
+          const measures = result.rows[0]?.measures;
+          if (!measures) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return measures;
+        },
+      );
+    },
+    getOrganizationProgram(
+      credential: string,
+      organizationId: string,
+      programId: string,
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const result = await repository.getOrganizationProgram(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            programId,
+          ]);
+          const program = result.rows[0]?.program;
+          if (!program) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return projectProgram(program);
         },
       );
     },

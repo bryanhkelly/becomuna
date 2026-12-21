@@ -1,6 +1,10 @@
 import {
   Button,
   CourseProfilePage,
+  Grid,
+  MetricCard,
+  ReportChart,
+  Stack,
   type CourseProfilePageProps,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
@@ -10,17 +14,80 @@ import { formatDateTime } from '../lib/format.js';
 import {
   curriculumCreatePath,
   curriculumStateLabel,
+  useCurriculumMeasures,
   useCurriculumRecord,
 } from '../lib/organization-curriculum.js';
+import { percent } from '../lib/program-detail.js';
 import { recordPath } from '../lib/record-routes.js';
 
-/** One of the organization's curriculum: versions, units and Class adoptions. */
+type CurriculumMeasures = NonNullable<
+  ReturnType<typeof useCurriculumMeasures>['data']
+>;
+
+/** How the curriculum is used; a measure without a basis is unavailable, not zero. */
+function CurriculumIntelligence({
+  measures,
+}: {
+  measures: CurriculumMeasures;
+}) {
+  const completion = measures.completion
+    ? percent(measures.completion.completed, measures.completion.ended)
+    : null;
+  return (
+    <Stack gap="relaxed">
+      <Grid columns={3}>
+        <MetricCard
+          label="Classes using it"
+          value={measures.classCount}
+          hint="Current adoptions in your operations"
+        />
+        <MetricCard
+          label="Learners reached"
+          value={measures.learners}
+          hint="Enrolled in those Classes"
+        />
+        <MetricCard
+          label="Completion"
+          value={completion === null ? 'Unavailable' : completion + '%'}
+          hint={
+            measures.completion
+              ? `${measures.completion.completed} of ${measures.completion.ended} learners in ended Classes`
+              : 'No Class using it has ended'
+          }
+        />
+      </Grid>
+      {measures.adoptionsByVersion.length > 0 && (
+        <ReportChart
+          headingLevel="h2"
+          spec={{
+            kind: 'comparison',
+            title: 'Classes by version',
+            description: 'Classes currently adopting each version.',
+            valueLabel: 'Classes',
+            format: 'count',
+            points: measures.adoptionsByVersion.map((version) => ({
+              id: version.courseVersionId,
+              label: 'Version ' + String(version.revision),
+              value: version.classes,
+            })),
+          }}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/** One of the organization's curriculum: versions, units, Class adoptions and measures. */
 export function CurriculumRecordPage() {
   const { courseId = '' } = useParams();
   const query = useCurriculumRecord(courseId);
+  const measures = useCurriculumMeasures(courseId);
   const [tab, setTab] = useState('overview');
   const record = query.data;
   const latest = record?.versions[0];
+  const published = record?.versions.find(
+    (version) => version.state === 'published',
+  );
 
   const state: CourseProfilePageProps['state'] = record
     ? {
@@ -49,6 +116,59 @@ export function CurriculumRecordPage() {
               value: String(record.adoptions.length),
             },
           ],
+          ...(latest && latest.state === 'draft'
+            ? {
+                readiness: {
+                  title: 'Before you publish',
+                  description:
+                    "Classes can't adopt version " +
+                    String(latest.revision) +
+                    ' until it is reviewed and published.',
+                  items: [
+                    {
+                      id: 'units',
+                      label: 'At least one unit',
+                      state:
+                        record.units.length > 0
+                          ? ('ready' as const)
+                          : ('blocked' as const),
+                    },
+                    {
+                      id: 'review',
+                      label: 'Review approved',
+                      state:
+                        latest.reviewDecision === 'approved'
+                          ? ('ready' as const)
+                          : ('pending' as const),
+                    },
+                  ],
+                },
+              }
+            : {}),
+          ...(latest && published && latest.revision !== published.revision
+            ? {
+                attention: [
+                  {
+                    id: 'unpublished-revision',
+                    title:
+                      'Version ' +
+                      String(latest.revision) +
+                      ' is not published',
+                    detail:
+                      'Classes adopt version ' +
+                      String(published.revision) +
+                      ' until it is.',
+                  },
+                ],
+              }
+            : {}),
+          ...(measures.data
+            ? {
+                intelligence: (
+                  <CurriculumIntelligence measures={measures.data} />
+                ),
+              }
+            : {}),
           units: {
             rows: record.units.map((unit) => ({
               id: unit.unitId,

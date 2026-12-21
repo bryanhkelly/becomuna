@@ -86,6 +86,98 @@ const detailSchema = recordSchemaOf({
   },
 });
 
+const ratioSchema = (a: string, b: string) =>
+  ({
+    ...recordSchemaOf({ [a]: integerSchema, [b]: integerSchema }),
+    nullable: true,
+  }) as const;
+
+const programSchema = recordSchemaOf({
+  programId: uuidSchema,
+  title: textSchema,
+  status: { type: 'string', enum: ['draft', 'active', 'retired'] },
+  latestVersion: {
+    ...recordSchemaOf({
+      programVersionId: uuidSchema,
+      revision: integerSchema,
+      state: versionState,
+      description: textSchema,
+      publishedAt: nullableInstant,
+    }),
+    nullable: true,
+  },
+  offerings: {
+    type: 'array',
+    items: recordSchemaOf({
+      offeringId: uuidSchema,
+      title: textSchema,
+      status: { type: 'string', enum: ['draft', 'available', 'withdrawn'] },
+      offeringVersionId: nullableUuid,
+      revision: nullableInteger,
+      versionState: { ...versionState, nullable: true },
+    }),
+  },
+  classes: {
+    type: 'array',
+    maxItems: 200,
+    items: recordSchemaOf({
+      classId: uuidSchema,
+      title: textSchema,
+      state: {
+        type: 'string',
+        enum: ['planned', 'active', 'completed', 'cancelled'],
+      },
+      deliveryMode: {
+        type: 'string',
+        enum: ['onsite', 'online_live', 'self_paced', 'blended', 'facilitated'],
+      },
+      capacity: nullableInteger,
+      startsAt: nullableInstant,
+      endsAt: nullableInstant,
+      siteNames: { type: 'array', items: textSchema },
+      enrolled: integerSchema,
+      completed: integerSchema,
+    }),
+  },
+  learners: {
+    type: 'array',
+    nullable: true,
+    maxItems: 500,
+    items: recordSchemaOf({
+      personId: uuidSchema,
+      name: textSchema,
+      classId: uuidSchema,
+      className: textSchema,
+      state: { type: 'string', enum: ['pending', 'active', 'completed'] },
+    }),
+  },
+  measures: recordSchemaOf({
+    seats: ratioSchema('enrolled', 'capacity'),
+    weeklyEnrollments: {
+      type: 'array',
+      maxItems: 8,
+      items: recordSchemaOf({ weekStart: instantSchema, count: integerSchema }),
+    },
+    completion: ratioSchema('completed', 'ended'),
+    attendance: ratioSchema('attended', 'recorded'),
+  }),
+});
+
+const curriculumMeasuresSchema = recordSchemaOf({
+  courseId: uuidSchema,
+  classCount: integerSchema,
+  learners: integerSchema,
+  completion: ratioSchema('completed', 'ended'),
+  adoptionsByVersion: {
+    type: 'array',
+    items: recordSchemaOf({
+      courseVersionId: uuidSchema,
+      revision: integerSchema,
+      classes: integerSchema,
+    }),
+  },
+});
+
 /** The selected organization must be the named one, organization-wide. */
 function organizationCredential(
   request: FastifyRequest,
@@ -179,6 +271,66 @@ export function registerCurriculumLibraryRoutes(
         organizationCredential(request, organizationId),
         organizationId.toLowerCase(),
         courseId.toLowerCase(),
+      );
+    },
+  );
+
+  app.get<{
+    Params: { organizationId: string; courseId: string };
+  }>(
+    '/api/v1/organizations/:organizationId/curriculum/:courseId/measures',
+    {
+      schema: {
+        operationId: 'getOrganizationCurriculumMeasures',
+        tags: ['Programs'],
+        summary: 'Read how one course an organization publishes is used',
+        description:
+          'For one course the organization publishes: the Classes in its own operations that currently adopt any version, the learners enrolled in them (pending, active or completed), completion of ended Classes as completed over completed, withdrawn and cancelled enrollments (null when no Class has ended), and current adoptions by version. A course of another organization is not found.',
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          courseId: uuidSchema,
+        }),
+        response: { 200: curriculumMeasuresSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, courseId } = request.params;
+      return service.getOrganizationCurriculumMeasures(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        courseId.toLowerCase(),
+      );
+    },
+  );
+
+  app.get<{
+    Params: { organizationId: string; programId: string };
+  }>(
+    '/api/v1/organizations/:organizationId/programs/:programId',
+    {
+      schema: {
+        operationId: 'getOrganizationProgram',
+        tags: ['Programs'],
+        summary: 'Read one program an organization publishes',
+        description:
+          "The program with its latest version and description, its offerings and their latest versions, and the Classes of its deployments in the organization's own operations with schedule, delivery, capacity, site names and enrolled and completed counts. Measures: seats filled across planned and active Classes with a capacity, weekly new enrollments for eight weeks, completion of ended Classes and the attendance rate of recorded sessions; a measure with no basis is null. Learners are listed only for someone who manages the organization or writes enrollment, and the attendance rate is given only to someone who manages the organization or reads or writes attendance; otherwise both are null. A program of another organization is not found.",
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          programId: uuidSchema,
+        }),
+        response: { 200: programSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, programId } = request.params;
+      return service.getOrganizationProgram(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        programId.toLowerCase(),
       );
     },
   );
