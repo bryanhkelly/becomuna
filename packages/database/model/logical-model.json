@@ -45310,6 +45310,84 @@
       "verbs": "Requested by an attendee; decided by an organizer of the event",
       "history": "Decisions are audited",
       "security": "No direct table access; attendee and organizer commands only"
+    },
+    "native_media_usage_caps": {
+      "domain": "01 Foundation",
+      "meaning": "An organization's monthly limit on Becomuna-hosted video participant minutes; absent means no limit",
+      "introduced_by_forward": "0170-native-media-usage.sql",
+      "columns": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "monthly_participant_minutes",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "native_media_usage_caps_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_usage_caps_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_usage_caps_monthly_participant_minutes_check",
+          "kind": "check",
+          "expression": "monthly_participant_minutes BETWEEN 1 AND 100000000"
+        },
+        {
+          "name": "native_media_usage_caps_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "constraints": [
+        "At most one cap per organization; changed only by its managers."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Set or cleared by an organization manager",
+      "history": "Revision counts changes; audited",
+      "security": "No direct table access; manager commands only; joins check it before a credential is issued"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

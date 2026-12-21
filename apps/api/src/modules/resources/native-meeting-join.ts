@@ -106,10 +106,17 @@ export function createNativeMeetingJoinService(
             requestId,
           );
           // Mint only from a current, single, canonical command receipt.
-          // An unavailable provider aborts the transaction, rather than
-          // committing a connection for a credential that was never issued.
+          // An unavailable provider or a reached usage cap aborts the
+          // transaction, rather than committing a connection for a
+          // credential that was never issued.
+          const row = requireSingleMutationRow(result.rows);
+          await repository.requireNativeMediaUsageAvailable(
+            sql,
+            { sessionId: principal.sessionId, digest: principal.digest },
+            row.connection_id,
+          );
           return prepareNativeMeetingJoin(
-            requireSingleMutationRow(result.rows),
+            row,
             principal.actorPersonId,
             resolveAccount,
           );

@@ -150,13 +150,16 @@ export function createOrganizationEventVideoService(
           eventId,
           requestId,
         );
-        // An unavailable provider aborts the transaction rather than commit
-        // a connection for a credential that was never issued.
-        return prepareNativeMeetingJoin(
-          requireSingleMutationRow(result.rows),
-          actorPersonId,
-          resolveAccount,
+        // An unavailable provider or a reached usage cap aborts the
+        // transaction rather than commit a connection for a credential that
+        // was never issued.
+        const row = requireSingleMutationRow(result.rows);
+        await repository.requireNativeMediaUsageAvailable(
+          sql,
+          eventCommand,
+          row.connection_id,
         );
+        return prepareNativeMeetingJoin(row, actorPersonId, resolveAccount);
       });
     },
 

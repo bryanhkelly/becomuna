@@ -145,6 +145,14 @@ export function translateDatabaseError(error: unknown): ApiError {
     );
   }
 
+  if (message.includes('native media usage limit reached')) {
+    return new ApiError(
+      409,
+      'usage_limit_reached',
+      'This organization has used its online video minutes for the month.',
+    );
+  }
+
   if (code === '23514' || code === '23503' || code === 'P0001') {
     if (message.includes('capacity') || message.includes('already booked')) {
       return new ApiError(

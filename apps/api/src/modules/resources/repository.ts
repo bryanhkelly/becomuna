@@ -531,3 +531,44 @@ export function organizationEventMeetingParticipantTarget(
     [command.sessionId, command.digest, eventId, personId],
   );
 }
+
+export interface NativeMediaUsageRow {
+  period_start: Date;
+  period_end: Date;
+  used_minutes: number;
+  cap_minutes: number | null;
+  state: 'none' | 'within' | 'warning' | 'reached';
+  revision: number;
+}
+
+export function readNativeMediaUsage(sql: Sql, command: ResourceCommand) {
+  return sql.query<NativeMediaUsageRow>(
+    'SELECT * FROM becomuna_auth.read_native_media_usage($1,$2,$3)',
+    commandArgs(command),
+  );
+}
+
+export function setNativeMediaUsageCap(
+  sql: Sql,
+  command: ResourceCommand,
+  minutes: number | null,
+  revision: number,
+) {
+  return sql.query<NativeMediaUsageRow>(
+    'SELECT * FROM becomuna_auth.set_native_media_usage_cap($1,$2,$3,$4,$5)',
+    [...commandArgs(command), minutes, revision],
+  );
+}
+
+/** Refuses a just-authorized connection when its organization has reached
+ * its monthly cap; the caller's transaction then rolls the join back. */
+export async function requireNativeMediaUsageAvailable(
+  sql: Sql,
+  command: EventCommand,
+  connectionId: string,
+) {
+  await sql.query(
+    'SELECT becomuna_auth.require_native_media_usage_available($1,$2,$3)',
+    [command.sessionId, command.digest, connectionId],
+  );
+}

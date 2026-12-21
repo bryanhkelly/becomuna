@@ -4674,6 +4674,64 @@ void test(
           'attended',
         );
 
+        // Usage (0170): five minutes of provider-observed time, then a cap
+        // the organization has reached refuses a new join; clearing it lets
+        // the organizer in again.
+        psql(
+          DATABASE,
+          `INSERT INTO native_media_observations(id,room_instance_id,provider_connection_id,
+             connection_id,provider_event_id,event_kind,provider_room_sid,
+             provider_participant_sid,occurred_at,payload_digest,signal_hash)
+           SELECT gen_random_uuid(),mc.room_instance_id,mr.provider_connection_id,mc.id,
+             'ref-usage-1','participant_joined','RM_ref_usage','PA_ref_usage',
+             clock_timestamp()-interval '5 minutes',repeat('a',64),repeat('b',64)
+             FROM native_meeting_connections mc
+             JOIN native_meeting_room_instances mr ON mr.id=mc.room_instance_id
+            WHERE mr.owner_id='${IDS.fields}'
+            ORDER BY mc.authorized_at LIMIT 1;`,
+        );
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const usagePath =
+          '/api/v1/organizations/{organizationId}/native-media/usage';
+        const usage = await client.GET(usagePath, account);
+        assert.equal(usage.data?.state, 'none');
+        assert.equal(usage.data?.monthlyParticipantMinutes, null);
+        assert.ok((usage.data?.usedMinutes ?? 0) >= 4);
+        const capped = await client.PUT(usagePath, {
+          ...account,
+          body: { monthlyParticipantMinutes: 1, revision: 0 },
+        });
+        assert.equal(capped.data?.state, 'reached');
+        assert.equal(
+          (
+            await client.PUT(usagePath, {
+              ...account,
+              body: { monthlyParticipantMinutes: 2, revision: 0 },
+            })
+          ).response.status,
+          409,
+        );
+        const refused = await panelJoin('panel-organizer-usage-01');
+        assert.equal(refused.response.status, 409);
+        assert.equal(refused.error?.code, 'usage_limit_reached');
+        const cleared = await client.PUT(usagePath, {
+          ...account,
+          body: { monthlyParticipantMinutes: null, revision: 1 },
+        });
+        assert.equal(cleared.data?.state, 'none');
+        assert.equal(
+          (await panelJoin('panel-organizer-usage-02')).data?.participation,
+          'presenter',
+        );
+        await signIn('learner-b');
+        // Only the organization's managers see its usage.
+        assert.ok(
+          [403, 404].includes(
+            (await client.GET(usagePath, account)).response.status,
+          ),
+        );
+
         // Leave the account revoked, as REF-07N does.
         await signIn('outsider');
         workspaceOrganization = IDS.fields;
