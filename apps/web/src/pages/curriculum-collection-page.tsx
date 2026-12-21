@@ -29,7 +29,7 @@ export function CurriculumCollectionPage() {
   const search = useDeferredValue(query);
   const curriculum = useOrganizationCurriculum(search);
   const items = curriculum.data?.items ?? [];
-  const [view, setView] = useCollectionViewMode();
+  const [view, setView] = useCollectionViewMode('curriculum');
   const navigate = useNavigate();
   return (
     <BrentwoodDiscoveryPage
