@@ -5,7 +5,11 @@ import {
   EmptyState,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
-import { MarketplaceListingCard } from '../components/marketplace-cards.js';
+import {
+  MarketplaceListingCard,
+  MarketplaceListingTable,
+} from '../components/marketplace-cards.js';
+import { useCollectionViewMode } from '../lib/collection-view-mode.js';
 import { collectionView } from '../lib/collection-view.js';
 import {
   filterListings,
@@ -30,6 +34,7 @@ export function MarketplacePage() {
   const items = listings.data?.items ?? [];
   const shown = useMemo(() => filterListings(items, filters), [items, filters]);
   const suppliers = useMemo(() => listingSuppliers(items), [items]);
+  const [view, setView] = useCollectionViewMode();
 
   return (
     <BrentwoodDiscoveryPage
@@ -63,6 +68,11 @@ export function MarketplacePage() {
     >
       <DiscoveryCollection
         title="Curriculum"
+        view={{
+          value: view,
+          onValueChange: setView,
+          list: <MarketplaceListingTable listings={shown} />,
+        }}
         search={{
           query: filters.query,
           onQueryChange: (query) => setFilters({ ...filters, query }),

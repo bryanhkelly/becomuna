@@ -3,14 +3,21 @@ import {
   DiscoveryCollection,
   DiscoveryPage as BrentwoodDiscoveryPage,
   EmptyState,
+  DirectoryTable,
   EntityCard,
-  ProductIcon,
+  ProgramCard,
+  StatusBadge,
 } from '@becomuna/brentwood';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AvailableCurriculums } from '../components/marketplace-cards.js';
 import { collectionView } from '../lib/collection-view.js';
+import { useCollectionViewMode } from '../lib/collection-view-mode.js';
 import { launchReturnHref } from '../lib/launch-setup.js';
-import { programPath, useOrganizationPrograms } from '../lib/programs.js';
+import {
+  programPath,
+  programStatus,
+  useOrganizationPrograms,
+} from '../lib/programs.js';
 
 /** Program administration destinations, in the order the work usually happens. */
 const destinations = [
@@ -59,6 +66,8 @@ export function OverviewPage() {
   const returnToLaunchHref = launchReturnHref(search);
   const programs = useOrganizationPrograms();
   const items = programs.data?.items ?? [];
+  const [view, setView] = useCollectionViewMode();
+  const navigate = useNavigate();
   return (
     <BrentwoodDiscoveryPage
       frameId="main-content"
@@ -88,6 +97,56 @@ export function OverviewPage() {
     >
       <DiscoveryCollection
         title="Your programs"
+        view={{
+          value: view,
+          onValueChange: setView,
+          list: (
+            <DirectoryTable
+              label="Your programs"
+              caption={
+                items.length === 1 ? '1 program' : `${items.length} programs`
+              }
+              rows={items}
+              rowKey={(row) => row.id}
+              rowLabel={(row) => row.title}
+              columns={[
+                {
+                  id: 'title',
+                  title: 'Program',
+                  render: (row) => (
+                    <Link to={programPath(row.id)}>{row.title}</Link>
+                  ),
+                },
+                {
+                  id: 'status',
+                  title: 'Status',
+                  render: (row) => {
+                    const status = programStatus(row.status);
+                    return (
+                      <StatusBadge tone={status.tone}>
+                        {status.label}
+                      </StatusBadge>
+                    );
+                  },
+                },
+                {
+                  id: 'offerings',
+                  title: 'Offerings',
+                  render: (row) => String(row.offerings.length),
+                },
+              ]}
+              rowActionsPresentation="menu"
+              rowActions={[
+                {
+                  id: 'open',
+                  label: 'Open program',
+                  allowed: () => true,
+                  onClick: (row) => void navigate(programPath(row.id)),
+                },
+              ]}
+            />
+          ),
+        }}
         empty={
           <EmptyState
             kind="first-use"
@@ -103,20 +162,13 @@ export function OverviewPage() {
         }
       >
         {items.map((program) => (
-          <EntityCard
+          <ProgramCard
             key={program.id}
             title={program.title}
             href={programPath(program.id)}
-            openLabel={'Open ' + program.title}
-            eyebrow="Program"
-            leading={<ProductIcon name="program" />}
-            status={program.status}
-            facts={[
-              {
-                label: 'Offerings',
-                value: String(program.offerings.length),
-              },
-            ]}
+            status={programStatus(program.status)}
+            offeringCount={program.offerings.length}
+            actionLabel="Open program"
           />
         ))}
       </DiscoveryCollection>

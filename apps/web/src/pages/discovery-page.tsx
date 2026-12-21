@@ -2,17 +2,27 @@ import { learningDestination } from '../lib/learning-destination.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
+  DirectoryTable,
   DiscoveryCollection,
   DiscoveryPage as BrentwoodDiscoveryPage,
   EmptyState,
-  Panel,
+  OpportunityCard,
+  ProgramCard,
+  StatusBadge,
 } from '@becomuna/brentwood';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { collectionView } from '../lib/collection-view.js';
+import { useCollectionViewMode } from '../lib/collection-view-mode.js';
 import { unwrap } from '../lib/api.js';
 import { loadDeployments } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
+
+/** A lifecycle state as a status badge label, for example "in_progress" as "In progress". */
+function stateLabel(state: string) {
+  const words = state.replace(/[_-]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export function DiscoveryPage() {
   const { client, context, headers, scopeKey } = useScopedSdk();
@@ -35,6 +45,16 @@ export function DiscoveryPage() {
       };
     },
   );
+
+  const [view, setView] = useCollectionViewMode();
+  const navigate = useNavigate();
+  const programs = discovery.data?.programs ?? [];
+  const deployments = discovery.data?.deployments.items ?? [];
+  const deploymentPath = (deploymentId: string) =>
+    learningDestination(
+      recordPath({ kind: 'offering', deploymentId }),
+      context,
+    );
 
   const itemCount =
     (discovery.data?.programs.length ?? 0) +
@@ -68,34 +88,101 @@ export function DiscoveryPage() {
         />
       }
     >
-      <DiscoveryCollection title="Published programs">
-        {discovery.data?.programs.map((program) => (
-          <Panel key={program.id} title={program.title}>
-            <p>{program.status}</p>
-            <p>
-              Program record <code>{program.id}</code>
-            </p>
-          </Panel>
+      <DiscoveryCollection
+        title="Deployed Classes"
+        view={{
+          value: view,
+          onValueChange: setView,
+          list: (
+            <DirectoryTable
+              label="Deployed Classes"
+              caption={
+                deployments.length === 1
+                  ? '1 deployment'
+                  : `${deployments.length} deployments`
+              }
+              rows={deployments}
+              rowKey={(row) => row.id}
+              rowLabel={(row) => row.name}
+              columns={[
+                {
+                  id: 'name',
+                  title: 'Opportunity',
+                  render: (row) => (
+                    <Link to={deploymentPath(row.id)}>{row.name}</Link>
+                  ),
+                },
+                {
+                  id: 'state',
+                  title: 'Status',
+                  render: (row) => (
+                    <StatusBadge tone="info">
+                      {stateLabel(row.state)}
+                    </StatusBadge>
+                  ),
+                },
+              ]}
+              rowActionsPresentation="menu"
+              rowActions={[
+                {
+                  id: 'open',
+                  label: 'View Classes',
+                  allowed: () => true,
+                  onClick: (row) => void navigate(deploymentPath(row.id)),
+                },
+              ]}
+            />
+          ),
+        }}
+      >
+        {deployments.map((deployment) => (
+          <OpportunityCard
+            key={deployment.id}
+            title={deployment.name}
+            href={deploymentPath(deployment.id)}
+            status={{ label: stateLabel(deployment.state), tone: 'info' }}
+            actionLabel="View Classes"
+          />
         ))}
       </DiscoveryCollection>
-      <DiscoveryCollection title="Deployed Classes">
-        {discovery.data?.deployments.items.map((deployment) => (
-          <Panel key={deployment.id} title={deployment.name}>
-            <p>{deployment.state}</p>
-            <p>
-              Offering <code>{deployment.offeringVersionId}</code>
-            </p>
-            <Button asChild variant="outline">
-              <Link
-                to={learningDestination(
-                  recordPath({ kind: 'offering', deploymentId: deployment.id }),
-                  context,
-                )}
-              >
-                View Classes
-              </Link>
-            </Button>
-          </Panel>
+      <DiscoveryCollection
+        title="Published programs"
+        view={{
+          value: view,
+          onValueChange: setView,
+          list: (
+            <DirectoryTable
+              label="Published programs"
+              caption={
+                programs.length === 1
+                  ? '1 program'
+                  : `${programs.length} programs`
+              }
+              rows={programs}
+              rowKey={(row) => row.id}
+              rowLabel={(row) => row.title}
+              columns={[
+                { id: 'title', title: 'Program', render: (row) => row.title },
+                {
+                  id: 'status',
+                  title: 'Status',
+                  render: (row) => (
+                    <StatusBadge tone="success">
+                      {stateLabel(row.status)}
+                    </StatusBadge>
+                  ),
+                },
+              ]}
+            />
+          ),
+        }}
+      >
+        {programs.map((program) => (
+          <ProgramCard
+            key={program.id}
+            title={program.title}
+            status={{ label: stateLabel(program.status), tone: 'success' }}
+          />
         ))}
       </DiscoveryCollection>
     </BrentwoodDiscoveryPage>

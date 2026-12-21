@@ -1,11 +1,11 @@
 import {
   Button,
+  CurriculumCard,
+  DirectoryTable,
   DiscoveryCollection,
   EmptyState,
-  EntityCard,
-  ProductIcon,
 } from '@becomuna/brentwood';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { requestErrorMessage } from '../lib/api-error.js';
 import {
   listingPrice,
@@ -22,21 +22,74 @@ export function MarketplaceListingCard({
   listing: MarketplaceListing;
 }) {
   return (
-    <EntityCard
+    <CurriculumCard
       title={listing.title}
       href={marketplaceListingPath(listing.listingId)}
-      openLabel={'View ' + listing.title}
-      eyebrow="Curriculum"
-      subtitle={listing.supplierName}
-      leading={<ProductIcon name="class" />}
-      facts={[
-        { label: 'Price', value: listingPrice(listing) },
-        { label: 'Version', value: String(listing.revision) },
+      provider={{ name: listing.supplierName }}
+      status={{ label: 'Available to license', tone: 'info' }}
+      revision={listing.revision}
+      price={listingPrice(listing)}
+      updated={
+        listing.licenseValidTo
+          ? 'License through ' + formatDateTime(listing.licenseValidTo)
+          : 'No fixed license end'
+      }
+      actionLabel="View listing"
+    />
+  );
+}
+
+function licenseTerm(listing: MarketplaceListing) {
+  return listing.licenseValidTo
+    ? 'Through ' + formatDateTime(listing.licenseValidTo)
+    : 'No fixed end';
+}
+
+/** Marketplace listings as a table, the list view of the same cards. */
+export function MarketplaceListingTable({
+  listings,
+}: {
+  listings: readonly MarketplaceListing[];
+}) {
+  const navigate = useNavigate();
+  return (
+    <DirectoryTable
+      label="Curriculum listings"
+      caption={
+        listings.length === 1 ? '1 listing' : `${listings.length} listings`
+      }
+      rows={listings}
+      rowKey={(row) => row.listingId}
+      rowLabel={(row) => row.title}
+      columns={[
         {
-          label: 'License',
-          value: formatDateTime(listing.licenseValidTo, {
-            empty: 'No fixed end',
-          }),
+          id: 'title',
+          title: 'Curriculum',
+          render: (row) => (
+            <Link to={marketplaceListingPath(row.listingId)}>{row.title}</Link>
+          ),
+        },
+        {
+          id: 'supplier',
+          title: 'Publisher',
+          render: (row) => row.supplierName,
+        },
+        {
+          id: 'version',
+          title: 'Version',
+          render: (row) => String(row.revision),
+        },
+        { id: 'price', title: 'Price', render: (row) => listingPrice(row) },
+        { id: 'license', title: 'License', render: licenseTerm },
+      ]}
+      rowActionsPresentation="menu"
+      rowActions={[
+        {
+          id: 'open',
+          label: 'View listing',
+          allowed: () => true,
+          onClick: (row) =>
+            void navigate(marketplaceListingPath(row.listingId)),
         },
       ]}
     />

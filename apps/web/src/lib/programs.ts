@@ -8,6 +8,22 @@ export function programPath(programId: string) {
   return `/programs/${encodeURIComponent(programId)}`;
 }
 
+const programStates = {
+  draft: { label: 'Draft', tone: 'neutral' },
+  published: { label: 'Published', tone: 'success' },
+  retired: { label: 'Retired', tone: 'attention' },
+} as const;
+
+/** The card status for a program lifecycle state. */
+export function programStatus(status: string) {
+  return (
+    programStates[status as keyof typeof programStates] ?? {
+      label: status,
+      tone: 'neutral' as const,
+    }
+  );
+}
+
 /**
  * The programs the selected organization publishes, with their offerings.
  * Programs have no single-record read, so both come from bounded list reads.

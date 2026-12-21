@@ -21,6 +21,20 @@ export function curriculumStateLabel(state: string) {
   return stateLabels[state] ?? state;
 }
 
+const stateTones = {
+  draft: 'neutral',
+  published: 'success',
+  retired: 'attention',
+} as const;
+
+/** The card status for a curriculum lifecycle state. */
+export function curriculumStatus(state: string) {
+  return {
+    label: curriculumStateLabel(state),
+    tone: stateTones[state as keyof typeof stateTones] ?? 'neutral',
+  };
+}
+
 /** The curriculum the selected organization publishes, newest work first. */
 export function useOrganizationCurriculum(search: string) {
   const { client, organizationHeaders, scopeKey, session } = useScopedSdk();

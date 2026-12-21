@@ -1,20 +1,22 @@
 import {
   Button,
+  CurriculumCard,
+  DirectoryTable,
   DiscoveryCollection,
   DiscoveryPage as BrentwoodDiscoveryPage,
   EmptyState,
-  EntityCard,
-  ProductIcon,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useDeferredValue, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AvailableCurriculums } from '../components/marketplace-cards.js';
 import { collectionView } from '../lib/collection-view.js';
+import { useCollectionViewMode } from '../lib/collection-view-mode.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   curriculumCreatePath,
   curriculumPath,
-  curriculumStateLabel,
+  curriculumStatus,
   useOrganizationCurriculum,
 } from '../lib/organization-curriculum.js';
 
@@ -27,6 +29,8 @@ export function CurriculumCollectionPage() {
   const search = useDeferredValue(query);
   const curriculum = useOrganizationCurriculum(search);
   const items = curriculum.data?.items ?? [];
+  const [view, setView] = useCollectionViewMode();
+  const navigate = useNavigate();
   return (
     <BrentwoodDiscoveryPage
       frameId="main-content"
@@ -49,6 +53,69 @@ export function CurriculumCollectionPage() {
     >
       <DiscoveryCollection
         title="Your curriculum"
+        view={{
+          value: view,
+          onValueChange: setView,
+          list: (
+            <DirectoryTable
+              label="Your curriculum"
+              caption={
+                items.length === 1
+                  ? '1 curriculum'
+                  : `${items.length} curriculums`
+              }
+              rows={items}
+              rowKey={(row) => row.courseId}
+              rowLabel={(row) => row.title}
+              columns={[
+                {
+                  id: 'title',
+                  title: 'Curriculum',
+                  render: (row) => (
+                    <Link to={curriculumPath(row.courseId)}>{row.title}</Link>
+                  ),
+                },
+                { id: 'code', title: 'Code', render: (row) => row.code ?? '—' },
+                {
+                  id: 'state',
+                  title: 'Status',
+                  render: (row) => {
+                    const status = curriculumStatus(row.latestState);
+                    return (
+                      <StatusBadge tone={status.tone}>
+                        {status.label}
+                      </StatusBadge>
+                    );
+                  },
+                },
+                {
+                  id: 'version',
+                  title: 'Version',
+                  render: (row) => String(row.latestRevision),
+                },
+                {
+                  id: 'units',
+                  title: 'Units',
+                  render: (row) => String(row.unitCount),
+                },
+                {
+                  id: 'updated',
+                  title: 'Updated',
+                  render: (row) => formatDateTime(row.updatedAt),
+                },
+              ]}
+              rowActionsPresentation="menu"
+              rowActions={[
+                {
+                  id: 'open',
+                  label: 'Open curriculum',
+                  allowed: () => true,
+                  onClick: (row) => void navigate(curriculumPath(row.courseId)),
+                },
+              ]}
+            />
+          ),
+        }}
         search={{
           query,
           onQueryChange: setQuery,
@@ -89,22 +156,16 @@ export function CurriculumCollectionPage() {
         }
       >
         {items.map((course) => (
-          <EntityCard
+          <CurriculumCard
             key={course.courseId}
             title={course.title}
             href={curriculumPath(course.courseId)}
-            openLabel={'Open ' + course.title}
-            eyebrow={course.code ?? 'Curriculum'}
-            leading={<ProductIcon name="class" />}
-            status={curriculumStateLabel(course.latestState)}
-            facts={[
-              { label: 'Version', value: String(course.latestRevision) },
-              { label: 'Units', value: String(course.unitCount) },
-              {
-                label: 'Updated',
-                value: formatDateTime(course.updatedAt),
-              },
-            ]}
+            status={curriculumStatus(course.latestState)}
+            code={course.code}
+            revision={course.latestRevision}
+            unitCount={course.unitCount}
+            updated={'Updated ' + formatDateTime(course.updatedAt)}
+            actionLabel="Open curriculum"
           />
         ))}
       </DiscoveryCollection>
