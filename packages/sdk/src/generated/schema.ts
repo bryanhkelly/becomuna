@@ -8157,6 +8157,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/curriculum/{courseId}/measures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how one course an organization publishes is used
+         * @description For one course the organization publishes: the Classes in its own operations that currently adopt any version, the learners enrolled in them (pending, active or completed), completion of ended Classes as completed over completed, withdrawn and cancelled enrollments (null when no Class has ended), and current adoptions by version. A course of another organization is not found.
+         */
+        get: operations["getOrganizationCurriculumMeasures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/programs/{programId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one program an organization publishes
+         * @description The program with its latest version and description, its offerings and their latest versions, and the Classes of its deployments in the organization's own operations with schedule, delivery, capacity, site names and enrolled and completed counts. Measures: seats filled across planned and active Classes with a capacity, weekly new enrollments for eight weeks, completion of ended Classes and the attendance rate of recorded sessions; a measure with no basis is null. Learners are listed only for someone who manages the organization or writes enrollment, and the attendance rate is given only to someone who manages the organization or reads or writes attendance; otherwise both are null. A program of another organization is not found.
+         */
+        get: operations["getOrganizationProgram"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/program-configuration-options": {
         parameters: {
             query?: never;
@@ -89508,6 +89548,284 @@ export interface operations {
                             courseVersionId: string;
                             revision: number;
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getOrganizationCurriculumMeasures: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        courseId: string;
+                        classCount: number;
+                        learners: number;
+                        completion: {
+                            completed: number;
+                            ended: number;
+                        } | null;
+                        adoptionsByVersion: {
+                            courseVersionId: string;
+                            revision: number;
+                            classes: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getOrganizationProgram: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programId: string;
+                        title: string;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "retired";
+                        latestVersion: {
+                            programVersionId: string;
+                            revision: number;
+                            /** @enum {string} */
+                            state: "draft" | "published" | "retired";
+                            description: string;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                        } | null;
+                        offerings: {
+                            offeringId: string;
+                            title: string;
+                            /** @enum {string} */
+                            status: "draft" | "available" | "withdrawn";
+                            offeringVersionId: string | null;
+                            revision: number | null;
+                            /** @enum {string|null} */
+                            versionState: "draft" | "published" | "retired" | null;
+                        }[];
+                        classes: {
+                            classId: string;
+                            title: string;
+                            /** @enum {string} */
+                            state: "planned" | "active" | "completed" | "cancelled";
+                            /** @enum {string} */
+                            deliveryMode: "onsite" | "online_live" | "self_paced" | "blended" | "facilitated";
+                            capacity: number | null;
+                            /** Format: date-time */
+                            startsAt: string | null;
+                            /** Format: date-time */
+                            endsAt: string | null;
+                            siteNames: string[];
+                            enrolled: number;
+                            completed: number;
+                        }[];
+                        learners: {
+                            personId: string;
+                            name: string;
+                            classId: string;
+                            className: string;
+                            /** @enum {string} */
+                            state: "pending" | "active" | "completed";
+                        }[] | null;
+                        measures: {
+                            seats: {
+                                enrolled: number;
+                                capacity: number;
+                            } | null;
+                            weeklyEnrollments: {
+                                /** Format: date-time */
+                                weekStart: string;
+                                count: number;
+                            }[];
+                            completion: {
+                                completed: number;
+                                ended: number;
+                            } | null;
+                            attendance: {
+                                attended: number;
+                                recorded: number;
+                            } | null;
+                        };
                     };
                 };
             };

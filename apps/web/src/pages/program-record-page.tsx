@@ -1,21 +1,112 @@
 import {
   Button,
+  Grid,
+  MetricCard,
   ProgramProfilePage,
+  ReportChart,
+  Stack,
   type ProgramProfilePageProps,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { requestErrorMessage } from '../lib/api-error.js';
-import { useOrganizationPrograms } from '../lib/programs.js';
+import { formatDate } from '../lib/format.js';
+import {
+  classEnrollment,
+  classLocation,
+  classSchedule,
+  classStatus,
+  percent,
+  programAttention,
+  programReadiness,
+  programRecordStatus,
+  type ProgramDetail,
+} from '../lib/program-detail.js';
+import { useOrganizationProgram } from '../lib/programs.js';
+import { recordPath } from '../lib/record-routes.js';
 
-/** One of the organization's programs and its offering versions. */
+/** Measures with a basis; a measure without one is shown as unavailable, not zero. */
+function ProgramIntelligence({ measures }: Pick<ProgramDetail, 'measures'>) {
+  const seats = measures.seats
+    ? percent(measures.seats.enrolled, measures.seats.capacity)
+    : null;
+  const completion = measures.completion
+    ? percent(measures.completion.completed, measures.completion.ended)
+    : null;
+  const attendance = measures.attendance
+    ? percent(measures.attendance.attended, measures.attendance.recorded)
+    : null;
+  const recent = measures.weeklyEnrollments.reduce(
+    (total, week) => total + week.count,
+    0,
+  );
+  return (
+    <Stack gap="relaxed">
+      <Grid columns={4}>
+        <MetricCard
+          label="Seats filled"
+          value={seats === null ? 'Unavailable' : seats + '%'}
+          hint={
+            measures.seats
+              ? `${measures.seats.enrolled} of ${measures.seats.capacity} seats in scheduled and running Classes`
+              : 'No scheduled Class has a capacity'
+          }
+        />
+        <MetricCard
+          label="Attendance"
+          value={attendance === null ? 'Unavailable' : attendance + '%'}
+          hint={
+            measures.attendance
+              ? `${measures.attendance.attended} of ${measures.attendance.recorded} recorded attendances`
+              : 'No attendance recorded, or not permitted'
+          }
+        />
+        <MetricCard
+          label="Completion"
+          value={completion === null ? 'Unavailable' : completion + '%'}
+          hint={
+            measures.completion
+              ? `${measures.completion.completed} of ${measures.completion.ended} learners in ended Classes`
+              : 'No Class has ended'
+          }
+        />
+        <MetricCard
+          label="New enrollments"
+          value={recent}
+          hint="Last 8 weeks"
+        />
+      </Grid>
+      <ReportChart
+        headingLevel="h2"
+        spec={{
+          kind: 'trend',
+          title: 'New enrollments by week',
+          description: "Class enrollments in this program's Classes, by week.",
+          valueLabel: 'Enrollments',
+          format: 'count',
+          points: measures.weeklyEnrollments.map((week) => ({
+            id: week.weekStart,
+            label: formatDate(week.weekStart),
+            value: week.count,
+          })),
+        }}
+      />
+    </Stack>
+  );
+}
+
+/** A draft program's readiness, or nothing for one that is not a draft. */
+function readinessOf(program: ProgramDetail) {
+  const readiness = programReadiness(program);
+  return readiness ? { readiness } : {};
+}
+
+/** One of the organization's programs: offerings, Classes, learners and measures. */
 export function ProgramRecordPage() {
   const { programId = '' } = useParams();
-  const programs = useOrganizationPrograms();
+  const query = useOrganizationProgram(programId);
   const [tab, setTab] = useState('overview');
-  const program = programs.data?.items.find(
-    (item) => item.id.toLowerCase() === programId.toLowerCase(),
-  );
+  const program = query.data;
 
   const state: ProgramProfilePageProps['state'] = program
     ? {
@@ -23,41 +114,96 @@ export function ProgramRecordPage() {
         record: {
           name: program.title,
           subtitle: 'Program',
-          status: { label: program.status, tone: 'neutral' },
+          status: programRecordStatus(program.status),
+          ...(program.latestVersion?.description
+            ? { description: program.latestVersion.description }
+            : {}),
           facts: [
-            { label: 'Status', value: program.status },
+            {
+              label: 'Version',
+              value: program.latestVersion
+                ? String(program.latestVersion.revision)
+                : 'None',
+            },
             { label: 'Offerings', value: String(program.offerings.length) },
+            { label: 'Classes', value: String(program.classes.length) },
           ],
+          attention: programAttention(program).map((item) => ({
+            ...item,
+            action: {
+              label: 'View Classes',
+              onSelect: () => setTab('classes'),
+            },
+          })),
+          ...readinessOf(program),
           offerings: {
             rows: program.offerings.map((offering) => ({
-              id: offering.offeringVersionId,
+              id: offering.offeringId,
               name: offering.title,
-              status: { label: offering.versionState, tone: 'neutral' },
-              version: String(offering.revision),
-              participation: offering.creditEligible
-                ? 'Credit eligible'
-                : 'Noncredit',
-              openAllowed: true,
-              href: '/catalog',
+              ...(offering.versionState
+                ? {
+                    status: {
+                      label: offering.versionState,
+                      tone:
+                        offering.versionState === 'published'
+                          ? ('success' as const)
+                          : ('neutral' as const),
+                    },
+                  }
+                : {}),
+              version:
+                offering.revision === null
+                  ? 'None'
+                  : 'Version ' + String(offering.revision),
+              participation: offering.status,
             })),
-            description: "The program's offering versions.",
+            description: "The program's offerings and their latest versions.",
           },
+          classes: {
+            rows: program.classes.map((item) => ({
+              id: item.classId,
+              name: item.title,
+              status: classStatus(item.state),
+              schedule: classSchedule(item),
+              location: classLocation(item),
+              enrollment: classEnrollment(item),
+              openAllowed: true,
+              href: recordPath({ kind: 'class', classId: item.classId }),
+            })),
+            description:
+              "Classes of this program in your organization's operations.",
+          },
+          ...(program.learners
+            ? {
+                learners: {
+                  rows: program.learners.map((learner) => ({
+                    id: learner.personId + ':' + learner.classId,
+                    name: learner.name,
+                    className: learner.className,
+                    enrollment:
+                      learner.state === 'completed'
+                        ? 'Completed'
+                        : learner.state === 'pending'
+                          ? 'Pending'
+                          : 'Active',
+                  })),
+                  description:
+                    'Learners enrolled in, or who completed, these Classes.',
+                },
+              }
+            : {}),
+          intelligence: <ProgramIntelligence measures={program.measures} />,
         },
       }
-    : programs.error != null && programs.data === undefined
+    : query.error != null
       ? {
           kind: 'error',
           message: requestErrorMessage(
-            programs.error,
+            query.error,
             'The program could not be loaded.',
           ),
         }
-      : programs.data
-        ? {
-            kind: 'restricted',
-            message: 'This program is not one of your organization’s programs.',
-          }
-        : { kind: 'loading', message: 'Loading the program.' };
+      : { kind: 'loading', message: 'Loading the program.' };
 
   return (
     <ProgramProfilePage
@@ -65,7 +211,7 @@ export function ProgramRecordPage() {
       state={state}
       selectedTab={tab}
       onTabChange={setTab}
-      onRetry={() => void programs.refetch()}
+      onRetry={() => void query.refetch()}
       breadcrumbs={
         <>
           <Link to="/programs">Programs</Link>

@@ -1598,6 +1598,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0160-program-configuration and recorded its artifact checksum",
       "skippedMessage": "skipped 0160-program-configuration; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0161-program-record-measures",
+      "sql": "0161-program-record-measures.sql",
+      "modelSha256": "0a288351392a30bc5b3adda3190fe7fe2d04ef9fdbb0adddfca1cb02f946d994",
+      "schemaSha256": "05706e5d8fef6893e4260ab03cf1cfd4f44109a8bb0f451cca5205e207df1c9f",
+      "artifact": "../forward/0161-program-record-measures.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0161-program-record-measures and recorded its artifact checksum",
+      "skippedMessage": "skipped 0161-program-record-measures; recorded checksum matches the forward artifact"
     }
   ]
 }

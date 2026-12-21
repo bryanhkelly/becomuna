@@ -1926,3 +1926,93 @@ export function setProgramOutcomes(
     ],
   );
 }
+
+export interface OrganizationProgramDetail {
+  programId: string;
+  title: string;
+  status: string;
+  latestVersion: {
+    programVersionId: string;
+    revision: number;
+    state: string;
+    description: string;
+    publishedAt: string | null;
+  } | null;
+  offerings: Array<{
+    offeringId: string;
+    title: string;
+    status: string;
+    offeringVersionId: string | null;
+    revision: number | null;
+    versionState: string | null;
+  }>;
+  classes: Array<{
+    classId: string;
+    title: string;
+    state: string;
+    deliveryMode: string;
+    capacity: number | null;
+    startsAt: string | null;
+    endsAt: string | null;
+    siteNames: string[];
+    enrolled: number;
+    completed: number;
+  }>;
+  learners: Array<{
+    personId: string;
+    name: string;
+    classId: string;
+    className: string;
+    state: string;
+  }> | null;
+  measures: {
+    seats: { enrolled: number; capacity: number } | null;
+    weeklyEnrollments: Array<{ weekStart: string; count: number }>;
+    completion: { completed: number; ended: number } | null;
+    attendance: { attended: number; recorded: number } | null;
+  };
+}
+
+/** One program an organization publishes, with Classes and measures, or null (migration 0161). */
+export function getOrganizationProgram(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    programId: string,
+  ],
+) {
+  return sql.query<{ program: OrganizationProgramDetail | null }>(
+    'SELECT becomuna_auth.get_organization_program($1,$2,$3,$4) AS program',
+    values,
+  );
+}
+
+export interface OrganizationCurriculumMeasures {
+  courseId: string;
+  classCount: number;
+  learners: number;
+  completion: { completed: number; ended: number } | null;
+  adoptionsByVersion: Array<{
+    courseVersionId: string;
+    revision: number;
+    classes: number;
+  }>;
+}
+
+/** How one course an organization publishes is used, or null (migration 0161). */
+export function getOrganizationCurriculumMeasures(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    courseId: string,
+  ],
+) {
+  return sql.query<{ measures: OrganizationCurriculumMeasures | null }>(
+    'SELECT becomuna_auth.get_organization_curriculum_measures($1,$2,$3,$4) AS measures',
+    values,
+  );
+}

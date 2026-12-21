@@ -78,3 +78,23 @@ export function useOrganizationPrograms() {
 export type OrganizationProgram = NonNullable<
   ReturnType<typeof useOrganizationPrograms>['data']
 >['items'][number];
+
+/** One of the organization's programs with its Classes and measures. */
+export function useOrganizationProgram(programId: string) {
+  const { client, organizationHeaders, scopeKey, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId ?? '';
+  return useSdkQuery(
+    `${scopeKey}:organization-program:${organizationId}:${programId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/programs/{programId}',
+          {
+            headers: organizationHeaders,
+            signal,
+            params: { path: { organizationId, programId } },
+          },
+        ),
+      ),
+  );
+}

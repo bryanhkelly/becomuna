@@ -88,3 +88,23 @@ export function useCurriculumRecord(courseId: string) {
       ),
   );
 }
+
+/** How one of the organization's curriculum is used. */
+export function useCurriculumMeasures(courseId: string) {
+  const { client, organizationHeaders, scopeKey, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId ?? '';
+  return useSdkQuery(
+    `${scopeKey}:organization-curriculum-measures:${organizationId}:${courseId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/curriculum/{courseId}/measures',
+          {
+            headers: organizationHeaders,
+            signal,
+            params: { path: { organizationId, courseId } },
+          },
+        ),
+      ),
+  );
+}
