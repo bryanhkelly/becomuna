@@ -1318,8 +1318,12 @@ export function CalendarPage() {
           id === 'closure' ||
           id === 'academic-year' ||
           id === 'academic-term'
-        )
+        ) {
+          // The panel's Type field switches away from an open appointment.
+          if (appointment)
+            void navigate('/calendar' + locationSearch(selectedDate));
           setCreating(id);
+        }
       }}
       {...(form ? { createForm: form } : {})}
       onCreateClose={() => {
