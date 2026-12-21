@@ -22,7 +22,7 @@ The product owner assigned [program configuration](../../work/PROGRAM-CONFIGURAT
 - Age exceptions can be allowed but not yet approved; that site administration task is later work.
 - Credential issuers are typed names, not chosen organizations.
 - Studio steps 4 to 10 are listed, not built.
-- 0160 is not applied to primary; that needs the owner's separate authorization.
+- 0160 was applied to primary on 2026-12-21 ([log](2026-12-21-primary-0160.md)).
 
 ## References
 

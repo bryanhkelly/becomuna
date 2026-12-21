@@ -25,7 +25,7 @@ Audience, credentials and blueprints, with Program Studio steps 1 to 3.
 
 ### Progress (2026-12-20)
 
-All four slices are implemented: 0160 with its scenario, the six routes with an integration test, the Brentwood `ProgramStudioPage` (Brentwood main `32aa87c1`, promoted) and the two web routes. See the [development log](../log/2026-12/2026-12-20-program-configuration-phase-1.md). 0160 is not applied to primary; that needs the owner's separate authorization.
+All four slices are implemented: 0160 with its scenario, the six routes with an integration test, the Brentwood `ProgramStudioPage` (Brentwood main `32aa87c1`, promoted) and the two web routes. See the [development log](../log/2026-12/2026-12-20-program-configuration-phase-1.md). 0160 was applied to primary on 2026-12-21 at 03:35 UTC on the owner's authorization ([log](../log/2026-12/2026-12-21-primary-0160.md)).
 
 Existing programs made by `publish_offering` have no settings and keep today's rules until Phase 4 migrates them.
 
