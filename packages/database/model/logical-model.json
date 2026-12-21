@@ -44050,6 +44050,610 @@
           "file_upload_id"
         ]
       ]
+    },
+    "program_blueprints": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A preset that fills in program settings; the platform catalog when it has no owner, else an organization's own",
+      "introduced_by_forward": "0160-program-configuration.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_blueprints_owner_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "owner_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_blueprints_code_check",
+          "kind": "check",
+          "expression": "code ~ '^[a-z][a-z0-9_]{1,62}$'"
+        },
+        {
+          "name": "program_blueprints_title_check",
+          "kind": "check",
+          "expression": "title = btrim(title) AND length(title) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "program_blueprints_summary_check",
+          "kind": "check",
+          "expression": "summary = btrim(summary) AND length(summary) BETWEEN 1 AND 300"
+        },
+        {
+          "name": "program_blueprints_platform_code_key",
+          "kind": "partial_unique",
+          "columns": [
+            "code"
+          ],
+          "predicate": "owner_id IS NULL"
+        },
+        {
+          "name": "program_blueprints_owner_code_key",
+          "kind": "partial_unique",
+          "columns": [
+            "owner_id",
+            "code"
+          ],
+          "predicate": "owner_id IS NOT NULL"
+        }
+      ],
+      "constraints": [
+        "A platform blueprint code is unique; an organization blueprint code is unique within its organization.",
+        "Blueprints only fill defaults; no rule or query branches on a blueprint code."
+      ],
+      "index_candidates": [],
+      "verbs": "Read the blueprint catalog",
+      "history": "Seeded by migration; later blueprints are published as new versions",
+      "security": "No direct table access; read through list_program_blueprints by program authors"
+    },
+    "program_blueprint_versions": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A versioned set of blueprint settings, each field defaulted, locked or open",
+      "introduced_by_forward": "0160-program-configuration.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "blueprint_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "settings",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_blueprint_versions_blueprint_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "blueprint_id"
+          ],
+          "target_table": "program_blueprints",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_blueprint_versions_state_check",
+          "kind": "check",
+          "expression": "state IN ('draft','published','retired')"
+        },
+        {
+          "name": "program_blueprint_versions_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "program_blueprint_versions_settings_check",
+          "kind": "check",
+          "expression": "jsonb_typeof(settings) = 'object'"
+        },
+        {
+          "name": "program_blueprint_versions_published_check",
+          "kind": "check",
+          "expression": "state = 'draft' OR published_at IS NOT NULL"
+        }
+      ],
+      "unique": [
+        [
+          "blueprint_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "A published version never changes; a new version never changes a program that started from an earlier one."
+      ],
+      "index_candidates": [],
+      "verbs": "Publish and retire blueprint versions",
+      "history": "Draft, published and retired versions are kept",
+      "security": "No direct table access"
+    },
+    "program_version_settings": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "The typed settings of one program version: audience, bands, derived age range, when age is measured, and the credit and certificate answers",
+      "introduced_by_forward": "0160-program-configuration.sql",
+      "columns": [
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "schema_version",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "blueprint_version_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "audience",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "minor_basis",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "minor_bands",
+          "type": "text[]",
+          "nullable": false,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "adult_bands",
+          "type": "text[]",
+          "nullable": false,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "custom_min_age",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "custom_max_age",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "min_age",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "max_age",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "age_measured_on",
+          "type": "text",
+          "nullable": false,
+          "default": "'program_start'"
+        },
+        {
+          "name": "age_cutoff_date",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "family_participation",
+          "type": "text",
+          "nullable": false,
+          "default": "'none'"
+        },
+        {
+          "name": "age_exceptions_allowed",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "is_credit",
+          "type": "boolean",
+          "nullable": true
+        },
+        {
+          "name": "is_certificate",
+          "type": "boolean",
+          "nullable": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_version_settings_program_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id"
+          ],
+          "target_table": "program_versions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_settings_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_settings_blueprint_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "blueprint_version_id"
+          ],
+          "target_table": "program_blueprint_versions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_settings_created_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "created_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_settings_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_settings_schema_check",
+          "kind": "check",
+          "expression": "schema_version = 1"
+        },
+        {
+          "name": "program_version_settings_audience_check",
+          "kind": "check",
+          "expression": "audience IN ('minors','adults','both')"
+        },
+        {
+          "name": "program_version_settings_minor_basis_check",
+          "kind": "check",
+          "expression": "(audience = 'adults' AND minor_basis IS NULL AND cardinality(minor_bands) = 0) OR (audience IN ('minors','both') AND minor_basis IN ('grade','age'))"
+        },
+        {
+          "name": "program_version_settings_adult_bands_check",
+          "kind": "check",
+          "expression": "audience <> 'minors' OR cardinality(adult_bands) = 0"
+        },
+        {
+          "name": "program_version_settings_custom_check",
+          "kind": "check",
+          "expression": "(custom_min_age IS NULL AND custom_max_age IS NULL) OR (custom_min_age BETWEEN 0 AND 120 AND (custom_max_age IS NULL OR custom_max_age BETWEEN custom_min_age AND 120))"
+        },
+        {
+          "name": "program_version_settings_custom_audience_check",
+          "kind": "check",
+          "expression": "custom_min_age IS NULL OR (audience = 'minors' AND custom_max_age IS NOT NULL AND custom_max_age <= 17) OR (audience = 'adults' AND custom_min_age >= 18) OR audience = 'both'"
+        },
+        {
+          "name": "program_version_settings_range_check",
+          "kind": "check",
+          "expression": "min_age >= 0 AND (max_age IS NULL OR max_age >= min_age)"
+        },
+        {
+          "name": "program_version_settings_measured_check",
+          "kind": "check",
+          "expression": "(age_measured_on IN ('program_start','enrollment_date') AND age_cutoff_date IS NULL) OR (age_measured_on = 'cutoff_date' AND age_cutoff_date IS NOT NULL)"
+        },
+        {
+          "name": "program_version_settings_family_check",
+          "kind": "check",
+          "expression": "family_participation IN ('none','guardian_may_attend','guardian_must_attend')"
+        },
+        {
+          "name": "program_version_settings_answers_check",
+          "kind": "check",
+          "expression": "(is_credit IS NULL) = (is_certificate IS NULL)"
+        },
+        {
+          "name": "program_version_settings_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "constraints": [
+        "The age range is derived from the selected bands or custom range by trigger.",
+        "The credit and certificate answers agree with the credential rows at commit.",
+        "Settings do not change once the program version leaves draft.",
+        "Enrollment in a class of the program needs a birth date and an age in the selected bands; credit and audit enrollment need credit."
+      ],
+      "index_candidates": [],
+      "verbs": "Create a configured program; change its audience and outcomes while draft",
+      "history": "Each command is an audit event with its request; revision advances on every change",
+      "security": "No direct table access; written by program authors through commands"
+    },
+    "program_version_credentials": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A credit or certificate type a program version awards, with the details its type requires",
+      "introduced_by_forward": "0160-program-configuration.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "outcome",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "credential_type",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "issuer_organization_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "issuer_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "unit_type",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "unit_amount",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "contact_hours",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "certifying_body",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "exam_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "completion_rule",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_version_credentials_program_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id"
+          ],
+          "target_table": "program_version_settings",
+          "target_columns": [
+            "program_version_id"
+          ]
+        },
+        {
+          "name": "program_version_credentials_issuer_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "issuer_organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_credentials_type_check",
+          "kind": "check",
+          "expression": "(outcome = 'credit' AND credential_type IN ('high_school','college','dual_credit','ceu')) OR (outcome = 'certificate' AND credential_type IN ('completion_certificate','participation_certificate', 'industry_certification_prep','badge','diploma','equivalency_exam_prep'))"
+        },
+        {
+          "name": "program_version_credentials_issuer_check",
+          "kind": "check",
+          "expression": "credential_type NOT IN ('high_school','college','dual_credit','ceu','badge','diploma') OR issuer_organization_id IS NOT NULL OR issuer_name IS NOT NULL"
+        },
+        {
+          "name": "program_version_credentials_issuer_name_check",
+          "kind": "check",
+          "expression": "issuer_name IS NULL OR (issuer_name = btrim(issuer_name) AND length(issuer_name) BETWEEN 1 AND 200)"
+        },
+        {
+          "name": "program_version_credentials_units_check",
+          "kind": "check",
+          "expression": "(credential_type IN ('high_school','college','dual_credit') AND unit_type IN ('carnegie_unit','semester_hour','quarter_hour') AND unit_amount > 0 AND contact_hours IS NULL) OR (credential_type = 'ceu' AND unit_type = 'ceu' AND contact_hours > 0 AND contact_hours <= 10000 AND unit_amount = round(contact_hours / 10, 2)) OR (credential_type NOT IN ('high_school','college','dual_credit','ceu') AND unit_type IS NULL AND unit_amount IS NULL AND contact_hours IS NULL)"
+        },
+        {
+          "name": "program_version_credentials_unit_amount_check",
+          "kind": "check",
+          "expression": "unit_amount IS NULL OR unit_amount <= 1000"
+        },
+        {
+          "name": "program_version_credentials_body_check",
+          "kind": "check",
+          "expression": "(credential_type = 'industry_certification_prep') = (certifying_body IS NOT NULL) AND (certifying_body IS NULL OR (certifying_body = btrim(certifying_body) AND length(certifying_body) BETWEEN 1 AND 200))"
+        },
+        {
+          "name": "program_version_credentials_exam_check",
+          "kind": "check",
+          "expression": "(credential_type = 'equivalency_exam_prep') = (exam_name IS NOT NULL) AND (exam_name IS NULL OR (exam_name = btrim(exam_name) AND length(exam_name) BETWEEN 1 AND 200))"
+        },
+        {
+          "name": "program_version_credentials_rule_check",
+          "kind": "check",
+          "expression": "(credential_type IN ('completion_certificate','participation_certificate','badge')) = (completion_rule IS NOT NULL) AND (completion_rule IS NULL OR (completion_rule = btrim(completion_rule) AND length(completion_rule) BETWEEN 1 AND 500))"
+        },
+        {
+          "name": "program_version_credentials_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 1 AND 20"
+        }
+      ],
+      "unique": [
+        [
+          "program_version_id",
+          "credential_type"
+        ]
+      ],
+      "constraints": [
+        "Credit types, badges and diplomas name an issuer; high school, college and dual credit carry units; CEUs carry contact hours at 10 hours per unit.",
+        "A diploma needs a program that awards credit."
+      ],
+      "index_candidates": [],
+      "verbs": "Replace a draft program version's credentials",
+      "history": "Replaced with the outcomes command, which is audited",
+      "security": "No direct table access"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

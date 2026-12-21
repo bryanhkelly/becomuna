@@ -1797,3 +1797,132 @@ export function getOrganizationCurriculum(
     values,
   );
 }
+
+// Program configuration (0160): options, the blueprint catalog, one
+// program's configuration and the configuration commands. The database
+// returns the API shape as JSON.
+
+export function programConfigurationOptions(sql: Sql) {
+  return sql.query<{ options: Record<string, unknown> }>(
+    'SELECT becomuna_auth.program_configuration_options() AS options',
+  );
+}
+
+export interface ProgramBlueprintRow extends QueryResultRow {
+  blueprint_id: string;
+  blueprint_version_id: string;
+  code: string;
+  title: string;
+  summary: string;
+  revision: number;
+  owner_id: string | null;
+  settings: { fields?: Record<string, { kind: string; value?: unknown }> };
+}
+
+export function listProgramBlueprints(
+  sql: Sql,
+  values: readonly [sessionId: string, digest: string, organizationId: string],
+) {
+  return sql.query<ProgramBlueprintRow>(
+    `SELECT blueprint_id, blueprint_version_id, code, title, summary, revision, owner_id, settings
+     FROM becomuna_auth.list_program_blueprints($1,$2,$3)`,
+    values,
+  );
+}
+
+export function getProgramConfiguration(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    programId: string,
+  ],
+) {
+  return sql.query<{ configuration: Record<string, unknown> | null }>(
+    'SELECT becomuna_auth.get_program_configuration($1,$2,$3,$4) AS configuration',
+    values,
+  );
+}
+
+export function createConfiguredProgram(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    programId: string;
+    programVersionId: string;
+    blueprintVersionId: string | null;
+    title: string;
+    description: string;
+    audience: unknown;
+    commandId: string;
+  },
+) {
+  return sql.query<{ configuration: Record<string, unknown> }>(
+    `SELECT becomuna_auth.create_configured_program($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10) AS configuration`,
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programId,
+      input.programVersionId,
+      input.blueprintVersionId,
+      input.title,
+      input.description,
+      JSON.stringify(input.audience),
+      input.commandId,
+    ],
+  );
+}
+
+export function setProgramAudience(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    programVersionId: string;
+    expectedRevision: number;
+    audience: unknown;
+    commandId: string;
+  },
+) {
+  return sql.query<{ settings: Record<string, unknown> }>(
+    `SELECT becomuna_auth.set_program_audience($1,$2,$3,$4,$5,$6::jsonb,$7) AS settings`,
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programVersionId,
+      input.expectedRevision,
+      JSON.stringify(input.audience),
+      input.commandId,
+    ],
+  );
+}
+
+export function setProgramOutcomes(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    programVersionId: string;
+    expectedRevision: number;
+    isCredit: boolean;
+    isCertificate: boolean;
+    credentials: unknown;
+    commandId: string;
+  },
+) {
+  return sql.query<{ settings: Record<string, unknown> }>(
+    `SELECT becomuna_auth.set_program_outcomes($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) AS settings`,
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programVersionId,
+      input.expectedRevision,
+      input.isCredit,
+      input.isCertificate,
+      JSON.stringify(input.credentials),
+      input.commandId,
+    ],
+  );
+}

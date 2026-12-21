@@ -8157,6 +8157,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/program-configuration-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the program settings catalogs
+         * @description The platform age and grade bands with their inclusive ages, the credit and certificate types with the details each requires, unit types, when age can be measured and the family participation choices.
+         */
+        get: operations["getProgramConfigurationOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/program-blueprints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the blueprints a program can start from
+         * @description The platform catalog and the organization's own blueprints, each at its latest published version, with each field's kind: defaulted (pre-filled), locked (not changeable) or open (to be answered). A field a blueprint leaves out is open.
+         */
+        get: operations["listProgramBlueprints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/configured-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a draft program with its audience
+         * @description Creates a draft program and its first version from a blueprint version, or blank, with the audience it serves. A program cannot be saved without ages. Locked blueprint fields refuse other values. Replays by idempotency key.
+         */
+        post: operations["createConfiguredProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/programs/{programId}/configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a program's configuration
+         * @description The program's latest version with its settings, the blueprint it started from with each field's kind, and the progress of Program Studio's first steps. A program of another organization is not found. A program made before configuration has no settings.
+         */
+        get: operations["getProgramConfiguration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a draft program's audience
+         * @description Replaces who the program serves, its bands or custom range, when age is measured, family participation and whether age exceptions are allowed. Checked against the expected settings revision; replays by idempotency key.
+         */
+        put: operations["setProgramAudience"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set what a draft program's learners earn
+         * @description Answers "Awards credit?" and "Awards a certificate?" and replaces the credential types with their details. Each yes needs at least one type of its kind. Credit needs an issuer; high school, college and dual credit need units; continuing education units need contact hours (10 hours is one unit); a diploma needs credit. Checked against the expected settings revision; replays by idempotency key.
+         */
+        put: operations["setProgramOutcomes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/surveys": {
         parameters: {
             query?: never;
@@ -89447,6 +89567,1303 @@ export interface operations {
             };
             /** @description Default Response */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getProgramConfigurationOptions: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bands: {
+                            key: string;
+                            /** @enum {string} */
+                            audience: "minors" | "adults";
+                            /** @enum {string|null} */
+                            basis: "grade" | "age" | null;
+                            label: string;
+                            minAge: number;
+                            maxAge: number | null;
+                        }[];
+                        credentialTypes: {
+                            /** @enum {string} */
+                            key: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                            /** @enum {string} */
+                            outcome: "credit" | "certificate";
+                            label: string;
+                            requiresIssuer: boolean;
+                            requiresUnits: boolean;
+                            requiresContactHours: boolean;
+                            requiresCertifyingBody: boolean;
+                            requiresExamName: boolean;
+                            requiresCompletionRule: boolean;
+                            requiresCredit: boolean;
+                        }[];
+                        unitTypes: string[];
+                        ageMeasuredOn: ("program_start" | "cutoff_date" | "enrollment_date")[];
+                        familyParticipation: ("none" | "guardian_may_attend" | "guardian_must_attend")[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listProgramBlueprints: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            blueprintId: string;
+                            blueprintVersionId: string;
+                            code: string;
+                            title: string;
+                            summary: string;
+                            revision: number;
+                            /** @enum {string} */
+                            owner: "platform" | "organization";
+                            fields: {
+                                audience?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "minors" | "adults" | "both";
+                                };
+                                minorBasis?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "grade" | "age";
+                                };
+                                minorBands?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                adultBands?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                customMinAge?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                customMaxAge?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                ageMeasuredOn?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "program_start" | "cutoff_date" | "enrollment_date";
+                                };
+                                familyParticipation?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "none" | "guardian_may_attend" | "guardian_must_attend";
+                                };
+                                ageExceptionsAllowed?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                isCredit?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                isCertificate?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                credentialTypes?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                end?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                admission?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                calendarSource?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                delivery?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                            };
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    createConfiguredProgram: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    blueprintVersionId: string | null;
+                    title: string;
+                    description: string;
+                    audience: {
+                        /** @enum {string} */
+                        audience: "minors" | "adults" | "both";
+                        /** @enum {string|null} */
+                        minorBasis: "grade" | "age" | null;
+                        minorBands: string[];
+                        adultBands: string[];
+                        customMinAge: number | null;
+                        customMaxAge: number | null;
+                        /** @enum {string} */
+                        ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                        /** Format: date */
+                        ageCutoffDate: string | null;
+                        /** @enum {string} */
+                        familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                        ageExceptionsAllowed: boolean;
+                    };
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programId: string;
+                        organizationId: string;
+                        title: string;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "retired";
+                        programVersionId: string;
+                        versionRevision: number;
+                        /** @enum {string} */
+                        versionState: "draft" | "published" | "retired";
+                        description: string;
+                        configured: boolean;
+                        blueprint: {
+                            blueprintId: string;
+                            blueprintVersionId: string;
+                            code: string;
+                            title: string;
+                            revision: number;
+                            fields: {
+                                audience?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "minors" | "adults" | "both";
+                                };
+                                minorBasis?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "grade" | "age";
+                                };
+                                minorBands?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                adultBands?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                customMinAge?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                customMaxAge?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                ageMeasuredOn?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "program_start" | "cutoff_date" | "enrollment_date";
+                                };
+                                familyParticipation?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "none" | "guardian_may_attend" | "guardian_must_attend";
+                                };
+                                ageExceptionsAllowed?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                isCredit?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                isCertificate?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                credentialTypes?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                end?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                admission?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                calendarSource?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                delivery?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                            };
+                        } | null;
+                        settings: {
+                            programVersionId: string;
+                            revision: number;
+                            blueprintVersionId: string | null;
+                            audience: {
+                                /** @enum {string} */
+                                audience: "minors" | "adults" | "both";
+                                /** @enum {string|null} */
+                                minorBasis: "grade" | "age" | null;
+                                minorBands: string[];
+                                adultBands: string[];
+                                customMinAge: number | null;
+                                customMaxAge: number | null;
+                                /** @enum {string} */
+                                ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                                /** Format: date */
+                                ageCutoffDate: string | null;
+                                /** @enum {string} */
+                                familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                                ageExceptionsAllowed: boolean;
+                                minAge: number;
+                                maxAge: number | null;
+                            };
+                            outcomes: {
+                                isCredit: boolean | null;
+                                isCertificate: boolean | null;
+                                credentials: {
+                                    /** @enum {string} */
+                                    type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                                    issuerOrganizationId: string | null;
+                                    issuerName: string | null;
+                                    /** @enum {string|null} */
+                                    unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                                    unitAmount: string | null;
+                                    contactHours: string | null;
+                                    certifyingBody: string | null;
+                                    examName: string | null;
+                                    completionRule: string | null;
+                                    /** @enum {string} */
+                                    outcome: "credit" | "certificate";
+                                }[];
+                            };
+                            /** Format: date-time */
+                            updatedAt: string;
+                        } | null;
+                        steps: {
+                            /** @enum {string} */
+                            id: "start" | "audience" | "outcomes";
+                            complete: boolean;
+                        }[];
+                        editable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getProgramConfiguration: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programId: string;
+                        organizationId: string;
+                        title: string;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "retired";
+                        programVersionId: string;
+                        versionRevision: number;
+                        /** @enum {string} */
+                        versionState: "draft" | "published" | "retired";
+                        description: string;
+                        configured: boolean;
+                        blueprint: {
+                            blueprintId: string;
+                            blueprintVersionId: string;
+                            code: string;
+                            title: string;
+                            revision: number;
+                            fields: {
+                                audience?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "minors" | "adults" | "both";
+                                };
+                                minorBasis?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "grade" | "age";
+                                };
+                                minorBands?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                adultBands?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                customMinAge?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                customMaxAge?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                ageMeasuredOn?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "program_start" | "cutoff_date" | "enrollment_date";
+                                };
+                                familyParticipation?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "none" | "guardian_may_attend" | "guardian_must_attend";
+                                };
+                                ageExceptionsAllowed?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                isCredit?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                isCertificate?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                credentialTypes?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string[];
+                                };
+                                end?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                admission?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                calendarSource?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                delivery?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                            };
+                        } | null;
+                        settings: {
+                            programVersionId: string;
+                            revision: number;
+                            blueprintVersionId: string | null;
+                            audience: {
+                                /** @enum {string} */
+                                audience: "minors" | "adults" | "both";
+                                /** @enum {string|null} */
+                                minorBasis: "grade" | "age" | null;
+                                minorBands: string[];
+                                adultBands: string[];
+                                customMinAge: number | null;
+                                customMaxAge: number | null;
+                                /** @enum {string} */
+                                ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                                /** Format: date */
+                                ageCutoffDate: string | null;
+                                /** @enum {string} */
+                                familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                                ageExceptionsAllowed: boolean;
+                                minAge: number;
+                                maxAge: number | null;
+                            };
+                            outcomes: {
+                                isCredit: boolean | null;
+                                isCertificate: boolean | null;
+                                credentials: {
+                                    /** @enum {string} */
+                                    type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                                    issuerOrganizationId: string | null;
+                                    issuerName: string | null;
+                                    /** @enum {string|null} */
+                                    unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                                    unitAmount: string | null;
+                                    contactHours: string | null;
+                                    certifyingBody: string | null;
+                                    examName: string | null;
+                                    completionRule: string | null;
+                                    /** @enum {string} */
+                                    outcome: "credit" | "certificate";
+                                }[];
+                            };
+                            /** Format: date-time */
+                            updatedAt: string;
+                        } | null;
+                        steps: {
+                            /** @enum {string} */
+                            id: "start" | "audience" | "outcomes";
+                            complete: boolean;
+                        }[];
+                        editable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setProgramAudience: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    audience: {
+                        /** @enum {string} */
+                        audience: "minors" | "adults" | "both";
+                        /** @enum {string|null} */
+                        minorBasis: "grade" | "age" | null;
+                        minorBands: string[];
+                        adultBands: string[];
+                        customMinAge: number | null;
+                        customMaxAge: number | null;
+                        /** @enum {string} */
+                        ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                        /** Format: date */
+                        ageCutoffDate: string | null;
+                        /** @enum {string} */
+                        familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                        ageExceptionsAllowed: boolean;
+                    };
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programVersionId: string;
+                        revision: number;
+                        blueprintVersionId: string | null;
+                        audience: {
+                            /** @enum {string} */
+                            audience: "minors" | "adults" | "both";
+                            /** @enum {string|null} */
+                            minorBasis: "grade" | "age" | null;
+                            minorBands: string[];
+                            adultBands: string[];
+                            customMinAge: number | null;
+                            customMaxAge: number | null;
+                            /** @enum {string} */
+                            ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                            /** Format: date */
+                            ageCutoffDate: string | null;
+                            /** @enum {string} */
+                            familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                            ageExceptionsAllowed: boolean;
+                            minAge: number;
+                            maxAge: number | null;
+                        };
+                        outcomes: {
+                            isCredit: boolean | null;
+                            isCertificate: boolean | null;
+                            credentials: {
+                                /** @enum {string} */
+                                type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                                issuerOrganizationId: string | null;
+                                issuerName: string | null;
+                                /** @enum {string|null} */
+                                unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                                unitAmount: string | null;
+                                contactHours: string | null;
+                                certifyingBody: string | null;
+                                examName: string | null;
+                                completionRule: string | null;
+                                /** @enum {string} */
+                                outcome: "credit" | "certificate";
+                            }[];
+                        };
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setProgramOutcomes: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    isCredit: boolean;
+                    isCertificate: boolean;
+                    credentials: {
+                        /** @enum {string} */
+                        type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                        issuerOrganizationId: string | null;
+                        issuerName: string | null;
+                        /** @enum {string|null} */
+                        unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                        unitAmount: string | null;
+                        contactHours: string | null;
+                        certifyingBody: string | null;
+                        examName: string | null;
+                        completionRule: string | null;
+                    }[];
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programVersionId: string;
+                        revision: number;
+                        blueprintVersionId: string | null;
+                        audience: {
+                            /** @enum {string} */
+                            audience: "minors" | "adults" | "both";
+                            /** @enum {string|null} */
+                            minorBasis: "grade" | "age" | null;
+                            minorBands: string[];
+                            adultBands: string[];
+                            customMinAge: number | null;
+                            customMaxAge: number | null;
+                            /** @enum {string} */
+                            ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                            /** Format: date */
+                            ageCutoffDate: string | null;
+                            /** @enum {string} */
+                            familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                            ageExceptionsAllowed: boolean;
+                            minAge: number;
+                            maxAge: number | null;
+                        };
+                        outcomes: {
+                            isCredit: boolean | null;
+                            isCertificate: boolean | null;
+                            credentials: {
+                                /** @enum {string} */
+                                type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                                issuerOrganizationId: string | null;
+                                issuerName: string | null;
+                                /** @enum {string|null} */
+                                unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                                unitAmount: string | null;
+                                contactHours: string | null;
+                                certifyingBody: string | null;
+                                examName: string | null;
+                                completionRule: string | null;
+                                /** @enum {string} */
+                                outcome: "credit" | "certificate";
+                            }[];
+                        };
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

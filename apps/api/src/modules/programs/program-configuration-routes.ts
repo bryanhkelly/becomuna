@@ -1,0 +1,478 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import { readRequestSelection } from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import {
+  collectionSchemaOf,
+  errorSchema,
+  idempotencyKeySchema,
+  recordSchemaOf,
+  uuidSchema,
+} from '../../foundation/http.js';
+import {
+  createProgramConfigurationService,
+  type ProgramAudienceInput,
+  type ProgramCredentialInput,
+} from './program-configuration-service.js';
+
+const text = { type: 'string' } as const;
+const shortText = { type: 'string', maxLength: 200, nullable: true } as const;
+const nullableUuid = { ...uuidSchema, nullable: true } as const;
+const decimalText = {
+  type: 'string',
+  pattern: '^[0-9]{1,6}(\\.[0-9]{1,2})?$',
+  nullable: true,
+} as const;
+const age = { type: 'integer', minimum: 0, maximum: 120 } as const;
+const nullableAge = { ...age, nullable: true } as const;
+const date = { type: 'string', format: 'date', nullable: true } as const;
+const instantSchema = { type: 'string', format: 'date-time' } as const;
+const bandKey = { type: 'string', pattern: '^[a-z0-9_]{1,40}$' } as const;
+const bandList = { type: 'array', maxItems: 14, items: bandKey } as const;
+const audienceEnum = {
+  type: 'string',
+  enum: ['minors', 'adults', 'both'],
+} as const;
+const basisEnum = { type: 'string', enum: ['grade', 'age'] } as const;
+const measuredEnum = {
+  type: 'string',
+  enum: ['program_start', 'cutoff_date', 'enrollment_date'],
+} as const;
+const familyEnum = {
+  type: 'string',
+  enum: ['none', 'guardian_may_attend', 'guardian_must_attend'],
+} as const;
+const credentialTypeEnum = {
+  type: 'string',
+  enum: [
+    'high_school',
+    'college',
+    'dual_credit',
+    'ceu',
+    'completion_certificate',
+    'participation_certificate',
+    'industry_certification_prep',
+    'badge',
+    'diploma',
+    'equivalency_exam_prep',
+  ],
+} as const;
+const unitTypeEnum = {
+  type: 'string',
+  enum: ['carnegie_unit', 'semester_hour', 'quarter_hour', 'ceu'],
+  nullable: true,
+} as const;
+const versionState = {
+  type: 'string',
+  enum: ['draft', 'published', 'retired'],
+} as const;
+
+const errors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+} as const;
+const commandErrors = {
+  ...errors,
+  409: errorSchema,
+  422: errorSchema,
+} as const;
+
+const audienceFields = {
+  audience: audienceEnum,
+  minorBasis: { ...basisEnum, nullable: true },
+  minorBands: bandList,
+  adultBands: bandList,
+  customMinAge: nullableAge,
+  customMaxAge: nullableAge,
+  ageMeasuredOn: measuredEnum,
+  ageCutoffDate: date,
+  familyParticipation: familyEnum,
+  ageExceptionsAllowed: { type: 'boolean' },
+} as const;
+const audienceInput = recordSchemaOf(audienceFields);
+const audienceOutput = recordSchemaOf({
+  ...audienceFields,
+  minAge: age,
+  maxAge: nullableAge,
+});
+
+const credentialFields = {
+  type: credentialTypeEnum,
+  issuerOrganizationId: nullableUuid,
+  issuerName: shortText,
+  unitType: unitTypeEnum,
+  unitAmount: decimalText,
+  contactHours: decimalText,
+  certifyingBody: shortText,
+  examName: shortText,
+  completionRule: { type: 'string', maxLength: 500, nullable: true },
+} as const;
+const credentialInput = recordSchemaOf(credentialFields);
+const credentialOutput = recordSchemaOf({
+  ...credentialFields,
+  outcome: { type: 'string', enum: ['credit', 'certificate'] },
+});
+
+const settingsSchema = recordSchemaOf({
+  programVersionId: uuidSchema,
+  revision: { type: 'integer' },
+  blueprintVersionId: nullableUuid,
+  audience: audienceOutput,
+  outcomes: recordSchemaOf({
+    isCredit: { type: 'boolean', nullable: true },
+    isCertificate: { type: 'boolean', nullable: true },
+    credentials: { type: 'array', maxItems: 20, items: credentialOutput },
+  }),
+  updatedAt: instantSchema,
+});
+
+function field<T extends object>(value: T) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['kind'],
+    properties: {
+      kind: { type: 'string', enum: ['defaulted', 'locked', 'open'] },
+      value,
+    },
+  } as const;
+}
+const stringList = { type: 'array', items: text } as const;
+const blueprintFields = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    audience: field(audienceEnum),
+    minorBasis: field(basisEnum),
+    minorBands: field(stringList),
+    adultBands: field(stringList),
+    customMinAge: field(age),
+    customMaxAge: field(age),
+    ageMeasuredOn: field(measuredEnum),
+    familyParticipation: field(familyEnum),
+    ageExceptionsAllowed: field({ type: 'boolean' }),
+    isCredit: field({ type: 'boolean' }),
+    isCertificate: field({ type: 'boolean' }),
+    credentialTypes: field(stringList),
+    end: field(text),
+    admission: field(text),
+    calendarSource: field(text),
+    delivery: field(text),
+  },
+} as const;
+
+const blueprintSchema = recordSchemaOf({
+  blueprintId: uuidSchema,
+  blueprintVersionId: uuidSchema,
+  code: text,
+  title: text,
+  summary: text,
+  revision: { type: 'integer' },
+  owner: { type: 'string', enum: ['platform', 'organization'] },
+  fields: blueprintFields,
+});
+
+const configurationSchema = recordSchemaOf({
+  programId: uuidSchema,
+  organizationId: uuidSchema,
+  title: text,
+  status: { type: 'string', enum: ['draft', 'active', 'retired'] },
+  programVersionId: uuidSchema,
+  versionRevision: { type: 'integer' },
+  versionState,
+  description: text,
+  configured: { type: 'boolean' },
+  blueprint: {
+    ...recordSchemaOf({
+      blueprintId: uuidSchema,
+      blueprintVersionId: uuidSchema,
+      code: text,
+      title: text,
+      revision: { type: 'integer' },
+      fields: blueprintFields,
+    }),
+    nullable: true,
+  },
+  settings: { ...settingsSchema, nullable: true },
+  steps: {
+    type: 'array',
+    items: recordSchemaOf({
+      id: { type: 'string', enum: ['start', 'audience', 'outcomes'] },
+      complete: { type: 'boolean' },
+    }),
+  },
+  editable: { type: 'boolean' },
+});
+
+const optionsSchema = recordSchemaOf({
+  bands: {
+    type: 'array',
+    items: recordSchemaOf({
+      key: text,
+      audience: { type: 'string', enum: ['minors', 'adults'] },
+      basis: { ...basisEnum, nullable: true },
+      label: text,
+      minAge: age,
+      maxAge: nullableAge,
+    }),
+  },
+  credentialTypes: {
+    type: 'array',
+    items: recordSchemaOf({
+      key: credentialTypeEnum,
+      outcome: { type: 'string', enum: ['credit', 'certificate'] },
+      label: text,
+      requiresIssuer: { type: 'boolean' },
+      requiresUnits: { type: 'boolean' },
+      requiresContactHours: { type: 'boolean' },
+      requiresCertifyingBody: { type: 'boolean' },
+      requiresExamName: { type: 'boolean' },
+      requiresCompletionRule: { type: 'boolean' },
+      requiresCredit: { type: 'boolean' },
+    }),
+  },
+  unitTypes: stringList,
+  ageMeasuredOn: { type: 'array', items: measuredEnum },
+  familyParticipation: { type: 'array', items: familyEnum },
+});
+
+const organizationParams = recordSchemaOf({ organizationId: uuidSchema });
+
+/** The selected organization must be the named one, organization-wide. */
+function organizationCredential(
+  request: FastifyRequest,
+  organizationId: string,
+) {
+  const selection = readRequestSelection(request.headers);
+  if (
+    selection.organizationId &&
+    selection.organizationId !== organizationId.toLowerCase()
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  if (selection.operationId || selection.siteId) {
+    throw new ApiError(
+      403,
+      'context_required',
+      'Choose an organization-wide workspace for this action.',
+    );
+  }
+  return bearerCredential(request.headers.authorization);
+}
+
+/**
+ * Program configuration (migration 0160): what Program Studio offers and
+ * saves. Program authoring needs manage_organization or write_catalog in
+ * the organization, organization-wide. Settings change only while the
+ * program version is a draft; locked blueprint fields refuse other values.
+ */
+export function registerProgramConfigurationRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createProgramConfigurationService(database);
+  const security = [{ bearerAuth: [] }];
+
+  app.get<{ Params: { organizationId: string } }>(
+    '/api/v1/organizations/:organizationId/program-configuration-options',
+    {
+      schema: {
+        operationId: 'getProgramConfigurationOptions',
+        tags: ['Programs'],
+        summary: 'Read the program settings catalogs',
+        description:
+          'The platform age and grade bands with their inclusive ages, the credit and certificate types with the details each requires, unit types, when age can be measured and the family participation choices.',
+        security,
+        params: organizationParams,
+        response: { 200: optionsSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.options(
+        organizationCredential(request, organizationId),
+        organizationId,
+      );
+    },
+  );
+
+  app.get<{ Params: { organizationId: string } }>(
+    '/api/v1/organizations/:organizationId/program-blueprints',
+    {
+      schema: {
+        operationId: 'listProgramBlueprints',
+        tags: ['Programs'],
+        summary: 'List the blueprints a program can start from',
+        description:
+          "The platform catalog and the organization's own blueprints, each at its latest published version, with each field's kind: defaulted (pre-filled), locked (not changeable) or open (to be answered). A field a blueprint leaves out is open.",
+        security,
+        params: organizationParams,
+        response: { 200: collectionSchemaOf(blueprintSchema), ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.blueprints(
+        organizationCredential(request, organizationId),
+        organizationId,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string };
+    Body: {
+      blueprintVersionId: string | null;
+      title: string;
+      description: string;
+      audience: ProgramAudienceInput;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/configured-programs',
+    {
+      schema: {
+        operationId: 'createConfiguredProgram',
+        tags: ['Programs'],
+        summary: 'Create a draft program with its audience',
+        description:
+          'Creates a draft program and its first version from a blueprint version, or blank, with the audience it serves. A program cannot be saved without ages. Locked blueprint fields refuse other values. Replays by idempotency key.',
+        security,
+        params: organizationParams,
+        body: recordSchemaOf({
+          blueprintVersionId: nullableUuid,
+          title: { type: 'string', minLength: 1, maxLength: 120 },
+          description: { type: 'string', minLength: 1, maxLength: 2000 },
+          audience: audienceInput,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: configurationSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.create(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.body,
+      );
+    },
+  );
+
+  app.get<{ Params: { organizationId: string; programId: string } }>(
+    '/api/v1/organizations/:organizationId/programs/:programId/configuration',
+    {
+      schema: {
+        operationId: 'getProgramConfiguration',
+        tags: ['Programs'],
+        summary: "Read a program's configuration",
+        description:
+          "The program's latest version with its settings, the blueprint it started from with each field's kind, and the progress of Program Studio's first steps. A program of another organization is not found. A program made before configuration has no settings.",
+        security,
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          programId: uuidSchema,
+        }),
+        response: { 200: configurationSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.configuration(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programId.toLowerCase(),
+      );
+    },
+  );
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: {
+      expectedRevision: number;
+      audience: ProgramAudienceInput;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/audience',
+    {
+      schema: {
+        operationId: 'setProgramAudience',
+        tags: ['Programs'],
+        summary: "Change a draft program's audience",
+        description:
+          'Replaces who the program serves, its bands or custom range, when age is measured, family participation and whether age exceptions are allowed. Checked against the expected settings revision; replays by idempotency key.',
+        security,
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          programVersionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          audience: audienceInput,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: settingsSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.setAudience(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: {
+      expectedRevision: number;
+      isCredit: boolean;
+      isCertificate: boolean;
+      credentials: ProgramCredentialInput[];
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/outcomes',
+    {
+      schema: {
+        operationId: 'setProgramOutcomes',
+        tags: ['Programs'],
+        summary: "Set what a draft program's learners earn",
+        description:
+          'Answers "Awards credit?" and "Awards a certificate?" and replaces the credential types with their details. Each yes needs at least one type of its kind. Credit needs an issuer; high school, college and dual credit need units; continuing education units need contact hours (10 hours is one unit); a diploma needs credit. Checked against the expected settings revision; replays by idempotency key.',
+        security,
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          programVersionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          isCredit: { type: 'boolean' },
+          isCertificate: { type: 'boolean' },
+          credentials: { type: 'array', maxItems: 20, items: credentialInput },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: settingsSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.setOutcomes(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+}
