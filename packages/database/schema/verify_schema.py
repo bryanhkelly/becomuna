@@ -251,6 +251,8 @@ EXPECTED_TRIGGERS = {
     ("program_version_credentials", "program_version_credentials_outcomes"),
     # Forward 0162 credential issuers limited to the organization and its relationships.
     ("program_version_credentials", "program_version_credentials_issuer"),
+    # Forward 0165 eligibility conditions frozen once the version leaves draft.
+    ("program_version_eligibility_rules", "program_version_eligibility_rules_frozen"),
     ("interest_events", "notify_organization_event_publication"),
     # Forward 0115 purchase notifications.
     ("purchase_fulfillments", "notify_purchase_fulfilled"),
