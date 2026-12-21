@@ -244,7 +244,7 @@
     },
     "overview.tsx": {
       "status": "canonical",
-      "brentwood": "DiscoveryPage"
+      "brentwood": "ProgramsOverviewPage"
     },
     "person-record-page.tsx": {
       "status": "canonical",

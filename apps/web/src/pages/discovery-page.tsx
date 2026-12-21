@@ -46,7 +46,7 @@ export function DiscoveryPage() {
     },
   );
 
-  const [view, setView] = useCollectionViewMode();
+  const [view, setView] = useCollectionViewMode('discover');
   const navigate = useNavigate();
   const programs = discovery.data?.programs ?? [];
   const deployments = discovery.data?.deployments.items ?? [];

@@ -10,6 +10,7 @@ export function programPath(programId: string) {
 
 const programStates = {
   draft: { label: 'Draft', tone: 'neutral' },
+  active: { label: 'Active', tone: 'success' },
   published: { label: 'Published', tone: 'success' },
   retired: { label: 'Retired', tone: 'attention' },
 } as const;

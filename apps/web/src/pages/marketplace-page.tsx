@@ -34,7 +34,7 @@ export function MarketplacePage() {
   const items = listings.data?.items ?? [];
   const shown = useMemo(() => filterListings(items, filters), [items, filters]);
   const suppliers = useMemo(() => listingSuppliers(items), [items]);
-  const [view, setView] = useCollectionViewMode();
+  const [view, setView] = useCollectionViewMode('marketplace');
 
   return (
     <BrentwoodDiscoveryPage
