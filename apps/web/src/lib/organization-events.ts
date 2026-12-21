@@ -1,5 +1,6 @@
 import type { ScheduleEntry } from '@becomuna/brentwood';
 import { recordPath } from './record-routes.js';
+import { multiDaySpan } from './calendar-span.js';
 
 /** Subset of Brentwood status tones used for event state. */
 type EventStatusTone = 'neutral' | 'success' | 'danger';
@@ -77,6 +78,7 @@ export function organizationEventEntry(
     date: localDate(event.startsAt, event.timezone),
     title: event.title,
     timeLabel: `${localTime(event.startsAt, event.timezone)} – ${localTime(event.endsAt, event.timezone)}`,
+    ...(multiDaySpan(event.startsAt, event.endsAt, event.timezone) ?? {}),
     sourceLabel: eventPurposeLabel(event.purpose),
     description: `${eventVisibilityLabel(event.visibility)} · ${status.label}`,
     record: { kind: 'event', id: event.id, occurrenceId: event.id },

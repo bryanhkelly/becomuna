@@ -483,8 +483,11 @@ export function CalendarPage() {
     record: EntryRecord,
     raw?: Exportable,
   ) => {
-    if (seen.has(entry.id)) return;
-    seen.add(entry.id);
+    // One event can arrive from several reads (organization events, the
+    // person's calendar and the workspace feed) under different source prefixes.
+    const event = entry.id.slice(entry.id.indexOf(':') + 1);
+    if (seen.has(event)) return;
+    seen.add(event);
     const color = colorOf(group);
     all.push({ ...entry, ...(color ? { color } : {}) });
     records.set(entry.id, record);
@@ -495,7 +498,19 @@ export function CalendarPage() {
   // also carries years, terms and withdrawals.
   const schoolLoaded = Boolean(operationId && school.data);
 
-  // The workspace feed goes first: it knows how a class session is delivered.
+  // An organization event comes first, so a manager opens the organization's
+  // own record of it.
+  for (const event of organization.data?.items ?? []) {
+    const entry = organizationEventEntry(event);
+    if ((entry.endDate ?? entry.date) < from || entry.date >= to) continue;
+    add(
+      { ...entry, id: `organization:${event.id}` },
+      'organization',
+      { kind: 'organization', eventId: event.id },
+      event,
+    );
+  }
+  // The workspace feed goes next: it knows how a class session is delivered.
   for (const event of workspace.data?.items ?? []) {
     if (event.source === 'closure' && schoolLoaded) continue;
     const destination = calendarEventDestination(event);
@@ -535,16 +550,6 @@ export function CalendarPage() {
           : {}),
       },
       item,
-    );
-  }
-  for (const event of organization.data?.items ?? []) {
-    const entry = organizationEventEntry(event);
-    if (entry.date < from || entry.date >= to) continue;
-    add(
-      { ...entry, id: `organization:${event.id}` },
-      'organization',
-      { kind: 'organization', eventId: event.id },
-      event,
     );
   }
   const schoolItems = school.data?.items ?? [];

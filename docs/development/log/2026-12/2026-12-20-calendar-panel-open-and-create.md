@@ -1,6 +1,6 @@
-# Calendar: open details, create from a day, one Create event, and a calendar that loads
+# Calendar: open details, create from a day, one Create event, multi-day events, and a calendar that loads
 
-Product owner, 2026-12-20, with a screenshot of the calendar showing "The request could not be validated.": "why doent thet site offer the event rail to create", and "the right panel should have the ability to go to the detail page", and, of the menu of kinds under Create event, "i thought this was removed (to select different event types)".
+Product owner, 2026-12-20, with a screenshot of the calendar showing "The request could not be validated.": "why doent thet site offer the event rail to create", and "the right panel should have the ability to go to the detail page", and, of the menu of kinds under Create event, "i thought this was removed (to select different event types)". Then, of a test event spanning several days: "the test event covers multiple days but the design doesnt work", with a screenshot of one organization event shown three times on its first day.
 
 ## Meaningful changes
 
@@ -8,13 +8,16 @@ Product owner, 2026-12-20, with a screenshot of the calendar showing "The reques
 - **Open details.** The event panel ends with a labelled "Open details" button, pinned under the reply, for every entry with its own page. It replaces an unlabelled icon.
 - **Create from a day.** In the month view, the empty part of a day offers "+ Create event", which opens the new appointment panel at 9:00 that day, as the week and day views already did from an empty hour. "Create event" in the header still opens the same panel.
 - **One Create event.** "Create event" opens the create panel as a new appointment instead of a menu of kinds. Someone who may also create organization events or school dates chooses them with the panel's Type field; switching away from an appointment closes `/calendar/new` and opens the other form.
-- **Brentwood.** Pinned to `9795981d`, built from Brentwood main after `0a9cd01b` and `4c17df90`.
+- **Multi-day events.** An appointment or organization event that runs past the day it starts shows on every day it covers, with a time label naming both dates (`Dec 6, 2:09 PM – Dec 16, 2:09 PM`). Before, it showed only on its first day, so the owner's ten-day appointment that began before the visible week did not appear. `apps/web/src/lib/calendar-span.ts` computes the last day in the event's time zone; an event ending at midnight ends the day before. The organization events read keeps an event that began before the visible range.
+- **One copy of each event.** An organization event came back from the organization's events read and from the workspace feed under different source prefixes, so a manager saw it two or three times. The calendar keeps the organization's copy, and an address naming the workspace copy opens it.
+- **Brentwood.** Pinned to `6c110bb2`, built from Brentwood main after `9795981d`, `0a9cd01b` and `4c17df90`. `ScheduleEntry` gains `endDate`.
 
 ## Verification
 
 - Before the fix, the deployed API answered the calendar's organization events read with `limit: must be <= 99`, reproduced without signing in because validation runs before authentication.
 - Web typecheck, `architecture:check`, `brentwood:check`, `brentwood:audit`, `brentwood:pages`, the web tests (328, with the new page size test, which fails when a limit of 100 is restored) and the production build pass.
-- Brentwood: 22 Storybook interaction tests for the calendar and appointment stories, including `CreateFromDay`, and `test:package` pass at `0a9cd01b`.
+- `apps/web/tests/calendar-span.test.ts` checks the span of the owner's appointment, a one-day organization event, midnight ends, and both addresses of an organization event; the existing scoped deep-link test still refuses another kind's address.
+- Brentwood: the new `MultiDayEvent` story shows a three-day event on each of its days in the month and the week. 22 Storybook interaction tests for the calendar and appointment stories, including `CreateFromDay`, and `test:package` pass at `0a9cd01b`.
 
 ## Remaining work
 
