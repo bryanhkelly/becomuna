@@ -253,7 +253,9 @@ void test(
       for (const change of [
         `jsonb_set(c, '{kind}', '"becomuna-website-pack/v1"')`,
         `jsonb_set(c, '{release,manifestSha256}', '"${'e'.repeat(64)}"')`,
-        `jsonb_set(c, '{release,version}', '"1.17.0"')`,
+        // 1.16.0 is also trusted, but only with its own source and digest.
+        `jsonb_set(c, '{release,version}', '"1.16.0"')`,
+        `jsonb_set(c, '{release,version}', '"1.18.0"')`,
         `c - 'packSha256'`,
       ]) {
         assert.equal(
