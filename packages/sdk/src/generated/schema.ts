@@ -8381,6 +8381,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a draft program's attendance, completion, eligibility and staffing rules
+         * @description Sets how attendance is taken (required), what finishing needs (a minimum share of sessions attended, minimum hours, an assessment), the learners each adult may supervise and whether curriculum must be approved, and replaces the conditions beyond age a learner must meet (at most 10), each with how it is checked. Requirements that follow from these answers are derived at Review. Checked against the expected settings revision; replays by idempotency key.
+         */
+        put: operations["setProgramRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/surveys": {
         parameters: {
             query?: never;
@@ -90016,6 +90036,17 @@ export interface operations {
                         unitTypes: string[];
                         ageMeasuredOn: ("program_start" | "cutoff_date" | "enrollment_date")[];
                         familyParticipation: ("none" | "guardian_may_attend" | "guardian_must_attend")[];
+                        attendanceStyles: ("per_session" | "daily_sign_in_out")[];
+                        eligibilityKinds: {
+                            /** @enum {string} */
+                            key: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                            label: string;
+                        }[];
+                        eligibilityVerifications: {
+                            /** @enum {string} */
+                            key: "self_attested" | "document" | "staff_review";
+                            label: string;
+                        }[];
                     };
                 };
             };
@@ -90188,6 +90219,48 @@ export interface operations {
                                     /** @enum {string} */
                                     kind: "defaulted" | "locked" | "open";
                                     value?: string[];
+                                };
+                                attendanceStyle?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "per_session" | "daily_sign_in_out";
+                                };
+                                minimumAttendancePercent?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                minimumSeatHours?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                assessmentRequired?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                learnersPerAdult?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                curriculumApprovalRequired?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                eligibility?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: {
+                                        /** @enum {string} */
+                                        kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                        description: string;
+                                        /** @enum {string} */
+                                        verification: "self_attested" | "document" | "staff_review";
+                                    }[];
                                 };
                                 end?: {
                                     /** @enum {string} */
@@ -90419,6 +90492,48 @@ export interface operations {
                                     kind: "defaulted" | "locked" | "open";
                                     value?: string[];
                                 };
+                                attendanceStyle?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "per_session" | "daily_sign_in_out";
+                                };
+                                minimumAttendancePercent?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                minimumSeatHours?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                assessmentRequired?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                learnersPerAdult?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                curriculumApprovalRequired?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                eligibility?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: {
+                                        /** @enum {string} */
+                                        kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                        description: string;
+                                        /** @enum {string} */
+                                        verification: "self_attested" | "document" | "staff_review";
+                                    }[];
+                                };
                                 end?: {
                                     /** @enum {string} */
                                     kind: "defaulted" | "locked" | "open";
@@ -90483,12 +90598,28 @@ export interface operations {
                                     outcome: "credit" | "certificate";
                                 }[];
                             };
+                            rules: {
+                                minimumAttendancePercent: number | null;
+                                minimumSeatHours: string | null;
+                                assessmentRequired: boolean;
+                                learnersPerAdult: number | null;
+                                curriculumApprovalRequired: boolean;
+                                eligibility: {
+                                    /** @enum {string} */
+                                    kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                    description: string;
+                                    /** @enum {string} */
+                                    verification: "self_attested" | "document" | "staff_review";
+                                }[];
+                                /** @enum {string|null} */
+                                attendanceStyle: "per_session" | "daily_sign_in_out" | null;
+                            };
                             /** Format: date-time */
                             updatedAt: string;
                         } | null;
                         steps: {
                             /** @enum {string} */
-                            id: "start" | "audience" | "outcomes";
+                            id: "start" | "audience" | "outcomes" | "rules";
                             complete: boolean;
                         }[];
                         editable: boolean;
@@ -90710,6 +90841,48 @@ export interface operations {
                                     kind: "defaulted" | "locked" | "open";
                                     value?: string[];
                                 };
+                                attendanceStyle?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    /** @enum {string} */
+                                    value?: "per_session" | "daily_sign_in_out";
+                                };
+                                minimumAttendancePercent?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                minimumSeatHours?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: string;
+                                };
+                                assessmentRequired?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                learnersPerAdult?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: number;
+                                };
+                                curriculumApprovalRequired?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: boolean;
+                                };
+                                eligibility?: {
+                                    /** @enum {string} */
+                                    kind: "defaulted" | "locked" | "open";
+                                    value?: {
+                                        /** @enum {string} */
+                                        kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                        description: string;
+                                        /** @enum {string} */
+                                        verification: "self_attested" | "document" | "staff_review";
+                                    }[];
+                                };
                                 end?: {
                                     /** @enum {string} */
                                     kind: "defaulted" | "locked" | "open";
@@ -90774,12 +90947,28 @@ export interface operations {
                                     outcome: "credit" | "certificate";
                                 }[];
                             };
+                            rules: {
+                                minimumAttendancePercent: number | null;
+                                minimumSeatHours: string | null;
+                                assessmentRequired: boolean;
+                                learnersPerAdult: number | null;
+                                curriculumApprovalRequired: boolean;
+                                eligibility: {
+                                    /** @enum {string} */
+                                    kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                    description: string;
+                                    /** @enum {string} */
+                                    verification: "self_attested" | "document" | "staff_review";
+                                }[];
+                                /** @enum {string|null} */
+                                attendanceStyle: "per_session" | "daily_sign_in_out" | null;
+                            };
                             /** Format: date-time */
                             updatedAt: string;
                         } | null;
                         steps: {
                             /** @enum {string} */
-                            id: "start" | "audience" | "outcomes";
+                            id: "start" | "audience" | "outcomes" | "rules";
                             complete: boolean;
                         }[];
                         editable: boolean;
@@ -90947,6 +91136,22 @@ export interface operations {
                                 /** @enum {string} */
                                 outcome: "credit" | "certificate";
                             }[];
+                        };
+                        rules: {
+                            minimumAttendancePercent: number | null;
+                            minimumSeatHours: string | null;
+                            assessmentRequired: boolean;
+                            learnersPerAdult: number | null;
+                            curriculumApprovalRequired: boolean;
+                            eligibility: {
+                                /** @enum {string} */
+                                kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                description: string;
+                                /** @enum {string} */
+                                verification: "self_attested" | "document" | "staff_review";
+                            }[];
+                            /** @enum {string|null} */
+                            attendanceStyle: "per_session" | "daily_sign_in_out" | null;
                         };
                         /** Format: date-time */
                         updatedAt: string;
@@ -91700,6 +91905,238 @@ export interface operations {
                                 /** @enum {string} */
                                 outcome: "credit" | "certificate";
                             }[];
+                        };
+                        rules: {
+                            minimumAttendancePercent: number | null;
+                            minimumSeatHours: string | null;
+                            assessmentRequired: boolean;
+                            learnersPerAdult: number | null;
+                            curriculumApprovalRequired: boolean;
+                            eligibility: {
+                                /** @enum {string} */
+                                kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                description: string;
+                                /** @enum {string} */
+                                verification: "self_attested" | "document" | "staff_review";
+                            }[];
+                            /** @enum {string|null} */
+                            attendanceStyle: "per_session" | "daily_sign_in_out" | null;
+                        };
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setProgramRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    /** @enum {string} */
+                    attendanceStyle: "per_session" | "daily_sign_in_out";
+                    minimumAttendancePercent: number | null;
+                    minimumSeatHours: string | null;
+                    assessmentRequired: boolean;
+                    learnersPerAdult: number | null;
+                    curriculumApprovalRequired: boolean;
+                    eligibility: {
+                        /** @enum {string} */
+                        kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                        description: string;
+                        /** @enum {string} */
+                        verification: "self_attested" | "document" | "staff_review";
+                    }[];
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programVersionId: string;
+                        revision: number;
+                        blueprintVersionId: string | null;
+                        audience: {
+                            /** @enum {string} */
+                            audience: "minors" | "adults" | "both";
+                            /** @enum {string|null} */
+                            minorBasis: "grade" | "age" | null;
+                            minorBands: string[];
+                            adultBands: string[];
+                            customMinAge: number | null;
+                            customMaxAge: number | null;
+                            /** @enum {string} */
+                            ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                            /** Format: date */
+                            ageCutoffDate: string | null;
+                            /** @enum {string} */
+                            familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                            ageExceptionsAllowed: boolean;
+                            minAge: number;
+                            maxAge: number | null;
+                        };
+                        outcomes: {
+                            isCredit: boolean | null;
+                            isCertificate: boolean | null;
+                            credentials: {
+                                /** @enum {string} */
+                                type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                                issuerOrganizationId: string | null;
+                                issuerName: string | null;
+                                /** @enum {string|null} */
+                                unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                                unitAmount: string | null;
+                                contactHours: string | null;
+                                certifyingBody: string | null;
+                                examName: string | null;
+                                completionRule: string | null;
+                                /** @enum {string} */
+                                outcome: "credit" | "certificate";
+                            }[];
+                        };
+                        rules: {
+                            minimumAttendancePercent: number | null;
+                            minimumSeatHours: string | null;
+                            assessmentRequired: boolean;
+                            learnersPerAdult: number | null;
+                            curriculumApprovalRequired: boolean;
+                            eligibility: {
+                                /** @enum {string} */
+                                kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                description: string;
+                                /** @enum {string} */
+                                verification: "self_attested" | "document" | "staff_review";
+                            }[];
+                            /** @enum {string|null} */
+                            attendanceStyle: "per_session" | "daily_sign_in_out" | null;
                         };
                         /** Format: date-time */
                         updatedAt: string;

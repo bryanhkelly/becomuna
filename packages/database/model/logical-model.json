@@ -44241,7 +44241,7 @@
     },
     "program_version_settings": {
       "domain": "02 Distribution and curriculum",
-      "meaning": "The typed settings of one program version: audience, bands, derived age range, when age is measured, and the credit and certificate answers",
+      "meaning": "The typed settings of one program version: audience, bands, derived age range, when age is measured, the credit and certificate answers, and its attendance, completion and staffing rules",
       "introduced_by_forward": "0160-program-configuration.sql",
       "columns": [
         {
@@ -44368,6 +44368,38 @@
           "name": "updated_by",
           "type": "uuid",
           "nullable": false
+        },
+        {
+          "name": "attendance_style",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "minimum_attendance_percent",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "minimum_seat_hours",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "assessment_required",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "learners_per_adult",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_approval_required",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
         }
       ],
       "structured_constraints": [
@@ -44480,16 +44512,37 @@
           "name": "program_version_settings_revision_check",
           "kind": "check",
           "expression": "revision >= 1"
+        },
+        {
+          "name": "program_version_settings_attendance_check",
+          "kind": "check",
+          "expression": "attendance_style IS NULL OR attendance_style IN ('per_session','daily_sign_in_out')"
+        },
+        {
+          "name": "program_version_settings_attendance_percent_check",
+          "kind": "check",
+          "expression": "minimum_attendance_percent IS NULL OR minimum_attendance_percent BETWEEN 1 AND 100"
+        },
+        {
+          "name": "program_version_settings_seat_hours_check",
+          "kind": "check",
+          "expression": "minimum_seat_hours IS NULL OR (minimum_seat_hours > 0 AND minimum_seat_hours <= 10000)"
+        },
+        {
+          "name": "program_version_settings_ratio_check",
+          "kind": "check",
+          "expression": "learners_per_adult IS NULL OR learners_per_adult BETWEEN 1 AND 100"
         }
       ],
       "constraints": [
         "The age range is derived from the selected bands or custom range by trigger.",
         "The credit and certificate answers agree with the credential rows at commit.",
         "Settings do not change once the program version leaves draft.",
-        "Enrollment in a class of the program needs a birth date and an age in the selected bands; credit and audit enrollment need credit."
+        "Enrollment in a class of the program needs a birth date and an age in the selected bands; credit and audit enrollment need credit.",
+        "Attendance style is set once the rules step is answered; completion and ratio values stay within their limits."
       ],
       "index_candidates": [],
-      "verbs": "Create a configured program; change its audience and outcomes while draft",
+      "verbs": "Create a configured program; change its audience, outcomes and rules while draft",
       "history": "Each command is an audit event with its request; revision advances on every change",
       "security": "No direct table access; written by program authors through commands"
     },
@@ -44653,6 +44706,97 @@
       "index_candidates": [],
       "verbs": "Replace a draft program version's credentials",
       "history": "Replaced with the outcomes command, which is audited",
+      "security": "No direct table access"
+    },
+    "program_version_eligibility_rules": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A condition beyond age that a learner must meet to enroll in a program version, with how it is checked",
+      "introduced_by_forward": "0165-program-rules.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "verification",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_version_eligibility_rules_program_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id"
+          ],
+          "target_table": "program_version_settings",
+          "target_columns": [
+            "program_version_id"
+          ]
+        },
+        {
+          "name": "program_version_eligibility_rules_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('residency','membership','prerequisite','placement','school_status','income')"
+        },
+        {
+          "name": "program_version_eligibility_rules_description_check",
+          "kind": "check",
+          "expression": "description = btrim(description) AND length(description) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "program_version_eligibility_rules_verification_check",
+          "kind": "check",
+          "expression": "verification IN ('self_attested','document','staff_review')"
+        },
+        {
+          "name": "program_version_eligibility_rules_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 1 AND 10"
+        }
+      ],
+      "unique": [
+        [
+          "program_version_id",
+          "position"
+        ]
+      ],
+      "constraints": [
+        "At most ten rules per program version.",
+        "Rules do not change once the program version leaves draft."
+      ],
+      "index_candidates": [],
+      "verbs": "Replace a draft program version's eligibility rules",
+      "history": "Replaced with the rules command, which is audited",
       "security": "No direct table access"
     },
     "program_age_exceptions": {

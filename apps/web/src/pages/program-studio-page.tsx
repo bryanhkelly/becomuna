@@ -3,6 +3,7 @@ import {
   type AdministrationFormState,
   type ProgramAudienceDraft,
   type ProgramOutcomesDraft,
+  type ProgramRulesDraft,
   type ProgramStartDraft,
   type ProgramStudioCurrentStep,
   type ProgramStudioStep,
@@ -26,15 +27,21 @@ import {
   configurationPath,
   credentialBody,
   credentialOptions,
+  eligibilityKindOptions,
   issuerOptions,
   issuersPath,
   optionsPath,
   organizationPath,
   outcomesCheck,
+  rulesBody,
+  rulesCheck,
   rulesFor,
+  rulesKeys,
   savedAudience,
   savedOutcomes,
+  savedRules,
   unitOptions,
+  verificationOptions,
   type Configuration,
   type Settings,
 } from '../lib/program-configuration.js';
@@ -42,7 +49,7 @@ import { programPath } from '../lib/programs.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
-/** Program Studio's steps. Only the first three are built; the rest follow in later phases. */
+/** Program Studio's steps. The first four are built; the rest follow one at a time. */
 const stepTitles = [
   ['start', 'Start from', 'A blueprint or a blank program'],
   ['audience', "Who it's for", 'Ages, grades and families'],
@@ -55,8 +62,13 @@ const stepTitles = [
   ['review', 'Review', 'Check everything'],
   ['publish', 'Publish', 'Open the program'],
 ] as const;
-type StepId = 'start' | 'audience' | 'outcomes';
-const builtSteps: readonly StepId[] = ['start', 'audience', 'outcomes'];
+type StepId = 'start' | 'audience' | 'outcomes' | 'rules';
+const builtSteps: readonly StepId[] = [
+  'start',
+  'audience',
+  'outcomes',
+  'rules',
+];
 
 /** The catalogs and blueprints every step reads, for the selected organization. */
 function useProgramCatalogs(organizationId: string) {
@@ -255,7 +267,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const requested = search.get('step');
   const current: StepId = builtSteps.includes(requested as StepId)
     ? (requested as StepId)
-    : (builtSteps.find((id) => !complete.includes(id)) ?? 'outcomes');
+    : (builtSteps.find((id) => !complete.includes(id)) ?? 'rules');
   const writable =
     data !== undefined && data.editable && data.versionState === 'draft';
   const locked = !data
@@ -322,6 +334,30 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
+    onAccepted: () => setSearch({ step: 'rules' }, { replace: true }),
+    refresh,
+  });
+
+  const rules = useAdministrationForm<ProgramRulesDraft, Settings>({
+    initial: savedRules(settings, fields),
+    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    validate: (draft) => rulesCheck(draft).errors,
+    accepted: 'Rules saved.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.PUT(
+          `${organizationPath}/program-versions/{programVersionId}/rules`,
+          {
+            headers,
+            params: { path: versionPath },
+            body: {
+              expectedRevision: settings?.revision ?? 1,
+              ...rulesBody(draft),
+              idempotencyKey,
+            },
+          },
+        ),
+      ),
     refresh,
   });
 
@@ -354,23 +390,33 @@ function ProgramStudio({ programId }: { programId: string }) {
             ...(writable && settings ? { form: audience } : {}),
             ...(locked ? { locked } : {}),
           }
-        : {
-            kind: 'outcomes',
-            credentialTypes: credentialOptions(options.data),
-            unitTypes: unitOptions(options.data),
-            ...(issuers.data?.items.length
-              ? { issuers: issuerOptions(issuers.data.items) }
-              : {}),
-            credentialErrors: outcomesCheck(outcomes.draft, options.data)
-              .credentialErrors,
-            rules: rulesFor(
-              fields,
-              ['isCredit', 'isCertificate', 'credentialTypes'] as const,
-              source,
-            ),
-            ...(writable && settings ? { form: outcomes } : {}),
-            ...(locked ? { locked } : {}),
-          };
+        : current === 'rules'
+          ? {
+              kind: 'rules',
+              eligibilityKinds: eligibilityKindOptions(options.data),
+              verifications: verificationOptions(options.data),
+              eligibilityErrors: rulesCheck(rules.draft).eligibilityErrors,
+              rules: rulesFor(fields, rulesKeys, source),
+              ...(writable && settings ? { form: rules } : {}),
+              ...(locked ? { locked } : {}),
+            }
+          : {
+              kind: 'outcomes',
+              credentialTypes: credentialOptions(options.data),
+              unitTypes: unitOptions(options.data),
+              ...(issuers.data?.items.length
+                ? { issuers: issuerOptions(issuers.data.items) }
+                : {}),
+              credentialErrors: outcomesCheck(outcomes.draft, options.data)
+                .credentialErrors,
+              rules: rulesFor(
+                fields,
+                ['isCredit', 'isCertificate', 'credentialTypes'] as const,
+                source,
+              ),
+              ...(writable && settings ? { form: outcomes } : {}),
+              ...(locked ? { locked } : {}),
+            };
   return (
     <ProgramStudioView
       frameId="main-content"

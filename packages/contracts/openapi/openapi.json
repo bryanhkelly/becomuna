@@ -209834,7 +209834,10 @@
                     "credentialTypes",
                     "unitTypes",
                     "ageMeasuredOn",
-                    "familyParticipation"
+                    "familyParticipation",
+                    "attendanceStyles",
+                    "eligibilityKinds",
+                    "eligibilityVerifications"
                   ],
                   "properties": {
                     "bands": {
@@ -209984,6 +209987,67 @@
                           "guardian_may_attend",
                           "guardian_must_attend"
                         ]
+                      }
+                    },
+                    "attendanceStyles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "per_session",
+                          "daily_sign_in_out"
+                        ]
+                      }
+                    },
+                    "eligibilityKinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "residency",
+                              "membership",
+                              "prerequisite",
+                              "placement",
+                              "school_status",
+                              "income"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "eligibilityVerifications": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "self_attested",
+                              "document",
+                              "staff_review"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
                       }
                     }
                   }
@@ -210541,6 +210605,185 @@
                                     "type": "array",
                                     "items": {
                                       "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "attendanceStyle": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "defaulted",
+                                      "locked",
+                                      "open"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "enum": [
+                                      "per_session",
+                                      "daily_sign_in_out"
+                                    ]
+                                  }
+                                }
+                              },
+                              "minimumAttendancePercent": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "defaulted",
+                                      "locked",
+                                      "open"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "integer"
+                                  }
+                                }
+                              },
+                              "minimumSeatHours": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "defaulted",
+                                      "locked",
+                                      "open"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "assessmentRequired": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "defaulted",
+                                      "locked",
+                                      "open"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              },
+                              "learnersPerAdult": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "defaulted",
+                                      "locked",
+                                      "open"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "integer"
+                                  }
+                                }
+                              },
+                              "curriculumApprovalRequired": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "defaulted",
+                                      "locked",
+                                      "open"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              },
+                              "eligibility": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "defaulted",
+                                      "locked",
+                                      "open"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "kind",
+                                        "description",
+                                        "verification"
+                                      ],
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "residency",
+                                            "membership",
+                                            "prerequisite",
+                                            "placement",
+                                            "school_status",
+                                            "income"
+                                          ]
+                                        },
+                                        "description": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 500
+                                        },
+                                        "verification": {
+                                          "type": "string",
+                                          "enum": [
+                                            "self_attested",
+                                            "document",
+                                            "staff_review"
+                                          ]
+                                        }
+                                      }
                                     }
                                   }
                                 }
@@ -211371,6 +211614,185 @@
                                 }
                               }
                             },
+                            "attendanceStyle": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "enum": [
+                                    "per_session",
+                                    "daily_sign_in_out"
+                                  ]
+                                }
+                              }
+                            },
+                            "minimumAttendancePercent": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "integer"
+                                }
+                              }
+                            },
+                            "minimumSeatHours": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "assessmentRequired": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "boolean"
+                                }
+                              }
+                            },
+                            "learnersPerAdult": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "integer"
+                                }
+                              }
+                            },
+                            "curriculumApprovalRequired": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "boolean"
+                                }
+                              }
+                            },
+                            "eligibility": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "kind",
+                                      "description",
+                                      "verification"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "residency",
+                                          "membership",
+                                          "prerequisite",
+                                          "placement",
+                                          "school_status",
+                                          "income"
+                                        ]
+                                      },
+                                      "description": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500
+                                      },
+                                      "verification": {
+                                        "type": "string",
+                                        "enum": [
+                                          "self_attested",
+                                          "document",
+                                          "staff_review"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
                             "end": {
                               "type": "object",
                               "additionalProperties": false,
@@ -211467,6 +211889,7 @@
                         "blueprintVersionId",
                         "audience",
                         "outcomes",
+                        "rules",
                         "updatedAt"
                       ],
                       "properties": {
@@ -211723,6 +212146,100 @@
                             }
                           }
                         },
+                        "rules": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "minimumAttendancePercent",
+                            "minimumSeatHours",
+                            "assessmentRequired",
+                            "learnersPerAdult",
+                            "curriculumApprovalRequired",
+                            "eligibility",
+                            "attendanceStyle"
+                          ],
+                          "properties": {
+                            "minimumAttendancePercent": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            "minimumSeatHours": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[0-9]{1,6}(\\.[0-9]{1,2})?$"
+                            },
+                            "assessmentRequired": {
+                              "type": "boolean"
+                            },
+                            "learnersPerAdult": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            "curriculumApprovalRequired": {
+                              "type": "boolean"
+                            },
+                            "eligibility": {
+                              "type": "array",
+                              "maxItems": 10,
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind",
+                                  "description",
+                                  "verification"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "residency",
+                                      "membership",
+                                      "prerequisite",
+                                      "placement",
+                                      "school_status",
+                                      "income"
+                                    ]
+                                  },
+                                  "description": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  "verification": {
+                                    "type": "string",
+                                    "enum": [
+                                      "self_attested",
+                                      "document",
+                                      "staff_review"
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            "attendanceStyle": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "per_session",
+                                "daily_sign_in_out",
+                                null
+                              ]
+                            }
+                          }
+                        },
                         "updatedAt": {
                           "type": "string",
                           "format": "date-time"
@@ -211744,7 +212261,8 @@
                             "enum": [
                               "start",
                               "audience",
-                              "outcomes"
+                              "outcomes",
+                              "rules"
                             ]
                           },
                           "complete": {
@@ -212448,6 +212966,185 @@
                                 }
                               }
                             },
+                            "attendanceStyle": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "enum": [
+                                    "per_session",
+                                    "daily_sign_in_out"
+                                  ]
+                                }
+                              }
+                            },
+                            "minimumAttendancePercent": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "integer"
+                                }
+                              }
+                            },
+                            "minimumSeatHours": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "assessmentRequired": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "boolean"
+                                }
+                              }
+                            },
+                            "learnersPerAdult": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "integer"
+                                }
+                              }
+                            },
+                            "curriculumApprovalRequired": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "boolean"
+                                }
+                              }
+                            },
+                            "eligibility": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "defaulted",
+                                    "locked",
+                                    "open"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "kind",
+                                      "description",
+                                      "verification"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "residency",
+                                          "membership",
+                                          "prerequisite",
+                                          "placement",
+                                          "school_status",
+                                          "income"
+                                        ]
+                                      },
+                                      "description": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500
+                                      },
+                                      "verification": {
+                                        "type": "string",
+                                        "enum": [
+                                          "self_attested",
+                                          "document",
+                                          "staff_review"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
                             "end": {
                               "type": "object",
                               "additionalProperties": false,
@@ -212544,6 +213241,7 @@
                         "blueprintVersionId",
                         "audience",
                         "outcomes",
+                        "rules",
                         "updatedAt"
                       ],
                       "properties": {
@@ -212800,6 +213498,100 @@
                             }
                           }
                         },
+                        "rules": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "minimumAttendancePercent",
+                            "minimumSeatHours",
+                            "assessmentRequired",
+                            "learnersPerAdult",
+                            "curriculumApprovalRequired",
+                            "eligibility",
+                            "attendanceStyle"
+                          ],
+                          "properties": {
+                            "minimumAttendancePercent": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            "minimumSeatHours": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[0-9]{1,6}(\\.[0-9]{1,2})?$"
+                            },
+                            "assessmentRequired": {
+                              "type": "boolean"
+                            },
+                            "learnersPerAdult": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            "curriculumApprovalRequired": {
+                              "type": "boolean"
+                            },
+                            "eligibility": {
+                              "type": "array",
+                              "maxItems": 10,
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind",
+                                  "description",
+                                  "verification"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "residency",
+                                      "membership",
+                                      "prerequisite",
+                                      "placement",
+                                      "school_status",
+                                      "income"
+                                    ]
+                                  },
+                                  "description": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  "verification": {
+                                    "type": "string",
+                                    "enum": [
+                                      "self_attested",
+                                      "document",
+                                      "staff_review"
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            "attendanceStyle": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "per_session",
+                                "daily_sign_in_out",
+                                null
+                              ]
+                            }
+                          }
+                        },
                         "updatedAt": {
                           "type": "string",
                           "format": "date-time"
@@ -212821,7 +213613,8 @@
                             "enum": [
                               "start",
                               "audience",
-                              "outcomes"
+                              "outcomes",
+                              "rules"
                             ]
                           },
                           "complete": {
@@ -213204,6 +213997,7 @@
                     "blueprintVersionId",
                     "audience",
                     "outcomes",
+                    "rules",
                     "updatedAt"
                   ],
                   "properties": {
@@ -213457,6 +214251,100 @@
                               }
                             }
                           }
+                        }
+                      }
+                    },
+                    "rules": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "minimumAttendancePercent",
+                        "minimumSeatHours",
+                        "assessmentRequired",
+                        "learnersPerAdult",
+                        "curriculumApprovalRequired",
+                        "eligibility",
+                        "attendanceStyle"
+                      ],
+                      "properties": {
+                        "minimumAttendancePercent": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "minimumSeatHours": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[0-9]{1,6}(\\.[0-9]{1,2})?$"
+                        },
+                        "assessmentRequired": {
+                          "type": "boolean"
+                        },
+                        "learnersPerAdult": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "curriculumApprovalRequired": {
+                          "type": "boolean"
+                        },
+                        "eligibility": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "description",
+                              "verification"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "residency",
+                                  "membership",
+                                  "prerequisite",
+                                  "placement",
+                                  "school_status",
+                                  "income"
+                                ]
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "verification": {
+                                "type": "string",
+                                "enum": [
+                                  "self_attested",
+                                  "document",
+                                  "staff_review"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "attendanceStyle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "per_session",
+                            "daily_sign_in_out",
+                            null
+                          ]
                         }
                       }
                     },
@@ -215435,6 +216323,7 @@
                     "blueprintVersionId",
                     "audience",
                     "outcomes",
+                    "rules",
                     "updatedAt"
                   ],
                   "properties": {
@@ -215688,6 +216577,896 @@
                               }
                             }
                           }
+                        }
+                      }
+                    },
+                    "rules": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "minimumAttendancePercent",
+                        "minimumSeatHours",
+                        "assessmentRequired",
+                        "learnersPerAdult",
+                        "curriculumApprovalRequired",
+                        "eligibility",
+                        "attendanceStyle"
+                      ],
+                      "properties": {
+                        "minimumAttendancePercent": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "minimumSeatHours": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[0-9]{1,6}(\\.[0-9]{1,2})?$"
+                        },
+                        "assessmentRequired": {
+                          "type": "boolean"
+                        },
+                        "learnersPerAdult": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "curriculumApprovalRequired": {
+                          "type": "boolean"
+                        },
+                        "eligibility": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "description",
+                              "verification"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "residency",
+                                  "membership",
+                                  "prerequisite",
+                                  "placement",
+                                  "school_status",
+                                  "income"
+                                ]
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "verification": {
+                                "type": "string",
+                                "enum": [
+                                  "self_attested",
+                                  "document",
+                                  "staff_review"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "attendanceStyle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "per_session",
+                            "daily_sign_in_out",
+                            null
+                          ]
+                        }
+                      }
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/rules": {
+      "put": {
+        "operationId": "setProgramRules",
+        "summary": "Set a draft program's attendance, completion, eligibility and staffing rules",
+        "tags": [
+          "Programs"
+        ],
+        "description": "Sets how attendance is taken (required), what finishing needs (a minimum share of sessions attended, minimum hours, an assessment), the learners each adult may supervise and whether curriculum must be approved, and replaces the conditions beyond age a learner must meet (at most 10), each with how it is checked. Requirements that follow from these answers are derived at Review. Checked against the expected settings revision; replays by idempotency key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "expectedRevision",
+                  "attendanceStyle",
+                  "minimumAttendancePercent",
+                  "minimumSeatHours",
+                  "assessmentRequired",
+                  "learnersPerAdult",
+                  "curriculumApprovalRequired",
+                  "eligibility",
+                  "idempotencyKey"
+                ],
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "attendanceStyle": {
+                    "type": "string",
+                    "enum": [
+                      "per_session",
+                      "daily_sign_in_out"
+                    ]
+                  },
+                  "minimumAttendancePercent": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "minimumSeatHours": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[0-9]{1,6}(\\.[0-9]{1,2})?$"
+                  },
+                  "assessmentRequired": {
+                    "type": "boolean"
+                  },
+                  "learnersPerAdult": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "curriculumApprovalRequired": {
+                    "type": "boolean"
+                  },
+                  "eligibility": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "description",
+                        "verification"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "residency",
+                            "membership",
+                            "prerequisite",
+                            "placement",
+                            "school_status",
+                            "income"
+                          ]
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "verification": {
+                          "type": "string",
+                          "enum": [
+                            "self_attested",
+                            "document",
+                            "staff_review"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._:-]{8,128}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "organizationId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "programVersionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "programVersionId",
+                    "revision",
+                    "blueprintVersionId",
+                    "audience",
+                    "outcomes",
+                    "rules",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "programVersionId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "blueprintVersionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "audience": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "audience",
+                        "minorBasis",
+                        "minorBands",
+                        "adultBands",
+                        "customMinAge",
+                        "customMaxAge",
+                        "ageMeasuredOn",
+                        "ageCutoffDate",
+                        "familyParticipation",
+                        "ageExceptionsAllowed",
+                        "minAge",
+                        "maxAge"
+                      ],
+                      "properties": {
+                        "audience": {
+                          "type": "string",
+                          "enum": [
+                            "minors",
+                            "adults",
+                            "both"
+                          ]
+                        },
+                        "minorBasis": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "grade",
+                            "age",
+                            null
+                          ]
+                        },
+                        "minorBands": {
+                          "type": "array",
+                          "maxItems": 14,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]{1,40}$"
+                          }
+                        },
+                        "adultBands": {
+                          "type": "array",
+                          "maxItems": 14,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]{1,40}$"
+                          }
+                        },
+                        "customMinAge": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 120
+                        },
+                        "customMaxAge": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 120
+                        },
+                        "ageMeasuredOn": {
+                          "type": "string",
+                          "enum": [
+                            "program_start",
+                            "cutoff_date",
+                            "enrollment_date"
+                          ]
+                        },
+                        "ageCutoffDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
+                        },
+                        "familyParticipation": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "guardian_may_attend",
+                            "guardian_must_attend"
+                          ]
+                        },
+                        "ageExceptionsAllowed": {
+                          "type": "boolean"
+                        },
+                        "minAge": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 120
+                        },
+                        "maxAge": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 120
+                        }
+                      }
+                    },
+                    "outcomes": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "isCredit",
+                        "isCertificate",
+                        "credentials"
+                      ],
+                      "properties": {
+                        "isCredit": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "isCertificate": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "credentials": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "type",
+                              "issuerOrganizationId",
+                              "issuerName",
+                              "unitType",
+                              "unitAmount",
+                              "contactHours",
+                              "certifyingBody",
+                              "examName",
+                              "completionRule",
+                              "outcome"
+                            ],
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "high_school",
+                                  "college",
+                                  "dual_credit",
+                                  "ceu",
+                                  "completion_certificate",
+                                  "participation_certificate",
+                                  "industry_certification_prep",
+                                  "badge",
+                                  "diploma",
+                                  "equivalency_exam_prep"
+                                ]
+                              },
+                              "issuerOrganizationId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "issuerName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 200
+                              },
+                              "unitType": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "carnegie_unit",
+                                  "semester_hour",
+                                  "quarter_hour",
+                                  "ceu",
+                                  null
+                                ]
+                              },
+                              "unitAmount": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9]{1,6}(\\.[0-9]{1,2})?$"
+                              },
+                              "contactHours": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9]{1,6}(\\.[0-9]{1,2})?$"
+                              },
+                              "certifyingBody": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 200
+                              },
+                              "examName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 200
+                              },
+                              "completionRule": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 500
+                              },
+                              "outcome": {
+                                "type": "string",
+                                "enum": [
+                                  "credit",
+                                  "certificate"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "rules": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "minimumAttendancePercent",
+                        "minimumSeatHours",
+                        "assessmentRequired",
+                        "learnersPerAdult",
+                        "curriculumApprovalRequired",
+                        "eligibility",
+                        "attendanceStyle"
+                      ],
+                      "properties": {
+                        "minimumAttendancePercent": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "minimumSeatHours": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[0-9]{1,6}(\\.[0-9]{1,2})?$"
+                        },
+                        "assessmentRequired": {
+                          "type": "boolean"
+                        },
+                        "learnersPerAdult": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "curriculumApprovalRequired": {
+                          "type": "boolean"
+                        },
+                        "eligibility": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "description",
+                              "verification"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "residency",
+                                  "membership",
+                                  "prerequisite",
+                                  "placement",
+                                  "school_status",
+                                  "income"
+                                ]
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "verification": {
+                                "type": "string",
+                                "enum": [
+                                  "self_attested",
+                                  "document",
+                                  "staff_review"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "attendanceStyle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "per_session",
+                            "daily_sign_in_out",
+                            null
+                          ]
                         }
                       }
                     },

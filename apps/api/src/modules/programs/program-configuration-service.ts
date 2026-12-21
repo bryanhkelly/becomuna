@@ -33,6 +33,22 @@ export type ProgramCredentialInput = {
   completionRule: string | null;
 };
 
+export type ProgramEligibilityRuleInput = {
+  kind: string;
+  description: string;
+  verification: string;
+};
+
+export type ProgramRulesInput = {
+  attendanceStyle: 'per_session' | 'daily_sign_in_out';
+  minimumAttendancePercent: number | null;
+  minimumSeatHours: string | null;
+  assessmentRequired: boolean;
+  learnersPerAdult: number | null;
+  curriculumApprovalRequired: boolean;
+  eligibility: ProgramEligibilityRuleInput[];
+};
+
 type CredentialType = {
   key: string;
   outcome: 'credit' | 'certificate';
@@ -76,6 +92,9 @@ type StoredSettings = {
     isCertificate: boolean | null;
     credentials: StoredCredential[];
   };
+  rules: Omit<ProgramRulesInput, 'attendanceStyle'> & {
+    attendanceStyle: ProgramRulesInput['attendanceStyle'] | null;
+  };
   updatedAt: string;
 };
 
@@ -103,6 +122,10 @@ function projectSettings(settings: StoredSettings) {
         unitAmount: decimal(item.unitAmount),
         contactHours: decimal(item.contactHours),
       })),
+    },
+    rules: {
+      ...settings.rules,
+      minimumSeatHours: decimal(settings.rules.minimumSeatHours),
     },
     updatedAt: instant(settings.updatedAt) ?? '',
   };
@@ -245,6 +268,18 @@ function checkOutcomes(
   if (isCredit && !has('credit')) invalid('Choose the type of credit awarded.');
   if (isCertificate && !has('certificate'))
     invalid('Choose the type of certificate or credential awarded.');
+}
+
+/** Explain rules the database would refuse, naming the answer. */
+function checkRules(rules: ProgramRulesInput) {
+  const hours = rules.minimumSeatHours;
+  if (hours != null && !(Number(hours) > 0))
+    invalid('Minimum hours must be above zero.');
+  if (hours != null && Number(hours) > 10000)
+    invalid('Minimum hours can be at most 10000.');
+  rules.eligibility.forEach((rule, index) => {
+    if (!present(rule.description)) invalid(`Describe condition ${index + 1}.`);
+  });
 }
 
 /** Only the details a credential type uses reach the database. */
@@ -579,6 +614,53 @@ export function createProgramConfigurationService(database: Database) {
               ),
               commandId: idFor(
                 'program-outcomes',
+                body.idempotencyKey,
+                programVersionId,
+              ),
+            })
+          ).rows[0];
+          return projectSettings(row!.settings as StoredSettings);
+        },
+      );
+    },
+    setRules(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: ProgramRulesInput & {
+        expectedRevision: number;
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          checkRules(body);
+          const row = (
+            await repository.setProgramRules(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programVersionId,
+              expectedRevision: body.expectedRevision,
+              rules: {
+                attendanceStyle: body.attendanceStyle,
+                minimumAttendancePercent: body.minimumAttendancePercent,
+                minimumSeatHours: body.minimumSeatHours,
+                assessmentRequired: body.assessmentRequired,
+                learnersPerAdult: body.learnersPerAdult,
+                curriculumApprovalRequired: body.curriculumApprovalRequired,
+                eligibility: body.eligibility.map((rule) => ({
+                  kind: rule.kind,
+                  description: rule.description.trim(),
+                  verification: rule.verification,
+                })),
+              },
+              commandId: idFor(
+                'program-rules',
                 body.idempotencyKey,
                 programVersionId,
               ),

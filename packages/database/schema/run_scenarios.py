@@ -44,6 +44,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "class_age_policy.sql",
     ROOT / "schema" / "scenarios" / "program_configuration.sql",
     ROOT / "schema" / "scenarios" / "program_configuration_cleanup.sql",
+    ROOT / "schema" / "scenarios" / "program_rules.sql",
     ROOT / "schema" / "scenarios" / "site_device_administration.sql",
     ROOT / "schema" / "scenarios" / "assessed_delivery.sql",
     ROOT / "schema" / "scenarios" / "academic_issuance.sql",

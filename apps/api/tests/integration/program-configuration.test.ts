@@ -268,8 +268,11 @@ void test(
           ['start', true],
           ['audience', true],
           ['outcomes', false],
+          ['rules', false],
         ],
       );
+      assert.equal(program.settings.rules.attendanceStyle, null);
+      assert.deepEqual(program.settings.rules.eligibility, []);
       assert.equal(program.editable, true);
 
       // Replay returns the program; the same key with other values conflicts.
@@ -489,6 +492,111 @@ void test(
       assert.equal(afterAudience.data?.steps[2]?.complete, true);
       assert.equal(afterAudience.data?.settings?.audience.audience, 'both');
 
+      // Rules: attendance, completion, eligibility beyond age and staffing.
+      type RulesBody = {
+        attendanceStyle: 'per_session' | 'daily_sign_in_out';
+        minimumAttendancePercent: number | null;
+        minimumSeatHours: string | null;
+        assessmentRequired: boolean;
+        learnersPerAdult: number | null;
+        curriculumApprovalRequired: boolean;
+        eligibility: {
+          kind: 'residency' | 'prerequisite';
+          description: string;
+          verification: 'self_attested' | 'document';
+        }[];
+      };
+      const fullRules: RulesBody = {
+        attendanceStyle: 'daily_sign_in_out',
+        minimumAttendancePercent: 80,
+        minimumSeatHours: '12.50',
+        assessmentRequired: true,
+        learnersPerAdult: 12,
+        curriculumApprovalRequired: true,
+        eligibility: [
+          {
+            kind: 'residency',
+            description: 'Lives in the Prairie school district',
+            verification: 'document',
+          },
+          {
+            kind: 'prerequisite',
+            description: 'Finished Makers I',
+            verification: 'self_attested',
+          },
+        ],
+      };
+      const setRules = (
+        idempotencyKey: string,
+        expectedRevision: number,
+        rules: RulesBody,
+        path = versionPath,
+      ) =>
+        client.PUT(
+          '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/rules',
+          {
+            headers,
+            params: { path },
+            body: { expectedRevision, ...rules, idempotencyKey },
+          },
+        );
+      // A blank condition, zero hours and more than ten conditions are refused.
+      const blank = await setRules('rules-blank-0001', 3, {
+        ...fullRules,
+        eligibility: [
+          { kind: 'residency', description: '   ', verification: 'document' },
+        ],
+      });
+      assert.equal(blank.response.status, 422);
+      assert.match(
+        (blank.error as { message?: string } | undefined)?.message ?? '',
+        /Describe condition 1/,
+      );
+      assert.equal(
+        (
+          await setRules('rules-zero-hours-01', 3, {
+            ...fullRules,
+            minimumSeatHours: '0',
+          })
+        ).response.status,
+        422,
+      );
+      assert.equal(
+        (
+          await setRules('rules-eleven-0001', 3, {
+            ...fullRules,
+            eligibility: Array.from({ length: 11 }, (_, index) => ({
+              kind: 'residency' as const,
+              description: `Condition ${index + 1}`,
+              verification: 'document' as const,
+            })),
+          })
+        ).response.status,
+        400,
+      );
+      const savedRules = await setRules('rules-saved-0001', 3, fullRules);
+      assert.equal(savedRules.response.status, 200);
+      assert.equal(savedRules.data?.revision, 4);
+      assert.deepEqual(savedRules.data?.rules, {
+        ...fullRules,
+        minimumSeatHours: '12.5',
+      });
+      // Replay returns the saved settings; a stale revision conflicts.
+      const savedAgain = await setRules('rules-saved-0001', 3, fullRules);
+      assert.equal(savedAgain.response.status, 200);
+      assert.equal(savedAgain.data?.revision, 4);
+      assert.equal(
+        (await setRules('rules-stale-0001', 3, fullRules)).response.status,
+        409,
+      );
+      const afterRules = await client.GET(
+        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
+        { headers, params: { path: { ...org, programId: program.programId } } },
+      );
+      assert.equal(afterRules.data?.steps[3]?.id, 'rules');
+      assert.equal(afterRules.data?.steps[3]?.complete, true);
+      assert.equal(afterRules.data?.settings?.rules.eligibility.length, 2);
+
       // A locked blueprint field refuses another value.
       psql(
         database,
@@ -533,13 +641,46 @@ void test(
       );
       assert.equal(allowed.response.status, 200);
 
+      // A locked rules answer refuses another value and accepts its own.
+      psql(
+        database,
+        `UPDATE program_blueprint_versions
+           SET settings = jsonb_set(settings, '{fields,attendanceStyle}', '{"kind":"locked","value":"per_session"}')
+         WHERE blueprint_id = (SELECT id FROM program_blueprints WHERE code = 'adults_only_series');`,
+      );
+      const allowedPath = {
+        ...org,
+        programVersionId: allowed.data?.programVersionId ?? '',
+      };
+      const simpleRules: RulesBody = {
+        ...fullRules,
+        attendanceStyle: 'daily_sign_in_out',
+        eligibility: [],
+      };
+      assert.equal(
+        (await setRules('rules-locked-0001', 1, simpleRules, allowedPath))
+          .response.status,
+        422,
+      );
+      assert.equal(
+        (
+          await setRules(
+            'rules-locked-0002',
+            1,
+            { ...simpleRules, attendanceStyle: 'per_session' },
+            allowedPath,
+          )
+        ).response.status,
+        200,
+      );
+
       // Each command left an audit event.
       const audited = psql(
         database,
         `SELECT count(*) FROM audit_events WHERE object_type = 'program_command'
-           AND action IN ('create_configured_program','set_program_outcomes','set_program_audience')`,
+           AND action IN ('create_configured_program','set_program_outcomes','set_program_audience','set_program_rules')`,
       );
-      assert.equal(audited, '4');
+      assert.equal(audited, '6');
 
       // Age exceptions: one learner in one class, requested with a reason
       // and decided by someone who manages the class's site or the

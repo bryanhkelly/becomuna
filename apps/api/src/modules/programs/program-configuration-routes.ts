@@ -14,6 +14,7 @@ import {
   createProgramConfigurationService,
   type ProgramAudienceInput,
   type ProgramCredentialInput,
+  type ProgramRulesInput,
 } from './program-configuration-service.js';
 
 const text = { type: 'string' } as const;
@@ -120,6 +121,57 @@ const credentialOutput = recordSchemaOf({
   outcome: { type: 'string', enum: ['credit', 'certificate'] },
 });
 
+const attendanceStyleEnum = {
+  type: 'string',
+  enum: ['per_session', 'daily_sign_in_out'],
+} as const;
+const eligibilityKindEnum = {
+  type: 'string',
+  enum: [
+    'residency',
+    'membership',
+    'prerequisite',
+    'placement',
+    'school_status',
+    'income',
+  ],
+} as const;
+const verificationEnum = {
+  type: 'string',
+  enum: ['self_attested', 'document', 'staff_review'],
+} as const;
+const eligibilityRule = recordSchemaOf({
+  kind: eligibilityKindEnum,
+  description: { type: 'string', minLength: 1, maxLength: 500 },
+  verification: verificationEnum,
+});
+const rulesFields = {
+  minimumAttendancePercent: {
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    nullable: true,
+  },
+  minimumSeatHours: decimalText,
+  assessmentRequired: { type: 'boolean' },
+  learnersPerAdult: {
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    nullable: true,
+  },
+  curriculumApprovalRequired: { type: 'boolean' },
+  eligibility: { type: 'array', maxItems: 10, items: eligibilityRule },
+} as const;
+const rulesOutput = recordSchemaOf({
+  ...rulesFields,
+  attendanceStyle: {
+    type: 'string',
+    enum: ['per_session', 'daily_sign_in_out', null],
+    nullable: true,
+  },
+});
+
 const settingsSchema = recordSchemaOf({
   programVersionId: uuidSchema,
   revision: { type: 'integer' },
@@ -130,6 +182,7 @@ const settingsSchema = recordSchemaOf({
     isCertificate: { type: 'boolean', nullable: true },
     credentials: { type: 'array', maxItems: 20, items: credentialOutput },
   }),
+  rules: rulesOutput,
   updatedAt: instantSchema,
 });
 
@@ -161,6 +214,13 @@ const blueprintFields = {
     isCredit: field({ type: 'boolean' }),
     isCertificate: field({ type: 'boolean' }),
     credentialTypes: field(stringList),
+    attendanceStyle: field(attendanceStyleEnum),
+    minimumAttendancePercent: field({ type: 'integer' }),
+    minimumSeatHours: field(text),
+    assessmentRequired: field({ type: 'boolean' }),
+    learnersPerAdult: field({ type: 'integer' }),
+    curriculumApprovalRequired: field({ type: 'boolean' }),
+    eligibility: field({ type: 'array', items: eligibilityRule }),
     end: field(text),
     admission: field(text),
     calendarSource: field(text),
@@ -204,7 +264,10 @@ const configurationSchema = recordSchemaOf({
   steps: {
     type: 'array',
     items: recordSchemaOf({
-      id: { type: 'string', enum: ['start', 'audience', 'outcomes'] },
+      id: {
+        type: 'string',
+        enum: ['start', 'audience', 'outcomes', 'rules'],
+      },
       complete: { type: 'boolean' },
     }),
   },
@@ -241,6 +304,15 @@ const optionsSchema = recordSchemaOf({
   unitTypes: stringList,
   ageMeasuredOn: { type: 'array', items: measuredEnum },
   familyParticipation: { type: 'array', items: familyEnum },
+  attendanceStyles: { type: 'array', items: attendanceStyleEnum },
+  eligibilityKinds: {
+    type: 'array',
+    items: recordSchemaOf({ key: eligibilityKindEnum, label: text }),
+  },
+  eligibilityVerifications: {
+    type: 'array',
+    items: recordSchemaOf({ key: verificationEnum, label: text }),
+  },
 });
 
 const organizationParams = recordSchemaOf({ organizationId: uuidSchema });
@@ -659,6 +731,46 @@ export function registerProgramConfigurationRoutes(
     async (request) => {
       const organizationId = request.params.organizationId.toLowerCase();
       return service.setOutcomes(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: ProgramRulesInput & {
+      expectedRevision: number;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/rules',
+    {
+      schema: {
+        operationId: 'setProgramRules',
+        tags: ['Programs'],
+        summary:
+          "Set a draft program's attendance, completion, eligibility and staffing rules",
+        description:
+          'Sets how attendance is taken (required), what finishing needs (a minimum share of sessions attended, minimum hours, an assessment), the learners each adult may supervise and whether curriculum must be approved, and replaces the conditions beyond age a learner must meet (at most 10), each with how it is checked. Requirements that follow from these answers are derived at Review. Checked against the expected settings revision; replays by idempotency key.',
+        security,
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          programVersionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          attendanceStyle: attendanceStyleEnum,
+          ...rulesFields,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: settingsSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.setRules(
         organizationCredential(request, organizationId),
         organizationId,
         request.params.programVersionId.toLowerCase(),

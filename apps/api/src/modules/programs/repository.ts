@@ -1927,6 +1927,31 @@ export function setProgramOutcomes(
   );
 }
 
+// Program Studio rules (0165).
+export function setProgramRules(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    programVersionId: string;
+    expectedRevision: number;
+    rules: unknown;
+    commandId: string;
+  },
+) {
+  return sql.query<{ settings: Record<string, unknown> }>(
+    `SELECT becomuna_auth.set_program_rules($1,$2,$3,$4,$5,$6::jsonb,$7) AS settings`,
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programVersionId,
+      input.expectedRevision,
+      JSON.stringify(input.rules),
+      input.commandId,
+    ],
+  );
+}
+
 // Program configuration cleanup (0162): credential issuers and age
 // exceptions.
 

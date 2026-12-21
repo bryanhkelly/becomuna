@@ -33,6 +33,26 @@ On the product owner's answers of December 21, `0162-program-configuration-clean
 
 Existing programs made by `publish_offering` have no settings and keep today's rules until Phase 4 migrates them.
 
+## Remaining Program Studio steps (assigned 2026-12-21)
+
+The product owner assigned the rest of Program Studio: "finish the entire experience". The studio keeps its existing step list and is built in studio order, one step per slice (Brentwood, database, API and SDK, web), each saving through its own command and advancing to the next step:
+
+| Step         | What is set                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 4. Rules     | Attendance, completion, eligibility beyond age, staffing ratio and curriculum approval                                       |
+| 5. Calendar  | Start, end or ongoing, terms, closures, key dates, meeting pattern, delivery and site                                        |
+| 6. Admission | Admission method, commitment, capacity, waitlist, family enrollment and registration windows                                 |
+| 7. Pricing   | Price model, refund policy and funding sources                                                                               |
+| 8. Website   | Written content with a live preview; facts come from settings                                                                |
+| 9. Review    | Every answer, with the derived requirements, notices and acknowledgements and their reasons; claims verification; exceptions |
+| 10. Publish  | Publish, open registration and go live as separate actions                                                                   |
+
+Jurisdiction is optional: rules that need one apply only when the program has one. Requirements, notices and opening registration come at the end as part of the confirmation. Institutional roles sit with the issuer on step 3; paused and closed states, birthday transitions and the CAN OS migration are not studio steps and follow later.
+
+### Step 4: Rules
+
+`0165-program-rules` is allocated. See the [step 4 log](../log/2026-12/2026-12-21-program-studio-rules.md).
+
 ## Acceptance
 
 Phase 1 is accepted when a program without ages cannot be saved, credit without an issuer is refused and an under-18 enrollment without a birth date is refused on every path, each shown by executed scenarios on a disposable database, with both canonical CI jobs green on the integrated revision.

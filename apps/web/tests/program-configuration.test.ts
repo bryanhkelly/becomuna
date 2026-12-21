@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ProgramAudienceDraft } from '@becomuna/brentwood';
+import type {
+  ProgramAudienceDraft,
+  ProgramRulesDraft,
+} from '@becomuna/brentwood';
 import {
   answeredAudience,
   audienceBody,
@@ -8,8 +11,11 @@ import {
   blueprintAudience,
   credentialBody,
   outcomesCheck,
+  rulesBody,
+  rulesCheck,
   rulesFor,
   savedOutcomes,
+  savedRules,
   type Blueprint,
   type Options,
 } from '../src/lib/program-configuration.js';
@@ -62,6 +68,11 @@ const options = {
   unitTypes: ['carnegie_unit', 'ceu'],
   ageMeasuredOn: ['program_start', 'cutoff_date', 'enrollment_date'],
   familyParticipation: ['none', 'guardian_may_attend', 'guardian_must_attend'],
+  attendanceStyles: ['per_session', 'daily_sign_in_out'],
+  eligibilityKinds: [{ key: 'residency', label: 'Where they live' }],
+  eligibilityVerifications: [
+    { key: 'document', label: 'A document is uploaded' },
+  ],
   credentialTypes: [
     type('high_school', 'credit', {
       requiresIssuer: true,
@@ -298,4 +309,110 @@ void test('a listed issuer organization replaces the typed name, and units keep 
   assert.ok(check({ ...base, unitAmount: '0.125' }).unitAmount);
   assert.ok(check({ ...base, unitAmount: '5000' }).unitAmount);
   assert.equal(check(base).unitAmount, undefined);
+});
+
+const rulesDraft: ProgramRulesDraft = {
+  attendanceStyle: 'per_session',
+  minimumAttendancePercent: '',
+  minimumSeatHours: '',
+  assessmentRequired: false,
+  eligibility: [],
+  learnersPerAdult: '',
+  curriculumApprovalRequired: false,
+};
+
+void test('rules need an attendance method and keep numbers within their limits', () => {
+  assert.deepEqual(rulesCheck(rulesDraft).errors, {});
+  assert.match(
+    rulesCheck({ ...rulesDraft, attendanceStyle: '' }).errors.attendanceStyle ??
+      '',
+    /how attendance is taken/,
+  );
+  const limits = rulesCheck({
+    ...rulesDraft,
+    minimumAttendancePercent: '101',
+    minimumSeatHours: '0',
+    learnersPerAdult: '2.5',
+  }).errors;
+  assert.ok(limits.minimumAttendancePercent);
+  assert.ok(limits.minimumSeatHours);
+  assert.ok(limits.learnersPerAdult);
+  assert.deepEqual(
+    rulesCheck({
+      ...rulesDraft,
+      minimumAttendancePercent: '80',
+      minimumSeatHours: '12.5',
+      learnersPerAdult: '10',
+    }).errors,
+    {},
+  );
+});
+
+void test('each eligibility condition needs a kind, a description and how it is checked', () => {
+  const check = rulesCheck({
+    ...rulesDraft,
+    eligibility: [
+      {
+        kind: 'residency',
+        description: 'Lives nearby',
+        verification: 'document',
+      },
+      { kind: '', description: '  ', verification: '' },
+    ],
+  });
+  assert.match(check.errors.eligibility ?? '', /need more details/);
+  assert.equal(check.eligibilityErrors[0], undefined);
+  assert.deepEqual(Object.keys(check.eligibilityErrors[1] ?? {}), [
+    'kind',
+    'description',
+    'verification',
+  ]);
+});
+
+void test('the rules body sends numbers, trimmed text and null for empty answers', () => {
+  assert.deepEqual(
+    rulesBody({
+      ...rulesDraft,
+      attendanceStyle: 'daily_sign_in_out',
+      minimumAttendancePercent: '80',
+      minimumSeatHours: ' 12.5 ',
+      eligibility: [
+        {
+          kind: 'prerequisite',
+          description: ' Finished Makers I ',
+          verification: 'self_attested',
+        },
+      ],
+    }),
+    {
+      attendanceStyle: 'daily_sign_in_out',
+      minimumAttendancePercent: 80,
+      minimumSeatHours: '12.5',
+      assessmentRequired: false,
+      learnersPerAdult: null,
+      curriculumApprovalRequired: false,
+      eligibility: [
+        {
+          kind: 'prerequisite',
+          description: 'Finished Makers I',
+          verification: 'self_attested',
+        },
+      ],
+    },
+  );
+});
+
+void test('unanswered rules start from the blueprint, saved ones from the settings', () => {
+  assert.deepEqual(
+    savedRules(null, {
+      attendanceStyle: { kind: 'locked', value: 'daily_sign_in_out' },
+      learnersPerAdult: { kind: 'defaulted', value: 10 },
+    }),
+    {
+      ...rulesDraft,
+      attendanceStyle: 'daily_sign_in_out',
+      learnersPerAdult: '10',
+    },
+  );
+  assert.equal(savedRules(null, undefined).attendanceStyle, '');
 });

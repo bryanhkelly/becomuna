@@ -1,7 +1,9 @@
 import type {
   ProgramAudienceDraft,
   ProgramCredentialDraft,
+  ProgramEligibilityRuleDraft,
   ProgramOutcomesDraft,
+  ProgramRulesDraft,
   ProgramStudioFieldRule,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
@@ -344,6 +346,140 @@ export const blueprintCard = (blueprint: Blueprint) => ({
   summary: blueprint.summary,
   owner: blueprint.owner === 'platform' ? 'Becomuna' : 'your organization',
 });
+
+// Rules (step 4): attendance, completion, eligibility beyond age and staffing.
+
+type RulesBody = Settings['rules'];
+type EligibilityField = keyof ProgramEligibilityRuleDraft;
+
+export const rulesKeys = [
+  'attendanceStyle',
+  'minimumAttendancePercent',
+  'minimumSeatHours',
+  'assessmentRequired',
+  'eligibility',
+  'learnersPerAdult',
+  'curriculumApprovalRequired',
+] as const;
+
+const numberText = (value: number | string | null | undefined) =>
+  value === null || value === undefined ? '' : String(value);
+
+/** The saved rules, or what the blueprint suggests before the step is answered. */
+export function savedRules(
+  settings: Settings | null | undefined,
+  fields: BlueprintFields | undefined,
+): ProgramRulesDraft {
+  const rules = settings?.rules;
+  if (rules && rules.attendanceStyle !== null) {
+    return {
+      attendanceStyle: rules.attendanceStyle,
+      minimumAttendancePercent: numberText(rules.minimumAttendancePercent),
+      minimumSeatHours: numberText(rules.minimumSeatHours),
+      assessmentRequired: rules.assessmentRequired,
+      eligibility: rules.eligibility.map((rule) => ({ ...rule })),
+      learnersPerAdult: numberText(rules.learnersPerAdult),
+      curriculumApprovalRequired: rules.curriculumApprovalRequired,
+    };
+  }
+  return {
+    attendanceStyle: given(fields?.attendanceStyle) ?? '',
+    minimumAttendancePercent: numberText(
+      given(fields?.minimumAttendancePercent),
+    ),
+    minimumSeatHours: numberText(given(fields?.minimumSeatHours)),
+    assessmentRequired: given(fields?.assessmentRequired) ?? false,
+    eligibility: (given(fields?.eligibility) ?? []).map((rule) => ({
+      ...rule,
+    })),
+    learnersPerAdult: numberText(given(fields?.learnersPerAdult)),
+    curriculumApprovalRequired:
+      given(fields?.curriculumApprovalRequired) ?? false,
+  };
+}
+
+const wholeNumber = /^\d{1,3}$/;
+
+/** Checks the form runs before saving, with a message per condition. */
+export function rulesCheck(draft: ProgramRulesDraft) {
+  const eligibilityErrors: Record<
+    number,
+    Partial<Record<EligibilityField, string>>
+  > = {};
+  draft.eligibility.forEach((rule, index) => {
+    const missing: Partial<Record<EligibilityField, string>> = {};
+    if (!rule.kind) missing.kind = 'Choose what kind of condition it is.';
+    if (!rule.description.trim())
+      missing.description = 'Describe the condition.';
+    if (!rule.verification) missing.verification = "Choose how it's checked.";
+    if (Object.keys(missing).length) eligibilityErrors[index] = missing;
+  });
+  const percent = draft.minimumAttendancePercent.trim();
+  const hours = draft.minimumSeatHours.trim();
+  const ratio = draft.learnersPerAdult.trim();
+  const errors = formErrors<ProgramRulesDraft>({
+    attendanceStyle: draft.attendanceStyle
+      ? undefined
+      : 'Choose how attendance is taken.',
+    minimumAttendancePercent:
+      percent &&
+      (!wholeNumber.test(percent) ||
+        Number(percent) < 1 ||
+        Number(percent) > 100)
+        ? 'Enter a whole percent from 1 to 100.'
+        : undefined,
+    minimumSeatHours:
+      hours && !within(hours, 10000)
+        ? 'Enter the hours, such as 12.5, up to 10000 with at most two decimals.'
+        : undefined,
+    assessmentRequired: undefined,
+    eligibility:
+      draft.eligibility.length > 10
+        ? 'Add at most 10 conditions.'
+        : Object.keys(eligibilityErrors).length
+          ? 'Some conditions need more details.'
+          : undefined,
+    learnersPerAdult:
+      ratio &&
+      (!wholeNumber.test(ratio) || Number(ratio) < 1 || Number(ratio) > 100)
+        ? 'Enter a whole number from 1 to 100.'
+        : undefined,
+    curriculumApprovalRequired: undefined,
+  });
+  return { errors, eligibilityErrors };
+}
+
+/** The rules as the API takes them. */
+export function rulesBody(draft: ProgramRulesDraft) {
+  const whole = (text: string) => (text.trim() ? Number(text.trim()) : null);
+  return {
+    attendanceStyle: draft.attendanceStyle as NonNullable<
+      RulesBody['attendanceStyle']
+    >,
+    minimumAttendancePercent: whole(draft.minimumAttendancePercent),
+    minimumSeatHours: optionalText(draft.minimumSeatHours),
+    assessmentRequired: draft.assessmentRequired,
+    learnersPerAdult: whole(draft.learnersPerAdult),
+    curriculumApprovalRequired: draft.curriculumApprovalRequired,
+    eligibility: draft.eligibility.map((rule) => ({
+      kind: rule.kind as RulesBody['eligibility'][number]['kind'],
+      description: rule.description.trim(),
+      verification:
+        rule.verification as RulesBody['eligibility'][number]['verification'],
+    })),
+  };
+}
+
+export const eligibilityKindOptions = (options: Options | undefined) =>
+  (options?.eligibilityKinds ?? []).map((item) => ({
+    value: item.key,
+    label: item.label,
+  }));
+export const verificationOptions = (options: Options | undefined) =>
+  (options?.eligibilityVerifications ?? []).map((item) => ({
+    value: item.key,
+    label: item.label,
+  }));
 
 export const credentialOptions = (options: Options | undefined) =>
   options?.credentialTypes ?? [];

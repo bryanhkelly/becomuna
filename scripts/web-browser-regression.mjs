@@ -3371,7 +3371,61 @@ try {
         await page
           .getByRole('button', { name: 'Save what learners earn', exact: true })
           .click();
-        await page.getByText('What learners earn saved.').waitFor();
+        // Saving moves on to the rules: attendance, finishing, eligibility
+        // beyond age and staffing.
+        await page.waitForURL(
+          (url) => url.searchParams.get('step') === 'rules',
+        );
+        await page
+          .getByRole('heading', { name: 'Rules', exact: true })
+          .waitFor();
+        await page
+          .getByRole('group', { name: 'Attendance', exact: true })
+          .getByText('Daily sign-in and sign-out', { exact: true })
+          .click();
+        await page
+          .getByRole('textbox', { name: /Minimum attendance/ })
+          .fill('75');
+        await page
+          .getByRole('button', { name: 'Add a condition', exact: true })
+          .click();
+        const condition = page.getByRole('group', {
+          name: 'Who else may enroll',
+          exact: true,
+        });
+        await condition
+          .getByRole('combobox', { name: /Kind/ })
+          .selectOption('residency');
+        await condition
+          .getByRole('textbox', { name: /Condition/ })
+          .fill('Lives in the Riverbend school district.');
+        await condition
+          .getByRole('combobox', { name: /checked/ })
+          .selectOption('document');
+        await page
+          .getByRole('textbox', { name: /Learners per adult/ })
+          .fill('12');
+        await page
+          .getByRole('button', { name: 'Save rules', exact: true })
+          .click();
+        await page.getByText('Rules saved.').waitFor();
+        // The saved answers read back after a reload.
+        await page.reload();
+        await page
+          .getByRole('heading', { name: 'Rules', exact: true })
+          .waitFor();
+        assert.equal(
+          await page
+            .getByRole('textbox', { name: /Minimum attendance/ })
+            .inputValue(),
+          '75',
+        );
+        assert.equal(
+          await condition
+            .getByRole('textbox', { name: /Condition/ })
+            .inputValue(),
+          'Lives in the Riverbend school district.',
+        );
         for (const width of [390, 1440]) {
           await inspect(page, 'Program Studio', width);
           await page.screenshot({
