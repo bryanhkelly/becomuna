@@ -28,6 +28,19 @@ FROM deployments d JOIN offering_versions ov ON ov.id=d.offering_version_id JOIN
 WHERE d.id='00000000-0000-4000-8000-000000001500';
 INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at) VALUES ('00000000-0000-4000-8000-000000002e60','00000000-0000-4000-8000-000000001500','High school cohort','active','facilitated',now()-interval '1 hour',now()+interval '1 day');
 
+-- cross_domain.sql places learner 000b in grade 10 at this operator;
+-- end those placements here so the age checks below run without a grade
+-- on record.
+UPDATE academic_placements ap SET valid_to=now()-interval '60 days'
+FROM academic_student_records sr
+WHERE sr.id=ap.student_record_id AND sr.person_id='00000000-0000-4000-8000-00000000000b'
+  AND ap.valid_from < now()-interval '60 days' AND ap.valid_to IS NULL;
+DO $$ BEGIN
+  IF becomuna_auth.program_learner_grade('00000000-0000-4000-8000-00000000000b',
+       (SELECT operator_id FROM operations WHERE id='00000000-0000-4000-8000-000000000004'), current_date) IS NOT NULL
+  THEN RAISE EXCEPTION 'learner still has a grade on record'; END IF;
+END $$;
+
 -- Without a grade on record, an 18-year-old is refused from a minors
 -- program even though the grade band's ages reach 19; a 16-year-old is
 -- admitted by age.
