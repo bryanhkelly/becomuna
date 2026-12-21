@@ -44241,7 +44241,7 @@
     },
     "program_version_settings": {
       "domain": "02 Distribution and curriculum",
-      "meaning": "The typed settings of one program version: audience, bands, derived age range, when age is measured, the credit and certificate answers, its attendance, completion and staffing rules, its calendar, meeting pattern, delivery and site, how learners are admitted and what families pay",
+      "meaning": "The typed settings of one program version: audience, bands, derived age range, when age is measured, the credit and certificate answers, its attendance, completion and staffing rules, its calendar, meeting pattern, delivery and site, how learners are admitted, what families pay, its page and the confirmation of its review",
       "introduced_by_forward": "0160-program-configuration.sql",
       "columns": [
         {
@@ -44541,6 +44541,42 @@
           "type": "text[]",
           "nullable": false,
           "default": "'{}'::text[]"
+        },
+        {
+          "name": "page_headline",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "page_summary",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "page_highlights",
+          "type": "text[]",
+          "nullable": false,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "jurisdiction_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_revision",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "nullable": true
         }
       ],
       "structured_constraints": [
@@ -44745,6 +44781,38 @@
           "name": "program_version_settings_funding_check",
           "kind": "check",
           "expression": "funding_sources <@ ARRAY['esa','cclc_21st','workforce','childcare_subsidy','scholarship','employer']::text[]"
+        },
+        {
+          "name": "program_version_settings_jurisdiction_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "jurisdiction_id"
+          ],
+          "target_table": "jurisdictions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_settings_reviewed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "reviewed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_settings_page_check",
+          "kind": "check",
+          "expression": "(page_headline IS NULL OR (page_headline = btrim(page_headline) AND length(page_headline) BETWEEN 1 AND 120)) AND (page_summary IS NULL OR (page_summary = btrim(page_summary) AND length(page_summary) BETWEEN 1 AND 400)) AND (page_summary IS NULL) = (page_headline IS NULL) AND cardinality(page_highlights) <= 6 AND (cardinality(page_highlights) = 0 OR page_headline IS NOT NULL)"
+        },
+        {
+          "name": "program_version_settings_review_check",
+          "kind": "check",
+          "expression": "(reviewed_revision IS NULL) = (reviewed_at IS NULL) AND (reviewed_revision IS NULL) = (reviewed_by IS NULL) AND (reviewed_revision IS NULL OR reviewed_revision BETWEEN 1 AND revision)"
         }
       ],
       "constraints": [
@@ -44754,10 +44822,12 @@
         "Enrollment in a class of the program needs a birth date and an age in the selected bands; credit and audit enrollment need credit.",
         "Attendance style is set once the rules step is answered; completion and ratio values stay within their limits.",
         "The meeting pattern is set once the calendar step is answered; a program has an end date or is ongoing with a review date; the site and any adopted academic year belong to the organization.",
-        "Admission and the price model are set once their steps are answered; a priced model has an amount and currency, a subscription a billing interval, a waitlist a capacity and custom refunds their terms."
+        "Admission and the price model are set once their steps are answered; a priced model has an amount and currency, a subscription a billing interval, a waitlist a capacity and custom refunds their terms.",
+        "The page has a headline and summary once its step is answered, with at most six short highlights.",
+        "The review is current while the reviewed revision equals the settings revision; an optional jurisdiction adds its published requirements."
       ],
       "index_candidates": [],
-      "verbs": "Create a configured program; change its audience, outcomes, rules, calendar, admission and pricing while draft",
+      "verbs": "Create a configured program; change its audience, outcomes, rules, calendar, admission, pricing and page and confirm its review while draft",
       "history": "Each command is an audit event with its request; revision advances on every change",
       "security": "No direct table access; written by program authors through commands"
     },
@@ -45199,6 +45269,349 @@
       "index_candidates": [],
       "verbs": "Replace a draft program version's registration windows",
       "history": "Replaced with the admission command, which is audited",
+      "security": "No direct table access"
+    },
+    "program_version_page_sections": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A section of a program version's public page: a heading and its text",
+      "introduced_by_forward": "0172-program-publication.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "heading",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_version_page_sections_program_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id"
+          ],
+          "target_table": "program_version_settings",
+          "target_columns": [
+            "program_version_id"
+          ]
+        },
+        {
+          "name": "program_version_page_sections_text_check",
+          "kind": "check",
+          "expression": "heading = btrim(heading) AND length(heading) BETWEEN 1 AND 120 AND body = btrim(body) AND length(body) BETWEEN 1 AND 4000"
+        },
+        {
+          "name": "program_version_page_sections_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 1 AND 8"
+        }
+      ],
+      "unique": [
+        [
+          "program_version_id",
+          "position"
+        ]
+      ],
+      "constraints": [
+        "At most eight per program version.",
+        "They do not change once the program version leaves draft."
+      ],
+      "index_candidates": [],
+      "verbs": "Replace a draft program version's page sections",
+      "history": "Replaced with the page command, which is audited",
+      "security": "No direct table access"
+    },
+    "program_version_page_questions": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A question families ask, answered on a program version's public page",
+      "introduced_by_forward": "0172-program-publication.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "answer",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_version_page_questions_program_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id"
+          ],
+          "target_table": "program_version_settings",
+          "target_columns": [
+            "program_version_id"
+          ]
+        },
+        {
+          "name": "program_version_page_questions_text_check",
+          "kind": "check",
+          "expression": "question = btrim(question) AND length(question) BETWEEN 1 AND 200 AND answer = btrim(answer) AND length(answer) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "program_version_page_questions_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 1 AND 12"
+        }
+      ],
+      "unique": [
+        [
+          "program_version_id",
+          "position"
+        ]
+      ],
+      "constraints": [
+        "At most twelve per program version.",
+        "They do not change once the program version leaves draft."
+      ],
+      "index_candidates": [],
+      "verbs": "Replace a draft program version's page questions",
+      "history": "Replaced with the page command, which is audited",
+      "security": "No direct table access"
+    },
+    "program_version_releases": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "The release of a published configured program version: the offering families register through, whether registration is open and whether its page is live",
+      "introduced_by_forward": "0172-program-publication.sql",
+      "columns": [
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "offering_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "published_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "registration_open",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "registration_changed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "registration_changed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "page_live",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "page_changed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "page_changed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_version_releases_program_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id"
+          ],
+          "target_table": "program_versions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_releases_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_releases_offering_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "offering_id"
+          ],
+          "target_table": "offerings",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_releases_offering_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "offering_version_id"
+          ],
+          "target_table": "offering_versions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_releases_published_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "published_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_releases_registration_changed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "registration_changed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_releases_page_changed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "page_changed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_version_releases_registration_check",
+          "kind": "check",
+          "expression": "(registration_changed_at IS NULL) = (registration_changed_by IS NULL) AND (NOT registration_open OR registration_changed_at IS NOT NULL)"
+        },
+        {
+          "name": "program_version_releases_page_check",
+          "kind": "check",
+          "expression": "(page_changed_at IS NULL) = (page_changed_by IS NULL) AND (NOT page_live OR page_changed_at IS NOT NULL)"
+        },
+        {
+          "name": "program_version_releases_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "unique": [
+        [
+          "offering_id"
+        ],
+        [
+          "offering_version_id"
+        ]
+      ],
+      "constraints": [
+        "Created when a reviewed draft is published; registration and the page change only through their commands."
+      ],
+      "index_candidates": [],
+      "verbs": "Publish a configured program; open or close its registration; put its page live or take it down",
+      "history": "Each command is an audit event with a receipt",
       "security": "No direct table access"
     },
     "program_age_exceptions": {

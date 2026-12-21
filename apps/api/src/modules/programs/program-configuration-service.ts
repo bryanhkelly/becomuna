@@ -110,6 +110,14 @@ export type ProgramPricingInput = {
   fundingSources: string[];
 };
 
+export type ProgramPageInput = {
+  headline: string;
+  summary: string;
+  highlights: string[];
+  sections: { heading: string; body: string }[];
+  questions: { question: string; answer: string }[];
+};
+
 type CredentialType = {
   key: string;
   outcome: 'credit' | 'certificate';
@@ -159,6 +167,12 @@ type StoredSettings = {
   pricing: Omit<ProgramPricingInput, 'priceModel'> & {
     priceModel: ProgramPricingInput['priceModel'] | null;
   };
+  review: {
+    jurisdictionId: string | null;
+    reviewedRevision: number | null;
+    reviewedAt: string | null;
+    current: boolean;
+  };
   updatedAt: string;
 };
 
@@ -195,15 +209,75 @@ function projectSettings(settings: StoredSettings) {
       ...settings.pricing,
       amount: decimal(settings.pricing.amount),
     },
+    review: {
+      ...settings.review,
+      reviewedAt: instant(settings.review.reviewedAt),
+    },
     updatedAt: instant(settings.updatedAt) ?? '',
+  };
+}
+
+type StoredRelease = {
+  programVersionId: string;
+  revision: number;
+  offeringId: string;
+  offeringVersionId: string;
+  publishedAt: string;
+  registrationOpen: boolean;
+  registrationChangedAt: string | null;
+  pageLive: boolean;
+  pageChangedAt: string | null;
+};
+
+function projectRelease(release: StoredRelease) {
+  return {
+    ...release,
+    publishedAt: instant(release.publishedAt) ?? '',
+    registrationChangedAt: instant(release.registrationChangedAt),
+    pageChangedAt: instant(release.pageChangedAt),
   };
 }
 
 function projectConfiguration(configuration: Record<string, unknown>) {
   const settings = configuration['settings'] as StoredSettings | null;
+  const release = configuration['release'] as StoredRelease | null;
   return {
     ...configuration,
     settings: settings ? projectSettings(settings) : null,
+    release: release ? projectRelease(release) : null,
+  };
+}
+
+/** Explain a page the database would refuse, naming the part. */
+function checkPage(page: ProgramPageInput) {
+  if (!present(page.headline)) invalid('Write the headline.');
+  if (!present(page.summary)) invalid('Write the summary.');
+  page.highlights.forEach((item, index) => {
+    if (!present(item)) invalid(`Write highlight ${index + 1} or remove it.`);
+  });
+  page.sections.forEach((item, index) => {
+    if (!present(item.heading) || !present(item.body))
+      invalid(`Section ${index + 1} needs a heading and text.`);
+  });
+  page.questions.forEach((item, index) => {
+    if (!present(item.question) || !present(item.answer))
+      invalid(`Question ${index + 1} needs a question and an answer.`);
+  });
+}
+
+function pagePayload(page: ProgramPageInput) {
+  return {
+    headline: page.headline.trim(),
+    summary: page.summary.trim(),
+    highlights: page.highlights.map((item) => item.trim()),
+    sections: page.sections.map((item) => ({
+      heading: item.heading.trim(),
+      body: item.body.trim(),
+    })),
+    questions: page.questions.map((item) => ({
+      question: item.question.trim(),
+      answer: item.answer.trim(),
+    })),
   };
 }
 
@@ -1018,5 +1092,182 @@ export function createProgramConfigurationService(database: Database) {
         },
       );
     },
-  };
+    setPage(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: ProgramPageInput & {
+        expectedRevision: number;
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          checkPage(body);
+          const row = (
+            await repository.setProgramSettingsStep(sql, 'set_program_page', {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programVersionId,
+              expectedRevision: body.expectedRevision,
+              answers: pagePayload(body),
+              commandId: idFor(
+                'program-page',
+                body.idempotencyKey,
+                programVersionId,
+              ),
+            })
+          ).rows[0];
+          return projectSettings(row!.settings as StoredSettings);
+        },
+      );
+    },
+    review(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const review = (
+            await repository.programReview(sql, [
+              principal.sessionId,
+              principal.digest,
+              organizationId,
+              programVersionId,
+            ])
+          ).rows[0]?.review;
+          if (!review)
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          return {
+            ...review,
+            reviewedAt: instant(review['reviewedAt']),
+          };
+        },
+      );
+    },
+    confirmReview(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: {
+        expectedRevision: number;
+        jurisdictionId: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const row = (
+            await repository.confirmProgramReview(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programVersionId,
+              expectedRevision: body.expectedRevision,
+              jurisdictionId: body.jurisdictionId,
+              commandId: idFor(
+                'program-review',
+                body.idempotencyKey,
+                programVersionId,
+              ),
+            })
+          ).rows[0];
+          return projectSettings(row!.settings as StoredSettings);
+        },
+      );
+    },
+    publish(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: { expectedRevision: number; idempotencyKey: string },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const row = (
+            await repository.publishConfiguredProgram(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programVersionId,
+              expectedRevision: body.expectedRevision,
+              commandId: idFor(
+                'program-publication',
+                body.idempotencyKey,
+                programVersionId,
+              ),
+            })
+          ).rows[0];
+          return projectRelease(row!.release as StoredRelease);
+        },
+      );
+    },
+    setRelease(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      command: 'set_program_registration' | 'set_program_page_live',
+      body: { expectedRevision: number; value: boolean; idempotencyKey: string },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const row = (
+            await repository.setProgramRelease(sql, command, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programVersionId,
+              expectedRevision: body.expectedRevision,
+              value: body.value,
+              commandId: idFor(command, body.idempotencyKey, programVersionId),
+            })
+          ).rows[0];
+          return projectRelease(row!.release as StoredRelease);
+        },
+      );
+    },
+    async publicPage(programId: string) {
+      const page = await database.run({ readOnly: true }, async (sql) =>
+        (await repository.publicProgramPage(sql, programId)).rows[0]?.page,
+      );
+      if (!page)
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      // The public settings carry no review; the response schema keeps only
+      // the published facts.
+      const settings = page['settings'] as StoredSettings;
+      return {
+        ...page,
+        settings: projectSettings({
+          ...settings,
+          review: {
+            jurisdictionId: null,
+            reviewedRevision: null,
+            reviewedAt: null,
+            current: true,
+          },
+        }),
+      };
+    },  };
 }

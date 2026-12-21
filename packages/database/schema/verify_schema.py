@@ -257,6 +257,9 @@ EXPECTED_TRIGGERS = {
     ("program_version_calendar_dates", "program_version_calendar_dates_frozen"),
     # Forward 0167 registration windows frozen once the version leaves draft.
     ("program_version_registration_windows", "program_version_registration_windows_frozen"),
+    ("program_version_page_sections", "program_version_page_sections_frozen"),
+    ("program_version_page_questions", "program_version_page_questions_frozen"),
+    ("program_version_settings", "program_version_settings_page_highlights"),
     ("interest_events", "notify_organization_event_publication"),
     # Forward 0115 purchase notifications.
     ("purchase_fulfillments", "notify_purchase_fulfilled"),

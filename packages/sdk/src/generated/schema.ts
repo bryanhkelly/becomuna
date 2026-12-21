@@ -8481,6 +8481,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write a draft program's public page
+         * @description Sets the headline and summary, up to six highlights, eight sections and twelve questions families ask. Facts such as dates, ages, price and place come from the other answers and are not written here. Checked against the expected settings revision; replays by idempotency key.
+         */
+        put: operations["setProgramPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What follows from a program version’s answers
+         * @description What the organization must do, what families must provide and what families will see and acknowledge, each with its reason; the claims the page makes that need evidence; and the jurisdictions whose published requirements the review can add.
+         */
+        get: operations["getProgramReview"];
+        /**
+         * Confirm the review of a draft program
+         * @description Confirms the answers and what follows from them, optionally within a jurisdiction. Every earlier step must be answered. Any later change makes the review stale. Checked against the expected settings revision; replays by idempotency key.
+         */
+        put: operations["confirmProgramReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a reviewed draft program
+         * @description Publishes the version, makes the program active and creates the offering families register through. Needs the review confirmed for the current answers. Registration stays closed and the page stays down until their own commands. Replays by idempotency key.
+         */
+        post: operations["publishConfiguredProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open or close a published program's registration
+         * @description Records whether families may register for the published program. Checked against the expected release revision; replays by idempotency key.
+         */
+        put: operations["setProgramRegistration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/page-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a published program's page live or take it down
+         * @description A live page is readable by anyone. Checked against the expected release revision; replays by idempotency key.
+         */
+        put: operations["setProgramPageLive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/programs/{programId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A program's live public page
+         * @description The page an organization put live: what it wrote and the facts from its answers. Not found unless the page is live.
+         */
+        get: operations["getPublicProgramPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/surveys": {
         parameters: {
             query?: never;
@@ -90951,14 +91075,48 @@ export interface operations {
                                 refundTerms: string | null;
                                 fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
                             };
+                            page: {
+                                headline: string | null;
+                                summary: string | null;
+                                highlights: string[];
+                                sections: {
+                                    heading: string;
+                                    body: string;
+                                }[];
+                                questions: {
+                                    question: string;
+                                    answer: string;
+                                }[];
+                            };
+                            review: {
+                                jurisdictionId: string | null;
+                                reviewedRevision: number | null;
+                                /** Format: date-time */
+                                reviewedAt: string | null;
+                                current: boolean;
+                            };
                             /** Format: date-time */
                             updatedAt: string;
                         } | null;
                         steps: {
                             /** @enum {string} */
-                            id: "start" | "audience" | "outcomes" | "rules" | "calendar" | "admission" | "pricing";
+                            id: "start" | "audience" | "outcomes" | "rules" | "calendar" | "admission" | "pricing" | "website" | "review" | "publish";
                             complete: boolean;
                         }[];
+                        release: {
+                            programVersionId: string;
+                            revision: number;
+                            offeringId: string;
+                            offeringVersionId: string;
+                            /** Format: date-time */
+                            publishedAt: string;
+                            registrationOpen: boolean;
+                            /** Format: date-time */
+                            registrationChangedAt: string | null;
+                            pageLive: boolean;
+                            /** Format: date-time */
+                            pageChangedAt: string | null;
+                        } | null;
                         editable: boolean;
                     };
                 };
@@ -91415,14 +91573,48 @@ export interface operations {
                                 refundTerms: string | null;
                                 fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
                             };
+                            page: {
+                                headline: string | null;
+                                summary: string | null;
+                                highlights: string[];
+                                sections: {
+                                    heading: string;
+                                    body: string;
+                                }[];
+                                questions: {
+                                    question: string;
+                                    answer: string;
+                                }[];
+                            };
+                            review: {
+                                jurisdictionId: string | null;
+                                reviewedRevision: number | null;
+                                /** Format: date-time */
+                                reviewedAt: string | null;
+                                current: boolean;
+                            };
                             /** Format: date-time */
                             updatedAt: string;
                         } | null;
                         steps: {
                             /** @enum {string} */
-                            id: "start" | "audience" | "outcomes" | "rules" | "calendar" | "admission" | "pricing";
+                            id: "start" | "audience" | "outcomes" | "rules" | "calendar" | "admission" | "pricing" | "website" | "review" | "publish";
                             complete: boolean;
                         }[];
+                        release: {
+                            programVersionId: string;
+                            revision: number;
+                            offeringId: string;
+                            offeringVersionId: string;
+                            /** Format: date-time */
+                            publishedAt: string;
+                            registrationOpen: boolean;
+                            /** Format: date-time */
+                            registrationChangedAt: string | null;
+                            pageLive: boolean;
+                            /** Format: date-time */
+                            pageChangedAt: string | null;
+                        } | null;
                         editable: boolean;
                     };
                 };
@@ -91675,6 +91867,26 @@ export interface operations {
                             refundPolicy: "none" | "full_before_start" | "prorated" | "custom" | null;
                             refundTerms: string | null;
                             fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
+                        };
+                        page: {
+                            headline: string | null;
+                            summary: string | null;
+                            highlights: string[];
+                            sections: {
+                                heading: string;
+                                body: string;
+                            }[];
+                            questions: {
+                                question: string;
+                                answer: string;
+                            }[];
+                        };
+                        review: {
+                            jurisdictionId: string | null;
+                            reviewedRevision: number | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            current: boolean;
                         };
                         /** Format: date-time */
                         updatedAt: string;
@@ -92516,6 +92728,26 @@ export interface operations {
                             refundTerms: string | null;
                             fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
                         };
+                        page: {
+                            headline: string | null;
+                            summary: string | null;
+                            highlights: string[];
+                            sections: {
+                                heading: string;
+                                body: string;
+                            }[];
+                            questions: {
+                                question: string;
+                                answer: string;
+                            }[];
+                        };
+                        review: {
+                            jurisdictionId: string | null;
+                            reviewedRevision: number | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            current: boolean;
+                        };
                         /** Format: date-time */
                         updatedAt: string;
                     };
@@ -92802,6 +93034,26 @@ export interface operations {
                             refundPolicy: "none" | "full_before_start" | "prorated" | "custom" | null;
                             refundTerms: string | null;
                             fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
+                        };
+                        page: {
+                            headline: string | null;
+                            summary: string | null;
+                            highlights: string[];
+                            sections: {
+                                heading: string;
+                                body: string;
+                            }[];
+                            questions: {
+                                question: string;
+                                answer: string;
+                            }[];
+                        };
+                        review: {
+                            jurisdictionId: string | null;
+                            reviewedRevision: number | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            current: boolean;
                         };
                         /** Format: date-time */
                         updatedAt: string;
@@ -93222,6 +93474,26 @@ export interface operations {
                             refundTerms: string | null;
                             fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
                         };
+                        page: {
+                            headline: string | null;
+                            summary: string | null;
+                            highlights: string[];
+                            sections: {
+                                heading: string;
+                                body: string;
+                            }[];
+                            questions: {
+                                question: string;
+                                answer: string;
+                            }[];
+                        };
+                        review: {
+                            jurisdictionId: string | null;
+                            reviewedRevision: number | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            current: boolean;
+                        };
                         /** Format: date-time */
                         updatedAt: string;
                     };
@@ -93511,6 +93783,26 @@ export interface operations {
                             refundTerms: string | null;
                             fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
                         };
+                        page: {
+                            headline: string | null;
+                            summary: string | null;
+                            highlights: string[];
+                            sections: {
+                                heading: string;
+                                body: string;
+                            }[];
+                            questions: {
+                                question: string;
+                                answer: string;
+                            }[];
+                        };
+                        review: {
+                            jurisdictionId: string | null;
+                            reviewedRevision: number | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            current: boolean;
+                        };
                         /** Format: date-time */
                         updatedAt: string;
                     };
@@ -93794,6 +94086,26 @@ export interface operations {
                             refundTerms: string | null;
                             fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
                         };
+                        page: {
+                            headline: string | null;
+                            summary: string | null;
+                            highlights: string[];
+                            sections: {
+                                heading: string;
+                                body: string;
+                            }[];
+                            questions: {
+                                question: string;
+                                answer: string;
+                            }[];
+                        };
+                        review: {
+                            jurisdictionId: string | null;
+                            reviewedRevision: number | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            current: boolean;
+                        };
                         /** Format: date-time */
                         updatedAt: string;
                     };
@@ -93891,6 +94203,1458 @@ export interface operations {
             };
             /** @description Default Response */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setProgramPage: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    headline: string;
+                    summary: string;
+                    highlights: string[];
+                    sections: {
+                        heading: string;
+                        body: string;
+                    }[];
+                    questions: {
+                        question: string;
+                        answer: string;
+                    }[];
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programVersionId: string;
+                        revision: number;
+                        blueprintVersionId: string | null;
+                        audience: {
+                            /** @enum {string} */
+                            audience: "minors" | "adults" | "both";
+                            /** @enum {string|null} */
+                            minorBasis: "grade" | "age" | null;
+                            minorBands: string[];
+                            adultBands: string[];
+                            customMinAge: number | null;
+                            customMaxAge: number | null;
+                            /** @enum {string} */
+                            ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                            /** Format: date */
+                            ageCutoffDate: string | null;
+                            /** @enum {string} */
+                            familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                            ageExceptionsAllowed: boolean;
+                            minAge: number;
+                            maxAge: number | null;
+                        };
+                        outcomes: {
+                            isCredit: boolean | null;
+                            isCertificate: boolean | null;
+                            credentials: {
+                                /** @enum {string} */
+                                type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                                issuerOrganizationId: string | null;
+                                issuerName: string | null;
+                                /** @enum {string|null} */
+                                unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                                unitAmount: string | null;
+                                contactHours: string | null;
+                                certifyingBody: string | null;
+                                examName: string | null;
+                                completionRule: string | null;
+                                /** @enum {string} */
+                                outcome: "credit" | "certificate";
+                            }[];
+                        };
+                        rules: {
+                            minimumAttendancePercent: number | null;
+                            minimumSeatHours: string | null;
+                            assessmentRequired: boolean;
+                            learnersPerAdult: number | null;
+                            curriculumApprovalRequired: boolean;
+                            eligibility: {
+                                /** @enum {string} */
+                                kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                description: string;
+                                /** @enum {string} */
+                                verification: "self_attested" | "document" | "staff_review";
+                            }[];
+                            /** @enum {string|null} */
+                            attendanceStyle: "per_session" | "daily_sign_in_out" | null;
+                        };
+                        calendar: {
+                            /** Format: date */
+                            startsOn: string | null;
+                            /** Format: date */
+                            endsOn: string | null;
+                            ongoing: boolean;
+                            /** Format: date */
+                            reviewOn: string | null;
+                            /** @enum {string|null} */
+                            calendarSource: "own" | "academic_year" | null;
+                            academicYearId: string | null;
+                            dates: {
+                                /** @enum {string} */
+                                kind: "term" | "holiday" | "closure" | "special" | "makeup" | "orientation" | "drop_deadline" | "completion";
+                                name: string;
+                                /** Format: date */
+                                startsOn: string;
+                                /** Format: date */
+                                endsOn: string | null;
+                            }[];
+                            /** @enum {string|null} */
+                            pattern: "weekly" | "daily" | "intensive" | "one_time" | "self_paced" | null;
+                            daysOfWeek: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+                            startTime: string | null;
+                            endTime: string | null;
+                            timezone: string | null;
+                            /** @enum {string|null} */
+                            deliveryMode: "onsite" | "online_live" | "self_paced" | "blended" | "facilitated" | null;
+                            onsiteDaysPerWeek: number | null;
+                            onsiteSupervised: boolean;
+                            siteId: string | null;
+                            adoptedDates: {
+                                /** @enum {string} */
+                                kind: "term" | "holiday" | "closure" | "special" | "makeup" | "orientation" | "drop_deadline" | "completion";
+                                name: string;
+                                /** Format: date */
+                                startsOn: string;
+                                /** Format: date */
+                                endsOn: string | null;
+                            }[];
+                        };
+                        admission: {
+                            /** @enum {string|null} */
+                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            /** @enum {string|null} */
+                            commitment: "full_program" | "drop_in" | null;
+                            capacity: number | null;
+                            waitlist: boolean;
+                            familyEnrollment: boolean;
+                            registrationWindows: {
+                                label: string;
+                                /** Format: date */
+                                opensOn: string;
+                                /** Format: date */
+                                closesOn: string;
+                                /** Format: date */
+                                lateUntil: string | null;
+                            }[];
+                        };
+                        pricing: {
+                            /** @enum {string|null} */
+                            priceModel: "free" | "tuition" | "per_session" | "subscription" | "sponsored" | null;
+                            amount: string | null;
+                            currency: string | null;
+                            /** @enum {string|null} */
+                            billingInterval: "month" | "year" | null;
+                            /** @enum {string|null} */
+                            refundPolicy: "none" | "full_before_start" | "prorated" | "custom" | null;
+                            refundTerms: string | null;
+                            fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
+                        };
+                        page: {
+                            headline: string | null;
+                            summary: string | null;
+                            highlights: string[];
+                            sections: {
+                                heading: string;
+                                body: string;
+                            }[];
+                            questions: {
+                                question: string;
+                                answer: string;
+                            }[];
+                        };
+                        review: {
+                            jurisdictionId: string | null;
+                            reviewedRevision: number | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            current: boolean;
+                        };
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getProgramReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jurisdictionId: string | null;
+                        reviewedRevision: number | null;
+                        /** Format: date-time */
+                        reviewedAt: string | null;
+                        current: boolean | null;
+                        organization: {
+                            id: string;
+                            label: string;
+                            reason: string;
+                            source?: string;
+                            /** @enum {string} */
+                            state: "ready" | "pending" | "blocked";
+                        }[];
+                        families: {
+                            id: string;
+                            label: string;
+                            reason: string;
+                            source?: string;
+                            /** @enum {string} */
+                            state: "ready" | "pending" | "blocked";
+                        }[];
+                        acknowledgements: {
+                            id: string;
+                            label: string;
+                            reason: string;
+                            source?: string;
+                            /** @enum {string} */
+                            state: "ready" | "pending" | "blocked";
+                        }[];
+                        claims: {
+                            id: string;
+                            label: string;
+                            reason: string;
+                            /** @enum {string} */
+                            state: "verified" | "needs_evidence";
+                        }[];
+                        jurisdictions: {
+                            jurisdictionId: string;
+                            name: string;
+                            code: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    confirmProgramReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    jurisdictionId: string | null;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programVersionId: string;
+                        revision: number;
+                        blueprintVersionId: string | null;
+                        audience: {
+                            /** @enum {string} */
+                            audience: "minors" | "adults" | "both";
+                            /** @enum {string|null} */
+                            minorBasis: "grade" | "age" | null;
+                            minorBands: string[];
+                            adultBands: string[];
+                            customMinAge: number | null;
+                            customMaxAge: number | null;
+                            /** @enum {string} */
+                            ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                            /** Format: date */
+                            ageCutoffDate: string | null;
+                            /** @enum {string} */
+                            familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                            ageExceptionsAllowed: boolean;
+                            minAge: number;
+                            maxAge: number | null;
+                        };
+                        outcomes: {
+                            isCredit: boolean | null;
+                            isCertificate: boolean | null;
+                            credentials: {
+                                /** @enum {string} */
+                                type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                                issuerOrganizationId: string | null;
+                                issuerName: string | null;
+                                /** @enum {string|null} */
+                                unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                                unitAmount: string | null;
+                                contactHours: string | null;
+                                certifyingBody: string | null;
+                                examName: string | null;
+                                completionRule: string | null;
+                                /** @enum {string} */
+                                outcome: "credit" | "certificate";
+                            }[];
+                        };
+                        rules: {
+                            minimumAttendancePercent: number | null;
+                            minimumSeatHours: string | null;
+                            assessmentRequired: boolean;
+                            learnersPerAdult: number | null;
+                            curriculumApprovalRequired: boolean;
+                            eligibility: {
+                                /** @enum {string} */
+                                kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                description: string;
+                                /** @enum {string} */
+                                verification: "self_attested" | "document" | "staff_review";
+                            }[];
+                            /** @enum {string|null} */
+                            attendanceStyle: "per_session" | "daily_sign_in_out" | null;
+                        };
+                        calendar: {
+                            /** Format: date */
+                            startsOn: string | null;
+                            /** Format: date */
+                            endsOn: string | null;
+                            ongoing: boolean;
+                            /** Format: date */
+                            reviewOn: string | null;
+                            /** @enum {string|null} */
+                            calendarSource: "own" | "academic_year" | null;
+                            academicYearId: string | null;
+                            dates: {
+                                /** @enum {string} */
+                                kind: "term" | "holiday" | "closure" | "special" | "makeup" | "orientation" | "drop_deadline" | "completion";
+                                name: string;
+                                /** Format: date */
+                                startsOn: string;
+                                /** Format: date */
+                                endsOn: string | null;
+                            }[];
+                            /** @enum {string|null} */
+                            pattern: "weekly" | "daily" | "intensive" | "one_time" | "self_paced" | null;
+                            daysOfWeek: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+                            startTime: string | null;
+                            endTime: string | null;
+                            timezone: string | null;
+                            /** @enum {string|null} */
+                            deliveryMode: "onsite" | "online_live" | "self_paced" | "blended" | "facilitated" | null;
+                            onsiteDaysPerWeek: number | null;
+                            onsiteSupervised: boolean;
+                            siteId: string | null;
+                            adoptedDates: {
+                                /** @enum {string} */
+                                kind: "term" | "holiday" | "closure" | "special" | "makeup" | "orientation" | "drop_deadline" | "completion";
+                                name: string;
+                                /** Format: date */
+                                startsOn: string;
+                                /** Format: date */
+                                endsOn: string | null;
+                            }[];
+                        };
+                        admission: {
+                            /** @enum {string|null} */
+                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            /** @enum {string|null} */
+                            commitment: "full_program" | "drop_in" | null;
+                            capacity: number | null;
+                            waitlist: boolean;
+                            familyEnrollment: boolean;
+                            registrationWindows: {
+                                label: string;
+                                /** Format: date */
+                                opensOn: string;
+                                /** Format: date */
+                                closesOn: string;
+                                /** Format: date */
+                                lateUntil: string | null;
+                            }[];
+                        };
+                        pricing: {
+                            /** @enum {string|null} */
+                            priceModel: "free" | "tuition" | "per_session" | "subscription" | "sponsored" | null;
+                            amount: string | null;
+                            currency: string | null;
+                            /** @enum {string|null} */
+                            billingInterval: "month" | "year" | null;
+                            /** @enum {string|null} */
+                            refundPolicy: "none" | "full_before_start" | "prorated" | "custom" | null;
+                            refundTerms: string | null;
+                            fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
+                        };
+                        page: {
+                            headline: string | null;
+                            summary: string | null;
+                            highlights: string[];
+                            sections: {
+                                heading: string;
+                                body: string;
+                            }[];
+                            questions: {
+                                question: string;
+                                answer: string;
+                            }[];
+                        };
+                        review: {
+                            jurisdictionId: string | null;
+                            reviewedRevision: number | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            current: boolean;
+                        };
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    publishConfiguredProgram: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programVersionId: string;
+                        revision: number;
+                        offeringId: string;
+                        offeringVersionId: string;
+                        /** Format: date-time */
+                        publishedAt: string;
+                        registrationOpen: boolean;
+                        /** Format: date-time */
+                        registrationChangedAt: string | null;
+                        pageLive: boolean;
+                        /** Format: date-time */
+                        pageChangedAt: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setProgramRegistration: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    open: boolean;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programVersionId: string;
+                        revision: number;
+                        offeringId: string;
+                        offeringVersionId: string;
+                        /** Format: date-time */
+                        publishedAt: string;
+                        registrationOpen: boolean;
+                        /** Format: date-time */
+                        registrationChangedAt: string | null;
+                        pageLive: boolean;
+                        /** Format: date-time */
+                        pageChangedAt: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setProgramPageLive: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    live: boolean;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programVersionId: string;
+                        revision: number;
+                        offeringId: string;
+                        offeringVersionId: string;
+                        /** Format: date-time */
+                        publishedAt: string;
+                        registrationOpen: boolean;
+                        /** Format: date-time */
+                        registrationChangedAt: string | null;
+                        pageLive: boolean;
+                        /** Format: date-time */
+                        pageChangedAt: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getPublicProgramPage: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                programId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        programId: string;
+                        title: string;
+                        organizationName: string;
+                        registrationOpen: boolean;
+                        settings: {
+                            programVersionId: string;
+                            audience: {
+                                /** @enum {string} */
+                                audience: "minors" | "adults" | "both";
+                                /** @enum {string|null} */
+                                minorBasis: "grade" | "age" | null;
+                                minorBands: string[];
+                                adultBands: string[];
+                                customMinAge: number | null;
+                                customMaxAge: number | null;
+                                /** @enum {string} */
+                                ageMeasuredOn: "program_start" | "cutoff_date" | "enrollment_date";
+                                /** Format: date */
+                                ageCutoffDate: string | null;
+                                /** @enum {string} */
+                                familyParticipation: "none" | "guardian_may_attend" | "guardian_must_attend";
+                                ageExceptionsAllowed: boolean;
+                                minAge: number;
+                                maxAge: number | null;
+                            };
+                            outcomes: {
+                                isCredit: boolean | null;
+                                isCertificate: boolean | null;
+                                credentials: {
+                                    /** @enum {string} */
+                                    type: "high_school" | "college" | "dual_credit" | "ceu" | "completion_certificate" | "participation_certificate" | "industry_certification_prep" | "badge" | "diploma" | "equivalency_exam_prep";
+                                    issuerOrganizationId: string | null;
+                                    issuerName: string | null;
+                                    /** @enum {string|null} */
+                                    unitType: "carnegie_unit" | "semester_hour" | "quarter_hour" | "ceu" | null;
+                                    unitAmount: string | null;
+                                    contactHours: string | null;
+                                    certifyingBody: string | null;
+                                    examName: string | null;
+                                    completionRule: string | null;
+                                    /** @enum {string} */
+                                    outcome: "credit" | "certificate";
+                                }[];
+                            };
+                            rules: {
+                                minimumAttendancePercent: number | null;
+                                minimumSeatHours: string | null;
+                                assessmentRequired: boolean;
+                                learnersPerAdult: number | null;
+                                curriculumApprovalRequired: boolean;
+                                eligibility: {
+                                    /** @enum {string} */
+                                    kind: "residency" | "membership" | "prerequisite" | "placement" | "school_status" | "income";
+                                    description: string;
+                                    /** @enum {string} */
+                                    verification: "self_attested" | "document" | "staff_review";
+                                }[];
+                                /** @enum {string|null} */
+                                attendanceStyle: "per_session" | "daily_sign_in_out" | null;
+                            };
+                            calendar: {
+                                /** Format: date */
+                                startsOn: string | null;
+                                /** Format: date */
+                                endsOn: string | null;
+                                ongoing: boolean;
+                                /** Format: date */
+                                reviewOn: string | null;
+                                /** @enum {string|null} */
+                                calendarSource: "own" | "academic_year" | null;
+                                academicYearId: string | null;
+                                dates: {
+                                    /** @enum {string} */
+                                    kind: "term" | "holiday" | "closure" | "special" | "makeup" | "orientation" | "drop_deadline" | "completion";
+                                    name: string;
+                                    /** Format: date */
+                                    startsOn: string;
+                                    /** Format: date */
+                                    endsOn: string | null;
+                                }[];
+                                /** @enum {string|null} */
+                                pattern: "weekly" | "daily" | "intensive" | "one_time" | "self_paced" | null;
+                                daysOfWeek: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+                                startTime: string | null;
+                                endTime: string | null;
+                                timezone: string | null;
+                                /** @enum {string|null} */
+                                deliveryMode: "onsite" | "online_live" | "self_paced" | "blended" | "facilitated" | null;
+                                onsiteDaysPerWeek: number | null;
+                                onsiteSupervised: boolean;
+                                siteId: string | null;
+                                adoptedDates: {
+                                    /** @enum {string} */
+                                    kind: "term" | "holiday" | "closure" | "special" | "makeup" | "orientation" | "drop_deadline" | "completion";
+                                    name: string;
+                                    /** Format: date */
+                                    startsOn: string;
+                                    /** Format: date */
+                                    endsOn: string | null;
+                                }[];
+                            };
+                            admission: {
+                                /** @enum {string|null} */
+                                admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                                /** @enum {string|null} */
+                                commitment: "full_program" | "drop_in" | null;
+                                capacity: number | null;
+                                waitlist: boolean;
+                                familyEnrollment: boolean;
+                                registrationWindows: {
+                                    label: string;
+                                    /** Format: date */
+                                    opensOn: string;
+                                    /** Format: date */
+                                    closesOn: string;
+                                    /** Format: date */
+                                    lateUntil: string | null;
+                                }[];
+                            };
+                            pricing: {
+                                /** @enum {string|null} */
+                                priceModel: "free" | "tuition" | "per_session" | "subscription" | "sponsored" | null;
+                                amount: string | null;
+                                currency: string | null;
+                                /** @enum {string|null} */
+                                billingInterval: "month" | "year" | null;
+                                /** @enum {string|null} */
+                                refundPolicy: "none" | "full_before_start" | "prorated" | "custom" | null;
+                                refundTerms: string | null;
+                                fundingSources: ("esa" | "cclc_21st" | "workforce" | "childcare_subsidy" | "scholarship" | "employer")[];
+                            };
+                            page: {
+                                headline: string | null;
+                                summary: string | null;
+                                highlights: string[];
+                                sections: {
+                                    heading: string;
+                                    body: string;
+                                }[];
+                                questions: {
+                                    question: string;
+                                    answer: string;
+                                }[];
+                            };
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

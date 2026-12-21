@@ -16,6 +16,7 @@ import {
   type ProgramAudienceInput,
   type ProgramCalendarInput,
   type ProgramCredentialInput,
+  type ProgramPageInput,
   type ProgramPricingInput,
   type ProgramRulesInput,
 } from './program-configuration-service.js';
@@ -349,6 +350,43 @@ const pricingOutput = recordSchemaOf({
   priceModel: nullableOf(priceModelEnum),
 });
 
+const pageFields = {
+  headline: { type: 'string', minLength: 1, maxLength: 120 },
+  summary: { type: 'string', minLength: 1, maxLength: 400 },
+  highlights: {
+    type: 'array',
+    maxItems: 6,
+    items: { type: 'string', minLength: 1, maxLength: 120 },
+  },
+  sections: {
+    type: 'array',
+    maxItems: 8,
+    items: recordSchemaOf({
+      heading: { type: 'string', minLength: 1, maxLength: 120 },
+      body: { type: 'string', minLength: 1, maxLength: 4000 },
+    }),
+  },
+  questions: {
+    type: 'array',
+    maxItems: 12,
+    items: recordSchemaOf({
+      question: { type: 'string', minLength: 1, maxLength: 200 },
+      answer: { type: 'string', minLength: 1, maxLength: 2000 },
+    }),
+  },
+} as const;
+const pageOutput = recordSchemaOf({
+  ...pageFields,
+  headline: { type: 'string', nullable: true },
+  summary: { type: 'string', nullable: true },
+});
+const reviewOutput = recordSchemaOf({
+  jurisdictionId: nullableUuid,
+  reviewedRevision: { type: 'integer', nullable: true },
+  reviewedAt: { ...instantSchema, nullable: true },
+  current: { type: 'boolean' },
+});
+
 const settingsSchema = recordSchemaOf({
   programVersionId: uuidSchema,
   revision: { type: 'integer' },
@@ -363,7 +401,60 @@ const settingsSchema = recordSchemaOf({
   calendar: calendarOutput,
   admission: admissionOutput,
   pricing: pricingOutput,
+  page: pageOutput,
+  review: reviewOutput,
   updatedAt: instantSchema,
+});
+
+const releaseSchema = recordSchemaOf({
+  programVersionId: uuidSchema,
+  revision: { type: 'integer', minimum: 1 },
+  offeringId: uuidSchema,
+  offeringVersionId: uuidSchema,
+  publishedAt: instantSchema,
+  registrationOpen: { type: 'boolean' },
+  registrationChangedAt: { ...instantSchema, nullable: true },
+  pageLive: { type: 'boolean' },
+  pageChangedAt: { ...instantSchema, nullable: true },
+});
+
+const obligationSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'label', 'reason', 'state'],
+    properties: {
+      id: text,
+      label: text,
+      reason: text,
+      source: text,
+      state: { type: 'string', enum: ['ready', 'pending', 'blocked'] },
+    },
+  },
+} as const;
+
+const programReviewSchema = recordSchemaOf({
+  jurisdictionId: nullableUuid,
+  reviewedRevision: { type: 'integer', nullable: true },
+  reviewedAt: { ...instantSchema, nullable: true },
+  current: { type: 'boolean', nullable: true },
+  organization: obligationSchema,
+  families: obligationSchema,
+  acknowledgements: obligationSchema,
+  claims: {
+    type: 'array',
+    items: recordSchemaOf({
+      id: text,
+      label: text,
+      reason: text,
+      state: { type: 'string', enum: ['verified', 'needs_evidence'] },
+    }),
+  },
+  jurisdictions: {
+    type: 'array',
+    items: recordSchemaOf({ jurisdictionId: uuidSchema, name: text, code: text }),
+  },
 });
 
 function field<T extends object>(value: T) {
@@ -462,11 +553,15 @@ const configurationSchema = recordSchemaOf({
           'calendar',
           'admission',
           'pricing',
+          'website',
+          'review',
+          'publish',
         ],
       },
       complete: { type: 'boolean' },
     }),
   },
+  release: { ...releaseSchema, nullable: true },
   editable: { type: 'boolean' },
 });
 
@@ -1195,6 +1290,272 @@ export function registerProgramConfigurationRoutes(
         request.params.programVersionId.toLowerCase(),
         request.body,
       );
+    },
+  );
+  const versionParams = recordSchemaOf({
+    organizationId: uuidSchema,
+    programVersionId: uuidSchema,
+  });
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: ProgramPageInput & {
+      expectedRevision: number;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/page',
+    {
+      schema: {
+        operationId: 'setProgramPage',
+        tags: ['Programs'],
+        summary: "Write a draft program's public page",
+        description:
+          'Sets the headline and summary, up to six highlights, eight sections and twelve questions families ask. Facts such as dates, ages, price and place come from the other answers and are not written here. Checked against the expected settings revision; replays by idempotency key.',
+        security,
+        params: versionParams,
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          ...pageFields,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: settingsSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.setPage(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.get<{ Params: { organizationId: string; programVersionId: string } }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/review',
+    {
+      schema: {
+        operationId: 'getProgramReview',
+        tags: ['Programs'],
+        summary: 'What follows from a program version’s answers',
+        description:
+          'What the organization must do, what families must provide and what families will see and acknowledge, each with its reason; the claims the page makes that need evidence; and the jurisdictions whose published requirements the review can add.',
+        security,
+        params: versionParams,
+        response: { 200: programReviewSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.review(
+        pathOrganizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+      );
+    },
+  );
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: {
+      expectedRevision: number;
+      jurisdictionId: string | null;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/review',
+    {
+      schema: {
+        operationId: 'confirmProgramReview',
+        tags: ['Programs'],
+        summary: 'Confirm the review of a draft program',
+        description:
+          'Confirms the answers and what follows from them, optionally within a jurisdiction. Every earlier step must be answered. Any later change makes the review stale. Checked against the expected settings revision; replays by idempotency key.',
+        security,
+        params: versionParams,
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          jurisdictionId: nullableUuid,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: settingsSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.confirmReview(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        {
+          ...request.body,
+          jurisdictionId: request.body.jurisdictionId?.toLowerCase() ?? null,
+        },
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: { expectedRevision: number; idempotencyKey: string };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/publication',
+    {
+      schema: {
+        operationId: 'publishConfiguredProgram',
+        tags: ['Programs'],
+        summary: 'Publish a reviewed draft program',
+        description:
+          'Publishes the version, makes the program active and creates the offering families register through. Needs the review confirmed for the current answers. Registration stays closed and the page stays down until their own commands. Replays by idempotency key.',
+        security,
+        params: versionParams,
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: releaseSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.publish(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: { expectedRevision: number; open: boolean; idempotencyKey: string };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/registration',
+    {
+      schema: {
+        operationId: 'setProgramRegistration',
+        tags: ['Programs'],
+        summary: "Open or close a published program's registration",
+        description:
+          'Records whether families may register for the published program. Checked against the expected release revision; replays by idempotency key.',
+        security,
+        params: versionParams,
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          open: { type: 'boolean' },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: releaseSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.setRelease(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        'set_program_registration',
+        {
+          expectedRevision: request.body.expectedRevision,
+          value: request.body.open,
+          idempotencyKey: request.body.idempotencyKey,
+        },
+      );
+    },
+  );
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: { expectedRevision: number; live: boolean; idempotencyKey: string };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/page-state',
+    {
+      schema: {
+        operationId: 'setProgramPageLive',
+        tags: ['Programs'],
+        summary: "Put a published program's page live or take it down",
+        description:
+          'A live page is readable by anyone. Checked against the expected release revision; replays by idempotency key.',
+        security,
+        params: versionParams,
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          live: { type: 'boolean' },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: releaseSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.setRelease(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        'set_program_page_live',
+        {
+          expectedRevision: request.body.expectedRevision,
+          value: request.body.live,
+          idempotencyKey: request.body.idempotencyKey,
+        },
+      );
+    },
+  );
+
+  app.get<{ Params: { programId: string } }>(
+    '/api/v1/public/programs/:programId',
+    {
+      schema: {
+        operationId: 'getPublicProgramPage',
+        tags: ['Programs'],
+        summary: "A program's live public page",
+        description:
+          'The page an organization put live: what it wrote and the facts from its answers. Not found unless the page is live.',
+        security: [],
+        params: recordSchemaOf({ programId: uuidSchema }),
+        response: {
+          200: recordSchemaOf({
+            programId: uuidSchema,
+            title: text,
+            organizationName: text,
+            registrationOpen: { type: 'boolean' },
+            settings: {
+              type: 'object',
+              additionalProperties: false,
+              required: [
+                'programVersionId',
+                'audience',
+                'outcomes',
+                'rules',
+                'calendar',
+                'admission',
+                'pricing',
+                'page',
+                'updatedAt',
+              ],
+              properties: {
+                programVersionId: uuidSchema,
+                audience: audienceOutput,
+                outcomes: settingsSchema.properties.outcomes,
+                rules: rulesOutput,
+                calendar: calendarOutput,
+                admission: admissionOutput,
+                pricing: pricingOutput,
+                page: pageOutput,
+                updatedAt: instantSchema,
+              },
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.publicPage(request.params.programId.toLowerCase());
     },
   );
 }

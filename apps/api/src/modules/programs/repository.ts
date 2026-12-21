@@ -1959,6 +1959,8 @@ const settingsStepCommands = {
     'SELECT becomuna_auth.set_program_admission($1,$2,$3,$4,$5,$6::jsonb,$7) AS settings',
   set_program_pricing:
     'SELECT becomuna_auth.set_program_pricing($1,$2,$3,$4,$5,$6::jsonb,$7) AS settings',
+  set_program_page:
+    'SELECT becomuna_auth.set_program_page($1,$2,$3,$4,$5,$6::jsonb,$7) AS settings',
 } as const;
 
 export function setProgramSettingsStep(
@@ -2192,5 +2194,108 @@ export function getOrganizationCurriculumMeasures(
   return sql.query<{ measures: OrganizationCurriculumMeasures | null }>(
     'SELECT becomuna_auth.get_organization_curriculum_measures($1,$2,$3,$4) AS measures',
     values,
+  );
+}
+
+// Program Studio review and publication (0172): the review read and
+// confirmation, publication, registration and the live page.
+export function programReview(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    programVersionId: string,
+  ],
+) {
+  return sql.query<{ review: Record<string, unknown> | null }>(
+    'SELECT becomuna_auth.get_program_review($1,$2,$3,$4) AS review',
+    values,
+  );
+}
+
+export function confirmProgramReview(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    programVersionId: string;
+    expectedRevision: number;
+    jurisdictionId: string | null;
+    commandId: string;
+  },
+) {
+  return sql.query<{ settings: Record<string, unknown> }>(
+    'SELECT becomuna_auth.confirm_program_review($1,$2,$3,$4,$5,$6,$7) AS settings',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programVersionId,
+      input.expectedRevision,
+      input.jurisdictionId,
+      input.commandId,
+    ],
+  );
+}
+
+export function publishConfiguredProgram(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    programVersionId: string;
+    expectedRevision: number;
+    commandId: string;
+  },
+) {
+  return sql.query<{ release: Record<string, unknown> }>(
+    'SELECT becomuna_auth.publish_configured_program($1,$2,$3,$4,$5,$6) AS release',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programVersionId,
+      input.expectedRevision,
+      input.commandId,
+    ],
+  );
+}
+
+const releaseCommands = {
+  set_program_registration:
+    'SELECT becomuna_auth.set_program_registration($1,$2,$3,$4,$5,$6,$7) AS release',
+  set_program_page_live:
+    'SELECT becomuna_auth.set_program_page_live($1,$2,$3,$4,$5,$6,$7) AS release',
+} as const;
+
+export function setProgramRelease(
+  sql: Sql,
+  command: keyof typeof releaseCommands,
+  input: Command & {
+    organizationId: string;
+    programVersionId: string;
+    expectedRevision: number;
+    value: boolean;
+    commandId: string;
+  },
+) {
+  return sql.query<{ release: Record<string, unknown> }>(
+    releaseCommands[command],
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programVersionId,
+      input.expectedRevision,
+      input.value,
+      input.commandId,
+    ],
+  );
+}
+
+/** A program's live public page (0172), or nothing. No session. */
+export function publicProgramPage(sql: Sql, programId: string) {
+  return sql.query<{ page: Record<string, unknown> | null }>(
+    'SELECT becomuna_auth.public_program_page($1) AS page',
+    [programId],
   );
 }
