@@ -16,8 +16,13 @@ Owner-directed: Curriculum and Programs are presented as cards like Discover; Di
 
 Local: web typecheck, lint, format, architecture check, `brentwood:check`, `brentwood:test`, installed `brentwood:audit` and `brentwood:pages`, web tests and production build. Canonical `verify` and `browser-regression` run on the verification branch before main.
 
-## Limitations and remaining work
+## Remaining work
 
 - The curriculum and program APIs return no description, provider or subject, so those card lines stay blank until the reads add them.
 - The view choice is not remembered between visits.
 - Independent acceptance of the integrated revision.
+
+## References
+
+- [Web application composition](../../../engineering/WEB-APPLICATION-COMPOSITION.md)
+- [Page compositions](../../../../apps/web/page-compositions.json)
