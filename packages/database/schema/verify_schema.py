@@ -119,6 +119,8 @@ PRIVATE_EVIDENCE = {
     "launch_conversation_turns",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0159 keeps a site compliance upload to the site and document it was reserved for.
+    ("file_upload_intents", "site_compliance_upload_guard"),
     # Forward 0074 durable generation lineage guards.
     ("generation_run_dependencies", "generation_run_dependencies_immutable"),
     ("generation_execution_attempts", "generation_execution_attempts_guard"),
