@@ -254,5 +254,6 @@ BEGIN
 END $$;
 -- Native media (0132) executes after the installed resource assertions.
 \ir native_meeting_join.sql
+\ir organization_event_video.sql
 ROLLBACK;
 SELECT 'Resource grant lifecycle and Class Session launch scenarios passed' AS evidence;

@@ -1628,6 +1628,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0163-website-renderer-1-17 and recorded its artifact checksum",
       "skippedMessage": "skipped 0163-website-renderer-1-17; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0164-organization-event-video",
+      "sql": "0164-organization-event-video.sql",
+      "modelSha256": "d27db3a2ae01be941ef94d558059febaf68902ad6006d4450856c3f1a0e99de9",
+      "schemaSha256": "0d6cbbf1f61b53fe00cda15e4a5c96c1e16e390fbb64b53060b05b3d36a920ae",
+      "artifact": "../forward/0164-organization-event-video.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0164-organization-event-video and recorded its artifact checksum",
+      "skippedMessage": "skipped 0164-organization-event-video; recorded checksum matches the forward artifact"
     }
   ]
 }
