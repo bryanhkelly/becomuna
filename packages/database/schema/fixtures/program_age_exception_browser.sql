@@ -26,6 +26,8 @@ INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at
 VALUES('10000010-0000-4000-8000-000000000008','10000010-0000-4000-8000-000000000005','Young makers lab','active','onsite',now()-interval '1 day',now()+interval '30 days');
 INSERT INTO entity_refs(id,class_id,kind)
 VALUES('10000010-0000-4000-8000-000000000009','10000010-0000-4000-8000-000000000008','class');
+INSERT INTO registration_windows(id,deployment_id,class_id,opens_at,audience,eligibility,state)
+VALUES('10000010-0000-4000-8000-000000000015','10000010-0000-4000-8000-000000000005','10000010-0000-4000-8000-000000000008',now()-interval '2 days','open','{}','open');
 
 -- Jordan Rivers is 30: a learner of Harbor's operation, outside grades 6-8.
 INSERT INTO persons(id,given_name,family_name,status)
