@@ -327,7 +327,7 @@ export function registerCommunicationsRoutes(
     async (request) =>
       service.markAllRead(
         bearerCredential(request.headers.authorization),
-        (request.body ?? {}) as { through?: string },
+        request.body ?? {},
       ),
   );
 

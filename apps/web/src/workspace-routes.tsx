@@ -562,6 +562,8 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   { path: '/programs', element: <OverviewPage /> },
   { path: '/programs/new', element: <NewProgramStudioPage /> },
+  // The design reference's Programs address; here Programs is /programs.
+  { path: '/programs/overview', element: <Navigate to="/programs" replace /> },
   { path: '/programs/:programId', element: <ProgramRecordPage /> },
   { path: '/programs/:programId/studio', element: <ProgramStudioPage /> },
   { path: '/marketplace', element: <MarketplacePage /> },
