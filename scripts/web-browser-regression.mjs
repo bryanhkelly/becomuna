@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -472,6 +472,19 @@ try {
     ],
     { stdio: 'inherit' },
   );
+  execFileSync(
+    'psql',
+    [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-f',
+      'packages/database/schema/fixtures/program_age_exception_browser.sql',
+    ],
+    { stdio: 'inherit' },
+  );
   const auth = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
@@ -923,6 +936,157 @@ try {
       coverage.push({
         persona: persona.key,
         destination: '/me/settings (preferences, profile and data)',
+      });
+    } finally {
+      for (const context of contexts) await context.close();
+    }
+  }
+
+  // Age exceptions: the registrar asks for one learner in one Class whose
+  // program allows exceptions; the site leader of the Class's site approves
+  // it, and the enrollment the program refused then succeeds.
+  {
+    const harbor = '10000000-0000-4000-8000-000000000013';
+    const exceptionRow = 'Jordan Rivers in Young makers lab';
+    const enrollJordan = () =>
+      spawnSync(
+        'psql',
+        ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X', '-q'],
+        {
+          input: `INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
+            VALUES ('10000010-0000-4000-8000-000000000014','10000010-0000-4000-8000-000000000008',
+              '10000010-0000-4000-8000-000000000013','10000010-0000-4000-8000-000000000010','active',
+              'noncredit',now(),'10000010-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000003001');`,
+          encoding: 'utf8',
+        },
+      );
+    const refused = enrollJordan();
+    assert.notEqual(refused.status, 0, 'adult enrolled without an exception');
+    assert.match(refused.stderr, /not eligible for the program audience/);
+
+    const contexts = [];
+    try {
+      const registrar = await openSyntheticNativeSession({
+        personaKey: 'registrar',
+        organizationId: harbor,
+        baseUrl: apiUrl,
+        accessCode,
+      });
+      const registrarContext = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+      });
+      contexts.push(registrarContext);
+      const requester = await signedInPage(registrarContext, registrar, harbor);
+      await requester.goto(new URL('/enrollments', webUrl).toString());
+      await assertWorkspace(requester);
+      await requester
+        .getByRole('heading', { name: 'Age exceptions', exact: true })
+        .waitFor();
+      const classChoice = requester.locator('#age-exception-class');
+      await classChoice.click();
+      await classChoice.fill('Young makers lab');
+      await requester
+        .getByRole('option')
+        .filter({ hasText: 'Young makers lab' })
+        .first()
+        .click();
+      const learnerChoice = requester.locator('#age-exception-learner');
+      await learnerChoice.click();
+      await learnerChoice.fill('Jordan');
+      await requester
+        .getByRole('option')
+        .filter({ hasText: 'Jordan Rivers' })
+        .first()
+        .click();
+      await requester
+        .locator('#age-exception-reason')
+        .fill('Joins with a younger sibling as a helper.');
+      await requester
+        .getByRole('button', { name: 'Request an exception', exact: true })
+        .click();
+      const requestDialog = requester.getByRole('dialog', {
+        name: 'Request an age exception',
+      });
+      await requestDialog.waitFor();
+      const requested = requester.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname ===
+            `/api/v1/organizations/${harbor}/program-age-exceptions`,
+      );
+      await requestDialog
+        .getByRole('button', { name: 'Request exception', exact: true })
+        .click();
+      const requestResponse = await requested;
+      assert.equal(requestResponse.status(), 200, await requestResponse.text());
+      await requester.getByText('Exception requested.').waitFor();
+      await requester
+        .getByText('Waiting for a decision', { exact: true })
+        .first()
+        .waitFor();
+      // The registrar asks; only the site's or organization's managers decide.
+      assert.equal(
+        await requester
+          .getByRole('button', { name: 'Approve ' + exceptionRow })
+          .count(),
+        0,
+      );
+      assert.notEqual(enrollJordan().status, 0, 'enrolled on a request alone');
+      await requester.screenshot({
+        path: evidence + '/registrar-age-exception-requested-1440.png',
+        fullPage: true,
+      });
+
+      const leader = await openSyntheticNativeSession({
+        personaKey: 'site-leader',
+        organizationId: harbor,
+        baseUrl: apiUrl,
+        accessCode,
+      });
+      const leaderContext = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+      });
+      contexts.push(leaderContext);
+      const decider = await signedInPage(leaderContext, leader, harbor);
+      await decider.goto(new URL('/enrollments', webUrl).toString());
+      await assertWorkspace(decider);
+      await decider
+        .getByRole('button', { name: 'Approve ' + exceptionRow })
+        .click();
+      const approveDialog = decider.getByRole('dialog', {
+        name: 'Approve the age exception',
+      });
+      await approveDialog.waitFor();
+      const decided = decider.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith('/decision'),
+      );
+      await approveDialog
+        .getByRole('button', { name: 'Approve', exact: true })
+        .click();
+      const decision = await decided;
+      assert.equal(decision.status(), 200, await decision.text());
+      await decider
+        .getByText('Exception approved. The learner can now be enrolled.')
+        .waitFor();
+      await decider
+        .getByRole('button', { name: 'Revoke ' + exceptionRow })
+        .waitFor();
+      for (const width of [390, 1440]) {
+        await inspect(decider, 'Age exceptions', width);
+        await decider.screenshot({
+          path:
+            evidence + '/site-leader-age-exception-approved-' + width + '.png',
+          fullPage: true,
+        });
+      }
+      const enrolled = enrollJordan();
+      assert.equal(enrolled.status, 0, enrolled.stderr);
+      coverage.push({
+        persona: 'registrar and site-leader',
+        destination: '/enrollments',
+        check: 'program-age-exception-request-approve-enroll',
       });
     } finally {
       for (const context of contexts) await context.close();
