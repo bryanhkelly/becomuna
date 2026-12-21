@@ -10,6 +10,7 @@ Owner-directed follow-up to the learning catalog cards: Programs renders the can
 - **Programs** (`overview.tsx`) renders `ProgramsOverviewPage` with the organization's programs, their read state, Create program, the remembered view, the marketplace channel and the setup destinations, instead of assembling `DiscoveryPage`. `page-compositions.json` records the export.
 - `useCollectionViewMode(collection)` keeps each collection's card or list choice in this browser (`becomuna.collection-view.*`), falling back to cards when storage is blocked; unit tests cover both.
 - Program status `active` shows as Active.
+- `/programs/overview`, the design reference's Programs address, redirects to `/programs` instead of reading "overview" as a program id.
 
 ## Verification
 

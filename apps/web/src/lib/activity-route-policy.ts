@@ -352,6 +352,11 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'programs',
   },
+  // The design reference's Programs address; redirects to /programs.
+  '/programs/overview': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
   // Marketplace pages carry prices and licensing terms.
   '/marketplace': {
     policy: 'restricted',
