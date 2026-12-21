@@ -2940,6 +2940,80 @@ try {
         });
       }
       if (persona.key === 'platform-administrator') {
+        // Program Studio: an organization administrator creates a program
+        // from a blank start, then says who it's for and what learners earn,
+        // each saved through the canonical API.
+        await page.goto(new URL('/programs', webUrl).toString());
+        await page
+          .getByRole('link', { name: 'Create program', exact: true })
+          .first()
+          .click();
+        await page.waitForURL((url) => url.pathname === '/programs/new');
+        await page
+          .getByRole('heading', { name: 'Program Studio', exact: true })
+          .waitFor();
+        await page.getByRole('radio', { name: 'Blank program' }).check();
+        await page
+          .getByRole('textbox', { name: /Program name/ })
+          .fill('Evening robotics');
+        await page
+          .getByRole('textbox', { name: /Description/ })
+          .fill('Build and program robots after school.');
+        await page
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+        await page
+          .getByRole('heading', { name: "Who it's for", exact: true })
+          .waitFor();
+        await page.getByRole('checkbox', { name: /Grades 6-8/ }).check();
+        await page
+          .getByRole('button', { name: "Save who it's for", exact: true })
+          .click();
+        await page.waitForURL(
+          (url) =>
+            /^\/programs\/[0-9a-f-]{36}\/studio$/.test(url.pathname) &&
+            url.searchParams.get('step') === 'outcomes',
+        );
+        await page
+          .getByText('Evening robotics', { exact: true })
+          .first()
+          .waitFor();
+        await page
+          .getByRole('heading', { name: 'What learners earn', exact: true })
+          .waitFor();
+        // Yes and No are a segmented control: the person clicks the label.
+        const creditAnswers = page.getByRole('group', {
+          name: 'Credit',
+          exact: true,
+        });
+        await creditAnswers.getByText('No', { exact: true }).click();
+        const certificateAnswers = page.getByRole('group', {
+          name: 'Certificates',
+          exact: true,
+        });
+        await certificateAnswers.getByText('Yes', { exact: true }).click();
+        await certificateAnswers
+          .getByRole('checkbox', { name: 'Participation certificate' })
+          .check();
+        await certificateAnswers
+          .getByRole('textbox', { name: /What learners must complete/ })
+          .fill('Attend six of the eight sessions.');
+        await page
+          .getByRole('button', { name: 'Save what learners earn', exact: true })
+          .click();
+        await page.getByText('What learners earn saved.').waitFor();
+        for (const width of [390, 1440]) {
+          await inspect(page, 'Program Studio', width);
+          await page.screenshot({
+            path:
+              evidence +
+              '/platform-administrator-program-studio-' +
+              width +
+              '.png',
+            fullPage: true,
+          });
+        }
+
         // People belongs to the person: their organizations' people inline,
         // an Add menu that names where it adds, and account search once the
         // platform role is accepted.

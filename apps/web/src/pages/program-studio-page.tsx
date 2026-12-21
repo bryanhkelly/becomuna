@@ -1,0 +1,378 @@
+import {
+  ProgramStudioPage as ProgramStudioView,
+  type AdministrationFormState,
+  type ProgramAudienceDraft,
+  type ProgramOutcomesDraft,
+  type ProgramStartDraft,
+  type ProgramStudioCurrentStep,
+  type ProgramStudioStep,
+} from '@becomuna/brentwood';
+import { useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  formErrors,
+  useAdministrationForm,
+} from '../lib/administration-form.js';
+import { unwrap } from '../lib/api.js';
+import { queryView } from '../lib/page-state.js';
+import {
+  answeredAudience,
+  audienceBody,
+  audienceErrors,
+  audienceKeys,
+  blueprintAudience,
+  blueprintCard,
+  blueprintsPath,
+  configurationPath,
+  credentialBody,
+  credentialOptions,
+  optionsPath,
+  organizationPath,
+  outcomesCheck,
+  rulesFor,
+  savedAudience,
+  savedOutcomes,
+  unitOptions,
+  type Configuration,
+  type Settings,
+} from '../lib/program-configuration.js';
+import { programPath } from '../lib/programs.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+
+/** Program Studio's steps. Only the first three are built; the rest follow in later phases. */
+const stepTitles = [
+  ['start', 'Start from', 'A blueprint or a blank program'],
+  ['audience', "Who it's for", 'Ages, grades and families'],
+  ['outcomes', 'What learners earn', 'Credit and certificates'],
+  ['rules', 'Rules', 'Attendance and requirements'],
+  ['calendar', 'Calendar', 'Terms and sessions'],
+  ['admission', 'Admission', 'How learners are admitted'],
+  ['pricing', 'Pricing', 'Tuition and fees'],
+  ['website', 'Website', 'The public program page'],
+  ['review', 'Review', 'Check everything'],
+  ['publish', 'Publish', 'Open the program'],
+] as const;
+type StepId = 'start' | 'audience' | 'outcomes';
+const builtSteps: readonly StepId[] = ['start', 'audience', 'outcomes'];
+
+/** The catalogs and blueprints every step reads, for the selected organization. */
+function useProgramCatalogs(organizationId: string) {
+  const { client, scopeKey } = useScopedSdk();
+  const headers = { 'x-becomuna-organization': organizationId };
+  const params = { path: { organizationId } };
+  const options = useSdkQuery(
+    `${scopeKey}:program-configuration-options:${organizationId}`,
+    async (signal) =>
+      unwrap(await client.GET(optionsPath, { headers, params, signal })),
+  );
+  const blueprints = useSdkQuery(
+    `${scopeKey}:program-blueprints:${organizationId}`,
+    async (signal) =>
+      unwrap(await client.GET(blueprintsPath, { headers, params, signal })),
+  );
+  return { options, blueprints };
+}
+
+function steps(
+  current: StepId,
+  complete: readonly string[],
+): ProgramStudioStep[] {
+  return stepTitles.map(([id, title, description]) => ({
+    id,
+    title,
+    description,
+    status:
+      id === current
+        ? 'current'
+        : complete.includes(id)
+          ? 'complete'
+          : 'upcoming',
+  }));
+}
+
+/**
+ * Program Studio for a new program: choose a starting point, then say who it
+ * is for. Saving who it's for creates the draft program and continues in its
+ * studio.
+ */
+export function NewProgramStudioPage() {
+  const { client, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId ?? '';
+  const navigate = useNavigate();
+  const { options, blueprints } = useProgramCatalogs(organizationId);
+  const [step, setStep] = useState<'start' | 'audience'>('start');
+  const [start, setStart] = useState<ProgramStartDraft>({
+    blueprintId: null,
+    title: '',
+    description: '',
+  });
+  const blueprint = blueprints.data?.items.find(
+    (item) => item.blueprintVersionId === start.blueprintId,
+  );
+  const startErrors = formErrors<ProgramStartDraft>({
+    blueprintId: undefined,
+    title: !start.title.trim()
+      ? 'Name the program.'
+      : start.title.trim().length > 120
+        ? 'Use 120 characters or fewer.'
+        : undefined,
+    description: !start.description.trim()
+      ? 'Describe the program in a sentence or two.'
+      : undefined,
+  });
+  const startForm: AdministrationFormState<ProgramStartDraft> = {
+    draft: start,
+    onDraftChange: setStart,
+    errors: startErrors,
+    dirty: Boolean(start.title || start.description),
+    command: { kind: 'idle' },
+    onSubmit: () => setStep('audience'),
+  };
+  const audience = useAdministrationForm<ProgramAudienceDraft, Configuration>({
+    initial: blueprintAudience(blueprint?.fields),
+    draftKey: `new:${start.blueprintId ?? 'blank'}`,
+    validate: audienceErrors,
+    accepted: 'Program created.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.POST(`${organizationPath}/configured-programs`, {
+          headers: { 'x-becomuna-organization': organizationId },
+          params: { path: { organizationId } },
+          body: {
+            blueprintVersionId: start.blueprintId,
+            title: start.title.trim(),
+            description: start.description.trim(),
+            audience: audienceBody(draft),
+            idempotencyKey,
+          },
+        }),
+      ),
+    onAccepted: (program) =>
+      navigate(`${programPath(program.programId)}/studio?step=outcomes`, {
+        replace: true,
+      }),
+  });
+  const view: ProgramStudioCurrentStep =
+    step === 'start'
+      ? {
+          kind: 'start',
+          blueprints: (blueprints.data?.items ?? []).map(blueprintCard),
+          form: startForm,
+        }
+      : {
+          kind: 'audience',
+          bands: options.data?.bands ?? [],
+          rules: rulesFor(
+            blueprint?.fields,
+            audienceKeys,
+            blueprint?.title ?? '',
+          ),
+          ...(blueprint && answeredAudience(blueprint.fields)
+            ? { answeredBy: blueprint.title }
+            : {}),
+          form: audience,
+        };
+  return (
+    <ProgramStudioView
+      frameId="main-content"
+      programName={step === 'start' ? undefined : start.title.trim()}
+      steps={steps(step, step === 'audience' ? ['start'] : [])}
+      onStepChange={(id) => {
+        if (id === 'start') setStep('start');
+        else if (id === 'audience' && !Object.keys(startErrors).length)
+          setStep('audience');
+      }}
+      state={queryView(
+        options.error != null ? options : blueprints,
+        'Loading Program Studio.',
+        'Program Studio could not be loaded.',
+      )}
+      onRetry={() => {
+        void options.refetch().catch(() => undefined);
+        void blueprints.refetch().catch(() => undefined);
+      }}
+      step={view}
+      back={{ label: 'Back to programs', href: '/programs' }}
+    />
+  );
+}
+
+/** Program Studio for an existing program, one step at a time. */
+export function ProgramStudioPage() {
+  const { programId = '' } = useParams();
+  const { scopeKey } = useScopedSdk();
+  return (
+    <ProgramStudio key={`${scopeKey}:${programId}`} programId={programId} />
+  );
+}
+
+function ProgramStudio({ programId }: { programId: string }) {
+  const { client, scopeKey, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId ?? '';
+  const [search, setSearch] = useSearchParams();
+  const headers = { 'x-becomuna-organization': organizationId };
+  const { options, blueprints } = useProgramCatalogs(organizationId);
+  const configuration = useSdkQuery(
+    `${scopeKey}:program-configuration:${organizationId}:${programId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(configurationPath, {
+          headers,
+          signal,
+          params: { path: { organizationId, programId } },
+        }),
+      ),
+  );
+  const data = configuration.data;
+  const settings = data?.settings ?? null;
+  const fields = data?.blueprint?.fields;
+  const source = data?.blueprint?.title ?? '';
+  const complete = (data?.steps ?? [])
+    .filter((item) => item.complete)
+    .map((item) => item.id);
+  const requested = search.get('step');
+  const current: StepId = builtSteps.includes(requested as StepId)
+    ? (requested as StepId)
+    : (builtSteps.find((id) => !complete.includes(id)) ?? 'outcomes');
+  const writable =
+    data !== undefined && data.editable && data.versionState === 'draft';
+  const locked = !data
+    ? undefined
+    : !data.configured
+      ? 'This program was published before Program Studio, so who it is for and what learners earn are not set here.'
+      : data.versionState !== 'draft'
+        ? `This version is ${data.versionState}. Its answers can't be changed.`
+        : !data.editable
+          ? "You can read this program's setup, but changing it needs program authoring access."
+          : undefined;
+  const versionPath = {
+    organizationId,
+    programVersionId: data?.programVersionId ?? '',
+  };
+  const refresh = [configuration.refetch];
+
+  const audience = useAdministrationForm<ProgramAudienceDraft, Settings>({
+    initial: settings
+      ? savedAudience(settings.audience)
+      : blueprintAudience(fields),
+    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    validate: audienceErrors,
+    accepted: "Who it's for saved.",
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.PUT(
+          `${organizationPath}/program-versions/{programVersionId}/audience`,
+          {
+            headers,
+            params: { path: versionPath },
+            body: {
+              expectedRevision: settings?.revision ?? 1,
+              audience: audienceBody(draft),
+              idempotencyKey,
+            },
+          },
+        ),
+      ),
+    onAccepted: () => setSearch({ step: 'outcomes' }, { replace: true }),
+    refresh,
+  });
+
+  const outcomesDraft = savedOutcomes(settings, fields);
+  const outcomes = useAdministrationForm<ProgramOutcomesDraft, Settings>({
+    initial: outcomesDraft,
+    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    validate: (draft) => outcomesCheck(draft, options.data).errors,
+    accepted: 'What learners earn saved.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.PUT(
+          `${organizationPath}/program-versions/{programVersionId}/outcomes`,
+          {
+            headers,
+            params: { path: versionPath },
+            body: {
+              expectedRevision: settings?.revision ?? 1,
+              isCredit: draft.isCredit === true,
+              isCertificate: draft.isCertificate === true,
+              credentials: draft.credentials.map(credentialBody),
+              idempotencyKey,
+            },
+          },
+        ),
+      ),
+    refresh,
+  });
+
+  const chosen = data?.blueprint
+    ? (blueprints.data?.items.find(
+        (item) =>
+          item.blueprintVersionId === data.blueprint?.blueprintVersionId,
+      ) ?? null)
+    : null;
+  const view: ProgramStudioCurrentStep =
+    current === 'start'
+      ? {
+          kind: 'start',
+          blueprints: [],
+          chosen: data?.blueprint
+            ? chosen
+              ? blueprintCard(chosen)
+              : {
+                  id: data.blueprint.blueprintVersionId,
+                  title: data.blueprint.title,
+                  summary: '',
+                }
+            : null,
+        }
+      : current === 'audience'
+        ? {
+            kind: 'audience',
+            bands: options.data?.bands ?? [],
+            rules: rulesFor(fields, audienceKeys, source),
+            ...(writable && settings ? { form: audience } : {}),
+            ...(locked ? { locked } : {}),
+          }
+        : {
+            kind: 'outcomes',
+            credentialTypes: credentialOptions(options.data),
+            unitTypes: unitOptions(options.data),
+            credentialErrors: outcomesCheck(outcomes.draft, options.data)
+              .credentialErrors,
+            rules: rulesFor(
+              fields,
+              ['isCredit', 'isCertificate', 'credentialTypes'] as const,
+              source,
+            ),
+            ...(writable && settings ? { form: outcomes } : {}),
+            ...(locked ? { locked } : {}),
+          };
+  return (
+    <ProgramStudioView
+      frameId="main-content"
+      programName={data?.title}
+      steps={steps(current, complete)}
+      onStepChange={(id) => {
+        if (builtSteps.includes(id as StepId))
+          setSearch({ step: id }, { replace: true });
+      }}
+      state={queryView(
+        configuration.error != null
+          ? configuration
+          : options.error != null
+            ? options
+            : options.data === undefined
+              ? options
+              : configuration,
+        'Loading Program Studio.',
+        'This program could not be loaded.',
+      )}
+      onRetry={() => {
+        void configuration.refetch().catch(() => undefined);
+        void options.refetch().catch(() => undefined);
+      }}
+      step={view}
+      back={{ label: 'Back to the program', href: programPath(programId) }}
+    />
+  );
+}

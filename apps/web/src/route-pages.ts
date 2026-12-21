@@ -66,6 +66,16 @@ export const LaunchStudioPage = lazy(() =>
     default: module.LaunchStudioPage,
   })),
 );
+export const NewProgramStudioPage = lazy(() =>
+  import('./pages/program-studio-page.js').then((module) => ({
+    default: module.NewProgramStudioPage,
+  })),
+);
+export const ProgramStudioPage = lazy(() =>
+  import('./pages/program-studio-page.js').then((module) => ({
+    default: module.ProgramStudioPage,
+  })),
+);
 export const LaunchWorkspacePage = lazy(() =>
   import('./pages/launch-page.js').then((module) => ({
     default: module.LaunchWorkspacePage,

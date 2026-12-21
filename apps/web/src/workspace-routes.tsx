@@ -109,6 +109,8 @@ import {
   MarketplacePage,
   MarketplaceListingPage,
   ProgramRecordPage,
+  NewProgramStudioPage,
+  ProgramStudioPage,
   CurriculumCollectionPage,
   CurriculumRecordPage,
 } from './route-pages.js';
@@ -559,7 +561,9 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     experience: 'scorer',
   },
   { path: '/programs', element: <OverviewPage /> },
+  { path: '/programs/new', element: <NewProgramStudioPage /> },
   { path: '/programs/:programId', element: <ProgramRecordPage /> },
+  { path: '/programs/:programId/studio', element: <ProgramStudioPage /> },
   { path: '/marketplace', element: <MarketplacePage /> },
   { path: '/marketplace/:listingId', element: <MarketplaceListingPage /> },
   { path: '/catalog', element: <CatalogPage /> },

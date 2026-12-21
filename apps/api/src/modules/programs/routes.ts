@@ -4,6 +4,7 @@ import { ApiError } from '../../foundation/errors.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { registerAdmissionReadRoutes } from './admission-routes.js';
 import { registerCurriculumLibraryRoutes } from './curriculum-library-routes.js';
+import { registerProgramConfigurationRoutes } from './program-configuration-routes.js';
 import {
   errorSchema,
   idempotencyKeySchema as key,
@@ -2600,4 +2601,5 @@ export function registerProgramsRoutes(
 
   registerAdmissionReadRoutes(app, database);
   registerCurriculumLibraryRoutes(app, database);
+  registerProgramConfigurationRoutes(app, database);
 }

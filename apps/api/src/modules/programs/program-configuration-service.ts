@@ -1,0 +1,451 @@
+import type { Database, Sql } from '../../foundation/database.js';
+import { withOrganizationLevelPrincipal } from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
+import { deterministicId } from '../../foundation/identity.js';
+import { instant } from '../../foundation/http.js';
+import * as repository from './repository.js';
+
+export type ProgramAudienceInput = {
+  audience: 'minors' | 'adults' | 'both';
+  minorBasis: 'grade' | 'age' | null;
+  minorBands: string[];
+  adultBands: string[];
+  customMinAge: number | null;
+  customMaxAge: number | null;
+  ageMeasuredOn: 'program_start' | 'cutoff_date' | 'enrollment_date';
+  ageCutoffDate: string | null;
+  familyParticipation: 'none' | 'guardian_may_attend' | 'guardian_must_attend';
+  ageExceptionsAllowed: boolean;
+};
+
+export type ProgramCredentialInput = {
+  type: string;
+  issuerOrganizationId: string | null;
+  issuerName: string | null;
+  unitType: string | null;
+  unitAmount: string | null;
+  contactHours: string | null;
+  certifyingBody: string | null;
+  examName: string | null;
+  completionRule: string | null;
+};
+
+type CredentialType = {
+  key: string;
+  outcome: 'credit' | 'certificate';
+  label: string;
+  requiresIssuer: boolean;
+  requiresUnits: boolean;
+  requiresContactHours: boolean;
+  requiresCertifyingBody: boolean;
+  requiresExamName: boolean;
+  requiresCompletionRule: boolean;
+  requiresCredit: boolean;
+};
+
+type Options = {
+  bands: {
+    key: string;
+    audience: 'minors' | 'adults';
+    basis: 'grade' | 'age' | null;
+    label: string;
+    minAge: number;
+    maxAge: number | null;
+  }[];
+  credentialTypes: CredentialType[];
+  unitTypes: string[];
+  ageMeasuredOn: string[];
+  familyParticipation: string[];
+};
+
+type StoredCredential = Omit<ProgramCredentialInput, 'type'> & {
+  type: string;
+  outcome: string;
+};
+
+type StoredSettings = {
+  programVersionId: string;
+  revision: number;
+  blueprintVersionId: string | null;
+  audience: ProgramAudienceInput & { minAge: number; maxAge: number | null };
+  outcomes: {
+    isCredit: boolean | null;
+    isCertificate: boolean | null;
+    credentials: StoredCredential[];
+  };
+  updatedAt: string;
+};
+
+function idFor(kind: string, key: string, ...parts: string[]): string {
+  return deterministicId([kind, key, ...parts]);
+}
+
+function invalid(message: string): never {
+  throw new ApiError(422, 'invalid_precondition', message);
+}
+
+/** A decimal string without trailing zeros, as decimals cross the API. */
+function decimal(value: string | null): string | null {
+  if (value == null) return null;
+  return value.includes('.') ? value.replace(/\.?0+$/, '') : value;
+}
+
+function projectSettings(settings: StoredSettings) {
+  return {
+    ...settings,
+    outcomes: {
+      ...settings.outcomes,
+      credentials: settings.outcomes.credentials.map((item) => ({
+        ...item,
+        unitAmount: decimal(item.unitAmount),
+        contactHours: decimal(item.contactHours),
+      })),
+    },
+    updatedAt: instant(settings.updatedAt) ?? '',
+  };
+}
+
+function projectConfiguration(configuration: Record<string, unknown>) {
+  const settings = configuration['settings'] as StoredSettings | null;
+  return {
+    ...configuration,
+    settings: settings ? projectSettings(settings) : null,
+  };
+}
+
+async function readOptions(sql: Sql): Promise<Options> {
+  const row = (await repository.programConfigurationOptions(sql)).rows[0];
+  return row?.options as Options;
+}
+
+const present = (value: string | null | undefined) =>
+  value != null && value.trim() !== '';
+
+/**
+ * Explain an audience the database would refuse, naming the setting. The
+ * database stays the authority; this only makes the refusal readable.
+ */
+function checkAudience(options: Options, audience: ProgramAudienceInput) {
+  const minors = audience.audience !== 'adults';
+  const adults = audience.audience !== 'minors';
+  const custom = audience.customMinAge != null;
+  if (minors && !audience.minorBasis)
+    invalid('Choose whether minors are grouped by grade or by age.');
+  for (const key of audience.minorBands) {
+    const band = options.bands.find((item) => item.key === key);
+    if (
+      !minors ||
+      band?.audience !== 'minors' ||
+      band.basis !== audience.minorBasis
+    )
+      invalid(`The band ${key} does not fit this audience.`);
+  }
+  for (const key of audience.adultBands) {
+    const band = options.bands.find((item) => item.key === key);
+    if (!adults || band?.audience !== 'adults')
+      invalid(`The band ${key} does not fit this audience.`);
+  }
+  if (!custom && minors && audience.minorBands.length === 0)
+    invalid('Choose at least one band for minors.');
+  if (!custom && adults && audience.adultBands.length === 0)
+    invalid('Choose at least one band for adults.');
+  if (audience.customMaxAge != null && !custom)
+    invalid('A custom age range needs a minimum age.');
+  if (
+    custom &&
+    audience.customMaxAge != null &&
+    audience.customMaxAge < (audience.customMinAge ?? 0)
+  )
+    invalid('The custom maximum age is below the minimum.');
+  if (
+    custom &&
+    audience.audience === 'minors' &&
+    (audience.customMaxAge ?? 99) > 17
+  )
+    invalid('A custom range for minors ends at 17 or younger.');
+  if (
+    custom &&
+    audience.audience === 'adults' &&
+    (audience.customMinAge ?? 0) < 18
+  )
+    invalid('A custom range for adults starts at 18 or older.');
+  if (
+    (audience.ageMeasuredOn === 'cutoff_date') !==
+    (audience.ageCutoffDate != null)
+  )
+    invalid(
+      'A cutoff date is needed only when age is measured on a cutoff date.',
+    );
+}
+
+function checkOutcomes(
+  options: Options,
+  isCredit: boolean,
+  isCertificate: boolean,
+  credentials: ProgramCredentialInput[],
+) {
+  const seen = new Set<string>();
+  for (const item of credentials) {
+    const type = options.credentialTypes.find(
+      (entry) => entry.key === item.type,
+    );
+    if (!type) invalid(`Unknown credential type ${item.type}.`);
+    if (seen.has(type.key)) invalid(`${type.label} is listed twice.`);
+    seen.add(type.key);
+    if (type.outcome === 'credit' && !isCredit)
+      invalid(`${type.label} needs "Awards credit?" answered yes.`);
+    if (type.outcome === 'certificate' && !isCertificate)
+      invalid(`${type.label} needs "Awards a certificate?" answered yes.`);
+    if (type.requiresCredit && !isCredit)
+      invalid(`${type.label} needs a program that awards credit.`);
+    if (
+      type.requiresIssuer &&
+      !item.issuerOrganizationId &&
+      !present(item.issuerName)
+    )
+      invalid(`${type.label} needs an issuer.`);
+    if (type.requiresUnits && (!item.unitType || !present(item.unitAmount)))
+      invalid(`${type.label} needs a unit type and amount.`);
+    if (type.requiresUnits && !options.unitTypes.includes(item.unitType ?? ''))
+      invalid(`${type.label} has an unknown unit type.`);
+    if (type.requiresUnits && !(Number(item.unitAmount) > 0))
+      invalid(`${type.label} needs a unit amount above zero.`);
+    if (type.requiresContactHours && !(Number(item.contactHours) > 0))
+      invalid(`${type.label} needs contact hours above zero.`);
+    if (type.requiresCertifyingBody && !present(item.certifyingBody))
+      invalid(`${type.label} needs the certifying body.`);
+    if (type.requiresExamName && !present(item.examName))
+      invalid(`${type.label} needs the exam name.`);
+    if (type.requiresCompletionRule && !present(item.completionRule))
+      invalid(`${type.label} needs a completion rule.`);
+  }
+  const has = (outcome: string) =>
+    credentials.some(
+      (item) =>
+        options.credentialTypes.find((entry) => entry.key === item.type)
+          ?.outcome === outcome,
+    );
+  if (isCredit && !has('credit')) invalid('Choose the type of credit awarded.');
+  if (isCertificate && !has('certificate'))
+    invalid('Choose the type of certificate or credential awarded.');
+}
+
+/** Only the details a credential type uses reach the database. */
+function credentialPayload(options: Options, item: ProgramCredentialInput) {
+  const type = options.credentialTypes.find((entry) => entry.key === item.type);
+  return {
+    type: item.type,
+    issuerOrganizationId: item.issuerOrganizationId,
+    issuerName: present(item.issuerName) ? item.issuerName!.trim() : null,
+    unitType: type?.requiresUnits ? item.unitType : null,
+    unitAmount: type?.requiresUnits ? item.unitAmount : null,
+    contactHours: type?.requiresContactHours ? item.contactHours : null,
+    certifyingBody: type?.requiresCertifyingBody ? item.certifyingBody : null,
+    examName: type?.requiresExamName ? item.examName : null,
+    completionRule: type?.requiresCompletionRule ? item.completionRule : null,
+  };
+}
+
+/**
+ * Program configuration (migration 0160): the options and blueprint
+ * catalog Program Studio offers, one program's configuration, and the
+ * commands that create a configured program and change its audience and
+ * outcomes while it is a draft. Authority is program authoring in the
+ * organization (manage_organization or write_catalog), organization-wide.
+ */
+export function createProgramConfigurationService(database: Database) {
+  return {
+    options(credential: string, organizationId: string) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql) => readOptions(sql),
+      );
+    },
+    blueprints(credential: string, organizationId: string) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const result = await repository.listProgramBlueprints(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+          ]);
+          return {
+            items: result.rows.map((row) => ({
+              blueprintId: row.blueprint_id,
+              blueprintVersionId: row.blueprint_version_id,
+              code: row.code,
+              title: row.title,
+              summary: row.summary,
+              revision: row.revision,
+              owner: row.owner_id ? 'organization' : 'platform',
+              fields: row.settings.fields ?? {},
+            })),
+            nextCursor: null,
+          };
+        },
+      );
+    },
+    configuration(
+      credential: string,
+      organizationId: string,
+      programId: string,
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const row = (
+            await repository.getProgramConfiguration(sql, [
+              principal.sessionId,
+              principal.digest,
+              organizationId,
+              programId,
+            ])
+          ).rows[0];
+          if (!row?.configuration) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return projectConfiguration(row.configuration);
+        },
+      );
+    },
+    create(
+      credential: string,
+      organizationId: string,
+      body: {
+        blueprintVersionId: string | null;
+        title: string;
+        description: string;
+        audience: ProgramAudienceInput;
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          checkAudience(await readOptions(sql), body.audience);
+          const key = body.idempotencyKey;
+          const row = (
+            await repository.createConfiguredProgram(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programId: idFor('configured-program', key, organizationId),
+              programVersionId: idFor(
+                'configured-program-version',
+                key,
+                organizationId,
+              ),
+              blueprintVersionId: body.blueprintVersionId,
+              title: body.title,
+              description: body.description,
+              audience: body.audience,
+              commandId: idFor(
+                'configured-program-command',
+                key,
+                organizationId,
+              ),
+            })
+          ).rows[0];
+          return projectConfiguration(row!.configuration);
+        },
+      );
+    },
+    setAudience(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: {
+        expectedRevision: number;
+        audience: ProgramAudienceInput;
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          checkAudience(await readOptions(sql), body.audience);
+          const row = (
+            await repository.setProgramAudience(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programVersionId,
+              expectedRevision: body.expectedRevision,
+              audience: body.audience,
+              commandId: idFor(
+                'program-audience',
+                body.idempotencyKey,
+                programVersionId,
+              ),
+            })
+          ).rows[0];
+          return projectSettings(row!.settings as StoredSettings);
+        },
+      );
+    },
+    setOutcomes(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: {
+        expectedRevision: number;
+        isCredit: boolean;
+        isCertificate: boolean;
+        credentials: ProgramCredentialInput[];
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const options = await readOptions(sql);
+          checkOutcomes(
+            options,
+            body.isCredit,
+            body.isCertificate,
+            body.credentials,
+          );
+          const row = (
+            await repository.setProgramOutcomes(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programVersionId,
+              expectedRevision: body.expectedRevision,
+              isCredit: body.isCredit,
+              isCertificate: body.isCertificate,
+              credentials: body.credentials.map((item) =>
+                credentialPayload(options, item),
+              ),
+              commandId: idFor(
+                'program-outcomes',
+                body.idempotencyKey,
+                programVersionId,
+              ),
+            })
+          ).rows[0];
+          return projectSettings(row!.settings as StoredSettings);
+        },
+      );
+    },
+  };
+}

@@ -72,7 +72,7 @@ export function OverviewPage() {
             </Button>
           ) : null}
           <Button asChild>
-            <Link to="/catalog">Create program</Link>
+            <Link to="/programs/new">Create program</Link>
           </Button>
         </>
       }
@@ -93,10 +93,10 @@ export function OverviewPage() {
             kind="first-use"
             presentation="region"
             title="No programs yet"
-            description="Publish a program in the catalog, or start from curriculum in the marketplace."
+            description="Create a program in Program Studio, or start from curriculum in the marketplace."
             actions={
               <Button asChild variant="secondary">
-                <Link to="/catalog">Create program</Link>
+                <Link to="/programs/new">Create program</Link>
               </Button>
             }
           />

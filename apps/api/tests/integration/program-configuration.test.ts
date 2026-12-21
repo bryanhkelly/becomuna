@@ -1,0 +1,535 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import {
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
+
+const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
+const supported = Boolean(
+  adminUrl &&
+  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
+);
+const schema = fileURLToPath(
+  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
+);
+const PASSWORD = 'program-configuration-test';
+
+void test(
+  'Program configuration: options, blueprints, a program cannot be saved without ages, credit needs an issuer, locks, revisions, replay and isolation',
+  { skip: !supported },
+  async () => {
+    assert.ok(adminUrl);
+    const databaseName =
+      'becomuna_test_program_config_' + randomBytes(6).toString('hex');
+    const admin = new URL(adminUrl);
+    admin.pathname = '/postgres';
+    const database = new URL(admin);
+    database.pathname = '/' + databaseName;
+    const psql = (url: URL, sql: string) =>
+      execFileSync(
+        'psql',
+        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
+        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
+      ).trim();
+
+    psql(admin, 'CREATE DATABASE ' + databaseName);
+    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    try {
+      execFileSync(
+        'psql',
+        [
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-X',
+          '-q',
+          '-d',
+          database.toString(),
+          '-f',
+          schema,
+        ],
+        { stdio: 'ignore' },
+      );
+      psql(
+        database,
+        `DO $$ BEGIN
+           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
+             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+         EXCEPTION WHEN duplicate_object THEN
+           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
+         END $$;
+         GRANT becomuna_app TO becomuna_api_runtime;
+         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
+      );
+      const runtime = new URL(database);
+      runtime.username = 'becomuna_api_runtime';
+      runtime.password = PASSWORD;
+
+      const mailbox = new Map<string, string>();
+      app = await createApp(
+        loadConfig({
+          NODE_ENV: 'test',
+          HOST: '127.0.0.1',
+          PORT: '3000',
+          LOG_LEVEL: 'fatal',
+          DATABASE_URL: runtime.toString(),
+          DATABASE_NAME: databaseName,
+          DB_POOL_MAX: '2',
+        }),
+        {
+          accountEmail: {
+            from: 'access@example.test',
+            key: randomUUID(),
+            provider: {
+              send(message) {
+                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
+                if (code) mailbox.set(message.deliveryId, code);
+                return Promise.resolve({ state: 'accepted' });
+              },
+            },
+          },
+        },
+      );
+      await app.listen({ host: '127.0.0.1', port: 0 });
+      const bound = app.server.address();
+      assert.ok(bound && typeof bound !== 'string');
+      const credentials = credentialStore();
+      const client = createBecomunaClient({
+        baseUrl: `http://127.0.0.1:${bound.port}`,
+        accessToken: credentials.accessToken,
+      });
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+      /** A new person signs up with a site and administers its organization. */
+      const signUp = async (email: string, siteName: string) => {
+        const sent = await client.POST('/api/v1/site-signups', {
+          body: {
+            email,
+            givenName: 'Ada',
+            familyName: 'Lovelace',
+            siteName,
+            timezone: 'America/Chicago',
+            siteKind: 'physical',
+          },
+        });
+        assert.equal(sent.response.status, 202);
+        const challengeId = sent.data?.challengeId ?? '';
+        await settle();
+        const created = await client.POST(
+          '/api/v1/site-signups/{challengeId}/completion',
+          {
+            params: { path: { challengeId } },
+            body: {
+              email,
+              code: mailbox.get(challengeId) ?? '',
+              accessCode: 'Program-Config-2026!',
+            },
+          },
+        );
+        assert.equal(created.response.status, 201);
+        assert.ok(created.data);
+        return created.data;
+      };
+
+      const outsider = await signUp('outsider@example.test', 'Other Center');
+      const founder = await signUp('founder@example.test', 'Prairie Learning');
+      credentials.replace(founder.credential ?? '');
+      const { organizationId } = founder.site;
+      const headers = { 'X-Becomuna-Organization': organizationId };
+      const org = { organizationId };
+
+      // The catalogs come from the database.
+      const options = await client.GET(
+        '/api/v1/organizations/{organizationId}/program-configuration-options',
+        { headers, params: { path: org } },
+      );
+      assert.equal(options.response.status, 200);
+      assert.equal(options.data?.bands.length, 14);
+      assert.deepEqual(
+        options.data?.bands.find((band) => band.key === 'adult_senior'),
+        {
+          key: 'adult_senior',
+          audience: 'adults',
+          basis: null,
+          label: 'Senior adults (65+)',
+          minAge: 65,
+          maxAge: null,
+        },
+      );
+      assert.equal(options.data?.credentialTypes.length, 10);
+
+      const blueprints = await client.GET(
+        '/api/v1/organizations/{organizationId}/program-blueprints',
+        { headers, params: { path: org } },
+      );
+      assert.equal(blueprints.response.status, 200);
+      assert.equal(blueprints.data?.items.length, 18);
+      const youth = blueprints.data?.items.find(
+        (item) => item.code === 'youth_enrichment',
+      );
+      assert.ok(youth);
+      assert.equal(youth.owner, 'platform');
+      assert.deepEqual(youth.fields.minorBands, { kind: 'open' });
+      assert.deepEqual(youth.fields.isCredit, {
+        kind: 'defaulted',
+        value: false,
+      });
+
+      const minors = {
+        audience: 'minors' as const,
+        minorBasis: 'age' as const,
+        minorBands: ['age_8_10', 'age_14_17'],
+        adultBands: [],
+        customMinAge: null,
+        customMaxAge: null,
+        ageMeasuredOn: 'program_start' as const,
+        ageCutoffDate: null,
+        familyParticipation: 'none' as const,
+        ageExceptionsAllowed: false,
+      };
+      const create = (
+        idempotencyKey: string,
+        audience: typeof minors | Record<string, unknown>,
+        blueprintVersionId: string | null = youth.blueprintVersionId,
+        title = 'Young Makers',
+      ) =>
+        client.POST(
+          '/api/v1/organizations/{organizationId}/configured-programs',
+          {
+            headers,
+            params: { path: org },
+            body: {
+              blueprintVersionId,
+              title,
+              description: 'Hands-on making for curious kids.',
+              audience: audience as typeof minors,
+              idempotencyKey,
+            },
+          },
+        );
+
+      // A program cannot be saved without ages: no band and no custom range.
+      const noBands = await create('create-no-bands-0001', {
+        ...minors,
+        minorBands: [],
+      });
+      assert.equal(noBands.response.status, 422);
+      const adultsWithMinorBand = await create('create-mixed-0001', {
+        ...minors,
+        audience: 'adults',
+        minorBasis: null,
+        adultBands: [],
+      });
+      assert.equal(adultsWithMinorBand.response.status, 422);
+      // Missing audience is refused by the contract.
+      const missing = await client.POST(
+        '/api/v1/organizations/{organizationId}/configured-programs',
+        {
+          headers,
+          params: { path: org },
+          body: {
+            blueprintVersionId: null,
+            title: 'No audience',
+            description: 'x',
+            idempotencyKey: 'create-missing-0001',
+          } as never,
+        },
+      );
+      assert.equal(missing.response.status, 400);
+
+      const created = await create('create-young-makers-0001', minors);
+      assert.equal(created.response.status, 200);
+      const program = created.data;
+      assert.ok(program?.settings);
+      assert.equal(program.status, 'draft');
+      assert.equal(program.versionState, 'draft');
+      assert.equal(program.blueprint?.code, 'youth_enrichment');
+      assert.equal(program.settings.audience.minAge, 8);
+      assert.equal(program.settings.audience.maxAge, 17);
+      assert.equal(program.settings.outcomes.isCredit, null);
+      assert.deepEqual(
+        program.steps.map((step) => [step.id, step.complete]),
+        [
+          ['start', true],
+          ['audience', true],
+          ['outcomes', false],
+        ],
+      );
+      assert.equal(program.editable, true);
+
+      // Replay returns the program; the same key with other values conflicts.
+      const replay = await create('create-young-makers-0001', minors);
+      assert.equal(replay.response.status, 200);
+      assert.equal(replay.data?.programId, program.programId);
+      const conflict = await create(
+        'create-young-makers-0001',
+        minors,
+        youth.blueprintVersionId,
+        'Another title',
+      );
+      assert.equal(conflict.response.status, 409);
+
+      const read = await client.GET(
+        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
+        { headers, params: { path: { ...org, programId: program.programId } } },
+      );
+      assert.equal(read.response.status, 200);
+      assert.deepEqual(read.data, program);
+
+      const versionPath = {
+        ...org,
+        programVersionId: program.programVersionId,
+      };
+      const outcomes = (
+        idempotencyKey: string,
+        expectedRevision: number,
+        isCredit: boolean,
+        isCertificate: boolean,
+        list: {
+          type: 'high_school' | 'ceu' | 'completion_certificate' | 'diploma';
+          issuerName?: string | null;
+          unitType?: 'carnegie_unit' | null;
+          unitAmount?: string | null;
+          contactHours?: string | null;
+          completionRule?: string | null;
+        }[],
+      ) =>
+        client.PUT(
+          '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/outcomes',
+          {
+            headers,
+            params: { path: versionPath },
+            body: {
+              expectedRevision,
+              isCredit,
+              isCertificate,
+              credentials: list.map((item) => ({
+                issuerOrganizationId: null,
+                issuerName: null,
+                unitType: null,
+                unitAmount: null,
+                contactHours: null,
+                certifyingBody: null,
+                examName: null,
+                completionRule: null,
+                ...item,
+              })),
+              idempotencyKey,
+            },
+          },
+        );
+
+      // Credit without an issuer is refused, with the reason.
+      const noIssuer = await outcomes('outcomes-no-issuer-01', 1, true, false, [
+        { type: 'high_school', unitType: 'carnegie_unit', unitAmount: '0.5' },
+      ]);
+      assert.equal(noIssuer.response.status, 422);
+      assert.match(
+        (noIssuer.error as { message?: string } | undefined)?.message ?? '',
+        /issuer/,
+      );
+      // A yes without a type, and a diploma without credit, are refused.
+      assert.equal(
+        (await outcomes('outcomes-empty-yes-01', 1, true, false, [])).response
+          .status,
+        422,
+      );
+      assert.equal(
+        (
+          await outcomes('outcomes-diploma-01', 1, false, true, [
+            { type: 'diploma', issuerName: 'Prairie School' },
+          ])
+        ).response.status,
+        422,
+      );
+
+      const awarded = await outcomes('outcomes-credit-ceu-01', 1, true, true, [
+        {
+          type: 'high_school',
+          issuerName: 'Prairie High School',
+          unitType: 'carnegie_unit',
+          unitAmount: '0.50',
+        },
+        { type: 'ceu', issuerName: 'State Board', contactHours: '15' },
+        {
+          type: 'completion_certificate',
+          completionRule: 'Attend 80% of sessions',
+        },
+      ]);
+      assert.equal(awarded.response.status, 200);
+      assert.equal(awarded.data?.revision, 2);
+      assert.deepEqual(
+        awarded.data?.outcomes.credentials.map((item) => [
+          item.type,
+          item.outcome,
+          item.unitType,
+          item.unitAmount,
+          item.contactHours,
+        ]),
+        [
+          ['high_school', 'credit', 'carnegie_unit', '0.5', null],
+          ['ceu', 'credit', 'ceu', '1.5', '15'],
+          ['completion_certificate', 'certificate', null, null, null],
+        ],
+      );
+      // Replay returns the saved settings; a stale revision conflicts.
+      const awardedAgain = await outcomes(
+        'outcomes-credit-ceu-01',
+        1,
+        true,
+        true,
+        [
+          {
+            type: 'high_school',
+            issuerName: 'Prairie High School',
+            unitType: 'carnegie_unit',
+            unitAmount: '0.50',
+          },
+          { type: 'ceu', issuerName: 'State Board', contactHours: '15' },
+          {
+            type: 'completion_certificate',
+            completionRule: 'Attend 80% of sessions',
+          },
+        ],
+      );
+      assert.equal(awardedAgain.response.status, 200);
+      assert.equal(awardedAgain.data?.revision, 2);
+      assert.equal(
+        (await outcomes('outcomes-stale-01', 1, false, false, [])).response
+          .status,
+        409,
+      );
+
+      // The audience changes at the current revision.
+      const audience = await client.PUT(
+        '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/audience',
+        {
+          headers,
+          params: { path: versionPath },
+          body: {
+            expectedRevision: 2,
+            audience: {
+              ...minors,
+              audience: 'both',
+              adultBands: ['adult_senior'],
+              familyParticipation: 'guardian_may_attend',
+            },
+            idempotencyKey: 'audience-both-0001',
+          },
+        },
+      );
+      assert.equal(audience.response.status, 200);
+      assert.equal(audience.data?.revision, 3);
+      assert.equal(audience.data?.audience.maxAge, null);
+      const afterAudience = await client.GET(
+        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
+        { headers, params: { path: { ...org, programId: program.programId } } },
+      );
+      assert.equal(afterAudience.data?.steps[2]?.complete, true);
+      assert.equal(afterAudience.data?.settings?.audience.audience, 'both');
+
+      // A locked blueprint field refuses another value.
+      psql(
+        database,
+        `INSERT INTO program_blueprints(id, owner_id, code, title, summary, position)
+         VALUES ('${randomUUID()}', '${organizationId}', 'adults_only_series', 'Adults only series', 'Adults only.', 1);
+         INSERT INTO program_blueprint_versions(id, blueprint_id, revision, state, settings, published_at)
+         SELECT '${randomUUID()}', id, 1, 'published',
+           '{"fields":{"audience":{"kind":"locked","value":"adults"}}}', now()
+         FROM program_blueprints WHERE code = 'adults_only_series';`,
+      );
+      const own = (
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/program-blueprints',
+          {
+            headers,
+            params: { path: org },
+          },
+        )
+      ).data?.items.find((item) => item.code === 'adults_only_series');
+      assert.equal(own?.owner, 'organization');
+      assert.deepEqual(own?.fields.audience, {
+        kind: 'locked',
+        value: 'adults',
+      });
+      const locked = await create(
+        'create-locked-0001',
+        minors,
+        own?.blueprintVersionId ?? null,
+      );
+      assert.equal(locked.response.status, 422);
+      const allowed = await create(
+        'create-locked-0002',
+        {
+          ...minors,
+          audience: 'adults',
+          minorBasis: null,
+          minorBands: [],
+          adultBands: ['adult_early'],
+        },
+        own?.blueprintVersionId ?? null,
+        'Adults only',
+      );
+      assert.equal(allowed.response.status, 200);
+
+      // Each command left an audit event.
+      const audited = psql(
+        database,
+        `SELECT count(*) FROM audit_events WHERE object_type = 'program_command'
+           AND action IN ('create_configured_program','set_program_outcomes','set_program_audience')`,
+      );
+      assert.equal(audited, '4');
+
+      // Another organization's admin cannot read or change the program.
+      credentials.replace(outsider.credential ?? '');
+      const otherHeaders = {
+        'X-Becomuna-Organization': outsider.site.organizationId,
+      };
+      const foreign = await client.GET(
+        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
+        {
+          headers: otherHeaders,
+          params: {
+            path: {
+              organizationId: outsider.site.organizationId,
+              programId: program.programId,
+            },
+          },
+        },
+      );
+      assert.equal(foreign.response.status, 404);
+      const foreignWrite = await client.PUT(
+        '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/audience',
+        {
+          headers: otherHeaders,
+          params: {
+            path: {
+              organizationId: outsider.site.organizationId,
+              programVersionId: program.programVersionId,
+            },
+          },
+          body: {
+            expectedRevision: 3,
+            audience: minors,
+            idempotencyKey: 'audience-foreign-0001',
+          },
+        },
+      );
+      assert.equal(foreignWrite.response.status, 404);
+      const namedForeign = await client.GET(
+        '/api/v1/organizations/{organizationId}/program-blueprints',
+        { headers: otherHeaders, params: { path: org } },
+      );
+      assert.equal(namedForeign.response.status, 404);
+    } finally {
+      await app?.close();
+      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+    }
+  },
+);

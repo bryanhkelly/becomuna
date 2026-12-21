@@ -343,6 +343,15 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'programs',
   },
+  // Program Studio is part of the programs page's identity.
+  '/programs/new': {
+    policy: 'workspace',
+    pageId: 'programs',
+  },
+  '/programs/:programId/studio': {
+    policy: 'workspace',
+    pageId: 'programs',
+  },
   // Marketplace pages carry prices and licensing terms.
   '/marketplace': {
     policy: 'restricted',
