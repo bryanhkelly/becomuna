@@ -974,7 +974,13 @@ export function CalendarPage() {
 
   // Create forms.
   const creation = useSdkMutation<{ id: string }>();
-  const eventDraft = usePageDraft(emptyEventDraft, eventFields, creation);
+  // Each Create event starts a new draft; the one just saved is not offered again.
+  const [eventSession, setEventSession] = useState(0);
+  const eventDraft = usePageDraft(emptyEventDraft, eventFields, {
+    accepted: creation.accepted,
+    error: creation.error,
+    draftKey: String(eventSession),
+  });
   const closure = useSdkMutation<unknown>();
   const year = useSdkMutation<unknown>();
   const term = useSdkMutation<unknown>();
@@ -1100,10 +1106,16 @@ export function CalendarPage() {
                 );
               },
               {
-                onAccepted: (event) =>
-                  void navigate(
+                // The event is saved, so nothing is left to protect: close the
+                // panel and open the event. A guarded navigation would be held
+                // by the draft and leave the panel open for a second save.
+                onAccepted: (event) => {
+                  setCreating(undefined);
+                  setEventSession((session) => session + 1);
+                  void leaveAccepted(
                     `/calendar/events/${encodeURIComponent(event.id)}`,
-                  ),
+                  );
+                },
               },
             );
           },
@@ -1327,6 +1339,8 @@ export function CalendarPage() {
           // The panel's Type field switches away from an open appointment.
           if (appointment)
             void navigate('/calendar' + locationSearch(selectedDate));
+          if (id === 'organization-event' && creation.accepted)
+            creation.reset();
           setCreating(id);
         }
       }}
