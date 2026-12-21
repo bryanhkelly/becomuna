@@ -1,5 +1,8 @@
 import type { Database, Sql } from '../../foundation/database.js';
-import { withOrganizationLevelPrincipal } from '../../foundation/context.js';
+import {
+  withCommandAttributionBoundary,
+  withOrganizationLevelPrincipal,
+} from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { instant } from '../../foundation/http.js';
@@ -113,6 +116,14 @@ function projectConfiguration(configuration: Record<string, unknown>) {
   };
 }
 
+function projectException(exception: Record<string, unknown>) {
+  return {
+    ...exception,
+    requestedAt: instant(exception['requestedAt']) ?? '',
+    decidedAt: instant(exception['decidedAt']),
+  };
+}
+
 async function readOptions(sql: Sql): Promise<Options> {
   const row = (await repository.programConfigurationOptions(sql)).rows[0];
   return row?.options as Options;
@@ -131,6 +142,8 @@ function checkAudience(options: Options, audience: ProgramAudienceInput) {
   const custom = audience.customMinAge != null;
   if (minors && !audience.minorBasis)
     invalid('Choose whether minors are grouped by grade or by age.');
+  if (!minors && audience.minorBasis)
+    invalid('An audience of adults has no grade or age grouping for minors.');
   for (const key of audience.minorBands) {
     const band = options.bands.find((item) => item.key === key);
     if (
@@ -210,8 +223,12 @@ function checkOutcomes(
       invalid(`${type.label} has an unknown unit type.`);
     if (type.requiresUnits && !(Number(item.unitAmount) > 0))
       invalid(`${type.label} needs a unit amount above zero.`);
+    if (type.requiresUnits && Number(item.unitAmount) > 1000)
+      invalid(`${type.label} allows at most 1000 units.`);
     if (type.requiresContactHours && !(Number(item.contactHours) > 0))
       invalid(`${type.label} needs contact hours above zero.`);
+    if (type.requiresContactHours && Number(item.contactHours) > 10000)
+      invalid(`${type.label} allows at most 10000 contact hours.`);
     if (type.requiresCertifyingBody && !present(item.certifyingBody))
       invalid(`${type.label} needs the certifying body.`);
     if (type.requiresExamName && !present(item.examName))
@@ -397,6 +414,130 @@ export function createProgramConfigurationService(database: Database) {
           ).rows[0];
           return projectSettings(row!.settings as StoredSettings);
         },
+      );
+    },
+    issuers(credential: string, organizationId: string) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const result = await repository.listProgramIssuers(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+          ]);
+          return {
+            items: result.rows.map((row) => ({
+              organizationId: row.organization_id,
+              name: row.name,
+              relationship: row.related ? 'related' : 'self',
+            })),
+            nextCursor: null,
+          };
+        },
+      );
+    },
+    ageExceptions(
+      credential: string,
+      organizationId: string,
+      filter: { classId: string | null; state: string | null },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.listProgramAgeExceptions(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            filter.classId,
+            filter.state,
+          ]);
+          return {
+            items: result.rows.map((row) => projectException(row.exception)),
+            nextCursor: null,
+          };
+        },
+        organizationId,
+      );
+    },
+    requestAgeException(
+      credential: string,
+      organizationId: string,
+      body: {
+        classId: string;
+        personId: string;
+        reason: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          if (!present(body.reason))
+            invalid('Give the reason for the exception.');
+          const key = body.idempotencyKey;
+          const row = (
+            await repository.requestProgramAgeException(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              exceptionId: idFor('program-age-exception', key, organizationId),
+              classId: body.classId,
+              personId: body.personId,
+              reason: body.reason.trim(),
+              commandId: idFor(
+                'program-age-exception-command',
+                key,
+                organizationId,
+              ),
+            })
+          ).rows[0];
+          return projectException(row!.exception);
+        },
+        organizationId,
+      );
+    },
+    decideAgeException(
+      credential: string,
+      organizationId: string,
+      exceptionId: string,
+      body: {
+        expectedRevision: number;
+        decision: 'approve' | 'decline' | 'revoke';
+        note: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = (
+            await repository.decideProgramAgeException(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              exceptionId,
+              expectedRevision: body.expectedRevision,
+              decision: body.decision,
+              note: present(body.note) ? body.note!.trim() : null,
+              commandId: idFor(
+                'program-age-exception-decision',
+                body.idempotencyKey,
+                exceptionId,
+              ),
+            })
+          ).rows[0];
+          return projectException(row!.exception);
+        },
+        organizationId,
       );
     },
     setOutcomes(

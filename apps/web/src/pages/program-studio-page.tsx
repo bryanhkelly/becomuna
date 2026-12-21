@@ -121,14 +121,6 @@ export function NewProgramStudioPage() {
       ? 'Describe the program in a sentence or two.'
       : undefined,
   });
-  const startForm: AdministrationFormState<ProgramStartDraft> = {
-    draft: start,
-    onDraftChange: setStart,
-    errors: startErrors,
-    dirty: Boolean(start.title || start.description),
-    command: { kind: 'idle' },
-    onSubmit: () => setStep('audience'),
-  };
   const audience = useAdministrationForm<ProgramAudienceDraft, Configuration>({
     initial: blueprintAudience(blueprint?.fields),
     draftKey: `new:${start.blueprintId ?? 'blank'}`,
@@ -153,6 +145,20 @@ export function NewProgramStudioPage() {
         replace: true,
       }),
   });
+  // The name and description travel with the create command, so changing
+  // them starts a new command rather than retrying the last one with a
+  // different payload.
+  const startForm: AdministrationFormState<ProgramStartDraft> = {
+    draft: start,
+    onDraftChange: (next) => {
+      setStart(next);
+      audience.onDraftChange(audience.draft);
+    },
+    errors: startErrors,
+    dirty: Boolean(start.title || start.description),
+    command: { kind: 'idle' },
+    onSubmit: () => setStep('audience'),
+  };
   const view: ProgramStudioCurrentStep =
     step === 'start'
       ? {

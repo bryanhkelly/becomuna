@@ -202,7 +202,11 @@ export function audienceErrors(draft: ProgramAudienceDraft) {
   });
 }
 
-const decimal = /^\d{1,9}(\.\d{1,6})?$/;
+// The API takes up to two decimals; the database caps units at 1000 and
+// contact hours at 10000.
+const decimal = /^\d{1,6}(\.\d{1,2})?$/;
+const within = (value: string, most: number) =>
+  decimal.test(value.trim()) && Number(value) > 0 && Number(value) <= most;
 export type CredentialField = Exclude<keyof ProgramCredentialDraft, 'type'>;
 
 export function outcomesCheck(
@@ -222,10 +226,12 @@ export function outcomesCheck(
       missing.issuerName = 'Say who awards it.';
     if (type.requiresUnits && !item.unitType)
       missing.unitType = 'Choose a unit.';
-    if (type.requiresUnits && !decimal.test(item.unitAmount.trim()))
-      missing.unitAmount = 'Enter the number of units, such as 0.5.';
-    if (type.requiresContactHours && !decimal.test(item.contactHours.trim()))
-      missing.contactHours = 'Enter the contact hours, such as 15.';
+    if (type.requiresUnits && !within(item.unitAmount, 1000))
+      missing.unitAmount =
+        'Enter the number of units, such as 0.5, up to 1000 with at most two decimals.';
+    if (type.requiresContactHours && !within(item.contactHours, 10000))
+      missing.contactHours =
+        'Enter the contact hours, such as 15, up to 10000 with at most two decimals.';
     if (type.requiresCertifyingBody && !item.certifyingBody.trim())
       missing.certifyingBody = 'Name the certifying body.';
     if (type.requiresExamName && !item.examName.trim())

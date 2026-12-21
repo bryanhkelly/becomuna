@@ -249,6 +249,8 @@ EXPECTED_TRIGGERS = {
     ("program_version_settings", "program_version_settings_derive"),
     ("program_version_settings", "program_version_settings_outcomes"),
     ("program_version_credentials", "program_version_credentials_outcomes"),
+    # Forward 0162 credential issuers limited to the organization and its relationships.
+    ("program_version_credentials", "program_version_credentials_issuer"),
     ("interest_events", "notify_organization_event_publication"),
     # Forward 0115 purchase notifications.
     ("purchase_fulfillments", "notify_purchase_fulfilled"),

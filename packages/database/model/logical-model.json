@@ -44654,6 +44654,193 @@
       "verbs": "Replace a draft program version's credentials",
       "history": "Replaced with the outcomes command, which is audited",
       "security": "No direct table access"
+    },
+    "program_age_exceptions": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "An exception that admits one learner to one class of a configured program outside its age audience, requested by enrollment staff and decided by the site's managers",
+      "introduced_by_forward": "0162-program-configuration-cleanup.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'requested'"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "decision_note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_age_exceptions_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_age_exceptions_class_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "class_id"
+          ],
+          "target_table": "classes",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_age_exceptions_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_age_exceptions_program_version_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id"
+          ],
+          "target_table": "program_version_settings",
+          "target_columns": [
+            "program_version_id"
+          ]
+        },
+        {
+          "name": "program_age_exceptions_requested_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "requested_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_age_exceptions_decided_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "decided_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_age_exceptions_state_check",
+          "kind": "check",
+          "expression": "state IN ('requested','approved','declined','revoked')"
+        },
+        {
+          "name": "program_age_exceptions_reason_check",
+          "kind": "check",
+          "expression": "reason = btrim(reason) AND length(reason) BETWEEN 1 AND 1000"
+        },
+        {
+          "name": "program_age_exceptions_note_check",
+          "kind": "check",
+          "expression": "decision_note IS NULL OR (decision_note = btrim(decision_note) AND length(decision_note) BETWEEN 1 AND 1000)"
+        },
+        {
+          "name": "program_age_exceptions_decision_check",
+          "kind": "check",
+          "expression": "(state = 'requested' AND decided_by IS NULL AND decided_at IS NULL) OR (state <> 'requested' AND decided_by IS NOT NULL AND decided_at IS NOT NULL)"
+        },
+        {
+          "name": "program_age_exceptions_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "unique": [],
+      "constraints": [
+        "At most one requested or approved exception per learner and class.",
+        "Only a program that allows age exceptions accepts a request."
+      ],
+      "index_candidates": [
+        "(class_id, person_id) where state is requested or approved, unique",
+        "(organization_id, state)"
+      ],
+      "verbs": "Request, approve, decline or revoke an age exception",
+      "history": "Each request and decision is an audited program command",
+      "security": "No direct table access"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

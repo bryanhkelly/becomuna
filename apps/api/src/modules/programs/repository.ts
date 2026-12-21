@@ -1927,6 +1927,89 @@ export function setProgramOutcomes(
   );
 }
 
+// Program configuration cleanup (0162): credential issuers and age
+// exceptions.
+
+export function listProgramIssuers(
+  sql: Sql,
+  values: readonly [sessionId: string, digest: string, organizationId: string],
+) {
+  return sql.query<{ organization_id: string; name: string; related: boolean }>(
+    `SELECT organization_id, name, related
+     FROM becomuna_auth.list_program_issuers($1,$2,$3)
+     ORDER BY related, name, organization_id`,
+    values,
+  );
+}
+
+export function listProgramAgeExceptions(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    classId: string | null,
+    state: string | null,
+  ],
+) {
+  return sql.query<{ exception: Record<string, unknown> }>(
+    'SELECT becomuna_auth.list_program_age_exceptions($1,$2,$3,$4,$5) AS exception',
+    values,
+  );
+}
+
+export function requestProgramAgeException(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    exceptionId: string;
+    classId: string;
+    personId: string;
+    reason: string;
+    commandId: string;
+  },
+) {
+  return sql.query<{ exception: Record<string, unknown> }>(
+    'SELECT becomuna_auth.request_program_age_exception($1,$2,$3,$4,$5,$6,$7,$8) AS exception',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.exceptionId,
+      input.classId,
+      input.personId,
+      input.reason,
+      input.commandId,
+    ],
+  );
+}
+
+export function decideProgramAgeException(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    exceptionId: string;
+    expectedRevision: number;
+    decision: string;
+    note: string | null;
+    commandId: string;
+  },
+) {
+  return sql.query<{ exception: Record<string, unknown> }>(
+    'SELECT becomuna_auth.decide_program_age_exception($1,$2,$3,$4,$5,$6,$7,$8) AS exception',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.exceptionId,
+      input.expectedRevision,
+      input.decision,
+      input.note,
+      input.commandId,
+    ],
+  );
+}
+
 export interface OrganizationProgramDetail {
   programId: string;
   title: string;

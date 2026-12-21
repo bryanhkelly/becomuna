@@ -227,6 +227,15 @@ void test(
         adultBands: [],
       });
       assert.equal(adultsWithMinorBand.response.status, 422);
+      // Adults have no grade or age grouping for minors.
+      const adultsByGrade = await create('create-adult-grade-0001', {
+        ...minors,
+        audience: 'adults',
+        minorBasis: 'grade',
+        minorBands: [],
+        adultBands: ['adult_early'],
+      });
+      assert.equal(adultsByGrade.response.status, 422);
       // Missing audience is refused by the contract.
       const missing = await client.POST(
         '/api/v1/organizations/{organizationId}/configured-programs',
@@ -293,6 +302,7 @@ void test(
         isCertificate: boolean,
         list: {
           type: 'high_school' | 'ceu' | 'completion_certificate' | 'diploma';
+          issuerOrganizationId?: string | null;
           issuerName?: string | null;
           unitType?: 'carnegie_unit' | null;
           unitAmount?: string | null;
@@ -406,6 +416,51 @@ void test(
         409,
       );
 
+      // Issuers: the organization itself, and only organizations it has a
+      // relationship with; units stay within the database's limits.
+      const issuers = await client.GET(
+        '/api/v1/organizations/{organizationId}/program-issuers',
+        { headers, params: { path: org } },
+      );
+      assert.equal(issuers.response.status, 200);
+      assert.deepEqual(
+        issuers.data?.items.map((item) => [
+          item.organizationId,
+          item.relationship,
+        ]),
+        [[organizationId, 'self']],
+      );
+      const strangerIssuer = await outcomes(
+        'outcomes-stranger-issuer-01',
+        2,
+        true,
+        false,
+        [
+          {
+            type: 'high_school',
+            issuerOrganizationId: outsider.site.organizationId,
+            unitType: 'carnegie_unit',
+            unitAmount: '1',
+          },
+        ],
+      );
+      assert.equal(strangerIssuer.response.status, 422);
+      const tooManyUnits = await outcomes(
+        'outcomes-too-many-units-01',
+        2,
+        true,
+        false,
+        [
+          {
+            type: 'high_school',
+            issuerName: 'Prairie High School',
+            unitType: 'carnegie_unit',
+            unitAmount: '5000',
+          },
+        ],
+      );
+      assert.equal(tooManyUnits.response.status, 422);
+
       // The audience changes at the current revision.
       const audience = await client.PUT(
         '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/audience',
@@ -486,6 +541,107 @@ void test(
       );
       assert.equal(audited, '4');
 
+      // Age exceptions: one learner in one class, requested with a reason
+      // and decided by someone who manages the class's site or the
+      // organization.
+      const offeringId = randomUUID();
+      const offeringVersionId = randomUUID();
+      const deploymentId = randomUUID();
+      const classId = randomUUID();
+      const learnerId = randomUUID();
+      psql(
+        database,
+        `INSERT INTO offerings(id, program_id, title, status)
+           VALUES ('${offeringId}', '${program.programId}', 'Young Makers', 'available');
+         INSERT INTO offering_versions(id, offering_id, program_version_id, revision, configuration, state)
+           VALUES ('${offeringVersionId}', '${offeringId}', '${program.programVersionId}', 1, '{}', 'published');
+         INSERT INTO deployments(id, operation_id, offering_version_id, name, state)
+           VALUES ('${deploymentId}', '${founder.site.operationId}', '${offeringVersionId}', 'Spring', 'active');
+         INSERT INTO deployment_sites(id, deployment_id, site_id)
+           VALUES ('${randomUUID()}', '${deploymentId}', '${founder.site.siteId}');
+         INSERT INTO classes(id, deployment_id, title, state, delivery_mode)
+           VALUES ('${classId}', '${deploymentId}', 'Makers lab', 'active', 'onsite');
+         INSERT INTO persons(id, given_name, family_name, status)
+           VALUES ('${learnerId}', 'Grace', 'Hopper', 'active');`,
+      );
+      const requestException = (idempotencyKey: string, reason: string) =>
+        client.POST(
+          '/api/v1/organizations/{organizationId}/program-age-exceptions',
+          {
+            headers,
+            params: { path: org },
+            body: { classId, personId: learnerId, reason, idempotencyKey },
+          },
+        );
+      // Not while the program disallows exceptions.
+      assert.equal(
+        (await requestException('exception-disallowed-01', 'Older sibling.'))
+          .response.status,
+        422,
+      );
+      psql(
+        database,
+        `UPDATE program_version_settings SET age_exceptions_allowed = true
+         WHERE program_version_id = '${program.programVersionId}'`,
+      );
+      const requested = await requestException(
+        'exception-request-0001',
+        'Older sibling joins with the family.',
+      );
+      assert.equal(requested.response.status, 200);
+      assert.equal(requested.data?.state, 'requested');
+      assert.equal(requested.data?.personName, 'Grace Hopper');
+      assert.equal(requested.data?.classTitle, 'Makers lab');
+      assert.equal(requested.data?.mayDecide, true);
+      // Replay returns the same request; a second open request conflicts.
+      const requestedAgain = await requestException(
+        'exception-request-0001',
+        'Older sibling joins with the family.',
+      );
+      assert.equal(requestedAgain.data?.id, requested.data?.id);
+      assert.equal(
+        (await requestException('exception-request-0002', 'Again.')).response
+          .status,
+        409,
+      );
+      const exceptionId = requested.data?.id ?? '';
+      const decide = (
+        idempotencyKey: string,
+        expectedRevision: number,
+        decision: 'approve' | 'decline' | 'revoke',
+      ) =>
+        client.POST(
+          '/api/v1/organizations/{organizationId}/program-age-exceptions/{exceptionId}/decision',
+          {
+            headers,
+            params: { path: { ...org, exceptionId } },
+            body: { expectedRevision, decision, note: null, idempotencyKey },
+          },
+        );
+      assert.equal(
+        (await decide('exception-revoke-early-01', 1, 'revoke')).response
+          .status,
+        422,
+      );
+      const approved = await decide('exception-approve-0001', 1, 'approve');
+      assert.equal(approved.response.status, 200);
+      assert.equal(approved.data?.state, 'approved');
+      assert.equal(approved.data?.revision, 2);
+      assert.equal(
+        (await decide('exception-approve-stale-01', 1, 'decline')).response
+          .status,
+        409,
+      );
+      const listed = await client.GET(
+        '/api/v1/organizations/{organizationId}/program-age-exceptions',
+        { headers, params: { path: org, query: { classId } } },
+      );
+      assert.equal(listed.response.status, 200);
+      assert.deepEqual(
+        listed.data?.items.map((item) => [item.id, item.state]),
+        [[exceptionId, 'approved']],
+      );
+
       // Another organization's admin cannot read or change the program.
       credentials.replace(outsider.credential ?? '');
       const otherHeaders = {
@@ -527,6 +683,26 @@ void test(
         { headers: otherHeaders, params: { path: org } },
       );
       assert.equal(namedForeign.response.status, 404);
+      // Nor see or decide its age exceptions.
+      const foreignExceptions = await client.GET(
+        '/api/v1/organizations/{organizationId}/program-age-exceptions',
+        { headers: otherHeaders, params: { path: org } },
+      );
+      assert.equal(foreignExceptions.response.status, 404);
+      const foreignDecision = await client.POST(
+        '/api/v1/organizations/{organizationId}/program-age-exceptions/{exceptionId}/decision',
+        {
+          headers: { 'X-Becomuna-Organization': organizationId },
+          params: { path: { ...org, exceptionId } },
+          body: {
+            expectedRevision: 2,
+            decision: 'revoke',
+            note: null,
+            idempotencyKey: 'exception-foreign-0001',
+          },
+        },
+      );
+      assert.ok([403, 404].includes(foreignDecision.response.status));
     } finally {
       await app?.close();
       psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);

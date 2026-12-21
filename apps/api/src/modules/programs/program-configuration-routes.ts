@@ -245,6 +245,48 @@ const optionsSchema = recordSchemaOf({
 
 const organizationParams = recordSchemaOf({ organizationId: uuidSchema });
 
+const issuerSchema = recordSchemaOf({
+  organizationId: uuidSchema,
+  name: text,
+  relationship: { type: 'string', enum: ['self', 'related'] },
+});
+
+const exceptionState = {
+  type: 'string',
+  enum: ['requested', 'approved', 'declined', 'revoked'],
+} as const;
+const exceptionSchema = recordSchemaOf({
+  id: uuidSchema,
+  classId: uuidSchema,
+  classTitle: text,
+  programId: uuidSchema,
+  programTitle: text,
+  personId: uuidSchema,
+  personName: text,
+  state: exceptionState,
+  reason: text,
+  requestedAt: instantSchema,
+  decidedAt: { ...instantSchema, nullable: true },
+  decisionNote: { type: 'string', nullable: true },
+  revision: { type: 'integer' },
+  mayDecide: { type: 'boolean' },
+});
+
+/** The organization named in the path; the database owns the authority. */
+function pathOrganizationCredential(
+  request: FastifyRequest,
+  organizationId: string,
+) {
+  const selection = readRequestSelection(request.headers);
+  if (
+    selection.organizationId &&
+    selection.organizationId !== organizationId.toLowerCase()
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  return bearerCredential(request.headers.authorization);
+}
+
 /** The selected organization must be the named one, organization-wide. */
 function organizationCredential(
   request: FastifyRequest,
@@ -268,8 +310,8 @@ function organizationCredential(
 }
 
 /**
- * Program configuration (migration 0160): what Program Studio offers and
- * saves. Program authoring needs manage_organization or write_catalog in
+ * Program configuration (migrations 0160 and 0162): what Program Studio
+ * offers and saves, credential issuers and age exceptions. Program authoring needs manage_organization or write_catalog in
  * the organization, organization-wide. Settings change only while the
  * program version is a draft; locked blueprint fields refuse other values.
  */
@@ -431,6 +473,151 @@ export function registerProgramConfigurationRoutes(
         organizationCredential(request, organizationId),
         organizationId,
         request.params.programVersionId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.get<{ Params: { organizationId: string } }>(
+    '/api/v1/organizations/:organizationId/program-issuers',
+    {
+      schema: {
+        operationId: 'listProgramIssuers',
+        tags: ['Programs'],
+        summary:
+          "List the organizations that may issue a program's credentials",
+        description:
+          'The organization itself and the organizations it has an accepted, current relationship with. A credential naming any other issuer organization is refused; an issuer outside Becomuna can still be named in words.',
+        security,
+        params: organizationParams,
+        response: { 200: collectionSchemaOf(issuerSchema), ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.issuers(
+        organizationCredential(request, organizationId),
+        organizationId,
+      );
+    },
+  );
+
+  app.get<{
+    Params: { organizationId: string };
+    Querystring: { classId?: string; state?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/program-age-exceptions',
+    {
+      schema: {
+        operationId: 'listProgramAgeExceptions',
+        tags: ['Programs'],
+        summary: 'List age exceptions',
+        description:
+          "The organization's age exceptions that the actor may request (enrollment staff for the class) or decide (people who manage the class's site or the organization), requested first, then the most recent; at most 200.",
+        security,
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { classId: uuidSchema, state: exceptionState },
+        },
+        response: { 200: collectionSchemaOf(exceptionSchema), ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.ageExceptions(
+        pathOrganizationCredential(request, organizationId),
+        organizationId,
+        {
+          classId: request.query.classId?.toLowerCase() ?? null,
+          state: request.query.state ?? null,
+        },
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string };
+    Body: {
+      classId: string;
+      personId: string;
+      reason: string;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-age-exceptions',
+    {
+      schema: {
+        operationId: 'requestProgramAgeException',
+        tags: ['Programs'],
+        summary: 'Request an age exception for one learner in one class',
+        description:
+          "For staff who manage enrollment in the class, when its program allows age exceptions. An approved exception admits a learner whose age is outside the program's bands to that class. One open request or approval per learner and class. Replays by idempotency key.",
+        security,
+        params: organizationParams,
+        body: recordSchemaOf({
+          classId: uuidSchema,
+          personId: uuidSchema,
+          reason: { type: 'string', minLength: 1, maxLength: 1000 },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: exceptionSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.requestAgeException(
+        pathOrganizationCredential(request, organizationId),
+        organizationId,
+        {
+          ...request.body,
+          classId: request.body.classId.toLowerCase(),
+          personId: request.body.personId.toLowerCase(),
+        },
+      );
+    },
+  );
+
+  app.post<{
+    Params: { organizationId: string; exceptionId: string };
+    Body: {
+      expectedRevision: number;
+      decision: 'approve' | 'decline' | 'revoke';
+      note: string | null;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-age-exceptions/:exceptionId/decision',
+    {
+      schema: {
+        operationId: 'decideProgramAgeException',
+        tags: ['Programs'],
+        summary: 'Approve, decline or revoke an age exception',
+        description:
+          "For people who manage the class's site or the organization. A requested exception is approved or declined; an approved one can be revoked, which does not end enrollments already made. Checked against the expected revision; replays by idempotency key.",
+        security,
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          exceptionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          decision: { type: 'string', enum: ['approve', 'decline', 'revoke'] },
+          note: { type: 'string', maxLength: 1000, nullable: true },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: exceptionSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.decideAgeException(
+        pathOrganizationCredential(request, organizationId),
+        organizationId,
+        request.params.exceptionId.toLowerCase(),
         request.body,
       );
     },
