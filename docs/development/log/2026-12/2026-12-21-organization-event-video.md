@@ -18,7 +18,7 @@ Date: 2026-12-21. WS-REALTIME, product owner directed: "Start event video", afte
 
 ## Remaining work
 
-- Apply 0164 to primary, which needs the owner's separate authorization. It only adds functions, so it may precede the API release.
+- 0164 was applied to primary on 2026-12-21 at 21:51 UTC ([log](2026-12-21-primary-0164.md)). Confirm the deployed API that serves the new routes.
 - Not yet tested against a real LiveKit project or in the browser regression; both need the hosting secrets.
 - Cancelling an event stops new joins; open connections end when their credentials expire rather than at once.
 - Appointments (personal calendar events) still have only the meeting link.
