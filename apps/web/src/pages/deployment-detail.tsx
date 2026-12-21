@@ -94,7 +94,10 @@ export function DeploymentDetailPage() {
                 title: 'No Classes deployed',
                 description:
                   'Create a class once the deployment, curriculum and schedule are ready.',
-                action: { label: 'Create class', href: classesHref },
+                action: {
+                  label: 'Create class',
+                  href: `${classesHref}&create=1`,
+                },
               },
             },
           },
