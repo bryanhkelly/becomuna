@@ -402,3 +402,132 @@ export function listGrants(
     [...commandArgs(command), direction, limit, after],
   );
 }
+
+export interface OrganizationEventMeetingStateRow {
+  organization_id: string;
+  meeting_kind: 'none' | 'external' | 'native';
+  can_join: boolean;
+  can_manage: boolean;
+  native_available: boolean;
+  starts_at: Date;
+  ends_at: Date;
+  admission_required: boolean;
+  admission: 'none' | 'waiting' | 'admitted' | 'denied' | 'removed';
+  participation: 'presenter' | 'participant';
+}
+
+export function organizationEventMeetingState(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<OrganizationEventMeetingStateRow>(
+    'SELECT * FROM becomuna_auth.organization_event_meeting_state($1,$2,$3)',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function authorizeOrganizationEventMeetingJoin(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  requestId: string,
+) {
+  return sql.query<NativeMeetingJoinRow>(
+    'SELECT * FROM becomuna_auth.authorize_organization_event_meeting_join($1,$2,$3,$4)',
+    [command.sessionId, command.digest, eventId, requestId],
+  );
+}
+
+export function requestOrganizationEventMeetingAdmission(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<{ admission: string }>(
+    'SELECT becomuna_auth.request_organization_event_meeting_admission($1,$2,$3) AS admission',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function setOrganizationEventMeetingAdmission(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  required: boolean,
+) {
+  return sql.query<{ admission_required: boolean }>(
+    'SELECT becomuna_auth.set_organization_event_meeting_admission($1,$2,$3,$4) AS admission_required',
+    [command.sessionId, command.digest, eventId, required],
+  );
+}
+
+export function decideOrganizationEventMeetingAdmission(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  personId: string,
+  state: 'admitted' | 'denied' | 'removed',
+  presenter: boolean,
+) {
+  return sql.query<{
+    person_id: string;
+    state: 'admitted' | 'denied' | 'removed';
+    presenter: boolean;
+    revoked_connections: number;
+  }>(
+    'SELECT * FROM becomuna_auth.decide_organization_event_meeting_admission($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, eventId, personId, state, presenter],
+  );
+}
+
+export interface OrganizationEventMeetingParticipantRow {
+  person_id: string;
+  display_name: string;
+  invited: boolean;
+  registration_id: string | null;
+  registration_state:
+    'registered' | 'attended' | 'cancelled' | 'no_show' | null;
+  admission: 'waiting' | 'admitted' | 'denied' | 'removed' | null;
+  presenter: boolean;
+  first_joined_at: Date | null;
+  last_seen_at: Date | null;
+  connected: boolean;
+  connected_seconds: number;
+}
+
+export function organizationEventMeetingParticipants(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<OrganizationEventMeetingParticipantRow>(
+    'SELECT * FROM becomuna_auth.organization_event_meeting_participants($1,$2,$3)',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function recordOrganizationEventAttendance(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  registrationId: string,
+  state: 'registered' | 'attended' | 'no_show',
+) {
+  return sql.query<{ state: string }>(
+    'SELECT becomuna_auth.record_organization_event_attendance($1,$2,$3,$4,$5) AS state',
+    [command.sessionId, command.digest, eventId, registrationId, state],
+  );
+}
+
+export function organizationEventMeetingParticipantTarget(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  personId: string,
+) {
+  return sql.query<{ provider_room_name: string; provider_identity: string }>(
+    'SELECT * FROM becomuna_auth.organization_event_meeting_participant_target($1,$2,$3,$4)',
+    [command.sessionId, command.digest, eventId, personId],
+  );
+}

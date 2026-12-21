@@ -177,3 +177,42 @@ void test('the enforcement loop runs promptly and stops cleanly', async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(claims, 2);
 });
+
+void test('room service mutes only unmuted microphone tracks', async () => {
+  const calls: { url: string; body: unknown }[] = [];
+  const fetchImpl = ((url: URL | string, init?: RequestInit) => {
+    const body: unknown = JSON.parse(init?.body as string);
+    calls.push({ url: String(url), body });
+    const participant = {
+      identity,
+      tracks: [
+        { sid: 'TR_mic', type: 'AUDIO', source: 'MICROPHONE', muted: false },
+        { sid: 'TR_cam', type: 'VIDEO', source: 'CAMERA', muted: false },
+        { sid: 'TR_old', type: 'AUDIO', muted: true },
+      ],
+    };
+    return Promise.resolve(
+      new Response(
+        JSON.stringify(
+          String(url).endsWith('GetParticipant') ? participant : {},
+        ),
+        { status: 200 },
+      ),
+    );
+  }) as typeof fetch;
+  const muted = await createLiveKitRoomService(
+    configuration,
+    fetchImpl,
+  ).muteParticipant(room, identity);
+  assert.equal(muted, 1);
+  assert.deepEqual(
+    calls.map((c) => c.url.split('/').pop()),
+    ['GetParticipant', 'MutePublishedTrack'],
+  );
+  assert.deepEqual(calls[1]?.body, {
+    room,
+    identity,
+    track_sid: 'TR_mic',
+    muted: true,
+  });
+});

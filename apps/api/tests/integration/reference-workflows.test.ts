@@ -4542,6 +4542,138 @@ void test(
           '1',
         );
 
+        // Organizer controls (0169): a waiting room, a speaker, removal,
+        // muting, who joined and attendance, on a second event.
+        const panel = 'f3200000-0000-4000-8000-000000000213';
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('${panel}','f1000000-0000-4000-8000-000000000041',
+               'Fields panel','community_event',now()-interval '1 minute',
+               now()+interval '1 hour','scheduled');
+           INSERT INTO interest_events(id,event_id,title,purpose,visibility,publication_state,revision)
+             VALUES ('${panel}','${panel}','Fields panel','community','invited','published',1);
+           INSERT INTO calendar_participants(id,event_id,person_id,role,response_state)
+             VALUES ('f3200000-0000-4000-8000-000000000214','${panel}','${IDS.milo}','invitee','accepted');
+           INSERT INTO prospects(id,owner_id,person_id,status)
+             VALUES ('f3200000-0000-4000-8000-000000000215','${IDS.fields}','${IDS.milo}','new');
+           INSERT INTO interest_event_registrations(id,event_id,prospect_id,state)
+             VALUES ('f3200000-0000-4000-8000-000000000216','${panel}',
+               'f3200000-0000-4000-8000-000000000215','registered');`,
+        );
+        const panelEvent = { params: { path: { eventId: panel } } };
+        const panelPerson = {
+          params: { path: { eventId: panel, personId: IDS.milo } },
+        };
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        assert.equal(
+          (await client.POST(videoPath, panelEvent)).response.status,
+          200,
+        );
+        const settings = await client.PUT(
+          '/api/v1/me/calendar/events/{eventId}/video/settings',
+          { ...panelEvent, body: { admissionRequired: true } },
+        );
+        assert.equal(settings.data?.admissionRequired, true);
+
+        await signIn('learner-b');
+        const panelJoin = (key: string) =>
+          client.POST('/api/v1/me/calendar/events/{eventId}/video/join', {
+            ...panelEvent,
+            body: { idempotencyKey: key },
+          });
+        assert.equal(
+          (await panelJoin('panel-learner-b-01')).response.status,
+          404,
+        );
+        const asked = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/admission',
+          panelEvent,
+        );
+        assert.equal(asked.data?.admission, 'waiting');
+        const waiting = await client.GET(videoPath, panelEvent);
+        assert.equal(waiting.data?.admissionRequired, true);
+        assert.equal(waiting.data?.admission, 'waiting');
+        assert.equal(waiting.data?.canJoin, false);
+        assert.equal(
+          (
+            await client.GET(
+              '/api/v1/me/calendar/events/{eventId}/video/participants',
+              panelEvent,
+            )
+          ).response.status,
+          404,
+        );
+
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const listed = await client.GET(
+          '/api/v1/me/calendar/events/{eventId}/video/participants',
+          panelEvent,
+        );
+        const row = listed.data?.items.find((i) => i.personId === IDS.milo);
+        assert.equal(row?.admission, 'waiting');
+        assert.equal(row?.invited, true);
+        assert.equal(row?.registrationState, 'registered');
+        const speaker = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/decision',
+          { ...panelPerson, body: { state: 'admitted', presenter: true } },
+        );
+        assert.equal(speaker.data?.state, 'admitted');
+        assert.equal(speaker.data?.presenter, true);
+
+        await signIn('learner-b');
+        const spoke = await panelJoin('panel-learner-b-02');
+        assert.equal(spoke.data?.participation, 'presenter');
+
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        // Nobody has connected at the provider yet, so nothing is muted.
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/mute',
+              panelPerson,
+            )
+          ).data?.mutedTracks,
+          0,
+        );
+        const removed = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/decision',
+          { ...panelPerson, body: { state: 'removed', presenter: false } },
+        );
+        assert.equal(removed.data?.revokedConnections, 1);
+        const attended = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/attendance',
+          {
+            ...panelEvent,
+            body: {
+              registrationId: 'f3200000-0000-4000-8000-000000000216',
+              state: 'attended',
+            },
+          },
+        );
+        assert.equal(attended.data?.state, 'attended');
+
+        await signIn('learner-b');
+        assert.equal(
+          (await panelJoin('panel-learner-b-03')).response.status,
+          404,
+        );
+        assert.equal(
+          (await client.GET(videoPath, panelEvent)).data?.admission,
+          'removed',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT state FROM interest_event_registrations
+               WHERE id='f3200000-0000-4000-8000-000000000216'`,
+          ).trim(),
+          'attended',
+        );
+
         // Leave the account revoked, as REF-07N does.
         await signIn('outsider');
         workspaceOrganization = IDS.fields;

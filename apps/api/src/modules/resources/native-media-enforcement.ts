@@ -1,6 +1,12 @@
 import type { Database } from '../../foundation/database.js';
 import type { LiveKitRoomService } from '../../foundation/livekit-room-service.js';
 
+/** The provider calls enforcement needs. */
+export type NativeMediaEnforcer = Pick<
+  LiveKitRoomService,
+  'deleteRoom' | 'removeParticipant'
+>;
+
 export interface NativeMediaEnforcement {
   enforcementId: string;
   action: 'close_room' | 'remove_participant';
@@ -63,7 +69,7 @@ export interface NativeMediaEnforcementReport {
  * A failure stays leased and is retried later with backoff. */
 export async function runNativeMediaEnforcementPass(
   repository: NativeMediaEnforcementRepository,
-  roomService: LiveKitRoomService,
+  roomService: NativeMediaEnforcer,
   limit = 25,
 ): Promise<NativeMediaEnforcementReport> {
   const work = await repository.claim(limit);
@@ -100,7 +106,7 @@ export interface NativeMediaEnforcementLoop {
  * database leases each item to one claimant. */
 export function startNativeMediaEnforcement(
   repository: NativeMediaEnforcementRepository,
-  roomService: LiveKitRoomService,
+  roomService: NativeMediaEnforcer,
   options: { intervalMs?: number; onError?: (error: unknown) => void } = {},
 ): NativeMediaEnforcementLoop {
   const intervalMs = options.intervalMs ?? 5_000;
