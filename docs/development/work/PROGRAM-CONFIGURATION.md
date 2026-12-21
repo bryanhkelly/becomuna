@@ -23,6 +23,10 @@ Audience, credentials and blueprints, with Program Studio steps 1 to 3.
 3. **Brentwood.** A Program Studio page export with steps 1 to 3 (start from, who it's for, what learners earn) and the later steps shown as upcoming, with stories and tests, promoted to Becomuna.
 4. **Web.** `/programs/new` and `/programs/:programId/studio` render the Brentwood page with real data and commands; the programs page's Create program opens it.
 
+### Progress (2026-12-20)
+
+All four slices are implemented: 0160 with its scenario, the six routes with an integration test, the Brentwood `ProgramStudioPage` (Brentwood main `32aa87c1`, promoted) and the two web routes. See the [development log](../log/2026-12/2026-12-20-program-configuration-phase-1.md). 0160 is not applied to primary; that needs the owner's separate authorization.
+
 Existing programs made by `publish_offering` have no settings and keep today's rules until Phase 4 migrates them.
 
 ## Acceptance

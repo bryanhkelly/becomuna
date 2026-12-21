@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { ProgramAudienceDraft } from '@becomuna/brentwood';
+import {
+  answeredAudience,
+  audienceBody,
+  audienceErrors,
+  blueprintAudience,
+  credentialBody,
+  outcomesCheck,
+  rulesFor,
+  savedOutcomes,
+  type Blueprint,
+  type Options,
+} from '../src/lib/program-configuration.js';
+
+const draft: ProgramAudienceDraft = {
+  audience: 'minors',
+  minorBasis: 'grade',
+  minorBands: ['grade_6_8'],
+  adultBands: [],
+  customMinAge: '',
+  customMaxAge: '',
+  ageMeasuredOn: 'program_start',
+  ageCutoffDate: '',
+  familyParticipation: 'none',
+  ageExceptionsAllowed: false,
+};
+
+const fields: Blueprint['fields'] = {
+  audience: { kind: 'locked', value: 'minors' },
+  minorBasis: { kind: 'defaulted', value: 'grade' },
+  minorBands: { kind: 'defaulted', value: ['grade_k_2', 'grade_3_5'] },
+  ageMeasuredOn: { kind: 'defaulted', value: 'program_start' },
+  familyParticipation: { kind: 'open' },
+  isCredit: { kind: 'defaulted', value: false },
+  isCertificate: { kind: 'defaulted', value: true },
+  credentialTypes: { kind: 'defaulted', value: ['completion_certificate'] },
+};
+
+const type = (
+  key: string,
+  outcome: 'credit' | 'certificate',
+  needs: Partial<Options['credentialTypes'][number]> = {},
+) =>
+  ({
+    key,
+    outcome,
+    label: key,
+    requiresIssuer: false,
+    requiresUnits: false,
+    requiresContactHours: false,
+    requiresCertifyingBody: false,
+    requiresExamName: false,
+    requiresCompletionRule: false,
+    requiresCredit: false,
+    ...needs,
+  }) as Options['credentialTypes'][number];
+
+const options = {
+  bands: [],
+  unitTypes: ['carnegie_unit', 'ceu'],
+  ageMeasuredOn: ['program_start', 'cutoff_date', 'enrollment_date'],
+  familyParticipation: ['none', 'guardian_may_attend', 'guardian_must_attend'],
+  credentialTypes: [
+    type('high_school', 'credit', {
+      requiresIssuer: true,
+      requiresUnits: true,
+    }),
+    type('ceu', 'credit', { requiresIssuer: true, requiresContactHours: true }),
+    type('completion_certificate', 'certificate', {
+      requiresCompletionRule: true,
+    }),
+  ],
+} as Options;
+
+void test('a blueprint fills in its answers and leaves open fields at their defaults', () => {
+  const filled = blueprintAudience(fields);
+  assert.equal(filled.audience, 'minors');
+  assert.deepEqual(filled.minorBands, ['grade_k_2', 'grade_3_5']);
+  assert.equal(filled.familyParticipation, 'none');
+  assert.deepEqual(
+    rulesFor(
+      fields,
+      ['audience', 'minorBands', 'familyParticipation'],
+      'Enrichment',
+    ),
+    {
+      audience: { kind: 'locked', source: 'Enrichment' },
+      minorBands: { kind: 'defaulted', source: 'Enrichment' },
+    },
+  );
+  // Family participation is open, so the step is not answered completely.
+  assert.equal(answeredAudience(fields), false);
+  assert.equal(
+    answeredAudience({
+      ...fields,
+      familyParticipation: { kind: 'defaulted', value: 'none' },
+    }),
+    true,
+  );
+});
+
+void test('the audience body sends only the chosen audiences and a cutoff date only when used', () => {
+  const both = audienceBody({
+    ...draft,
+    audience: 'adults',
+    adultBands: ['adult_core'],
+    ageCutoffDate: '2027-09-01',
+  });
+  assert.equal(both.minorBasis, null);
+  assert.deepEqual(both.minorBands, []);
+  assert.deepEqual(both.adultBands, ['adult_core']);
+  assert.equal(both.ageCutoffDate, null);
+  const custom = audienceBody({
+    ...draft,
+    customMinAge: '9',
+    customMaxAge: '',
+    ageMeasuredOn: 'cutoff_date',
+    ageCutoffDate: '2027-09-01',
+  });
+  assert.equal(custom.customMinAge, 9);
+  assert.equal(custom.customMaxAge, null);
+  assert.equal(custom.ageCutoffDate, '2027-09-01');
+});
+
+void test('audience checks explain bands, custom ranges and the cutoff date', () => {
+  assert.deepEqual(audienceErrors(draft), {});
+  assert.match(
+    audienceErrors({ ...draft, minorBands: [] }).minorBands ?? '',
+    /at least one grade or age band/,
+  );
+  // A custom range can stand in for bands.
+  assert.deepEqual(
+    audienceErrors({
+      ...draft,
+      minorBands: [],
+      customMinAge: '9',
+      customMaxAge: '12',
+    }),
+    {},
+  );
+  assert.match(
+    audienceErrors({ ...draft, customMinAge: '9', customMaxAge: '19' })
+      .customMaxAge ?? '',
+    /17 or younger/,
+  );
+  assert.match(
+    audienceErrors({
+      ...draft,
+      audience: 'adults',
+      adultBands: [],
+      customMinAge: '16',
+    }).customMinAge ?? '',
+    /18 or older/,
+  );
+  assert.match(
+    audienceErrors({ ...draft, ageMeasuredOn: 'cutoff_date' }).ageCutoffDate ??
+      '',
+    /cutoff date/,
+  );
+});
+
+void test('outcome checks need an answer, a kind for each yes and each kind its details', () => {
+  const none = outcomesCheck(
+    { isCredit: null, isCertificate: null, credentials: [] },
+    options,
+  );
+  assert.ok(none.errors.isCredit);
+  assert.ok(none.errors.isCertificate);
+  const empty = outcomesCheck(
+    { isCredit: true, isCertificate: false, credentials: [] },
+    options,
+  );
+  assert.match(empty.errors.isCredit ?? '', /at least one kind of credit/);
+  const blank = {
+    type: 'high_school',
+    issuerName: '',
+    unitType: '',
+    unitAmount: '',
+    contactHours: '',
+    certifyingBody: '',
+    examName: '',
+    completionRule: '',
+  };
+  const details = outcomesCheck(
+    { isCredit: true, isCertificate: false, credentials: [blank] },
+    options,
+  );
+  assert.ok(details.errors.credentials);
+  assert.deepEqual(Object.keys(details.credentialErrors['high_school'] ?? {}), [
+    'issuerName',
+    'unitType',
+    'unitAmount',
+  ]);
+  const complete = outcomesCheck(
+    {
+      isCredit: true,
+      isCertificate: false,
+      credentials: [
+        {
+          ...blank,
+          issuerName: 'Riverbend High School',
+          unitType: 'carnegie_unit',
+          unitAmount: '0.5',
+        },
+      ],
+    },
+    options,
+  );
+  assert.deepEqual(complete.errors, {});
+  assert.deepEqual(
+    credentialBody({
+      ...blank,
+      issuerName: ' Riverbend High School ',
+      unitType: 'carnegie_unit',
+      unitAmount: '0.5',
+    }),
+    {
+      type: 'high_school',
+      issuerOrganizationId: null,
+      issuerName: 'Riverbend High School',
+      unitType: 'carnegie_unit',
+      unitAmount: '0.5',
+      contactHours: null,
+      certifyingBody: null,
+      examName: null,
+      completionRule: null,
+    },
+  );
+});
+
+void test('unanswered outcomes start from the blueprint, saved ones from the settings', () => {
+  const suggested = savedOutcomes(null, fields);
+  assert.equal(suggested.isCredit, false);
+  assert.equal(suggested.isCertificate, true);
+  assert.deepEqual(
+    suggested.credentials.map((item) => item.type),
+    ['completion_certificate'],
+  );
+  assert.deepEqual(savedOutcomes(null, undefined), {
+    isCredit: null,
+    isCertificate: null,
+    credentials: [],
+  });
+});
