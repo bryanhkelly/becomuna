@@ -44827,6 +44827,15 @@
           "name": "program_age_exceptions_revision_check",
           "kind": "check",
           "expression": "revision >= 1"
+        },
+        {
+          "name": "program_age_exceptions_open_key",
+          "kind": "partial_unique",
+          "columns": [
+            "class_id",
+            "person_id"
+          ],
+          "predicate": "state IN ('requested','approved')"
         }
       ],
       "unique": [],
@@ -44835,7 +44844,6 @@
         "Only a program that allows age exceptions accepts a request."
       ],
       "index_candidates": [
-        "(class_id, person_id) where state is requested or approved, unique",
         "(organization_id, state)"
       ],
       "verbs": "Request, approve, decline or revoke an age exception",

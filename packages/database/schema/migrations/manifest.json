@@ -1612,7 +1612,7 @@
     {
       "version": "0162-program-configuration-cleanup",
       "sql": "0162-program-configuration-cleanup.sql",
-      "modelSha256": "bf51ba8899ab3fd8bc932ac0c6d14cf47ab4a12f4998f2439f38b0ca6a899904",
+      "modelSha256": "d27db3a2ae01be941ef94d558059febaf68902ad6006d4450856c3f1a0e99de9",
       "schemaSha256": "9fcae05c6018a062b91c6de08ba23ad20b6c0604b50740e8d39663ae9f800db8",
       "artifact": "../forward/0162-program-configuration-cleanup.sql",
       "recordChecksums": true,

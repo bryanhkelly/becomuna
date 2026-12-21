@@ -26,6 +26,8 @@ import {
   configurationPath,
   credentialBody,
   credentialOptions,
+  issuerOptions,
+  issuersPath,
   optionsPath,
   organizationPath,
   outcomesCheck,
@@ -230,6 +232,19 @@ function ProgramStudio({ programId }: { programId: string }) {
         }),
       ),
   );
+  // Who may issue the program's credentials: the organization and the
+  // organizations it works with.
+  const issuers = useSdkQuery(
+    `${scopeKey}:program-issuers:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(issuersPath, {
+          headers,
+          signal,
+          params: { path: { organizationId } },
+        }),
+      ),
+  );
   const data = configuration.data;
   const settings = data?.settings ?? null;
   const fields = data?.blueprint?.fields;
@@ -343,6 +358,9 @@ function ProgramStudio({ programId }: { programId: string }) {
             kind: 'outcomes',
             credentialTypes: credentialOptions(options.data),
             unitTypes: unitOptions(options.data),
+            ...(issuers.data?.items.length
+              ? { issuers: issuerOptions(issuers.data.items) }
+              : {}),
             credentialErrors: outcomesCheck(outcomes.draft, options.data)
               .credentialErrors,
             rules: rulesFor(

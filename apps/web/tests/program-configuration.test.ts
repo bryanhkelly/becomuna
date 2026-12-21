@@ -244,3 +244,58 @@ void test('unanswered outcomes start from the blueprint, saved ones from the set
     credentials: [],
   });
 });
+
+void test('a listed issuer organization replaces the typed name, and units keep the API limits', () => {
+  const base = {
+    type: 'high_school',
+    issuerName: 'Prairie High School',
+    unitType: 'carnegie_unit',
+    unitAmount: '0.5',
+    contactHours: '',
+    certifyingBody: '',
+    examName: '',
+    completionRule: '',
+  };
+  const listed = credentialBody({
+    ...base,
+    issuerOrganizationId: '5b0f7c1e-0000-4000-8000-000000000001',
+  });
+  assert.equal(
+    listed.issuerOrganizationId,
+    '5b0f7c1e-0000-4000-8000-000000000001',
+  );
+  assert.equal(listed.issuerName, null);
+  const named = credentialBody({ ...base, issuerOrganizationId: '' });
+  assert.equal(named.issuerOrganizationId, null);
+  assert.equal(named.issuerName, 'Prairie High School');
+
+  const options = {
+    credentialTypes: [
+      {
+        key: 'high_school',
+        outcome: 'credit',
+        label: 'High school credit',
+        requiresIssuer: true,
+        requiresUnits: true,
+        requiresContactHours: false,
+        requiresCertifyingBody: false,
+        requiresExamName: false,
+        requiresCompletionRule: false,
+        requiresCredit: false,
+      },
+    ],
+  } as unknown as Options;
+  const check = (item: typeof base & { issuerOrganizationId?: string }) =>
+    outcomesCheck(
+      { isCredit: true, isCertificate: false, credentials: [item] },
+      options,
+    ).credentialErrors['high_school'] ?? {};
+  assert.equal(
+    check({ ...base, issuerName: '', issuerOrganizationId: 'org' }).issuerName,
+    undefined,
+  );
+  assert.ok(check({ ...base, issuerName: '' }).issuerName);
+  assert.ok(check({ ...base, unitAmount: '0.125' }).unitAmount);
+  assert.ok(check({ ...base, unitAmount: '5000' }).unitAmount);
+  assert.equal(check(base).unitAmount, undefined);
+});

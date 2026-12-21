@@ -222,7 +222,11 @@ export function outcomesCheck(
     const type = types.find((option) => option.key === item.type);
     if (!type) continue;
     const missing: Partial<Record<CredentialField, string>> = {};
-    if (type.requiresIssuer && !item.issuerName.trim())
+    if (
+      type.requiresIssuer &&
+      !item.issuerOrganizationId &&
+      !item.issuerName.trim()
+    )
       missing.issuerName = 'Say who awards it.';
     if (type.requiresUnits && !item.unitType)
       missing.unitType = 'Choose a unit.';
@@ -268,10 +272,12 @@ export function outcomesCheck(
 const optionalText = (text: string) => text.trim() || null;
 
 export function credentialBody(item: ProgramCredentialDraft) {
+  const issuerOrganizationId = optionalText(item.issuerOrganizationId ?? '');
   return {
     type: item.type as Settings['outcomes']['credentials'][number]['type'],
-    issuerOrganizationId: null,
-    issuerName: optionalText(item.issuerName),
+    // A listed organization, or else an issuer named in words.
+    issuerOrganizationId,
+    issuerName: issuerOrganizationId ? null : optionalText(item.issuerName),
     unitType: (optionalText(item.unitType) ??
       null) as Settings['outcomes']['credentials'][number]['unitType'],
     unitAmount: optionalText(item.unitAmount),
@@ -293,6 +299,7 @@ export function savedOutcomes(
       isCertificate: outcomes.isCertificate,
       credentials: outcomes.credentials.map((item) => ({
         type: item.type,
+        issuerOrganizationId: item.issuerOrganizationId ?? '',
         issuerName: item.issuerName ?? '',
         unitType: item.unitType ?? '',
         unitAmount: item.unitAmount ?? '',
@@ -319,6 +326,17 @@ export function savedOutcomes(
     })),
   };
 }
+
+export const issuersPath = `${organizationPath}/program-issuers` as const;
+export type Issuer =
+  paths[typeof issuersPath]['get']['responses'][200]['content']['application/json']['items'][number];
+
+/** The organization first, then the organizations it works with. */
+export const issuerOptions = (items: readonly Issuer[] | undefined) =>
+  (items ?? []).map((item) => ({
+    value: item.organizationId,
+    label: item.relationship === 'self' ? item.name : `${item.name} (partner)`,
+  }));
 
 export const blueprintCard = (blueprint: Blueprint) => ({
   id: blueprint.blueprintVersionId,

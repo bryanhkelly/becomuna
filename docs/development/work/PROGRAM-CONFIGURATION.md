@@ -27,6 +27,10 @@ Audience, credentials and blueprints, with Program Studio steps 1 to 3.
 
 All four slices are implemented: 0160 with its scenario, the six routes with an integration test, the Brentwood `ProgramStudioPage` (Brentwood main `32aa87c1`, promoted) and the two web routes. See the [development log](../log/2026-12/2026-12-20-program-configuration-phase-1.md). 0160 was applied to primary on 2026-12-21 at 03:35 UTC on the owner's authorization ([log](../log/2026-12/2026-12-21-primary-0160.md)).
 
+### Cleanup (2026-12-21)
+
+On the product owner's answers of December 21, `0162-program-configuration-cleanup` adds approvable age exceptions (one learner, one class), grade on record with an age fallback, the minors age cap, and credential issuers limited to the organization and its relationships, with the API, the age exceptions panel on the enrollments page and the issuer choice in Program Studio (Brentwood main `d0deafa6`). See the [cleanup log](../log/2026-12/2026-12-21-program-configuration-cleanup.md). 0162 is not applied to primary.
+
 Existing programs made by `publish_offering` have no settings and keep today's rules until Phase 4 migrates them.
 
 ## Acceptance
