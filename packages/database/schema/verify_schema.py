@@ -681,6 +681,10 @@ WHERE extname = 'btree_gist';
     for name, table in expected_tables.items():
         pk = next(column["name"] for column in table["columns"] if column.get("pk"))
         for candidate in table.get("index_candidates") or []:
+            # A candidate with a condition is a partial index; its exact
+            # predicate is checked with the other partial indexes above.
+            if " where " in candidate:
+                continue
             if candidate != pk:
                 expected_plain.append(signature(f"on {name} {candidate}"))
         for index in table.get("structured_indexes") or []:
