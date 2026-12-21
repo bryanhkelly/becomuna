@@ -440,7 +440,7 @@ export function CalendarPage() {
               params: {
                 query: {
                   operationId,
-                  limit: 100,
+                  limit: 99,
                   ...(cursor ? { cursor } : {}),
                 },
               },

@@ -44,7 +44,7 @@ function PriceSelector({
               signal,
               params: {
                 path: { organizationId, offeringVersionId },
-                query: { limit: 100 },
+                query: { limit: 99 },
               },
             }),
           )

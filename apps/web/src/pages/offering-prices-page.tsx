@@ -62,7 +62,7 @@ export function OfferingPricesPage() {
         await client.GET(pricesPath, {
           headers,
           signal,
-          params: { path, query: { limit: 100 } },
+          params: { path, query: { limit: 99 } },
         }),
       ),
   );

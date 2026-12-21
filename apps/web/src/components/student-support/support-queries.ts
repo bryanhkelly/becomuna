@@ -41,7 +41,7 @@ export function useSupportReferrals(operationId: string, enabled = true) {
                 params: {
                   query: {
                     operationId,
-                    limit: 100,
+                    limit: 99,
                     ...(cursor ? { cursor } : {}),
                   },
                 },
@@ -98,7 +98,7 @@ export function useSupportActions(operationId: string, planId: string) {
                 path: { planId },
                 query: {
                   operationId,
-                  limit: 100,
+                  limit: 99,
                   ...(cursor ? { cursor } : {}),
                 },
               },
