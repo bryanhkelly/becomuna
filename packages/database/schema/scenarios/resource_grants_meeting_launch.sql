@@ -256,5 +256,6 @@ END $$;
 \ir native_meeting_join.sql
 \ir organization_event_video.sql
 \ir native_media_enforcement.sql
+\ir organization_event_meeting_participation.sql
 ROLLBACK;
 SELECT 'Resource grant lifecycle and Class Session launch scenarios passed' AS evidence;

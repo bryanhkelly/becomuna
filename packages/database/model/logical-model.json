@@ -45122,6 +45122,194 @@
       "verbs": "Queued, leased and completed only by the restricted realtime worker",
       "history": "Completed work is kept as the record of provider enforcement",
       "security": "Realtime worker executes the claim and complete commands only; no table access for the application or the worker"
+    },
+    "organization_event_meeting_settings": {
+      "domain": "01 Foundation",
+      "meaning": "How an organization event's Becomuna-hosted video admits people; absent means anyone eligible joins directly",
+      "introduced_by_forward": "0169-organization-event-meeting-participation.sql",
+      "columns": [
+        {
+          "name": "calendar_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "admission_required",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "organization_event_meeting_settings_calendar_event_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "calendar_event_id"
+          ],
+          "target_table": "calendar_events",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_settings_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_settings_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "constraints": [
+        "At most one setting per calendar event; changed only by the event's organizers."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Set by an organizer of the event",
+      "history": "Revision counts changes; audited",
+      "security": "No direct table access; organizer commands only"
+    },
+    "organization_event_meeting_admissions": {
+      "domain": "01 Foundation",
+      "meaning": "One person's standing in an organization event's video: waiting, admitted (optionally as a presenter), denied or removed; not attendance",
+      "introduced_by_forward": "0169-organization-event-meeting-participation.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "calendar_event_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "presenter",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "calendar_event_id",
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "organization_event_meeting_admissions_calendar_event_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "calendar_event_id"
+          ],
+          "target_table": "calendar_events",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_admissions_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_admissions_decided_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "decided_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_admissions_state_check",
+          "kind": "check",
+          "expression": "state IN ('waiting','admitted','denied','removed')"
+        },
+        {
+          "name": "organization_event_meeting_admissions_decision_check",
+          "kind": "check",
+          "expression": "(state='waiting') = (decided_by IS NULL AND decided_at IS NULL)"
+        },
+        {
+          "name": "organization_event_meeting_admissions_presenter_check",
+          "kind": "check",
+          "expression": "NOT presenter OR state='admitted'"
+        }
+      ],
+      "constraints": [
+        "One standing per person and event; only admitted people present."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Requested by an attendee; decided by an organizer of the event",
+      "history": "Decisions are audited",
+      "security": "No direct table access; attendee and organizer commands only"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
