@@ -387,6 +387,8 @@ const scopeNoun: Record<ScopeKind | RecordKind, string> = {
   class: 'class',
   deployment: 'program offering',
 };
+const plural = (noun: string) =>
+  noun.endsWith('s') ? noun + 'es' : noun + 's';
 
 /** Choose the record a role or invitation applies to, by name. */
 export function ScopeSelector({
@@ -426,7 +428,7 @@ export function ScopeSelector({
       onValueChange={props.onChange}
       placeholder={
         scopeKind
-          ? `Search ${scopeNoun[kind] ?? 'records'}s`
+          ? `Search ${plural(scopeNoun[kind] ?? 'record')}`
           : 'Choose where the access applies first'
       }
       emptyMessage={

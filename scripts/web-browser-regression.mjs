@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -948,22 +948,6 @@ try {
   {
     const harbor = '10000000-0000-4000-8000-000000000013';
     const exceptionRow = 'Jordan Rivers in Young makers lab';
-    const enrollJordan = () =>
-      spawnSync(
-        'psql',
-        ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X', '-q'],
-        {
-          input: `INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
-            VALUES ('10000010-0000-4000-8000-000000000014','10000010-0000-4000-8000-000000000008',
-              '10000010-0000-4000-8000-000000000013','10000010-0000-4000-8000-000000000010','active',
-              'noncredit',now(),'10000010-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000003001');`,
-          encoding: 'utf8',
-        },
-      );
-    const refused = enrollJordan();
-    assert.notEqual(refused.status, 0, 'adult enrolled without an exception');
-    assert.match(refused.stderr, /not eligible for the program audience/);
-
     const contexts = [];
     try {
       const registrar = await openSyntheticNativeSession({
@@ -976,6 +960,28 @@ try {
         viewport: { width: 1440, height: 900 },
       });
       contexts.push(registrarContext);
+      // The registrar enrolls Jordan through the canonical enrollment command.
+      let attempt = 0;
+      const enrollJordan = async () => {
+        attempt += 1;
+        const result = await registrar.client.POST(
+          '/api/v1/class-enrollments',
+          {
+            body: {
+              personId: '10000010-0000-4000-8000-000000000010',
+              classId: '10000010-0000-4000-8000-000000000008',
+              creditMode: 'noncredit',
+              idempotencyKey: 'browser-age-exception-enroll-' + attempt,
+            },
+          },
+        );
+        return {
+          status: result.response.status,
+          detail: JSON.stringify(result.error ?? result.data),
+        };
+      };
+      const refused = await enrollJordan();
+      assert.equal(refused.status, 422, refused.detail);
       const requester = await signedInPage(registrarContext, registrar, harbor);
       await requester.goto(new URL('/enrollments', webUrl).toString());
       await assertWorkspace(requester);
@@ -983,6 +989,10 @@ try {
         .getByRole('heading', { name: 'Age exceptions', exact: true })
         .waitFor();
       const classChoice = requester.locator('#age-exception-class');
+      assert.equal(
+        await classChoice.getAttribute('placeholder'),
+        'Search classes',
+      );
       await classChoice.click();
       await classChoice.fill('Young makers lab');
       await requester
@@ -1031,7 +1041,8 @@ try {
           .count(),
         0,
       );
-      assert.notEqual(enrollJordan().status, 0, 'enrolled on a request alone');
+      const onRequest = await enrollJordan();
+      assert.equal(onRequest.status, 422, 'enrolled on a request alone');
       await requester.screenshot({
         path: evidence + '/registrar-age-exception-requested-1440.png',
         fullPage: true,
@@ -1050,6 +1061,8 @@ try {
       const decider = await signedInPage(leaderContext, leader, harbor);
       await decider.goto(new URL('/enrollments', webUrl).toString());
       await assertWorkspace(decider);
+      // A site's managers decide; they do not request.
+      assert.equal(await decider.locator('#age-exception-class').count(), 0);
       await decider
         .getByRole('button', { name: 'Approve ' + exceptionRow })
         .click();
@@ -1081,8 +1094,8 @@ try {
           fullPage: true,
         });
       }
-      const enrolled = enrollJordan();
-      assert.equal(enrolled.status, 0, enrolled.stderr);
+      const enrolled = await enrollJordan();
+      assert.equal(enrolled.status, 200, enrolled.detail);
       coverage.push({
         persona: 'registrar and site-leader',
         destination: '/enrollments',
