@@ -624,14 +624,13 @@ export function calendarCheck(draft: ProgramCalendarDraft) {
     startsOn: isoDate.test(draft.startsOn)
       ? undefined
       : 'Choose the start date.',
-    endsOn:
-      draft.ongoing
-        ? undefined
-        : !isoDate.test(draft.endsOn)
-          ? 'Choose the end date, or say the program has none.'
-          : draft.endsOn < draft.startsOn
-            ? 'End on or after the start date.'
-            : undefined,
+    endsOn: draft.ongoing
+      ? undefined
+      : !isoDate.test(draft.endsOn)
+        ? 'Choose the end date, or say the program has none.'
+        : draft.endsOn < draft.startsOn
+          ? 'End on or after the start date.'
+          : undefined,
     ongoing: undefined,
     reviewOn: !draft.ongoing
       ? undefined
@@ -667,10 +666,11 @@ export function calendarCheck(draft: ProgramCalendarDraft) {
           ? 'End after the start time.'
           : undefined,
     timezone: draft.timezone ? undefined : 'Choose the time zone.',
-    deliveryMode: draft.deliveryMode ? undefined : 'Choose how it is delivered.',
+    deliveryMode: draft.deliveryMode
+      ? undefined
+      : 'Choose how it is delivered.',
     onsiteDaysPerWeek:
-      draft.deliveryMode === 'blended' &&
-      !(/^[1-7]$/.test(onsite))
+      draft.deliveryMode === 'blended' && !/^[1-7]$/.test(onsite)
         ? 'Enter 1 to 7 days.'
         : undefined,
     onsiteSupervised: undefined,
@@ -731,8 +731,7 @@ const keyed = (items: readonly { key: string; label: string }[] | undefined) =>
   (items ?? []).map((item) => ({ value: item.key, label: item.label }));
 const described = (
   items:
-    | readonly { key: string; label: string; description: string }[]
-    | undefined,
+    readonly { key: string; label: string; description: string }[] | undefined,
 ) =>
   (items ?? []).map((item) => ({
     value: item.key,
@@ -818,12 +817,12 @@ export function savedAdmission(
 }
 
 export function admissionCheck(draft: ProgramAdmissionDraft) {
-  const windowErrors: Record<number, Partial<Record<WindowField, string>>> =
-    {};
+  const windowErrors: Record<number, Partial<Record<WindowField, string>>> = {};
   draft.registrationWindows.forEach((window, index) => {
     const missing: Partial<Record<WindowField, string>> = {};
     if (!window.label.trim()) missing.label = 'Name the window.';
-    if (!isoDate.test(window.opensOn)) missing.opensOn = 'Choose when it opens.';
+    if (!isoDate.test(window.opensOn))
+      missing.opensOn = 'Choose when it opens.';
     if (!isoDate.test(window.closesOn))
       missing.closesOn = 'Choose when it closes.';
     else if (window.closesOn < window.opensOn)
@@ -834,7 +833,9 @@ export function admissionCheck(draft: ProgramAdmissionDraft) {
   });
   const capacity = draft.capacity.trim();
   const errors = formErrors<ProgramAdmissionDraft>({
-    admission: draft.admission ? undefined : 'Choose how learners are admitted.',
+    admission: draft.admission
+      ? undefined
+      : 'Choose how learners are admitted.',
     commitment: draft.commitment ? undefined : 'Choose the commitment.',
     capacity:
       capacity &&

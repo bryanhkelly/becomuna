@@ -3465,10 +3465,11 @@ try {
           .getByRole('heading', { name: 'Admission', exact: true })
           .waitFor();
         await page.getByRole('radio', { name: /^Direct registration/ }).check();
+        // The commitment is a segmented control: its visible label takes the click.
         await page
-          .getByRole('radio', { name: /whole program/i })
-          .first()
-          .check();
+          .getByRole('radiogroup', { name: 'How learners join' })
+          .getByText('The whole program', { exact: true })
+          .click();
         await page.getByRole('textbox', { name: /Capacity/ }).fill('16');
         await page.getByRole('checkbox', { name: /Keep a waitlist/ }).check();
         await page

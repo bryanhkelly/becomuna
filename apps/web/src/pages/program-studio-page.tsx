@@ -510,7 +510,8 @@ function ProgramStudio({ programId }: { programId: string }) {
               adoptedDates:
                 calendar.draft.calendarSource === 'academic_year' &&
                 settings &&
-                calendar.draft.academicYearId === settings.calendar.academicYearId
+                calendar.draft.academicYearId ===
+                  settings.calendar.academicYearId
                   ? settings.calendar.adoptedDates.map((item) => ({
                       ...item,
                       endsOn: item.endsOn ?? '',
@@ -522,49 +523,52 @@ function ProgramStudio({ programId }: { programId: string }) {
               ...(locked ? { locked } : {}),
             }
           : current === 'admission'
-          ? {
-              kind: 'admission',
-              ...admissionOptions(options.data),
-              windowErrors: admissionCheck(admission.draft).windowErrors,
-              rules: rulesFor(fields, admissionKeys, source),
-              ...(writable && settings ? { form: admission } : {}),
-              ...(locked ? { locked } : {}),
-            }
-          : current === 'pricing'
-          ? {
-              kind: 'pricing',
-              ...pricingOptions(options.data),
-              rules: rulesFor(fields, pricingKeys, source),
-              ...(writable && settings ? { form: pricing } : {}),
-              ...(locked ? { locked } : {}),
-            }
-          : current === 'rules'
-          ? {
-              kind: 'rules',
-              eligibilityKinds: eligibilityKindOptions(options.data),
-              verifications: verificationOptions(options.data),
-              eligibilityErrors: rulesCheck(rules.draft).eligibilityErrors,
-              rules: rulesFor(fields, rulesKeys, source),
-              ...(writable && settings ? { form: rules } : {}),
-              ...(locked ? { locked } : {}),
-            }
-          : {
-              kind: 'outcomes',
-              credentialTypes: credentialOptions(options.data),
-              unitTypes: unitOptions(options.data),
-              ...(issuers.data?.items.length
-                ? { issuers: issuerOptions(issuers.data.items) }
-                : {}),
-              credentialErrors: outcomesCheck(outcomes.draft, options.data)
-                .credentialErrors,
-              rules: rulesFor(
-                fields,
-                ['isCredit', 'isCertificate', 'credentialTypes'] as const,
-                source,
-              ),
-              ...(writable && settings ? { form: outcomes } : {}),
-              ...(locked ? { locked } : {}),
-            };
+            ? {
+                kind: 'admission',
+                ...admissionOptions(options.data),
+                windowErrors: admissionCheck(admission.draft).windowErrors,
+                rules: rulesFor(fields, admissionKeys, source),
+                ...(writable && settings ? { form: admission } : {}),
+                ...(locked ? { locked } : {}),
+              }
+            : current === 'pricing'
+              ? {
+                  kind: 'pricing',
+                  ...pricingOptions(options.data),
+                  rules: rulesFor(fields, pricingKeys, source),
+                  ...(writable && settings ? { form: pricing } : {}),
+                  ...(locked ? { locked } : {}),
+                }
+              : current === 'rules'
+                ? {
+                    kind: 'rules',
+                    eligibilityKinds: eligibilityKindOptions(options.data),
+                    verifications: verificationOptions(options.data),
+                    eligibilityErrors: rulesCheck(rules.draft)
+                      .eligibilityErrors,
+                    rules: rulesFor(fields, rulesKeys, source),
+                    ...(writable && settings ? { form: rules } : {}),
+                    ...(locked ? { locked } : {}),
+                  }
+                : {
+                    kind: 'outcomes',
+                    credentialTypes: credentialOptions(options.data),
+                    unitTypes: unitOptions(options.data),
+                    ...(issuers.data?.items.length
+                      ? { issuers: issuerOptions(issuers.data.items) }
+                      : {}),
+                    credentialErrors: outcomesCheck(
+                      outcomes.draft,
+                      options.data,
+                    ).credentialErrors,
+                    rules: rulesFor(
+                      fields,
+                      ['isCredit', 'isCertificate', 'credentialTypes'] as const,
+                      source,
+                    ),
+                    ...(writable && settings ? { form: outcomes } : {}),
+                    ...(locked ? { locked } : {}),
+                  };
   return (
     <ProgramStudioView
       frameId="main-content"
