@@ -7,6 +7,7 @@ import { nativeLiveKitAccountResolver } from './native-livekit-account.js';
 import { registerClassSessionNativeMediaJoinRoute } from './native-meeting-join-routes.js';
 import { createNativeMediaService } from './native-media-service.js';
 import { registerOrganizationEventVideoRoutes } from './organization-event-video.js';
+import { registerAppointmentVideoRoutes } from './appointment-video.js';
 
 const record = (properties: Record<string, object>) => ({
   type: 'object',
@@ -72,6 +73,7 @@ export function registerNativeMediaRoutes(
     : undefined;
   registerClassSessionNativeMediaJoinRoute(app, database, resolveAccount);
   registerOrganizationEventVideoRoutes(app, database, binding, resolveAccount);
+  registerAppointmentVideoRoutes(app, database, binding, resolveAccount);
 
   app.get<{ Params: { occurrenceId: string } }>(
     '/api/v1/class-sessions/:occurrenceId/meeting',

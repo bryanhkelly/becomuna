@@ -4732,6 +4732,74 @@ void test(
           ),
         );
 
+        // Appointment video (0171): the owner of an appointment on their own
+        // calendar adds video, sees it marked in their calendar list and
+        // presents; someone it does not involve cannot see it.
+        const appointmentId = 'f3200000-0000-4000-8000-000000000221';
+        psql(
+          DATABASE,
+          `INSERT INTO calendars(id,operation_id,name,timezone,owner_person_id)
+             VALUES ('f3200000-0000-4000-8000-000000000220','${IDS.fieldsOperation}',
+               'Milo','UTC','${IDS.milo}')
+             ON CONFLICT DO NOTHING;
+           INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             SELECT '${appointmentId}',c.id,'Advising','meeting',
+               now()-interval '1 minute',now()+interval '1 hour','scheduled'
+               FROM calendars c
+              WHERE c.operation_id='${IDS.fieldsOperation}' AND c.owner_person_id='${IDS.milo}';`,
+        );
+        const appointment = { params: { path: { eventId: appointmentId } } };
+        const appointmentPath =
+          '/api/v1/me/calendar/appointments/{eventId}/video';
+        await signIn('learner-a');
+        assert.equal(
+          (await client.GET(appointmentPath, appointment)).response.status,
+          404,
+        );
+        await signIn('learner-b');
+        const appointmentBefore = await client.GET(
+          appointmentPath,
+          appointment,
+        );
+        assert.equal(appointmentBefore.data?.meetingKind, 'none');
+        assert.equal(appointmentBefore.data?.canManage, true);
+        assert.equal(appointmentBefore.data?.nativeAvailable, true);
+        assert.equal(
+          (await client.POST(appointmentPath, appointment)).response.status,
+          200,
+        );
+        const calendarList = await client.GET('/api/v1/me/calendar', {
+          params: {
+            query: {
+              startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+              endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+            },
+          },
+        });
+        assert.equal(
+          calendarList.data?.items.find((item) => item.id === appointmentId)
+            ?.onlineMeeting,
+          'appointment',
+        );
+        const owned = await client.POST(
+          '/api/v1/me/calendar/appointments/{eventId}/video/join',
+          { ...appointment, body: { idempotencyKey: 'appointment-milo-01' } },
+        );
+        assert.equal(owned.data?.participation, 'presenter');
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/me/calendar/appointments/{eventId}/video/removal',
+              appointment,
+            )
+          ).response.status,
+          200,
+        );
+        assert.equal(
+          (await client.GET(appointmentPath, appointment)).data?.meetingKind,
+          'none',
+        );
+
         // Leave the account revoked, as REF-07N does.
         await signIn('outsider');
         workspaceOrganization = IDS.fields;

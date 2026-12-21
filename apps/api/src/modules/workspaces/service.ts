@@ -222,8 +222,21 @@ export function createWorkspaceService(database: Database) {
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.event_id);
+          const online = new Map(
+            page.items.length
+              ? (
+                  await repository.personalCalendarOnlineMeetings(
+                    sql,
+                    principal.sessionId,
+                    principal.digest,
+                    page.items.map((row) => row.event_id),
+                  )
+                ).rows.map((row) => [row.event_id, row.kind] as const)
+              : [],
+          );
           return {
             items: page.items.map((row) => ({
+              onlineMeeting: online.get(row.event_id) ?? null,
               id: row.event_id,
               sourceId: row.source_id,
               calendarId: row.calendar_id,

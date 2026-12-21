@@ -53,17 +53,21 @@ export function EventVideoPanel({
   requestCredential,
   participants,
   notice,
+  audience = 'Invited and registered people',
   now = Date.now(),
 }: {
   video: EventVideoStatus;
   pending: boolean;
   onAdd: () => void;
   onRemove: () => void;
-  onRequestAdmission: () => void;
-  onSetAdmission: (required: boolean) => void;
+  /** Absent where the meeting has no waiting room, as for appointments. */
+  onRequestAdmission?: () => void;
+  onSetAdmission?: (required: boolean) => void;
   requestCredential: RequestNativeMediaCredential;
   participants?: ReactNode;
   notice?: ReactNode;
+  /** Who joins, as organizers read it. */
+  audience?: string;
   now?: number;
 }) {
   const native = video.meetingKind === 'native';
@@ -74,6 +78,7 @@ export function EventVideoPanel({
     Date.parse(video.startsAt) - opensBeforeMs <= now &&
     Date.parse(video.endsAt) > now;
   const canAsk =
+    onRequestAdmission !== undefined &&
     native &&
     !video.canJoin &&
     !video.canManage &&
@@ -86,8 +91,7 @@ export function EventVideoPanel({
       title="Online video"
       {...(video.canManage
         ? {
-            description:
-              'Video hosted by Becomuna. Invited and registered people join from 15 minutes before the event starts.',
+            description: `Video hosted by Becomuna. ${audience} join from 15 minutes before it starts.`,
           }
         : {})}
     >
@@ -118,7 +122,7 @@ export function EventVideoPanel({
             </Button>
           </div>
         ) : null}
-        {video.canManage && native ? (
+        {video.canManage && native && onSetAdmission ? (
           <Field
             label="Waiting room"
             description="People wait until an organizer lets them in."
