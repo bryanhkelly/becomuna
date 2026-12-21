@@ -1952,6 +1952,76 @@ export function setProgramRules(
   );
 }
 
+// Program Studio admission and pricing (0167): each step's command takes
+// its answers as one JSON object.
+const settingsStepCommands = {
+  set_program_admission:
+    'SELECT becomuna_auth.set_program_admission($1,$2,$3,$4,$5,$6::jsonb,$7) AS settings',
+  set_program_pricing:
+    'SELECT becomuna_auth.set_program_pricing($1,$2,$3,$4,$5,$6::jsonb,$7) AS settings',
+} as const;
+
+export function setProgramSettingsStep(
+  sql: Sql,
+  command: keyof typeof settingsStepCommands,
+  input: Command & {
+    organizationId: string;
+    programVersionId: string;
+    expectedRevision: number;
+    answers: unknown;
+    commandId: string;
+  },
+) {
+  return sql.query<{ settings: Record<string, unknown> }>(
+    settingsStepCommands[command],
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programVersionId,
+      input.expectedRevision,
+      JSON.stringify(input.answers),
+      input.commandId,
+    ],
+  );
+}
+
+// Program Studio calendar (0166): the organization's sites and academic
+// years, and the calendar command.
+export function programCalendarChoices(
+  sql: Sql,
+  values: readonly [sessionId: string, digest: string, organizationId: string],
+) {
+  return sql.query<{ choices: Record<string, unknown> }>(
+    'SELECT becomuna_auth.program_calendar_choices($1,$2,$3) AS choices',
+    values,
+  );
+}
+
+export function setProgramCalendar(
+  sql: Sql,
+  input: Command & {
+    organizationId: string;
+    programVersionId: string;
+    expectedRevision: number;
+    calendar: unknown;
+    commandId: string;
+  },
+) {
+  return sql.query<{ settings: Record<string, unknown> }>(
+    `SELECT becomuna_auth.set_program_calendar($1,$2,$3,$4,$5,$6::jsonb,$7) AS settings`,
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.programVersionId,
+      input.expectedRevision,
+      JSON.stringify(input.calendar),
+      input.commandId,
+    ],
+  );
+}
+
 // Program configuration cleanup (0162): credential issuers and age
 // exceptions.
 

@@ -12,8 +12,11 @@ import {
 } from '../../foundation/http.js';
 import {
   createProgramConfigurationService,
+  type ProgramAdmissionInput,
   type ProgramAudienceInput,
+  type ProgramCalendarInput,
   type ProgramCredentialInput,
+  type ProgramPricingInput,
   type ProgramRulesInput,
 } from './program-configuration-service.js';
 
@@ -172,6 +175,180 @@ const rulesOutput = recordSchemaOf({
   },
 });
 
+const calendarDateKindEnum = {
+  type: 'string',
+  enum: [
+    'term',
+    'holiday',
+    'closure',
+    'special',
+    'makeup',
+    'orientation',
+    'drop_deadline',
+    'completion',
+  ],
+} as const;
+const patternEnum = {
+  type: 'string',
+  enum: ['weekly', 'daily', 'intensive', 'one_time', 'self_paced'],
+} as const;
+const weekdayEnum = {
+  type: 'string',
+  enum: [
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+  ],
+} as const;
+const deliveryEnum = {
+  type: 'string',
+  enum: ['onsite', 'online_live', 'self_paced', 'blended', 'facilitated'],
+} as const;
+const requiredDate = { type: 'string', format: 'date' } as const;
+const clockTime = {
+  type: 'string',
+  pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+  nullable: true,
+} as const;
+const calendarDate = recordSchemaOf({
+  kind: calendarDateKindEnum,
+  name: { type: 'string', minLength: 1, maxLength: 120 },
+  startsOn: requiredDate,
+  endsOn: date,
+});
+const calendarFields = {
+  startsOn: requiredDate,
+  endsOn: date,
+  ongoing: { type: 'boolean' },
+  reviewOn: date,
+  calendarSource: { type: 'string', enum: ['own', 'academic_year'] },
+  academicYearId: nullableUuid,
+  dates: { type: 'array', maxItems: 60, items: calendarDate },
+  pattern: patternEnum,
+  daysOfWeek: {
+    type: 'array',
+    maxItems: 7,
+    uniqueItems: true,
+    items: weekdayEnum,
+  },
+  startTime: clockTime,
+  endTime: clockTime,
+  timezone: { type: 'string', minLength: 1, maxLength: 64 },
+  deliveryMode: deliveryEnum,
+  onsiteDaysPerWeek: {
+    type: 'integer',
+    minimum: 1,
+    maximum: 7,
+    nullable: true,
+  },
+  onsiteSupervised: { type: 'boolean' },
+  siteId: uuidSchema,
+} as const;
+const nullableOf = <T extends { type: string; enum?: readonly unknown[] }>(
+  schema: T,
+) => ({
+  ...schema,
+  ...(schema.enum ? { enum: [...schema.enum, null] } : {}),
+  nullable: true,
+});
+const calendarOutput = recordSchemaOf({
+  ...calendarFields,
+  startsOn: date,
+  calendarSource: nullableOf(calendarFields.calendarSource),
+  pattern: nullableOf(patternEnum),
+  timezone: { type: 'string', nullable: true },
+  deliveryMode: nullableOf(deliveryEnum),
+  siteId: nullableUuid,
+  adoptedDates: {
+    type: 'array',
+    items: recordSchemaOf({
+      kind: calendarDateKindEnum,
+      name: text,
+      startsOn: requiredDate,
+      endsOn: date,
+    }),
+  },
+});
+
+const admissionEnum = {
+  type: 'string',
+  enum: ['direct', 'application', 'invitation', 'sponsored_cohort'],
+} as const;
+const commitmentEnum = {
+  type: 'string',
+  enum: ['full_program', 'drop_in'],
+} as const;
+const registrationWindow = recordSchemaOf({
+  label: { type: 'string', minLength: 1, maxLength: 120 },
+  opensOn: requiredDate,
+  closesOn: requiredDate,
+  lateUntil: date,
+});
+const admissionFields = {
+  admission: admissionEnum,
+  commitment: commitmentEnum,
+  capacity: { type: 'integer', minimum: 1, maximum: 10000, nullable: true },
+  waitlist: { type: 'boolean' },
+  familyEnrollment: { type: 'boolean' },
+  registrationWindows: {
+    type: 'array',
+    maxItems: 10,
+    items: registrationWindow,
+  },
+} as const;
+const admissionOutput = recordSchemaOf({
+  ...admissionFields,
+  admission: nullableOf(admissionEnum),
+  commitment: nullableOf(commitmentEnum),
+});
+
+const priceModelEnum = {
+  type: 'string',
+  enum: ['free', 'tuition', 'per_session', 'subscription', 'sponsored'],
+} as const;
+const billingEnum = { type: 'string', enum: ['month', 'year'] } as const;
+const refundEnum = {
+  type: 'string',
+  enum: ['none', 'full_before_start', 'prorated', 'custom'],
+} as const;
+const fundingEnum = {
+  type: 'string',
+  enum: [
+    'esa',
+    'cclc_21st',
+    'workforce',
+    'childcare_subsidy',
+    'scholarship',
+    'employer',
+  ],
+} as const;
+const pricingFields = {
+  priceModel: priceModelEnum,
+  amount: {
+    type: 'string',
+    pattern: '^[0-9]{1,7}(\\.[0-9]{1,2})?$',
+    nullable: true,
+  },
+  currency: { type: 'string', pattern: '^[A-Z]{3}$', nullable: true },
+  billingInterval: nullableOf(billingEnum),
+  refundPolicy: nullableOf(refundEnum),
+  refundTerms: { type: 'string', maxLength: 1000, nullable: true },
+  fundingSources: {
+    type: 'array',
+    maxItems: 6,
+    uniqueItems: true,
+    items: fundingEnum,
+  },
+} as const;
+const pricingOutput = recordSchemaOf({
+  ...pricingFields,
+  priceModel: nullableOf(priceModelEnum),
+});
+
 const settingsSchema = recordSchemaOf({
   programVersionId: uuidSchema,
   revision: { type: 'integer' },
@@ -183,6 +360,9 @@ const settingsSchema = recordSchemaOf({
     credentials: { type: 'array', maxItems: 20, items: credentialOutput },
   }),
   rules: rulesOutput,
+  calendar: calendarOutput,
+  admission: admissionOutput,
+  pricing: pricingOutput,
   updatedAt: instantSchema,
 });
 
@@ -225,6 +405,14 @@ const blueprintFields = {
     admission: field(text),
     calendarSource: field(text),
     delivery: field(text),
+    pattern: field(patternEnum),
+    onsiteSupervised: field({ type: 'boolean' }),
+    commitment: field(commitmentEnum),
+    waitlist: field({ type: 'boolean' }),
+    familyEnrollment: field({ type: 'boolean' }),
+    priceModel: field(priceModelEnum),
+    refundPolicy: field(refundEnum),
+    fundingSources: field({ type: 'array', items: fundingEnum }),
   },
 } as const;
 
@@ -266,7 +454,15 @@ const configurationSchema = recordSchemaOf({
     items: recordSchemaOf({
       id: {
         type: 'string',
-        enum: ['start', 'audience', 'outcomes', 'rules'],
+        enum: [
+          'start',
+          'audience',
+          'outcomes',
+          'rules',
+          'calendar',
+          'admission',
+          'pricing',
+        ],
       },
       complete: { type: 'boolean' },
     }),
@@ -313,6 +509,79 @@ const optionsSchema = recordSchemaOf({
     type: 'array',
     items: recordSchemaOf({ key: verificationEnum, label: text }),
   },
+  calendarDateKinds: {
+    type: 'array',
+    items: recordSchemaOf({ key: calendarDateKindEnum, label: text }),
+  },
+  meetingPatterns: {
+    type: 'array',
+    items: recordSchemaOf({ key: patternEnum, label: text }),
+  },
+  weekdays: { type: 'array', items: weekdayEnum },
+  deliveryModes: {
+    type: 'array',
+    items: recordSchemaOf({ key: deliveryEnum, label: text }),
+  },
+  admissions: {
+    type: 'array',
+    items: recordSchemaOf({
+      key: admissionEnum,
+      label: text,
+      description: text,
+    }),
+  },
+  commitments: {
+    type: 'array',
+    items: recordSchemaOf({ key: commitmentEnum, label: text }),
+  },
+  priceModels: {
+    type: 'array',
+    items: recordSchemaOf({
+      key: priceModelEnum,
+      label: text,
+      description: text,
+    }),
+  },
+  currencies: stringList,
+  billingIntervals: {
+    type: 'array',
+    items: recordSchemaOf({ key: billingEnum, label: text }),
+  },
+  refundPolicies: {
+    type: 'array',
+    items: recordSchemaOf({ key: refundEnum, label: text }),
+  },
+  fundingSources: {
+    type: 'array',
+    items: recordSchemaOf({
+      key: fundingEnum,
+      label: text,
+      description: text,
+    }),
+  },
+});
+
+const calendarChoicesSchema = recordSchemaOf({
+  sites: {
+    type: 'array',
+    items: recordSchemaOf({
+      siteId: uuidSchema,
+      name: text,
+      kind: { type: 'string', enum: ['physical', 'virtual'] },
+      timezone: text,
+    }),
+  },
+  academicYears: {
+    type: 'array',
+    items: recordSchemaOf({
+      academicYearId: uuidSchema,
+      name: text,
+      operationName: text,
+      startsOn: requiredDate,
+      endsOn: requiredDate,
+    }),
+  },
+  timezones: { type: 'array', items: text },
 });
 
 const organizationParams = recordSchemaOf({ organizationId: uuidSchema });
@@ -771,6 +1040,156 @@ export function registerProgramConfigurationRoutes(
     async (request) => {
       const organizationId = request.params.organizationId.toLowerCase();
       return service.setRules(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.get<{ Params: { organizationId: string } }>(
+    '/api/v1/organizations/:organizationId/program-calendar-choices',
+    {
+      schema: {
+        operationId: 'getProgramCalendarChoices',
+        tags: ['Programs'],
+        summary:
+          "Read the sites and academic years a program's calendar can use",
+        description:
+          "The organization's sites that are not suspended or closed, the academic years of the operations it runs that are not closed, newest first, and the time zones a program may meet in.",
+        security,
+        params: organizationParams,
+        response: { 200: calendarChoicesSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.calendarChoices(
+        organizationCredential(request, organizationId),
+        organizationId,
+      );
+    },
+  );
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: ProgramCalendarInput & {
+      expectedRevision: number;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/calendar',
+    {
+      schema: {
+        operationId: 'setProgramCalendar',
+        tags: ['Programs'],
+        summary:
+          'Set when a draft program runs, when learners meet, how it is delivered and where',
+        description:
+          "Sets the start date and either an end date or ongoing with a review date; the calendar it follows (its own, or one of the organization's academic years, whose terms and closures it then shows); the meeting pattern with days for weekly meetings and start and end times unless self-paced; the time zone; the delivery mode, with days on site for blended programs; and the organization's site. Replaces the terms, closures and key dates the program adds (at most 60). Checked against the expected settings revision; replays by idempotency key.",
+        security,
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          programVersionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          ...calendarFields,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: settingsSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      const body = request.body;
+      return service.setCalendar(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        {
+          ...body,
+          academicYearId: body.academicYearId?.toLowerCase() ?? null,
+          siteId: body.siteId.toLowerCase(),
+        },
+      );
+    },
+  );
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: ProgramAdmissionInput & {
+      expectedRevision: number;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/admission',
+    {
+      schema: {
+        operationId: 'setProgramAdmission',
+        tags: ['Programs'],
+        summary:
+          'Set how learners get a place in a draft program and when registration is open',
+        description:
+          'Sets the admission method (direct registration, application, invitation or a sponsored cohort), the commitment (the whole program or drop-in), capacity with an optional waitlist (which needs a capacity) and whether a family may enroll several learners together, and replaces the registration windows (at most 10), each with an optional late registration. Guardian consent is not an admission choice: it follows from the audience. Checked against the expected settings revision; replays by idempotency key.',
+        security,
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          programVersionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          ...admissionFields,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: settingsSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.setAdmission(
+        organizationCredential(request, organizationId),
+        organizationId,
+        request.params.programVersionId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.put<{
+    Params: { organizationId: string; programVersionId: string };
+    Body: ProgramPricingInput & {
+      expectedRevision: number;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/program-versions/:programVersionId/pricing',
+    {
+      schema: {
+        operationId: 'setProgramPricing',
+        tags: ['Programs'],
+        summary:
+          'Set what families pay for a draft program, refunds and the funding they can use',
+        description:
+          'Sets the price model (free, tuition, per session, subscription or sponsored); tuition, per session and subscription need an amount (up to 1000000, two decimals) and currency, and a subscription its billing interval. A program that is not free needs a refund policy, and custom refunds need their terms. Replaces the funding sources families may use. Checked against the expected settings revision; replays by idempotency key.',
+        security,
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          programVersionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          expectedRevision: { type: 'integer', minimum: 1 },
+          ...pricingFields,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: settingsSchema, ...commandErrors },
+      },
+    },
+    async (request) => {
+      const organizationId = request.params.organizationId.toLowerCase();
+      return service.setPricing(
         organizationCredential(request, organizationId),
         organizationId,
         request.params.programVersionId.toLowerCase(),

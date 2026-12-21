@@ -498,6 +498,19 @@ try {
     ],
     { stdio: 'inherit' },
   );
+  execFileSync(
+    'psql',
+    [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-f',
+      'packages/database/schema/fixtures/program_studio_browser.sql',
+    ],
+    { stdio: 'inherit' },
+  );
   const auth = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
@@ -3408,9 +3421,90 @@ try {
         await page
           .getByRole('button', { name: 'Save rules', exact: true })
           .click();
-        await page.getByText('Rules saved.').waitFor();
+        // Saving moves on to the calendar: dates, meetings, delivery and site.
+        await page.waitForURL(
+          (url) => url.searchParams.get('step') === 'calendar',
+        );
+        await page
+          .getByRole('heading', { name: 'Calendar', exact: true })
+          .waitFor();
+        await page
+          .getByLabel(/Starts on/)
+          .first()
+          .fill('2027-09-07');
+        await page
+          .getByLabel(/Ends on/)
+          .first()
+          .fill('2027-12-14');
+        await page
+          .getByRole('combobox', { name: /Pattern/ })
+          .selectOption('weekly');
+        await page
+          .getByRole('group', { name: 'Days', exact: true })
+          .getByRole('checkbox', { name: 'Tuesday', exact: true })
+          .check();
+        await page.getByLabel(/Start time/).fill('15:30');
+        await page.getByLabel(/End time/).fill('17:00');
+        await page
+          .getByRole('combobox', { name: /Time zone/ })
+          .selectOption('America/Chicago');
+        await page
+          .getByRole('combobox', { name: /Delivery/ })
+          .selectOption('onsite');
+        await page
+          .getByRole('combobox', { name: /Site/ })
+          .selectOption({ label: 'Browser studio hall' });
+        await page
+          .getByRole('button', { name: 'Save calendar', exact: true })
+          .click();
+        // Then admission: how learners get a place and when registration opens.
+        await page.waitForURL(
+          (url) => url.searchParams.get('step') === 'admission',
+        );
+        await page
+          .getByRole('heading', { name: 'Admission', exact: true })
+          .waitFor();
+        await page.getByRole('radio', { name: /^Direct registration/ }).check();
+        await page
+          .getByRole('radio', { name: /whole program/i })
+          .first()
+          .check();
+        await page.getByRole('textbox', { name: /Capacity/ }).fill('16');
+        await page.getByRole('checkbox', { name: /Keep a waitlist/ }).check();
+        await page
+          .getByRole('button', { name: 'Save admission', exact: true })
+          .click();
+        // Then pricing: what families pay, refunds and funding.
+        await page.waitForURL(
+          (url) => url.searchParams.get('step') === 'pricing',
+        );
+        await page
+          .getByRole('heading', { name: 'Pricing', exact: true })
+          .waitFor();
+        await page.getByRole('radio', { name: /^Tuition/ }).check();
+        await page.getByRole('textbox', { name: /Amount/ }).fill('240');
+        await page
+          .getByRole('combobox', { name: /Refunds/ })
+          .selectOption('full_before_start');
+        await page
+          .getByRole('button', { name: 'Save pricing', exact: true })
+          .click();
+        await page.getByText('Pricing saved.').waitFor();
         // The saved answers read back after a reload.
         await page.reload();
+        await page
+          .getByRole('heading', { name: 'Pricing', exact: true })
+          .waitFor();
+        assert.equal(
+          await page.getByRole('textbox', { name: /Amount/ }).inputValue(),
+          '240',
+        );
+        await page.goto(page.url().replace('step=pricing', 'step=calendar'));
+        await page
+          .getByRole('heading', { name: 'Calendar', exact: true })
+          .waitFor();
+        assert.equal(await page.getByLabel(/Start time/).inputValue(), '15:30');
+        await page.goto(page.url().replace('step=calendar', 'step=rules'));
         await page
           .getByRole('heading', { name: 'Rules', exact: true })
           .waitFor();

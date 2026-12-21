@@ -2,7 +2,10 @@ import {
   ProgramStudioPage as ProgramStudioView,
   type AdministrationFormState,
   type ProgramAudienceDraft,
+  type ProgramAdmissionDraft,
+  type ProgramCalendarDraft,
   type ProgramOutcomesDraft,
+  type ProgramPricingDraft,
   type ProgramRulesDraft,
   type ProgramStartDraft,
   type ProgramStudioCurrentStep,
@@ -24,6 +27,15 @@ import {
   blueprintAudience,
   blueprintCard,
   blueprintsPath,
+  admissionBody,
+  admissionCheck,
+  admissionKeys,
+  admissionOptions,
+  calendarBody,
+  calendarCheck,
+  calendarChoicesPath,
+  calendarOptions,
+  calendarRules,
   configurationPath,
   credentialBody,
   credentialOptions,
@@ -33,12 +45,19 @@ import {
   optionsPath,
   organizationPath,
   outcomesCheck,
+  pricingBody,
+  pricingCheck,
+  pricingKeys,
+  pricingOptions,
   rulesBody,
   rulesCheck,
   rulesFor,
   rulesKeys,
+  savedAdmission,
   savedAudience,
+  savedCalendar,
   savedOutcomes,
+  savedPricing,
   savedRules,
   unitOptions,
   verificationOptions,
@@ -49,7 +68,7 @@ import { programPath } from '../lib/programs.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
-/** Program Studio's steps. The first four are built; the rest follow one at a time. */
+/** Program Studio's steps. The first seven are built; Website, Review and Publish follow. */
 const stepTitles = [
   ['start', 'Start from', 'A blueprint or a blank program'],
   ['audience', "Who it's for", 'Ages, grades and families'],
@@ -62,12 +81,22 @@ const stepTitles = [
   ['review', 'Review', 'Check everything'],
   ['publish', 'Publish', 'Open the program'],
 ] as const;
-type StepId = 'start' | 'audience' | 'outcomes' | 'rules';
+type StepId =
+  | 'start'
+  | 'audience'
+  | 'outcomes'
+  | 'rules'
+  | 'calendar'
+  | 'admission'
+  | 'pricing';
 const builtSteps: readonly StepId[] = [
   'start',
   'audience',
   'outcomes',
   'rules',
+  'calendar',
+  'admission',
+  'pricing',
 ];
 
 /** The catalogs and blueprints every step reads, for the selected organization. */
@@ -257,6 +286,18 @@ function ProgramStudio({ programId }: { programId: string }) {
         }),
       ),
   );
+  // The organization's sites and academic years, for the calendar.
+  const calendarChoices = useSdkQuery(
+    `${scopeKey}:program-calendar-choices:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(calendarChoicesPath, {
+          headers,
+          signal,
+          params: { path: { organizationId } },
+        }),
+      ),
+  );
   const data = configuration.data;
   const settings = data?.settings ?? null;
   const fields = data?.blueprint?.fields;
@@ -267,7 +308,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const requested = search.get('step');
   const current: StepId = builtSteps.includes(requested as StepId)
     ? (requested as StepId)
-    : (builtSteps.find((id) => !complete.includes(id)) ?? 'rules');
+    : (builtSteps.find((id) => !complete.includes(id)) ?? 'pricing');
   const writable =
     data !== undefined && data.editable && data.versionState === 'draft';
   const locked = !data
@@ -358,6 +399,78 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
+    onAccepted: () => setSearch({ step: 'calendar' }, { replace: true }),
+    refresh,
+  });
+
+  const calendar = useAdministrationForm<ProgramCalendarDraft, Settings>({
+    initial: savedCalendar(settings, fields, calendarChoices.data),
+    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}:${calendarChoices.data ? 'sites' : ''}`,
+    validate: (draft) => calendarCheck(draft).errors,
+    accepted: 'Calendar saved.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.PUT(
+          `${organizationPath}/program-versions/{programVersionId}/calendar`,
+          {
+            headers,
+            params: { path: versionPath },
+            body: {
+              expectedRevision: settings?.revision ?? 1,
+              ...calendarBody(draft),
+              idempotencyKey,
+            },
+          },
+        ),
+      ),
+    onAccepted: () => setSearch({ step: 'admission' }, { replace: true }),
+    refresh,
+  });
+
+  const admission = useAdministrationForm<ProgramAdmissionDraft, Settings>({
+    initial: savedAdmission(settings, fields),
+    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    validate: (draft) => admissionCheck(draft).errors,
+    accepted: 'Admission saved.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.PUT(
+          `${organizationPath}/program-versions/{programVersionId}/admission`,
+          {
+            headers,
+            params: { path: versionPath },
+            body: {
+              expectedRevision: settings?.revision ?? 1,
+              ...admissionBody(draft),
+              idempotencyKey,
+            },
+          },
+        ),
+      ),
+    onAccepted: () => setSearch({ step: 'pricing' }, { replace: true }),
+    refresh,
+  });
+
+  const pricing = useAdministrationForm<ProgramPricingDraft, Settings>({
+    initial: savedPricing(settings, fields),
+    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    validate: pricingCheck,
+    accepted: 'Pricing saved.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.PUT(
+          `${organizationPath}/program-versions/{programVersionId}/pricing`,
+          {
+            headers,
+            params: { path: versionPath },
+            body: {
+              expectedRevision: settings?.revision ?? 1,
+              ...pricingBody(draft),
+              idempotencyKey,
+            },
+          },
+        ),
+      ),
     refresh,
   });
 
@@ -390,7 +503,42 @@ function ProgramStudio({ programId }: { programId: string }) {
             ...(writable && settings ? { form: audience } : {}),
             ...(locked ? { locked } : {}),
           }
-        : current === 'rules'
+        : current === 'calendar'
+          ? {
+              kind: 'calendar',
+              ...calendarOptions(options.data, calendarChoices.data),
+              adoptedDates:
+                calendar.draft.calendarSource === 'academic_year' &&
+                settings &&
+                calendar.draft.academicYearId === settings.calendar.academicYearId
+                  ? settings.calendar.adoptedDates.map((item) => ({
+                      ...item,
+                      endsOn: item.endsOn ?? '',
+                    }))
+                  : [],
+              dateErrors: calendarCheck(calendar.draft).dateErrors,
+              rules: calendarRules(fields, source),
+              ...(writable && settings ? { form: calendar } : {}),
+              ...(locked ? { locked } : {}),
+            }
+          : current === 'admission'
+          ? {
+              kind: 'admission',
+              ...admissionOptions(options.data),
+              windowErrors: admissionCheck(admission.draft).windowErrors,
+              rules: rulesFor(fields, admissionKeys, source),
+              ...(writable && settings ? { form: admission } : {}),
+              ...(locked ? { locked } : {}),
+            }
+          : current === 'pricing'
+          ? {
+              kind: 'pricing',
+              ...pricingOptions(options.data),
+              rules: rulesFor(fields, pricingKeys, source),
+              ...(writable && settings ? { form: pricing } : {}),
+              ...(locked ? { locked } : {}),
+            }
+          : current === 'rules'
           ? {
               kind: 'rules',
               eligibilityKinds: eligibilityKindOptions(options.data),
