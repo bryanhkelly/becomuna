@@ -16,7 +16,7 @@ Native Class events, rooms, calendar readbacks, conferences, personal and instit
 
 ## Business rules
 
-Do not double-book physical resources: the database refuses overlapping held or confirmed reservations of one space, and the reserve and reschedule commands report the conflict first. A calendar event has one class session and one interest event. Self-paced work has no fabricated live session. An organization event is a draft until published; drafts are never registrable or shown on a calendar. Organizers change events against an expected revision or expected current times, and cancelling releases the room. Reschedule with expected current timestamps and valid lifecycle. Personal and institutional calendars share presentation, not authority. Meeting association is not attendance.
+Do not double-book physical resources: the database refuses overlapping held or confirmed reservations of one space, and the reserve and reschedule commands report the conflict first. A calendar event has one class session and one interest event. Self-paced work has no fabricated live session. An organization event is a draft until published; drafts are never registrable or shown on a calendar. Organizers change events against an expected revision or expected current times, and cancelling releases the room. Reschedule with expected current timestamps and valid lifecycle. Personal and institutional calendars share presentation, not authority. Meeting association is not attendance. An organization event can have Becomuna-hosted online video (migration `0164-organization-event-video`, on the organization's activated hosted account, as a Class Session can): people who organize events in its operation add or remove it on a scheduled event that has not ended and join as presenters; invitees who have not declined and registered people of a published event join as participants from 15 minutes before it starts until it ends. It sits beside the event's meeting link on the organizer's event page and the person's own calendar event page, takes the calendar event id and needs no workspace. A video join is not event attendance.
 
 ## Lifecycle
 
@@ -24,7 +24,7 @@ Schedule, reserve, reschedule or cancel; create/run conference or meeting associ
 
 ## Authorization
 
-Scoped calendar/resource grants and personal or named-dependent access.
+Scoped calendar/resource grants and personal or named-dependent access. Event video: `organization_event_authorized` for the event's operation manages and presents; anyone else outside the event's invitees and registrants gets not found.
 
 ## Dependencies
 
@@ -37,6 +37,7 @@ Instruction, SIS, launch and shared resource services.
 - [resources module](../../apps/api/src/modules/resources)
 - [workspaces module](../../apps/api/src/modules/workspaces)
 - [organization module](../../apps/api/src/modules/organization) for organization events
+- [resources module: organization event video](../../apps/api/src/modules/resources/organization-event-video.ts)
 - [WS-03 detailed consumer contract](../api/workstreams/ws-03/consumer-contract.md)
 - [WS-05 detailed consumer contract](../api/workstreams/ws-05/consumer-contract.md)
 - [Generated OpenAPI](../../packages/contracts/openapi/openapi.json) and [SDK](../../packages/sdk).

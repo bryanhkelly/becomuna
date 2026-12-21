@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
 import { formText, OperationForm } from '../components/operation-form.js';
+import { EventVideo } from '../components/event-video.js';
 import { MeetingLinkPanel } from '../components/meeting-link-panel.js';
 import { unwrap } from '../lib/api.js';
 import { seriesLabel } from '../lib/calendar-series.js';
@@ -318,6 +319,7 @@ export function OrganizationEventPage() {
           <Notice tone="attention">{publication.error.message}</Notice>
         ) : null}
         <MeetingLinkPanel eventId={event.calendarEventId} open={open} />
+        <EventVideo eventId={event.calendarEventId} />
         {open ? (
           <>
             <Panel

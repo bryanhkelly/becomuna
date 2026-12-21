@@ -274,6 +274,69 @@ export function detachClassSessionNativeMeeting(
   );
 }
 
+/** Organization event video (migration 0164): the calendar event id is the
+ * only input; the database resolves the event, its organization and the
+ * actor's standing, and needs no workspace selection. */
+export interface EventCommand {
+  sessionId: string;
+  digest: string;
+}
+
+export interface OrganizationEventMeetingStatusRow {
+  organization_id: string;
+  meeting_kind: 'none' | 'external' | 'native';
+  can_join: boolean;
+  can_manage: boolean;
+  native_available: boolean;
+  starts_at: Date;
+  ends_at: Date;
+}
+
+export function organizationEventMeetingStatus(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<OrganizationEventMeetingStatusRow>(
+    'SELECT * FROM becomuna_auth.organization_event_meeting_status($1,$2,$3)',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function provisionOrganizationEventNativeMeeting(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.provision_organization_event_native_meeting($1,$2,$3) AS id',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function detachOrganizationEventNativeMeeting(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.detach_organization_event_native_meeting($1,$2,$3) AS id',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function authorizeOrganizationEventNativeMeetingJoin(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  requestId: string,
+) {
+  return sql.query<NativeMeetingJoinRow>(
+    'SELECT * FROM becomuna_auth.authorize_native_organization_event_media_join($1,$2,$3,$4)',
+    [command.sessionId, command.digest, eventId, requestId],
+  );
+}
+
 export interface NativeMediaAccountRow {
   connection_id: string;
   state: 'active' | 'revoked';

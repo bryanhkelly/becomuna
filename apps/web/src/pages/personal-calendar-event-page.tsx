@@ -1,5 +1,6 @@
 import { PersonalCalendarEventPage as PersonalCalendarEventView } from '@becomuna/brentwood';
 import { decodeUuidPathParam } from '@becomuna/sdk';
+import { EventVideo } from '../components/event-video.js';
 import { MeetingLinkPanel } from '../components/meeting-link-panel.js';
 import {
   appointmentResponseLabel,
@@ -132,7 +133,10 @@ export function PersonalCalendarEventPage() {
       }}
       meetingLink={
         eventId ? (
-          <MeetingLinkPanel eventId={eventId} open={editor.open} />
+          <>
+            <MeetingLinkPanel eventId={eventId} open={editor.open} />
+            <EventVideo eventId={eventId} />
+          </>
         ) : null
       }
       canReply={editor.canReply}
