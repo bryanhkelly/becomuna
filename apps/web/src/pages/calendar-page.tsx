@@ -500,7 +500,10 @@ export function CalendarPage() {
 
   // An organization event comes first, so a manager opens the organization's
   // own record of it.
+  // A cancelled organization event leaves the calendar, as in common
+  // calendars; its page and the events list still show it.
   for (const event of organization.data?.items ?? []) {
+    if (event.state === 'cancelled') continue;
     const entry = organizationEventEntry(event);
     if ((entry.endDate ?? entry.date) < from || entry.date >= to) continue;
     add(
@@ -528,6 +531,8 @@ export function CalendarPage() {
       item.operationId === operationId
     )
       continue;
+    // The person's calendar lists the organization events they take part in.
+    if (item.source === 'event' && item.state === 'cancelled') continue;
     const id = `${item.source}:${item.id}`;
     const destination = accountCalendarDestination(item);
     const invited =
