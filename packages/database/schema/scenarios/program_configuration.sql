@@ -110,5 +110,13 @@ DO $$ BEGIN
   OR NOT has_function_privilege('becomuna_app','becomuna_auth.set_program_outcomes(uuid,text,uuid,uuid,integer,boolean,boolean,jsonb,uuid)','EXECUTE')
  THEN RAISE EXCEPTION 'program configuration privileges are wrong'; END IF;
 END $$;
+-- The application role reads the catalogs through the options function.
+SET ROLE becomuna_app;
+DO $$ BEGIN
+ IF jsonb_array_length(becomuna_auth.program_configuration_options()->'bands')<>14
+  OR jsonb_array_length(becomuna_auth.program_configuration_options()->'credentialTypes')<>10
+ THEN RAISE EXCEPTION 'the application role cannot read the program catalogs'; END IF;
+END $$;
+RESET ROLE;
 ROLLBACK;
 \echo 'program configuration passed (rolled back)'

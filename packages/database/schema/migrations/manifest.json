@@ -1593,7 +1593,7 @@
       "version": "0160-program-configuration",
       "sql": "0160-program-configuration.sql",
       "modelSha256": "0a288351392a30bc5b3adda3190fe7fe2d04ef9fdbb0adddfca1cb02f946d994",
-      "schemaSha256": "14374ad1f1748cb17d2dd56bc1e06cf70a323554538dc4e5a97462786705eb11",
+      "schemaSha256": "56f56a768794bb972474d6b9bb620367e3d1d1e938101c97ecf2cd12fbc814e6",
       "artifact": "../forward/0160-program-configuration.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0160-program-configuration and recorded its artifact checksum",

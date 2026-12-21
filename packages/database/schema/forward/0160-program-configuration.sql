@@ -563,9 +563,11 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION becomuna_auth.require_program_author(uuid,text,uuid) FROM PUBLIC, becomuna_app;
 
+-- Definer rights: the band and credential catalogs it reads are not granted
+-- to the application role on their own.
 CREATE FUNCTION becomuna_auth.program_configuration_options()
 RETURNS jsonb
-LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
   SELECT jsonb_build_object(
     'bands', becomuna_auth.program_audience_bands(),
     'credentialTypes', becomuna_auth.program_credential_types(),
