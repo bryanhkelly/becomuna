@@ -6,7 +6,7 @@ Owner-directed follow-up to the learning catalog cards: Programs renders the can
 
 ## Meaningful changes
 
-- Promoted the Brentwood archive built from clean `560217b048a8d8c9f2802b4fbc012315c8d21137` (package smoke passed; vendor, approved pin and lockfile integrity updated).
+- Built and verified against the Brentwood archive from clean `560217b048a8d8c9f2802b4fbc012315c8d21137`. Main meanwhile promoted `97d494da78eae04e33d3b29de16e9184e08d7588`, which contains it, so the merged revision keeps main's pin.
 - **Programs** (`overview.tsx`) renders `ProgramsOverviewPage` with the organization's programs, their read state, Create program, the remembered view, the marketplace channel and the setup destinations, instead of assembling `DiscoveryPage`. `page-compositions.json` records the export.
 - `useCollectionViewMode(collection)` keeps each collection's card or list choice in this browser (`becomuna.collection-view.*`), falling back to cards when storage is blocked; unit tests cover both.
 - Program status `active` shows as Active.
