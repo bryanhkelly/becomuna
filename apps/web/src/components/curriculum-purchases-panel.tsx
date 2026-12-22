@@ -43,7 +43,7 @@ function PurchaseAction({
   organizationId: string;
   purchase: CurriculumPurchase;
   action: 'invoice' | 'pay' | 'fulfill';
-  onDone: () => void;
+  onDone: () => void | Promise<void>;
 }) {
   const { client } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
@@ -90,8 +90,11 @@ function PurchaseAction({
       {
         intent: action + ':' + purchase.orderId,
         onAccepted: (url) => {
-          if (url) window.location.assign(url);
-          else onDone();
+          if (url) {
+            window.location.assign(url);
+            return;
+          }
+          return onDone();
         },
       },
     );
@@ -222,7 +225,7 @@ export function CurriculumPurchasesPanel({
                     organizationId={organizationId}
                     purchase={purchase}
                     action={stage.action}
-                    onDone={() => void purchases.refetch()}
+                    onDone={() => purchases.refetch()}
                   />
                 ) : null}
               </li>
