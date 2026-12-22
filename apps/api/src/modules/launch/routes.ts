@@ -19,6 +19,7 @@ import type {
 import type { LaunchConversationAssistant } from './conversation-service.js';
 import { createLaunchService } from './service.js';
 import { registerLaunchWorkspaceRoutes } from './workspace-routes.js';
+import { registerSiteLaunchApprovalRoutes } from './approval-routes.js';
 
 const scope = {
   organizationId: uuidSchema,
@@ -95,6 +96,7 @@ export function registerLaunchRoutes(
   registerReleasedProfessionalProfileRoutes(app, service);
   registerManagedGoLinkRoutes(app, service);
   registerLaunchWorkspaceRoutes(app, database, assistant);
+  registerSiteLaunchApprovalRoutes(app, database);
   app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
     base,
     {

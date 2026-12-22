@@ -479,6 +479,10 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  '/platform/launch-approvals': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/organizations/:organizationId/professional-services': {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.professional-services',

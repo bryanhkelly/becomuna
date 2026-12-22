@@ -30,6 +30,8 @@ Establish site, evaluate requirements, prepare/version brand and content, previe
 
 Scoped site administration; anonymous public resolution only via canonical approved contracts.
 
+**Launch approval (0175).** A site's own organization cannot approve itself. A manager of the site's organization asks for launch approval from Launch Studio's Approval section or site settings' Launch approval section. A platform administrator (the `approve_site_launch` permission of `platform_operator`) approves or declines it under Launch approvals (`/platform/launch-approvals`); a decline carries a note the site's leaders see, and they may ask again. Approval records the qualification decision and grants the site's operation an institutional operating authorization issued by the administrator's platform organization, which placing Classes requires. The older `ws06_decide_qualification` and `ws06_grant_operating_authorization` commands also require `approve_site_launch`. Withdrawing an approval is not yet offered.
+
 ## Dependencies
 
 Identity, programs, resources, professional profiles and communications.

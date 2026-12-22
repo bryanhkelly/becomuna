@@ -1,0 +1,155 @@
+import type { Database, Sql } from '../../foundation/database.js';
+import {
+  withAttributedPrincipal,
+  withCommandAttributionBoundary,
+} from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
+import { deterministicId } from '../../foundation/identity.js';
+import type { LaunchScope } from './contracts.js';
+import { requireLaunchScope } from './service.js';
+
+export type SiteLaunchApprovalState =
+  'not_requested' | 'pending' | 'approved' | 'declined' | 'expired';
+
+export type SiteLaunchApproval = {
+  siteId: string;
+  siteName: string;
+  siteKind: string;
+  timezone: string;
+  organizationId: string;
+  organizationName: string;
+  operationId: string | null;
+  state: SiteLaunchApprovalState;
+  applicationId: string | null;
+  requestedAt: string | null;
+  requestedBy: string | null;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  note: string | null;
+  authorization: {
+    id: string;
+    state: string;
+    issuer: string;
+    validFrom: string;
+    validTo: string | null;
+  } | null;
+};
+
+export type SiteLaunchApprovalFilter =
+  'pending' | 'approved' | 'declined' | 'all';
+
+function approval(value: unknown): SiteLaunchApproval {
+  if (!value || typeof value !== 'object') {
+    throw new ApiError(404, 'not_found', 'Site not found.');
+  }
+  return value as SiteLaunchApproval;
+}
+
+async function single(sql: Sql, text: string, values: unknown[]) {
+  const result = await sql.query<{ approval: unknown }>(text, values);
+  return approval(result.rows[0]?.approval);
+}
+
+export function createSiteLaunchApprovalService(database: Database) {
+  return {
+    /** The launch approval of one site, for its organization's managers and
+     * for launch approvers. No workspace selection is needed: the database
+     * decides who may read it. */
+    get(credential: string, organizationId: string, siteId: string) {
+      return withCommandAttributionBoundary(database, credential, true, (sql) =>
+        single(
+          sql,
+          'SELECT becomuna_auth.get_site_launch_approval($1,$2) AS approval',
+          [organizationId, siteId],
+        ),
+      );
+    },
+
+    /** A manager of the site's organization asks for launch approval. */
+    request(
+      credential: string,
+      scope: LaunchScope,
+      body: { idempotencyKey: string },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          return single(
+            sql,
+            'SELECT becomuna_auth.request_site_launch_approval($1,$2,$3,$4,$5,$6) AS approval',
+            [
+              principal.sessionId,
+              principal.digest,
+              scope.organizationId,
+              scope.operationId,
+              scope.siteId,
+              deterministicId([
+                'site-launch-approval-request',
+                principal.actorPersonId,
+                scope.siteId,
+                body.idempotencyKey,
+              ]),
+            ],
+          );
+        },
+      );
+    },
+
+    /** The approval queue, for launch approvers. */
+    list(credential: string, state: SiteLaunchApprovalFilter, limit?: number) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await sql.query<{ items: unknown }>(
+            'SELECT becomuna_auth.list_site_launch_approvals($1,$2) AS items',
+            [state, limit ?? 50],
+          );
+          const items = result.rows[0]?.items;
+          return {
+            items: Array.isArray(items) ? (items as SiteLaunchApproval[]) : [],
+          };
+        },
+      );
+    },
+
+    /** A launch approver approves or declines a pending request. */
+    decide(
+      credential: string,
+      applicationId: string,
+      body: {
+        decision: 'approved' | 'denied';
+        note: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        (sql, principal) =>
+          single(
+            sql,
+            'SELECT becomuna_auth.decide_site_launch_approval($1,$2,$3,$4,$5,$6) AS approval',
+            [
+              principal.sessionId,
+              principal.digest,
+              applicationId,
+              body.decision,
+              body.note,
+              deterministicId([
+                'site-launch-approval-decision',
+                principal.actorPersonId,
+                applicationId,
+                body.idempotencyKey,
+              ]),
+            ],
+          ),
+      );
+    },
+  };
+}

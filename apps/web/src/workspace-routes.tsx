@@ -93,6 +93,7 @@ import {
   PublicDocumentPage,
   OverviewPage,
   PlatformAccountsPage,
+  LaunchApprovalsPage,
   RegistrationPage,
   RegistrarPage,
   StaffClassWorkspacePage,
@@ -637,6 +638,14 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: (
       <PermittedRoute capability="administer_accounts">
         <PlatformAccountsPage />
+      </PermittedRoute>
+    ),
+  },
+  {
+    path: '/platform/launch-approvals',
+    element: (
+      <PermittedRoute capability="approve_site_launch">
+        <LaunchApprovalsPage />
       </PermittedRoute>
     ),
   },
