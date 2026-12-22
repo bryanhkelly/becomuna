@@ -1754,7 +1754,7 @@
       "version": "0176-website-design-catalog",
       "sql": "0176-website-design-catalog.sql",
       "modelSha256": "8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b",
-      "schemaSha256": "60401f7f73b63f6144f8644db9622598e4af22504fa6339fad6c01c6fe0d4b1a",
+      "schemaSha256": "9ffc4aed7b3c56a99622dfa63e567a31560d6e8ce6c01e40996efe9badd7b2e4",
       "artifact": "../forward/0176-website-design-catalog.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0176-website-design-catalog and recorded its artifact checksum",

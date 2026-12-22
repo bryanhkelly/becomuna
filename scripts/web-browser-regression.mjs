@@ -2705,8 +2705,39 @@ try {
         visited.add(settingsDestination);
         visited.add(siteDestination);
         // Launch Studio's website step (0176, 0177) is the six-step studio over the seeded
-        // designs: choose one, write the content, save a revision through
-        // the canonical API, and reopen it from the persisted revision.
+        // designs. Brands belong to the organization, so its manager (the
+        // platform administrator in Harbor) chooses a design, writes the
+        // content, saves a revision through the canonical API, and reopens
+        // it from the persisted revision.
+        const studioManager = await openSyntheticNativeSession({
+          personaKey: 'platform-administrator',
+          organizationId: scope.organizationId,
+          baseUrl: apiUrl,
+          accessCode,
+        });
+        const studioContext = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+        });
+        const studioPage = await studioContext.newPage();
+        await studioPage.goto(webUrl);
+        await studioPage.evaluate(
+          ({ credential, configuration }) => {
+            globalThis.sessionStorage.setItem('becomuna.app.token', credential);
+            globalThis.localStorage.setItem(
+              'becomuna.app.context',
+              JSON.stringify(configuration),
+            );
+          },
+          {
+            credential: studioManager.credentials.accessToken(),
+            configuration: {
+              baseUrl: apiUrl,
+              organizationId: scope.organizationId,
+              operationId: scope.operationId,
+              siteId: scope.siteId,
+            },
+          },
+        );
         const studioFailures = [];
         const recordStudioFailure = async (response) => {
           if (response.url().includes('/api/v1/') && response.status() >= 400)
@@ -2714,40 +2745,40 @@ try {
               `${response.request().method()} ${new URL(response.url()).pathname} ${response.status()} ${(await response.text().catch(() => '')).slice(0, 300)}`,
             );
         };
-        page.on('response', recordStudioFailure);
+        studioPage.on('response', recordStudioFailure);
         const websiteDestination = `/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/website`;
-        await page.goto(new URL(websiteDestination, webUrl).toString());
-        await page
+        await studioPage.goto(new URL(websiteDestination, webUrl).toString());
+        await studioPage
           .getByRole('heading', { name: 'Website & Brand', exact: true })
           .waitFor();
         const step = (name) =>
-          page
+          studioPage
             .getByRole('button', { name: new RegExp(name) })
             .first()
             .click();
-        await page.getByRole('radio', { name: /^Atlas/ }).check();
+        await studioPage.getByRole('radio', { name: /^Atlas/ }).check();
         await step('Brand Identity');
-        await page
+        await studioPage
           .getByRole('textbox', { name: /^Site identity/ })
           .fill('Harbor Learning Collective');
         await step('Your Content');
-        await page.getByRole('radio', { name: /^About us/ }).check();
-        await page
+        await studioPage.getByRole('radio', { name: /^About us/ }).check();
+        await studioPage
           .getByRole('textbox', { name: /^About/ })
           .fill('Community-rooted learning for adults and families.');
-        await page.getByRole('radio', { name: /^Contact/ }).check();
-        await page
+        await studioPage.getByRole('radio', { name: /^Contact/ }).check();
+        await studioPage
           .getByRole('textbox', { name: /^Public contact/ })
           .fill('learning@example.org');
         await step('Review & Finish');
-        await page
+        await studioPage
           .getByRole('button', { name: 'Save website revision', exact: true })
           .click();
-        await page
+        await studioPage
           .getByText('Website revision saved.')
           .waitFor()
           .catch(async (error) => {
-            const visible = await page
+            const visible = await studioPage
               .locator('main')
               .innerText()
               .catch(() => '');
@@ -2756,29 +2787,33 @@ try {
               { cause: error },
             );
           });
-        page.off('response', recordStudioFailure);
-        await page
+        studioPage.off('response', recordStudioFailure);
+        await studioPage
           .getByRole('button', { name: 'Create preview grant', exact: true })
           .waitFor();
-        await page.reload();
-        await page
+        await studioPage.reload();
+        await studioPage
           .getByRole('heading', { name: 'Website & Brand', exact: true })
           .waitFor();
         await step('Review & Finish');
-        await page.getByText('All changes saved', { exact: true }).waitFor();
+        await studioPage
+          .getByText('All changes saved', { exact: true })
+          .waitFor();
         await step('Choose Wireframe');
         assert.equal(
-          await page.getByRole('radio', { name: /^Atlas/ }).isChecked(),
+          await studioPage.getByRole('radio', { name: /^Atlas/ }).isChecked(),
           true,
           'The saved design reopens from the persisted revision',
         );
-        await inspect(page, 'Website studio', 1440);
+        await inspect(studioPage, 'Website studio', 1440);
         coverage.push({
-          persona: persona.key,
+          persona: 'platform-administrator',
           destination: websiteDestination,
           check: 'website-studio-save-reload',
         });
         visited.add(websiteDestination);
+        await studioContext.close();
+        await studioManager.logout();
         const created = await opened.client.POST(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
           {

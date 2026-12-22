@@ -8,5 +8,7 @@ packages/sdk/src/generated/schema.ts text eol=lf linguist-generated=true
 # Renderer bundle bytes are pinned by digest: never convert line endings.
 packages/website-renderer/bundle/** -text
 
-# The website adapter is pinned by digest (adapterSha256): keep LF everywhere.
+# The renderer identity digests (adapter, verifier, identity) hash these bytes: keep LF everywhere.
 packages/website-renderer/site-renderer.mjs text eol=lf
+packages/website-renderer/identity.mjs text eol=lf
+packages/website-renderer/verify-reference-bundle.mjs text eol=lf
