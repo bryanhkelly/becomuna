@@ -19,6 +19,11 @@ import {
 import { EventOnlineNotice } from '../components/event-video.js';
 import { EventVideoParticipantList } from '../components/event-video-participant-list.js';
 import { useEventOnline } from '../lib/use-event-online.js';
+import { useEventRecording } from '../lib/use-event-recording.js';
+import {
+  EventRecordingList,
+  EventRecordingStatus,
+} from '../components/event-recording.js';
 import { unwrap } from '../lib/api.js';
 import { seriesLabel } from '../lib/calendar-series.js';
 import {
@@ -181,6 +186,11 @@ export function OrganizationEventPage() {
   const open =
     event?.state === 'scheduled' && Date.parse(event.endsAt) > Date.now();
   const online = useEventOnline(event?.calendarEventId ?? null);
+  const recording = useEventRecording(
+    event?.calendarEventId ?? null,
+    online.mode === 'native',
+    Boolean(online.video?.canManage),
+  );
   // Organizers configure the online meeting until the event ends.
   const configuresOnline =
     open && Boolean(online.video?.canManage || online.link?.canEdit);
@@ -342,7 +352,12 @@ export function OrganizationEventPage() {
           requestCredential={online.requestCredential}
           onRequestAdmission={online.requestAdmission}
           {...(configuresOnline ? { onSetUp: () => setTab('online') } : {})}
-          notice={<EventOnlineNotice online={online} />}
+          notice={
+            <>
+              <EventRecordingStatus recording={recording} />
+              <EventOnlineNotice online={online} />
+            </>
+          }
         />
         {open ? (
           <>
@@ -677,15 +692,25 @@ export function OrganizationEventPage() {
                     onChoose={online.choose}
                     onSetAdmission={online.setAdmission}
                     participants={
-                      online.participants ? (
-                        <EventVideoParticipantList
-                          participants={online.participants}
-                          pending={online.change.pending}
-                          onDecide={online.decide}
-                          onMute={online.mute}
-                          onAttendance={online.attendance}
-                        />
-                      ) : null
+                      <>
+                        <EventRecordingStatus recording={recording} />
+                        {recording.recordings ? (
+                          <EventRecordingList
+                            recordings={recording.recordings}
+                            pending={recording.change.pending}
+                            onDownload={recording.download}
+                          />
+                        ) : null}
+                        {online.participants ? (
+                          <EventVideoParticipantList
+                            participants={online.participants}
+                            pending={online.change.pending}
+                            onDecide={online.decide}
+                            onMute={online.mute}
+                            onAttendance={online.attendance}
+                          />
+                        ) : null}
+                      </>
                     }
                     notice={<EventOnlineNotice online={online} />}
                   />
