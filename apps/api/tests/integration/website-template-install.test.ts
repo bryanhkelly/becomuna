@@ -145,7 +145,7 @@ const headers = { 'X-Becomuna-Organization': IDS.organization };
 const params = { path: { organizationId: IDS.organization } };
 
 void test(
-  'platform operator installs the pinned release; replay, tamper and trust',
+  'the pinned designs ship with the release; install replays, tamper and trust',
   { skip: disposable },
   async () => {
     const { client, signIn, close } = await session();
@@ -153,6 +153,20 @@ void test(
       await signIn('staff-a');
       const body = siteReleaseInstallPayload();
       assert.equal(body.packs.length, 11);
+      // 0176 seeds the catalog: every design is offered before any install.
+      const shipped = await client.GET('/api/v1/website-templates', {
+        headers,
+      });
+      assert.equal(shipped.response.status, 200);
+      for (const pack of body.packs) {
+        const template = shipped.data?.find((row) => row.code === pack.code);
+        assert.ok(template, pack.code);
+        assert.deepEqual(template.contract, pack.contract);
+      }
+      const shippedVersions = body.packs.map(
+        (pack) =>
+          shipped.data?.find((row) => row.code === pack.code)?.versionId,
+      );
       const before = Number(scalar('SELECT count(*) FROM website_templates'));
 
       for (const mutate of [
@@ -198,7 +212,12 @@ void test(
         rows.map((row) => row.code),
         body.packs.map((pack) => pack.code),
       );
-      assert.ok(rows.every((row) => !row.replayed && row.revision === 1));
+      // Installing the release that shipped changes nothing.
+      assert.ok(rows.every((row) => row.replayed && row.revision === 1));
+      assert.deepEqual(
+        rows.map((row) => row.versionId),
+        shippedVersions,
+      );
       const replay = await client.POST(INSTALL, { params, headers, body });
       assert.equal(replay.response.status, 200);
       assert.ok((replay.data?.installed ?? []).every((row) => row.replayed));
@@ -231,12 +250,14 @@ void test(
         ),
         '11',
       );
+      // The migration is the record of the shipped designs; a replay writes
+      // no audit event.
       assert.equal(
         scalar(
           `SELECT count(*) FROM audit_events
            WHERE action = 'website_template_version.published'`,
         ),
-        '11',
+        '0',
       );
 
       // The database trust check is independent of the API validator.

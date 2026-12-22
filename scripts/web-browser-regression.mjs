@@ -3323,6 +3323,12 @@ try {
         });
       }
       if (persona.key === 'platform-administrator') {
+        // The pinned website designs ship with the release (0176): the
+        // template list offers them without an install.
+        await page.goto(new URL('/website-templates', webUrl).toString());
+        for (const design of ['Atlas', 'Folio', 'Summit']) {
+          await page.getByText(design, { exact: true }).first().waitFor();
+        }
         // Program Studio: an organization administrator creates a program
         // from a blank start, then says who it's for and what learners earn,
         // each saved through the canonical API.

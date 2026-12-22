@@ -48,6 +48,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "program_calendar.sql",
     ROOT / "schema" / "scenarios" / "program_admission_pricing.sql",
     ROOT / "schema" / "scenarios" / "program_publication.sql",
+    ROOT / "schema" / "scenarios" / "website_design_catalog.sql",
     ROOT / "schema" / "scenarios" / "site_device_administration.sql",
     ROOT / "schema" / "scenarios" / "assessed_delivery.sql",
     ROOT / "schema" / "scenarios" / "academic_issuance.sql",
