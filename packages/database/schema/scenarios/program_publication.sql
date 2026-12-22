@@ -97,10 +97,13 @@ DO $$ BEGIN
   OR NOT has_function_privilege('becomuna_app','becomuna_auth.public_program_page(uuid)','EXECUTE')
  THEN RAISE EXCEPTION 'program page, review and publication privileges are wrong'; END IF;
 END $$;
--- A program whose page is not live has no public page.
+-- A program whose page is not live has no public page. The program id is
+-- looked up first: the application role reads neither table.
+SELECT set_config('becomuna_test.publication_program', program_id::text, true)
+FROM program_versions WHERE id=(SELECT id FROM publication_target);
 SET ROLE becomuna_app;
 DO $$ BEGIN
- IF becomuna_auth.public_program_page((SELECT program_id FROM program_versions WHERE id=(SELECT id FROM publication_target))) IS NOT NULL
+ IF becomuna_auth.public_program_page(current_setting('becomuna_test.publication_program')::uuid) IS NOT NULL
  THEN RAISE EXCEPTION 'a page that is not live is public'; END IF;
 END $$;
 RESET ROLE;
