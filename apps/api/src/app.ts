@@ -96,8 +96,25 @@ const healthResponseSchema = {
   type: 'object',
   additionalProperties: false,
   required: ['status'],
-  properties: { status: { type: 'string', enum: ['ok'] } },
+  properties: {
+    status: { type: 'string', enum: ['ok'] },
+    revision: { type: 'string', pattern: '^[a-f0-9]{40}$' },
+  },
 } as const;
+
+/** The commit this process was built from, as the host reports it (Render
+ * sets RENDER_GIT_COMMIT); absent when unknown. Lets a deploy check prove
+ * which API revision is live. */
+export function deployedRevision(
+  environment: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const value = (
+    environment['BECOMUNA_REVISION'] ?? environment['RENDER_GIT_COMMIT']
+  )
+    ?.trim()
+    .toLowerCase();
+  return value && /^[a-f0-9]{40}$/.test(value) ? value : undefined;
+}
 
 const readyResponseSchema = {
   type: 'object',
@@ -445,7 +462,12 @@ export async function createApp(
         response: { 200: healthResponseSchema },
       },
     },
-    () => ({ status: 'ok' as const }),
+    () => {
+      const revision = deployedRevision();
+      return revision
+        ? { status: 'ok' as const, revision }
+        : { status: 'ok' as const };
+    },
   );
 
   const accountEmailWithLog = (): ChallengeDelivery | undefined => {
